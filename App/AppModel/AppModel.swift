@@ -252,6 +252,7 @@ final class AppModel {
         keyMonitor.onControl = { [weak self] down in self?.doing.key(down: down) }
         keyMonitor.keepsEscape = { [weak self] in self?.doing.visible ?? false }
         assistant.onSelectionChange = { [weak self] activationChanged in
+            self?.doing.settingsChanged()
             self?.assistantSelectionChanged()
             if activationChanged { self?.useAssistant() }
         }

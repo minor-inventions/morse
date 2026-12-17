@@ -2,6 +2,7 @@ import Foundation
 import MorseContext
 import MorseCore
 import MorseDecide
+import MorseModels
 import Synchronization
 import Testing
 
@@ -112,6 +113,8 @@ private final class Ran: CommandExecutor, Sendable {
         session.escape()
         #expect(session.escapeArmed && session.phase.isRunning)
         clock.advance(by: .seconds(2))
+        // Past the window the capsule stops offering "Esc again to stop", and one Esc arms again.
+        try await until({ !session.escapeArmed }, "disarmed")
         session.escape()
         #expect(session.phase.isRunning)
         session.escape()
@@ -122,6 +125,22 @@ private final class Ran: CommandExecutor, Sendable {
         }
         session.takeOver()
         #expect(session.phase == .stopped("You took over"))
+    }
+
+    @Test("Do it plans with ChatGPT, or OpenAI or Anthropic with a saved key, and nothing else")
+    func planners() throws {
+        let keys = ProviderTestKeys()
+        let providers = ModelProviders(keys: keys, http: ProviderTestHTTP { _ in throw URLError(.cancelled) })
+        let openAI = ModelSelection(connection: .openAI, modelID: "gpt-test")
+        #expect(throws: AssistantError.self) { try providers.planner(for: openAI) }
+        try keys.setKey("sk-test", for: try #require(CleanupProvider.openAI.keyAccount))
+        _ = try providers.planner(for: openAI)
+        #expect(throws: AssistantError.self) {
+            try providers.planner(for: ModelSelection(connection: .onDevice, modelID: "qwen"))
+        }
+        #expect(throws: AssistantError.self) {
+            try providers.planner(for: ModelSelection(connection: .openAI, modelID: " "))
+        }
     }
 
     @Test("A planner failure or a run out of turns ends in words, never a stuck session")

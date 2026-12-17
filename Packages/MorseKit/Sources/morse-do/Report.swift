@@ -109,12 +109,15 @@ func liveExecutor(_ options: DoOptions, decisionKey: String?) -> (
         input = CuaInput(helper: helper)
     }
     let model = decisionKey.map { OpenAIDecisions(key: $0) }
-    let gate = SafetyGate(decisions: Decisions(model: model), targets: MacTargets(topmost: options.mode == .drive))
     show(
         "safety gate: rules\(model == nil ? " only (set OPENAI_API_KEY for the decision model)" : " + OpenAI Decisions")"
     )
-    let mac = MacExecutor(input: input) { show("  say: \($0)") }
-    return (GatedExecutor(mac, gate: gate) { confirmation in await countdown(confirmation) }, input)
+    let executor = GatedExecutor.onMac(input: input, decider: model) { confirmation in
+        await countdown(confirmation)
+    } say: {
+        show("  say: \($0)")
+    }
+    return (executor, input)
 }
 
 /// Three seconds, out loud in the terminal; Ctrl-C stops the run.

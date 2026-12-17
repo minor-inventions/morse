@@ -1,4 +1,5 @@
 import AppKit
+import MorseAudio
 import MorseCore
 import MorseKeys
 
@@ -22,6 +23,13 @@ extension AppModel {
                 let gain = parts.count > 1 ? Float(parts[1]) ?? 1 : 1
                 MainActor.assumeIsolated { self?.liveTestFeed = (URL(fileURLWithPath: String(path)), gain) }
             }
+        }
+
+        /// The recording named for the next listen, once: dictation's or Do it's.
+        func takeLiveTestFeed() -> (any AudioSource)? {
+            guard let feed = liveTestFeed else { return nil }
+            liveTestFeed = nil
+            return try? PlayedAudio(contentsOf: feed.url, gain: feed.gain)
         }
     #endif
 

@@ -21,10 +21,16 @@ final class DoCoordinator {
     @ObservationIgnored private var keyHeld = false
     @ObservationIgnored private var pressed = ContinuousClock.now
     @ObservationIgnored private var released = ContinuousClock.now
-    @ObservationIgnored private var input: (any InputDriver)?
+    /// Background mode's driver, kept across requests (and stopped at quit) once made.
+    @ObservationIgnored private var cua: CuaInput?
+    /// The request's planner and mode, settled when the key goes down.
+    @ObservationIgnored private var planner: (any Planner)?
+    @ObservationIgnored private var drive = false
     @ObservationIgnored private var takeover: [Any] = []
     @ObservationIgnored private var loggedFirst = false
-    @ObservationIgnored private let log = Logger(subsystem: "fyi.savi.morse", category: "do")
+    @ObservationIgnored private let log = Log.make("do")
+    /// Set once Morse has asked macOS for Screen Recording, so it never asks again.
+    static let askedScreenKey = "doAskedScreenRecording"
 
     /// The saved key: the same one Control used, so a changed key carries over.
     static let keyPreference = "controlShortcut"
@@ -55,7 +61,9 @@ final class DoCoordinator {
 
     func key(down: Bool) {
         if down {
-            guard !keyHeld else { return }
+            // A release macOS never delivered leaves the key "held": a press with no take
+            // under way starts afresh.
+            guard !keyHeld || !mic.recording else { return }
             keyHeld = true
             pressed = .now
             log.info("key down")
@@ -70,9 +78,10 @@ final class DoCoordinator {
         }
     }
 
-    /// Esc: twice stops a task, once stops a countdown; over an ending, it clears it.
+    /// Esc: twice stops a task, once stops a countdown; over an ending, it clears it. While
+    /// listening, or transcribing after the release, it drops the take.
     func escape() {
-        if mic.recording {
+        if case .listening = session.phase {
             mic.cancel()
             return session.cancelListening()
         }
@@ -86,11 +95,22 @@ final class DoCoordinator {
         session.dismiss()
     }
 
-    /// Quitting: stop the task and the driver.
+    /// The assistant's model or the decision model changed: a request under way stops, so
+    /// nothing more goes where the user just turned off.
+    func settingsChanged() {
+        guard session.phase != .idle else { return }
+        mic.cancel()
+        session.cancelListening()
+        session.stop("Stopped: the settings changed")
+    }
+
+    /// Quitting: stop the task and the driver, and let a local decision pass finish on the
+    /// GPU first, since exiting under it crashes.
     func stop() async {
         mic.cancel()
         session.dismiss()
-        await input?.stop()
+        await cua?.stop()
+        await model?.localDecider.drain()
     }
 
     private func listen() {
@@ -106,17 +126,30 @@ final class DoCoordinator {
             if model.micAccess == .notAsked { Task { await model.askForMic() } }
             return session.couldNotStart("Morse needs the microphone: allow it in System Settings.")
         }
-        model.keyMonitor.catchEscape(true)
+        // What can't work is said before the user speaks, not after.
+        do {
+            planner = try model.assistant.makePlanner()
+        } catch let error as AssistantError {
+            return session.couldNotStart(error.spoken(provider: model.assistant.cloud.name))
+        } catch {
+            return session.couldNotStart("Pick ChatGPT, OpenAI or Anthropic for the assistant in Settings.")
+        }
+        drive = AppDefaults.shared.bool(forKey: Self.driveKey)
+        if !drive, !CuaHelper.bundled.verified {
+            return session.couldNotStart("Background mode needs Morse's Cua Driver helper: turn on Drive mode instead.")
+        }
+        guard AXIsProcessTrusted() else {
+            return session.couldNotStart("Morse needs Accessibility to act: allow it in System Settings.")
+        }
         session.listening("")
         // A cold load takes 10–12 s: started while the user talks, it's ready sooner.
         let local = model.localDecider
         if DecisionModel.saved(in: AppDefaults.shared) == .local, local.isInstalled { Task { await local.prewarm() } }
         var source: any AudioSource = Microphone()
         #if DEBUG || LIVE_TEST
-            // `just live-do`: a recording stands in for the mic.
-            if let feed = model.liveTestFeed {
-                model.liveTestFeed = nil
-                if let played = try? PlayedAudio(contentsOf: feed.url, gain: feed.gain) { source = played }
+            if let played = model.takeLiveTestFeed() {
+                source = played
+                log.notice("live test: playing a recording")
             }
         #endif
         mic.start(queue: model.audio, engine: engine, source: source) { [weak self] event in
@@ -132,35 +165,27 @@ final class DoCoordinator {
     }
 
     private func start(_ task: String) {
-        guard let model else { return }
-        let planner: any Planner
-        do {
-            planner = try model.assistant.makePlanner()
-        } catch let error as AssistantError {
-            return session.couldNotStart(error.spoken(provider: model.assistant.cloud.name))
-        } catch {
-            return session.couldNotStart("Pick ChatGPT, OpenAI or Anthropic for the assistant in Settings.")
+        guard let model, let planner else { return }
+        // Asked once, the first time a request runs; without it the planner works from controls.
+        if !ScreenPicture.isAllowed, !AppDefaults.shared.bool(forKey: Self.askedScreenKey) {
+            AppDefaults.shared.set(true, forKey: Self.askedScreenKey)
+            ScreenPicture.askToAllow()
         }
-        let drive = AppDefaults.shared.bool(forKey: Self.driveKey)
-        if !drive, !CuaHelper.bundled.verified {
-            return session.couldNotStart("Background mode needs Morse's Cua Driver helper: turn on Drive mode instead.")
+        let input: any InputDriver
+        if drive {
+            input = DriveInput()
+        } else {
+            let background = cua ?? CuaInput()
+            cua = background
+            input = background
         }
-        guard AXIsProcessTrusted() else {
-            return session.couldNotStart("Morse needs Accessibility to act: allow it in System Settings.")
-        }
-        // Asked the first time a request runs; without it the planner works from controls alone.
-        if !ScreenPicture.isAllowed { ScreenPicture.askToAllow() }
-        let input: any InputDriver = drive ? DriveInput() : (self.input as? CuaInput ?? CuaInput())
-        self.input = input
         let decider = DecisionModel.saved(in: AppDefaults.shared)
             .decider(keys: AppDefaults.providerKeys, local: model.localDecider)
-        let gate = SafetyGate(decisions: Decisions(model: decider), targets: MacTargets(topmost: drive))
         session.start(task, released: released) { hooks in
-            let mac = MacExecutor(input: input, say: hooks.say)
-            return AgentRun(
+            AgentRun(
                 task: task, planner: planner, observer: MacObserver(),
-                executor: GatedExecutor(mac, gate: gate, confirm: hooks.confirm), turns: DoOptions.liveTurns,
-                log: StepLog.standard)
+                executor: GatedExecutor.onMac(input: input, decider: decider, confirm: hooks.confirm, say: hooks.say),
+                turns: DoOptions.liveTurns, log: StepLog.standard)
         }
     }
 
@@ -191,18 +216,38 @@ final class DoCoordinator {
         }
     }
 
-    /// Drive mode shares the pointer and keyboard: a click, scroll or key of the user's own
-    /// (not one Morse posted, nor Esc) stops the task, and the Mac is theirs again.
+    /// Drive mode shares the pointer and keyboard: the user's own movement, click, scroll or
+    /// key (not one Morse posted, nor Esc), in any app or in Morse's own windows, stops the
+    /// task, and the Mac is theirs again.
     private func watchForTakeover() {
-        guard takeover.isEmpty, AppDefaults.shared.bool(forKey: Self.driveKey) else { return }
-        let mask: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown, .scrollWheel]
-        let monitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] event in
+        guard takeover.isEmpty, drive else { return }
+        let mask: NSEvent.EventTypeMask = [
+            .mouseMoved, .leftMouseDown, .rightMouseDown, .otherMouseDown, .leftMouseDragged, .rightMouseDragged,
+            .keyDown, .scrollWheel,
+        ]
+        let own: @MainActor (NSEvent) -> Void = { [weak self] event in
             guard event.cgEvent?.getIntegerValueField(.eventSourceUserData) != morseInputTag,
                 !(event.type == .keyDown && event.keyCode == 53)
             else { return }
-            MainActor.assumeIsolated { self?.session.takeOver() }
+            self?.session.takeOver()
         }
-        if let monitor { takeover.append(monitor) }
+        if let global = NSEvent.addGlobalMonitorForEvents(
+            matching: mask,
+            handler: { event in
+                MainActor.assumeIsolated { own(event) }
+            })
+        {
+            takeover.append(global)
+        }
+        if let local = NSEvent.addLocalMonitorForEvents(
+            matching: mask,
+            handler: { event in
+                MainActor.assumeIsolated { own(event) }
+                return event
+            })
+        {
+            takeover.append(local)
+        }
     }
 
     private func stopWatching() {

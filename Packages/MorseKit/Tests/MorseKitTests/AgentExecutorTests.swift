@@ -254,14 +254,18 @@ private func observation() -> Sight {
         #expect(frame.pixel(CGPoint(x: 500, y: 350)) == CGPoint(x: 784, y: 588))
         #expect(frame.pixel(CGPoint(x: 900, y: 50)) == nil)
 
-        func window(_ pid: Int32, _ id: Int, _ rect: CGRect, layer: Int = 0, alpha: Double = 1) -> [String: Any] {
+        func window(
+            _ pid: Int32, _ id: Int, _ rect: CGRect, layer: Int = 0, alpha: Double = 1, sharing: Int = 1
+        ) -> [String: Any] {
             [
                 "kCGWindowLayer": layer, "kCGWindowOwnerPID": NSNumber(value: pid), "kCGWindowNumber": id,
                 "kCGWindowBounds": rect.dictionaryRepresentation as NSDictionary, "kCGWindowAlpha": alpha,
+                "kCGWindowSharingState": sharing,
             ]
         }
         let list = [
             window(1, 10, CGRect(x: 0, y: 0, width: 2000, height: 30), layer: 25),  // the menu bar
+            window(99, 16, CGRect(x: 0, y: 900, width: 520, height: 64), layer: 25, sharing: 0),  // the capsule
             window(99, 11, CGRect(x: 0, y: 0, width: 400, height: 400)),  // Morse's own
             window(5, 14, CGRect(x: 0, y: 0, width: 600, height: 600), alpha: 0),  // a clear helper window
             window(5, 15, CGRect(x: 10, y: 10, width: 1, height: 1)),  // an empty one
@@ -273,6 +277,11 @@ private func observation() -> Sight {
         #expect(MacWindows.window(at: CGPoint(x: 2500, y: 10), in: list, ours: 99) == nil)
         // An app's front window, for reading it ahead of the first click: never Morse's own.
         #expect(MacWindows.windows(in: list, ours: 99).map(\.id) == [12, 13])
+        // Where Drive's real clicks land, Morse's own windows block as private, but for the
+        // capsule, kept out of captures, which takes no clicks.
+        let top = MacWindows.windows(in: list, ours: 99, anyLayer: true)
+        #expect(top.map(\.id) == [10, 11, 12, 13])
+        #expect(top.map(\.isPrivate) == [false, true, false, false])
 
         #expect(KeyChord([.shift, .command], "t").parts == ["cmd", "shift", "t"])
         #expect(KeyChord([], "return").parts == ["return"])

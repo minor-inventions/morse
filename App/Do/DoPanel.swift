@@ -1,6 +1,7 @@
 import AppKit
 import MorseCore
 import MorseDo
+import MorseOverlay
 import SwiftUI
 
 /// Where a spoken task shows while it runs: a capsule at the bottom center, in place of the
@@ -14,18 +15,7 @@ final class DoPanel {
     static let size = CGSize(width: 520, height: 64)
 
     init(session: AgentSession) {
-        panel = NSPanel(
-            contentRect: CGRect(origin: .zero, size: Self.size),
-            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.isFloatingPanel = true
-        panel.level = .statusBar
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        panel.backgroundColor = .clear
-        panel.isOpaque = false
-        panel.hasShadow = false
-        panel.hidesOnDeactivate = false
-        panel.isReleasedWhenClosed = false
-        panel.ignoresMouseEvents = true
+        panel = OverlayCanvas.makePanel(frame: CGRect(origin: .zero, size: Self.size))
         // Out of every capture (the planner's picture of the screen too), but for snapshots.
         panel.sharingType = AppDefaults.snapshotting ? .readOnly : .none
         panel.title = "Morse"
@@ -48,7 +38,7 @@ final class DoPanel {
 
     /// Bottom center of the screen in front, above the Dock, like the dictation pill.
     private func place() {
-        guard let screen = NSScreen.main else { return }
+        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
         let frame = Pill.frame(size: Self.size, screen: screen.frame, visible: screen.visibleFrame)
         panel.setFrame(frame, display: true)
     }
@@ -62,12 +52,13 @@ struct DoPillView: View {
         VStack {
             Spacer(minLength: 0)
             HStack(spacing: Look.Space.x8) {
-                mark
+                mark.layoutPriority(1)
                 VStack(alignment: .leading, spacing: Look.Space.x2) {
                     Text(title)
                         .font(Look.bodyMedium)
                         .foregroundStyle(Look.capsuleInk)
                         .lineLimit(1)
+                        .truncationMode(.middle)
                     if let detail {
                         Text(detail)
                             .font(Look.callout)
@@ -79,7 +70,8 @@ struct DoPillView: View {
             .padding(.horizontal, Look.Space.x16)
             .padding(.vertical, Look.Space.x8)
             .background(Capsule().fill(Look.capsule))
-            .fixedSize()
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: DoPanel.size.width - Look.Space.x16)
             .accessibilityElement(children: .combine)
         }
         .frame(width: DoPanel.size.width, height: DoPanel.size.height, alignment: .bottom)
@@ -88,7 +80,7 @@ struct DoPillView: View {
     @ViewBuilder private var mark: some View {
         switch session.phase {
         case .listening:
-            Image(systemName: "waveform").foregroundStyle(Look.voiceGlow)
+            Image(systemName: "waveform").foregroundStyle(Look.recording)
         case .thinking, .acting:
             Mark.working.view(height: Look.Space.x16).foregroundStyle(Look.capsuleInk)
         case .confirming(let countdown):
