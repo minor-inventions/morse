@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The Insights page (spec #251, board P1–P4): a printout of `% morse stats` on a monospaced
 /// grid. `InsightsPage` prints every number from the daily counts file; this lays them out.
-/// Nothing moves.
+/// Nothing moves but the companion's eyes on a milestone day (`TapeLine`'s `looksUp`).
 struct InsightsView: View {
     let model: AppModel
     @State private var taught = 0

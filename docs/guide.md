@@ -174,6 +174,9 @@ week's words, dictations, code names and words taught in the Dictionary, every w
 with its first day and its words, and the apps you dictated into most this week. Point at a
 day for its words and dictations. In dark mode the page is a terminal. It reads the daily
 counts file; it never goes back through your history.
+On the day your total passes 100,000 words (then 250,000, 500,000 and each million), the
+page prints "crossed 100,000 today" on its own line above the companion, which looks up at
+it once. The next day it's gone. Morse never sends a notification about it.
 
 Select a row, press ↑ or ↓ to move, then press ⌘C or Return to copy.
 In **Assistant**, this copies the answer if available. Right-click for **Copy question**.

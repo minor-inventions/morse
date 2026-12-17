@@ -50,11 +50,13 @@ struct InsightsTapeBlock: View {
                     .foregroundStyle(line.isThisWeek ? Page.ink : Page.quiet)
                     .accessibilityHidden(true)
                     Color.clear.frame(width: cells(Page.tape - Page.total - Page.totalWidth))
+                    let crossed = line.isThisWeek ? readout.milestone : nil
                     TapeLine(
                         marks: line.days.map(\.mark), scale: .page, companion: line.isThisWeek,
-                        hovered: line.days.first { $0.date == hovered }?.mark.start
+                        hovered: line.days.first { $0.date == hovered }?.mark.start, looksUp: crossed != nil
                     )
                     .overlay(alignment: .topLeading) { pointers(line) }
+                    .overlay(alignment: .topLeading) { crossed.map { milestone($0, after: line) } }
                     .zIndex(1)
                 }
                 .frame(height: Page.row)
@@ -63,6 +65,18 @@ struct InsightsTapeBlock: View {
                 .accessibilityLabel(line.spoken)
             }
         }
+    }
+
+    /// Board frame P5: "crossed 100,000 today" on the row above the companion, starting where
+    /// it does. Only on the crossing day; the page's other days leave it out.
+    private func milestone(_ number: String, after line: InsightsPage.Line) -> some View {
+        let cells = line.days.last.map { $0.mark.start + $0.mark.cells } ?? 0
+        return (Text("crossed ") + Text(number).font(Page.strong) + Text(" today"))
+            .fixedSize()
+            .frame(height: Page.row)
+            .offset(x: TapeScale.page.companionStart(after: cells), y: -Page.row)
+            .allowsHitTesting(false)
+            .accessibilityLabel("Crossed \(number) words today")
     }
 
     /// Hover targets over each day, and the hovered day's tooltip hanging under it.
