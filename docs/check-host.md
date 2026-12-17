@@ -79,7 +79,9 @@ microphone allowed, accessibility allowed".
 ### Live test
 
 A helper keeps the original clipboard in memory and puts it back when the runner exits,
-even if the runner is killed. A newer ordinary copy takes precedence. The test stops
+even if the runner is killed. On an interrupted run the helper quits the test build
+before restoring, so it cannot paste over the original later. A newer ordinary copy
+takes precedence. The test stops
 before replacing an unreadable or concealed item. To exercise recovery on a private
 pasteboard without opening Morse, run this on a Mac.
 

@@ -10,9 +10,9 @@ final class LiveClipboard {
     private let lifetime = Pipe()
     private let ready = Pipe()
 
-    init(board: NSPasteboard = .general) throws {
+    init(board: NSPasteboard, app: String = "") throws {
         helper.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
-        helper.arguments = ["--keep-clipboard", board.name.rawValue]
+        helper.arguments = ["--keep-clipboard", board.name.rawValue, app]
         helper.standardInput = lifetime
         helper.standardOutput = ready
         try helper.run()
@@ -27,6 +27,8 @@ final class LiveClipboard {
     }
 
     func restore() throws {
+        // An explicit finish means the runner already waited for the paste.
+        try lifetime.fileHandleForWriting.write(contentsOf: Data([0]))
         try lifetime.fileHandleForWriting.close()
         helper.waitUntilExit()
         guard helper.terminationStatus == 0 else { throw Failure.couldNotRestoreClipboard }
@@ -36,21 +38,47 @@ final class LiveClipboard {
 
     static func runHelperIfNeeded() {
         let args = CommandLine.arguments
-        guard args.count == 3, args[1] == "--keep-clipboard" else { return }
-        // A terminal interrupt can reach the whole process group. The runner's pipe
-        // still closes, so the helper must survive long enough to see EOF.
+        guard args.count == 4, args[1] == "--keep-clipboard" else { return }
+        // A terminal interrupt can reach the whole process group.
         _ = setpgid(0, 0)
         for sig in [SIGINT, SIGTERM, SIGHUP, SIGPIPE] { signal(sig, SIG_IGN) }
         let board = NSPasteboard(name: NSPasteboard.Name(args[2]))
         let input = FileHandle.standardInput
-        guard !input.readData(ofLength: 1).isEmpty else { exit(0) }
+        guard input.readData(ofLength: 1) == Data([1]) else { exit(0) }
+
+        // Bind once to the exact Dev build the runner launched. Never look up a
+        // replacement by name after the runner dies. Private-board tests have no app.
+        var writer: NSRunningApplication?
+        if board.name == .general {
+            let path = URL(fileURLWithPath: args[3]).resolvingSymlinksInPath().path
+            writer = NSRunningApplication.runningApplications(withBundleIdentifier: "fyi.savi.morse.dev")
+                .first { $0.bundleURL?.resolvingSymlinksInPath().path == path }
+            guard writer != nil else { exit(1) }
+        }
         guard let saved = SavedClipboard(board) else { exit(1) }
+        var finished = false
         repeat {
             board.prepareForNewContents(with: .currentHostOnly)
             guard board.setData(Data(), forType: markerType), board.setString(marker, forType: .string),
                 (try? FileHandle.standardOutput.write(contentsOf: Data([1]))) != nil
             else { break }
-        } while !input.readData(ofLength: 1).isEmpty && saved.ownsTestContents
+            let request = input.readData(ofLength: 1)
+            finished = request == Data([0])
+            if request != Data([1]) { break }
+        } while saved.ownsTestContents
+        if !finished {
+            // A killed runner can't wait for recognition. Stop the writer first,
+            // then give a posted ⌘V the same settling time as a secure paste.
+            if let writer, !writer.isTerminated {
+                writer.terminate()
+                let end = Date().addingTimeInterval(2)
+                while !writer.isTerminated {
+                    if Date() >= end { writer.forceTerminate() }
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+                }
+            }
+            Thread.sleep(forTimeInterval: 1.2)
+        }
         exit(saved.restore() ? 0 : 1)
     }
 }
@@ -70,7 +98,9 @@ private struct SavedClipboard {
         for item in source {
             let copy = NSPasteboardItem()
             for type in item.types {
-                guard let data = item.data(forType: type), copy.setData(data, forType: type) else { return nil }
+                guard let data = item.data(forType: type), copy.setData(data, forType: type) else {
+                    return nil
+                }
             }
             copies.append(copy)
         }

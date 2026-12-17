@@ -255,7 +255,11 @@ struct Result {
     let clipboardRight: Bool
 }
 let clipboardMark = LiveClipboard.marker
-let savedClipboard = try LiveClipboard()
+guard let savedClipboard = try? LiveClipboard(board: .general, app: app) else {
+    print("Could not start clipboard protection. Stopping the live test.")
+    closeOwnPage(target)
+    exit(1)
+}
 var results: [Result] = []
 var groups: [String] = []
 let plain = clips.filter { $0.sentence < sentences.count }
@@ -278,7 +282,11 @@ for (group, mode, gain, groupClips) in plan {
         }
         clearPage()
         // Something of "the user's" on the clipboard: a dictation replaces it; a password, never.
-        try savedClipboard.mark()
+        guard (try? savedClipboard.mark()) != nil else {
+            print("Could not protect the clipboard. Stopping the live test.")
+            closeOwnPage(target)
+            exit(1)
+        }
         feed(clip, gain: gain)
         let clipMs = Int(clip.seconds * 1000)
         if mode == "hold" {
@@ -371,8 +379,12 @@ print("\(clipboardExpected) after \(clipboardCount)")
 let sorted = Set(morseLog(containing: "front: ", since: runsStarted))
 sorted.sorted().forEach { print("Morse saw \($0)") }
 
-try savedClipboard.restore()
+let restored = (try? savedClipboard.restore()) != nil
 closeOwnPage(target)
+if !restored {
+    print("Could not restore the clipboard.")
+    exit(1)
+}
 
 // Morse's own trace for these runs: names and milliseconds, never text.
 let traces = morseLog(containing: "release→paste", since: runsStarted)
