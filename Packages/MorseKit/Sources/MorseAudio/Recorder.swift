@@ -161,7 +161,8 @@ public final class Recorder: @unchecked Sendable {
         guard running, let source else { return ([], false) }
         let stoppedAt = hostTime()
         let wait = Self.longestTailWait.components
-        let deadline = stoppedAt + AVAudioTime.hostTime(forSeconds: Double(wait.seconds) + Double(wait.attoseconds) * 1e-18)
+        let waitSeconds = Double(wait.seconds) + Double(wait.attoseconds) * 1e-18
+        let deadline = stoppedAt + AVAudioTime.hostTime(forSeconds: waitSeconds)
         trace.measure("tail") {
             while take.withLock({ $0.heardUntil }) < stoppedAt && hostTime() < deadline {
                 usleep(2_000)
