@@ -195,7 +195,9 @@ allowed only to this Mac (`CleanupSettings.swift:137`, `:203`).
 **How it works.** `~/Library/Application Support/Morse/history.json`, the last 7 days or 500
 dictations, written after the paste, never for password fields or secure input
 (`Packages/MorseKit/Sources/MorseCore/HistoryFile.swift`,
-`Packages/MorseKit/Sources/MorseCore/RecentDictations.swift`).
+`Packages/MorseKit/Sources/MorseCore/RecentDictations.swift`). Beside it, `totals.json` holds
+daily counts only (dates, numbers, app bundle IDs), written the same owner-only way and
+cleared with it (`TotalsFile.swift`, ADR 0089).
 
 **Threats.**
 - **Readable by others for a moment.** The file was written with the default mode

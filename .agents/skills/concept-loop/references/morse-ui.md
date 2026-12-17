@@ -51,7 +51,7 @@ a choice. Change a rule only with Savi, in this file.
 
 ## What we leave out on purpose
 
-From Savi's teardowns of Wispr Flow and Granola: no survey before value, no streaks,
+From Savi's teardowns of Wispr Flow and Granola: no survey before value, no streak counters or nudges,
 leaderboards, referral offers or hours-saved counters, no meeting features, no account,
 no plan upsell, no pre-checked data-sharing box. These go in `.out-of-scope/` if someone
 proposes them.

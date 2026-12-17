@@ -56,6 +56,16 @@ import Testing
         #expect(trimmed.count <= Int(5.6 * Double(second)))
     }
 
+    @Test("Speaking time leaves out the quiet before the first word and after the last")
+    func speakingSeconds() {
+        let clip =
+            tone(1, level: 0.0005) + tone(2, level: 0.05) + tone(1, level: 0.0005) + tone(1, level: 0.03)
+            + tone(3, level: 0.0005)
+        #expect(Audio.speakingSeconds(clip) == 4)
+        #expect(Audio.speakingSeconds(tone(2, level: 0.0005)) == 0)
+        #expect(Audio.speakingSeconds([]) == 0)
+    }
+
     @Test("Quiet in the middle stays")
     func keepsQuietMiddle() {
         let clip = tone(2, level: 0.05) + tone(5, level: 0.0005) + tone(2, level: 0.05)
