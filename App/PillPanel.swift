@@ -278,6 +278,7 @@ final class PillPanel {
     private func focusField() {
         DispatchQueue.main.async { [panel] in
             guard panel.takesKeys, let field = panel.contentView?.firstSubview(of: NSTextField.self) else { return }
+            field.isAutomaticTextCompletionEnabled = false  // else macOS opens its AutoFill panel under the card
             panel.makeFirstResponder(field)
         }
     }
