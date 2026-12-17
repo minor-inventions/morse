@@ -141,13 +141,23 @@ if [[ "$phase" != sign ]]; then
     # Hosted Macs have no Apple Development identity, so Xcode signs nothing; every piece
     # is signed inside-out below. project.yml makes every build Morse Dev unless told
     # otherwise: this is the one place that says Morse (ADR 0088).
+    # A build, not `xcodebuild archive`, which compiles everything again every time: a build
+    # reuses what an earlier one left in $derived (beta.yml caches the packages' part).
+    # DEPLOYMENT_POSTPROCESSING strips the app as an archive does, and the archive folder
+    # holds what an archive would: the app, which is all the signing reads, and its dSYMs.
+    built="$derived/Build/Products/Release"
+    # Xcode leaves a removed resource or helper in an app it built before: start the app fresh.
+    rm -rf "$built/Morse.app" "$built/Morse.app.dSYM"
     xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
-        -derivedDataPath "$derived" -archivePath "$archive" -quiet archive \
-        -onlyUsePackageVersionsFromResolvedFile \
+        -destination generic/platform=macOS -derivedDataPath "$derived" -quiet build \
+        -onlyUsePackageVersionsFromResolvedFile DEPLOYMENT_POSTPROCESSING=YES \
         MARKETING_VERSION="$short_version" CURRENT_PROJECT_VERSION="$build" \
         MORSE_UPDATE_FEED="$FEED_URL" MORSE_BETA_UPDATE_FEED="$BETA_FEED_URL" MORSE_UPDATE_PUBLIC_KEY="$public_key" \
         MORSE_APP_NAME="$RELEASE_APP_NAME" MORSE_BUNDLE_ID="$RELEASE_BUNDLE_ID" \
         CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO CODE_SIGNING_ALLOWED=NO
+    rm -rf "$archive" && mkdir -p "$archive/Products/Applications" "$archive/dSYMs"
+    ditto "$built/Morse.app" "$archive/Products/Applications/Morse.app"
+    for dsym in "$built"/*.dSYM; do ditto "$dsym" "$archive/dSYMs/${dsym##*/}"; done
     why=$(release_identity "$archive/Products/Applications/Morse.app") || fail "$why"
     scripts/cua.sh check "$archive/Products/Applications/Morse.app"
     if [[ "$phase" == archive ]]; then exit 0; fi
