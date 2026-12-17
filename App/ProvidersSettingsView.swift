@@ -14,17 +14,23 @@ struct ProvidersSettingsView: View {
             HStack {
                 Text("Models").font(Look.section).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Menu {
-                    ForEach(defaults, id: \.self) { provider in
-                        Button(settings.title(provider)) { navigation.push(.defaults(provider)) }
+                let providers = defaults
+                PaperPicker(
+                    title: "Use defaults from a provider",
+                    rows: providers.indices.map { .action(id: String($0), name: settings.title(providers[$0])) },
+                    current: nil, edge: .trailing
+                ) { pick in
+                    if case .action(let id) = pick, let index = Int(id), providers.indices.contains(index) {
+                        navigation.push(.defaults(providers[index]))
                     }
-                } label: {
-                    HStack(spacing: Look.Space.x8) {
-                        Text("Use defaults")
-                        Image(systemName: "chevron.down").font(Look.caption)
-                    }.font(Look.bodyMedium).foregroundStyle(Look.windowLink)
+                } label: { open in
+                    PaperTrigger(open: open) {
+                        HStack(spacing: Look.Space.x8) {
+                            Text("Use defaults")
+                            Image(systemName: "chevron.down").font(Look.caption)
+                        }.font(Look.bodyMedium).foregroundStyle(Look.windowLink)
+                    }
                 }
-                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
                 .accessibilityLabel("Use defaults from a provider")
             }
             VStack(spacing: 0) {
