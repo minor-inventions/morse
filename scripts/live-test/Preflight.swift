@@ -21,19 +21,19 @@ func secureInputHolder() -> String? {
     return name ?? pid.map { "process \($0)" } ?? "an unknown app"
 }
 
-/// When nothing landed: what was in front and which modifiers the keyboard state holds, since
-/// a ⌘V that arrives with another modifier (⌥⌘V) is a different command and only beeps. On the
-/// MacBook Pro on 2026-12-17, TextEdit beeped at Morse's ⌘V for over an hour and the cause was
-/// gone before it could be read; this reads it next time, with what Morse's ⌘V carried.
+/// When nothing landed: whether keys went to the field, which modifiers the keyboard state holds
+/// (⌥⌘V is a different command and only beeps), and what Morse's ⌘V carried. On the MacBook Pro
+/// on 2026-12-17, TextEdit beeped at Morse's ⌘V for hours and the cause was gone before it could
+/// be read; this reads it next time.
 func missNote(since: Date) -> String {
     let flags = CGEventSource.flagsState(.hidSystemState)
     let names: [(CGEventFlags, String)] = [
         (.maskCommand, "⌘"), (.maskAlternate, "⌥"), (.maskShift, "⇧"), (.maskControl, "⌃"), (.maskSecondaryFn, "fn"),
     ]
     let held = names.filter { flags.contains($0.0) }.map(\.1).joined()
-    let front = NSWorkspace.shared.frontmostApplication?.localizedName ?? "nothing"
+    let front = target.frontProblem() ?? "\(target.name) in front with the field focused"
     let sent = morseLog(containing: "pressed ⌘V", since: since).last ?? "Morse sent no ⌘V"
-    return "  (\(front) in front; modifiers held: \(held.isEmpty ? "none" : held); \(sent))"
+    return "  (\(front); modifiers held: \(held.isEmpty ? "none" : held); \(sent))"
 }
 
 /// Closes TextEdit's window for our own page without saving, so no "Save?" sheet is left
