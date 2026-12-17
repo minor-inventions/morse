@@ -94,9 +94,9 @@ import Testing
         #expect(caption.message(during: said)?.text == "Ready")
         #expect(caption.chips(above: caption.message(during: said)) == ["Clicking"])
         #expect(turn.message(during: .assistant(.working("Esc again to stop")))?.text == "Esc again to stop")
-        let countdown = Pill.assistant(.confirming(target: "Send", remaining: 2))
-        #expect(turn.message(during: countdown)?.state == .countdown)
-        #expect(turn.message(during: countdown)?.text == "“Send” in 2")
+        let countdown = Pill.assistant(.confirming(label: "Send in Gmail", remaining: 2))
+        #expect(turn.message(during: countdown)?.state == .countdown(remaining: 2))
+        #expect(turn.message(during: countdown)?.text == "Send in Gmail")
         let entries = history { $0.add("send", app: "", at: now, answer: "The full reason.", steps: []) }
         let saved = try #require(Chat.turns(history: entries).last)
         let failure = saved.message(during: .assistant(.ended(.failed, "Short reason", speaking: false)))

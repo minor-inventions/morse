@@ -173,7 +173,7 @@ final class DoCoordinator {
         session.escape()
     }
 
-    /// The countdown's Now: the step goes ahead without waiting.
+    /// The countdown’s action button takes the step without waiting.
     func goNow() { session.goNow() }
 
     /// Dictation is starting: it gets the mic and the screen.

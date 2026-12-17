@@ -86,7 +86,7 @@ import Testing
         #expect(SharedPill.shown(dictation: .listening, session: session, chatOpen: true) == .chat(.listening))
         #expect(SharedPill.shown(dictation: .working, session: session, chatOpen: true) == .chat(.working))
         let strip = SharedPill.shown(dictation: .idle, session: session)
-        #expect(strip == .assistant(.confirming(target: "Send", remaining: 2)))
+        #expect(strip == .assistant(.confirming(label: "Send", remaining: 2)))
         let failed = SharedPill.shown(dictation: .problem(.noSound), session: session, chatOpen: true)
         #expect(failed == .chat(.ready))
         let panel = CGRect(x: 0, y: 0, width: 520, height: 500)
@@ -94,7 +94,7 @@ import Testing
         #expect(Pill.clickArea(failed, panel: panel, drawn: row) == panel)
         let live = Chat.Live(id: 1, request: "send it", steps: [])
         let turn = Chat.turns(history: [], live: live).last
-        #expect(turn?.message(during: strip)?.state == .countdown)
+        #expect(turn?.message(during: strip)?.state == .countdown(remaining: 2))
     }
 
     @Test("The working strip opens the composer in Background only")

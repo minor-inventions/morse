@@ -62,9 +62,8 @@ public enum Chat {
                 case .caption(let words): return Message(text: words, state: .saying)
                 case nil: return Message(text: fallback, state: .working)
                 }
-            case .confirming(let target, let remaining, let action):
-                let text = Pill.Assist.countdown(target: target, remaining: remaining, action: action)
-                return Message(text: text, state: .countdown)
+            case .confirming(let label, let remaining):
+                return Message(text: label, state: .countdown(remaining: remaining))
             case .listening, .ended: return nil
             }
         }
@@ -105,7 +104,7 @@ public enum Chat {
     /// One row throughout a request, from the first step to the reply in history.
     public struct Message: Equatable, Sendable {
         public enum State: Equatable, Sendable {
-            case working, saying, countdown, ended, saved
+            case working, saying, countdown(remaining: Int), ended, saved
         }
 
         public let text: String

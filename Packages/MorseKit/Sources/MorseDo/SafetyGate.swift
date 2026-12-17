@@ -19,17 +19,31 @@ public struct Confirmation: Sendable, Equatable {
     public var source: String
     /// Where it is on screen (global points, top left), when known: the countdown shows there too.
     public var place: CGRect?
-    /// What happens to `target`: "press", or "replace the text in".
-    public var action: String
+    /// What the button authorizes. Never carry the text being typed.
+    public enum Action: Sendable, Equatable {
+        case named, press, click
+        case type(Keys), typeInto(Keys), replace(Keys)
+    }
+    public enum Keys: Sendable {
+        case plain, returnKey, tabSpace, tabReturn
+        init(returns: Bool, tabs: Bool) {
+            self = tabs ? (returns ? .tabReturn : .tabSpace) : (returns ? .returnKey : .plain)
+        }
+    }
+    public var action: Action
 
-    public init(target: String, source: String, place: CGRect? = nil, action: String = "press") {
+    /// The app the gate found at the target, for display only.
+    public var app: String
+
+    public init(target: String, source: String, place: CGRect? = nil, action: Action = .named, app: String = "") {
         self.target = target
         self.source = source
         self.place = place
         self.action = action
+        self.app = app
     }
 
-    /// The same step, flagged the same way. Where it shows is only for drawing.
+    /// The same step, flagged the same way. The app name and position are for display only.
     public static func == (a: Self, b: Self) -> Bool {
         a.target == b.target && a.source == b.source && a.action == b.action
     }
@@ -106,7 +120,9 @@ public struct SafetyGate: Sendable {
         guard let reach = await reach(command, on: observation) else { return .go }
         let confirm = { (source: String) in
             GateVerdict.confirm(
-                Confirmation(target: reach.name, source: source, place: reach.place, action: reach.action))
+                Confirmation(
+                    target: reach.name, source: source, place: reach.place, action: reach.action,
+                    app: reach.unknownPoint ? "" : reach.facts.app))
         }
         if reach.always { return confirm("rules") }
         let context = DecisionContext(
@@ -149,8 +165,7 @@ public struct SafetyGate: Sendable {
         var facts: ControlFacts
         /// For the pill: "Send".
         var name: String
-        /// For the pill: what happens to `name`.
-        var action = "press"
+        var action: Confirmation.Action = .named
         /// For the decision model: "press the button "Send"".
         var step: String
         /// Waits on the countdown without asking: what it reaches can't be read in time.
@@ -160,6 +175,8 @@ public struct SafetyGate: Sendable {
         var judged = true
         /// Where it is, for the countdown on screen: nil for keys, which land wherever focus is.
         var place: CGRect?
+        /// Without a hit, the observation's app may not own this point.
+        var unknownPoint = false
     }
 
     /// A spot the size of a fingertip around `point`.
@@ -173,9 +190,11 @@ public struct SafetyGate: Sendable {
             guard let point = observation.geometry?.point(pixel) else { return nil }
             let hit = await targets.hit(at: point)
             let what = hit.map { Self.describe($0.role, $0.label) } ?? "a point on screen"
+            let label = Self.label(hit)
             return Reach(
-                facts: facts(hit, observation), name: Self.label(hit) ?? "this click", step: "\(command.verb) \(what)",
-                judged: Self.label(hit) != nil, place: Self.spot(point))
+                facts: facts(hit, observation), name: label ?? "this click", action: label == nil ? .click : .named,
+                step: "\(command.verb) \(what)", judged: label != nil, place: Self.spot(point), unknownPoint: hit == nil
+            )
         case .drag(let from, let to):
             // Where it's dropped decides what a drag does: onto the Trash, into a folder.
             guard let start = observation.geometry?.point(from), let end = observation.geometry?.point(to) else {
@@ -187,7 +206,8 @@ public struct SafetyGate: Sendable {
             let onto = target.map { Self.describe($0.role, $0.label) } ?? "another point"
             return Reach(
                 facts: facts(target, observation), name: "drop onto " + (Self.label(target) ?? "this point"),
-                step: "drag \(what) onto \(onto)", judged: Self.label(target) != nil, place: Self.spot(end))
+                step: "drag \(what) onto \(onto)", judged: Self.label(target) != nil, place: Self.spot(end),
+                unknownPoint: target == nil)
         case .pressControl(let number):
             guard let control = observation.control(number) else { return nil }
             return Self.control(control, number, observation, step: "press")
@@ -204,7 +224,8 @@ public struct SafetyGate: Sendable {
                 ? "replace the text\(returns ? ", typing text ending in return," : "") in"
                 : "type text ending in return into"
             var reach = Self.control(control, number, observation, step: step)
-            if replaces { reach.action = "replace the text in" }
+            let keys = Confirmation.Keys(returns: returns, tabs: tabs)
+            reach.action = replaces ? .replace(keys) : .typeInto(keys)
             reach.always = tabs
             reach.judged = false
             return reach
@@ -213,7 +234,9 @@ public struct SafetyGate: Sendable {
             let focus = await focus(observation)
             let letter = chord.modifiers.isEmpty && chord.key.count == 1 && !Self.editable(focus)
             guard Self.commits(chord) || letter else { return nil }
-            return keys("press \(chord.written)", at: focus, observation)
+            var reach = keys("press \(chord.written)", at: focus, observation)
+            reach.action = .press
+            return reach
         case .type(let text):
             // Outside a text field, typed letters are keys: a space presses a button, a
             // letter fires a web page's shortcut.
@@ -222,14 +245,16 @@ public struct SafetyGate: Sendable {
             // After select-all in a draft, typing replaces the whole draft.
             var replaces = false
             if Self.editable(focus), let pid = observation.pid { replaces = await targets.replacing(pid: pid) }
-            guard returns || Self.tabsAway(text) || !Self.editable(focus) || replaces else { return nil }
+            let tabs = Self.tabsAway(text)
+            guard returns || tabs || !Self.editable(focus) || replaces else { return nil }
             let typing = returns ? "type text ending in return" : "type keys"
             var reach = keys(replaces ? "replace all the selected text: " + typing : typing, at: focus, observation)
+            let keys = Confirmation.Keys(returns: returns, tabs: tabs)
+            reach.action = replaces ? .replace(keys) : .type(keys)
             if replaces {
-                reach.action = "replace the text in"
                 reach.name = focus.map { $0.label.isEmpty ? $0.window : $0.label } ?? reach.name
             }
-            reach.always = Self.tabsAway(text)
+            reach.always = tabs
             return reach
         case .move, .scroll, .focus, .open, .wait, .say, .show, .ask, .done:
             return nil
@@ -251,9 +276,10 @@ public struct SafetyGate: Sendable {
         let role = control.secure ? kAXSecureTextFieldSubrole : AppControls.role(named: control.role)
         let facts = ControlFacts(
             role: role, label: control.label ?? "", window: observation.window ?? "", app: observation.app ?? "")
+        let unnamed = facts.label.isEmpty
         return Reach(
-            facts: facts, name: control.label ?? "#\(number)", step: "\(step) " + describe(role, control.label ?? ""),
-            judged: !(control.label ?? "").isEmpty, place: control.frame)
+            facts: facts, name: unnamed ? "#\(number)" : facts.label, action: unnamed ? .press : .named,
+            step: "\(step) " + describe(role, facts.label), judged: !unnamed, place: control.frame)
     }
 
     private func focus(_ observation: Sight) async -> ScreenReader.Hit? {

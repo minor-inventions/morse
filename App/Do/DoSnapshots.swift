@@ -3,6 +3,14 @@
     import MorseShell
 
     extension DoCoordinator {
+        static let sendCountdown = SharedPill.Session(.confirming(.init(target: "Send", remaining: 2, app: "Gmail")))
+        static let deleteCountdown = SharedPill.Session(
+            .confirming(
+                .init(
+                    target: "Delete all 214 conversations in the Archive folder permanently",
+                    remaining: 1, app: "Mail")))
+        static let reducedCountdown = SharedPill.Session(.confirming(.init(target: "Send", remaining: 3, app: "Gmail")))
+
         /// Each state the assistant shows in the pill, for `just snapshots`, with no run behind it.
         static let snapshotSessions: [(String, SharedPill.Session)] = [
             ("listening", .init(.listening(""))),
@@ -16,13 +24,9 @@
                     .acting("Typing “on my way”"), said: "I wrote “On my way!” to Sam. Sending in 3 seconds.",
                     speaking: true)
             ),
-            ("countdown", .init(.confirming(.init(target: "Send", remaining: 3)))),
-            (
-                "countdown-long",
-                .init(
-                    .confirming(
-                        .init(target: "Delete all 214 conversations in the Archive folder permanently", remaining: 2)))
-            ),
+            ("countdown", sendCountdown),
+            ("countdown-long", deleteCountdown),
+            ("countdown-reduced", reducedCountdown),
             ("done", .init(.finished("Replied to Sam"), speaking: true)),
             ("failed", .init(.failed("Pick a model for the assistant in Settings"))),
             ("failed-private", .init(.failed(AgentError.privateScreen.line))),
@@ -41,6 +45,7 @@
         func snapshotAssistant(_ save: (NSWindow, String) -> Void) async {
             let real = recent
             defer {
+                pill.reduceOverride = nil
                 showForSnapshot(recent: real)
                 NSApp.appearance = nil
                 closeChat()
@@ -49,6 +54,7 @@
             for (look, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
                 NSApp.appearance = appearance
                 for (name, session) in DoCoordinator.snapshotSessions {
+                    pill.reduceOverride = name.hasSuffix("-reduced")
                     let panel = snapshotPill(SharedPill.shown(dictation: .idle, session: session), level: 0.6)
                     try? await Task.sleep(for: .milliseconds(400))
                     save(panel, "pill-do-\(name)\(look)")
@@ -81,7 +87,15 @@
                     ("chat-typing-chip-expanded", .assistant(.ended(.done, "Drafted.", speaking: false)), false),
                     ("chat-working", .assistant(.working("Typing “see you at 1”")), true),
                     ("chat-midrun", SharedPill.shown(dictation: .idle, session: midrun), true),
-                    ("chat-countdown", .assistant(.confirming(target: "Send", remaining: 3)), true),
+                    ("chat-countdown", SharedPill.shown(dictation: .idle, session: DoCoordinator.sendCountdown), true),
+                    (
+                        "chat-countdown-long",
+                        SharedPill.shown(dictation: .idle, session: DoCoordinator.deleteCountdown), true
+                    ),
+                    (
+                        "chat-countdown-reduced",
+                        SharedPill.shown(dictation: .idle, session: DoCoordinator.reducedCountdown), true
+                    ),
                     ("chat-finished", .assistant(.ended(.done, "Sent to Priya.", speaking: false)), false),
                     (
                         "chat-two-lines", .assistant(.saying(step: "Opening Calendar", words: answer, speaking: true)),
@@ -116,6 +130,7 @@
                     pill.chat = Chat.turns(history: history.entries, live: running ? request : nil, choices: offered)
                     let step = Chat.StepID(turn: String(request.id), index: request.steps.count - 1)
                     pill.expandForSnapshot(name.hasSuffix("-expanded") ? step : nil)
+                    pill.reduceOverride = name.hasSuffix("-reduced")
                     let panel = snapshotPill(shown, level: 0.6)
                     try? await Task.sleep(for: .milliseconds(500))
                     save(panel, "pill-\(name)\(look)")

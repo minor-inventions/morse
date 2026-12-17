@@ -1,8 +1,9 @@
 import MorseCore
+import MorseShell
 import SwiftUI
 
 /// The assistant's faces in the pill dictation uses: one line while it listens, works or
-/// ends; the step with what it said under it; the countdown with Cancel and Now. Always on the
+/// ends; the step with what it said under it; the countdown and its cancel button. Always on the
 /// dark capsule, so they're drawn dark whatever the Mac's appearance.
 struct AssistFace: View {
     let assist: Pill.Assist
@@ -17,9 +18,8 @@ struct AssistFace: View {
                 Strip(lead: .working, text: step)
             case .saying(let step, let words, let speaking):
                 Caption(step: step, words: words, speaking: speaking)
-            case .confirming(let target, let remaining, let action):
-                Countdown(
-                    text: Pill.Assist.countdown(target: target, remaining: remaining, action: action), model: model)
+            case .confirming(let label, let remaining):
+                Countdown(text: label, remaining: remaining, model: model)
             case .ended(let ending, let text, let speaking):
                 Strip(lead: Strip.Lead(ending), text: text, speaking: speaking)
                     // Clicked, it opens the chat, where the request and its reply are kept.
@@ -118,61 +118,91 @@ private struct Caption: View {
     }
 }
 
-/// The seconds before a step that could send, delete or pay. The same countdown shows at
-/// what it acts on.
+/// The session owns the deadline. Pressing the filling button takes the step early.
 struct Countdown: View {
     let text: String
+    let remaining: Int
     let model: PillPanel.Model
     var inChat = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.pixelLength) private var pixel
     @State private var settled = false
 
     var body: some View {
-        HStack(spacing: AssistInset.countdownGap) {
-            Text(text)
-                .font(Look.bodyMedium, tabular: true)
-                .lineLimit(inChat ? 2 : 1)
-                .truncationMode(.middle)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: Look.Space.x6) {
-                Button("Cancel", action: model.cancel).buttonStyle(PillButton(prominent: false))
-                Button("Now", action: model.now)
-                    .buttonStyle(PillButton(prominent: true))
-                    // A click already aimed at a draft must not confirm the action that
-                    // replaced it. Cancel, Esc and the countdown itself never wait.
-                    .disabled(inChat && model.replacingTyping && !settled)
-                    .task {
-                        guard inChat, model.replacingTyping else { return }
-                        do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
-                        settled = true
-                    }
+        let showSeconds = model.reduceOverride ?? reduceMotion
+        HStack(spacing: Look.Space.x6) {
+            Button(action: model.cancel) {
+                Image(systemName: "xmark")
+                    .font(Look.label)
+                    .foregroundStyle(Look.capsuleInk)
+                    .frame(width: AssistInset.button, height: AssistInset.button)
+                    .background(Look.capsuleInk.opacity(0.06), in: Circle())
+                    .overlay { Circle().strokeBorder(Look.capsuleInk.opacity(0.25), lineWidth: pixel) }
+                    .contentShape(Circle())
             }
             .fixedSize()
+            .accessibilityLabel("Cancel")
+            .help("Cancel (Esc)")
+            Button(action: model.now) {
+                HStack(spacing: Look.Space.x4) {
+                    Text(text).lineLimit(1).truncationMode(.middle)
+                    if showSeconds { Text("· \(remaining)").fixedSize() }
+                }
+                .font(Look.bodyMedium, tabular: showSeconds)
+                .foregroundStyle(Look.capsule)
+                .padding(.horizontal, Look.Space.x12)
+                .frame(height: AssistInset.button)
+                .background {
+                    if showSeconds {
+                        Look.capsuleInk
+                    } else {
+                        CountdownFill(remaining: remaining).id(remaining)
+                    }
+                }
+                .clipShape(Capsule())
+                .contentShape(Capsule())
+            }
+            .accessibilityLabel(text)
+            .accessibilityValue(remaining == 1 ? "1 second left" : "\(remaining) seconds left")
+            .accessibilityHint("Act now")
+            // Measure once when the action appears. Later pointer moves and ticks don't rearm it.
+            .disabled(!settled)
+            .background {
+                GeometryReader { button in
+                    Color.clear.task {
+                        let delay = SharedPill.countdownDelay(
+                            inChat: inChat, replacingTyping: model.replacingTyping, action: button.frame(in: .global),
+                            pointer: model.pointerInWindow(), panelHeight: PillPanel.size.height)
+                        if delay > .zero {
+                            do { try await Task.sleep(for: delay) } catch { return }
+                        }
+                        settled = true
+                    }
+                }
+            }
         }
-        .padding(.leading, inChat ? 0 : AssistInset.text)
-        .padding(.trailing, inChat ? 0 : Look.Space.x6)
+        .buttonStyle(.plain)
+        .padding(.horizontal, inChat ? 0 : Look.Space.x6)
         .frame(minHeight: inChat ? nil : 40)
-        .foregroundStyle(Look.capsuleInk)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(text)
-        .accessibilityHint("Esc also cancels")
     }
 }
 
-private struct PillButton: ButtonStyle {
-    let prominent: Bool
+/// Each whole-second tick starts a fresh segment, leaving both buttons in place.
+private struct CountdownFill: View {
+    let remaining: Int
+    @State private var tick = ContinuousClock.now
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(Look.label)
-            .foregroundStyle(prominent ? Look.capsule : Look.capsuleInk)
-            .padding(.horizontal, AssistInset.button)
-            .frame(height: 26)
-            .background(
-                prominent ? AnyShapeStyle(Look.capsuleInk) : AnyShapeStyle(Color.white.opacity(0.14)),
-                in: Capsule()
-            )
-            .contentShape(Capsule())
-            .brightness(configuration.isPressed ? -0.08 : 0)
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 30)) { _ in
+            let elapsed = tick.duration(to: .now) / .seconds(1)
+            let fill = SharedPill.countdownFill(remaining: remaining, elapsed: elapsed)
+            Look.capsuleInk
+                .scaleEffect(x: fill, y: 1, anchor: .leading)
+                .background(Look.capsuleInk.opacity(0.58))
+                .background(Look.capsule)
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -219,7 +249,6 @@ private enum AssistInset {
     static let gap: CGFloat = 9
     /// The caption lines up with the step's words: the beat and its gap.
     static let underBeat: CGFloat = 17
-    /// Between the countdown and its buttons, and inside a button.
-    static let countdownGap: CGFloat = 10
-    static let button: CGFloat = 10
+    /// Same height for the action and its round cancel button.
+    static let button: CGFloat = 28
 }
