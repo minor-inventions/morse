@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 import Security
 
 /// Where API keys live. The real one is the macOS Keychain; tests use a fake.
@@ -20,7 +21,8 @@ extension KeyStore {
 public struct Keychain: KeyStore {
     public let service: String
 
-    public init(service: String = "fyi.savi.morse.cleanup") {
+    /// `fyi.savi.morse.cleanup`, or Morse Dev's own (`AppIdentity`).
+    public init(service: String = AppIdentity.current.keychainService) {
         self.service = service
     }
 

@@ -84,8 +84,9 @@ main() {
         install)
             # Build, keep a copy for this Mac, then install there. The host's install is
             # recorded, not fatal: this Mac still gets the build if it fails there.
-            command="just _install-build && ditto .build/xcode-release/Build/Products/Release/Morse.app \"\$MORSE_HOST_OUT/Morse.app\" && { just _install-app .build/xcode-release/Build/Products/Release/Morse.app$(quote ${args[@]+"${args[@]}"}); echo \$? >\"\$MORSE_HOST_OUT/installed\"; true; }"
-            fetch_from=Morse.app
+            command="just _install-build && ditto \".build/xcode-release/Build/Products/Release/Morse Dev.app\" \"\$MORSE_HOST_OUT/release/Morse Dev.app\" && { just _install-app \".build/xcode-release/Build/Products/Release/Morse Dev.app\"$(quote ${args[@]+"${args[@]}"}); echo \$? >\"\$MORSE_HOST_OUT/installed\"; true; }"
+            # The folder, not the app: no space in the path rsync sends to the host.
+            fetch_from=release/
             fetch_to=.build/host-release/
             ;;
         *) echo "on-host: unknown recipe $recipe" >&2; exit 2 ;;
@@ -123,13 +124,13 @@ main() {
     fi
 
     if [[ $recipe == install ]]; then
-        just _install-app .build/host-release/Morse.app ${args[@]+"${args[@]}"} || exit 1
-        here_hash=$(shasum -a 256 /Applications/Morse.app/Contents/MacOS/Morse | cut -c1-12)
+        just _install-app ".build/host-release/Morse Dev.app" ${args[@]+"${args[@]}"} || exit 1
+        here_hash=$(shasum -a 256 "/Applications/Morse Dev.app/Contents/MacOS/Morse Dev" | cut -c1-12)
         if [[ ${host_installed:-1} != 0 ]]; then
             echo "install: installed here ($here_hash), but not on $host (its install step failed, above)"
             exit 1
         fi
-        there_hash=$(ssh "${host_ssh_opts[@]}" "$host" "shasum -a 256 /Applications/Morse.app/Contents/MacOS/Morse" | cut -c1-12)
+        there_hash=$(ssh "${host_ssh_opts[@]}" "$host" "shasum -a 256 '/Applications/Morse Dev.app/Contents/MacOS/Morse Dev'" | cut -c1-12)
         if [[ $here_hash != "$there_hash" ]]; then
             echo "install: the two Macs have different builds ($here_hash here, ${there_hash:-unknown} on $host)" >&2
             exit 1

@@ -1,7 +1,8 @@
 import Foundation
 
-/// Morse copies on one Mac, such as a local build and the beta, read the same Keychain
-/// record. A refresh token works once, so only one copy renews an account at a time.
+/// Morse processes on one Mac can read the same Keychain record (two copies of one build,
+/// or `morse-do` beside the app; Morse Dev has its own records). A refresh token works once,
+/// so only one renews an account at a time.
 struct ChatGPTRenewalLock: Sendable {
     let folder: URL
 

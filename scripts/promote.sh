@@ -11,10 +11,10 @@
 set -euo pipefail
 
 TEAM_ID="7V37E9XS66"
-BUNDLE_ID="fyi.savi.morse"
 RELEASES_REPO="minor-inventions/morse-releases"
 
 cd "$(dirname "$0")/.."
+. scripts/release-identity.sh
 fail() { printf '\n✗ %s\n' "$*" >&2; exit 1; }
 step() { printf '\n▸ %s\n' "$*"; }
 
@@ -92,7 +92,7 @@ spctl --assess --type open --context context:primary-signature "$dmg" || fail "G
 hdiutil attach -quiet -readonly -nobrowse -noautoopen -mountpoint "$mount" "$dmg"
 app="$mount/Morse.app"
 info="$app/Contents/Info.plist"
-[[ "$(plutil -extract CFBundleIdentifier raw "$info")" == "$BUNDLE_ID" ]] || fail "Bundle id is not $BUNDLE_ID"
+why=$(release_identity "$app") || fail "$why"
 [[ "$(plutil -extract CFBundleShortVersionString raw "$info")" == "$version" ]] || fail "The app's version is not $version"
 [[ "$(plutil -extract CFBundleVersion raw "$info")" == "$build" ]] || fail "The app's build is not $build"
 [[ "$(plutil -extract SUPublicEDKey raw "$info")" == "$public_key" ]] || fail "The app trusts another update key"

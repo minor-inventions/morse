@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 build="$PWD/.build/xcode-check-unsigned/Build"
 products="$build/Products/Debug"
-contents="$products/Morse.app/Contents"
+contents="$products/Morse Dev.app/Contents"
 checkouts="$PWD/.build/xcode/SourcePackages/checkouts"
 maps="$build/Intermediates.noindex/GeneratedModuleMaps"
 out="$PWD/.build/control-fixtures"
@@ -20,5 +20,5 @@ xcrun swiftc -swift-version 6 -parse-as-library -I "$products" \
     -I "$checkouts/zstd/lib" -Xcc "-fmodule-map-file=$maps/yyjson.modulemap" \
     -F "$products" -F "$contents/Frameworks" \
     -Xlinker -rpath -Xlinker "$contents/MacOS" -Xlinker -rpath -Xlinker "$contents/Frameworks" \
-    "$contents/MacOS/Morse.debug.dylib" Tools/control-fixtures/{Interface,CompanionChecks}.swift -o "$out/Interface"
+    "$contents/MacOS/Morse Dev.debug.dylib" Tools/control-fixtures/{Interface,CompanionChecks}.swift -o "$out/Interface"
 scripts/app-lock.sh "$out/Interface" "$out" "$contents/Helpers/cua-driver"

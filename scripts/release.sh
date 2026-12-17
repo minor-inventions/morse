@@ -20,7 +20,6 @@ if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
 fi
 
 TEAM_ID="7V37E9XS66"
-BUNDLE_ID="fyi.savi.morse"
 RELEASES_REPO="minor-inventions/morse-releases"
 FEED_URL="https://github.com/${RELEASES_REPO}/releases/latest/download/appcast.xml"
 BETA_FEED_URL="https://raw.githubusercontent.com/${RELEASES_REPO}/main/beta/appcast.xml"
@@ -28,6 +27,8 @@ ENTITLEMENTS_ALLOWED="com.apple.security.device.audio-input"
 
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
+. scripts/release-identity.sh
+BUNDLE_ID=$RELEASE_BUNDLE_ID
 
 fail() { printf '\n✗ %s\n' "$*" >&2; exit 1; }
 step() { printf '\n▸ %s\n' "$*"; }
@@ -138,13 +139,16 @@ if [[ "$phase" != sign ]]; then
     scripts/cua.sh ensure
     xcodegen generate --quiet
     # Hosted Macs have no Apple Development identity, so Xcode signs nothing; every piece
-    # is signed inside-out below.
+    # is signed inside-out below. project.yml makes every build Morse Dev unless told
+    # otherwise: this is the one place that says Morse (ADR 0088).
     xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
         -derivedDataPath "$derived" -archivePath "$archive" -quiet archive \
         -onlyUsePackageVersionsFromResolvedFile \
         MARKETING_VERSION="$short_version" CURRENT_PROJECT_VERSION="$build" \
         MORSE_UPDATE_FEED="$FEED_URL" MORSE_BETA_UPDATE_FEED="$BETA_FEED_URL" MORSE_UPDATE_PUBLIC_KEY="$public_key" \
+        MORSE_APP_NAME="$RELEASE_APP_NAME" MORSE_BUNDLE_ID="$RELEASE_BUNDLE_ID" \
         CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO CODE_SIGNING_ALLOWED=NO
+    why=$(release_identity "$archive/Products/Applications/Morse.app") || fail "$why"
     scripts/cua.sh check "$archive/Products/Applications/Morse.app"
     if [[ "$phase" == archive ]]; then exit 0; fi
 fi
@@ -154,6 +158,7 @@ fi
 step "Signing"
 app="$work/Morse.app"
 ditto "$archive/Products/Applications/Morse.app" "$app"
+why=$(release_identity "$app") || fail "$why"
 scripts/cua.sh check "$app"
 # Sign every piece inside-out with our identity and the hardened runtime, as Sparkle's docs
 # say for a non-sandboxed app, then Morse itself last with its entitlements.

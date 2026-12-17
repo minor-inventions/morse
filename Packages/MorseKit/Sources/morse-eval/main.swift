@@ -288,7 +288,7 @@ func evaluationCleanup(local: LocalTextModel?, candidate: TextWeights?) async th
         do { return (try await providers.preparedLocalCleanup(local), local.name) } catch CleanupError.localUnavailable
         { throw Failure(description: "\(local.name) is unavailable on this Mac.") }
     }
-    guard let defaults = UserDefaults(suiteName: "fyi.savi.morse") else {
+    guard let defaults = UserDefaults(suiteName: AppIdentity.current.bundleID) else {
         throw Failure(description: "Can't read Morse's settings.")
     }
     let settings = CleanupSettings(defaults: defaults, keys: EnvironmentKey(), providers: providers)

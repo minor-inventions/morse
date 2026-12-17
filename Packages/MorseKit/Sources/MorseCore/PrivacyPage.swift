@@ -36,12 +36,13 @@ public enum PrivacyPage: Sendable, Equatable, CaseIterable {
 
     /// What the panel says. `forgotOld`: Morse cleared its own old row first. If it couldn't,
     /// that row (switched on for another copy of Morse) has to go before the new one can work.
-    public func line(forgotOld: Bool) -> String {
-        guard takesDrag else { return "Switch Morse on." }
-        let then = reopens ? " Morse will reopen." : ""
-        if !forgotOld { return "Remove Morse with −, then drag it into the list above." + then }
+    /// `app`: the name the list shows, "Morse Dev" for a build made on this Mac.
+    public func line(forgotOld: Bool, app: String = AppIdentity.current.name) -> String {
+        guard takesDrag else { return "Switch \(app) on." }
+        let then = reopens ? " \(app) will reopen." : ""
+        if !forgotOld { return "Remove \(app) with −, then drag it into the list above." + then }
         return reopens
-            ? "Drag Morse into the list above and switch it on." + then
-            : "Drag Morse into the list above, then switch it on."
+            ? "Drag \(app) into the list above and switch it on." + then
+            : "Drag \(app) into the list above, then switch it on."
     }
 }

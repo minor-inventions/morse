@@ -13,13 +13,18 @@ struct PrivacyPageTests {
         #expect(PrivacyPage.screenRecording.takesDrag)
         #expect(!PrivacyPage.microphone.takesDrag)
         #expect(
-            PrivacyPage.accessibility.line(forgotOld: true) == "Drag Morse into the list above, then switch it on.")
-        #expect(PrivacyPage.microphone.line(forgotOld: true) == "Switch Morse on.")
+            PrivacyPage.accessibility.line(forgotOld: true, app: "Morse")
+                == "Drag Morse into the list above, then switch it on.")
+        #expect(PrivacyPage.microphone.line(forgotOld: true, app: "Morse") == "Switch Morse on.")
         // Morse couldn't clear its old row itself: the user removes it first.
         #expect(
-            PrivacyPage.accessibility.line(forgotOld: false)
+            PrivacyPage.accessibility.line(forgotOld: false, app: "Morse")
                 == "Remove Morse with −, then drag it into the list above.")
-        #expect(PrivacyPage.microphone.line(forgotOld: false) == "Switch Morse on.")
+        #expect(PrivacyPage.microphone.line(forgotOld: false, app: "Morse") == "Switch Morse on.")
+        // A build made on this Mac is its own row in the list, named Morse Dev.
+        #expect(
+            PrivacyPage.accessibility.line(forgotOld: true, app: "Morse Dev")
+                == "Drag Morse Dev into the list above, then switch it on.")
     }
 
     /// On macOS 26 a running app sees Accessibility and the microphone switched on at once
@@ -31,10 +36,10 @@ struct PrivacyPageTests {
         #expect(!PrivacyPage.accessibility.reopens)
         #expect(!PrivacyPage.microphone.reopens)
         #expect(
-            PrivacyPage.screenRecording.line(forgotOld: true)
+            PrivacyPage.screenRecording.line(forgotOld: true, app: "Morse")
                 == "Drag Morse into the list above and switch it on. Morse will reopen.")
         #expect(
-            PrivacyPage.screenRecording.line(forgotOld: false)
+            PrivacyPage.screenRecording.line(forgotOld: false, app: "Morse")
                 == "Remove Morse with −, then drag it into the list above. Morse will reopen.")
     }
 

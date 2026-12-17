@@ -21,4 +21,5 @@ the Developer ID team `7V37E9XS66` built in, and none of them can simply change:
   of certificate (Developer ID), so a release signed any other way makes every user grant
   them again.
 
-Developer builds have no feed address and never check.
+Builds made on a Mac are Morse Dev, another id (ADR 0088): they have no feed address and never
+check.

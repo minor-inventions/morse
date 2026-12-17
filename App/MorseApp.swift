@@ -1,10 +1,42 @@
+import AppKit
+import MorseCore
 import SwiftUI
 
 @main
 struct MorseApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
-    @State private var model = AppModel()
+    @State private var model: AppModel
     @State private var updates = Updates()
+
+    init() {
+        // Before anything reads preferences.
+        Self.settleCopies()
+        _model = State(initialValue: AppModel())
+    }
+
+    /// Morse and Morse Dev can both be installed (ADR 0088). Morse Dev starts from a copy of
+    /// Morse's settings, history and words, once. Opening one quits the other, so only one
+    /// answers the shortcuts.
+    private static func settleCopies() {
+        let me = AppIdentity.current
+        let log = Log.make("launch")
+        if !AppDefaults.snapshotting,
+            let adopted = me.adoptRelease(
+                UserDefaults.standard.persistentDomain(forName: AppIdentity.release.bundleID),
+                into: .standard, skipping: [AppModel.askedForAccessibilityKey])
+        {
+            let files = adopted.files.joined(separator: ", ")
+            log.notice(
+                "launch: copied \(adopted.settings, privacy: .public) settings and [\(files, privacy: .public)] from Morse"
+            )
+        }
+        for other in NSRunningApplication.runningApplications(withBundleIdentifier: me.other.bundleID) {
+            other.terminate()
+            log.notice(
+                "launch: asked \(me.other.name, privacy: .public) (\(other.processIdentifier, privacy: .public)) to quit"
+            )
+        }
+    }
 
     var body: some Scene {
         MenuBarExtra {
