@@ -12,8 +12,8 @@ extension AppModel {
         _ text: String, seconds: Double, job: ReleasedTake, cleanup report: CleanupReport?, by model: String?,
         backupSent: Bool, signals: Set<CleanupGate.Signal>
     ) {
-        // What the popover says after: nothing new, unless cleanup was skipped. The
-        // timings are in the log line below.
+        // What the popover says after: nothing new, unless cleanup failed. The timings
+        // are in the log line below.
         var summary = "Ready. \(howTo)"
         var problem: String?
         switch report {
@@ -26,7 +26,6 @@ extension AppModel {
                 "cleaned up by \(self.cleanup.source?.name ?? "?", privacy: .public) \(model ?? "?", privacy: .public) in \(cleanTook.milliseconds) ms, first text \(firstText, privacy: .public) ms, backup \(String(describing: run.backup), privacy: .public), sent for \(why, privacy: .public)"
             )
         case .notNeeded:
-            summary += ", nothing to clean up"
             // The gate's decision, as a name: the text itself is never logged.
             log.info("cleanup skipped: nothing to clean, nothing sent")
         case .failed(.badKey) where !job.matchesCleanup(cleanup): break

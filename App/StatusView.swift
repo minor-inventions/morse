@@ -57,6 +57,7 @@ struct StatusView: View {
         .font(Look.body)
         .padding(Look.Space.x4)
         .frame(width: 320, alignment: .leading)
+        .modifier(MenuBarFit())
         // The popover keeps its state between openings: start each one on the list.
         // Reset on closing, so the next opening is measured with what it shows.
         .onDisappear(perform: reset)

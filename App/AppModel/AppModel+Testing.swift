@@ -34,6 +34,14 @@ extension AppModel {
     #endif
 
     #if DEBUG
+        /// `just run MORSE_TEST_REOPEN=1`: reopen once, as switching Screen Recording on does,
+        /// to check Morse comes back. The copy it opens has no such setting, so it stays.
+        func testReopen() {
+            guard ProcessInfo.processInfo.environment["MORSE_TEST_REOPEN"] == "1" else { return }
+            log.notice("test: reopening as Screen Recording would")
+            reopenWhenIdle()
+        }
+
         /// For `MORSE_SNAPSHOTS`: act as if a key was pressed.
         func simulate(_ event: Trigger.Event) { handle(event) }
 

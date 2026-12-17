@@ -27,8 +27,18 @@ public enum Inserter {
 
     /// Whether Morse may press keys in other apps. With `prompt`, macOS shows
     /// its "allow in Accessibility settings" dialog if not.
+    ///
+    /// `AXIsProcessTrusted` keeps saying yes for the life of the process once it has (macOS 26:
+    /// after the switch was removed, a running Morse kept "pasting" while macOS refused every
+    /// ⌘V). Whether macOS will take a pressed key is asked fresh each time, and never prompts.
     public static func isAllowed(prompt: Bool) -> Bool {
         AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": prompt] as CFDictionary)
+            && CGPreflightPostEventAccess()
+    }
+
+    /// The two answers apart, for the launch log.
+    public static var grants: (trusted: Bool, postEvents: Bool) {
+        (AXIsProcessTrusted(), CGPreflightPostEventAccess())
     }
 
     /// After a password paste: the clipboard from before, and the task that puts it back.

@@ -159,11 +159,11 @@ final class DoCoordinator {
         guard AXIsProcessTrusted() else {
             return "Morse needs Accessibility to act: allow it in System Settings."
         }
-        // Asked once, before the first request, so no run overlaps macOS's dialog. Without it
-        // the planner works from the app's controls.
+        // Asked once, before the first request, so no run overlaps System Settings. Without
+        // it the planner works from the app's controls. Morse reopens once it's switched on.
         if !ScreenPicture.isAllowed, !AppDefaults.shared.bool(forKey: Self.askedScreenKey) {
             AppDefaults.shared.set(true, forKey: Self.askedScreenKey)
-            ScreenPicture.askToAllow()
+            model.openScreenRecording()
             return "Allow Screen Recording so Morse can see the screen, then try again."
         }
         session.listening("")

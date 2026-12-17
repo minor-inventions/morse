@@ -23,7 +23,7 @@ struct AssistantSettingsView: View {
         }
         .onChange(of: settings.seesPictures) { _, on in
             // Asked only now, when the user turns pictures on.
-            if on, !ScreenPicture.isAllowed { ScreenPicture.askToAllow() }
+            if on { model.openScreenRecording() }
         }
     }
 
