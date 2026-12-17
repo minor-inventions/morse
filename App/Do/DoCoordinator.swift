@@ -131,7 +131,7 @@ final class DoCoordinator {
         if holdsEscape {
             model?.keyMonitor.catchEscape(true)
         } else if take.state == .idle {
-            model?.keyMonitor.catchEscape(false)
+            model?.keyMonitor.catchEscape(model?.trigger.isListening == true)
         }
     }
 
@@ -236,24 +236,30 @@ final class DoCoordinator {
         }
     }
 
-    /// A request typed (or dictated) into the chat's card: carried out like a spoken one.
-    /// No take is under way: a typed request or an answer can start.
     var takesRequests: Bool {
         guard let model else { return false }
         return take.state == .idle && model.phase != .listening && model.phase != .working
     }
 
-    /// A typed request, or with `answering` a click on one of the answers to Morse's question.
+    func reply(_ text: String, to id: UUID) -> Bool {
+        guard !drive, session.reply(text, to: id) else { return false }
+        quiet()
+        lastSaid = nil
+        record?.turn.correct(text)
+        return true
+    }
+
+    /// Keep the field open for Background. Drive needs the keyboard back.
     func send(_ text: String, answering: Bool = false) {
-        guard let model, takesRequests else { return }
-        clearForRequest(model)
+        guard let model, takesRequests, !session.phase.isRunning else { return }
+        quiet()
         if let refused = ready(model) {
-            // Typed, it's a request the chat keeps, with the whole reason.
             record = (Chat.Live(id: model.recent.nextID, request: text, steps: []), FrontApp.current())
             session.couldNotStart(refused.line, detail: refused.detail)
             return refresh()
         }
-        log.info("typed request")
+        if drive { model.closeChat() }
+        model.chatFollowsRun = true
         start(text, released: .now, answering: answering)
     }
 
@@ -313,16 +319,14 @@ final class DoCoordinator {
         guide.end()
         choices = nil
         record = (Chat.Live(id: model.recent.nextID, request: task, steps: []), FrontApp.current())
-        // A follow-up carries the conversation so far; the pill and history show only the
-        // request. One Morse opens by itself ("open gmail") needs no conversation; an answer to
-        // its question always does, even one that reads like "open gmail".
+        // Answers to questions always carry the conversation, even "open gmail".
         let quick = !answering && QuickCommand.target(task) != nil
         let asked = quick ? task : Chat.task(task, history: model.recent.entries)
+        let opener = model.opener()
         let trace = liveTrace()
         let observer: any Observer = lookAhead ?? MacObserver()
         lookAhead = nil
         session.start(task, released: released) { hooks in
-            // What the planner says is written in the pill and read aloud.
             let say: @Sendable (String) -> Void = { [weak self] text in
                 hooks.say(text)
                 Task { @MainActor in self?.said(text) }
@@ -330,7 +334,7 @@ final class DoCoordinator {
             return AgentRun(
                 task: asked, planner: planner, observer: observer,
                 executor: GatedExecutor.onMac(
-                    input: input, decider: decider, confirm: hooks.confirm, say: say, show: hooks.show),
+                    input: input, decider: decider, opener: opener, confirm: hooks.confirm, say: say, show: hooks.show),
                 turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace,
                 quick: !answering)
         }
@@ -344,11 +348,13 @@ final class DoCoordinator {
 
     /// Reads `line` aloud, unless Speak replies is off.
     private func speak(_ line: String) {
-        guard let model, Self.speaksReplies, !line.isEmpty, !AppDefaults.snapshotting else { return }
+        guard let model, model.phase != .listening, Self.speaksReplies, !line.isEmpty, !AppDefaults.snapshotting else {
+            return
+        }
         voice.speak(line, with: model.macVoice)
     }
 
-    private func quiet() { voice.quiet() }
+    func quiet() { voice.quiet() }
 
     private func changed(_ phase: AgentSession.Phase) {
         switch phase {
@@ -380,15 +386,13 @@ final class DoCoordinator {
         logTimings(phase)
     }
 
-    /// The request that just ended goes into history, with its steps and Morse's reply: the
-    /// chat shows it, and a follow-up soon after carries it. On this Mac only, and kept past
-    /// quitting only with history on; clearing history clears it.
+    /// Only the request, corrections and answer go into a follow-up. Steps stay local.
     private func remember(reply: String) {
         guard let model, let record else { return }
         self.record = nil
         model.recent.add(
             record.turn.request, app: record.front?.name ?? "", bundleID: record.front?.bundleID, answer: reply,
-            steps: record.turn.steps, fullTyping: record.turn.fullTyping)
+            steps: record.turn.steps, fullTyping: record.turn.fullTyping, corrections: record.turn.corrections)
         if model.keepHistory { model.saveHistory() }
     }
 }

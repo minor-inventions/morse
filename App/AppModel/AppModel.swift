@@ -156,6 +156,8 @@ final class AppModel {
     let pill = PillPanel()
     /// The pill is open into the card, to write a request (`AppModel+Chat.swift`).
     var chatOpen = false
+    /// The mic’s destination, fixed before a click elsewhere or a run finishing can change it.
+    var chatTake: Chat.Draft.Recording?
     /// A request sent from the card is running: the chat stays up above the pill.
     var chatFollowsRun = false
     /// The panel beside System Settings while a permission is asked for.

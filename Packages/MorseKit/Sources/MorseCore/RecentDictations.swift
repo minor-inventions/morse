@@ -4,6 +4,16 @@ import Foundation
 /// 500 dictations, whichever is fewer, in `HistoryFile` on this Mac when history is on.
 /// Never logged.
 public struct RecentDictations: Sendable, Equatable {
+    public struct Correction: Sendable, Equatable, Codable {
+        public let text: String
+        public let afterSteps: Int
+
+        public init(_ text: String, afterSteps: Int) {
+            self.text = text
+            self.afterSteps = afterSteps
+        }
+    }
+
     public struct Entry: Identifiable, Sendable, Equatable, Codable {
         public let id: Int
         public let text: String
@@ -22,10 +32,12 @@ public struct RecentDictations: Sendable, Equatable {
         /// Complete typing steps by index, under the same local history controls as their
         /// previews. Older files have only previews.
         public let fullTyping: [Int: String]?
+        /// User replies sent while this request ran, in order. Absent in older files.
+        public let corrections: [Correction]?
 
         public init(
             id: Int, text: String, app: String, bundleID: String?, date: Date, answer: String? = nil,
-            steps: [String]? = nil, fullTyping: [Int: String]? = nil
+            steps: [String]? = nil, fullTyping: [Int: String]? = nil, corrections: [Correction] = []
         ) {
             self.id = id
             self.text = text
@@ -34,6 +46,7 @@ public struct RecentDictations: Sendable, Equatable {
             self.date = date
             self.answer = answer
             self.steps = steps
+            self.corrections = corrections.isEmpty ? nil : corrections
             self.fullTyping = fullTyping?.isEmpty == false ? fullTyping : nil
         }
 
@@ -97,13 +110,13 @@ public struct RecentDictations: Sendable, Equatable {
     /// did, when `text` was a request it carried out.
     public mutating func add(
         _ text: String, app: String, bundleID: String? = nil, at date: Date = .now, answer: String? = nil,
-        steps: [String]? = nil, fullTyping: [Int: String]? = nil
+        steps: [String]? = nil, fullTyping: [Int: String]? = nil, corrections: [Correction] = []
     ) {
         count += 1
         entries.insert(
             Entry(
                 id: count, text: text, app: app, bundleID: bundleID, date: date, answer: answer, steps: steps,
-                fullTyping: fullTyping), at: 0)
+                fullTyping: fullTyping, corrections: corrections), at: 0)
         prune(now: date)
     }
 

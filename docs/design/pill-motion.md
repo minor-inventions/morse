@@ -134,11 +134,15 @@ card's bottom is the composer (`App/ComposeFace.swift`): one capsule field and, 
 empty, a round mic beside it; once there are words, a white send arrow takes the mic's place
 inside the field. Above it, the conversation (`App/ChatCard.swift`), 360 pt tall, one turn per
 request, 24 pt apart: your words as light pills with dark text on the right, Morse's as plain
-white text on the left, a run's steps as small chips that fold into one when it ends. The
+white text on the left, steps as small chips that fold by message when a run ends. The
 newest turn sits by the composer; older ones scroll away under the card's top edge, with no
 fade. The card has no accent color. Reduce Transparency and Increase Contrast make it solid.
 
-A request sent from the card keeps it up. The last row shows the step or what Morse says
+A request sent from the card keeps it up. In Background mode the composer stays
+below the live row until you click away or another app takes focus. The task continues in the pill, which
+reopens the card on click except during a countdown. Each correction sits above
+the steps that follow it.
+The last row shows the step or what Morse says
 in the same type and position as a reply, 8 pt below the steps. The softer text shimmers
 gently while Morse works and stays still with Reduce Motion. It wraps to two lines and
 keeps the start of a step or the latest words of a caption in view. A cut typing step
@@ -147,10 +151,11 @@ click again to fold it. The same applies to a completed typing chip. During Driv
 the user's own input still stops the task. The same countdown buttons appear in that
 row. If the pointer was over an expandable step when the countdown appeared, the action
 button waits 350 ms before accepting a click intended for that step. The × and Esc work
-immediately. The full reply appears in white in the same
-place. Click it to bring back the composer.
+immediately. The full reply appears in white in the same place. In Drive mode, click the
+reply to bring back the composer.
 What Morse says never becomes a step chip. Its closing words, or the last thing it said,
-become the reply. A request from the shortcut still uses the pill on its own.
+become the reply. A request from the shortcut starts with the pill on its own.
+Click the working pill in Background mode to open the card and reply.
 
 ## Inside the window
 

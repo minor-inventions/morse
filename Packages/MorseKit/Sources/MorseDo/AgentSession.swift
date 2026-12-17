@@ -107,6 +107,22 @@ public final class AgentSession {
     private var escaped: ContinuousClock.Instant?
     /// Each run's id, so a late event from a stopped run changes nothing.
     private var current = UUID()
+    private var replies: RunReplies?
+
+    /// Bind the draft to the run it was started in, including while dictation finishes.
+    public var runningID: UUID? { phase.isRunning ? current : nil }
+
+    /// False if the task finished or was replaced. Keep the draft in that case.
+    public func reply(_ text: String, to id: UUID) -> Bool {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, runningID == id, let replies else { return false }
+        guard replies.submit(text) else { return false }
+        tick?.cancel()
+        chatProgress = nil
+        said = nil
+        phase = .thinking(text)
+        return true
+    }
 
     public init(clock: any Sleeper = RealSleeper()) {
         self.clock = clock
@@ -140,6 +156,8 @@ public final class AgentSession {
         ending?.cancel()
         let id = UUID()
         current = id
+        let replies = RunReplies()
+        self.replies = replies
         said = nil
         choices = []
         firstAction = nil
@@ -173,7 +191,10 @@ public final class AgentSession {
             }
             let result: Result<AgentRun.Ending, any Error>
             do {
-                result = .success(try await run.run { sink.yield($0) })
+                result = .success(
+                    try await RunReplies.$current.withValue(replies) {
+                        try await run.run { sink.yield($0) }
+                    })
             } catch {
                 result = .failure(error)
             }
@@ -270,6 +291,7 @@ public final class AgentSession {
 
     private func stopRun() {
         current = UUID()
+        replies = nil
         chatProgress = nil
         work?.cancel()
         work = nil
@@ -303,11 +325,12 @@ public final class AgentSession {
     private func confirm(_ confirmation: Confirmation, run: UUID) async -> Bool {
         hurried = false
         for remaining in stride(from: Self.countdown, to: 0, by: -1) {
-            guard current == run, phase.isRunning else { return false }
+            guard current == run, phase.isRunning, replies?.pending != true else { return false }
             phase = .confirming(
                 Countdown(
                     target: confirmation.target, remaining: remaining, place: confirmation.place,
                     action: confirmation.action, app: confirmation.app))
+            guard replies?.pending != true else { return false }
             // Its own task, so the action button can end this second without stopping the run.
             let second = Task { [clock] in try await clock.sleep(for: .seconds(1)) }
             tick = second
@@ -334,6 +357,7 @@ public final class AgentSession {
     private func finish(_ result: Result<AgentRun.Ending, any Error>, run: UUID) {
         guard current == run else { return }
         work = nil
+        replies = nil
         if case .failure(let error) = result { failure = Self.kind(error) }
         // The pill gets one short line; the chat, the whole of it.
         switch result {
@@ -354,20 +378,6 @@ public final class AgentSession {
             failureDetail = "Something went wrong, so Morse stopped."
             end(.failed("Something went wrong"))
         }
-    }
-
-    /// An error's type and case, without what it carries (an app's name, a message).
-    static func kind(_ error: any Error) -> String {
-        if let error = error as? AgentError { return "AgentError." + error.name }
-        if let error = error as? URLError { return "URLError \(error.code.rawValue)" }
-        let type = String(describing: Swift.type(of: error))
-        let mirror = Mirror(reflecting: error)
-        guard mirror.displayStyle == .enum else { return type }
-        // A case with a payload names itself here; one without does through its description
-        // when that's one word (its name), never a sentence written for people.
-        if let label = mirror.children.first?.label { return type + "." + label }
-        let name = String(describing: error)
-        return name.count <= 40 && name.allSatisfy(\.isLetter) ? type + "." + name : type
     }
 
     private func end(_ last: Phase) {

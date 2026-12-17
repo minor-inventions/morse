@@ -58,7 +58,18 @@ public struct Opener: Sendable {
 
 /// `NSWorkspace`, and the folders apps are installed in.
 public struct MacWorkspace: Workspace {
-    public init() {}
+    private let activates: @MainActor @Sendable (_ direct: Bool) -> Bool
+
+    public init(activates: @escaping @MainActor @Sendable (_ direct: Bool) -> Bool = { _ in true }) {
+        self.activates = activates
+    }
+
+    /// The composer can open or close between steps. Check just before each launch.
+    @MainActor func configuration() -> NSWorkspace.OpenConfiguration {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = activates(QuickCommand.opening)
+        return configuration
+    }
 
     static let folders: [URL] = {
         let home = FileManager.default.homeDirectoryForCurrentUser
@@ -68,14 +79,12 @@ public struct MacWorkspace: Workspace {
         ].map { URL(fileURLWithPath: $0) } + [home.appending(path: "Applications")]
     }()
 
-    public func open(_ url: URL) async throws {
+    @MainActor public func open(_ url: URL) async throws {
         guard ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") else {
             throw StepRefusal("only web pages and mail drafts open by address")
         }
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = true
         do {
-            _ = try await NSWorkspace.shared.open(url, configuration: configuration)
+            _ = try await NSWorkspace.shared.open(url, configuration: configuration())
         } catch {
             throw StepRefusal("macOS couldn't open that address")
         }
@@ -103,12 +112,10 @@ public struct MacWorkspace: Workspace {
         return nil
     }
 
-    public func launch(_ app: URL) async throws {
+    @MainActor public func launch(_ app: URL) async throws {
         guard app.pathExtension == "app" else { throw StepRefusal("that isn't an app") }
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = true
         do {
-            _ = try await NSWorkspace.shared.openApplication(at: app, configuration: configuration)
+            _ = try await NSWorkspace.shared.openApplication(at: app, configuration: configuration())
         } catch {
             throw StepRefusal("macOS couldn't open \(app.deletingPathExtension().lastPathComponent)")
         }

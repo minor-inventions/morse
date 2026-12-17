@@ -51,6 +51,16 @@ private final class Looks: Observer {
         #expect(try await early.observe().window == "look 2")
     }
 
+    @Test("A correction after a quick open discards the pre-open frame", .timeLimit(.minutes(1)))
+    func followed() async throws {
+        let observer = Looks()
+        let early = LookAhead(observer)
+        while observer.count.withLock({ $0 }) == 0 { await Task.yield() }
+        let target = try #require(QuickCommand.target("open gmail"))
+        await early.follow(target)
+        #expect(try await early.observe().window == "look 2")
+    }
+
     @Test("A password in front when the early look ran fails the run's first look, as it would have")
     func privateScreen() async {
         let early = LookAhead(FixedObserver(refuse: true))

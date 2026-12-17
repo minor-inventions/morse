@@ -8,11 +8,22 @@ public struct PlannerTurn: Sendable {
     public var text: String
     /// A JPEG of the whole screen, or nil when Morse may not capture it.
     public var frame: Data?
+    /// Later user messages in this task, oldest first. Separate from screen content and steps.
+    public var corrections: [String]
 
-    public init(instructions: String, text: String, frame: Data?) {
+    public init(instructions: String, text: String, frame: Data?, corrections: [String] = []) {
         self.instructions = instructions
         self.text = text
         self.frame = frame
+        self.corrections = corrections
+    }
+
+    func messages(_ content: [[String: Any]], textType: String) -> [[String: Any]] {
+        var messages: [[String: Any]] = [["role": "user", "content": content]]
+        for text in corrections {
+            messages.append(["role": "user", "content": [["type": textType, "text": text]]])
+        }
+        return messages
     }
 }
 
@@ -146,7 +157,7 @@ struct ResponsesPlanner: Planner {
         }
         var body: [String: Any] = [
             "model": model, "instructions": turn.instructions,
-            "input": [["role": "user", "content": content]], "store": false, "stream": true,
+            "input": turn.messages(content, textType: "input_text"), "store": false, "stream": true,
         ]
         if reasoning, let effort = CleanupProvider.openAI.model(model)?.reasoningEffort {
             body["reasoning"] = ["effort": effort]
@@ -250,7 +261,7 @@ struct AnthropicPlanner: Planner {
             "max_tokens": 1024,
             // The instructions never change between turns: cached.
             "system": [["type": "text", "text": turn.instructions, "cache_control": ["type": "ephemeral"]]],
-            "messages": [["role": "user", "content": content]],
+            "messages": turn.messages(content, textType: "text"),
             "stream": true,
         ]
         if let listed = CleanupProvider.anthropic.model(model) {

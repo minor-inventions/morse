@@ -22,6 +22,8 @@ extension AppModel {
             takes.remove(take)
             return trigger.reset()
         }
+        chatTake = chatOpen ? pill.draft.recording(during: doing.session.runningID) : nil
+        if chatOpen { doing.quiet() }
         phase = .listening
         lookUpContext(front)
         if !privacy.secret && cleanup.enabled && cleanup.source == .onDevice {

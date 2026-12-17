@@ -12,13 +12,14 @@ public enum Chat {
         /// The day's label ("Today"), on the first turn of each day shown.
         public let day: String?
         public let request: String
+        public let corrections: [RecentDictations.Correction]
         public let steps: [String]
         public let fullTyping: [Int: String]
         public let driving: Bool
         /// Nil while it runs.
         public let reply: String?
         /// Under way: its steps show one by one as they happen. Once it ends they fold into
-        /// one chip, but for the steps a countdown let through, which stay in sight.
+        /// one chip per message, with steps a countdown let through still in sight.
         public let live: Bool
         private let progress: AgentSession.ChatProgress?
         /// When the reply asks the user to choose: the answers, as buttons under it. Only on
@@ -28,7 +29,7 @@ public enum Chat {
         public init(
             id: String, day: String? = nil, request: String, steps: [String], reply: String?, live: Bool = false,
             progress: AgentSession.ChatProgress? = nil, choices: [String] = [],
-            fullTyping: [Int: String] = [:], driving: Bool = false
+            fullTyping: [Int: String] = [:], driving: Bool = false, corrections: [RecentDictations.Correction] = []
         ) {
             self.id = id
             self.day = day
@@ -40,6 +41,7 @@ public enum Chat {
             self.choices = choices
             self.fullTyping = fullTyping
             self.driving = driving
+            self.corrections = corrections
         }
 
         /// Only the newest turn follows the pill. The saved answer can be fuller than its
@@ -77,8 +79,26 @@ public enum Chat {
             return steps[...]
         }
 
-        /// The steps that waited on a countdown and went ahead ("Going ahead: Send").
-        public var risky: [String] { steps.filter(StepWords.isGoingAhead) }
+        public struct Segment {
+            public let request: String
+            public let steps: ArraySlice<String>
+            public var riskyIndices: [Int] { steps.indices.filter { StepWords.isGoingAhead(steps[$0]) } }
+        }
+
+        /// Keep each correction beside the steps that followed it. Slices retain the
+        /// original indices for expanding a typing step in the middle of the turn.
+        public func segments(above message: Message?) -> [Segment] {
+            var remaining = chips(above: message)
+            var text = request
+            var result: [Segment] = []
+            for change in corrections {
+                let end = min(remaining.endIndex, max(remaining.startIndex, change.afterSteps))
+                result.append(Segment(request: text, steps: remaining[..<end]))
+                remaining = remaining[end...]
+                text = change.text
+            }
+            return result + [Segment(request: text, steps: remaining)]
+        }
     }
 
     /// One row throughout a request, from the first step to the reply in history.
@@ -97,6 +117,12 @@ public enum Chat {
     public struct Live: Equatable, Sendable {
         public let id: Int
         public var request: String
+        public private(set) var corrections: [RecentDictations.Correction] = []
+
+        public mutating func correct(_ text: String) {
+            corrections.append(.init(text, afterSteps: steps.count))
+        }
+
         public var steps: [String]
         public private(set) var fullTyping: [Int: String] = [:]
         public var driving = false
@@ -106,7 +132,7 @@ public enum Chat {
         public mutating func record(_ preview: String, progress: AgentSession.ChatProgress?) {
             if case .typing(let full) = progress {
                 fullTyping[steps.count] = full
-            } else if steps.last == preview {
+            } else if steps.last == preview, corrections.last?.afterSteps != steps.count {
                 return
             }
             steps.append(preview)
@@ -158,13 +184,14 @@ public enum Chat {
                 Turn(
                     id: "\(entry.id)", day: label(for: entry.date), request: entry.text, steps: entry.steps ?? [],
                     reply: entry.answer.flatMap { $0.isEmpty ? nil : $0 }, choices: offered ?? [],
-                    fullTyping: entry.fullTyping ?? [:]))
+                    fullTyping: entry.fullTyping ?? [:], corrections: entry.corrections ?? []))
         }
         if let live {
             turns.append(
                 Turn(
                     id: "\(live.id)", day: label(for: now), request: live.request, steps: live.steps, reply: nil,
-                    live: true, progress: live.progress, fullTyping: live.fullTyping, driving: live.driving)
+                    live: true, progress: live.progress, fullTyping: live.fullTyping, driving: live.driving,
+                    corrections: live.corrections)
             )
         }
         return turns
@@ -210,6 +237,7 @@ public enum Chat {
         var lines = ["Earlier in this conversation, oldest first:"]
         for entry in earlier.reversed() {
             lines.append("- The user asked: \(entry.text)")
+            for change in entry.corrections ?? [] { lines.append("  The user added: \(change.text)") }
             if let answer = entry.answer, !answer.isEmpty { lines.append("  You replied: \(answer)") }
         }
         lines.append("Now the user asks: \(request)")

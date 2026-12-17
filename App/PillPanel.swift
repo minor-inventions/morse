@@ -40,7 +40,7 @@ final class PillPanel {
         var chat: [Chat.Turn] = []
         var expansion = Chat.Expansion()
         var canExpand: Bool {
-            if case .assistant(.confirming) = stage.pill { return false }
+            if case .assistant(.confirming) = chatPill { return false }
             return chat.last?.driving != true
         }
         @ObservationIgnored var typingAreas: [CGRect] = [] {
@@ -49,7 +49,14 @@ final class PillPanel {
         /// The chat shows: the card is open, or a request sent from it runs.
         var showsChat = false
         /// What's written in the card.
-        var draft = ""
+        var editor = Chat.Draft()
+        var replyTo: UUID?
+        var progress: Pill?
+        var chatPill: Pill { progress ?? stage.pill }
+        var draft: String {
+            get { editor.text }
+            set { editor.edit(newValue, during: replyTo) }
+        }
         /// The dictation key, named in the mic's tooltip.
         var dictationKey = ""
         @ObservationIgnored var send: (String) -> Void = { _ in }
@@ -66,7 +73,7 @@ final class PillPanel {
     /// The pill's own room: tall enough for the card, and for a problem that takes two lines.
     static let room: CGFloat = 112
 
-    private let model = Model()
+    let model = Model()
     private let panel: PillWindow
     var suspended = false {
         didSet {
@@ -118,75 +125,6 @@ final class PillPanel {
         get { model.now }
         set { model.now = newValue }
     }
-
-    /// The card: send what's written, or close it (Esc, its Esc button, or a click elsewhere).
-    var onSend: (String) -> Void {
-        get { model.send }
-        set { model.send = newValue }
-    }
-    var onAnswer: (String) -> Void {
-        get { model.answer }
-        set { model.answer = newValue }
-    }
-    var onClose: () -> Void {
-        get { model.close }
-        set { model.close = newValue }
-    }
-    /// The card's Clear: the chat's history goes, on this Mac.
-    var onClearChat: () -> Void {
-        get { model.clearChat }
-        set { model.clearChat = newValue }
-    }
-
-    /// Clicking the idle pill opens the chat: hovering says so.
-    var opensChat: Bool {
-        get { model.opensChat }
-        set { if model.opensChat != newValue { model.opensChat = newValue } }
-    }
-
-    /// The chat above the card.
-    var chat: [Chat.Turn] {
-        get { model.chat }
-        set {
-            guard model.chat != newValue else { return }
-            model.expansion.update(from: model.chat, to: newValue)
-            model.chat = newValue
-        }
-    }
-    var showsChat: Bool {
-        get { model.showsChat }
-        set {
-            guard model.showsChat != newValue else { return }
-            model.showsChat = newValue
-            if !newValue {
-                model.typingAreas = []
-                chat = []
-            }
-        }
-    }
-
-    /// The dictation key, for the mic's tooltip.
-    var dictationKey: String {
-        get { model.dictationKey }
-        set { if model.dictationKey != newValue { model.dictationKey = newValue } }
-    }
-
-    /// The card's mic: starts and finishes dictating into the card.
-    var onDictate: () -> Void {
-        get { model.dictate }
-        set { model.dictate = newValue }
-    }
-
-    /// ⌥Space while the card is open: the words go into it, after what's there.
-    func write(_ text: String) {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        let before = model.draft.trimmingCharacters(in: .whitespaces)
-        model.draft = before.isEmpty ? text : before + " " + text
-    }
-
-    /// Clears the card once its request is sent.
-    func clearDraft() { model.draft = "" }
 
     /// The key that starts and stops hands-free, shown when hovering.
     var key: String {
@@ -265,13 +203,15 @@ final class PillPanel {
         }
     }
 
-    func show(_ pill: Pill) {
+    func show(_ pill: Pill, progress: Pill? = nil, replyTo: UUID? = nil) {
         let landed = landNext && pill == .idle
         landNext = false
-        guard pill != model.stage.pill else { return }
-        if model.canExpand, case .assistant(.confirming) = pill {
-            model.replacingTyping = model.showsChat && !model.typingAreas.isEmpty && !panel.ignoresMouseEvents
+        if model.canExpand, case .assistant(.confirming) = progress ?? pill {
+            model.replacingTyping = overTypingStep(NSEvent.mouseLocation)
         }
+        if model.progress != progress { model.progress = progress }
+        if model.replyTo != replyTo { model.replyTo = replyTo }
+        guard pill != model.stage.pill else { return }
         let wasListening = model.stage.face == .voice
         if !wasListening && pill.face(hovering: false) == .voice {
             model.levels = model.levels.map { _ in 0 }
@@ -378,19 +318,30 @@ final class PillPanel {
         if panel.frame != frame { panel.setFrame(frame, display: true) }
     }
 
+    /// The whole panel accepts clicks while composing. Only a click over a cut step
+    /// needs protection when a countdown takes its place.
+    private func overTypingStep(_ mouse: CGPoint) -> Bool {
+        guard model.showsChat, model.canExpand, !model.typingAreas.isEmpty else { return false }
+        let inset: CGFloat
+        switch model.stage.pill {
+        case .chat: inset = model.drawn.height + Look.Space.x4
+        case .assistant: inset = 0
+        default: return false
+        }
+        let point = CGPoint(
+            x: mouse.x - panel.frame.midX + ChatCardGlass.width / 2,
+            y: panel.frame.minY + Pill.shadowRoom + inset + CardInset.chatHeight - mouse.y)
+        let viewport = CGRect(x: 0, y: 0, width: ChatCardGlass.width, height: CardInset.chatHeight)
+        return viewport.contains(point) && model.typingAreas.contains { $0.contains(point) }
+    }
+
     /// Take clicks only on the active pill or the visible part of a cut typing step.
     private func pointerMoved() {
         guard !suspended else { return }
-        let area = Pill.clickArea(model.stage.pill, panel: panel.frame, drawn: model.drawn)
+        let area = Pill.clickArea(
+            model.stage.pill, panel: panel.frame, drawn: model.drawn, canReply: model.replyTo != nil)
         let mouse = NSEvent.mouseLocation
-        var over = area?.contains(mouse) ?? false
-        if model.showsChat, model.canExpand, case .assistant = model.stage.pill {
-            let point = CGPoint(
-                x: mouse.x - panel.frame.midX + ChatCardGlass.width / 2,
-                y: panel.frame.minY + Pill.shadowRoom + CardInset.chatHeight - mouse.y)
-            let viewport = CGRect(x: 0, y: 0, width: ChatCardGlass.width, height: CardInset.chatHeight)
-            if viewport.contains(point), model.typingAreas.contains(where: { $0.contains(point) }) { over = true }
-        }
+        let over = area?.contains(mouse) == true || overTypingStep(mouse)
         if panel.ignoresMouseEvents == over { panel.ignoresMouseEvents = !over }
         #if DEBUG
             if hoverOverride != nil { return }
