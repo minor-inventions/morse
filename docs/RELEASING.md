@@ -31,7 +31,9 @@ keep logged in. One job builds the unsigned app, starting from the third-party p
 Release build that an earlier beta cached for the same Xcode and package pins (a change to
 either builds everything once), so only our own code compiles. It builds rather than
 archives, because `xcodebuild archive` compiles everything again every time, and copies the
-app and its dSYMs into the archive folder; a second job, on a fresh machine
+app and its dSYMs into the archive folder. Before upload, `scripts/beta-symbols.sh` checks
+that the executable is stripped and its UUID matches the dSYM for each architecture.
+A second job, on a fresh machine
 with no cache, gets that app and the signing secrets, signs, notarizes and publishes
 (`docs/security/threat-model.md`, section 10, says why they're apart).
 

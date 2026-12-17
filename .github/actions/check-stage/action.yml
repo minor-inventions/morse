@@ -126,8 +126,19 @@ runs:
     - if: steps.go.outputs.run == 'true' && inputs.stage == 'tests'
       shell: bash
       run: find Packages/MorseKit/.build -name '*.xcbuilddata' -prune -exec rm -rf {} + || true
-    - if: steps.go.outputs.run == 'true'
+    - id: check
+      if: steps.go.outputs.run == 'true'
       shell: bash
       env:
         CHECK: ${{ steps.stage.outputs.check }}
-      run: scripts/check.sh --verbose $CHECK
+      run: |
+        touch "$RUNNER_TEMP/check-start"
+        scripts/check.sh --verbose $CHECK
+    - if: "!cancelled() && (steps.check.outcome == 'success' || steps.check.outcome == 'failure')"
+      shell: bash
+      env:
+        STAGE: ${{ inputs.stage }}
+        BUILT: ${{ steps.stage.outputs.built }}
+        MATCHED: ${{ steps.restore.outputs.cache-matched-key }}
+        PINS: ${{ steps.stage.outputs.pins }}
+      run: scripts/ci-rebuild.sh "$STAGE" "$BUILT" "$RUNNER_TEMP/check-start" "$MATCHED" "$PINS"

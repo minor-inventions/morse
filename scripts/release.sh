@@ -159,6 +159,8 @@ if [[ "$phase" != sign ]]; then
     ditto "$built/Morse.app" "$archive/Products/Applications/Morse.app"
     for dsym in "$built"/*.dSYM; do ditto "$dsym" "$archive/dSYMs/${dsym##*/}"; done
     why=$(release_identity "$archive/Products/Applications/Morse.app") || fail "$why"
+    scripts/beta-symbols.sh "$archive/Products/Applications/Morse.app/Contents/MacOS/Morse" \
+        "$archive/dSYMs/Morse.app.dSYM/Contents/Resources/DWARF/Morse"
     scripts/cua.sh check "$archive/Products/Applications/Morse.app"
     if [[ "$phase" == archive ]]; then exit 0; fi
 fi
