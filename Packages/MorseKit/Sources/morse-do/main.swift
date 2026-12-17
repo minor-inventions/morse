@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 import MorseDo
 import MorseModels
 
@@ -49,7 +50,7 @@ let task = options.task
         return Planners.anthropic(model: choice.model ?? CleanupModel.claudeHaiku.id, key: key)
     case .chatgpt:
         guard let model = choice.model else { fail("Name the plan's model: --provider chatgpt:<model>.") }
-        let defaults = UserDefaults(suiteName: "fyi.savi.morse")
+        let defaults = UserDefaults(suiteName: AppIdentity.current.bundleID)
         guard let account = defaults.flatMap(AssistantSettings.savedChatGPTID(in:)) else {
             fail("Sign in with ChatGPT in Morse's Settings and pick it for the assistant first.")
         }

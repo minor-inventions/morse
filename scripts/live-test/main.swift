@@ -96,7 +96,7 @@ guard AXIsProcessTrusted() else {
     print("This needs Accessibility (to press the key and read the field) for the app running it.")
     exit(1)
 }
-let keys = UserDefaults(suiteName: "fyi.savi.morse")?.data(forKey: "dictateKeys") ?? Data()
+let keys = UserDefaults(suiteName: AppUnderTest(app).id)?.data(forKey: "dictateKeys") ?? Data()
 guard String(decoding: keys, as: UTF8.self).contains("\"leftOption\"") else {  // the key it presses
     print("Morse's dictation key here isn't Left ⌥, which this script presses. Set it in Settings → Shortcuts.")
     exit(1)
@@ -122,7 +122,7 @@ if cleanup, let holder = secureInputHolder() {
     print("\(holder) has secure input on (a password field?), so Morse won't clean anything up. Close it and run again.")
     exit(1)
 }
-shell("/usr/bin/pkill", ["-x", "Morse"])
+shell("/usr/bin/pkill", ["-x", AppUnderTest(app).process])
 sleep(ms: 1000)
 let launched = Date()
 shell("/usr/bin/open", ["--env", "MORSE_LIVE_TEST=1", app])
@@ -159,7 +159,7 @@ if coldStart == nil { print("Morse never logged \"ready to dictate\" (an older b
 sleep(ms: 2000)
 
 // Memory, CPU and energy, from the kernel's counters for Morse's process.
-let morsePID = NSRunningApplication.runningApplications(withBundleIdentifier: "fyi.savi.morse").first?.processIdentifier
+let morsePID = NSRunningApplication.runningApplications(withBundleIdentifier: AppUnderTest(app).id).first?.processIdentifier
 func usage() -> rusage_info_v4? {
     guard let morsePID else { return nil }
     var info = rusage_info_v4()

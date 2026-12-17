@@ -181,7 +181,8 @@ just check   # everything GitHub checks on a pull request
 The project signs with Savi's Apple Development team by default. To run your own build, set
 `DEVELOPMENT_TEAM` in `project.yml` to yours; without an identity, `just check --unsigned`
 does a compile-only build. For daily use, `just install` puts a Release build in
-/Applications: Debug transcribes 2 to 4 times slower.
+/Applications as "Morse Dev", a separate app from the downloaded Morse: Debug transcribes 2 to
+4 times slower.
 
 [docs/development.md](docs/development.md) has every recipe and how a dictation moves
 through the code. [AGENTS.md](AGENTS.md) has the rules, and most of the code is written by

@@ -132,8 +132,8 @@ fi
 if wants build; then
     run build ok 'error:|warning:|BUILD FAILED' just "$build_recipe"
     # A bundled font ships with its licence beside it, in the app that was just built.
-    app=.build/xcode/Build/Products/Debug/Morse.app
-    [[ $build_recipe == build ]] || app=.build/xcode-check-unsigned/Build/Products/Debug/Morse.app
+    app=".build/xcode/Build/Products/Debug/Morse Dev.app"
+    [[ $build_recipe == build ]] || app=".build/xcode-check-unsigned/Build/Products/Debug/Morse Dev.app"
     if [[ -d $app/Contents/Resources ]]; then
         unlicensed=$(find "$app/Contents/Resources" \( -name '*.otf' -o -name '*.ttf' \) -exec dirname {} \; | sort -u |
             while IFS= read -r d; do [[ -f $d/OFL.txt ]] || compgen -G "$d/LICENSE*" >/dev/null || echo "${d#"$app"/}"; done)

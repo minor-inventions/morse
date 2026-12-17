@@ -37,5 +37,29 @@ expect="Give a beta like" promote_rejects 0.4.0 /dev/null
 expect="Requires a requested run" GITHUB_EVENT_NAME=push promote_rejects 0.4.0-beta.1 /dev/null
 expect="Requires a requested run" GITHUB_REF=refs/heads/feature promote_rejects 0.4.0-beta.1 /dev/null
 expect="Requires a requested run" GITHUB_EVENT_NAME=workflow_run promote_rejects 0.4.0-beta.1 /dev/null
+# A development build (Morse Dev, fyi.savi.morse.dev) never ships: ADR 0088.
+. scripts/release-identity.sh
+fake=$(mktemp -d "${TMPDIR:-/tmp}/morse-identity.XXXXXX")
+trap 'rm -rf "$fake"' EXIT
+fake_app() {  # fake_app <folder name> <bundle id> <name>
+    local info="$fake/$1/Contents/Info.plist"
+    mkdir -p "$(dirname "$info")"
+    plutil -create xml1 "$info"
+    plutil -insert CFBundleIdentifier -string "$2" "$info"
+    for key in CFBundleName CFBundleDisplayName CFBundleExecutable; do plutil -insert "$key" -string "$3" "$info"; done
+    echo "$fake/$1"
+}
+release_identity "$(fake_app Morse.app fyi.savi.morse Morse)" || { echo "Release guard refused a release bundle"; exit 1; }
+refuses() {  # refuses <expected words> <app>
+    local why
+    if why=$(release_identity "$2") || [[ "$why" != *"$1"* ]]; then
+        echo "Release guard shipped $2 (${why:-no reason})"; exit 1
+    fi
+}
+refuses "not Morse.app" "$(fake_app "Morse Dev.app" fyi.savi.morse.dev "Morse Dev")"
+refuses "Bundle id is fyi.savi.morse.dev" "$(fake_app dev-id/Morse.app fyi.savi.morse.dev Morse)"
+refuses "is Morse Dev, not Morse:" "$(fake_app dev-name/Morse.app fyi.savi.morse "Morse Dev")"
+# And what project.yml builds by default is Morse Dev: only release.sh names Morse.
+grep -q '^    MORSE_BUNDLE_ID: fyi.savi.morse.dev$' project.yml || { echo "project.yml's default build isn't Morse Dev"; exit 1; }
 python3 scripts/test-beta-publish.py
 scripts/test-beta-ship.sh

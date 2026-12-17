@@ -11,7 +11,8 @@ public struct UserWords: WordSource {
         learned = WordFile(url: folder.appendingPathComponent("learned.txt"))
     }
 
-    public static let standard = UserWords(folder: URL.applicationSupportDirectory.appendingPathComponent("Morse"))
+    /// `~/Library/Application Support/Morse`, or Morse Dev's.
+    public static let standard = UserWords(folder: AppIdentity.current.folder)
 
     /// Explicit entries override learned fixes. The pipeline adds its own
     /// starter list, filtered for the app that will receive the text.

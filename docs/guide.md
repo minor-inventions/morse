@@ -107,8 +107,8 @@ drag into: macOS asks the first time, and if you turned it off, the panel just s
 switch Morse on.
 
 If a switch is on but Morse still says it needs the permission, the switch was given to a
-different copy of Morse (one built on this Mac, or an older download): macOS remembers which
-copy each switch is for. Morse clears its own old entry before opening the page, so dragging
+different copy of Morse (one built on this Mac before those became a separate app, Morse
+Dev): macOS remembers which copy each switch is for. Morse clears its own old entry before opening the page, so dragging
 it in again fixes it. If it couldn't, the panel says to remove Morse with − first. Run Morse
 from Applications, not from the downloaded disk image: there it can't keep a permission, and
 Allow… says so.
