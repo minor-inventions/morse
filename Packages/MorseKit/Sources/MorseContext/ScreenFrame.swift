@@ -76,8 +76,8 @@ public struct Glance: Sendable, Equatable {
 
     /// The display showing `point`, now. Nil without Screen Recording.
     public static func take(showing point: CGPoint?) async -> Glance? {
-        guard let (image, _) = await ScreenFrame.shot(showing: point, longestSide: 256, cursor: false) else { return nil }
-        return Glance(image)
+        let shot = await ScreenFrame.shot(showing: point, longestSide: 256, cursor: false)
+        return shot.flatMap { Glance($0.0) }
     }
 
     /// A picture Morse already has (a turn's JPEG), glanced at the same way.
