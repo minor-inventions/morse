@@ -29,10 +29,10 @@ final class PillPanel {
         @ObservationIgnored var click: () -> Void = {}
         @ObservationIgnored var fix: () -> Void = {}
         @ObservationIgnored var dismiss: () -> Void = {}
-        /// The assistant's countdown: Cancel, and Now.
         @ObservationIgnored var cancel: () -> Void = {}
         @ObservationIgnored var now: () -> Void = {}
         @ObservationIgnored var replacingTyping = false
+        var reduceOverride: Bool?
         /// Clicking the idle pill opens the chat, rather than starting dictation.
         var opensChat = false
         /// The chat above the card, oldest first.
@@ -109,7 +109,7 @@ final class PillPanel {
         set { model.dismiss = newValue }
     }
 
-    /// The assistant's countdown: Cancel stops the step, Now takes it at once.
+    /// The assistant's countdown: cancel the step or take it immediately.
     var onCancel: () -> Void {
         get { model.cancel }
         set { model.cancel = newValue }
@@ -349,8 +349,10 @@ final class PillPanel {
             setHovering(on)
         }
         private var hoverOverride: Bool?
-        /// For `MORSE_SNAPSHOT_FILM`: Reduce Motion on or off, whatever the Mac's setting.
-        var reduceOverride: Bool?
+        var reduceOverride: Bool? {
+            get { model.reduceOverride }
+            set { model.reduceOverride = newValue }
+        }
         /// For `MORSE_SNAPSHOT_FILM`: every animation this many times slower, to look at closely.
         static var slowdown = 1.0
     #else

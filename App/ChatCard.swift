@@ -205,8 +205,8 @@ private struct MessageRow: View {
 
     var body: some View {
         Group {
-            if message.state == .countdown {
-                Countdown(text: message.text, model: model, inChat: true)
+            if case .countdown(let remaining) = message.state {
+                Countdown(text: message.text, remaining: remaining, model: model, inChat: true)
             } else if let index = message.typingIndex {
                 ChatTypingStep(id: .init(turn: turn.id, index: index), full: message.text, live: true, model: model) {
                     text, expanded in

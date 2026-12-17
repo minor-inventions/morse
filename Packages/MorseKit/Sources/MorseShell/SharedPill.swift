@@ -41,6 +41,12 @@ public enum SharedPill {
         }
     }
 
+    /// Interpolate only the current second. The session alone advances the countdown.
+    @MainActor public static func countdownFill(remaining: Int, elapsed: Double) -> Double {
+        let total = AgentSession.countdown
+        return (Double(total - remaining) + min(1, max(0, elapsed))) / Double(total)
+    }
+
     /// Nil while the session is idle.
     public static func assist(_ session: Session) -> Pill.Assist? {
         let stopping = "Esc again to stop"
@@ -60,7 +66,12 @@ public enum SharedPill {
             guard let said = session.said, !said.isEmpty else { return .working(step) }
             return .saying(step: step, words: said, speaking: session.speaking)
         case .confirming(let countdown):
-            return .confirming(target: countdown.target, remaining: countdown.remaining, action: countdown.action)
+            // Use only what the gate identified, never the planner's caption.
+            let action = countdown.action
+            let target = countdown.target
+            let label = action == "press" ? target : "\(action.prefix(1).uppercased())\(action.dropFirst()) “\(target)”"
+            let app = countdown.app.isEmpty ? "" : " in \(countdown.app)"
+            return .confirming(label: label + app, remaining: countdown.remaining)
         case .finished(let summary):
             // A request answered with `say` and a bare `done` ends on what was said.
             return .ended(.done, summary ?? session.said ?? "Done", speaking: session.speaking)

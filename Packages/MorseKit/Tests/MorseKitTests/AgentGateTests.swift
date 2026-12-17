@@ -82,6 +82,21 @@ private func gate(
                 == .go)
     }
 
+    @Test("The countdown names the target app, never another front app or an unreadable point")
+    func appForCountdown() async {
+        var sight = observation([send])
+        sight.front = "Calendar"
+        let click = AgentCommand.click(PixelPoint(100, 100), button: .left, count: 1)
+        guard case .confirm(let button) = await gate().check(.pressControl(3), on: sight),
+            case .confirm(let unknown) = await gate().check(click, on: sight)
+        else {
+            Issue.record("Missing countdown")
+            return
+        }
+        #expect(button.app == "Mail")
+        #expect(unknown.app.isEmpty)
+    }
+
     @Test("When the rules are unsure the model may add a countdown, with the screen and the step")
     func modelRaises() async throws {
         let model = RiskModel([0, 0, 0.1, 0.8, 0.1])

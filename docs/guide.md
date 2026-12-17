@@ -327,10 +327,14 @@ key. A local model can't plan these yet. A request that only opens something ("o
 started when you pressed the key is dropped unused, and nothing goes to the planner. A web search said this way opens Google
 in your browser; with a password showing, nothing opens.
 
-**Before it sends, deletes or pays**, Morse counts down 3 seconds in the pill or the
-last row of the chat and circles what it's about to press on screen. Press Esc or **Cancel**
-to stop it, or **Now** to go ahead at once
-(in Drive mode, moving the mouse stops it instead). Morse's own rules decide which steps count (a Send, Delete or Buy button, a password
+**Before it sends, deletes or pays**, Morse shows an action button in the pill or the last
+row of the chat. The button names the action and, when known, the app (for example, **Send in
+Mail**). It fills from left to right over 3 seconds. With Reduce Motion on, it shows the
+seconds left instead. Morse also circles what it's about to press on screen.
+
+Press Esc or click **×** to cancel. Click the action button to go ahead at once, or wait
+for the countdown to finish. In Drive mode, moving the mouse stops the task.
+Morse's own rules decide which steps count (a Send, Delete or Buy button, a password
 field, Return in a payment window); with a decision model picked (below), a step the rules
 aren't sure of can get a countdown too, never lose one. Esc twice stops anything. Morse refuses to
 type into a password field, and tells the planner never to type a password, a card number or a

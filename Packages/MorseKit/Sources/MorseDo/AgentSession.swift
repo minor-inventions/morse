@@ -45,16 +45,20 @@ public final class AgentSession {
         /// What happens to `target`: "press", or "replace the text in".
         public var action: String
 
-        public init(target: String, remaining: Int, place: CGRect? = nil, action: String = "press") {
+        /// The app that owns the target, when known.
+        public var app: String
+
+        public init(target: String, remaining: Int, place: CGRect? = nil, action: String = "press", app: String = "") {
             self.target = target
             self.remaining = remaining
             self.place = place
             self.action = action
+            self.app = app
         }
 
         /// The same countdown at the same second. Where it shows is only for drawing.
         public static func == (a: Self, b: Self) -> Bool {
-            a.target == b.target && a.remaining == b.remaining && a.action == b.action
+            a.target == b.target && a.remaining == b.remaining && a.action == b.action && a.app == b.app
         }
     }
 
@@ -96,7 +100,7 @@ public final class AgentSession {
     private var work: Task<Void, Never>?
     private var ending: Task<Void, Never>?
     private var disarm: Task<Void, Never>?
-    /// The countdown's current second, and whether "Now" cut it short.
+    /// The countdown's current second, and whether the action button cut it short.
     private var tick: Task<Void, any Error>?
     private var hurried = false
     private var escaped: ContinuousClock.Instant?
@@ -286,14 +290,14 @@ public final class AgentSession {
         onShow?(pointing)
     }
 
-    /// "Now", during a countdown: the step goes ahead at once.
+    /// Clicking the action button runs the step at once.
     public func goNow() {
         guard case .confirming = phase else { return }
         hurried = true
         tick?.cancel()
     }
 
-    /// The countdown: `countdown` seconds, one tick a second, unless "Now" ends it sooner.
+    /// The countdown: `countdown` seconds, one tick a second, unless the user acts sooner.
     /// False when stopped meanwhile.
     private func confirm(_ confirmation: Confirmation, run: UUID) async -> Bool {
         hurried = false
@@ -302,8 +306,8 @@ public final class AgentSession {
             phase = .confirming(
                 Countdown(
                     target: confirmation.target, remaining: remaining, place: confirmation.place,
-                    action: confirmation.action))
-            // Its own task, so "Now" can end this second without stopping the run.
+                    action: confirmation.action, app: confirmation.app))
+            // Its own task, so the action button can end this second without stopping the run.
             let second = Task { [clock] in try await clock.sleep(for: .seconds(1)) }
             tick = second
             do {

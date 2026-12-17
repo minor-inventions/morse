@@ -22,14 +22,18 @@ public struct Confirmation: Sendable, Equatable {
     /// What happens to `target`: "press", or "replace the text in".
     public var action: String
 
-    public init(target: String, source: String, place: CGRect? = nil, action: String = "press") {
+    /// The app the gate found at the target, for display only.
+    public var app: String
+
+    public init(target: String, source: String, place: CGRect? = nil, action: String = "press", app: String = "") {
         self.target = target
         self.source = source
         self.place = place
         self.action = action
+        self.app = app
     }
 
-    /// The same step, flagged the same way. Where it shows is only for drawing.
+    /// The same step, flagged the same way. The app name and position are for display only.
     public static func == (a: Self, b: Self) -> Bool {
         a.target == b.target && a.source == b.source && a.action == b.action
     }
@@ -106,7 +110,9 @@ public struct SafetyGate: Sendable {
         guard let reach = await reach(command, on: observation) else { return .go }
         let confirm = { (source: String) in
             GateVerdict.confirm(
-                Confirmation(target: reach.name, source: source, place: reach.place, action: reach.action))
+                Confirmation(
+                    target: reach.name, source: source, place: reach.place, action: reach.action,
+                    app: reach.unknownPoint ? "" : reach.facts.app))
         }
         if reach.always { return confirm("rules") }
         let context = DecisionContext(
@@ -160,6 +166,8 @@ public struct SafetyGate: Sendable {
         var judged = true
         /// Where it is, for the countdown on screen: nil for keys, which land wherever focus is.
         var place: CGRect?
+        /// Without a hit, the observation's app may not own this point.
+        var unknownPoint = false
     }
 
     /// A spot the size of a fingertip around `point`.
@@ -175,7 +183,7 @@ public struct SafetyGate: Sendable {
             let what = hit.map { Self.describe($0.role, $0.label) } ?? "a point on screen"
             return Reach(
                 facts: facts(hit, observation), name: Self.label(hit) ?? "this click", step: "\(command.verb) \(what)",
-                judged: Self.label(hit) != nil, place: Self.spot(point))
+                judged: Self.label(hit) != nil, place: Self.spot(point), unknownPoint: hit == nil)
         case .drag(let from, let to):
             // Where it's dropped decides what a drag does: onto the Trash, into a folder.
             guard let start = observation.geometry?.point(from), let end = observation.geometry?.point(to) else {
@@ -187,7 +195,8 @@ public struct SafetyGate: Sendable {
             let onto = target.map { Self.describe($0.role, $0.label) } ?? "another point"
             return Reach(
                 facts: facts(target, observation), name: "drop onto " + (Self.label(target) ?? "this point"),
-                step: "drag \(what) onto \(onto)", judged: Self.label(target) != nil, place: Self.spot(end))
+                step: "drag \(what) onto \(onto)", judged: Self.label(target) != nil, place: Self.spot(end),
+                unknownPoint: target == nil)
         case .pressControl(let number):
             guard let control = observation.control(number) else { return nil }
             return Self.control(control, number, observation, step: "press")
