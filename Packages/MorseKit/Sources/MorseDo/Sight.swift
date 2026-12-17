@@ -99,7 +99,7 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
         case .inputUnconfirmed:
             "Cua Driver stopped answering after a step was sent, so Morse can't tell whether it happened, "
                 + "and stopped rather than send it again."
-        case .plannerStopped: "The planner stopped replying, so Morse stopped before the task was done."
+        case .plannerStopped: "The planner stopped replying. Check whether the task finished before trying again."
         }
     }
 
