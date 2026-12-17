@@ -55,6 +55,9 @@ public final class AgentSession {
     public private(set) var escapeArmed = false
     /// From the key's release (`start`'s `released`) to the first step carried out.
     public private(set) var firstAction: Duration?
+    /// What ended the last run that failed, by kind only (`AgentError.inputUnconfirmed`,
+    /// `URLError -1005`), never its words: for the log.
+    public private(set) var failure: String?
     public var onChange: ((Phase) -> Void)?
 
     /// Seconds a risky step waits.
@@ -104,6 +107,7 @@ public final class AgentSession {
         current = id
         said = nil
         firstAction = nil
+        failure = nil
         escapeArmed = false
         phase = .thinking(task)
         let hooks = Hooks(
@@ -144,6 +148,7 @@ public final class AgentSession {
     public func couldNotStart(_ why: String) {
         guard !phase.isRunning else { return }
         stopRun()
+        failure = nil
         end(.failed(why))
     }
 
@@ -233,6 +238,7 @@ public final class AgentSession {
     private func finish(_ result: Result<AgentRun.Ending, any Error>, run: UUID) {
         guard current == run else { return }
         work = nil
+        if case .failure(let error) = result { failure = Self.kind(error) }
         switch result {
         case .success(.done(let summary)): end(.finished(summary ?? said))
         case .success(.outOfTurns): end(.failed("Morse couldn't finish it. Try saying it another way."))
@@ -242,6 +248,19 @@ public final class AgentSession {
         case .failure(let error as AssistantError): end(.failed(error.spoken(provider: "The planner")))
         case .failure: end(.failed("Something went wrong, so Morse stopped."))
         }
+    }
+
+    /// An error's type and case, without what it carries (an app's name, a message).
+    static func kind(_ error: any Error) -> String {
+        if let error = error as? AgentError { return "AgentError." + error.name }
+        if let error = error as? URLError { return "URLError \(error.code.rawValue)" }
+        let type = String(describing: Swift.type(of: error))
+        let mirror = Mirror(reflecting: error)
+        guard mirror.displayStyle == .enum else { return type }
+        // A case with a payload names itself here; one without does through its description,
+        // unless that's written for people.
+        if let label = mirror.children.first?.label { return type + "." + label }
+        return error is any CustomStringConvertible ? type : type + "." + String(describing: error)
     }
 
     private func end(_ last: Phase) {

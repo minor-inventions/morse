@@ -93,4 +93,16 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
                 + "and stopped rather than send it again."
         }
     }
+
+    /// The case alone, for the log: never the app's name `noApp` carries.
+    public var name: String {
+        switch self {
+        case .privateScreen: "privateScreen"
+        case .nothingPlanned: "nothingPlanned"
+        case .runaway: "runaway"
+        case .noApp: "noApp"
+        case .stopped: "stopped"
+        case .inputUnconfirmed: "inputUnconfirmed"
+        }
+    }
 }

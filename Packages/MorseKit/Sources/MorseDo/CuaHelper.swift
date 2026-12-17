@@ -14,6 +14,9 @@ public struct CuaHelper: Sendable {
 
     /// Inside Morse.app.
     public static let bundled = Self(executable: Bundle.main.bundleURL.appending(path: "Contents/Helpers/cua-driver"))
+    /// `bundled.verified`, worked out once per launch (it hashes 50–60 MB and checks the
+    /// signature): for the check at each key press. Starting the driver checks again.
+    public static let bundledVerified = bundled.verified
     static let version = "0.76.1"
     static let pinned = "686d33f68150143b64b41e360bf0651a38d242540a7f9d51740743600aa34832"
 
