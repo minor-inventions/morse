@@ -21,6 +21,7 @@ struct HomeView: View {
     @State private var copyRevision = 0
     @State private var showingClearFailure = false
     @State private var confirmingClear = false
+    @State private var confirmingStopKeeping = false
     @State private var hasOwnWords = true
     @AppStorage(HomeTips.closedKey, store: AppDefaults.shared) private var closedTips = ""
     @AppStorage(HomeTips.askedKey, store: AppDefaults.shared) private var askedOnce = false
@@ -211,18 +212,33 @@ struct HomeView: View {
     }
 
     private var historyControls: some View {
-        Menu {
-            Toggle("Keep both histories for 7 days", isOn: $model.keepHistory)
-            Text(model.keepHistory ? "Turning off deletes saved history." : "New entries stay until you quit.")
-            Divider()
-            Button("Clear all Morse history…") { confirmingClear = true }
-                .disabled(model.recent.entries.isEmpty && model.historyClearFailures == 0)
-        } label: {
-            Label("History options", systemImage: "ellipsis")
-                .labelStyle(.iconOnly)
-                .frame(minWidth: Look.hitTarget, minHeight: Look.Row.compact)
+        let canClear = !model.recent.entries.isEmpty || model.historyClearFailures > 0
+        let rows =
+            [PickList.Row.choice(id: "keep", name: "Keep both histories for 7 days")]
+            + (canClear ? [.action(id: "clear", name: "Clear all Morse history…")] : [])
+        return PaperPicker(
+            title: "History options", rows: rows, current: model.keepHistory ? "keep" : nil, edge: .trailing
+        ) { pick in
+            switch pick {
+            case .choice: if model.keepHistory { confirmingStopKeeping = true } else { model.keepHistory = true }
+            case .action: confirmingClear = true
+            }
+        } label: { open in
+            PaperTrigger(open: open) {
+                Label("History options", systemImage: "ellipsis")
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(Look.ink)
+                    .frame(minWidth: Look.hitTarget, minHeight: Look.Row.compact)
+            }
         }
-        .menuIndicator(.hidden)
+        .accessibilityLabel("History options")
+        .confirmationDialog(
+            "Stop keeping history?", isPresented: $confirmingStopKeeping, titleVisibility: .visible
+        ) {
+            Button("Stop keeping history", role: .destructive) { model.keepHistory = false }
+        } message: {
+            Text("Saved history is deleted. What’s here now stays until you quit Morse.")
+        }
         .help("History options")
         .confirmationDialog(
             "Clear Dictation and Assistant history?", isPresented: $confirmingClear, titleVisibility: .visible

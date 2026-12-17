@@ -72,10 +72,11 @@ is private to Savi.
   the start of words. Return picks, Esc clears the search and then closes, a letter jumps
   when there's no search, and a click elsewhere or switching apps closes it. It opens below
   the trigger, or above when there's no room, and lines up with the trigger's leading edge,
-  or its trailing edge when the trigger ends a row. It never animates. Menus of actions
-  (the ⋯ buttons, Use defaults, the Control bar's commands) and right-click menus stay the
-  system's own, and so does the menu bar popover's Assistant switch: a sheet that takes the
-  keyboard would close the popover. Its row still ends in a quiet `chevron.down`.
+  or its trailing edge when the trigger ends a row. It never animates. Menus in the window that hold actions (Dictation's ⋯, Use
+  defaults) use the same sheet: a setting that turns on and off is a choice with a ✓, and one
+  that deletes something asks first. Right-click menus, the Control bar's commands and the
+  menu bar popover's Assistant switch stay the system's own: the Control bar floats over
+  other apps, and a sheet that takes the keyboard would close the popover. The Assistant switch's row still ends in a quiet `chevron.down`.
 - **Space**: `Look.Space.x2` … `x32` (2, 4, 6, 8, 12, 16, 20, 24, 32). Menu-like rows use
   `Look.Row.inset` (10) and `Look.Row.compact` (28); rows with a subtitle
   `Look.Row.regular` (44).
