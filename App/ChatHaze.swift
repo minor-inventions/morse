@@ -62,6 +62,17 @@ struct HazeLayer {
         return shipped
     }
 
+    /// How much of the haze shows: all of it, unless a Debug run asks for less
+    /// (MORSE_HAZE_STRENGTH=0.6), to compare a fainter, more see-through haze.
+    static var strength: CGFloat {
+        #if DEBUG
+            if let asked = ProcessInfo.processInfo.environment["MORSE_HAZE_STRENGTH"].flatMap(Double.init) {
+                return CGFloat(min(max(asked, 0), 1))
+            }
+        #endif
+        return 1
+    }
+
     /// The Mac's own appearance, unless a Debug run asks for one (MORSE_HAZE_LOOK=dark|light).
     @MainActor static var appearance: NSAppearance? {
         #if DEBUG
@@ -120,6 +131,7 @@ private struct HazeBlur: NSViewRepresentable {
         // The chat draws itself dark; the haze follows the Mac instead.
         view.appearance = HazeLayer.appearance
         view.material = material
+        view.alphaValue = HazeLayer.strength
         guard view.shape != shape else { return }
         view.shape = shape
         view.maskImage = shape.image()
