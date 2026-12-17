@@ -76,10 +76,10 @@ public struct AgentRun: Sendable {
 
     private func run(_ state: inout State) async throws -> Ending {
         if released != nil { state.mark(.transcribed) }
-        if quick, let target = QuickCommand.target(task) {
+        if quick, let command = QuickCommand.command(task) {
             // No look, but no opening either while a password shows.
             try await observer.check()
-            if try await state.open(target) { return .done(nil) }
+            if try await state.quick(command) { return .done(nil) }
         }
         // Once a run, a reply with nothing to run (empty, all junk, or cut off before any
         // step ran) is asked again, with a note, without using up a turn.
@@ -145,6 +145,16 @@ public struct AgentRun: Sendable {
     /// One reply, each line run as soon as it's whole. A reply the provider cut off (or failed
     /// partway, with a server or network error) comes back with `cut`: its half-written last
     /// line never runs.
+    /// After an `open` or a `search`, the next look is at what it opened.
+    func follow(_ command: AgentCommand) async {
+        switch command {
+        case .open(let target): await observer.follow(target)
+        // The default browser is the app that opens web pages; nothing is fetched.
+        case .search: await observer.follow(.web(URL(string: "https://example.com")!))  // network-ok: names the browser
+        default: break
+        }
+    }
+
     private func read(_ request: PlannerTurn, on observation: Sight, state: inout State) async throws -> Reply {
         let turn = state.turn
         state.record(.request) { .requested(turn: turn, at: $0) }
@@ -246,6 +256,7 @@ public struct AgentRun: Sendable {
             switch command {
             case .wait: doubt = doubt ?? "it came after a wait"
             case .open where live: stale = "open changed the screen"
+            case .search where live: stale = "search changed the screen"
             default: break
             }
         }
@@ -339,7 +350,7 @@ public struct AgentRun: Sendable {
                         .ran(command, line: text, effect: effect, at: $0)
                     }
                     remember(run.executor.isLive ? text : text + " (dry run: not performed)")
-                    if run.executor.isLive, case .open(let target) = command { await run.observer.follow(target) }
+                    if run.executor.isLive { await run.follow(command) }
                 } catch let refusal as StepRefusal {
                     marks(gate, verb: command.verb)
                     record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
@@ -359,11 +370,10 @@ public struct AgentRun: Sendable {
             }
         }
 
-        /// A quick command, run as the planner's `open` line would be. False when it couldn't
-        /// be opened (no such app): the planner gets the request.
-        mutating func open(_ target: OpenTarget) async throws -> Bool {
-            let command = AgentCommand.open(target)
-            let text = QuickCommand.line(target)
+        /// A quick command, run as the planner's `open` or `search` line would be. False when it
+        /// couldn't (no such app): the planner gets the request.
+        mutating func quick(_ command: AgentCommand) async throws -> Bool {
+            let text = QuickCommand.line(command)
             let starting = clock.now
             do {
                 let effect = try await run.executor.perform(command, on: Sight(app: nil))
@@ -373,7 +383,7 @@ public struct AgentRun: Sendable {
                 return false
             }
             performed += 1
-            if run.executor.isLive { await run.observer.follow(target) }
+            if run.executor.isLive { await run.follow(command) }
             return true
         }
 

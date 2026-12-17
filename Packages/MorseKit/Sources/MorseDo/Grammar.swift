@@ -63,6 +63,11 @@ extension AgentCommand {
             guard let control = arguments.optionalControl() else { throw LineError("focus takes #N") }
             command = .focus(control)
         case "open": command = try .open(OpenTarget.read(arguments.text("open")))
+        case "search":
+            let words = try arguments.quoted("search")
+            // Words only: a return or a tab in them would act on its own in the address bar.
+            guard SearchTab.words(words) else { throw LineError("search takes words only") }
+            command = .search(words)
         case "wait":
             let ms = try arguments.integer()
             guard (0...longestWait).contains(ms) else { throw LineError("wait is 0 to \(longestWait) ms") }

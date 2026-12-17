@@ -317,16 +317,18 @@ Morse takes it. A request over 30 seconds is dropped, never carried out cut shor
 How it works: Morse looks at the screen (a picture of the whole display and the controls of
 the app it works in, numbered: the app in front, or the one it just opened) while you talk,
 and when you let go it asks the planner, which writes one command
-per line: open an app or a web address, click, type, press a key or a numbered control,
-scroll, wait, say something, done. Each line runs as soon as it's written; a web address opens
+per line: open an app or a web address, search the web, click, type, press a key or a numbered
+control, scroll, wait, say something, done. Each line runs as soon as it's written; a web address opens
 in a new tab, not over the page you have in front. After a step that changes the screen, Morse
 waits for the screen to settle (at most 1.5 s) and looks again, up to 10 times per request; a
 reply that comes back empty or cut off before anything ran is asked again once more. The planner is the
 assistant's model (Settings → Assistant): your ChatGPT plan, or OpenAI or Anthropic with your
 key. A local model can't plan these yet. A request that only opens something ("open Gmail",
 "go to example.com", "open Safari", "search the web for …") opens it at once: the look Morse
-started when you pressed the key is dropped unused, and nothing goes to the planner. A web search said this way opens Google
-in your browser; with a password showing, nothing opens.
+started when you pressed the key is dropped unused, and nothing goes to the planner. A web
+search opens a new tab in your default browser and searches there with the browser's own
+search engine; one that names Google ("google …", "search Google for …") opens Google. With
+a password showing, nothing opens.
 
 **Before it sends, deletes or pays**, Morse counts down 3 seconds in the capsule. Press Esc to
 stop it. Morse's own rules decide which steps count (a Send, Delete or Buy button, a password
@@ -351,6 +353,9 @@ It can add a countdown, never take one away; when it refuses, takes over 3 secon
 badly, the step counts down. With None, a step the rules can't judge (a key like Return or a
 letter outside a text field, a typed return, a point or control without a name of its own
 Accessibility can read, not just a page's, group's, list's or row's around it) counts down.
+One exception in the rules: the Return that runs a web search goes ahead when Morse opened
+that tab itself with ⌘T in the same request, typed only the search words since, and the
+address bar still has focus; anything else counts down as usual.
 `just decide-eval` scores the rules and the model on a labelled set (`evals/decisions/`).
 
 ## Privacy
@@ -396,9 +401,9 @@ It goes online for these, and nothing else:
   is on or a password manager is in front.
 - A Do it request that only opens something ("open Gmail", "go to example.com") sends nothing
   from Morse: it hands the address to your default browser, which loads it as if you'd typed
-  it. A web search you ask Do it for opens a search site with your words in the address,
-  whatever search engine your browser uses: Google when Morse handles the request itself, or
-  the search page the planner picks otherwise (its instructions point it to Google).
+  it. A web search you ask Do it for goes to your browser's own search engine, typed into a new
+  tab's address bar, or to Google when you name Google ("google …"). The planner can also
+  open a site's search page when you name the site.
 - Loading cloud models sends your credential to the chosen provider, with no question or screen.
   Opening Cleanup, Assistant or the defaults review can load the signed-in ChatGPT
   account’s model list, as can the launch that moves a Codex assistant to ChatGPT (and the

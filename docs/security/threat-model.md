@@ -574,7 +574,10 @@ picked, and speaks the streamed answer.
   and asks the risk rules, then the decision model; a step either flags waits on a 3 s
   countdown in the capsule that Esc stops, which ends the request. The model can only add a
   countdown: one that doesn't answer adds it too, and with no decision model a step the rules
-  can't clear (keys, a typed return, a point they can't read) counts down. Esc twice stops any
+  can't clear (keys, a typed return, a point they can't read) counts down. The one exception
+  (`SearchTab.swift`): the Return of a web search goes ahead only when Morse pressed ⌘T in
+  that app earlier in the request, typed nothing but the search words since, and
+  Accessibility shows a text field in the window's own bar focused (not in a web area). Esc twice stops any
   request, and in Drive mode any input of the user's own (told apart by `morseInputTag`) takes
   over; Drive's keys go only to the app worked in while it's in front, posted to its process so
   Morse's own hotkeys (Esc, its keys) never take one as the user's. Background mode posts

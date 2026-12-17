@@ -31,6 +31,13 @@ public protocol TargetReader: Sendable {
     func hit(at point: CGPoint) async -> ScreenReader.Hit?
     /// Where keys sent to the app with `pid` go.
     func focus(pid: Int32) async -> ScreenReader.Hit?
+    /// Whether what has focus in the app with `pid` is a text field in its window's own bar
+    /// (a browser's address bar), not in a web page.
+    func addressBar(pid: Int32) async -> Bool
+}
+
+extension TargetReader {
+    public func addressBar(pid: Int32) async -> Bool { false }
 }
 
 /// Accessibility on this Mac, through the same window list input uses.
@@ -52,6 +59,8 @@ public struct MacTargets: TargetReader {
     }
 
     public func focus(pid: Int32) async -> ScreenReader.Hit? { ScreenReader.focus(pid: pid) }
+
+    public func addressBar(pid: Int32) async -> Bool { ScreenReader.addressBar(pid: pid) }
 }
 
 /// Stands before the executor: asks whether a step could send, delete or pay, and if so has it
@@ -176,7 +185,8 @@ public struct SafetyGate: Sendable {
             var reach = keys(returns ? "type text ending in return" : "type keys", at: focus, observation)
             reach.always = Self.tabsAway(text)
             return reach
-        case .move, .scroll, .focus, .open, .wait, .say, .done:
+        // A search's own steps each come through the gate (`GatedExecutor`).
+        case .move, .scroll, .focus, .open, .search, .wait, .say, .done:
             return nil
         }
     }
@@ -267,6 +277,8 @@ public struct GatedExecutor: CommandExecutor {
     public let gate: SafetyGate
     /// True when the countdown ran out, false when the user stopped it.
     public let confirm: @Sendable (Confirmation) async -> Bool
+    /// The run's own new tab, for the one Return the rules let through (`SearchTab`).
+    let searchTab = SearchTab()
 
     public init(
         _ inner: any CommandExecutor, gate: SafetyGate, confirm: @escaping @Sendable (Confirmation) async -> Bool
@@ -283,19 +295,44 @@ public struct GatedExecutor: CommandExecutor {
         await inner.prepare(observation)
     }
 
+    public func browser() async throws -> Sight { try await inner.browser() }
+
     public func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
+        // A search is its steps, each through the gate, in the default browser.
+        if case .search(let words) = command, inner.isLive {
+            let browser = try await inner.browser()
+            for step in SearchTab.steps(words) { _ = try await perform(step, on: browser) }
+            return "searched in a new tab of \(browser.app ?? "the default browser")"
+        }
         let clock = ContinuousClock()
         let checking = clock.now
-        let verdict = await gate.check(command, on: observation)
+        let verdict = await judged(command, on: observation)
         GateClock.current?.checked(clock.now - checking)
-        if case .confirm(let confirmation) = verdict {
-            let waiting = clock.now
-            let going = await confirm(confirmation)
-            GateClock.current?.waited(clock.now - waiting)
-            guard going else { throw AgentError.stopped }
+        do {
+            if case .confirm(let confirmation) = verdict {
+                let waiting = clock.now
+                let going = await confirm(confirmation)
+                GateClock.current?.waited(clock.now - waiting)
+                guard going else { throw AgentError.stopped }
+            }
+            // Stopped while the gate or the countdown waited: nothing is posted.
+            try Task.checkCancellation()
+            let effect = try await inner.perform(command, on: observation)
+            searchTab.ran(command, pid: observation.pid)
+            return effect
+        } catch {
+            searchTab.reset()
+            throw error
         }
-        // Stopped while the gate or the countdown waited: nothing is posted.
-        try Task.checkCancellation()
-        return try await inner.perform(command, on: observation)
+    }
+
+    /// The gate's verdict, but for the Return of this run's own search in its address bar.
+    private func judged(_ command: AgentCommand, on observation: Sight) async -> GateVerdict {
+        if searchTab.ends(command, pid: observation.pid), let pid = observation.pid,
+            await gate.targets.addressBar(pid: pid)
+        {
+            return .go
+        }
+        return await gate.check(command, on: observation)
     }
 }

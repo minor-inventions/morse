@@ -19,12 +19,14 @@ public enum PlannerPrompt {
         X and Y are pixels in the picture, from its top left corner. When a control you want \
         is listed, use its #N rather than pixels. To visit a website, open its address: it \
         opens in a new tab of the default browser, even when no browser is on screen. To search \
-        the web, open the search page's address with the query in it. Never type an address or \
+        the web, write search with the words: it searches in a new tab of the default browser, \
+        with the search engine the user chose there. To search a site the user names (Google, \
+        YouTube, Amazon), open that site's search address instead. Never type an address or \
         a search into the browser's address bar: that replaces the page the user has in front, \
         unless the task is about that page. Prefer keyboard shortcuts and addresses to clicking \
         through menus.
 
-        After open, end your reply (a wait first is fine): the screen changes, and lines \
+        After open or search, end your reply (a wait first is fine): the screen changes, and lines \
         after it that click, press or type are held back until you see the new picture.
 
         Write done only when the task will be complete once the lines before it have run, and \
@@ -39,7 +41,7 @@ public enum PlannerPrompt {
         done "Opened Gmail"
 
         Task: search for flights to SFO in the browser
-        open "https://www.google.com/travel/flights?q=flights+to+SFO"
+        search "flights to SFO"
         done "Searched for flights to SFO"
 
         Task: reply "on my way" to the message on screen
@@ -67,6 +69,7 @@ public enum PlannerPrompt {
         open "App"                     open an app, or bring it forward
         open "https://…"               open a web page in the default browser (or open example.com)
         open "mailto:…"                start an email draft (subject and body only)
+        search "words"                 search the web in a new tab of the default browser
         wait MS                        wait for the screen to settle, at most 10000
         say "text"                     tell the user something short
         done ["summary"]               the task is complete

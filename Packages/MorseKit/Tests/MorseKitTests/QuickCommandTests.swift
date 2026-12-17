@@ -4,26 +4,37 @@ import Testing
 
 @testable import MorseDo
 
+/// Opening the page at `address`.
+private func web(_ address: String) -> AgentCommand { .open(.web(URL(string: address)!)) }
+
 @Suite struct QuickCommandTests {
     @Test("A whole request to open a site, an address or an app needs no model")
     func opens() {
-        #expect(QuickCommand.target("Open Gmail.") == .web(URL(string: "https://mail.google.com")!))
-        #expect(QuickCommand.target("please go to example.com") == .web(URL(string: "https://example.com")!))
-        #expect(QuickCommand.target("open my google calendar") == .web(URL(string: "https://calendar.google.com")!))
-        #expect(QuickCommand.target("open Safari") == .app("Safari"))
-        #expect(QuickCommand.target("launch the calculator app") == .app("Calculator"))
+        #expect(QuickCommand.command("Open Gmail.") == web("https://mail.google.com"))
+        #expect(QuickCommand.command("please go to example.com") == web("https://example.com"))
+        #expect(QuickCommand.command("open my google calendar") == web("https://calendar.google.com"))
+        #expect(QuickCommand.command("open Safari") == .open(.app("Safari")))
+        #expect(QuickCommand.command("launch the calculator app") == .open(.app("Calculator")))
         // Said as an app, it's the app, though a website has that name.
-        #expect(QuickCommand.target("open the Outlook app") == .app("Outlook"))
+        #expect(QuickCommand.command("open the Outlook app") == .open(.app("Outlook")))
     }
 
-    @Test("A web search said as one goes straight to the browser; a plain search goes to the planner")
+    @Test("A web search goes to the browser's own search engine; Google only when the user names it")
     func searches() {
-        let pizza = URL(string: "https://www.google.com/search?q=the%20best%20pizza%20in%20chicago")!
-        #expect(QuickCommand.target("Search for the best pizza in Chicago in the browser") == .web(pizza))
-        #expect(QuickCommand.target("search the web for the best pizza in chicago") == .web(pizza))
-        #expect(QuickCommand.target("search for invoices") == nil)
-        let plus = URL(string: "https://www.google.com/search?q=c%2B%2B%20tutorials")!
-        #expect(QuickCommand.target("google C++ tutorials") == .web(plus))
+        // No engine named: the browser's own, in a new tab.
+        let pizza = AgentCommand.search("the best pizza in chicago")
+        #expect(QuickCommand.command("Search for the best pizza in Chicago in the browser") == pizza)
+        #expect(QuickCommand.command("search the web for the best pizza in chicago") == pizza)
+        #expect(QuickCommand.command("search online for the best pizza in chicago") == pizza)
+        // Google named: Google.
+        let google = web("https://www.google.com/search?q=best%20pizza")
+        #expect(QuickCommand.command("google best pizza") == google)
+        #expect(QuickCommand.command("search google for best pizza") == google)
+        #expect(QuickCommand.command("search for best pizza on google") == google)
+        let plus = web("https://www.google.com/search?q=c%2B%2B%20tutorials")
+        #expect(QuickCommand.command("google C++ tutorials") == plus)
+        // A plain search could mean the app in front.
+        #expect(QuickCommand.command("search for invoices") == nil)
     }
 
     @Test("A search with more to do, or a Google product named, is more than a search")
@@ -34,16 +45,16 @@ import Testing
             "google photos find my passport", "google keep add milk", "google meet with Ana at 3",
             "Google Drive—find my tax returns", "google photos' best of 2025",
         ] {
-            #expect(QuickCommand.target(request) == nil, "\(request)")
+            #expect(QuickCommand.command(request) == nil, "\(request)")
         }
     }
 
     @Test("A file's or an app bundle's name is never opened as a website")
     func notWebsites() {
-        #expect(QuickCommand.target("open Safari.app") == nil)
-        #expect(QuickCommand.target("open my tax.pdf") == nil)
+        #expect(QuickCommand.command("open Safari.app") == nil)
+        #expect(QuickCommand.command("open my tax.pdf") == nil)
         // A path or a query would lose its case: the planner writes it as said.
-        #expect(QuickCommand.target("go to example.com/AbC?foo=XYZ") == nil)
+        #expect(QuickCommand.command("go to example.com/AbC?foo=XYZ") == nil)
     }
 
     @Test("Anything more than one open goes to the planner")
@@ -53,7 +64,7 @@ import Testing
             "find flights to Tokyo", "open the second link on this page", "open ~/Downloads/x.command",
             "open", "start a timer for five minutes",
         ] {
-            #expect(QuickCommand.target(request) == nil, "\(request)")
+            #expect(QuickCommand.command(request) == nil, "\(request)")
         }
     }
 

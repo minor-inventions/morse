@@ -17,6 +17,9 @@ public enum AgentCommand: Sendable, Equatable {
     case typeInto(Int, String)
     case focus(Int)
     case open(OpenTarget)
+    /// Search the web for these words in a new tab of the default browser, with its own
+    /// search engine (`SearchTab`).
+    case search(String)
     /// Milliseconds, at most `AgentCommand.longestWait`.
     case wait(Int)
     case say(String)
@@ -30,7 +33,7 @@ public enum AgentCommand: Sendable, Equatable {
     public var acts: Bool {
         switch self {
         case .move, .click, .double, .drag, .scroll, .type, .press, .pressControl, .typeInto, .focus: true
-        case .open, .wait, .say, .done: false
+        case .open, .search, .wait, .say, .done: false
         }
     }
 
@@ -46,6 +49,7 @@ public enum AgentCommand: Sendable, Equatable {
         case .press, .pressControl: "press"
         case .focus: "focus"
         case .open: "open"
+        case .search: "search"
         case .wait: "wait"
         case .say: "say"
         case .done: "done"

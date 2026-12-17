@@ -12,11 +12,14 @@ public protocol CommandExecutor: Sendable {
     func perform(_ command: AgentCommand, on observation: Sight) async throws -> String
     /// Called after each look, while the planner writes; it never delays the run.
     func prepare(_ observation: Sight) async
+    /// The default browser, started or brought forward, for a `search`: keys go to its process.
+    func browser() async throws -> Sight
 }
 
 extension CommandExecutor {
     public var reachesBehind: Bool { false }
     public func prepare(_ observation: Sight) async {}
+    public func browser() async throws -> Sight { throw StepRefusal("there's no browser to search in here") }
 }
 
 /// Why a command didn't run.
@@ -68,6 +71,8 @@ public struct DryRunExecutor: CommandExecutor {
             return "would open \(url.absoluteString) in the default browser"
         case .open(.mail(let url)):
             return "would start a draft in the default mail app (\(url.scheme ?? "mailto"):…)"
+        case .search(let words):
+            return "would press cmd+t in the default browser, type \(words.count) characters and press return"
         case .wait(let ms):
             return "would wait \(ms) ms"
         case .say(let text):

@@ -118,4 +118,31 @@ extension ScreenReader {
             secure ? "" : string(focused, kAXTitleAttribute) ?? string(focused, kAXDescriptionAttribute) ?? ""
         return Hit(role: secure ? kAXSecureTextFieldSubrole : role, label: label, window: window, pid: pid)
     }
+
+    /// Whether what has focus in the app with `pid` is a text field in its window's own bar,
+    /// such as a browser's address bar, not in a web page: read up to the window, through no
+    /// web area. Anything unreadable on the way says no.
+    public static func addressBar(pid: Int32) -> Bool {
+        guard AXIsProcessTrusted(), pid != getpid() else { return false }
+        let app = quick(AXUIElementCreateApplication(pid), within: 0.25)
+        var node = element(app, kAXFocusedUIElementAttribute).map({ quick($0, within: 0.25) })
+        var roles: [String] = []
+        while let current = node, roles.count < Self.deepestBar {
+            guard let (role, secure) = kind(of: current), !secure else { return false }
+            roles.append(role)
+            if role == kAXWindowRole { break }
+            node = element(current, kAXParentAttribute).map({ quick($0) })
+        }
+        return inBar(roles)
+    }
+
+    /// How far above the focused field its window may be.
+    static let deepestBar = 30
+
+    /// `roles` from the focused element up: a text field, then no web area before the window.
+    static func inBar(_ roles: [String]) -> Bool {
+        guard let field = roles.first, ["AXTextField", "AXComboBox"].contains(field), roles.last == kAXWindowRole
+        else { return false }
+        return !roles.contains("AXWebArea")
+    }
 }

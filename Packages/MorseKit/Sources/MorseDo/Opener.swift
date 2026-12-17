@@ -8,6 +8,14 @@ public protocol Workspace: Sendable {
     func application(named name: String) async -> URL?
     /// Starts the app, or brings it forward.
     func launch(_ app: URL) async throws
+    /// Starts the default browser, or brings it forward, once it takes keys: its name and process.
+    func browser() async throws -> (name: String, pid: Int32)
+}
+
+extension Workspace {
+    public func browser() async throws -> (name: String, pid: Int32) {
+        throw StepRefusal("there's no browser to search in here")
+    }
 }
 
 /// Opens what `open` names: an app, a web page, a mail draft. Never a file or a folder: a path
@@ -101,6 +109,35 @@ public struct MacWorkspace: Workspace {
             }
         }
         return nil
+    }
+
+    public func browser() async throws -> (name: String, pid: Int32) {
+        // The default browser is the app that opens web pages; nothing is fetched here.
+        let page = URL(string: "https://example.com")!  // network-ok: only names the default browser
+        guard let app = NSWorkspace.shared.urlForApplication(toOpen: page) else {
+            throw StepRefusal("there's no default browser")
+        }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        let pid: Int32
+        do {
+            pid = try await NSWorkspace.shared.openApplication(at: app, configuration: configuration).processIdentifier
+        } catch {
+            throw StepRefusal("macOS couldn't open the default browser")
+        }
+        // A browser just started drops keys until it has finished launching, and Drive mode's
+        // keys go to the app in front. Bounded: past it, the keys' own checks refuse.
+        let deadline = ContinuousClock.now + .seconds(5)
+        while ContinuousClock.now < deadline, await MainActor.run(body: { !Self.ready(pid) }) {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let name = await MainActor.run { NSRunningApplication(processIdentifier: pid)?.localizedName }
+        return (name ?? app.deletingPathExtension().lastPathComponent, pid)
+    }
+
+    @MainActor static func ready(_ pid: Int32) -> Bool {
+        guard let app = NSRunningApplication(processIdentifier: pid) else { return false }
+        return app.isFinishedLaunching && app.isActive
     }
 
     public func launch(_ app: URL) async throws {

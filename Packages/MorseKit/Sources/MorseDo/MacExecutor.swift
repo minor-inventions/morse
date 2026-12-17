@@ -39,6 +39,11 @@ public struct MacExecutor: CommandExecutor {
     public var isLive: Bool { true }
     public var reachesBehind: Bool { input.reachesBehind }
 
+    public func browser() async throws -> Sight {
+        let (name, pid) = try await opener.workspace.browser()
+        return Sight(app: name, pid: pid)
+    }
+
     public func prepare(_ observation: Sight) async {
         await input.prepare(pid: observation.pid)
     }
@@ -112,6 +117,9 @@ public struct MacExecutor: CommandExecutor {
             return "typed \(text.count) characters into #\(number)"
         case .open(let target):
             return try await opener.open(target)
+        case .search:
+            // Its steps go through the gate one by one (`GatedExecutor`), never around it.
+            throw StepRefusal("a search runs only behind the safety gate")
         case .wait(let ms):
             try await Task.sleep(for: .milliseconds(ms))
             return "waited \(ms) ms"

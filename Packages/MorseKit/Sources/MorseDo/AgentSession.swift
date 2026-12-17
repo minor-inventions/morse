@@ -177,6 +177,7 @@ public final class AgentSession {
     /// What the user sees happen on screen: a step that acts, or an open. Not `say`, `wait` or `done`.
     static func acts(_ command: AgentCommand) -> Bool {
         if case .open = command { return true }
+        if case .search = command { return true }
         return command.acts
     }
 
@@ -286,6 +287,7 @@ public enum StepWords {
         case .open(.web(let url)): "Opening \(url.host ?? "the page")"
         case .open(.mail): "Starting an email"
         case .open(.app(let name)): "Opening \(name)"
+        case .search: "Searching the web"
         case .click, .double: "Clicking"
         case .move: "Pointing"
         case .drag: "Dragging"
