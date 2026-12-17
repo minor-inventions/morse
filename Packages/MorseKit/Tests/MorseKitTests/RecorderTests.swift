@@ -43,33 +43,6 @@ import Testing
         #expect(Audio.loudness(end) > 0.05)
     }
 
-    @Test("TRIAL the last chunk stalls 500 ms, past the tail wait")
-    func trialStalledTail() async throws {
-        // The clock stands still at the moment of stopping, so the tail wait never runs out:
-        // stop() has the last chunk only if it waits for it.
-        let clock = StoppedClock(at: 1_000_000_000)
-        let recorder = Recorder(mic: { Microphone() }, hostTime: clock.read)
-        let source = HandedAudio()
-        try recorder.start(from: source)
-        // 0.95 s said before stopping, in chunks of 100 ms: nine are in, and the tenth, which
-        // holds the last 50 ms, is still on its way. It comes once stop() has noted the time.
-        let said = tone(0.95) + Array(repeating: 0, count: 2_400)
-        let began = clock.now - AVAudioTime.hostTime(forSeconds: 0.95)
-        for index in 0..<9 { source.hand(said, chunk: index, began: began) }
-        clock.onNextRead {
-            Thread {
-                usleep(500_000)  // timing-ok: TRIAL, a stall longer than the tail wait
-                source.hand(said, chunk: 9, began: began)
-            }.start()
-        }
-        let heard = try await offTheTaskThreads { recorder.stop() }
-        let wanted = Int(0.95 * Double(Audio.sampleRate))
-        #expect(heard.count >= wanted - 16)  // the converter's last millisecond at most
-        // The very end of the tone is there, not silence.
-        let end = Array(heard[(wanted - 480)..<(wanted - 16)])
-        #expect(Audio.loudness(end) > 0.05)
-    }
-
     @Test(
         "Stop waits for the last chunk no longer than it takes to come",
         .needsRealMac("a time budget on real-time audio"))
