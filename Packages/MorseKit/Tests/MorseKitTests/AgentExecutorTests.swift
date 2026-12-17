@@ -28,10 +28,12 @@ private final class RecordedControls: ControlActing, Sendable {
     let calls = Mutex<[String]>([])
     let presses: Bool
     let sets: Bool
+    let selects: Bool
 
-    init(presses: Bool = true, sets: Bool = true) {
+    init(presses: Bool = true, sets: Bool = true, selects: Bool = false) {
         self.presses = presses
         self.sets = sets
+        self.selects = selects
     }
 
     func press(_ number: Int, in observation: Sight) async throws -> Bool {
@@ -46,6 +48,11 @@ private final class RecordedControls: ControlActing, Sendable {
     func set(_ number: Int, to text: String, in observation: Sight) async throws -> Bool {
         calls.withLock { $0.append("set #\(number) \(text)") }
         return sets
+    }
+
+    func selectAll(_ number: Int, in observation: Sight) async throws -> Bool {
+        calls.withLock { $0.append("select all #\(number)") }
+        return selects
     }
 }
 
@@ -208,8 +215,14 @@ private func observation() -> Sight {
         let refusing = RecordedControls(sets: false)
         let keys = RecordedInput()
         _ = try await executor(keys, controls: refusing).perform(.typeInto(5, "Lunch"), on: observation())
-        #expect(refusing.calls.withLock { $0 } == ["set #5 Lunch", "focus #5"])
+        #expect(refusing.calls.withLock { $0 } == ["set #5 Lunch", "focus #5", "select all #5"])
         #expect(keys.calls.withLock { $0 } == ["press cmd+a to 42", "type Lunch to 42"])
+        // Selected through Accessibility, which works behind other windows, where ⌘A doesn't.
+        let selecting = RecordedControls(sets: false, selects: true)
+        let typed = RecordedInput()
+        _ = try await executor(typed, controls: selecting).perform(.typeInto(5, "Lunch"), on: observation())
+        #expect(selecting.calls.withLock { $0 } == ["set #5 Lunch", "focus #5", "select all #5"])
+        #expect(typed.calls.withLock { $0 } == ["type Lunch to 42"])
 
         await #expect(throws: StepRefusal("#6 is a password field: the user types those")) {
             _ = try await executor(input, controls: controls).perform(.typeInto(6, "hunter2"), on: observation())
