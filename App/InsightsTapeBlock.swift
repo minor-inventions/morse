@@ -7,29 +7,33 @@ import SwiftUI
 struct InsightsTapeBlock: View {
     let readout: InsightsPage
     let roomy: Bool
+    /// The page's width in cells.
+    let columns: Int
     @Binding var hovered: Date?
     let appName: (String) -> String
 
     private typealias Page = Look.Print.Page
 
     var body: some View {
-        // The key stacks beside the apps while they're taller than the tape; under a long
-        // tape it's one line.
-        let stacked = readout.lines.count + 1 < readout.apps.count + 2
+        let under = columns - Page.tape
+        // Under a tape longer than the apps, the key runs below both (board P1); beside a
+        // short tape it fits the room the apps leave, shortened if it must.
+        let below = readout.apps.isEmpty || readout.lines.count >= readout.apps.count + 2
+        let beside = InsightsPage.key(room: under - (readout.apps.isEmpty ? 0 : Page.apps + 2))
         VStack(alignment: .leading, spacing: 0) {
             if roomy {
                 HStack(alignment: .top, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
                         lines
-                        if stacked { key(stacked: true) }
+                        if !below { key(beside) }
                     }
                     Spacer(minLength: cells(2))
-                    apps
+                    if !readout.apps.isEmpty { apps }
                 }
-                if !stacked { key(stacked: false) }
+                if below { key(InsightsPage.key(room: under)) }
             } else {
                 lines
-                key(stacked: true)
+                key(InsightsPage.key(room: under))
                 if !readout.apps.isEmpty {
                     gap
                     apps
@@ -135,9 +139,10 @@ struct InsightsTapeBlock: View {
         .frame(width: cells(Page.apps), alignment: .leading)
     }
 
-    /// What a dot, a dash and a gap mean: one line under a long tape, else one item a line.
-    @ViewBuilder private func key(stacked: Bool) -> some View {
-        let items = InsightsPage.key.map { item in
+    /// What a dot, a dash and a gap mean: one line where it fits, else one item a line.
+    @ViewBuilder private func key(_ key: InsightsPage.Key) -> some View {
+        let stacked = !key.oneRow
+        let items = key.items.map { item in
             HStack(spacing: 0) {
                 TapeLine(marks: item.marks, scale: .page, color: Page.quiet)
                     .frame(width: stacked ? cells(Page.legend) : nil, alignment: .leading)
@@ -150,7 +155,7 @@ struct InsightsTapeBlock: View {
             if stacked {
                 VStack(alignment: .leading, spacing: 0) { ForEach(items.indices, id: \.self) { items[$0] } }
             } else {
-                HStack(spacing: cells(4)) { ForEach(items.indices, id: \.self) { items[$0] } }
+                HStack(spacing: cells(InsightsPage.Key.spacing)) { ForEach(items.indices, id: \.self) { items[$0] } }
             }
         }
         .padding(.top, Page.row)

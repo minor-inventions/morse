@@ -24,8 +24,31 @@ public struct InsightsSummary: Equatable, Sendable {
     public let totalWords: Int
     public let talkedDays: Int
 
+    /// This week's recording time, toward `timedAtLeast`.
+    public let timedSeconds: Double
+
     /// The least recording time the speed is worked out from: less says little.
     public static let timedAtLeast: Double = 120
+
+    /// Before there's a speed: when it shows, and on its own line, how far along it is once
+    /// anything is timed.
+    public var untilSpeed: String? {
+        guard wordsPerMinute == nil else { return nil }
+        return ["Words a minute shows after 2 minutes of timed talking.", Self.progress(timedSeconds)]
+            .compactMap { $0 }.joined(separator: "\n")
+    }
+
+    /// "38 s of 2 min so far.", or nil with nothing timed.
+    public static func progress(_ seconds: Double) -> String? {
+        seconds.rounded() < 1 ? nil : "\(length(seconds)) of \(length(timedAtLeast)) so far."
+    }
+
+    /// "38 s", "2 min", "62 min 22 s".
+    public static func length(_ seconds: Double) -> String {
+        let whole = Int(seconds.rounded())
+        if whole < 60 { return "\(whole) s" }
+        return whole % 60 == 0 ? "\(whole / 60) min" : "\(whole / 60) min \(whole % 60) s"
+    }
 
     /// Nil when nothing was dictated in the last 7 days.
     public init?(_ totals: DailyTotals, now: Date = .now, calendar: Calendar = .current) {
@@ -36,6 +59,7 @@ public struct InsightsSummary: Equatable, Sendable {
         thisWeek = week.reduce(0) { $0 + $1.words }
         self.today = week.last { $0.date == DailyTotals.key(today, calendar: calendar) }?.words ?? 0
         let seconds = week.reduce(0) { $0 + $1.seconds }
+        timedSeconds = seconds
         let timedWords = week.reduce(0) { $0 + $1.timedWords }
         wordsPerMinute = seconds < Self.timedAtLeast ? nil : Int((Double(timedWords) / seconds * 60).rounded())
         codeNames = week.reduce(0) { $0 + $1.codeNames }

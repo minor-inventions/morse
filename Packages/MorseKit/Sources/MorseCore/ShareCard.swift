@@ -98,13 +98,16 @@ public struct ShareCard: Equatable, Sendable {
             ? "\(InsightsPage.range(from: from, to: through, calendar: calendar, locale: locale)) \(through.formatted(year))"
             : "\(InsightsPage.day(from, calendar: calendar, locale: locale, weekday: true)) \(from.formatted(year)) – "
                 + "\(InsightsPage.day(through, calendar: calendar, locale: locale, weekday: true)) \(through.formatted(year))"
-        let facts = [Fact(number: number(weekWords), text: week), codes]
+        // A 0 isn't a fact worth posting: no code names, no line for them.
+        let facts =
+            (wordsPerMinute == nil ? [] : [Fact(number: number(weekWords), text: week)])
+            + (codeNames == 0 ? [] : [codes])
         return Printout(
             range: range,
             hero: number(wordsPerMinute ?? weekWords),
             heroLabel: wordsPerMinute == nil ? "\(words(weekWords)) this week" : "words a minute",
             measured: wordsPerMinute == nil ? nil : "measured from my own speech",
-            facts: wordsPerMinute == nil ? [codes] : facts,
+            facts: facts,
             since: "Since \(InsightsPage.day(since, calendar: calendar, locale: locale, weekday: false))",
             total: "\(number(totalWords)) \(words(totalWords))",
             talked: "on \(number(talkedDays)) \(talkedDays == 1 ? "day" : "days")")

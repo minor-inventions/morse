@@ -7,7 +7,7 @@ import SwiftUI
     /// Debug only. The Insights page in board frames P1–P5 (spec #251): `insights-said`
     /// (pointing at the day 8 days back, P1), `insights-said-dark` (P2), `insights-first-week`
     /// (P3), `insights-empty` (P4) and `insights-milestone` (P5, the day the total passes
-    /// 100,000). The real counts are put back after.
+    /// 100,000), then the sparse states (`SnapshotSparse.swift`). The real counts are put back after.
     extension SnapshotDriver {
         func shootInsights(_ window: NSWindow, into folder: URL) async {
             let real = (model.recent, model.totals)
@@ -37,6 +37,7 @@ import SwiftUI
                 try? await Task.sleep(for: .milliseconds(600))
                 save(window, to: folder.appendingPathComponent("insights-\(state).png"))
             }
+            await shootSparse(window, into: folder)
         }
     }
 #endif

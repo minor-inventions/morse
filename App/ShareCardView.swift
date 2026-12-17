@@ -38,11 +38,13 @@ struct ShareCardView: View {
     /// The speed (or the week's words) and the facts under it.
     private var left: some View {
         ZStack(alignment: .topLeading) {
+            let words = printout.measured == nil
             Text(printout.hero)
-                .font(Card.hero)
+                .font(words ? Card.heroWords : Card.hero)
                 .monospacedDigit()
                 .fixedSize()
-                .offset(x: Card.heroNudge, y: Card.heroTop)
+                .offset(
+                    x: words ? Card.heroWordsNudge : Card.heroNudge, y: words ? Card.heroWordsTop : Card.heroTop)
             Text(printout.heroLabel).font(Card.subhead).frame(height: 2 * Card.row).offset(y: Card.subheadTop)
             if let measured = printout.measured {
                 Text(measured).foregroundStyle(Card.quiet).frame(height: Card.row).offset(y: Card.measuredTop)

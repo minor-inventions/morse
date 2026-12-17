@@ -100,4 +100,17 @@ struct ShareCardTests {
         #expect(printout.talked == "on 2 days")
         #expect(ShareCard(DailyTotals(), now: now, calendar: calendar) == nil)
     }
+
+    @Test("Without code names the card leaves their line out rather than print a 0")
+    func noCodeNames() throws {
+        var totals = DailyTotals()
+        totals.add(said(212, seconds: 80), at: now, calendar: calendar)
+        let slow = try #require(
+            ShareCard(totals, now: now, calendar: calendar)?.printout(calendar: calendar, locale: locale))
+        #expect(slow.facts.isEmpty)
+        totals.add(said(9480, seconds: 3742), at: now - day, calendar: calendar)
+        let fast = try #require(
+            ShareCard(totals, now: now, calendar: calendar)?.printout(calendar: calendar, locale: locale))
+        #expect(fast.facts.map(\.text) == ["words this week"])
+    }
 }
