@@ -14,7 +14,7 @@ struct ComposeFace: View {
         VStack(alignment: .leading, spacing: 0) {
             TextField("Message Morse…", text: $model.draft)
                 .textFieldStyle(.plain)
-                .font(Look.body)
+                .font(Look.reading)
                 .foregroundStyle(Look.capsuleInk)
                 .focused($focused)
                 .onSubmit(send)
@@ -29,10 +29,10 @@ struct ComposeFace: View {
             }
             .font(Look.callout)
         }
-        .padding(.leading, CardInset.leading)
-        .padding(.trailing, Look.Space.x12)
-        .padding(.top, Look.Space.x12)
-        .padding(.bottom, CardInset.bottom)
+        .padding(.leading, Look.Space.x20)
+        .padding(.trailing, Look.Space.x16)
+        .padding(.top, Look.Space.x16)
+        .padding(.bottom, Look.Space.x12)
         .frame(width: CardInset.size.width, height: CardInset.size.height)
         .environment(\.colorScheme, .dark)
         .onExitCommand(perform: model.close)
@@ -80,7 +80,7 @@ private struct CardButton: ButtonStyle {
         configuration.label
             .font(Look.label)
             .foregroundStyle(Look.capsuleInk)
-            .padding(.horizontal, CardInset.button)
+            .padding(.horizontal, Look.Space.x12)
             .frame(height: CardInset.buttonHeight)
             .background(
                 prominent ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Color.white.opacity(0.12)), in: Capsule()
@@ -91,90 +91,175 @@ private struct CardButton: ButtonStyle {
     }
 }
 
-/// The conversation above the card: separate glass bubbles (you on the right, Morse on the
-/// left, the steps it took as small chips), the oldest fading out at the top.
+/// The conversation above the card: one turn per request, with room between turns; your
+/// words on the right, Morse's on the left, and the steps it took as small chips that fold
+/// into one once the run ends (but for any step a countdown let through). The oldest fade
+/// out at the top. With `backdrop`, one soft blur sits behind the whole column.
 struct ChatBubbles: View {
-    let lines: [Chat.Line]
+    let turns: [Chat.Turn]
+    /// The card is open: a folded run's chip opens on click.
+    let interactive: Bool
+    let backdrop: Bool
+    @State private var unfolded: Set<String> = []
 
     var body: some View {
-        VStack(spacing: CardInset.between) {
+        VStack(spacing: 0) {
             Spacer(minLength: 0)
-            ForEach(lines) { line in
-                Bubble(line: line)
-                    .frame(maxWidth: .infinity, alignment: alignment(line.kind))
+            VStack(spacing: Look.Space.x24) {
+                ForEach(turns) { turn in
+                    TurnView(turn: turn, unfolded: unfolded.contains(turn.id)) {
+                        if unfolded.contains(turn.id) { unfolded.remove(turn.id) } else { unfolded.insert(turn.id) }
+                    }
+                }
             }
+            .frame(width: CardInset.size.width)
+            // Room for the backdrop to feather out inside, so it never ends in a hard edge.
+            .padding(.horizontal, Look.Space.x24)
+            .padding(.vertical, Look.Space.x16)
+            .background { if backdrop { ChatBackdrop() } }
         }
         .frame(width: CardInset.chatWidth, height: CardInset.chatHeight, alignment: .bottom)
-        .clipped()
-        // The top 40% fades out, so the conversation reads as going back in time.
+        // The top fades out, so the conversation reads as going back in time.
         .mask(
             LinearGradient(
-                stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.4)], startPoint: .top,
+                stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3)], startPoint: .top,
                 endPoint: .bottom)
         )
         .environment(\.colorScheme, .dark)
-        .allowsHitTesting(false)
+        .allowsHitTesting(interactive)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Conversation with Morse")
     }
+}
 
-    private func alignment(_ kind: Chat.Line.Kind) -> Alignment {
-        switch kind {
-        case .you: .trailing
-        case .day: .center
-        case .morse, .step: .leading
+/// One request: its day's label where the day changes, what you asked, the steps, the reply.
+private struct TurnView: View {
+    let turn: Chat.Turn
+    let unfolded: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        VStack(spacing: Look.Space.x8) {
+            if let day = turn.day {
+                Text(day)
+                    .font(Look.detailLabel)
+                    .foregroundStyle(Look.capsuleInk.opacity(0.75))
+                    .padding(.horizontal, Look.Space.x8)
+                    .padding(.vertical, Look.Space.x2)
+                    .pillGlass(in: Capsule(), quiet: true)
+                    .padding(.bottom, Look.Space.x8)
+            }
+            Bubble(text: turn.request, morse: false)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            steps.frame(maxWidth: .infinity, alignment: .leading)
+            if let reply = turn.reply {
+                Bubble(text: reply, morse: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    /// Live, each step as it happens. Ended, one chip for all of them (click to unfold), and
+    /// any step a countdown let through on its own line, so it stays in sight.
+    @ViewBuilder private var steps: some View {
+        if turn.live || unfolded || turn.steps.count == 1 {
+            VStack(alignment: .leading, spacing: Look.Space.x4) {
+                ForEach(Array(turn.steps.enumerated()), id: \.offset) { _, step in
+                    Chip(text: step, risky: StepWords.isGoingAhead(step))
+                }
+            }
+            .onTapGesture { if !turn.live && turn.steps.count > 1 { toggle() } }
+        } else if !turn.steps.isEmpty {
+            VStack(alignment: .leading, spacing: Look.Space.x4) {
+                Button(action: toggle) { Chip(text: Chat.folded(turn.steps.count), risky: false) }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Shows each step")
+                ForEach(turn.risky, id: \.self) { Chip(text: $0, risky: true) }
+            }
         }
     }
 }
 
-private struct Bubble: View {
-    let line: Chat.Line
+/// A step: small and quiet, so the conversation reads first. One a countdown let through
+/// is marked.
+private struct Chip: View {
+    let text: String
+    let risky: Bool
 
     var body: some View {
-        switch line.kind {
-        case .day:
-            Text(line.text)
-                .font(Look.caption)
-                .foregroundStyle(Look.capsuleInk.opacity(0.75))
-                .padding(.horizontal, Look.Space.x8)
-                .padding(.vertical, Look.Space.x2)
-                .pillGlass(in: Capsule())
-        case .step:
-            Label(line.text, systemImage: "checkmark")
-                .font(Look.callout)
-                .foregroundStyle(Look.capsuleInk.opacity(0.8))
-                .lineLimit(1)
-                .padding(.horizontal, Look.Space.x8)
-                .padding(.vertical, Look.Space.x4)
-                .pillGlass(in: Capsule())
-        case .you, .morse:
-            VStack(alignment: .leading, spacing: 0) {
-                if line.kind == .morse {
-                    Text("Morse").font(Look.caption).foregroundStyle(Look.accentText)
-                }
-                Text(line.text)
-                    .font(Look.body)
-                    .foregroundStyle(Look.capsuleInk)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.horizontal, CardInset.bubble)
-            .padding(.vertical, Look.Space.x8)
-            // The glass hugs the words; the frame only caps how wide a bubble gets.
-            .pillGlass(in: RoundedRectangle(cornerRadius: CardInset.bubbleRadius, style: .continuous))
-            .frame(maxWidth: CardInset.bubbleWidth, alignment: line.kind == .you ? .trailing : .leading)
+        Label {
+            Text(text)
+        } icon: {
+            Image(systemName: risky ? "exclamationmark.triangle.fill" : "checkmark")
+                .foregroundStyle(risky ? Look.warning : Look.success)
         }
+        .font(Look.detailLabel)
+        .foregroundStyle(Look.capsuleInk.opacity(0.72))
+        .lineLimit(1)
+        .padding(.horizontal, Look.Space.x8)
+        .padding(.vertical, Look.Space.x4)
+        .pillGlass(in: Capsule(), quiet: true)
+    }
+}
+
+/// What you asked, or what Morse replied.
+private struct Bubble: View {
+    let text: String
+    let morse: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Look.Space.x2) {
+            if morse {
+                Text("Morse").font(Look.detailLabel).foregroundStyle(Look.accentText)
+            }
+            Text(text)
+                .font(Look.reading)
+                .foregroundStyle(Look.capsuleInk)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, Look.Space.x16)
+        .padding(.vertical, Look.Space.x12)
+        // The glass hugs the words; the frame only caps how wide a bubble gets.
+        .pillGlass(in: RoundedRectangle(cornerRadius: CardInset.bubbleRadius, style: .continuous))
+        .frame(maxWidth: CardInset.bubbleWidth, alignment: morse ? .leading : .trailing)
+    }
+}
+
+/// One soft blur behind the whole conversation, feathered at its edges so there's no hard
+/// rectangle: the bubbles read over a busy page. Drawn once; the mask never animates. With
+/// Reduce Transparency or Increase Contrast, a solid ink panel instead.
+private struct ChatBackdrop: View {
+    @Environment(\.solidAssistantControls) private var solid
+
+    var body: some View {
+        Group {
+            if solid {
+                Rectangle().fill(Look.capsule)
+            } else {
+                Rectangle().fill(.regularMaterial)
+            }
+        }
+        .mask {
+            RoundedRectangle(cornerRadius: CardInset.backdropRadius, style: .continuous)
+                .padding(CardInset.backdropFeather)
+                .blur(radius: CardInset.backdropFeather)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
 extension View {
-    /// The pill's dark glass on another shape: the chat's bubbles.
-    func pillGlass<S: InsettableShape>(in shape: S) -> some View {
-        modifier(PillGlass(shape: shape))
+    /// The pill's dark glass on another shape: the chat's bubbles. `quiet`: a lighter tint,
+    /// for what should recede (steps, the day).
+    func pillGlass<S: InsettableShape>(in shape: S, quiet: Bool = false) -> some View {
+        modifier(PillGlass(shape: shape, quiet: quiet))
     }
 }
 
 private struct PillGlass<S: InsettableShape>: ViewModifier {
     let shape: S
+    let quiet: Bool
     @Environment(\.solidAssistantControls) private var solid
 
     func body(content: Content) -> some View {
@@ -182,29 +267,27 @@ private struct PillGlass<S: InsettableShape>: ViewModifier {
             content.background(Look.capsule, in: shape)
         } else if #available(macOS 26, *) {
             content
-                .background(Color.black.opacity(0.58), in: shape.inset(by: 1))
+                .background(Color.black.opacity(quiet ? 0.36 : 0.58), in: shape.inset(by: 1))
                 .glassEffect(.regular, in: shape)
                 .environment(\.appearsActive, true)
         } else {
             content
-                .background(Look.capsule.opacity(0.9), in: shape)
+                .background(Look.capsule.opacity(quiet ? 0.7 : 0.9), in: shape)
                 .background(.thinMaterial, in: shape)
         }
     }
 }
 
-/// The card's own sizes and insets, from the approved mock-up (a 400 × 92 pt card, 18 pt
-/// bubbles, the chat 300 pt tall above it).
+/// The card's own sizes, from the approved mock-up and Sree's room for it: a 400 × 104 pt
+/// card, bubbles at most 70% of its width with 18 pt corners, the chat 360 pt tall above it.
 private enum CardInset {
-    static let size = CGSize(width: 400, height: 92)
-    static let leading: CGFloat = 16
-    static let bottom: CGFloat = 10
-    static let button: CGFloat = 11
-    static let buttonHeight: CGFloat = 24
-    static let chatWidth: CGFloat = 420
-    static let chatHeight: CGFloat = 300
-    static let between: CGFloat = 7
-    static let bubble: CGFloat = 13
-    static let bubbleWidth: CGFloat = 330
+    static let size = CGSize(width: 400, height: 104)
+    static let buttonHeight: CGFloat = 26
+    /// The card's width and the backdrop's room on either side.
+    static let chatWidth: CGFloat = 448
+    static let chatHeight: CGFloat = 360
+    static let bubbleWidth: CGFloat = 280
     static let bubbleRadius: CGFloat = 18
+    static let backdropRadius: CGFloat = 32
+    static let backdropFeather: CGFloat = 12
 }

@@ -12,19 +12,25 @@ struct PillView: View {
     @State private var size = CGSize.zero
 
     var body: some View {
-        let chat: Bool = if case .chat = model.stage.pill { true } else { false }
+        let card: Bool = if case .chat = model.stage.pill { true } else { false }
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            if chat {
-                // The conversation floats above the card, older bubbles fading out at the top.
-                ChatBubbles(lines: model.chat)
-                    .padding(.bottom, Look.Space.x12)
+            if model.showsChat {
+                // The conversation floats above the card (or the run sent from it), older
+                // turns fading out at the top.
+                ChatBubbles(turns: model.chat, interactive: card, backdrop: model.backdrop)
+                    .padding(.bottom, Look.Space.x4)
                     .transition(.opacity.animation(model.motion.content.animation))
             }
             capsule.padding(.bottom, Pill.shadowRoom)
         }
         .font(Look.body)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            // With the card open the whole panel takes clicks: one outside the card and the
+            // conversation closes it, as a click in another app does.
+            if card { Color.clear.contentShape(Rectangle()).onTapGesture(perform: model.close) }
+        }
     }
 
     private var capsule: some View {

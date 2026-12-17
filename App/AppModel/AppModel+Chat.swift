@@ -38,6 +38,8 @@ extension AppModel {
     func sendChat(_ text: String) {
         closeChat()
         pill.clearDraft()
+        chatFollowsRun = true
         doing.send(text)
+        showPill()
     }
 }

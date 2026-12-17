@@ -1,49 +1,79 @@
 import Foundation
 import MorseCore
+import MorseDo
 
 /// The chat with the assistant: what floats above the card when the pill is clicked, and the
 /// earlier exchanges a follow-up carries. Both come from the assistant's entries in history
-/// (`RecentDictations`), kept only on this Mac, so clearing history clears the chat.
+/// (`RecentDictations`), kept only on this Mac, so clearing it clears the chat.
 public enum Chat {
-    /// One bubble above the card.
-    public struct Line: Equatable, Sendable, Identifiable {
-        public enum Kind: Sendable { case day, you, morse, step }
+    /// One exchange: what the user asked, the steps Morse took, and its reply.
+    public struct Turn: Equatable, Sendable, Identifiable {
         public let id: String
-        public let kind: Kind
-        public let text: String
+        /// The day's label ("Today"), on the first turn of each day shown.
+        public let day: String?
+        public let request: String
+        public let steps: [String]
+        /// Nil while it runs.
+        public let reply: String?
+        /// Under way: its steps show one by one as they happen. Once it ends they fold into
+        /// one chip, but for the steps a countdown let through, which stay in sight.
+        public let live: Bool
 
-        public init(id: String, kind: Kind, text: String) {
+        public init(
+            id: String, day: String? = nil, request: String, steps: [String], reply: String?, live: Bool = false
+        ) {
             self.id = id
-            self.kind = kind
-            self.text = text
+            self.day = day
+            self.request = request
+            self.steps = steps
+            self.reply = reply
+            self.live = live
+        }
+
+        /// The steps that waited on a countdown and went ahead ("Going ahead: Send").
+        public var risky: [String] { steps.filter(StepWords.isGoingAhead) }
+    }
+
+    /// The request under way, for the chat while it runs.
+    public struct Live: Equatable, Sendable {
+        public var request: String
+        public var steps: [String]
+
+        public init(request: String, steps: [String]) {
+            self.request = request
+            self.steps = steps
         }
     }
 
-    /// The most exchanges shown: older ones have faded out of the top by then.
-    public static let shown = 12
+    /// The most turns shown: fewer, with room, rather than many squeezed in.
+    public static let shown = 6
 
-    /// Oldest first: a day's label where the day changes, then each exchange's request, the
-    /// steps taken and Morse's reply. `history` is newest first, as kept.
-    public static func lines(
-        history: [RecentDictations.Entry], now: Date = .now, calendar: Calendar = .current
-    ) -> [Line] {
-        var lines: [Line] = []
+    /// Oldest first: the newest `shown` exchanges in `history` (newest first, as kept), then
+    /// the one under way.
+    public static func turns(
+        history: [RecentDictations.Entry], live: Live? = nil, now: Date = .now, calendar: Calendar = .current
+    ) -> [Turn] {
+        var turns: [Turn] = []
         var day: Date?
-        for entry in history.filter(\.isAssistant).prefix(shown).reversed() {
-            let start = calendar.startOfDay(for: entry.date)
-            if start != day {
-                day = start
-                lines.append(Line(id: "day-\(entry.id)", kind: .day, text: label(start, now: now, calendar: calendar)))
-            }
-            lines.append(Line(id: "you-\(entry.id)", kind: .you, text: entry.text))
-            for (index, step) in (entry.steps ?? []).enumerated() {
-                lines.append(Line(id: "step-\(entry.id)-\(index)", kind: .step, text: step))
-            }
-            if let answer = entry.answer, !answer.isEmpty {
-                lines.append(Line(id: "morse-\(entry.id)", kind: .morse, text: answer))
-            }
+        func label(for date: Date) -> String? {
+            let start = calendar.startOfDay(for: date)
+            guard start != day else { return nil }
+            day = start
+            return Self.label(start, now: now, calendar: calendar)
         }
-        return lines
+        let kept = history.filter(\.isAssistant).prefix(live == nil ? shown : shown - 1).reversed()
+        for entry in kept {
+            turns.append(
+                Turn(
+                    id: "\(entry.id)", day: label(for: entry.date), request: entry.text, steps: entry.steps ?? [],
+                    reply: entry.answer.flatMap { $0.isEmpty ? nil : $0 }))
+        }
+        if let live {
+            turns.append(
+                Turn(id: "live", day: label(for: now), request: live.request, steps: live.steps, reply: nil, live: true)
+            )
+        }
+        return turns
     }
 
     static func label(_ day: Date, now: Date, calendar: Calendar) -> String {
@@ -55,6 +85,9 @@ public enum Chat {
         }
         return day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
     }
+
+    /// What a finished run's folded steps say: "1 step", "4 steps".
+    public static func folded(_ count: Int) -> String { count == 1 ? "1 step" : "\(count) steps" }
 
     /// A request soon after another is a follow-up ("now send it"): within this long of the
     /// last one, the earlier requests and replies go with it.

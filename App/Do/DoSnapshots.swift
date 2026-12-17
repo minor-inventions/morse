@@ -54,15 +54,25 @@
                     save(panel, "pill-do-\(name)\(look)")
                 }
                 showForSnapshot(recent: Self.snapshotChat)
-                for (name, compose) in [("chat", Pill.Compose.ready), ("chat-dictating", .listening)] {
-                    chatOpen = true
-                    pill.chat = Chat.lines(history: recent.entries)
+                let midrun = SharedPill.Session(.acting("Typing “see you at 1”"))
+                let live = Chat.Live(
+                    request: "Tell Priya I'll be there at 1", steps: ["Opening mail.google.com", "Clicking"])
+                for blur in [false, true] {
+                    pill.backdrop = blur
                     pill.dictationKey = "⌥Space"
-                    let panel = snapshotPill(.chat(compose), level: 0.6)
-                    try? await Task.sleep(for: .milliseconds(500))
-                    save(panel, "pill-\(name)\(look)")
+                    pill.showsChat = true
+                    for (name, shown, running) in [
+                        ("chat", Pill.chat(.ready), false), ("chat-dictating", .chat(.listening), false),
+                        ("chat-midrun", SharedPill.shown(dictation: .idle, session: midrun), true),
+                    ] {
+                        pill.chat = Chat.turns(history: recent.entries, live: running ? live : nil)
+                        let panel = snapshotPill(shown, level: 0.6)
+                        try? await Task.sleep(for: .milliseconds(500))
+                        save(panel, "pill-\(name)\(blur ? "-blur" : "")\(look)")
+                    }
                 }
-                chatOpen = false
+                pill.showsChat = false
+                pill.backdrop = false
             }
         }
 
@@ -78,7 +88,9 @@
                 steps: ["Moved “Design sync” to 11:00"])
             made.add("Ship it after lunch.", app: "Messages", at: now - 3_000)
             made.add(
-                "Reply to Priya and say Wednesday works", app: "Google Chrome", at: now - 60, answer: "Sent.",
+                "Reply to Priya and say Wednesday works", app: "Google Chrome", at: now - 300,
+                answer:
+                    "I wrote “Wednesday works for me, see you then!” and sent it to Priya. She suggested the new ramen place near the office, so I left that as it was.",
                 steps: [
                     "Opening mail.google.com", "Found “Lunch next week?” from Priya", "Typing “Wednesday works”",
                     "Going ahead: Send",

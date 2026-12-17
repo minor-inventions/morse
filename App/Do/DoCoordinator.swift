@@ -75,6 +75,9 @@ final class DoCoordinator {
         return SharedPill.Session(phase, said: session.said, escapeArmed: session.escapeArmed, speaking: speaking)
     }
 
+    /// The request under way and its steps so far, for the chat.
+    var live: Chat.Live? { record.map { Chat.Live(request: $0.request, steps: $0.steps) } }
+
     /// In the pill: listening, working, or the ending.
     var visible: Bool { shown.phase != .idle }
 
@@ -220,6 +223,8 @@ final class DoCoordinator {
     private func listen() -> Refusal? {
         guard let model, model.phase != .listening, model.phase != .working else { return nil }
         clearForRequest(model)
+        // Spoken, it isn't the chat's: the chat stays down.
+        model.chatFollowsRun = false
         guard let engine = model.speechModels.engine else {
             return Refusal("The speech model isn't ready yet")
         }
@@ -382,17 +387,5 @@ final class DoCoordinator {
         guard place != marked else { return }
         marked = place
         if let place { marks.draw([Placed(.circle, place)]) } else { marks.fade() }
-    }
-}
-
-/// Why a request can't start: one short line for the pill, and the whole of it when that
-/// leaves something out.
-struct Refusal {
-    let line: String
-    let detail: String?
-
-    init(_ line: String, detail: String? = nil) {
-        self.line = line
-        self.detail = detail
     }
 }

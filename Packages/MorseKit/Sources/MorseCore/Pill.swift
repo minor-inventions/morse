@@ -134,7 +134,9 @@ public enum Pill: Equatable, Sendable {
         var size = drawn
         switch pill {
         case .idle, .locked: size = CGSize(width: max(drawn.width, 100), height: max(drawn.height, 30))
-        case .handsFree, .problem, .hint, .assistant(.confirming), .chat: break
+        case .handsFree, .problem, .hint, .assistant(.confirming): break
+        // The card open: the whole panel, so a click beside it closes it.
+        case .chat: return panel
         case .listening, .working, .cleaning, .download, .looking, .answering, .assistant: return nil
         }
         return CGRect(

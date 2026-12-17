@@ -272,7 +272,7 @@ public final class AgentSession {
         }
         tick = nil
         guard current == run, case .confirming = phase else { return false }
-        phase = .acting("Going ahead: \(confirmation.target)")
+        phase = .acting(StepWords.goingAhead(confirmation.target))
         return true
     }
 
@@ -329,6 +329,10 @@ public final class AgentSession {
 /// A step as the user reads it in the pill: never coordinates, and only as much of what's
 /// typed as fits.
 public enum StepWords {
+    /// The step a countdown let through: kept in sight in the chat after the run.
+    public static func goingAhead(_ target: String) -> String { "Going ahead: \(target)" }
+    public static func isGoingAhead(_ step: String) -> Bool { step.hasPrefix("Going ahead: ") }
+
     public static func describe(_ command: AgentCommand, _ observation: Sight?) -> String {
         switch command {
         case .open(.web(let url)): "Opening \(url.host ?? "the page")"

@@ -37,7 +37,11 @@ final class PillPanel {
         /// Clicking the idle pill opens the chat, rather than starting dictation.
         var opensChat = false
         /// The chat above the card, oldest first.
-        var chat: [Chat.Line] = []
+        var chat: [Chat.Turn] = []
+        /// The chat shows: the card is open, or a request sent from it runs.
+        var showsChat = false
+        /// One soft blur behind the conversation (being compared; `chatBackdrop` default).
+        var backdrop = false
         /// What's written in the card.
         var draft = ""
         /// The dictation key, named in the mic's tooltip.
@@ -51,9 +55,9 @@ final class PillPanel {
 
     /// Room around the pill for its shadow. The window is this much bigger than
     /// the largest pill, and the pill sits at its bottom center, with room above for the chat.
-    static let size = CGSize(width: 520, height: 440)
+    static let size = CGSize(width: 520, height: 500)
     /// The pill's own room: tall enough for the card, and for a problem that takes two lines.
-    static let room: CGFloat = 100
+    static let room: CGFloat = 112
 
     private let model = Model()
     private let panel: PillWindow
@@ -130,9 +134,17 @@ final class PillPanel {
     }
 
     /// The chat above the card.
-    var chat: [Chat.Line] {
+    var chat: [Chat.Turn] {
         get { model.chat }
         set { if model.chat != newValue { model.chat = newValue } }
+    }
+    var showsChat: Bool {
+        get { model.showsChat }
+        set { if model.showsChat != newValue { model.showsChat = newValue } }
+    }
+    var backdrop: Bool {
+        get { model.backdrop }
+        set { if model.backdrop != newValue { model.backdrop = newValue } }
     }
 
     /// The dictation key, for the mic's tooltip.

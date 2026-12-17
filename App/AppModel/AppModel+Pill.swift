@@ -32,8 +32,12 @@ extension AppModel {
         let dictation = Pill(
             shown, handsFree: trigger.isHandsFree, problem: currentProblem, download: download, hint: hint,
             blockedBy: blockedBy, cleaningWith: cleaningWith)
-        if chatOpen {
-            pill.chat = Chat.lines(history: recent.entries)
+        // A request sent from the card keeps the chat up while it runs and ends.
+        if chatFollowsRun, !doing.visible { chatFollowsRun = false }
+        pill.showsChat = chatOpen || chatFollowsRun
+        pill.backdrop = AppDefaults.shared.bool(forKey: Self.chatBackdropKey)
+        if pill.showsChat {
+            pill.chat = Chat.turns(history: recent.entries, live: chatFollowsRun ? doing.live : nil)
             pill.dictationKey = listeningKeys.dictation.holdKey?.label ?? dictationKey
         }
         pill.show(SharedPill.shown(dictation: dictation, session: doing.shown, chatOpen: chatOpen))
