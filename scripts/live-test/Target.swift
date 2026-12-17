@@ -28,7 +28,6 @@ final class Target {
     let ownPage: Bool
     let opened: Bool
     let page: URL
-    private let pageTitle: String
     private(set) var area: AXUIElement!
     private(set) var isSecure = false
     private var before = ""
@@ -38,10 +37,18 @@ final class Target {
         ownPage = name == "TextEdit" && open == nil
         opened = open != nil
         self.page = page
-        pageTitle = page.deletingPathExtension().lastPathComponent
         if ownPage {
             // A new file each run: rewriting one TextEdit still has open (a run that was killed
-            // before closing it) made TextEdit beep at every ⌘V after its next autosave.
+            // before closing it) made TextEdit beep at every ⌘V after its next autosave. Never
+            // write under an open window, even if a process number comes round again.
+            let textEdit = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.TextEdit").first
+            let windows = textEdit.flatMap {
+                attribute(AXUIElementCreateApplication($0.processIdentifier), kAXWindowsAttribute) as? [AXUIElement]
+            }
+            if windows?.contains(where: { Self.shows(page, $0) }) == true {
+                print("TextEdit already has \(page.lastPathComponent) open. Close it without saving, then run again.")
+                exit(1)
+            }
             try? "".write(to: page, atomically: true, encoding: .utf8)
             run("/usr/bin/open", ["-a", "TextEdit", page.path])
         } else {
@@ -76,9 +83,11 @@ final class Target {
 
     /// Whether `window` is this run's page: TextEdit titles it with the file name, with or
     /// without ".txt".
-    func isPage(_ window: AXUIElement) -> Bool {
+    func isPage(_ window: AXUIElement) -> Bool { Self.shows(page, window) }
+
+    private static func shows(_ page: URL, _ window: AXUIElement) -> Bool {
         let title = attribute(window, kAXTitleAttribute) as? String
-        return title == pageTitle || title == page.lastPathComponent
+        return title == page.deletingPathExtension().lastPathComponent || title == page.lastPathComponent
     }
 
     /// The text area of our TextEdit document, or the focused field of the target app.
