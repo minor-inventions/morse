@@ -53,17 +53,26 @@ public enum LocalTextModel: String, CaseIterable, Sendable {
 
 extension ModelProviders {
     /// Used by the evaluator without changing the app's selection or fetching a model.
-    package func preparedLocalCleanup(_ model: LocalTextModel) async throws -> any Cleanup {
+    /// `refused` sees each reply the checks turned down, for `just eval --all`.
+    package func preparedLocalCleanup(
+        _ model: LocalTextModel, refused: (@Sendable (String) -> Void)? = nil
+    ) async throws -> any Cleanup {
         guard let engine = engine(for: model) else { throw CleanupError.localUnavailable }
         await engine.prewarm()
-        return LocalCleanup(model: model, engine: engine)
+        var cleanup = LocalCleanup(model: model, engine: engine)
+        cleanup.refused = refused
+        return cleanup
     }
 
     /// Downloaded weights by name, cleaning exactly as the app's downloaded model does (its
     /// instructions, examples and checks), so `just eval` can compare candidates with it.
-    package static func preparedCandidateCleanup(name: String, engine: any LocalTextEngine) async -> any Cleanup {
+    package static func preparedCandidateCleanup(
+        name: String, engine: any LocalTextEngine, refused: (@Sendable (String) -> Void)? = nil
+    ) async -> any Cleanup {
         await engine.prewarm()
-        return LocalCleanup(name: name, engine: engine, examples: true)
+        var cleanup = LocalCleanup(name: name, engine: engine, examples: true)
+        cleanup.refused = refused
+        return cleanup
     }
 
     func engine(for model: LocalTextModel) -> (any LocalTextEngine)? {
@@ -122,6 +131,9 @@ struct LocalCleanup: Cleanup {
     let engine: any LocalTextEngine
     /// Worked examples for a small downloaded model; Apple Intelligence gets none.
     let examples: Bool
+    /// The evaluator's only: sees a reply the checks turned down. Nil in the app, which
+    /// never shows or logs what was said or written.
+    var refused: (@Sendable (String) -> Void)?
 
     init(model: LocalTextModel, engine: any LocalTextEngine) {
         self.init(name: model.name, engine: engine, examples: model == .downloaded)
@@ -135,7 +147,7 @@ struct LocalCleanup: Cleanup {
 
     /// A concrete correction helps the small downloaded model distinguish a
     /// replacement from a range, without applying a text rewrite to every number.
-    private var instructions: String {
+    var instructions: String {
         guard examples else { return CleanupPrompt.system }
         return CleanupPrompt.system + """
 
@@ -145,6 +157,12 @@ struct LocalCleanup: Cleanup {
             Book for 8.
             <transcript>book from 6 to 8</transcript>
             Book from 6 to 8.
+            <transcript>ship it to Ana no to Ben today</transcript>
+            Ship it to Ben today.
+            <transcript>the review is at two make that three thirty</transcript>
+            The review is at three thirty.
+            <transcript>pick the green one actually the yellow one please</transcript>
+            Pick the yellow one please.
             """
     }
 
@@ -164,7 +182,10 @@ struct LocalCleanup: Cleanup {
             }
             try Task.checkCancellation()
             let reply = result.withLock { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            guard CleanupGate.keepsLocalContent(from: text, to: reply) else { throw CleanupError.unusable }
+            guard CleanupGate.keepsLocalContent(from: text, to: reply) else {
+                refused?(reply)
+                throw CleanupError.unusable
+            }
             return reply
         } catch is CancellationError {
             throw CancellationError()

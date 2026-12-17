@@ -169,6 +169,11 @@ test-e2e:
 test-cleanup:
     cd Packages/MorseKit && MORSE_LIVE_CLEANUP=1 swift test {{spm}} --filter LiveCleanup
 
+# Spoken corrections through Gemma 4 E2B and Apple Intelligence on this Mac: each raw reply,
+# and which check would refuse it. Made-up sentences; nothing leaves the Mac.
+test-corrections:
+    cd Packages/MorseKit && MORSE_LIVE_CORRECTIONS=1 swift test {{spm}} --filter LiveLocalCorrection
+
 # Where cleanup's time goes, against OpenAI with your key: `just cleanup-timing models`,
 # `spread`, `idle` or `beforeAfter`. Fractions of a cent. Details in LiveCleanupTimingTests.swift.
 cleanup-timing test="beforeAfter":
