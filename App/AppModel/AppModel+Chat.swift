@@ -6,12 +6,12 @@ import MorseShell
 extension AppModel {
     /// A click on the pill: opens the card when the assistant could take a request and
     /// nothing else is under way; otherwise it does what it always did (dictation hands-free,
-    /// finishing it, stopping an answer).
+    /// or finishing it).
     func pillClicked() {
         guard !chatOpen else { return }
         // A request that just ended: its line gives way to the chat, where it's kept.
         if doing.showsEnding { doing.dismissEnding() }
-        if phase == .idle, !doing.visible, activeAnswer == nil, assistant.isOn { return openChat() }
+        if phase == .idle, !doing.visible, assistant.isOn { return openChat() }
         handle(.click)
     }
 
@@ -20,7 +20,7 @@ extension AppModel {
         showPill()
     }
 
-    /// Esc, the card's Esc button, a click elsewhere, or a request starting.
+    /// Esc, a click elsewhere, or a request starting.
     func closeChat() {
         guard chatOpen else { return }
         chatOpen = false

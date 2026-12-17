@@ -82,7 +82,7 @@ private struct PillFace: View {
 
     var body: some View {
         switch face {
-        case .mark, .voice, .speaking:
+        case .mark, .voice:
             VoiceFace(model: model, face: face, pill: pill, bright: bright)
         case .key:
             Button(action: model.click) {

@@ -20,8 +20,6 @@ final class PillPanel {
         var levels = [Double](repeating: 0, count: 7)
         /// The key to name when hovering, like ⌥Space.
         var key = ""
-        /// VoiceOver distinguishes questions from dictation. Both use the same meter.
-        var asking = false
         /// The pill's size as drawn, so only it takes clicks.
         @ObservationIgnored var drawn = CGSize.zero {
             // A new size after a state change: re-check whether the pointer is over it.
@@ -177,10 +175,6 @@ final class PillPanel {
     }
 
     /// The listening action for VoiceOver.
-    var asking: Bool {
-        get { model.asking }
-        set { if model.asking != newValue { model.asking = newValue } }
-    }
 
     init() {
         panel = PillWindow(
@@ -258,7 +252,7 @@ final class PillPanel {
         landNext = false
         guard pill != model.stage.pill else { return }
         let wasListening = model.stage.face == .voice
-        if pill == .answering || (!wasListening && pill.face(hovering: false) == .voice) {
+        if !wasListening && pill.face(hovering: false) == .voice {
             model.levels = model.levels.map { _ in 0 }
         }
         var stage = model.stage

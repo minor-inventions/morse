@@ -66,13 +66,9 @@ enum Look {
         static let head = CGSize(width: 25, height: 18.5)
     }
 
-    static let voiceGlow = color(Tone(0x4385EF), Tone(0x80BCFF))
     enum Voice {
         static let listening = CGSize(width: 72, height: 30)
-        static let speaking = CGSize(width: 54, height: 30)
         static let resting = CGSize(width: 27, height: 16)
-        static let outerOpacity = 0.65
-        static let innerOpacity = 0.8
     }
     /// The dark capsule, opaque: the pill's solid surface (Reduce Transparency, Increase
     /// Contrast); with some transparency, the pill's pre-26 fallback and the label under a mark.
@@ -165,6 +161,49 @@ enum Look {
             /// The menu bar's strip: this week's line in the popover, as the board draws it.
             static let stripCell: CGFloat = 3
             static let stripLine: CGFloat = 16
+        }
+        /// The Insights page: SF Mono 14 on a 14 × 20 grid, paper in light, the terminal in dark.
+        enum Page {
+            static let cell: CGFloat = 8.4
+            static let row: CGFloat = 20
+            static let text = Font.system(size: 14, design: .monospaced)
+            static let strong = Font.system(size: 14, weight: .semibold, design: .monospaced)
+            static let foot = Font.system(size: 13, design: .monospaced)
+            /// "words a minute" at twice the cell, and the speed at 9 times it.
+            static let subhead = Font.system(size: 28, weight: .medium, design: .monospaced)
+            static let heroSize: CGFloat = 126
+            static func hero(dark: Bool) -> Font {
+                Font(NSFont.monospacedSystemFont(ofSize: heroSize, weight: NSFont.Weight(dark ? 0.27 : 0.3)))
+            }
+            /// From the hero's line box to the grid: its glyphs sit a little left and high.
+            static let heroNudge = CGSize(width: -4.4, height: -31)
+            static let ground = color(Tone(0xFBFAF8), Tone(0x161513))
+            static let ink = color(Tone(0x21201E), Tone(0xEBE8E2), Tone(0x0E0D0B), Tone(0xFFFFFF))
+            static let quiet = color(Tone(0x6C6964), Tone(0x9A968E), Tone(0x4A4742), Tone(0xD8D5CF))
+            static let thickness: CGFloat = 6
+            static let companionCells = 3
+            /// Margins: the window's text inset on the left, a little less on the right.
+            static let leading: CGFloat = 40
+            static let trailing: CGFloat = 32
+            static let top: CGFloat = 26
+            /// Columns, in cells: the key: value block, a tape line's total and its marks, the
+            /// apps table, and the blank line the empty page draws.
+            static let keys = 36
+            static let key = 12
+            static let value = 7
+            static let total = 10
+            static let totalWidth = 6
+            static let tape = 19
+            static let apps = 20
+            static let appName = 17
+            static let blankTape = 14
+            /// A stacked key's text starts this many cells after its marks.
+            static let legend = 13
+            static let tip = Font.system(size: 11)
+            /// Narrower than this many columns, the key: value block and the apps go below.
+            static let roomy = 84
+            /// The tooltip hangs under a mark, its right edge this far inside the mark's.
+            static let tipInset: CGFloat = 7
         }
     }
 

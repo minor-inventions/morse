@@ -169,20 +169,3 @@ struct LocalCleanup: Cleanup {
         }
     }
 }
-
-struct LocalAgent: SpokenAgent {
-    let engine: any LocalTextEngine
-
-    func ask(_ prompt: String, model: String, receive: @escaping @Sendable (String) -> Void) async throws {
-        do {
-            try await engine.generate(
-                instructions:
-                    "Answer the spoken question briefly in plain language. You cannot see the screen or act on the Mac.",
-                prompt: prompt, limit: 512, receive: receive)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            throw AssistantError.notSetUp("Check Local models in Settings.")
-        }
-    }
-}

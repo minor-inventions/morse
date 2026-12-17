@@ -36,8 +36,6 @@ public struct Trigger: Sendable {
         case tick
         /// The pill was clicked: the same as a tap, whichever keys are set.
         case click
-        /// Hands-free listening is over: a long pause (MorseTurnTaking's `DictationEnd`).
-        case ended
     }
 
     public enum Command: Equatable, Sendable {
@@ -157,7 +155,7 @@ public struct Trigger: Sendable {
             state = .handsFree(lastSound: time)
             commands.append(.listen)
 
-        case (.handsFree, .click), (.handsFree, .ended):
+        case (.handsFree, .click):
             state = .idle
             commands.append(.finish)
 

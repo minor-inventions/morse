@@ -89,10 +89,19 @@ _live-test-here *args: build
 # Do it, live: `just live-do "open gmail"` says the request to the Debug app in place of the
 # mic and holds ⌃⇧Space, then prints key release → first step and how it ended, failing unless
 # it ended as `--expect`ed (finished by default). `--escape` stops a countdown with Esc. Runs
-# here, on what's on screen. Header of scripts/live-do.swift.
-live-do request *flags: build
-    swiftc -o .build/live-do scripts/live-do.swift
+# here, on what's on screen. Header of scripts/live-do/main.swift.
+live-do request *flags: build _live-do
     scripts/app-lock.sh .build/live-do "{{app}}" "{{request}}" {{flags}}
+
+# Do it's task suite (evals/do/suite.json), live like live-do: each task `--runs N` times (3),
+# then a table of passes and each phase from key release (transcript, observe, first planner
+# byte, first line, gate, the step) as medians. `--only gmail,reply`, `--decider off|openAI`,
+# `--json <file>`. Opens pages in the default browser; uses the planner picked in Settings.
+do-suite *flags: build _live-do
+    scripts/app-lock.sh .build/live-do "{{app}}" --suite evals/do/suite.json {{flags}}
+
+_live-do:
+    swiftc -o .build/live-do scripts/live-do/*.swift
 
 # The live test against an optimized build, like the one `just install` puts in
 # Applications (with the test hook, which installed builds don't have).
@@ -157,24 +166,12 @@ test-cleanup:
 cleanup-timing test="beforeAfter":
     cd Packages/MorseKit && MORSE_LIVE_TIMING=1 swift test {{spm}} --filter "LiveCleanupTimingTests/{{test}}"
 
-# Whether the assistant's prompt is cached, and what it saves on the first word: Morse's
-# real request against OpenAI (and Anthropic, with a key), as built vs nothing cached.
-# `just assistant-timing openAI` or `anthropic`. A few cents per provider. `pictures`: the
-# brain's picture at each size, answers judged right or wrong and first token (~12 cents).
-assistant-timing test="":
-    cd Packages/MorseKit && MORSE_LIVE_ASSISTANT=1 swift test {{spm}} --filter "{{ if test == "pictures" { "LivePictureSizeTests" } else if test == "" { "LiveAssistantTimingTests" } else { "LiveAssistantTimingTests/" + test } }}"
-
 # What CI runs on every pull request: formatting, no audio in git, the network guard, the
 # ADRs, the guards, MorseKit's layers, tests, a signed app build and no compiler warnings. Name stages to run
 # only those (`static`, `tests`, `build`). `--unsigned` skips signing; `--verbose` prints
 # everything. At background priority, so the Mac stays usable.
 check *args:
     @taskpolicy -b scripts/check.sh {{args}}
-
-# The assistant's marks over a mock window, filmed offscreen: one GIF and MP4 per scene
-# in <folder>. `--looks` writes the look options as PNGs instead. No permission needed.
-marks-film folder *args:
-    scripts/marks-film.sh {{folder}} {{args}}
 
 # Score dictation on the test set: code words right, word accuracy, speed.
 # Downloads ~400 MB once. `just eval --all` prints every prompt.

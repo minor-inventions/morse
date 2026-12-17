@@ -1,40 +1,15 @@
 import MorseKeys
-import MorseModels
-import MorseSpeech
 import SwiftUI
 
-/// Switches never erase shortcuts. Turning on an unconfigured Assistant starts
-/// model selection, with the same account and access review used by Settings.
+/// Turning Dictation off never erases its shortcut.
 struct FeatureSwitch: View {
     @Bindable var model: AppModel
     let page: MainView.Page
-    let openAssistant: (() -> Void)?
 
     var body: some View {
-        NativeSwitch(title: "Enable " + page.title, isOn: page == .home ? $model.dictationEnabled : assistant)
+        NativeSwitch(title: "Enable " + page.title, isOn: $model.dictationEnabled)
             .fixedSize()
-            .help((enabled ? "Turn off " : "Turn on ") + page.title)
-    }
-
-    private var enabled: Bool {
-        page == .home ? model.dictationEnabled : model.assistant.isOn
-    }
-
-    private var assistant: Binding<Bool> {
-        Binding(get: { model.assistant.isOn }) { on in
-            guard on else { return model.assistant.pause() }
-            guard let choice = model.assistant.pausedSelection, model.providers.canUse(choice) else {
-                openAssistant?()
-                return
-            }
-            // A download deserves a fresh confirmation.
-            if !model.ready(.voice(model.assistant.localVoice)) {
-                openAssistant?()
-                MainWindow.settings.push(.review(.assistant(choice)))
-            } else if !model.providers.select(choice) {
-                openAssistant?()
-            }
-        }
+            .help((model.dictationEnabled ? "Turn off " : "Turn on ") + page.title)
     }
 }
 
@@ -46,12 +21,11 @@ struct HomeHeader: View {
     let empty: Bool
     @State private var editing = false
 
-    private var dictation: Bool { page == .home }
-    private var action: Action { dictation ? .dictate : .ask }
+    private let action = Action.dictate
 
     var body: some View {
-        let active = model.listeningKeys.enabled(action)
-        let keys = dictation ? $model.keys : $model.askKeys
+        let active = model.dictationEnabled
+        let keys = $model.keys
         HStack(alignment: .firstTextBaseline, spacing: Look.Space.x6) {
             if !active { Text("Off ·") }
             if keys.wrappedValue.separate {
@@ -61,9 +35,9 @@ struct HomeHeader: View {
                 cap(keys.tap, role: "tap")
             } else {
                 let hint = active && keys.wrappedValue.one != nil
-                if hint { Text(dictation ? "Hold" : "Tap") }
+                if hint { Text("Hold") }
                 cap(keys.one)
-                if hint { Text(dictation ? "to dictate" : "to ask") }
+                if hint { Text("to dictate") }
             }
         }
         .font(empty ? Look.reading : Look.body)

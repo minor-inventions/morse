@@ -105,9 +105,10 @@ milliseconds, never text.
   `Packages/MorseKit/Package.swift` lists them and what depends on what, in layers: shared
   services (models and sign-ins, speech, voice, audio, keys, the screen, drawing), which
   know nothing about any feature; features (dictation, the assistant), which use services
-  and never each other; and `MorseShell`, which sends each take to dictation or the
-  assistant by how it started. `scripts/boundaries.py` checks the layers in `just check`.
-- `evals/`: test sets for `just eval`, and `evals/decisions/` for `just decide-eval`.
+  and never each other; and `MorseShell`, the app's own logic: one take at a time and its
+  privacy. `scripts/boundaries.py` checks the layers in `just check`.
+- `evals/`: test sets for `just eval`, `evals/decisions/` for `just decide-eval` and
+  `evals/do/` for `just do-suite`.
 - `scripts/`: the release script, the live test, the drawing of the mark, and the
   checks (`check.sh` and the guards it runs).
 - `docs/`: the plan, decisions and research. Start at [docs/README.md](README.md).
@@ -136,6 +137,17 @@ E2B loads, so with Morse running set `MORSE_TEXT_STORE` to another folder for `q
 `just record-evals` records your own voice in one sitting of about 15 minutes: the 30
 dictation prompts (`just eval --mine`), 40 questions for the assistant and 10 messy dictations
 (`just eval --mine messy`). The clips stay in Application Support and never go in the repo.
+
+`just do-suite` is Do it's task suite (`evals/do/suite.json`): each request is said to Morse
+Dev with `say` in place of the mic, three runs each, on the real screen with the planner picked
+in Settings. It prints whether each run ended as expected with the right page in front, and a
+table of each phase from the key's release (transcript, observe, the planner's first byte and
+first line, the gate, the first step) as medians, read from `agent-steps.jsonl`. A run that
+fails prints its trace: the planner's lines and what came of each, which only live-test builds
+write, to live-do's own temporary folder, deleted once read. The suite works in a new Chrome
+window that it closes at the end; `--decider` and `--drive` hold for its launch only. When it
+ends, or on ⌃C, Morse Dev quits, since it would go on tracing. `just live-do "<request>"` says
+one request the same way. Run it before landing a change to Do it.
 
 ## Releases
 

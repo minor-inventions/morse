@@ -14,7 +14,8 @@ import Observation
 import os
 
 /// ⌃⇧Space: hold it, say what you want done, let go, and Morse does it on screen. The mic
-/// is on only while the key is held, and the screen is looked at only while the task runs.
+/// is on only while the key is held. The screen is looked at from the key going down (that
+/// first look is dropped if no request comes of the take) until the task ends.
 /// The session shows in the pill dictation uses (`SharedPill`); what Morse says there is also
 /// read aloud, unless Speak replies is off.
 @MainActor
@@ -39,13 +40,15 @@ final class DoCoordinator {
     /// Background mode's driver, kept across requests (and stopped at quit) once made.
     @ObservationIgnored private var cua: CuaInput?
     /// The request's planner and mode, settled when the key goes down.
-    @ObservationIgnored private var planner: (any Planner)?
+    @ObservationIgnored var planner: (any Planner)?
+    /// The first look, taken while the user talks.
+    @ObservationIgnored var lookAhead: LookAhead?
     /// Drive mode, for the request under way.
-    @ObservationIgnored private(set) var drive = false
+    @ObservationIgnored var drive = false
     /// Drive mode: the user's own input stops the task.
     @ObservationIgnored private lazy var takeover = DoTakeover { [weak self] in self?.session.takeOver() }
     @ObservationIgnored private var loggedFirst = false
-    @ObservationIgnored private let log = Log.make("do")
+    @ObservationIgnored let log = Log.make("do")
     /// Set once Morse has asked macOS for Screen Recording, so it never asks again.
     static let askedScreenKey = "doAskedScreenRecording"
 
@@ -184,11 +187,12 @@ final class DoCoordinator {
         case .listen:
             log.info("key down")
             let refused = listen()
-            guard !mic.recording else { return }
+            guard !mic.recording else { return getReady() }
             // Nothing to listen with, or nothing it may do: the take ends with the press, and
             // an earlier take still being transcribed goes with it.
             _ = take.drop()
             mic.cancel()
+            dropLook()
             if let refused {
                 session.couldNotStart(refused.line, detail: refused.detail)
                 model?.keyMonitor.catchEscape(holdsEscape)
@@ -196,13 +200,20 @@ final class DoCoordinator {
         case .finish(let held):
             log.notice("key up: held \(Int((held / .milliseconds(1)).rounded()), privacy: .public) ms")
             mic.finish()
+            // A look from a long hold may be stale: taken again, still while the speech model works.
+            if let early = lookAhead, early.started.duration(to: .now) > LookAhead.freshest {
+                early.cancel()
+                lookAhead = LookAhead(MacObserver())
+            }
         case .drop:
             mic.cancel()
+            dropLook()
             session.cancelListening()
         case .run(let task, let released):
             start(task, released: released)
         case .fail(let why):
             mic.cancel()
+            dropLook()
             session.couldNotStart(why)
         }
     }
@@ -226,9 +237,6 @@ final class DoCoordinator {
         quiet()
         model.closeChat()
         if session.phase.isRunning { session.stop("Stopped for a new request") }
-        if model.activeAnswer != nil || model.phase == .answering || model.phase == .looking {
-            model.stopAnswer(ending: true)
-        }
     }
 
     /// Turns the mic on for a new take, or says why it can't (nil and no mic: dictation or
@@ -265,40 +273,6 @@ final class DoCoordinator {
         return nil
     }
 
-    /// Whether a request can run now (a planner, the driver, Accessibility, Screen Recording
-    /// asked once), or why not, said before the user speaks or sends.
-    private func ready(_ model: AppModel) -> Refusal? {
-        // What can't work is said before the user speaks, not after.
-        do {
-            planner = try model.assistant.makePlanner()
-        } catch let error as AssistantError {
-            return Refusal(error.spoken(provider: model.assistant.cloud.name))
-        } catch {
-            return Refusal(
-                "Pick a model for the assistant in Settings",
-                detail: "Do it plans with ChatGPT, OpenAI or Anthropic: pick one in Settings → Assistant.")
-        }
-        drive = AppDefaults.shared.bool(forKey: Self.driveKey)
-        if !drive, !CuaHelper.bundledVerified {
-            return Refusal(
-                "Background mode needs Cua Driver",
-                detail: "Background mode needs Morse's Cua Driver helper: turn on Drive mode instead.")
-        }
-        guard AXIsProcessTrusted() else {
-            return Refusal("Allow Accessibility in System Settings")
-        }
-        // Asked once, before the first request, so no run overlaps System Settings. Without
-        // it the planner works from the app's controls. Morse reopens once it's switched on.
-        if !ScreenPicture.isAllowed, !AppDefaults.shared.bool(forKey: Self.askedScreenKey) {
-            AppDefaults.shared.set(true, forKey: Self.askedScreenKey)
-            model.openScreenRecording()
-            return Refusal(
-                "Allow Screen Recording, then try again",
-                detail: "Allow Screen Recording so Morse can see the screen, then try again.")
-        }
-        return nil
-    }
-
     private func start(_ task: String, released: ContinuousClock.Instant) {
         guard let model, let planner else { return }
         let input: any InputDriver
@@ -312,8 +286,12 @@ final class DoCoordinator {
         let decider = DecisionModel.saved(in: AppDefaults.shared).decider(keys: AppDefaults.providerKeys)
         lastSaid = nil
         record = (task, [], FrontApp.current())
-        // A follow-up carries the conversation so far; the pill and history show only the request.
-        let asked = Chat.task(task, history: model.recent.entries)
+        // A follow-up carries the conversation so far; the pill and history show only the
+        // request. One Morse opens by itself ("open gmail") needs no conversation.
+        let asked = QuickCommand.target(task) == nil ? Chat.task(task, history: model.recent.entries) : task
+        let trace = liveTrace()
+        let observer: any Observer = lookAhead ?? MacObserver()
+        lookAhead = nil
         session.start(task, released: released) { hooks in
             // What the planner says is written in the pill and read aloud.
             let say: @Sendable (String) -> Void = { [weak self] text in
@@ -321,9 +299,9 @@ final class DoCoordinator {
                 Task { @MainActor in self?.said(text) }
             }
             return AgentRun(
-                task: asked, planner: planner, observer: MacObserver(),
+                task: asked, planner: planner, observer: observer,
                 executor: GatedExecutor.onMac(input: input, decider: decider, confirm: hooks.confirm, say: say),
-                turns: DoOptions.liveTurns, log: StepLog.standard)
+                turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace)
         }
     }
 

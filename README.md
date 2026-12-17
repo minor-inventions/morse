@@ -59,8 +59,8 @@ Setup asks for two permissions:
 | Microphone | To hear you, only while you hold the key or have tapped it on |
 | Accessibility | To press ⌘V for you, to notice a modifier key pressed alone, and to check the app in front before pasting. Without it, Morse copies the text and you paste it |
 
-Screen Recording is asked for only if you turn on sending a picture of the window to an
-assistant, or when you first use Do it, which looks at the screen while a request runs.
+Screen Recording is asked for only when you first use Do it, which looks at the screen while
+a request runs.
 
 This README describes `main`, which runs ahead of the latest release. Do it, below, isn't
 in a release yet. Each release's notes on
@@ -76,10 +76,9 @@ in a release yet. Each release's notes on
   </picture>
 </p>
 
-Open Morse from the menu bar. **Dictation** and **Assistant** each have a switch
-beside the title. Click the keys to record your own shortcut, or click the arrow
-for suggestions. You can use either feature on its own. Switching one off frees
-its keys and keeps your settings and history.
+Open Morse from the menu bar. **Dictation** has a switch beside the title. Click the keys to
+record your own shortcut, or click the arrow for suggestions. Switching it off frees its keys
+and keeps your settings and history.
 
 **Dictation.** Hold ⌥Space and talk, or tap it to talk hands-free and tap again to finish.
 You can change the key, or use a modifier on its own like Right ⌥ or Fn. If you switched
@@ -102,11 +101,6 @@ Intelligence where available, download Gemma 4 E2B (about 3.6 GB), or connect a 
 You can also [use your ChatGPT plan](docs/guide.md#providers-and-cleanup)
 without an API key. If the reply is slow or changes a number, a "without" or a
 file name, Morse pastes what you said instead.
-
-**Ask about the screen.** Off until you pick an assistant. Press ⌥⇧Space and ask; Morse
-reads the window in front, speaks the answer with an on-Mac voice, and can circle or point
-at what it's talking about. Works with your OpenAI or Anthropic key, your ChatGPT plan, or a
-local server that speaks OpenAI's API.
 
 **Do it.** Hold ⌃⇧Space and say "open gmail" or "reply on my way to this message". Morse
 looks at the screen, asks your assistant's model for the steps and carries each out as it
@@ -155,10 +149,9 @@ Morse goes online for these, and nothing else:
   hashes built into the app.
 - A daily update check.
 - Provider sign-in and fetching the models available to your account.
-- Features you turn on, sent only to the provider you picked: cleanup (the text), the
-  assistant (your question and the window's text, plus a picture if you allow it), a cloud
-  voice, web search, and, while a Do it request runs, a picture of the screen, the app's
-  controls and the steps so far, to the model you chose for it.
+- Features you turn on, sent only to the provider you picked: cleanup (the text) and, while
+  a Do it request runs, what you asked, a picture of the screen, the app's controls and the
+  steps so far, to the model you chose for it.
 
 The full list, with what each call sends, is in [the guide](docs/guide.md#privacy), and
 `scripts/network-guard.sh` (part of `just check`) fails a change that adds a network call
@@ -219,8 +212,7 @@ Morse runs on other people's models and code:
   [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache-2.0).
 - [Gemma 4 E2B](https://huggingface.co/google/gemma-4-E2B-it) (Apache-2.0), in
   [mlx-community's 4-bit build](https://huggingface.co/mlx-community/gemma-4-e2b-it-4bit), run locally
-  through [MLX Swift LM](https://github.com/ml-explore/mlx-swift-lm) for optional cleanup and spoken
-  questions.
+  through [MLX Swift LM](https://github.com/ml-explore/mlx-swift-lm) for optional cleanup.
 - [Cohere Transcribe Nano](https://huggingface.co/mlx-community/cohere-transcribe-2.0-nano-8bit)
   (Apache-2.0), run through [MLX Swift](https://github.com/ml-explore/mlx-swift) and
   [mlx-audio-swift](https://github.com/Neywa-Labs/mlx-audio-swift) (MIT).

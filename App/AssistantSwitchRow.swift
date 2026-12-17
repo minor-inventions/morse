@@ -5,8 +5,8 @@ import SwiftUI
 extension AppModel {
     var switchingBusy: Bool {
         switch phase {
-        case .idle, .problem: !takes.isEmpty || speaker != nil
-        case .loading, .listening, .working, .looking, .answering: true
+        case .idle, .problem: !takes.isEmpty
+        case .loading, .listening, .working: true
         }
     }
 }

@@ -10,13 +10,14 @@ import Testing
     @Test("The planner gets the instructions, the frame, and the controls in picture pixels")
     func turn() async throws {
         let planner = ScriptedPlanner(pieces: ["done\n"])
-        let run = AgentRun(task: "open gmail", planner: planner, observer: FixedObserver(), executor: DryRunExecutor())
+        let run = AgentRun(
+            task: "check my gmail", planner: planner, observer: FixedObserver(), executor: DryRunExecutor())
         _ = try await run.run { _ in }
         let turn = try #require(planner.asked.withLock { $0 }.first)
         #expect(turn.instructions == PlannerPrompt.instructions)
         #expect(turn.frame == Data([1, 2, 3]))
         let lines = turn.text.split(separator: "\n").map(String.init)
-        #expect(lines.first == "Task: open gmail")
+        #expect(lines.first == "Task: check my gmail")
         #expect(lines.contains("The picture is the whole display, 1280×800 pixels."))
         #expect(lines.contains("Working in: Safari, in front."))
         #expect(lines.contains("Controls of Safari (where: x,y width×height in picture pixels):"))

@@ -1,12 +1,11 @@
 import MorseKeys
 
-/// The key: never one dictation, the assistant or macOS already uses.
+/// The key: never one dictation or macOS already uses.
 extension DoCoordinator {
     func refused(_ key: Shortcut) -> String? {
         guard let model else { return nil }
         if key.isLone { return "Use a combination with ⌃, ⌥ or ⌘." }
         if model.keys.active.values.contains(key) { return "That’s the dictation key." }
-        if model.askKeys.active.values.contains(key) { return "That’s the assistant key." }
         if SystemShortcuts.enabled().contains(key) { return "macOS already uses \(key.label)." }
         return nil
     }

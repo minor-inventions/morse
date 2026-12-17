@@ -16,11 +16,9 @@ The assistant release hold stays in place.
 
 ## Stage 2, show me
 
-Ask about the screen, get a spoken answer. Off until a brain is picked in Settings. It
-speaks and points at what it's talking about. Questions one after another are a
-conversation: the assistant's key continues it. Morse dropped the wake word on 2026-12-16:
-it uses push-to-talk. You can point or circle while asking. Ask doesn't act: no apps opened,
-no web search, nothing typed.
+Ask about the screen, get a spoken answer. Built, then removed once Do it (stage 3) replaced
+it: its marks stay in `MorseOverlay` for a guide mode to reuse. Morse dropped the wake word on
+2026-12-16: it uses push-to-talk.
 
 ## Stage 3, control this Mac
 

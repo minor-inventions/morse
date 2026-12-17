@@ -11,8 +11,8 @@ stands; update it in the PR that changes it.
 
 - **Swift and MIT:** decided, so the two **needs Savi** marks below are
   settled.
-- **Mac interface.** Dictation, Assistant, Dictionary and Settings share a glass window.
-  Dictation and Assistant each have a shortcut editor and an on/off switch.
+- **Mac interface.** Dictation, Dictionary, Insights and Settings share a glass window.
+  Dictation has a shortcut editor and an on/off switch.
   Morse bundles Allo for its interface and dictations.
 - **Week 1, the Swift rebuild:** shipped (#2). GitHub Actions ships a beta after each merge that changes
   the app and runs `just check --unsigned` on every pull request, as three
@@ -37,37 +37,21 @@ stands; update it in the PR that changes it.
   pressed by character so Dvorak works, and `just check` flags new network calls the guide's privacy list doesn't name.
   Dictation checks the starting process before paste, recovers partial
   text after missing audio and checks code tokens as well as numbers and negations
-  during cleanup. History has app filters. Assistant shows
-  past questions and answers. Dictionary holds custom spellings and spoken fixes.
+  during cleanup. History has app filters. Dictionary holds custom spellings and spoken fixes.
   Pause transcription, a spoken stop and overlapping takes were cut on 2026-12-16.
 - **Wake word:** dropped on 2026-12-16; Morse is push-to-talk (`.out-of-scope/wake-word.md`).
-- **Stage 2, show me, v1 (speak):** built, off until a brain is picked in Settings →
-  Assistant. ⌥⇧Space (changeable) asks about the front
-  window; the answer streams from OpenAI, Anthropic or a server on this Mac and is spoken by
-  Kokoro on this Mac (Apple's voice until it downloads). Not yet: lowering other apps' sound while Morse talks.
 - **Assistant model selection** keeps a connection and model ID
   together. In the main window, Settings lists models by task and previews a provider’s
   recommended defaults. Local offers Apple Intelligence for cleanup and downloadable
-  Gemma 4 E2B for cleanup and spoken questions. A ChatGPT plan works for cleanup and answers in
+  Gemma 4 E2B for cleanup. A ChatGPT plan works for cleanup and the assistant in
   every build, including the private beta. The assistant release hold still applies.
-- **Stage 2, show me, v2 (point):** built. While Morse answers it points, rings, highlights,
-  underlines or labels the things it's talking about in the window it read, each mark drawn
-  as its sentence starts and normally gone 3 s after speaking ends (`MorseOverlay`).
-  The model names what it means ("the Export button") and Morse finds it itself, in the
-  Accessibility list and then in text read off the window's picture, drawing nothing when
-  unsure (`MorseLocator`; numbers in `docs/research/assistant-locator.md`).
-- **Stage 2, pointing while asking:** built. Morse uses the user's selection, circle or
-  pointer.
-- **Stage 2, conversations:** built. Questions one after another share the last six
-  exchanges in memory; the assistant's key within 8 s of an answer continues the
-  conversation, and a new app or the window passing ends it; the key over an answer stops
-  it and listens (`Conversation`, `FollowUp`).
+- **Stage 2, show me (Ask):** built, then removed once Do it replaced it: ⌥⇧Space asked about
+  the front window, the answer was spoken, and marks pointed at what it named. Its marks stay
+  in `MorseOverlay` for a guide mode, and the voice (Kokoro) and its setting stay.
 - **Cut on 2026-12-16 to lean the assistant down:** the board and canvas, walkthroughs, the
   coding review, the Codex, Claude Code and Antigravity brains, actions in Ask (and Exa
   search), the Phonon and Fish Audio voices, Smart Turn and early questions, closers,
   echo cancelling and voice barge-in, and turn timings. Any can come back.
-- **Capability registry:** built. What the brain can do is one module each behind
-  `Capability` (`MorseAgent/Capabilities/`): today, marks shown by tags in the answer.
 - **Stage 3, Do it:** built. Hold ⌃⇧Space, say what to do, let go: the planner (the
   assistant's model) sees the whole screen and the front app's numbered controls and streams
   one command per line, each run as it arrives (`MorseDo`). Background mode acts through Cua
@@ -75,8 +59,6 @@ stands; update it in the PR that changes it.
   every step that could commit asks Morse's rules, then the decision model, and a send,
   delete or payment (or, with no decision model, a step the rules can't judge) waits on a
   3-second countdown. Esc twice stops. It replaced Control's fixed command parser.
-- **Assistant speed:** the screen is read and the brain's connection opened while the user is
-  still talking; a hands-free question ends after a 2 s pause.
 - **In progress on other branches:** skipping cleanup when there's nothing to clean, and research on speech providers and local models.
 - **Not built from "How Morse is built" and "Repo layout":** `registry/models.json` (models
   are Swift data for now: `SpeechModel` and `CleanupProvider.all`), per-package `AGENTS.md`
@@ -181,7 +163,7 @@ App/                      the thin Mac app: menu bar, windows, permissions, sett
 Packages/MorseKit/        the logic, one Swift target per part: shared services (models,
                           speech, voice, audio, keys, the screen, drawing), features
                           (dictation, the assistant) that never use each other, and the
-                          shell that routes between them, listed at the top of Package.swift
+                          shell (the app's own take logic), listed at the top of Package.swift
 registry/models.json      the model catalog
 skills/                   skills that ship with Morse (SKILL.md format)
 evals/                    audio, prompts and latency targets

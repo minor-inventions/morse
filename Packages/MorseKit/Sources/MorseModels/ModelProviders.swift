@@ -86,31 +86,4 @@ public struct ModelProviders: Sendable {
         }
         return key
     }
-
-    public func assistant(for selection: ModelSelection) throws -> any Assistant {
-        let model = selection.modelID
-        guard !model.isEmpty else { throw AssistantError(CleanupError.noModel) }
-        let connection = selection.connection
-        switch connection {
-        case .onDevice:
-            guard LocalTextModel(rawValue: model) == .downloaded, let engine = engine(for: .downloaded) else {
-                throw AssistantError.notSetUp(
-                    "Download \(LocalTextModel.downloaded.name) from Local models in Settings.")
-            }
-            return AgentAssistant(name: LocalTextModel.downloaded.name, client: LocalAgent(engine: engine))
-        case .chatGPT(let id):
-            return ChatGPTAssistant(name: model, id: id, accounts: chatGPT, http: http)
-        case .local(let server):
-            try ProviderConnection.validateLocal(server)
-            return OpenAICompatibleAssistant(
-                baseURL: server, model: model, key: nil, provider: connection.name, http: http)
-        case .openAI:
-            return try OpenAICompatibleAssistant(
-                baseURL: OpenAICompatibleCleanup.openAI, model: model, key: apiKey(for: connection),
-                provider: connection.name, reasoningEffort: CleanupProvider.openAI.model(model)?.reasoningEffort,
-                http: http)
-        case .anthropic:
-            return try AnthropicAssistant(model: model, key: apiKey(for: connection), http: http)
-        }
-    }
 }

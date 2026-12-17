@@ -44,11 +44,10 @@ extension ProviderConnection {
 }
 
 extension ProviderSettings {
-    /// Cleanup or the assistant runs on the downloaded model.
+    /// Cleanup runs on the downloaded model.
     public var usesDownloadedText: Bool {
         let cleansLocally = cleanup.enabled && cleanup.source == .onDevice
-        return (cleansLocally && LocalTextModel(rawValue: cleanup.model) == .downloaded)
-            || assistant.selectedItem == .onDevice
+        return cleansLocally && LocalTextModel(rawValue: cleanup.model) == .downloaded
     }
 }
 
@@ -198,22 +197,6 @@ public final class ProviderSettings {
         }
         if case .api = item { cleanup.credentialChanged(key) }
         assistant.credentialChanged(key)
-    }
-
-    public func answerFailed(_ error: AssistantError, for revision: Int) {
-        guard assistant.selectionRevision == revision else { return }
-        guard let item = assistant.selectedItem else { return }
-        if error == .badKey { rejectKey(item) }
-        if error == .badModel {
-            requests[item] = nil
-            if let selected = assistant.selection, selected.connection.requiresCatalog {
-                catalogs[selected.connection]?.removeAll { $0.id == selected.modelID }
-            }
-            issues[item] = "Model unavailable"
-        }
-        if item == .local && (error == .unreachable || error == .offline) {
-            issues[item] = "Server unavailable"
-        }
     }
 
     public func rejectKey(_ item: ProviderItem) {

@@ -31,7 +31,7 @@ so far is revealed as the capsule grows, rather than spilling out.
 
 Faces are grouped so that states which are close share one: holding the key and
 hands-free are both **voice**, so a quick tap (which starts as a hold and turns into
-hands-free when you let go) keeps the same bars and size. The mark, listening and speaking share one view.
+hands-free when you let go) keeps the same bars and size. The mark and listening share one view.
 The idle dot becomes the middle bar. Three more open on either side of it as the
 companion moves to the right. Cancelling folds the bars back into the same dot.
 Transcribing and a slow cleanup are both **dots**.
@@ -109,12 +109,6 @@ With Reduce Motion on, the capsule changes size and fill at once, and only the f
 fade (150 ms in, 100 ms out, plain ease). No scale, no blur, no gliding bars.
 
 ## The assistant
-
-Waiting uses the working dots. When Morse speaks, three bars inside a chat
-bubble follow the reply. They settle into dots between words. The bubble
-stays to the left of the companion. A steady blue halo follows the rim unless solid
-controls are on. An interruption or follow-up replaces the bubble with
-listening bars and clears the halo without swapping out the companion.
 
 Do it (the do-it key) draws in the same pill, on the same dark capsule, with its own faces
 (`App/AssistFace.swift`; `SharedPill` in MorseShell decides which): one line while it

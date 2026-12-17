@@ -8,7 +8,9 @@ keychain into one that locks itself. Updated 2026-12-09 for the assistant (secti
 Updated 2026-12-15: releases build, sign and publish only on GitHub, so the release keys
 left every Mac (section 10). Updated 2026-12-16: the canvas, walkthroughs, coding review,
 installed CLI agents, actions with Exa search, the Fish Audio and Phonon voices, Smart Turn
-and early questions were removed, and their risks with them (section 11).
+and early questions were removed, and their risks with them (section 11). Since then
+Ask (questions about the screen, answered out loud) was removed once Do it replaced it, and
+its risks with it (section 11).
 
 Morse hears the mic, can press keys in any app, writes to the clipboard, keeps a week of
 what you said on disk, holds API keys, downloads models and updates itself. This file says
@@ -47,7 +49,7 @@ Out of scope: someone with physical access to an unlocked Mac, and macOS itself.
 | 8 | Secure input and password fields | Medium | Medium | Morse checks the starting and current app, and keeps a positive privacy check for the take (and proposed extension 0050) |
 | 9 | Dependencies | Low | High | Release builds use exactly the committed pins |
 | 10 | The release keys | Medium | High | The keys live only in a GitHub environment only `main` can use, and `main` takes changes only through PRs; no Mac holds them |
-| 11 | The assistant: the screen to a model, answers out loud | Medium | Medium | New: built with the limits in section 11 |
+| 11 | The assistant: Do it sends the screen to a model and acts | Medium | Medium | Built with the limits in section 11 |
 
 ## 1. Accessibility and input monitoring
 
@@ -349,10 +351,7 @@ holds secure input using the session dictionary and the IORegistry. If neither
 names anyone, Morse treats the input as private (`SecureInput.isSecret`).
 It checks the starting app and the current app so that a switch into a secure
 prompt can also protect the take. A positive check sticks through release,
-provider calls, paste and history decisions, including a switch to Ask
-(proposed extension).
-For Ask, a password manager in either app also blocks screen reads and
-requests for the rest of that take, even without a focused password field.
+provider calls, paste and history decisions.
 Morse queues microphone stop before querying Accessibility at release.
 Checks can prevent the next request but cannot recall one already sent.
 
@@ -486,31 +485,15 @@ direct pushes, force-pushes and deletion.
 
 ## 11. The assistant
 
-**What it does.** Off until the user picks a brain. When they ask (⌥⇧Space or the key
-they set), Morse reads the front window's Accessibility text (up to 300 elements and
-12,000 characters, `MorseContext/ScreenReader.swift`), adds one screenshot only if the user
-turned that on (`ScreenPicture.swift`), sends both with the question to the brain they
-picked, and speaks the streamed answer.
+**What it does.** Off until the user picks a model. Holding the do-it key (⌃⇧Space or the
+key they set) records a request; Morse then looks at the screen and acts on the model's steps
+(Do it, below).
 
 **Risks.**
-- *The screen goes to a cloud provider.* Whatever is in the front window (an email, a
-  document, a chat) goes with the question. Mitigation: off by default; only on a question
-  the user started, only the front window. A local brain keeps it on the Mac. The settings
-  footer says what's sent.
-- *Passwords on screen.* With secure input on or a password manager in front, Morse reads
-  and sends nothing and says so (`ScreenPrivacy.swift`). Elsewhere, a password
-  field is named in the element list but its value is never read.
-- *Prompt injection from the screen.* The system prompt treats window text as data.
-  A misleading answer can still say something wrong or point at the wrong thing; Ask has no
-  tools, so it can't act on it. Model drawings are click-through.
-- *Wrong window.* A screen-aware Ask can include a selection or the target
-  of a point or circle. The pointer path stays in memory during that question.
-  Morse skips pictures if a window cannot be matched uniquely by process and frame.
-  No continuous screen recording.
 - *Keys and redirects.* OpenAI and Anthropic API keys reuse cleanup's Keychain items.
   Morse’s own HTTP requests use the no-redirect, no-cookie connection in section 3. A local
-  brain must use a loopback address and gets no credentials. Loading models uses only
-  the chosen connection and sends no question, conversation or screen.
+  server must use a loopback address and gets no credentials. Loading models uses only
+  the chosen connection and sends no request or screen.
 - *ChatGPT sign-in*. A temporary listener
   bound to IPv4 loopback receives the browser redirect. A different local app could
   try to inject a callback. Morse checks the request target, host and random state,
@@ -535,25 +518,24 @@ picked, and speaks the streamed answer.
   and includes no conversation ID or previous response. Before the request, even
   after token renewal, Morse checks that the take is still eligible and the
   account, model and credential selection are unchanged. No API key fallback.
-- *Crossing accounts.* A question keeps its selection revision while it is transcribed.
-  Changing the destination cancels pending questions and ends the conversation. Morse never retries on another account or API key. Signed-out,
+- *Crossing accounts.* Morse never retries on another account or API key. Signed-out,
   limited and unapproved plan connections cannot make requests. Sign-out cancels
   outstanding requests and clears local tokens before attempting remote revocation.
   If revocation fails, the account owner can disconnect Morse in ChatGPT settings.
-- *Starting early*. Once Morse knows a question is coming (the assistant key
-  down, or the assistant's key pressed to switch a take to a question), it reads the screen then rather than after the end, with the same secure-input and password checks, and
-  checks them again before anything is sent. For an OpenAI or Anthropic API key it also
-  sends one `HEAD` to the provider's root (`MorseModels/Warmup.swift`) to open the
-  connection over HTTPS without a key, question, screen or cookie. ChatGPT plan and
-  local connections skip this step. The API provider learns only that a
-  question may follow. The question itself goes only once it has ended.
 - *Do it (computer use)*. Holding ⌃⇧Space records only while held; on release the whole
   take is transcribed on this Mac and the request runs (a take past 30 s is dropped, never run) (`MorseDo/AgentRun.swift`). Each
   look (`MacObserver.swift`) captures the whole display (password managers and Morse's own
   windows left out; Morse's capsule has `sharingType = .none`) and reads the controls of the
   app it works in (the front app, or the app its last `open` opened), never a secure field's
   name or value, and sends both with the request and steps to the assistant's model; nothing
-  is captured between requests or while a password is in front. The planner's lines are
+  is captured between requests or while a password is in front. The first look starts at key
+  down (`LookAhead.swift`), with the same checks, which run again at release before anything
+  is sent; a take that ends without a request drops it, and a dropped look stops reading. Key
+  down also sends one `HEAD` to the planner's provider root, for a ChatGPT plan as for a key,
+  with no key, request, screen or cookie. A numbered control whose name changed since the look
+  is refused, since the gate judged it by the name it was read with. After steps, the next
+  look waits for the screen to settle (`Settle.swift`) by comparing glances: 64-pixel-wide grey
+  copies of the display, kept in memory for that wait only, none taken while a password shows. The planner's lines are
   untrusted: a hostile page can inject instructions. The grammar (`Grammar.swift`) is strict
   and refuses anything it can't read exactly; `open` takes only an installed app's name, an
   http(s) address or a `mailto:` draft, never a path or another scheme (`Opener.swift`); a
@@ -583,9 +565,8 @@ picked, and speaks the streamed answer.
   answered, and the rules only ever flag a risk, never clear one: a flagged risk can't be
   cleared, and a refusal, a timeout (3 s), or a reply that doesn't fit the question (checked
   for every backend) leaves the check unanswered, which asks the user.
-- *Logs and history.* Logs keep timings and counts, never the question, the screen or the
-  answer. History keeps the question and answer like a dictation, never the
-  screen or the picture.
+- *Logs and history.* Logs keep timings and counts, never the request, the screen or the
+  reply. Do it writes no history.
 
 ## The privacy promise, checked against the code
 
@@ -601,7 +582,7 @@ thing that leaves is the cleanup call you turned on.* What leaves today is the l
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
 | Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes (a do-it take: release, Esc or 30 s) | — |
-| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | Assistant questions go to the chosen brain. Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. While a do-it request runs, the assistant's model gets the screen's picture, the controls of the app it works in, the request and its steps, and a picked decision model gets a step the rules can't settle, what it acts on and the picture. |
+| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. While a do-it request runs, the assistant's model gets the screen's picture, the controls of the app it works in, the request and its steps, and a picked decision model gets a step the rules can't settle, what it acts on and the picture. |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update
 checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps

@@ -36,14 +36,14 @@ struct Split: Codable {
 
 /// What the pipeline would paste for `transcript`, with the given stages.
 func pasted(
-    _ transcript: String, clip: Clip, starter: WordList, rules: TextRules, codeWords: TextRules, names: WordList = .empty
+    _ transcript: String, clip: Clip, starter: WordList, rules: TextRules, codeWords: TextRules,
+    names: WordList = .empty
 ) async throws -> String {
     let pipeline = Pipeline(speech: Heard(text: transcript), starter: starter, rules: rules, codeWords: codeWords)
-    let dictation = try await pipeline.run(clip.samples, context: Context(place: clip.place, words: names), mode: .dictate)
+    let dictation = try await pipeline.run(
+        clip.samples, context: Context(place: clip.place, words: names), mode: .dictate)
     switch dictation.outcome {
     case .paste(let text): return text
-    // Only a run given a `Handoff` hands text off; this one never does.
-    case .handedOff(let text): return text
     case .skip: return ""
     }
 }
@@ -54,7 +54,8 @@ func score(_ transcript: String, provider: String, clip: Clip, starter: WordList
     -> Measurement
 {
     // What Morse would paste: the same spelling and text rules, no cleanup.
-    let text = try await pasted(transcript, clip: clip, starter: starter, rules: .standard, codeWords: CodeWords.standard)
+    let text = try await pasted(
+        transcript, clip: clip, starter: starter, rules: .standard, codeWords: CodeWords.standard)
     let ruled = try await pasted(transcript, clip: clip, starter: starter, rules: .standard, codeWords: .none)
     let bare = try await pasted(transcript, clip: clip, starter: .empty, rules: .none, codeWords: .none)
     let named: String? =

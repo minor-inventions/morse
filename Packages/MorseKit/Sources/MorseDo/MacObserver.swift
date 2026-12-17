@@ -31,6 +31,10 @@ public struct MacObserver: Observer {
         if let app { self.opened.app.withLock { $0 = app } }
     }
 
+    public func check() async throws {
+        _ = try await privacyCheck(opened.app.withLock { $0 } ?? target)
+    }
+
     public func observe() async throws -> Sight {
         // Nothing is read or captured while a password is being typed or a password manager
         // is in front: the whole display would show it. Checked again right before and after
@@ -53,6 +57,8 @@ public struct MacObserver: Observer {
             gaps.append("Morse's own windows are never read")
         } else if let pid = app?.pid, AXIsProcessTrusted() {
             controls = AppControls.read(pid: pid, into: handles)
+            // A dropped take's early look stops here: nothing more is read or captured.
+            try Task.checkCancellation()
             middle = ScreenReader.windowFrame(pid: pid).map { CGPoint(x: $0.midX, y: $0.midY) }
             window = ScreenReader.windowTitle(pid: pid)
         } else if app == nil {
@@ -60,10 +66,12 @@ public struct MacObserver: Observer {
         } else {
             gaps.append("no Accessibility, so no controls")
         }
+        try Task.checkCancellation()
         _ = try await privacyCheck(target)
         let frame = await ScreenFrame.capture(showing: middle)
+        try Task.checkCancellation()
         let (front, _) = try await privacyCheck(target)
-        if frame == nil { gaps.append(ScreenPicture.isAllowed ? "the screen capture failed" : "no Screen Recording") }
+        if frame == nil { gaps.append(ScreenFrame.isAllowed ? "the screen capture failed" : "no Screen Recording") }
         return Sight(
             app: app?.name, pid: app?.pid, window: window, front: Self.elsewhere(app: app, front: front),
             picture: frame.map {

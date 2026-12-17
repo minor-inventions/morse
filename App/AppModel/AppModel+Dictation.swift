@@ -6,17 +6,15 @@ import MorseContext
 import MorseCore
 import MorsePipeline
 import MorseShell
-import MorseTurnTaking
 
 /// One dictation: open the mic, look up what's in front, close the mic, transcribe.
 extension AppModel {
     func listen(front: FrontApp?) {
-        guard listeningKeys.enabled(taking) else { return trigger.reset() }
+        guard dictationEnabled else { return trigger.reset() }
         guard speechModels.engine != nil else {
             status = "Still getting ready. Try again in a moment."
             return trigger.reset()
         }
-        let route: Route.Start = taking == .dictate ? .dictationKey : .assistantKey
         guard phase == .idle || phase == .problem || phase == .working,
             let take = takes.begin()
         else { return trigger.reset() }
@@ -25,21 +23,12 @@ extension AppModel {
             return trigger.reset()
         }
         phase = .listening
-        start = route
-        switched = false
-        // A dictation ends the assistant's conversation; a question joins it.
-        if start.asks {
-            closeWindow()
-        } else {
-            endConversation(.dictation)
-        }
         lookUpContext(front)
-        if !start.asks && !privacy.secret && cleanup.enabled && cleanup.source == .onDevice {
+        if !privacy.secret && cleanup.enabled && cleanup.source == .onDevice {
             Task { await cleanup.prewarmLocal() }
         }
         let recorder = recorder
         var source: (any AudioSource)?
-        preparedToAnswer = false
         announceStart()
         #if DEBUG || LIVE_TEST
             source = takeLiveTestFeed()
@@ -65,7 +54,6 @@ extension AppModel {
         privacy = TakePrivacy(front: front)
         let secureInputOn = IsSecureEventInputEnabled()
         privacy.refresh()
-        discardLook()
         // Kinds and flags only, for `just live-test --app` and bug reports: never the text.
         log.info(
             "front: \(self.frontBundleID ?? "none", privacy: .public) as \(self.place.rawValue, privacy: .public), password field \(self.privacy.passwordField, privacy: .public), secure input \(secureInputOn, privacy: .public), held by this app \(self.privacy.secureInput, privacy: .public)"
@@ -74,10 +62,6 @@ extension AppModel {
     }
 
     func prepareWords(_ front: FrontApp?) {
-        if start.asks && assistant.spokenQuestionsOnly {
-            preparedContext = nil
-            return
-        }
         let pipeline = pipeline()
         let lookup = projectLookup
         let log = log
@@ -106,7 +90,6 @@ extension AppModel {
             trigger.reset()
             keyMonitor.catchEscape(false)
             timer?.cancel()
-            dictationEnded()
         } else {
             // The key already came up. This arrives on the same serial queue
             // as the stop callback, before an empty clip could reach speech.
@@ -119,7 +102,6 @@ extension AppModel {
     /// Esc, or the dictation key used for a shortcut like ⌥e: throw the audio away.
     func cancel() {
         guard let id = takes.recording else { return }
-        discardLook()
         takes.remove(id)
         preparedContext?.cancel()
         preparedContext = nil
@@ -128,40 +110,27 @@ extension AppModel {
         trigger.reset()
         timer?.cancel()
         keyMonitor.catchEscape(false)
-        endConversation(.escape)
         showResult(status: "Cancelled. \(howTo)")
-        dictationEnded()
     }
 
     /// Close the mic and transcribe. After hands-free, quiet at the end (up to
     /// the two minutes that stopped it) is cut first: silence never reaches a model.
     func finish(trimQuiet: Bool, stalled: Bool = false) {
         guard phase == .listening, let take = takes.recording else { return }
-        released = .now
-        if start.asks {
-            // A late circle or a move during the final pause changes the question.
-            screen = askPointer.focused(screen)
-        }
         let job = ReleasedTake(self)
         let trace = job.trace
         takes.release(take)
         preparedContext = nil
         phase = .working
         let recorder = recorder
-        let dictating = !start.asks
         audio.async { [weak self] in
             let (heard, interrupted) = recorder.stopRecording(trace: trace)
             let recording: Recording
-            if dictating, stalled || interrupted {
+            if stalled || interrupted {
                 recording = Recording(
                     take: job, samples: Audio.trimmingQuietEnd(heard), interrupted: true, levels: nil)
             } else {
-                // A question keeps a soft last word that dictation's trim would cut.
-                let samples =
-                    trimQuiet
-                    ? trace.measure("trim") {
-                        dictating ? Audio.trimmingQuietEnd(heard) : Audio.trimmingQuietQuestionEnd(heard)
-                    } : heard
+                let samples = trimQuiet ? trace.measure("trim") { Audio.trimmingQuietEnd(heard) } : heard
                 recording = Recording(
                     take: job, samples: samples, interrupted: false, levels: TakeLevels(heard))
             }
@@ -175,7 +144,6 @@ extension AppModel {
         // Stop on the audio queue before waiting on Accessibility. The recording
         // can only return through the main queue after this privacy check.
         job.privacy.refresh()
-        dictationEnded()
     }
 
     /// Cleanup has started: if it's still going after `slowCleanupAfter`, the pill names
@@ -216,7 +184,6 @@ extension AppModel {
             let mode = Mode.next(cleanupOn: pipeline.cleanup != nil, secret: secret)
             let result = try await pipeline.run(
                 samples, prepared: prepared, mode: mode, trace: trace,
-                handoff: Routing(start: job.start),
                 cleaningStarted: { [weak self] in Task { @MainActor in self?.cleaningStarted(job) } })
             guard isCurrent(job) else { return }
             switch result.outcome {
@@ -225,14 +192,6 @@ extension AppModel {
             case .skip(let why):
                 logUnanswered(recording, silence: why == .silence)
                 showResult(status: why == .silence ? "Didn't hear anything. \(howTo)" : "Didn't catch any words.")
-                if job.start.asks { openWindow() }
-            case .handedOff(let question):
-                guard job.assistantRevision == assistant.selectionRevision else {
-                    endConversation(.escape)
-                    showResult(status: "Assistant model changed. Ask again.")
-                    return
-                }
-                ask(question)
             case .paste(let text):
                 paste(
                     text, samples: samples, changes: result.changes, job: job,
@@ -247,15 +206,13 @@ extension AppModel {
         }
     }
 
-    /// A take that ended with nothing pasted and nothing asked: why, and how loud the
-    /// recording was. A reason and levels only.
+    /// A take that ended with nothing pasted: why, and how loud the recording was. A reason
+    /// and levels only.
     func logUnanswered(_ recording: Recording, silence: Bool) {
-        let why = Unanswered.reason(
-            silence: silence, levels: recording.levels, nothingSaid: recording.take.nothingSaid)
-        let kind = recording.take.start.asks ? "question" : "dictation"
+        let why = Unanswered.reason(silence: silence, levels: recording.levels)
         let levels = recording.levels?.summary ?? "no levels"
         log.info(
-            "\(kind, privacy: .public): nothing came of it (\(why.rawValue, privacy: .public)); \(levels, privacy: .public)"
+            "dictation: nothing came of it (\(why.rawValue, privacy: .public)); \(levels, privacy: .public)"
         )
     }
 }

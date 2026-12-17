@@ -1,5 +1,6 @@
 import Foundation
 import MorseCore
+import Synchronization
 
 /// One timed step of an agent run, as kept on this Mac: names and milliseconds only. Never
 /// the task, a command's text or coordinates, or anything read off the screen.
@@ -14,19 +15,32 @@ public struct StepTiming: Codable, Sendable, Equatable {
     public var step: Step
     /// The command's first word (`click`, `open`), for `command` and `refused`.
     public var verb: String?
-    /// Milliseconds after the run started.
+    /// Milliseconds after the run started, or after the key went up when the run knows when
+    /// that was (`transcribed`).
     public var at: Int
     /// How long the step itself took, in milliseconds, when it isn't a moment.
     public var took: Int?
 
     public enum Step: String, Codable, Sendable {
+        /// The key went up and the take was transcribed: the run starts. Only when the run
+        /// knows when the key went up, and then every `at` counts from the key's release.
+        case transcribed
+        /// Waiting for the screen to settle after steps, before the next look; `took` is the wait.
+        case settle
         /// Frame and controls read.
         case observe
         /// The planner request sent.
         case request
         /// The planner's first text arrived.
         case firstToken = "first_token"
-        /// A command ran (or, in a dry run, was described).
+        /// The reply's first whole line, ready to run.
+        case firstLine = "first_line"
+        /// The safety gate's check of a step, decision model included; `took` is the check.
+        case gate
+        /// A countdown the step waited on; `took` is the wait.
+        case countdown
+        /// A command ran (or, in a dry run, was described); `took` is the command alone,
+        /// without its gate and countdown.
         case command
         /// A command couldn't run against what was seen.
         case refused
@@ -34,6 +48,8 @@ public struct StepTiming: Codable, Sendable, Equatable {
         case unreadable
         /// The planner's reply ended.
         case reply
+        /// The run ended, however it did: done, stopped, failed or out of turns.
+        case ended
     }
 
     public init(
@@ -115,4 +131,25 @@ public struct StepLog: Sendable {
         decoder.dateDecodingStrategy = .iso8601
         return text.split(separator: "\n").compactMap { try? decoder.decode(StepTiming.self, from: Data($0.utf8)) }
     }
+}
+
+/// How long the safety gate held the step that's running, for the run's timings: the run sets
+/// one for each step, and `GatedExecutor` fills it in.
+public final class GateClock: Sendable {
+    @TaskLocal public static var current: GateClock?
+
+    private let measured = Mutex<(check: Duration?, countdown: Duration?)>((nil, nil))
+
+    public init() {}
+
+    /// The check (rules and decision model) and the countdown, when there were those.
+    public var times: (check: Duration?, countdown: Duration?) { measured.withLock { $0 } }
+    /// Both together: what the step spent waiting on the gate.
+    public var held: Duration {
+        let (check, countdown) = times
+        return (check ?? .zero) + (countdown ?? .zero)
+    }
+
+    func checked(_ took: Duration) { measured.withLock { $0.check = took } }
+    func waited(_ took: Duration) { measured.withLock { $0.countdown = took } }
 }

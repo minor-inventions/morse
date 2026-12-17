@@ -1,6 +1,7 @@
 # Design system
 
-Morse shares design tokens in `App/Look.swift` and components in `App/LookParts.swift`.
+Morse shares design tokens in `App/Look.swift` (the share cards' fixed Terminal and Paper
+looks in `App/LookCard.swift`) and components in `App/LookParts.swift`.
 The window
 and typeface decisions update the
 original design system.
@@ -24,14 +25,14 @@ is private to Savi.
   stays below the title at body size, or reading size on an empty page.
   Weekly totals use `weeklyTotal` (20 pt). Use `section` for form groups,
   `rowTitle` for task and model names, `groupLabel` for providers and `detailLabel`
-  for field labels and app names. Dictations and answers use `reading`
-  (15 pt, regular). Questions use `readingMedium` at the same size.
+  for field labels and app names. Dictations use `reading`
+  (15 pt, regular); `readingMedium` is the same size, medium.
   SwiftUI and AppKit share the same letterforms. All five files use the same
   `MorseTypeface` alternates and typed arrows. Use `.font(Look.callout, tabular: true)`
   for aligned or changing digits and `DictationText` for read-only prose with
   fractions. Copy and paste always use the original characters. Source code and
   diffs keep a fixed pitch.
-- **Window**. Dictation, Assistant, Dictionary and Settings share one window.
+- **Window**. Dictation, Dictionary, Insights and Settings share one window.
   `SidebarLayout` reserves 200 pt for its inset glass sidebar and 52 pt for the top row.
   `WindowGlass` lets the desktop's color through the page: popover material
   under a light layer of paper. Keep long text on this
@@ -44,7 +45,7 @@ is private to Savi.
   The normal page title aligns with the Morse wordmark. Details keep a round
   back button beside the title. Inset titles and content together by 32 pt,
   or 20 pt in narrow layouts. Keep history within 680 pt and forms within
-  600 pt. Dictation and Assistant put a native switch beside the title, a
+  600 pt. Dictation puts a native switch beside the title, a
   shortcut below it and page actions at the trailing edge. Keep the chevron
   inside the keycap. Its left side records a shortcut and its arrow opens
   suggestions. Read-only keycaps in Settings have no arrow.
@@ -90,8 +91,7 @@ is private to Savi.
 
 ## Feedback and overlays
 
-- Rows name their copy action. Assistant prefers an available answer and offers
-  Copy question separately. Keep failed edits and their error together in Dictionary.
+- Rows name their copy action. Keep failed edits and their error together in Dictionary.
 - The sidebar companion looks at the selected page until the pointer enters
   the active window. Only the eyes move. Use the 150 ms hover timing and stop
   tracking when the pointer leaves or the window becomes inactive. Reduce
@@ -100,59 +100,39 @@ is private to Savi.
 - Use one physical pixel of `Look.rule` for section separators. Disable
   implicit animation on that fill. Increase Contrast uses the stronger token pair.
 
-## Voice and glow
+## Voice
 
-The companion stays beside both voices.
+The companion stays beside the voice. Someone watching the screen should be able to tell
+what Morse is doing, even with the sound off.
 
-**Glow means Morse is speaking.** Someone watching the screen should be able to tell
-who has the floor, even with the sound off. Use one continuous rim on the floating
-voice pill. Keep all other surfaces quiet, including other glass overlays.
-
-| Moment | What appears in the pill | Glow |
-|---|---|---|
-| At rest | Faint companion with a dot. Hover shows the shortcut. | Off |
-| You hold the key | Seven live bars to the left of the companion. Release to finish. | Off |
-| You tap or start hands-free | Same bars. Hover reveals Finish. Tap again or click the pill. | Off |
-| You ask a question | The Ask shortcut and dictation share the same meter. | Off |
-| Morse waits for text or audio | Three dots beside the companion. A slow cleanup may name its provider. | Off |
-| Morse speaks | Three bars inside a chat bubble follow the reply. Esc stops the answer. | On |
-| Text lands | Briefly brighten the mark inside the capsule. | Off |
-| Access is blocked, a download starts or something fails | Show the lock, progress or recovery action. | Off |
+| Moment | What appears in the pill |
+|---|---|
+| At rest | Faint companion with a dot. Hover shows the shortcut. |
+| You hold the key | Seven live bars to the left of the companion. Release to finish. |
+| You tap or start hands-free | Same bars. Hover reveals Finish. Tap again or click the pill. |
+| Morse waits for text or audio | Three dots beside the companion. A slow cleanup may name its provider. |
+| Do it listens, works, speaks or ends | Its own faces: one line, the step with what Morse said, or the countdown (`pill-motion.md`). |
+| Text lands | Briefly brighten the mark inside the capsule. |
+| Access is blocked, a download starts or something fails | Show the lock, progress or recovery action. |
 
 ### The mark becomes the meter
 
 The idle dot opens into seven bars to the left of the companion as the
 27 × 16 pt resting capsule grows to 72 × 30 pt. The middle bar is the dot
-itself. VoiceOver distinguishes asking and dictating. Nothing plays a tone.
-When Morse speaks, a small bubble sits just above and to the
-left of the companion in a 54 × 30 pt capsule. Its tail points toward the
-companion’s cheek. Three cutouts follow the current sentence and settle
-into dots during pauses. The bubble stays visible when accessibility
-settings turn the glow off.
+itself. VoiceOver hears that dictation started. Nothing plays a tone.
 
 Click anywhere on the hands-free capsule to finish. On hover, leave the companion
 visible and replace the bars with **Finish** inside the same bounds. Starting by
 mouse keeps the bars until the pointer leaves and returns. Name the action for
-VoiceOver even while hidden. Held dictation, waiting and speech pass clicks through.
-Esc remains available while speaking. Never show a control that looks clickable
-unless it performs an action.
+VoiceOver even while hidden. Held dictation and waiting pass clicks through.
+Never show a control that looks clickable unless it performs an action.
 
-### What triggers the light
-
-- Start at the first playback event. Keep the rim steady through pauses between
-  sentences in the same reply. Release it on completion, cancellation, failure or
-  interruption. The next listening or waiting state must never inherit it.
-- Read dictation, question and playback levels 20 times a second. Silence settles the bars. Volume changes only their height. Keep the glass still.
-- Use `Look.voiceGlow` on two concentric capsule strokes. The outer stroke is
-  6 pt at 65% opacity with 4 pt blur. The inner is 2 pt at 80% with 2 pt blur.
-  Keep the 8 pt shadow allowance. Check the ends and lower edge for clipping.
-  No hotspots, traveling highlights, pulsing, tinted text or filled centers.
-- Keep the glow out of Dictation, Assistant history, Dictionary, Settings, the menu
-  bar, focus rings, notifications, guides and screen annotations. The contrast
-  outline on a drawn mark helps it read over a busy background and stays neutral.
-- Increase Contrast or Reduce Transparency uses opaque glass-free controls and
-  removes the glow. Preserve the voice cue in shape and in VoiceOver. Reduce
-  Motion skips resizing and level interpolation. The rim itself never loops.
+- Read dictation levels 20 times a second. Silence settles the bars. Volume changes only
+  their height. Keep the glass still.
+- No hotspots, traveling highlights, pulsing, tinted text or filled centers on the pill. The
+  contrast outline on a drawn mark helps it read over a busy background and stays neutral.
+- Increase Contrast or Reduce Transparency uses opaque glass-free controls. Preserve the
+  voice cue in shape and in VoiceOver. Reduce Motion skips resizing and level interpolation.
 - A status indicator should read as status. Keep interactive targets explicit,
   label the action they perform and preserve the keyboard path. A recording
   indicator must stay visible in quiet moments, including hands-free pauses.

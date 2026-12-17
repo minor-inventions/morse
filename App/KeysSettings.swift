@@ -23,29 +23,10 @@ struct ShortcutsSettings: View {
                     Text(
                         "A modifier like right ⌥ works on its own, and still types ⌥ characters. Hands-free: Esc cancels, and 2 minutes of silence stops it."
                     )
-                    if model.keys.usesFunctionKey || model.askKeys.usesFunctionKey {
+                    if model.keys.usesFunctionKey {
                         Text(
                             "To stop macOS using 🌐 Fn too, set \"Press 🌐 key to\" to \"Do Nothing\" in System Settings → Keyboard."
                         )
-                    }
-                }
-                .settingsNote()
-            }
-            Section {
-                ActionKeys(model: model, action: .ask)
-            } header: {
-                Text("Assistant")
-            } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    if model.assistant.isOn {
-                        Text(
-                            "Hold the key to ask until you let go. Tap it to ask hands-free: Morse stops listening when you're done."
-                        )
-                    } else {
-                        Text("The shortcut works when Assistant is on.")
-                        Button("Assistant models…") { MainWindow.settings.push(.task(.assistant)) }
-                            .settingsLink()
-                            .font(Look.body)
                     }
                 }
                 .settingsNote()
@@ -77,16 +58,13 @@ struct ShortcutEditor: View {
     let title: String
 
     var body: some View {
-        let dictation = action == .dictate
         VStack(alignment: .leading, spacing: Look.Space.x12) {
             Text(title + " shortcut").font(Look.section).accessibilityAddTraits(.isHeader)
             ActionKeys(model: model, action: action)
             Text(
                 model.shortcutEditorBusy
                     ? "Finish the current task to change shortcuts."
-                    : dictation
-                        ? "Hold to dictate. Tap to go hands-free, then tap again to finish."
-                        : "Hold to ask, or tap once and Morse stops when you finish speaking."
+                    : "Hold to dictate. Tap to go hands-free, then tap again to finish."
             )
             .settingsNote()
         }
@@ -109,7 +87,7 @@ struct ActionKeys: View {
     }
 
     @ViewBuilder private var fields: some View {
-        let keys = action == .dictate ? $model.keys : $model.askKeys
+        let keys = $model.keys
         let refuse = model.refusal(for: action)
         LabeledContent("Keys") {
             Picker("Keys", selection: separate(keys, refuse: refuse)) {
@@ -132,7 +110,7 @@ struct ActionKeys: View {
                 ShortcutField(shortcut: keys.tap, monitor: model.keyMonitor, refuse: refuse)
             }
         } else {
-            LabeledContent(action == .dictate ? "Dictate" : "Ask") {
+            LabeledContent("Dictate") {
                 ShortcutField(shortcut: keys.one, monitor: model.keyMonitor, refuse: refuse)
             }
         }

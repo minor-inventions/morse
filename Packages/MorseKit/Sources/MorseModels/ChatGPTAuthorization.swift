@@ -19,7 +19,8 @@ public enum ChatGPTError: Error, LocalizedError, Equatable {
             "ChatGPT usage limit reached. Review your plan or this app’s limit in ChatGPT settings, then resume in Morse Settings."
         case .unavailable: "Couldn’t reach ChatGPT. Try again later."
         case .storage: "Couldn’t update the ChatGPT account in Keychain."
-        case .renewInApp: "The ChatGPT sign-in needs renewing. Ask Morse something first, then try again."
+        case .renewInApp:
+            "The ChatGPT sign-in needs renewing. Use ChatGPT in Morse first (a cleanup or a Do it request), then try again."
         }
     }
 }

@@ -14,11 +14,6 @@ public enum Pill: Equatable, Sendable {
     case working
     /// Still working after a while, waiting on the cleanup model (its name).
     case cleaning(String)
-    /// The assistant has the question and what it saw, and waits for the model's first
-    /// words. Esc stops the request.
-    case looking
-    /// The assistant is speaking its answer. Use the key or Esc to stop.
-    case answering
     /// Idle, but the front app (named, if known) has Secure Keyboard Entry on, so the
     /// dictation key can't reach Morse. Clicking still works.
     case locked(String?)
@@ -72,7 +67,7 @@ public enum Pill: Equatable, Sendable {
     }
 
     /// What the app is doing, in the app's own terms.
-    public enum Phase: Sendable { case loading, idle, listening, working, problem, looking, answering }
+    public enum Phase: Sendable { case loading, idle, listening, working, problem }
 
     /// `blockedBy` is set while keys are blocked: the front app's name, or "" if unknown.
     /// `download` is set while the speech model downloads for the first time. `hint`
@@ -86,8 +81,6 @@ public enum Pill: Equatable, Sendable {
         switch phase {
         case .listening: self = handsFree ? .handsFree : .listening
         case .working: self = cleaningWith.map(Pill.cleaning) ?? .working
-        case .looking: self = .looking
-        case .answering: self = .answering
         case .problem: self = problem.map(Pill.problem) ?? idle
         case .loading: self = download.map(Pill.download) ?? idle
         case .idle:
@@ -138,7 +131,7 @@ public enum Pill: Equatable, Sendable {
         case .handsFree, .problem, .hint, .assistant(.confirming), .assistant(.ended): break
         // The card open: the whole panel, so a click beside it closes it.
         case .chat: return panel
-        case .listening, .working, .cleaning, .download, .looking, .answering, .assistant: return nil
+        case .listening, .working, .cleaning, .download, .assistant: return nil
         }
         return CGRect(
             x: panel.midX - size.width / 2, y: panel.minY + shadowRoom, width: size.width, height: size.height)

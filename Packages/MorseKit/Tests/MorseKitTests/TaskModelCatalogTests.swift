@@ -6,20 +6,22 @@ import Testing
 @testable import MorseSpeech
 
 @Suite @MainActor struct TaskModelCatalogTests {
-    @Test("Local offers all four jobs before downloading anything, even on Macs without Apple Intelligence")
+    @Test("Local offers speech, cleanup and voice before downloading anything, even without Apple Intelligence")
     func localDefaults() {
         let fixture = ProviderFixture()
         let settings = fixture.providers
         #expect(
             settings.recommended(from: .onDevice, appleAvailable: false) == [
-                .speech(.clean), .localCleanup(.downloaded),
-                .assistant(.init(connection: .onDevice, modelID: LocalTextModel.downloaded.rawValue)), .voice(.kokoro),
+                .speech(.clean), .localCleanup(.downloaded), .voice(.kokoro),
             ])
         #expect(settings.recommended(from: .onDevice, appleAvailable: true)[1] == .localCleanup(.apple))
         #expect(!settings.cleanup.enabled && !settings.assistant.isOn)
         #expect(settings.items(for: .speech) == [.onDevice])
         #expect(!settings.items(for: .cleanup).contains(.api(.ollama)))
         #expect(!settings.items(for: .assistant).contains(.local))
+        // Do it can't plan with the downloaded model, so the assistant never offers it.
+        #expect(!settings.items(for: .assistant).contains(.onDevice))
+        #expect(settings.options(.onDevice, for: .assistant).isEmpty)
         #expect(settings.items(for: .voice) == [.onDevice])
     }
 

@@ -1,7 +1,7 @@
 import CoreGraphics
 import MorseCore
 
-/// The drawing stage of the assistant: what `AssistantTurn` tells as the answer is spoken.
+/// The drawing stage: what to show as an answer is spoken, sentence by sentence.
 /// It points at the real screen (`MarkStage`).
 @MainActor
 public protocol Drawing: AnyObject, Sendable {
