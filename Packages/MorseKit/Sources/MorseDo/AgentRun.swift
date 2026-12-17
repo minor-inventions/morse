@@ -231,7 +231,8 @@ public struct AgentRun: Sendable {
         /// or a wait came before it (so the planner meant to see the result).
         var doubt: String?
         /// Why a step that acts can't run on the picture it was planned from: a live `open`
-        /// changed the screen and the app in front.
+        /// changed the screen and the app in front, or a step before it couldn't be read (it may
+        /// have been the click that puts focus where the typing goes).
         var stale: String?
 
         /// Why `command` must wait for a new look, or nil when it can run now.
@@ -316,6 +317,7 @@ public struct AgentRun: Sendable {
                 record(.unreadable) { .unreadable(line: text, error, at: $0) }
                 remember("(skipped an unreadable line: \(error.reason))")
                 tally.doubt = tally.doubt ?? "a line before it couldn't be read"
+                if AgentCommand.meant(text) { tally.stale = tally.stale ?? "a step before it couldn't be read" }
                 return .next
             case .command(let command, let text):
                 tally.commands += 1
