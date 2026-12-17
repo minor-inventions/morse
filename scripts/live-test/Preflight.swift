@@ -38,26 +38,26 @@ func waitUntilReady(since launched: Date, process: String) -> (coldStart: Int?, 
     exit(1)
 }
 
-/// When nothing landed: what was in front and which modifiers the keyboard state holds, since
-/// a ⌘V that arrives with another modifier (⌥⌘V) is a different command and only beeps. On the
-/// MacBook Pro on 2026-12-17, TextEdit beeped at Morse's ⌘V for over an hour and the cause was
-/// gone before it could be read; this reads it next time, with what Morse's ⌘V carried.
+/// When nothing landed: whether keys went to the field, which modifiers the keyboard state holds
+/// (⌥⌘V is a different command and only beeps), and what Morse's ⌘V carried. On the MacBook Pro
+/// on 2026-12-17, TextEdit beeped at Morse's ⌘V for hours and the cause was gone before it could
+/// be read; this reads it next time.
 func missNote(since: Date) -> String {
     let flags = CGEventSource.flagsState(.hidSystemState)
     let names: [(CGEventFlags, String)] = [
         (.maskCommand, "⌘"), (.maskAlternate, "⌥"), (.maskShift, "⇧"), (.maskControl, "⌃"), (.maskSecondaryFn, "fn"),
     ]
     let held = names.filter { flags.contains($0.0) }.map(\.1).joined()
-    let front = NSWorkspace.shared.frontmostApplication?.localizedName ?? "nothing"
+    let front = target.frontProblem() ?? "\(target.name) in front with the field focused"
     let sent = morseLog(containing: "pressed ⌘V", since: since).last ?? "Morse sent no ⌘V"
-    return "  (\(front) in front; modifiers held: \(held.isEmpty ? "none" : held); \(sent))"
+    return "  (\(front); modifiers held: \(held.isEmpty ? "none" : held); \(sent))"
 }
 
-/// Closes TextEdit's window for our own page without saving, so no "Save?" sheet is left
-/// behind. Any other TextEdit window is left alone.
+/// Closes TextEdit's window for this run's page without saving, so no "Save?" sheet is left
+/// behind, and deletes the file. Any other TextEdit window is left alone.
 func closeOwnPage(_ target: Target) {
     guard target.ownPage, let windows = attribute(target.ui, kAXWindowsAttribute) as? [AXUIElement] else { return }
-    for window in windows where (attribute(window, kAXTitleAttribute) as? String)?.hasPrefix("landed") == true {
+    for window in windows where target.isPage(window) {
         guard let close = attribute(window, kAXCloseButtonAttribute) else { continue }
         AXUIElementPerformAction(close as! AXUIElement, kAXPressAction as CFString)
         usleep(600_000)
@@ -74,4 +74,5 @@ func closeOwnPage(_ target: Target) {
             if let discard { AXUIElementPerformAction(discard, kAXPressAction as CFString) }
         }
     }
+    try? FileManager.default.removeItem(at: target.page)
 }

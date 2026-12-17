@@ -232,7 +232,7 @@ for (index, sentence) in allSentences.enumerated() {
     }
 }
 
-let target = Target(name: targetName, open: openPath, page: folder.appendingPathComponent("landed.txt"))
+let target = Target(name: targetName, open: openPath, page: folder.appendingPathComponent("landed-\(getpid()).txt"))
 func clearPage() { target.clear() }
 func landedText() -> String { target.landed() }
 let isSecure = target.isSecure

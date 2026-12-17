@@ -7,7 +7,8 @@
 # worktree holds the lock. `--no-wait` (anywhere in the arguments) fails at once instead.
 #
 # The lock is a folder, ~/Library/Caches/fyi.savi.morse/app.lock, with a note of who holds
-# it. A holder that died without cleaning up (its process is gone) is taken over.
+# it. A holder that died without cleaning up (its process is gone) is taken over. The display
+# stays awake while the command runs.
 set -uo pipefail
 
 wait=1
@@ -54,5 +55,8 @@ echo "$$" >"$lock/pid"
 echo "$me" >"$lock/holder"
 trap 'rm -rf "$lock"' EXIT
 trap 'exit 130' INT TERM
+# Keeps the display and the Mac awake while the command drives Morse: an idle pause (live-test's
+# --pause) mustn't let the screen saver or display sleep come between the keys and the app.
+caffeinate -di -w $$ &
 
 "${args[@]}"
