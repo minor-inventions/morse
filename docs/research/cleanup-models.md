@@ -123,8 +123,9 @@ old check rejected; each change only rejects more:
 - A reply that drops only words the correction says again is never a change.
 - A "don't" is kept out when it would reverse the replacement: kept from a clause taken back
   with "scratch that" or "never mind", kept before a correction that says the same words
-  again ("send it, no, send it later"), or left just before the replacement ("don't merge
-  it, no, revert it"). It counts from the sentence's start, so "Don't, uh," is caught too.
+  again ("send it, no, send it later"), or left just before the replacement, with at most
+  words like "ever" or "really" between ("don't ever merge it, no, revert it"). It counts
+  from the sentence's start, so "Don't, uh," is caught too.
 - "Scratch that" or "never mind" drops the whole clause; anything less is a substitution,
   which may drop no more words than the correction says before its first pause.
 

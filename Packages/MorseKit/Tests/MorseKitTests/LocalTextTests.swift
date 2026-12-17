@@ -73,6 +73,9 @@ import Testing
             ("Don't delete the logs. Strike that, delete the logs.", "Don't delete the logs.", false),
             ("Do not send it, no, send it after lunch.", "Do not send it after lunch.", false),
             ("Don't merge it, no, revert it.", "Don't revert it.", false),
+            ("Don't ever merge it, no, revert it.", "Don't ever revert it.", false),
+            ("Do not really merge it, no, revert it.", "Do not really revert it.", false),
+            ("Don't ever call Sarah, I mean Priya.", "Don't ever call Priya.", true),
             ("Vote no on the bill, I mean the motion.", "Vote no on the motion.", true),
             // A substitution drops no more words than the correction says before its first pause.
             ("Send it to Sarah. I mean Priya, she owns that page.", "Priya, she owns that page.", false),

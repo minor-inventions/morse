@@ -101,11 +101,12 @@ public enum CleanupGate {
                     && MeaningGuard.negations(in: dropped.joined(separator: " ")) == 0
             }
             // A "don't" kept from a clause taken back whole, said again ("send it, no, send it
-            // later") or right before the replacement ("don't merge it, no, revert it") reverses it.
+            // later") or right before the replacement ("don't ever merge it, no, revert it") reverses it.
             let wholeClause = phrase.map(At.wholeClause.contains) == true
+            let last = kept.reversed().first { !At.adverbs.contains($0) }
             if MeaningGuard.negations(in: kept.joined(separator: " ")) > 0,
                 wholeClause || replacement.starts(with: dropped.prefix(2))
-                    || kept.last.map({ MeaningGuard.negations(in: $0) > 0 }) == true
+                    || last.map({ MeaningGuard.negations(in: $0) > 0 }) == true
             {
                 return false
             }
@@ -293,6 +294,7 @@ private struct At {
 
     /// Take-backs that drop the whole clause before them, not just its last words.
     static let wholeClause: Set = ["scratch that", "never mind"]
+    static let adverbs: Set<String> = ["ever", "even", "really", "just", "still", "yet", "again", "please", "always"]
 
     /// Who a clause starts with, for spotting a sentence begun again.
     static let subjects: Set<String> = ["i", "we", "you", "they", "he", "she", "let's", "i'm", "we're"]
