@@ -213,6 +213,11 @@ the background when it starts, keeps using Qwen3 until E2B opens, then deletes Q
 failed download tries again at the next two launches; cancel it in Local models and it
 won't start by itself again. Either way, Local models can still download it. If cleanup
 no longer uses Qwen3, Morse deletes it once.
+When Gemma 4 E2B is your cleanup model, Morse opens it in the background as it starts
+(about 4 s on an M1 Pro) and lets it go after 90 s without a dictation; open, it uses about
+2.5 GB of memory. Pressing your shortcut opens it again while you talk. A dictation that
+ends while it's still opening is pasted as you said it, without waiting, and the popover
+says so.
 Local cleanup can leave spoken corrections in place. If an edit drops the
 replacement or rewrites the sentence, Morse keeps the original dictation.
 

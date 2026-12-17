@@ -2,6 +2,7 @@ import Foundation
 import MLX
 import MLXLLM
 import MLXLMCommon
+import MorseCore
 import MorseModels
 import Synchronization
 import Tokenizers
@@ -11,6 +12,7 @@ import Tokenizers
 /// The first load in a launch checks every file's SHA-256; a reload after idle trusts
 /// files that haven't been touched since (`FileStamp`).
 public actor DownloadedText: LocalTextEngine {
+    private static let log = Log.make("cleanup")
     private nonisolated let store: URL
     private nonisolated let weights: TextWeights
     /// Weights these replace: used until `weights` are downloaded, and removed once those load,
@@ -116,15 +118,18 @@ public actor DownloadedText: LocalTextEngine {
             // the old ones go; nothing else is loading them, as there's one load at a time.
             for (weights, directory) in choices {
                 do {
-                    if let self {
-                        try self.check(weights, in: directory)
-                    } else {
-                        try weights.pinned.verify(directory, model: weights.name)
-                    }
+                    let started = ContinuousClock.now
+                    let hashed = try self?.check(weights, in: directory) ?? true
+                    if self == nil { try weights.pinned.verify(directory, model: weights.name) }
+                    let checkTook = started.duration(to: .now)
                     MLX.Memory.cacheLimit = CohereSpeech.cacheLimit
                     let model = try await LLMModelFactory.shared.loadContainer(
                         from: directory, using: LocalTokenizerLoader(closesThinking: weights.closesThinking))
                     if weights == preferred, let retired { try? FileManager.default.removeItem(at: retired) }
+                    // Names and milliseconds only: read by W47's measurements and `just live-test`.
+                    Self.log.info(
+                        "\(weights.name, privacy: .public) opened in \(started.duration(to: .now).milliseconds, privacy: .public) ms, files \(hashed ? "hashed" : "unchanged", privacy: .public) in \(checkTook.milliseconds, privacy: .public) ms"
+                    )
                     await self?.opened(id)
                     return model
                 } catch {
@@ -139,13 +144,14 @@ public actor DownloadedText: LocalTextEngine {
         return task
     }
 
-    /// Every file's SHA-256 on the first load in a launch, or when a file's size or date
-    /// changed since; otherwise the files are the ones already checked.
-    private nonisolated func check(_ weights: TextWeights, in directory: URL) throws {
+    /// Every file's SHA-256 on the first load in a launch, or when any file was swapped or
+    /// written since; otherwise the files are the ones already checked. Whether it hashed.
+    private nonisolated func check(_ weights: TextWeights, in directory: URL) throws -> Bool {
         let stamps = FileStamp.files(in: directory)
-        if !stamps.isEmpty, checked.withLock({ $0[directory] }) == stamps { return }
+        if !stamps.isEmpty, checked.withLock({ $0[directory] }) == stamps { return false }
         try weights.pinned.verify(directory, model: weights.name)
         checked.withLock { $0[directory] = stamps }
+        return true
     }
 
     /// Only the load still wanted counts: one let go while it ran (idle) changes nothing.
