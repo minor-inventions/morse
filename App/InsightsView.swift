@@ -187,6 +187,7 @@ struct InsightsView: View {
             Spacer(minLength: Page.cell)
             Text("These numbers stay on this Mac. Clearing Morse history clears them.")
                 .font(Page.foot).foregroundStyle(Page.quiet)
+            InsightsShareButton(totals: model.totals).padding(.leading, Look.Space.x16)
         }
         .frame(height: Page.row)
         .padding(.leading, Page.leading)

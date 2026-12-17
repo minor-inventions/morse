@@ -87,9 +87,10 @@ struct TapeLine: View {
 
 /// The sidebar's dot and capsule at tape size, eyes turned back along the line. Under a
 /// milestone they turn up to it once as it appears: 200 ms ease-out, none with Reduce Motion.
-private struct TapeCompanion: View {
+struct TapeCompanion: View {
     let scale: TapeScale
-    let looksUp: Bool
+    var looksUp = false
+    var color = Look.tapeMark
     @State private var turned = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -117,7 +118,7 @@ private struct TapeCompanion: View {
         }
         .padding(.leading, 0.5 * s)
         .frame(height: Self.height(scale))
-        .foregroundStyle(Look.tapeMark)
+        .foregroundStyle(color)
         // The page drops animations; the eyes' own `.animation` above sits inside that and wins.
         .onAppear { turned = looksUp }
         .onChange(of: looksUp) { _, up in turned = up }

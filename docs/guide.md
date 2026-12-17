@@ -178,6 +178,11 @@ On the day your total passes 100,000 words (then 250,000, 500,000 and each milli
 page prints "crossed 100,000 today" on its own line above the companion, which looks up at
 it once. The next day it's gone. Morse never sends a notification about it.
 
+**Share…** at the bottom of Insights shows the card you'd post: your words a minute, this
+week's words and code names, and your tape since you started, with what Morse is and where to
+get it. **Copy Image** (or Return) puts it on the clipboard as a 1200 × 630 picture; **Save
+Image…** saves the same PNG. Esc closes it. It isn't there in a week you haven't dictated.
+
 Select a row, press ↑ or ↓ to move, then press ⌘C or Return to copy.
 In **Assistant**, this copies the answer if available. Right-click for **Copy question**.
 When you dictate or ask a question, the dot beside Morse’s face opens into seven
@@ -354,6 +359,8 @@ an app filter. These controls only affect Morse’s own history.
 For the numbers beside Dictation and on Insights, Morse also keeps a small file of daily counts
 (`totals.json`): dates and numbers only, never what you said. It follows the same switch:
 clearing history deletes it, and with saving off the numbers last only until Morse quits.
+The share card is drawn on your Mac from those numbers alone: never what you said, app names
+or file names. It goes nowhere until you paste it or save it.
 Nothing typed into a password field is
 kept, and what you said never goes into logs.
 In terminals, code editors and AI chat apps Morse reads the text around your cursor when you
