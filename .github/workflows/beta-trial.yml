@@ -27,22 +27,16 @@ jobs:
           echo "xcode=$(xcodebuild -version | shasum | cut -c1-12)" >> "$GITHUB_OUTPUT"
           mkdir -p Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
           cp Packages/MorseKit/Package.resolved Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
-      - name: The new beta build, cold
-        run: |
-          start=$(date +%s)
-          GITHUB_REF=$TRIAL_REF scripts/release.sh 0.4.0-beta.9001 --beta-archive
-          echo "NEW cold took $(( $(date +%s) - start ))s"
-          ditto .build/xcode-dist/Morse.xcarchive "$RUNNER_TEMP/new.xcarchive"
       - name: The old way, an archive of the same commit, for comparison
         run: |
           . scripts/release-identity.sh
           public_key=$(sed -n 's/^ *MORSE_UPDATE_PUBLIC_KEY: *"\(.*\)"$/\1/p' project.yml)
-          build=$(plutil -extract CFBundleVersion raw "$RUNNER_TEMP/new.xcarchive/Products/Applications/Morse.app/Contents/Info.plist")
-          short=$(plutil -extract CFBundleShortVersionString raw "$RUNNER_TEMP/new.xcarchive/Products/Applications/Morse.app/Contents/Info.plist")
+          # release.sh's version for 0.4.0-beta.9001: its build is the commit count, then .1
+          short=0.4.0 build="$(git rev-list --count HEAD).1"
           echo "the same version as release.sh's: $short ($build)"
           start=$(date +%s)
           xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
-            -derivedDataPath "$RUNNER_TEMP/old-derived" -archivePath "$RUNNER_TEMP/old.xcarchive" -quiet archive \
+            -derivedDataPath .build/xcode-dist -archivePath "$RUNNER_TEMP/old.xcarchive" -quiet archive \
             -onlyUsePackageVersionsFromResolvedFile \
             MARKETING_VERSION="$short" CURRENT_PROJECT_VERSION="$build" \
             MORSE_UPDATE_FEED="https://github.com/minor-inventions/morse-releases/releases/latest/download/appcast.xml" \
@@ -50,6 +44,13 @@ jobs:
             MORSE_UPDATE_PUBLIC_KEY="$public_key" MORSE_APP_NAME="$RELEASE_APP_NAME" MORSE_BUNDLE_ID="$RELEASE_BUNDLE_ID" \
             CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO CODE_SIGNING_ALLOWED=NO
           echo "OLD archive took $(( $(date +%s) - start ))s"
+          rm -rf .build/xcode-dist
+      - name: The new beta build, cold
+        run: |
+          start=$(date +%s)
+          GITHUB_REF=$TRIAL_REF scripts/release.sh 0.4.0-beta.9001 --beta-archive
+          echo "NEW cold took $(( $(date +%s) - start ))s"
+          ditto .build/xcode-dist/Morse.xcarchive "$RUNNER_TEMP/new.xcarchive"
       - name: Compare the two apps
         run: |
           A="$RUNNER_TEMP/old.xcarchive/Products/Applications/Morse.app"
