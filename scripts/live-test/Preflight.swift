@@ -36,11 +36,11 @@ func missNote(since: Date) -> String {
     return "  (\(front); modifiers held: \(held.isEmpty ? "none" : held); \(sent))"
 }
 
-/// Closes TextEdit's window for our own page without saving, so no "Save?" sheet is left
-/// behind. Any other TextEdit window is left alone.
+/// Closes TextEdit's window for this run's page without saving, so no "Save?" sheet is left
+/// behind, and deletes the file. Any other TextEdit window is left alone.
 func closeOwnPage(_ target: Target) {
     guard target.ownPage, let windows = attribute(target.ui, kAXWindowsAttribute) as? [AXUIElement] else { return }
-    for window in windows where (attribute(window, kAXTitleAttribute) as? String)?.hasPrefix("landed") == true {
+    for window in windows where target.isPage(window) {
         guard let close = attribute(window, kAXCloseButtonAttribute) else { continue }
         AXUIElementPerformAction(close as! AXUIElement, kAXPressAction as CFString)
         usleep(600_000)
@@ -57,4 +57,5 @@ func closeOwnPage(_ target: Target) {
             if let discard { AXUIElementPerformAction(discard, kAXPressAction as CFString) }
         }
     }
+    try? FileManager.default.removeItem(at: target.page)
 }

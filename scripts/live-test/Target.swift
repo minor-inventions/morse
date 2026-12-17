@@ -27,6 +27,8 @@ final class Target {
     let ui: AXUIElement
     let ownPage: Bool
     let opened: Bool
+    let page: URL
+    private let pageTitle: String
     private(set) var area: AXUIElement!
     private(set) var isSecure = false
     private var before = ""
@@ -35,7 +37,11 @@ final class Target {
         self.name = name
         ownPage = name == "TextEdit" && open == nil
         opened = open != nil
+        self.page = page
+        pageTitle = page.deletingPathExtension().lastPathComponent
         if ownPage {
+            // A new file each run: rewriting one TextEdit still has open (a run that was killed
+            // before closing it) made TextEdit beep at every ⌘V after its next autosave.
             try? "".write(to: page, atomically: true, encoding: .utf8)
             run("/usr/bin/open", ["-a", "TextEdit", page.path])
         } else {
@@ -68,6 +74,13 @@ final class Target {
         isSecure = attribute(found, kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole
     }
 
+    /// Whether `window` is this run's page: TextEdit titles it with the file name, with or
+    /// without ".txt".
+    func isPage(_ window: AXUIElement) -> Bool {
+        let title = attribute(window, kAXTitleAttribute) as? String
+        return title == pageTitle || title == page.lastPathComponent
+    }
+
     /// The text area of our TextEdit document, or the focused field of the target app.
     private func field() -> AXUIElement? {
         if opened, let page = pageField() { return page }
@@ -80,7 +93,7 @@ final class Target {
             return role == kAXTextAreaRole || role == kAXTextFieldRole ? element : pageField()
         }
         guard let windows = attribute(ui, kAXWindowsAttribute) as? [AXUIElement] else { return nil }
-        let ours = windows.first { (attribute($0, kAXTitleAttribute) as? String)?.hasPrefix("landed") == true }
+        let ours = windows.first { isPage($0) }
         func find(_ element: AXUIElement, depth: Int) -> AXUIElement? {
             if attribute(element, kAXRoleAttribute) as? String == kAXTextAreaRole { return element }
             guard depth < 6, let children = attribute(element, kAXChildrenAttribute) as? [AXUIElement] else {
