@@ -36,31 +36,44 @@ for configuration in Debug Release; do
     echo "Verified $configuration Cua Driver and notices. Refused modified files and links."
 done
 
-# A signed app (ad hoc here) whose driver changes, or whose seal is already broken, is signed
-# again by the embed step, so its seal verifies.
+# A signed app (ad hoc here) is signed again by the embed step exactly when its seal stops
+# holding: a driver added or taken away, or a seal broken some other way. The copy of
+# cua.sh below has its own prepared driver, and a codesign shim counts the signings.
+repo="$scratch/repo"
+mkdir -p "$repo/scripts" "$repo/.build/cua" "$scratch/bin"
+cp scripts/cua.sh "$repo/scripts/"
+cp .build/cua/cua-driver .build/cua/Cua-*.md "$repo/.build/cua/"
+signings="$scratch/signings"
+: >"$signings"
+cat >"$scratch/bin/codesign" <<SHIM
+#!/bin/bash
+for argument in "\$@"; do [[ \$argument == --sign ]] && echo signed >>"$signings"; done
+exec /usr/bin/codesign "\$@"
+SHIM
+chmod 755 "$scratch/bin/codesign"
+embed() { PATH="$scratch/bin:$PATH" "$repo/scripts/cua.sh" embed; }
+expect() { # signings, what
+    [[ $(wc -l <"$signings" | tr -d ' ') == "$1" ]] || { echo "$2: signed $(wc -l <"$signings") times, not $1"; exit 1; }
+    codesign --verify --deep --strict "$app" || { echo "$2: the seal doesn't hold"; exit 1; }
+    : >"$signings"
+}
 mkdir -p "$app/Contents/MacOS"
 cp /usr/bin/true "$app/Contents/MacOS/Fixture"
 printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleExecutable</key><string>Fixture</string><key>CFBundleIdentifier</key><string>fyi.savi.morse.fixture</string></dict></plist>\n' >"$app/Contents/Info.plist"
 export CODE_SIGNING_ALLOWED=YES EXPANDED_CODE_SIGN_IDENTITY=- WRAPPER_NAME=Fixture.app
-scripts/cua.sh embed
+embed
 codesign --force --sign - "$app"
-cdhash() { codesign -dvvv "$app" 2>&1 | grep '^CDHash='; }
-signed=$(cdhash)
-scripts/cua.sh embed
-[[ $(cdhash) == "$signed" ]] || { echo "Signed again with nothing changed"; exit 1; }
-rm "$notice"
-scripts/cua.sh embed
-codesign --verify --deep --strict "$app" || { echo "Changed driver left the seal broken"; exit 1; }
-mv .build/cua "$scratch/cua-aside"
-trap 'mv "$scratch/cua-aside" .build/cua; rm -rf "$scratch"' EXIT
-scripts/cua.sh embed
-[[ ! -e "$helper" ]] || { echo "Driver left in after it was taken away"; exit 1; }
-codesign --verify --deep --strict "$app" || { echo "Removed driver left the seal broken"; exit 1; }
-mv "$scratch/cua-aside" .build/cua
-trap 'rm -rf "$scratch"' EXIT
-scripts/cua.sh embed
+embed
+expect 0 "Nothing changed"
+mv "$repo/.build/cua" "$scratch/cua-aside"
+embed
+[[ ! -e "$helper" && ! -e "$notice" ]] || { echo "Driver left in after it was taken away"; exit 1; }
+expect 1 "Driver taken away"
+mv "$scratch/cua-aside" "$repo/.build/cua"
+embed
+[[ -x "$helper" && -s "$notice" ]] || { echo "Driver not put back"; exit 1; }
+expect 1 "Driver added"
 printf '\n' >>"$app/Contents/Info.plist"
-scripts/cua.sh embed
-codesign --verify --deep --strict "$app" || { echo "A broken seal was left broken"; exit 1; }
-echo "Signed again when the driver changed, went away or the seal was broken; not when nothing changed."
-
+embed
+expect 1 "Seal broken"
+echo "Signed again when the driver was added or taken away, or the seal broke; never when nothing changed."
