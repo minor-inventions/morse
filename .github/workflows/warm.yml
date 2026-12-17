@@ -2,8 +2,8 @@ name: Warm caches
 # After every push to main that changes code: run the checks' tests and app build, our own
 # code compiled from scratch over the last warm build's third-party one, and save the result,
 # so the checks on a pull request or in the merge queue start from main as it is and compile
-# only what changed (.github/actions/check-stage). A failure opens an issue because the
-# incremental checks may have missed it. Merges and betas don't wait for this run.
+# only what changed (.github/actions/check-stage). A failure opens an issue, including when
+# GitHub didn't save a completed build. Merges and betas don't wait for this run.
 # One runs at a time, one stage after the other; a burst of
 # pushes warms the last. A stage that gets a Mac only after newer code reached main leaves it
 # to that push's run, unless main has no build of the same packages and targets yet: until one
@@ -82,21 +82,31 @@ jobs:
           build: ${{ needs.warm.outputs.build }}
         run: |
           set -euo pipefail
-          missing=0
+          stale=$(mktemp)
+          failed=0
           for stage in tests build; do
-            caches=$(gh cache list --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --key "$stage-" \
-              --limit 100 --sort created_at --json id,key,createdAt)
             # cache/save can succeed with just a warning. An older build doesn't count.
             expected=${!stage}
-            if [[ $expected != not-built ]] && ! jq -e --arg key "$expected" 'any(.[]; .key == $key)' <<<"$caches" >/dev/null; then
-              echo "::error::Missing $stage cache for $GITHUB_SHA"
-              echo "### Missing $stage cache for $GITHUB_SHA" >>"$GITHUB_STEP_SUMMARY"
-              missing=1
+            if caches=$(gh cache list --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --key "$stage-" \
+                --limit 100 --sort created_at --json id,key,createdAt) &&
+              found=$(jq --arg key "$expected" 'any(.[]; .key == $key)' <<<"$caches") && [[ -n $found ]]; then
+              jq -r 'group_by(.key | split("-")[1]) | map(sort_by(.createdAt) | reverse | .[1:][]) | .[] | "\(.id) \(.key)"' <<<"$caches" >>"$stale"
+              [[ $expected == not-built || $found == true ]] && continue
+              problem="Missing $stage cache"
+              [[ -n $expected ]] || problem="No $stage cache key reported"
+            else
+              problem="Could not verify $stage cache"
             fi
-            jq -r 'group_by(.key | split("-")[1]) | map(sort_by(.createdAt) | reverse | .[1:][]) | .[] | "\(.id) \(.key)"' <<<"$caches" |
-              while read -r id key; do echo "dropping $key"; gh cache delete --repo "$GITHUB_REPOSITORY" "$id"; done
+            echo "::error::$problem for $GITHUB_SHA"
+            echo "### $problem for $GITHUB_SHA" >>"$GITHUB_STEP_SUMMARY"
+            failed=1
           done
-          exit "$missing"
+          # Finish both checks before a deletion can fail.
+          while read -r id key; do
+            echo "dropping $key"
+            gh cache delete --repo "$GITHUB_REPOSITORY" "$id"
+          done <"$stale"
+          exit "$failed"
 
   alert:
     needs: [warm, prune]
