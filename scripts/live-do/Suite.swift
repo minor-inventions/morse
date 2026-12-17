@@ -115,6 +115,16 @@ enum Trace {
         }
     }
 
+    /// The first of `wanted` with no line of its own that ran starting with it, or nil.
+    static func missing(_ wanted: [String], in lines: [[String: Any]]) -> String? {
+        var ran = lines.filter { $0["step"] as? String == "ran" }.compactMap { $0["line"] as? String }
+        for want in wanted {
+            guard let at = ran.firstIndex(where: { $0.lowercased().hasPrefix(want) }) else { return want }
+            ran.remove(at: at)
+        }
+        return nil
+    }
+
     /// Pages the run opened in a browser: they stay open.
     static func opened(_ lines: [[String: Any]]) -> Int {
         lines.filter { $0["step"] as? String == "ran" && ($0["line"] as? String ?? "").hasPrefix("open ") }.count
@@ -133,6 +143,8 @@ struct Suite {
         var title: [String]
         /// A page of evals/do to open first, in the default browser.
         var page: String?
+        /// Lines that must have run, each its own (by the start of its text): "press esc".
+        var ran: [String]
     }
 
     let path: String
@@ -151,26 +163,29 @@ struct Suite {
             let escape = task["escape"] as? Bool ?? false
             return Task(
                 id: id, say: say, expect: task["expect"] as? String ?? (escape ? "stopped" : "finished"),
-                escape: escape, title: task["title"] as? [String] ?? [], page: task["page"] as? String)
+                escape: escape, title: task["title"] as? [String] ?? [], page: task["page"] as? String,
+                ran: task["ran"] as? [String] ?? [])
         }
     }
 
     /// Runs every task `runs` times; true when every run passed.
     func run(runs: Int, only: Set<String>?, decider: String?, drive: Bool, json: String?) -> Bool {
-        let tasks = load().filter { only?.contains($0.id) ?? true }
-        let bundle = Bundle(path: app)?.bundleIdentifier ?? "fyi.savi.morse.dev"
-        let settings = Settings(bundle: bundle)
-        let before = settings.read("decisionModel")
-        if let decider { settings.write("decisionModel", "-string", decider) }
-        let wasDriving = settings.read("doDriveMode")
-        if drive { settings.write("doDriveMode", "-bool", "true") }
-        defer {
-            if decider != nil { settings.put("decisionModel", back: before, type: "-string") }
-            if drive { settings.put("doDriveMode", back: wasDriving, type: "-bool") }
+        let all = load()
+        let unknown = (only ?? []).subtracting(all.map(\.id))
+        guard unknown.isEmpty else {
+            let known = all.map(\.id).joined(separator: ", ")
+            print("No such task: \(unknown.sorted().joined(separator: ", ")). Tasks: \(known)")
+            exit(2)
         }
-        let used = decider ?? before ?? "off"
-        let mode = drive ? "Drive" : (wasDriving == "1" ? "Drive" : "Background")
-        launch(app)
+        let tasks = all.filter { only?.contains($0.id) ?? true }
+        // Settings for this launch only, as arguments: the user's own are never changed.
+        let saved = Bundle(path: app)?.bundleIdentifier.map(Saved.init) ?? Saved("fyi.savi.morse.dev")
+        let used = decider ?? saved["decisionModel"] ?? "off"
+        let mode = drive || saved["doDriveMode"] == "1" ? "Drive" : "Background"
+        launch(app, settings: (decider.map { ["-decisionModel", $0] } ?? []) + (drive ? ["-doDriveMode", "YES"] : []))
+        defer { finish() }
+        browserWindow = BrowserWindow.open()
+        if browserWindow == nil { print("The default browser isn't Chrome: pages the runs open stay open.") }
         print("Suite: \(tasks.count) tasks × \(runs) runs, decision model: \(used), \(mode) mode")
 
         var results: [(task: Task, ok: Bool, row: Timings.Row)] = []
@@ -178,12 +193,18 @@ struct Suite {
         var records: [[String: Any]] = []
         for task in tasks {
             for attempt in 1...runs {
+                browserWindow?.raise()
                 if let page = task.page {
                     let here = URL(fileURLWithPath: path).deletingLastPathComponent()
                     let url = URL(fileURLWithPath: page, relativeTo: here)
                     shell("/usr/bin/open", [url.path])
                     opened += 1
-                    sleep(ms: 2500)
+                    // The request acts on what's in front: never on a real page left there.
+                    guard Self.inFront(url) else {
+                        print("\(task.id) \(attempt)/\(runs): FAIL (\(page) never came to the front; nothing said)")
+                        results.append((task, false, Timings.Row()))
+                        continue
+                    }
                 }
                 let outcome: Outcome
                 do { outcome = try say(task.say, escape: task.escape, wait: wait, quiet: true) } catch {
@@ -198,9 +219,14 @@ struct Suite {
                 if !(ending ?? "").hasPrefix(task.expect) {
                     why.append("ended \(ending ?? "never"), not \(task.expect)")
                 }
+                if task.escape, !outcome.escaped { why.append("no countdown to stop") }
+                if let missing = Trace.missing(task.ran, in: outcome.trace) { why.append("no \(missing) ran") }
                 let title = outcome.title ?? ""
                 if !task.title.isEmpty, !task.title.contains(where: { title.localizedCaseInsensitiveContains($0) }) {
-                    why.append("the window says \"\(title)\"")
+                    // Only the suite's own page's title is shown: another could be a real email's.
+                    why.append(
+                        task.page == nil
+                            ? "the window's title holds none of \(task.title)" : "the window says \"\(title)\"")
                 }
                 opened += Trace.opened(outcome.trace)
                 let ok = why.isEmpty
@@ -229,7 +255,9 @@ struct Suite {
         print(
             "\nMedians of the runs that passed, in ms from key release. Planner: "
                 + "\(planners.sorted().joined(separator: ", ")); decision model: \(used); \(mode) mode.")
-        print("Pages this suite opened in the browser (still open): \(opened).")
+        print(
+            "Pages this suite opened in the browser: \(opened), "
+                + (browserWindow == nil ? "still open." : "in its own window, closed now."))
         if let json {
             let out: [String: Any] = ["decider": used, "mode": mode, "planners": planners.sorted(), "runs": records]
             if let data = try? JSONSerialization.data(withJSONObject: out, options: [.prettyPrinted, .sortedKeys]) {
@@ -240,21 +268,31 @@ struct Suite {
     }
 }
 
-/// Morse's preferences, changed for a suite and put back after.
-struct Settings {
+extension Suite {
+    /// True once the browser shows `page` in front (its `<title>` in the front window's), within 10 s.
+    static func inFront(_ page: URL) -> Bool {
+        guard let html = try? String(contentsOf: page, encoding: .utf8),
+            let open = html.range(of: "<title>"),
+            let close = html.range(of: "</title>", range: open.upperBound..<html.endIndex)
+        else { return false }
+        let title = String(html[open.upperBound..<close.lowerBound])
+        for _ in 0..<20 {
+            sleep(ms: 500)
+            if frontTitle()?.contains(title) == true { return true }
+        }
+        return false
+    }
+}
+
+/// Morse's saved preferences, read to label the results.
+struct Saved {
     let bundle: String
 
+    init(_ bundle: String) { self.bundle = bundle }
+
     /// The value, or nil when it isn't set.
-    func read(_ key: String) -> String? {
+    subscript(key: String) -> String? {
         let value = shell("/usr/bin/defaults", ["read", bundle, key]).trimmingCharacters(in: .whitespacesAndNewlines)
         return value.isEmpty || value.contains("does not exist") ? nil : value
-    }
-
-    func write(_ key: String, _ type: String, _ value: String) {
-        shell("/usr/bin/defaults", ["write", bundle, key, type, value])
-    }
-
-    func put(_ key: String, back value: String?, type: String) {
-        if let value { write(key, type, value) } else { shell("/usr/bin/defaults", ["delete", bundle, key]) }
     }
 }

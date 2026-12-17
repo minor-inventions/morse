@@ -48,6 +48,8 @@ public struct StepTiming: Codable, Sendable, Equatable {
         case unreadable
         /// The planner's reply ended.
         case reply
+        /// The run ended, however it did: done, stopped, failed or out of turns.
+        case ended
     }
 
     public init(

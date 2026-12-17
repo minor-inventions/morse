@@ -144,8 +144,10 @@ in Settings. It prints whether each run ended as expected with the right page in
 table of each phase from the key's release (transcript, observe, the planner's first byte and
 first line, the gate, the first step) as medians, read from `agent-steps.jsonl`. A run that
 fails prints its trace: the planner's lines and what came of each, which only live-test builds
-write, to live-do's own temporary folder, deleted once read. `just live-do "<request>"` says one
-request the same way. Run it before landing a change to Do it.
+write, to live-do's own temporary folder, deleted once read. The suite works in a new Chrome
+window that it closes at the end; `--decider` and `--drive` hold for its launch only. When it
+ends, or on ⌃C, Morse Dev quits, since it would go on tracing. `just live-do "<request>"` says
+one request the same way. Run it before landing a change to Do it.
 
 ## Releases
 

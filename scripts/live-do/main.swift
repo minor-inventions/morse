@@ -12,14 +12,17 @@
 // Esc once a countdown starts, to stop a send, and expects `stopped`.
 //
 // `--suite <file>` (evals/do/suite.json) runs each task there `--runs N` times (3), checks
-// how it ended and the front window's title, and prints a table: each phase from key release
-// (transcript, observe, first planner byte, first line, gate, the first step itself) as the
-// median over the runs, from agent-steps.jsonl. `--only id,id` picks tasks; `--decider off|openAI`
-// sets Morse's decision model for the run (put back after); `--drive` runs it in Drive mode, which
-// moves the real pointer (put back after); `--json <file>` also writes every run. A failed run
-// prints its trace: the planner's lines and what came of each (LiveTrace), kept only until read.
+// how it ended, the lines that ran and the front window's title, and prints a table: each phase
+// from key release (transcript, observe, first planner byte, first line, gate, the first step
+// itself) as the median over the runs, from agent-steps.jsonl. `--only id,id` picks tasks;
+// `--decider off|openAI` sets Morse's decision model and `--drive` Drive mode, which moves the
+// real pointer, both for this launch only (as arguments: nothing saved); `--json <file>` also
+// writes every run. A failed run prints its trace: the planner's lines and what came of each
+// (LiveTrace), kept only until read.
 //
-// Runs on what's on screen: a task opens pages in the default browser, which stay open.
+// Runs on what's on screen. The suite works in a new window of the default browser (Chrome or
+// another Chromium browser; any other keeps its pages open) and closes it at the end. A request
+// that doesn't end in time gets Esc twice. At the end, or on ⌃C, Morse (still tracing) quits.
 // Needs: Accessibility for whatever runs this (to press the keys), Morse's Do it key left at
 // ⌃⇧Space, and Morse's own Microphone, Accessibility and Screen Recording grants.
 //
@@ -30,6 +33,12 @@ import AppKit
 
 // Each line as it's printed, even into a file or a pipe: a suite takes minutes.
 setvbuf(stdout, nil, _IOLBF, 0)
+for interrupt in [SIGINT, SIGTERM] {
+    signal(interrupt) { _ in
+        finish()
+        exit(130)
+    }
+}
 var args = Array(CommandLine.arguments.dropFirst())
 let escape = args.contains("--escape")
 let drive = args.contains("--drive")
@@ -70,7 +79,12 @@ guard args.count == 2, ["finished", "failed", "stopped"].contains(expected) else
 }
 let (app, request) = (args[0], args[1])
 launch(app)
-let outcome = try say(request, escape: escape, wait: wait)
+let outcome: Outcome
+do { outcome = try say(request, escape: escape, wait: wait) } catch {
+    print("Couldn't record the request: \(error)")
+    finish()
+    exit(1)
+}
 for line in morseLog(containing: "key up: held", since: outcome.started) { print(line) }
 for line in morseLog(containing: "key release to first step", since: outcome.started) { print(line) }
 if let run = Timings.runs(of: app, since: outcome.started).first { print(Timings.Row(run).written) }
@@ -78,10 +92,13 @@ if escape, !outcome.escaped { print("No countdown started.") }
 print(outcome.ending ?? "The request didn't end within \(wait) s.")
 guard outcome.played else {
     print("FAIL: Morse didn't play the recording (it listened to the mic).")
+    finish()
     exit(1)
 }
 guard let ending = outcome.ending, ending.contains("request ended: \(expected)") else {
     Trace.print(outcome.trace)
     print("FAIL: expected the request to end \(expected).")
+    finish()
     exit(1)
 }
+finish()

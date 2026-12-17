@@ -22,7 +22,8 @@ import Testing
         // One clock reading each: what's printed and what's kept never disagree.
         let reported = steps.filter { $0.step != .firstLine }
         #expect(Array(events.moments.withLock { $0 }.prefix(reported.count)) == reported.map(\.at))
-        #expect(steps.map(\.step) == [.observe, .request, .firstToken, .firstLine, .command, .command, .command])
+        #expect(
+            steps.map(\.step) == [.observe, .request, .firstToken, .firstLine, .command, .command, .command, .ended])
         #expect(steps.compactMap(\.verb) == ["type", "open", "done"])
         #expect(Set(steps.map(\.run)).count == 1 && steps.allSatisfy { !$0.live && $0.model == "scripted" })
         let text = try String(contentsOf: log.url, encoding: .utf8)
@@ -48,7 +49,7 @@ import Testing
         let steps = log.load()
         #expect(
             steps.map(\.step) == [
-                .transcribed, .observe, .request, .firstToken, .firstLine, .gate, .command, .gate, .command,
+                .transcribed, .observe, .request, .firstToken, .firstLine, .gate, .command, .gate, .command, .ended,
             ])
         // The transcript was ready when the run started, 400 ms after the release.
         #expect(steps[0].at >= 400 && steps.map(\.at) == steps.map(\.at).sorted())
@@ -76,6 +77,21 @@ import Testing
         let command = try #require(steps.first { $0.step == .command })
         #expect(countdown.verb == "press" && (countdown.took ?? 0) >= 300)
         #expect((command.took ?? .max) < countdown.took ?? 0)
+    }
+
+    @Test("A countdown stopped with Esc keeps its gate and countdown times, and the run's end")
+    func stoppedCountdown() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("morse-do-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let log = StepLog(url: folder.appendingPathComponent("steps.jsonl"))
+        let gate = SafetyGate(decisions: Decisions(model: nil))
+        let executor = GatedExecutor(DryRunExecutor(), gate: gate) { _ in false }
+        let run = AgentRun(
+            task: "send it", planner: ScriptedPlanner(pieces: ["press return\n"]), observer: FixedObserver(),
+            executor: executor, log: log)
+        await #expect(throws: AgentError.stopped) { try await run.run { _ in } }
+        let steps = log.load().map(\.step)
+        #expect(steps.suffix(3) == [.gate, .countdown, .ended] && !steps.contains(.command))
     }
 
     @Test("A live-do trace keeps each line and what came of it, owner-only")
