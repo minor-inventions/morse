@@ -35,8 +35,9 @@ stays usable (`just check static` for the quick part, `--unsigned` without a sig
 identity).
 
 CI compiles only what a change touched: a push to main that changes code saves a build of the
-tests and the app, with our own code compiled from scratch (`.github/workflows/warm.yml`, not
-a check), and the checks, on a pull request or in the merge queue, start from the newest one,
+tests and the app, with our own code compiled from scratch (`.github/workflows/warm.yml`).
+If that workflow fails, it opens a GitHub issue linking to the failed run. Merges and betas
+don't wait for it. Pull requests and the merge queue start from the newest saved build,
 with every file's time set by its git history so unchanged code isn't rebuilt
 (`.github/actions/check-stage`, `scripts/ci-mtimes.py`). A change to `Package.swift` or
 `project.yml` builds all of our own code again, which `scripts/guards.sh` keeps named
