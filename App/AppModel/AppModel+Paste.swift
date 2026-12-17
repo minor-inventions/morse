@@ -9,7 +9,8 @@ import MorseShell
 /// The text lands: pasted (or copied), listed in Dictation, and maybe kept.
 extension AppModel {
     func paste(
-        _ text: String, seconds: Double, job: ReleasedTake, cleanup report: CleanupReport?, by model: String?,
+        _ text: String, samples: [Float], changes: [Change], job: ReleasedTake, cleanup report: CleanupReport?,
+        by model: String?,
         backupSent: Bool, signals: Set<CleanupGate.Signal>
     ) {
         // What the popover says after: nothing new, unless cleanup failed. The timings
@@ -72,9 +73,15 @@ extension AppModel {
         if HistoryRule.mayList(secureInput: secure, passwordField: passwordField) {
             recent.add(text, app: frontApp?.name ?? "", bundleID: frontApp?.bundleID)
         }
+        let counted = DailyTotals.Dictation(
+            text: text, seconds: Audio.speakingSeconds(samples), changes: changes, bundleID: frontApp?.bundleID,
+            secureInput: secure, passwordField: passwordField)
+        totals.add(counted)
         if HistoryRule.mayKeep(historyOn: keepHistory, secureInput: secure, passwordField: passwordField) {
             saveHistory()
+            saveTotals()
         }
+        let seconds = Double(samples.count) / Double(Audio.sampleRate)
         // Names and milliseconds only. "release→paste" ends when ⌘V is sent.
         log.info(
             "\(seconds, format: .fixed(precision: 1))s of speech; \(trace.summary, privacy: .public)")

@@ -50,7 +50,7 @@ extension AppIdentity {
 
     static let adoptedKey = "adoptedFromMorse"
     /// History and words. Keychain items never: Settings asks for keys again.
-    static let adoptedFiles = ["history.json", "words.txt", "learned.txt"]
+    static let adoptedFiles = ["history.json", "totals.json", "words.txt", "learned.txt"]
 
     /// Morse Dev's first start: settings from `release` (Morse's preferences) and history and
     /// words from Morse's folder, once, so switching loses nothing. Never overwrites what
