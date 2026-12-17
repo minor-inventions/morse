@@ -14,7 +14,8 @@
 #    corner radii, paddings and spacings off the 2/4/6/8/12/16/20/24/32 scale) are counted
 #    per file. scripts/design-literals.txt lists the files that still have some; a count may
 #    only go down, and never above origin/main's copy. `--update-design` lowers the list to
-#    today's counts. Look.swift, LookParts.swift, Snapshots.swift and PillFilm.swift are exempt.
+#    today's counts. Look.swift, LookParts.swift, LookCard.swift, Snapshots.swift and PillFilm.swift
+#    are exempt.
 # 6. No workflow runs on a self-hosted runner. The repository is public, and a
 #    fork's pull request can add a workflow that asks for any label, so every job runs on a
 #    GitHub-hosted machine that is thrown away after it. A `runs-on:` must be one plain
@@ -157,7 +158,7 @@ allowed=$(mktemp)
 base=$(mktemp)
 trap 'rm -f "$counts" "$allowed" "$base"' EXIT
 while IFS= read -r f; do
-    [[ $f =~ ^App/(Look|LookParts|Snapshots|PillFilm)\.swift$ ]] && continue
+    [[ $f =~ ^App/(Look|LookParts|LookCard|Snapshots|PillFilm)\.swift$ ]] && continue
     [[ -f $f ]] || continue
     n=$(code_matches "$design" "$f" | grep -c . || true)
     ((n > 0)) && echo "$n $f"

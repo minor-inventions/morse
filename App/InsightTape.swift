@@ -84,8 +84,9 @@ struct TapeLine: View {
 }
 
 /// The sidebar's dot and capsule at tape size, eyes turned back along the line.
-private struct TapeCompanion: View {
+struct TapeCompanion: View {
     let scale: TapeScale
+    var color = Look.tapeMark
 
     /// The mark is drawn on a 34 × 18 grid, scaled to the tape's cells.
     private static func factor(_ scale: TapeScale) -> CGFloat { CGFloat(scale.companionCells) * scale.cell / 34 }
@@ -109,6 +110,6 @@ private struct TapeCompanion: View {
         }
         .padding(.leading, 0.5 * s)
         .frame(height: Self.height(scale))
-        .foregroundStyle(Look.tapeMark)
+        .foregroundStyle(color)
     }
 }
