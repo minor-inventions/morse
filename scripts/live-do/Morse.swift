@@ -92,12 +92,18 @@ func launch(_ app: String, settings: [String] = []) {
         "/usr/bin/open",
         ["--env", "MORSE_LIVE_TEST=1", "--env", "MORSE_LIVE_TRACE=\(traceURL.path)", app]
             + (settings.isEmpty ? [] : ["--args"] + settings))
+    // A first launch of a new build can spend minutes compiling the speech model for the Neural
+    // Engine; every request said before it's ready would fail.
     var ready = false
-    for _ in 0..<60 where !ready {
+    while !ready, Date().timeIntervalSince(launched) < 240 {
         sleep(ms: 1000)
         ready = !morseLog(containing: "ready to dictate", since: launched).isEmpty
     }
-    if !ready { print("Morse never logged \"ready to dictate\"; going on.") }
+    if !ready {
+        print("Morse's model is still opening after 4 minutes, so it can't take a request yet. Stopping; run again.")
+        finish()
+        exit(1)
+    }
     sleep(ms: 2000)
 }
 
