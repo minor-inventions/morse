@@ -145,7 +145,8 @@ struct Outcome {
 }
 
 /// Says `request` to Morse with ⌃⇧Space held, waits up to `wait` seconds for it to end,
-/// pressing Esc once when a countdown starts if `escape`.
+/// pressing Esc on every countdown that starts if `escape`: one that ends in a refusal can be
+/// followed by another.
 func say(_ request: String, escape: Bool, wait: Int, quiet: Bool = false) throws -> Outcome {
     try? FileManager.default.removeItem(at: traceURL)
     let (clip, seconds) = try record(request)
@@ -161,12 +162,15 @@ func say(_ request: String, escape: Bool, wait: Int, quiet: Bool = false) throws
 
     var ending: String?
     var escaped = false
+    // Countdown lines from here on are a new countdown: the log reads to the second.
+    var watched = started
     let deadline = Date().addingTimeInterval(TimeInterval(wait))
     while ending == nil, Date() < deadline {
         sleep(ms: 500)
-        if escape, !escaped, !morseLog(containing: "countdown", since: started).isEmpty {
+        if escape, !morseLog(containing: "countdown", since: watched).isEmpty {
             press(53)  // Esc: once stops a countdown.
             escaped = true
+            watched = Date().addingTimeInterval(1)
             if !quiet { print("A countdown started: pressed Esc.") }
         }
         ending = morseLog(containing: "request ended", since: started).last
