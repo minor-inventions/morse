@@ -162,6 +162,9 @@ enum Look {
             /// The companion after this week's line: 2 cells on, 5 cells wide, looking back.
             static let companionGap = 2
             static let companionCells = 5
+            /// The menu bar's strip: this week's line in the popover, as the board draws it.
+            static let stripCell: CGFloat = 3
+            static let stripLine: CGFloat = 16
         }
     }
 

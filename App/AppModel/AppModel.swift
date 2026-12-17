@@ -75,7 +75,16 @@ final class AppModel {
         : .standard
     /// How much was dictated each day, past history's week: counts only, kept and cleared
     /// with history (`TotalsFile`).
-    var totals = DailyTotals()
+    var totals = DailyTotals() {
+        didSet { rebuildInsights() }
+    }
+    /// Built from `totals` when they change, so the popover opens without counting.
+    private(set) var insights: InsightsSummary?
+    private(set) var insightsBuilt = Date.distantPast
+    func rebuildInsights() {
+        insights = InsightsSummary(totals)
+        insightsBuilt = .now
+    }
     let totalsFile: TotalsFile =
         AppDefaults.snapshotting
         ? TotalsFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("morse-snapshot-totals.json"))
