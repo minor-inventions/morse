@@ -294,9 +294,15 @@ answer leaves the pill; Esc or a new request clears it at once.
 **Typing instead.** With an assistant picked, click the pill: it opens into a glass card
 with a message field at the bottom and, above it, your recent requests, the steps Morse took
 (folded into one; click to see each) and its replies. A request sent from the card keeps the
-card in view while it runs. Type a request and press
-Return, or dictate into the card (its mic, or ⌥Space), and Morse carries it out like a spoken
-one. Esc or a click elsewhere closes the card; right-click it to clear the chat. In the pill a
+card in view while it runs. The last message shows what Morse is doing or saying in softer
+text. Its reply appears in the same place in white. Click it to write a follow-up.
+When a typing step ends in “…” and the pointer becomes a hand, click to read the full
+text. Click again to fold it. This works during a Background task and after a task in
+either mode. In Drive, clicking while Morse works still stops the task. Older steps
+saved with only a preview can't expand.
+Type a request and press Return, or dictate into the card (its mic, or ⌥Space), and Morse
+carries it out like a spoken one. While composing, Esc or a click elsewhere closes the card.
+Right-click it to clear the chat. In the pill a
 failure is one short line; the chat has the whole of it. When Morse needs you to choose (two
 people named Priya, say), it asks, and the card shows the answers it found as buttons under the
 question: click one (they stay for 10 minutes, like a follow-up), or type or say your answer. A request within 10 minutes of the last one is a
@@ -321,8 +327,9 @@ key. A local model can't plan these yet. A request that only opens something ("o
 started when you pressed the key is dropped unused, and nothing goes to the planner. A web search said this way opens Google
 in your browser; with a password showing, nothing opens.
 
-**Before it sends, deletes or pays**, Morse counts down 3 seconds in the pill and circles what
-it's about to press on screen. Press Esc or **Cancel** to stop it, or **Now** to go ahead at once
+**Before it sends, deletes or pays**, Morse counts down 3 seconds in the pill or the
+last row of the chat and circles what it's about to press on screen. Press Esc or **Cancel**
+to stop it, or **Now** to go ahead at once
 (in Drive mode, moving the mouse stops it instead). Morse's own rules decide which steps count (a Send, Delete or Buy button, a password
 field, Return in a payment window); with a decision model picked (below), a step the rules
 aren't sure of can get a countdown too, never lose one. Esc twice stops anything. Morse refuses to
@@ -359,11 +366,14 @@ voice is never kept. The dictation key always dictates: what you say with it is 
 sent to the assistant. Only the do-it key reaches the assistant.
 
 Morse keeps one local history of up to 500 entries from the last 7 days: your dictations, on
-the Dictation page, and your Do it requests, spoken or typed, with the steps Morse took and its
-reply, in the card's chat. It stays on this Mac.
+the Dictation page, and your spoken or typed Do it requests in the card's chat. The chat
+keeps Morse's reply and the steps it took, including the full text Morse typed. That step
+history stays on this Mac. Morse never logs it or includes it in follow-up requests.
 Open **History options** (•••, beside the page title) to turn off saving and keep only this
 session in memory. **Clear all Morse history…** clears it, the chat included, along with
-entries hidden by an app filter. These controls only affect Morse’s own history.
+entries hidden by an app filter. Clearing history leaves a running task alone. Its request,
+steps and reply become a new entry when the task ends. These controls only affect Morse’s
+own history.
 For the numbers beside Dictation and on Insights, Morse also keeps a small file of daily counts
 (`totals.json`): dates and numbers only, never what you said. It follows the same switch:
 clearing history deletes it, and with saving off the numbers last only until Morse quits.

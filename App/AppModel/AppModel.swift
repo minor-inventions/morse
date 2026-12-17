@@ -57,8 +57,11 @@ final class AppModel {
     @ObservationIgnored var removingLeftovers = false
     var status = "Getting ready…"
     /// Dictation and the popover share a week of history, read back at launch.
-    var historyClearFailures = 0
-    var recent = RecentDictations()
+    var historyUpdateFailures = 0
+    @ObservationIgnored var historyExpiry: Task<Void, Never>?
+    var recent = RecentDictations() {
+        didSet { scheduleHistoryExpiry() }
+    }
     /// Where history is kept. A snapshot run gets a throwaway file, never the real one.
     let history: HistoryFile =
         AppDefaults.snapshotting
@@ -92,7 +95,7 @@ final class AppModel {
                 saveHistory()
                 saveTotals()
             } else {
-                clearHistoryFile()
+                syncHistoryFiles()
             }
         }
     }
@@ -209,9 +212,13 @@ final class AppModel {
         keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
         keepHistory = AppDefaults.shared.object(forKey: Self.historyKey) as? Bool ?? true
         if keepHistory {
-            recent = history.load()
+            recent = history.load { historyUpdateFailures += 1 }
             loadTotals()
+        } else if !testing {
+            // The switch survives a failed deletion. Retry without reading any history.
+            syncHistoryFiles()
         }
+        scheduleHistoryExpiry()
         keyMonitor.onEvent = { [weak self] event, action in self?.handle(event, for: action) }
         doing.model = self
         keyMonitor.onControl = { [weak self] down in self?.doing.key(down: down) }

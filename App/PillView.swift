@@ -13,6 +13,7 @@ struct PillView: View {
 
     var body: some View {
         let card: Bool = if case .chat = model.stage.pill { true } else { false }
+        let runInChat: Bool = if case .assistant = model.stage.pill { model.showsChat } else { false }
         // Answers take a click only while the card waits for a request: never mid-dictation, and
         // not over words written in the field, which a click would throw away.
         let waiting: Bool = if case .chat(.ready) = model.stage.pill { true } else { false }
@@ -21,13 +22,14 @@ struct PillView: View {
             Spacer(minLength: 0)
             VStack(spacing: 0) {
                 if model.showsChat {
-                    // The conversation on the card, above the composer (or the run sent from it).
-                    ChatBubbles(turns: model.chat, interactive: card, answering: ready, choose: model.answer)
-                        .padding(.bottom, Look.Space.x4)
+                    ChatBubbles(model: model, composing: card, answering: ready)
+                        .padding(.bottom, runInChat ? 0 : Look.Space.x4)
                         .transition(.cardRise(model.motion))
                 }
-                // A run's own pill sits inside the card, off its bottom edge.
-                capsule.padding(.bottom, model.showsChat && !card ? Look.Space.x12 : 0)
+                if !runInChat {
+                    let inset = model.showsChat && !card
+                    capsule(inset: inset).padding(.bottom, inset ? Look.Space.x12 : 0)
+                }
             }
             .background(alignment: .bottom) {
                 // One glass card holds the conversation and the composer.
@@ -44,16 +46,14 @@ struct PillView: View {
         }
     }
 
-    private var capsule: some View {
+    private func capsule(inset: Bool) -> some View {
         let stage = model.stage
+        let room = inset ? ChatCardGlass.width - 2 * Look.Space.x12 : PillPanel.size.width - 20
         return Color.clear
             .frame(width: size.width, height: size.height)
             .overlay(alignment: .bottom) {
-                // Laid out in the panel's room (500 pt at most, as wide as a problem
-                // gets; the card's inside, on the card), not the capsule, so a face that's arriving takes its own size
-                // rather than the size it's growing from. Sat on the capsule's bottom
-                // edge, which never moves, so a face is never placed by a size that's
-                // still on its way.
+                // Measure the incoming face in the available width. Its bottom edge
+                // stays fixed while the capsule grows or shrinks around it.
                 ZStack(alignment: .bottom) {
                     PillFace(face: stage.face, pill: stage.pill, bright: stage.surface == .solid, model: model)
                         .onGeometryChange(for: CGSize.self, of: \.size) { [face = stage.face] new in
@@ -66,13 +66,6 @@ struct PillView: View {
             }
             .clipShape(PillShape())
             .background(PillSurface(stage: stage))
-    }
-
-    /// How wide a face may be: the panel's room, or on the card (a run sent from it), the
-    /// card's width inside its edges, so long words end in "…" on the card rather than past it.
-    private var room: CGFloat {
-        let composing: Bool = if case .chat = model.stage.pill { true } else { false }
-        return model.showsChat && !composing ? ChatCardGlass.width - 2 * Look.Space.x12 : PillPanel.size.width - 20
     }
 
     /// The face for the current state has its size: the capsule moves to fit it.

@@ -130,17 +130,26 @@ white text on the left, a run's steps as small chips that fold into one when it 
 newest turn sits by the composer; older ones scroll away under the card's top edge, with no
 fade. The card has no accent color. Reduce Transparency and Increase Contrast make it solid.
 
-A request sent from the card keeps the card up while it runs, the run's own pill inside it
-12 pt above its bottom edge and no wider than the card's inside (376 pt): longer words end in
-"…". What Morse says shows in that pill as it's said, never as a step chip; the chat's reply
-is its closing words (or, with none, the last thing it said). Esc or a click beside the card shrinks it back to the mark.
+A request sent from the card keeps it up. The last row shows the step or what Morse says
+in the same type and position as a reply, 8 pt below the steps. The softer text shimmers
+gently while Morse works and stays still with Reduce Motion. It wraps to two lines and
+keeps the start of a step or the latest words of a caption in view. A cut typing step
+ends with an ellipsis inside the quote. Click it to expand it within the chat, then
+click again to fold it. The same applies to a completed typing chip. During Drive,
+the user's own input still stops the task. The countdown and its
+Cancel and Now buttons appear in that row. If the pointer was over an expandable
+step when the countdown appeared, Now waits 350 ms before accepting a click intended
+for that step. Cancel and Esc work immediately. The full reply appears in white in the same
+place. Click it to bring back the composer.
+What Morse says never becomes a step chip. Its closing words, or the last thing it said,
+become the reply. A request from the shortcut still uses the pill on its own.
 
 ## Inside the window
 
 - The panel is a fixed 520 × 500 pt and never resizes; only the capsule drawn in it does.
   The pill has the bottom 112 pt; the chat floats in the room above it. The panel takes
-  clicks only where the pill is (`Pill.clickArea`), so the rest passes through, except
-  while the card is open, when a click beside it closes it.
+  clicks on the pill (`Pill.clickArea`) and on visible expandable steps in a Background
+  run. While composing, a click beside the card closes it.
   That avoids resizing a window in step with its content, which AppKit does badly.
 - The panel moves to the screen with keyboard focus at once, without animating. Its origin
   is rounded to whole points.

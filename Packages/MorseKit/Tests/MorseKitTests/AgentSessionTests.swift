@@ -88,6 +88,43 @@ private struct NoPosting: InputDriver {
         #expect(!phases.contains { if case .acting = $0 { true } else { false } })
     }
 
+    @Test("Chat follows speech, the next action and speech again, while bare done keeps the last words")
+    func latestAction() async throws {
+        let session = AgentSession(clock: ManualClock())
+        let label = "Send this message from the shared account"
+        let button = AppControl(number: 3, role: "button", label: label, value: nil, frame: send.frame)
+        let screen = Sight(app: "Mail", picture: seen.picture, controls: [button])
+        let (lines, planner) = AsyncThrowingStream<String, any Error>.makeStream()
+        defer { planner.finish() }
+        session.start("where is Send") { hooks in
+            AgentRun(
+                task: "where is Send", planner: ScriptedPlanner { _ in lines }, observer: FixedObserver(screen),
+                executor: MacExecutor(input: NoPosting(), say: hooks.say), turns: 1)
+        }
+        planner.yield("say \"Looking\"\n")
+        try await until({ session.said == "Looking" }, "first caption")
+        planner.yield("circle #3\n")
+        let step = "Circling “\(label)”"
+        try await until({ session.chatProgress == .step(step) }, "current step")
+        #expect(session.said == "Looking")
+        for blank in ["", "   "] {
+            planner.yield("say \"\(blank)\"\n")
+            try await until({ session.said == blank }, "blank caption")
+            #expect(session.chatProgress == .step(step))
+        }
+        planner.yield("say \"Here it is\"\n")
+        try await until({ session.chatProgress == .caption("Here it is") }, "new caption")
+        for blank in ["", "   "] {
+            planner.yield("say \"\(blank)\"\n")
+            try await until({ session.said == blank }, "blank after caption")
+            #expect(session.chatProgress == .caption("Here it is"))
+        }
+        planner.yield("say \"All set\"\n")
+        try await until({ session.said == "All set" }, "last words")
+        planner.yield("done\n")
+        try await until({ session.phase == .finished("All set") }, "last words")
+    }
+
     @Test("Asked how, Morse circles the control, says how, and posts no input")
     func guide() async throws {
         let clock = ManualClock()
@@ -129,6 +166,39 @@ private struct NoPosting: InputDriver {
         // timing-ok: an absence check; the mark's hop to the main actor has run by then.
         try await Task.sleep(for: .milliseconds(50))
         #expect(drawn.isEmpty)
+    }
+
+    @Test("Typing events keep both drafts with the same preview and never cover a later countdown")
+    func typingDuringCountdown() {
+        let session = AgentSession(clock: ManualClock())
+        var previews: [String] = []
+        var drafts: [AgentSession.ChatProgress] = []
+        session.onStep = { step, progress in
+            previews.append(step)
+            drafts.append(progress)
+        }
+        let prefix = String(repeating: "test ", count: 9)
+        session.completed(.type(prefix + "one"), on: nil)
+        let countdown = AgentSession.Phase.confirming(.init(target: "Send", remaining: 3))
+        session.preview(countdown)
+        session.completed(.typeInto(3, prefix + "two"), on: nil)
+        #expect(previews.count == 2)
+        #expect(previews.first == previews.last)
+        #expect(drafts == [.typing("Typing “\(prefix)one”"), .typing("Typing “\(prefix)two”")])
+        #expect(session.phase == countdown)
+        #expect(session.chatProgress == nil)
+    }
+
+    @Test("Dismissal clears typing progress and reports idle before a later voice failure")
+    func dismissTyping() {
+        let session = AgentSession(clock: ManualClock())
+        var phases: [AgentSession.Phase] = []
+        session.onChange = { phases.append($0) }
+        session.completed(.type("draft"), on: nil)
+        session.dismiss()
+        #expect(session.chatProgress == nil)
+        session.couldNotStart("Nothing heard")
+        #expect(phases == [.acting("Typing “draft”"), .idle, .failed("Nothing heard")])
     }
 
     @Test("A send waits out the countdown a second at a time, then runs")
@@ -262,6 +332,7 @@ private struct NoPosting: InputDriver {
         #expect(StepWords.describe(.pressControl(9), seen) == "Pressing a button")
         #expect(StepWords.describe(.open(.app("Notes")), nil) == "Opening Notes")
         let long = String(repeating: "a", count: 40)
+        #expect(StepWords.describe(.type(long), nil, preview: false) == "Typing “\(long)”")
         #expect(StepWords.describe(.type(long), nil) == "Typing “\(String(repeating: "a", count: 31))…”")
     }
 

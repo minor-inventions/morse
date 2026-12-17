@@ -54,32 +54,75 @@
                     save(panel, "pill-do-\(name)\(look)")
                 }
                 showForSnapshot(recent: Self.snapshotChat)
-                // Long words, so the shot shows the run's pill staying inside the card.
+                // Follow one request from its first step through a two-line message to the saved reply.
                 let midrun = SharedPill.Session(
                     .acting("Typing “see you at 1”"),
                     said: "I'm writing to Priya that you'll be there at 1, then I'll send it from Gmail.")
                 let live = Chat.Live(
-                    request: "Tell Priya I'll be there at 1", steps: ["Opening mail.google.com", "Clicking"])
+                    id: recent.nextID, request: "Tell Priya I'll be there at 1",
+                    steps: ["Opening mail.google.com", "Clicking", "Typing “see you at 1”"])
+                let typing = AgentCommand.type("I’ll be there at 1 and bring the notes from this morning.")
+                let long = AgentCommand.type(
+                    "I’ll be there at 1 and bring the notes from this morning. Please bring your draft as well. "
+                        + "We can go over the changes together before we share them with everyone on the team.")
+                let preview = StepWords.describe(typing, nil)
+                // Hold the words and the chip above them constant to compare the two baselines.
+                let pair = Chat.Live(
+                    id: recent.nextID, request: "When is my next meeting?", steps: ["Opening Calendar"])
+                let answer = "Your next meeting is the design sync with Priya at 11 tomorrow morning."
                 pill.dictationKey = "⌥Space"
                 pill.showsChat = true
                 for (name, shown, running) in [
                     ("chat", Pill.chat(.ready), false), ("chat-dictating", .chat(.listening), false),
+                    ("chat-typing", .assistant(.saying(step: preview, words: "Opening Gmail", speaking: false)), true),
+                    ("chat-typing-long", .assistant(.working(StepWords.describe(long, nil))), true),
+                    ("chat-typing-long-expanded", .assistant(.working(StepWords.describe(long, nil))), true),
+                    ("chat-typing-chip", .assistant(.ended(.done, "Drafted.", speaking: false)), false),
+                    ("chat-typing-chip-expanded", .assistant(.ended(.done, "Drafted.", speaking: false)), false),
+                    ("chat-working", .assistant(.working("Typing “see you at 1”")), true),
                     ("chat-midrun", SharedPill.shown(dictation: .idle, session: midrun), true),
+                    ("chat-countdown", .assistant(.confirming(target: "Send", remaining: 3)), true),
+                    ("chat-finished", .assistant(.ended(.done, "Sent to Priya.", speaking: false)), false),
+                    (
+                        "chat-two-lines", .assistant(.saying(step: "Opening Calendar", words: answer, speaking: true)),
+                        true
+                    ),
+                    ("chat-two-lines-finished", .assistant(.ended(.done, answer, speaking: false)), false),
                     ("chat-asks", Pill.chat(.ready), false),
                 ] {
-                    // A question with its answers as buttons, drawn only, like the rest.
                     var history = recent
                     var offered: Chat.Choices?
+                    var request = name.hasPrefix("chat-two-lines") ? pair : live
+                    if name.hasPrefix("chat-typing") {
+                        let command = name == "chat-typing" ? typing : long
+                        request.steps = running ? ["Opening mail.google.com", "Clicking"] : []
+                        request.progress = .typing(StepWords.describe(command, nil, preview: false))
+                        request.record(StepWords.describe(command, nil), progress: request.progress)
+                    } else if case .assistant(.saying(_, let words, _)) = shown {
+                        request.progress = .caption(words)
+                    }
+                    if case .assistant(.ended(_, let reply, _)) = shown {
+                        let sent = name == "chat-finished"
+                        history.add(
+                            request.request, app: sent ? "Mail" : "Calendar", answer: reply,
+                            steps: request.steps + (sent ? ["Going ahead: Send"] : []), fullTyping: request.fullTyping)
+                    }
                     if name == "chat-asks" {
                         history.add("Email Priya the notes", app: "", at: .now, answer: "Which Priya?", steps: [])
                         offered = history.entries.first.map {
                             Chat.Choices(entry: $0.id, answers: ["Priya Raman", "Priya Shah"])
                         }
                     }
-                    pill.chat = Chat.turns(history: history.entries, live: running ? live : nil, choices: offered)
+                    pill.chat = Chat.turns(history: history.entries, live: running ? request : nil, choices: offered)
+                    let step = Chat.StepID(turn: String(request.id), index: request.steps.count - 1)
+                    pill.expandForSnapshot(name.hasSuffix("-expanded") ? step : nil)
                     let panel = snapshotPill(shown, level: 0.6)
                     try? await Task.sleep(for: .milliseconds(500))
                     save(panel, "pill-\(name)\(look)")
+                    if name == "chat-two-lines" {
+                        try? await Task.sleep(for: .milliseconds(600))
+                        save(panel, "pill-chat-two-lines-later\(look)")
+                    }
                 }
                 pill.showsChat = false
             }
@@ -165,11 +208,13 @@
             if name == "chat" || name == "chat-midrun" {
                 // The made-up conversation is drawn only, never put in history.
                 let running = name == "chat-midrun"
+                let history = Self.stageChat
                 let live = Chat.Live(
-                    request: "Tell Priya I'll be there at 1", steps: ["Opening mail.google.com", "Clicking"])
+                    id: history.nextID, request: "Tell Priya I'll be there at 1",
+                    steps: ["Opening mail.google.com", "Clicking"])
                 pill.dictationKey = "⌥Space"
                 pill.showsChat = true
-                pill.chat = Chat.turns(history: Self.stageChat.entries, live: running ? live : nil)
+                pill.chat = Chat.turns(history: history.entries, live: running ? live : nil)
                 let shown =
                     running ? SharedPill.shown(dictation: .idle, session: .init(.acting("Clicking"))) : .chat(.ready)
                 _ = snapshotPill(shown, level: 0.6)

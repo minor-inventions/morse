@@ -19,10 +19,13 @@ public struct RecentDictations: Sendable, Equatable {
         /// For a request Morse carried out (Do it): each step as the pill showed it, and
         /// `answer` is Morse's reply. Nil for a dictation or a question; absent in older files.
         public let steps: [String]?
+        /// Complete typing steps by index, under the same local history controls as their
+        /// previews. Older files have only previews.
+        public let fullTyping: [Int: String]?
 
         public init(
             id: Int, text: String, app: String, bundleID: String?, date: Date, answer: String? = nil,
-            steps: [String]? = nil
+            steps: [String]? = nil, fullTyping: [Int: String]? = nil
         ) {
             self.id = id
             self.text = text
@@ -31,6 +34,7 @@ public struct RecentDictations: Sendable, Equatable {
             self.date = date
             self.answer = answer
             self.steps = steps
+            self.fullTyping = fullTyping?.isEmpty == false ? fullTyping : nil
         }
 
         /// Said to the assistant (a question, or a request it carried out), not dictated.
@@ -74,7 +78,11 @@ public struct RecentDictations: Sendable, Equatable {
     public static let maxAge: TimeInterval = 7 * 24 * 3600
 
     public private(set) var entries: [Entry] = []
+    /// Wake just past the oldest entry's last permitted instant, even on an idle Mac.
+    public var nextExpiry: Date? { entries.last?.date.addingTimeInterval(Self.maxAge + 1) }
     private var count = 0
+    /// The live chat turn has this identity before its answer goes into history.
+    public var nextID: Int { count + 1 }
 
     public init() {}
 
@@ -89,12 +97,19 @@ public struct RecentDictations: Sendable, Equatable {
     /// did, when `text` was a request it carried out.
     public mutating func add(
         _ text: String, app: String, bundleID: String? = nil, at date: Date = .now, answer: String? = nil,
-        steps: [String]? = nil
+        steps: [String]? = nil, fullTyping: [Int: String]? = nil
     ) {
         count += 1
         entries.insert(
-            Entry(id: count, text: text, app: app, bundleID: bundleID, date: date, answer: answer, steps: steps), at: 0)
+            Entry(
+                id: count, text: text, app: app, bundleID: bundleID, date: date, answer: answer, steps: steps,
+                fullTyping: fullTyping), at: 0)
         prune(now: date)
+    }
+
+    /// Home's Clear all keeps the next ID stable for a request still running.
+    public mutating func removeAll() {
+        entries.removeAll()
     }
 
     /// The chat's Clear: drops everything said to the assistant, keeps the dictations.

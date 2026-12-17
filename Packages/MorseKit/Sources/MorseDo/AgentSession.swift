@@ -63,6 +63,9 @@ public final class AgentSession {
     }
     /// The planner's latest `say`, shown under the step.
     public private(set) var said: String?
+    /// The latest readable event in run order. Only typing keeps full words in local history.
+    public enum ChatProgress: Equatable, Sendable { case step(String), caption(String), typing(String) }
+    public private(set) var chatProgress: ChatProgress?
     /// When the run ended on `ask`: the answers to offer as buttons (none for an open
     /// question). The question itself is `.finished`'s text.
     public private(set) var choices: [String] = []
@@ -77,6 +80,8 @@ public final class AgentSession {
     /// some out: for the chat.
     public private(set) var failureDetail: String?
     public var onChange: ((Phase) -> Void)?
+    /// Completed steps for the chat, even when a countdown owns the visible phase.
+    public var onStep: ((String, ChatProgress) -> Void)?
     /// A guide mark the running request drew, for the app to put on screen.
     public var onShow: ((Pointing) -> Void)?
 
@@ -150,16 +155,13 @@ public final class AgentSession {
                     guard let self, current == id else { continue }
                     switch event {
                     case .observed(let seen, _, _, _): observation = seen
+                    case .ran(.say(let words), _, _, _):
+                        if !words.allSatisfy(\.isWhitespace) { chatProgress = .caption(words) }
                     case .ran(let command, _, _, _):
                         if firstAction == nil, Self.acts(command) { firstAction = clock.now - released }
-                        // `done` and `ask` end the run: their words are its reply, not a step. What
-                        // Morse says is shown and read as it's said (`said`), never as a step.
                         if case .done = command { continue }
                         if case .ask = command { continue }
-                        if case .say = command { continue }
-                        // A step that ran before the countdown, read late, never covers it.
-                        if case .confirming = phase { continue }
-                        phase = .acting(StepWords.describe(command, observation))
+                        completed(command, on: observation)
                     default: break
                     }
                 }
@@ -174,6 +176,22 @@ public final class AgentSession {
             await reader.value
             self?.finish(result, run: id)
         }
+    }
+
+    /// An event can arrive after the next step has already asked to count down.
+    /// Record it once without replacing the countdown or waiting for another phase.
+    func completed(_ command: AgentCommand, on observation: Sight?) {
+        let preview = StepWords.describe(command, observation)
+        let full = StepWords.describe(command, observation, preview: false)
+        let progress: ChatProgress =
+            switch command {
+            case .type, .typeInto: .typing(full)
+            default: .step(full)
+            }
+        onStep?(preview, progress)
+        if case .confirming = phase { return }
+        chatProgress = progress
+        phase = .acting(preview)
     }
 
     /// The take ended without a task to run (nothing heard, no planner set up): say why, in
@@ -247,6 +265,7 @@ public final class AgentSession {
 
     private func stopRun() {
         current = UUID()
+        chatProgress = nil
         work?.cancel()
         work = nil
         tick?.cancel()
@@ -300,7 +319,10 @@ public final class AgentSession {
         }
         tick = nil
         guard current == run, case .confirming = phase else { return false }
-        phase = .acting(StepWords.goingAhead(confirmation.target))
+        let step = StepWords.goingAhead(confirmation.target)
+        onStep?(step, .step(step))
+        chatProgress = .step(step)
+        phase = .acting(step)
         return true
     }
 
@@ -347,6 +369,7 @@ public final class AgentSession {
         disarm?.cancel()
         escaped = nil
         escapeArmed = false
+        chatProgress = nil
         phase = last
         ending = Task { [weak self, clock] in
             try? await clock.sleep(for: Self.linger)
@@ -354,39 +377,5 @@ public final class AgentSession {
             if case .listening = phase { return }
             phase = .idle
         }
-    }
-}
-
-/// A step as the user reads it in the pill: never coordinates, and only as much of what's
-/// typed as fits.
-public enum StepWords {
-    /// The step a countdown let through: kept in sight in the chat after the run.
-    public static func goingAhead(_ target: String) -> String { "Going ahead: \(target)" }
-    public static func isGoingAhead(_ step: String) -> Bool { step.hasPrefix("Going ahead: ") }
-
-    public static func describe(_ command: AgentCommand, _ observation: Sight?) -> String {
-        switch command {
-        case .open(.web(let url)): "Opening \(url.host ?? "the page")"
-        case .open(.mail): "Starting an email"
-        case .open(.app(let name)): "Opening \(name)"
-        case .click, .double: "Clicking"
-        case .move: "Pointing"
-        case .drag: "Dragging"
-        case .scroll: "Scrolling"
-        case .type(let text), .typeInto(_, let text): "Typing “\(short(text))”"
-        case .press(let chord): "Pressing \(chord.written)"
-        case .pressControl(let number):
-            observation?.control(number)?.label.map { "Pressing “\(short($0))”" } ?? "Pressing a button"
-        case .focus: "Choosing a field"
-        case .wait: "Waiting for the screen"
-        case .say(let text), .ask(let text, _): text
-        case .show(let mark): mark.described(observation)
-        case .done: "Done"
-        }
-    }
-
-    static func short(_ text: String) -> String {
-        let line = text.replacingOccurrences(of: "\n", with: " ")
-        return line.count <= 32 ? line : String(line.prefix(31)) + "…"
     }
 }

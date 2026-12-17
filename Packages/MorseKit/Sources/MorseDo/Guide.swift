@@ -84,7 +84,7 @@ public struct Pointing: Sendable, Equatable {
 
 extension GuideMark {
     /// The step in the pill and the chat: "Circling “Share”".
-    func described(_ observation: Sight?) -> String {
+    func described(_ observation: Sight?, preview: Bool) -> String {
         let verb =
             switch kind {
             case .point, .arrow: "Pointing at"
@@ -94,6 +94,6 @@ extension GuideMark {
         guard case .control(let number) = target, let label = observation?.control(number)?.label else {
             return "Showing where"
         }
-        return "\(verb) “\(StepWords.short(label))”"
+        return "\(verb) “\(StepWords.line(label, preview))”"
     }
 }

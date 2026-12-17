@@ -35,7 +35,7 @@ final class DoCoordinator {
     private(set) var choices: Chat.Choices?
     /// The request under way, the steps shown for it, and the app in front when it began:
     /// for the chat's history once it ends.
-    @ObservationIgnored private var record: (request: String, steps: [String], front: FrontApp?)?
+    private var record: (turn: Chat.Live, front: FrontApp?)?
     /// The countdown's ring on screen, at what it's about to act on.
     @ObservationIgnored private let ring = CountdownRing()
     /// Guide mode's marks on screen, where a how-to answer shows the way.
@@ -83,7 +83,12 @@ final class DoCoordinator {
     }
 
     /// The request under way and its steps so far, for the chat.
-    var live: Chat.Live? { record.map { Chat.Live(request: $0.request, steps: $0.steps) } }
+    var live: Chat.Live? {
+        guard var turn = record?.turn else { return nil }
+        turn.progress = session.escapeArmed ? nil : session.chatProgress
+        turn.driving = drive
+        return turn
+    }
 
     /// In the pill: listening, working, or the ending.
     var visible: Bool { shown.phase != .idle }
@@ -96,6 +101,7 @@ final class DoCoordinator {
         let standard = KeyBindings(one: .combo(key: 49, modifiers: [.control, .shift]))
         shortcut = KeyBindings.load(from: AppDefaults.shared, key: Self.keyPreference, default: standard).one
         session.onChange = { [weak self] phase in self?.changed(phase) }
+        session.onStep = { [weak self] step, progress in self?.record?.turn.record(step, progress: progress) }
         session.onShow = { [weak self] pointing in self?.guide.show(pointing) }
         watch()
     }
@@ -104,6 +110,9 @@ final class DoCoordinator {
     private func watch() {
         withObservationTracking {
             _ = session.said
+            _ = session.chatProgress
+            // Consecutive typing commands can have identical words but distinct chips.
+            _ = record?.turn.steps.count
             _ = session.escapeArmed
             _ = speaking
         } onChange: { [weak self] in
@@ -240,7 +249,7 @@ final class DoCoordinator {
         clearForRequest(model)
         if let refused = ready(model) {
             // Typed, it's a request the chat keeps, with the whole reason.
-            record = (text, [], FrontApp.current())
+            record = (Chat.Live(id: model.recent.nextID, request: text, steps: []), FrontApp.current())
             session.couldNotStart(refused.line, detail: refused.detail)
             return refresh()
         }
@@ -303,7 +312,7 @@ final class DoCoordinator {
         lastSaid = nil
         guide.end()
         choices = nil
-        record = (task, [], FrontApp.current())
+        record = (Chat.Live(id: model.recent.nextID, request: task, steps: []), FrontApp.current())
         // A follow-up carries the conversation so far; the pill and history show only the
         // request. One Morse opens by itself ("open gmail") needs no conversation; an answer to
         // its question always does, even one that reads like "open gmail".
@@ -343,8 +352,9 @@ final class DoCoordinator {
 
     private func changed(_ phase: AgentSession.Phase) {
         switch phase {
-        case .acting(let step):
-            if record?.steps.last != step { record?.steps.append(step) }
+        case .idle:
+            // Dictation can dismiss a run without an ending. Don't attach its text to a later failure.
+            record = nil
         case .finished(let summary):
             ending = phase
             if let summary, summary != lastSaid { speak(summary) }
@@ -377,8 +387,8 @@ final class DoCoordinator {
         guard let model, let record else { return }
         self.record = nil
         model.recent.add(
-            record.request, app: record.front?.name ?? "", bundleID: record.front?.bundleID, answer: reply,
-            steps: record.steps)
+            record.turn.request, app: record.front?.name ?? "", bundleID: record.front?.bundleID, answer: reply,
+            steps: record.turn.steps, fullTyping: record.turn.fullTyping)
         if model.keepHistory { model.saveHistory() }
     }
 }
