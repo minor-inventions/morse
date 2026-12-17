@@ -84,6 +84,7 @@ import Testing
         #expect(failing.replaceDownloadedText(inUse: true, defaults: defaults) == nil)
         defaults.removeObject(forKey: LocalLibrary.replaceAttempts)
         let cancelled = LocalLibrary(replacing: { true }) { _, _ in
+            // timing-ok: cancelled at once; the sleep only keeps the fake download open until then.
             try await Task.sleep(for: .seconds(60))
         }
         let pending = try #require(cancelled.replaceDownloadedText(inUse: true, defaults: defaults))
