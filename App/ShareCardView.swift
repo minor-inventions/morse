@@ -59,43 +59,71 @@ struct ShareCardView: View {
 
     /// "Since 1 Sep  100,214 words on 74 days", then the tape since counting began.
     private var right: some View {
-        let lines = card.tape.count
-        let line = min(Card.tapeLine, Card.tapeHeight / CGFloat(max(lines, 1)))
-        let scale = TapeScale(
-            cell: Card.tapeCell, line: line, thickness: Card.tapeThickness * line / Card.tapeLine,
-            companionGap: Look.Print.Tape.companionGap, companionCells: Look.Print.Tape.companionCells)
-        return ZStack(alignment: .topLeading) {
+        ZStack(alignment: .topLeading) {
             (Text(printout.since).foregroundStyle(Card.quiet) + Text("  ") + Text(printout.total)
                 + Text(" ") + Text(printout.talked).foregroundStyle(Card.quiet))
                 .frame(height: Card.row)
                 .offset(y: Card.sinceTop)
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(card.tape.enumerated()), id: \.offset) { row, marks in
-                    CardTapeLine(marks: marks, scale: scale, companion: row == lines - 1)
-                }
-            }
-            .offset(y: Card.tapeTop)
+            CardTape(tape: card.tape, mark: Card.mark, now: Card.now).offset(y: Card.tapeTop)
         }
     }
 
-    /// What Morse is and where to get it: every post points back.
     private var foot: some View {
+        CardFoot(ink: Card.ink, quiet: Card.quiet, font: Card.foot, wordmark: Card.wordmark, link: Card.foot)
+    }
+}
+
+/// Both cards' foot: what Morse is and where to get it, so every post points back.
+struct CardFoot: View {
+    let ink: Color
+    let quiet: Color
+    let font: Font
+    let wordmark: Font
+    let link: Font
+
+    private typealias Card = Look.Print.Card
+
+    var body: some View {
         HStack(spacing: Card.footGap) {
             HStack(spacing: Card.gap) {
                 TapeCompanion(
                     scale: TapeScale(
                         cell: Card.footMark / CGFloat(Look.Print.Tape.companionCells), line: Card.footHeight,
                         thickness: 0, companionGap: 0, companionCells: Look.Print.Tape.companionCells),
-                    color: Card.ink)
-                Text("Morse").font(Card.wordmark)
+                    color: ink)
+                Text("Morse").font(wordmark)
             }
-            Text(ShareCard.tagline).foregroundStyle(Card.quiet)
+            Text(ShareCard.tagline).foregroundStyle(quiet)
             Spacer(minLength: 0)
-            Text(ShareCard.link)
+            Text(ShareCard.link).font(link)
         }
-        .font(Card.foot)
+        .font(font)
+        .foregroundStyle(ink)
         .frame(width: Card.size.width - 2 * Card.margin, height: Card.footHeight)
         .padding(.horizontal, Card.margin)
+    }
+}
+
+/// Both cards' tape, from the same marks as the page: one line a week down to the hairline,
+/// closing up past 18 lines. No strips behind the lines.
+struct CardTape: View {
+    let tape: [[ShareCard.Mark]]
+    let mark: Color
+    let now: Color
+
+    private typealias Card = Look.Print.Card
+
+    var body: some View {
+        let lines = tape.count
+        let line = min(Card.tapeLine, Card.tapeHeight / CGFloat(max(lines, 1)))
+        let scale = TapeScale(
+            cell: Card.tapeCell, line: line, thickness: Card.tapeThickness * line / Card.tapeLine,
+            companionGap: Look.Print.Tape.companionGap, companionCells: Look.Print.Tape.companionCells)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(tape.enumerated()), id: \.offset) { row, marks in
+                CardTapeLine(marks: marks, scale: scale, companion: row == lines - 1, mark: mark, now: now)
+            }
+        }
     }
 }
 
@@ -105,21 +133,21 @@ private struct CardTapeLine: View {
     let marks: [ShareCard.Mark]
     let scale: TapeScale
     let companion: Bool
-
-    private typealias Card = Look.Print.Card
+    let mark: Color
+    let now: Color
 
     var body: some View {
         let cells = marks.last.map { $0.start + $0.cells } ?? 0
         let inset = (scale.cell - scale.thickness) / 2
         ZStack(alignment: .topLeading) {
-            ForEach(marks, id: \.start) { mark in
+            ForEach(marks, id: \.start) { day in
                 Capsule()
-                    .fill(mark.isToday ? Card.now : Card.mark)
-                    .frame(width: CGFloat(mark.cells) * scale.cell - 2 * inset, height: scale.thickness)
-                    .offset(x: CGFloat(mark.start) * scale.cell + inset, y: (scale.line - scale.thickness) / 2)
+                    .fill(day.isToday ? now : mark)
+                    .frame(width: CGFloat(day.cells) * scale.cell - 2 * inset, height: scale.thickness)
+                    .offset(x: CGFloat(day.start) * scale.cell + inset, y: (scale.line - scale.thickness) / 2)
             }
             if companion {
-                TapeCompanion(scale: scale, color: Card.mark)
+                TapeCompanion(scale: scale, color: mark)
                     .offset(x: scale.companionStart(after: cells), y: (scale.line - TapeCompanion.height(scale)) / 2)
             }
         }
@@ -127,11 +155,19 @@ private struct CardTapeLine: View {
     }
 }
 
-/// The card as a PNG: drawn offscreen at 2x, never shown to anything but the user's clipboard
-/// or the file they pick.
+/// The card as a PNG: drawn offscreen at 2x, and handed only to what the user picks: the
+/// clipboard, a file, or a share target from the Mac's menu.
 enum ShareImage {
-    @MainActor static func png(_ card: ShareCard, calendar: Calendar = .current) -> Data? {
-        let view = ShareCardView(card: card, printout: card.printout(calendar: calendar))
+    @MainActor static func png(
+        _ card: ShareCard, style: ShareCard.Style = .terminal, calendar: Calendar = .current
+    ) -> Data? {
+        let printout = card.printout(style, calendar: calendar)
+        let view = Group {
+            switch style {
+            case .terminal: ShareCardView(card: card, printout: printout)
+            case .paper: PaperCardView(card: card, printout: printout)
+            }
+        }
         let renderer = ImageRenderer(content: view)
         renderer.scale = Look.Print.Card.scale
         renderer.isOpaque = true

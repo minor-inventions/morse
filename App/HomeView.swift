@@ -104,7 +104,7 @@ struct HomeView: View {
                     if wide {
                         // Beside the history, behind a hairline, like an inspector.
                         VerticalHairline().padding(.top, Look.titleRow)
-                        HomeInsightColumn(insights: insights, openInsights: openInsights) {
+                        HomeInsightColumn(insights: insights, totals: model.totals, openInsights: openInsights) {
                             if let tip, place == .column { tipView(tip, place: .column) }
                         }
                         .padding(.top, Look.pageBand - Look.Space.x2)
