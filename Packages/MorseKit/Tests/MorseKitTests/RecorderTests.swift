@@ -21,7 +21,10 @@ import Testing
         }
     }
 
-    @Test("Stopping right as the talking ends keeps the last chunk, still on its way")
+    // The clock never runs out, so a stop() that stopped waiting right would hang: fail it.
+    @Test(
+        "Stopping right as the talking ends keeps the last chunk, still on its way",
+        .timeLimit(.minutes(1)))
     func stopKeepsTheFinalChunk() async throws {
         // The clock stands still at the moment of stopping, so the tail wait never runs out:
         // stop() has the last chunk only if it waits for it.
@@ -100,7 +103,8 @@ private final class HandedAudio: AudioSource, @unchecked Sendable {
         buffer.frameLength = AVAudioFrameCount(Self.chunk)
         for frame in 0..<Self.chunk { buffer.floatChannelData![0][frame] = samples[index * Self.chunk + frame] }
         let end = began + AVAudioTime.hostTime(forSeconds: Double((index + 1) * Self.chunk) / format.sampleRate)
-        lock.withLock { deliver }?(buffer, end)
+        // Under the lock, so nothing is delivered after stop() returns.
+        lock.withLock { deliver?(buffer, end) }
     }
 }
 
