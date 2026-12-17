@@ -148,7 +148,6 @@ struct PaperSheetView: View {
     let width: CGFloat
     let choose: (PickList.Pick) -> Void
     let resized: (CGSize) -> Void
-    @FocusState private var searching: Bool
     @AccessibilityFocusState private var spoken: String?
     @Environment(\.pixelLength) private var pixel
     @Environment(\.solidAssistantControls) private var solid
@@ -174,10 +173,22 @@ struct PaperSheetView: View {
         VStack(spacing: 0) {
             HStack(spacing: Look.Space.x8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Look.quiet).accessibilityHidden(true)
-                TextField("", text: $model.list.query)
-                    .textFieldStyle(.plain)
-                    .focused($searching)
-                    .fieldPrompt(LocalizedStringKey(search.prompt), when: model.list.query.isEmpty)
+                // Typing reaches the query through the sheet's key monitor, as with a system
+                // menu, so the window behind stays active (its switches and the companion's
+                // eyes keep their active look). The caret shows where the letters go.
+                HStack(spacing: 0) {
+                    Text(model.list.query)
+                    Rectangle().fill(Look.ink).frame(width: pixel * 2, height: Look.Space.x16)
+                    if model.list.query.isEmpty {
+                        Text(search.prompt).foregroundStyle(Look.quiet).padding(.leading, Look.Space.x2)
+                    }
+                }
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(search.prompt)
+                .accessibilityValue(model.list.query)
+                .accessibilityAddTraits(.isSearchField)
             }
             .font(Look.body)
             .foregroundStyle(Look.ink)
@@ -185,7 +196,6 @@ struct PaperSheetView: View {
             .frame(height: Look.Space.x32)
             Hairline()
         }
-        .onAppear { searching = true }
     }
 
     private var list: some View {

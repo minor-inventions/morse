@@ -68,7 +68,7 @@ is private to Savi.
   28 pt rows with 6 pt corners and no headers. Choices keep their order; the current one has
   a ✓, and one row at a time is shaded (`Look.selectedPage` on glass, `Look.selected` on
   solid), by pointer or arrow keys. Actions sit below a hairline in
-  ink. More than seven choices adds a search field that has focus on open; typing matches
+  ink. More than seven choices adds a search that takes typing at once, as a system menu does, without taking the window's active look; typing matches
   the start of words. Return picks, Esc clears the search and then closes, a letter jumps
   when there's no search, and a click elsewhere or switching apps closes it. It opens below
   the trigger, or above when there's no room, and lines up with the trigger's leading edge,
