@@ -56,14 +56,11 @@ prepare)
 embed)
     helper="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers"
     resources="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
-    changed=0
-    # Only what differs is copied: an incremental build that changes nothing else isn't
-    # signed again by Xcode, so a file copied into a signed app breaks its seal.
+    # Only what differs is copied, so an unchanged build leaves a signed app's seal alone.
     put() { # mode, file, folder
         local target="$3/$(basename "$2")"
         if [[ -L "$target" ]] || ! cmp -s "$2" "$target" || [[ $(stat -f %Lp "$target") != "$1" ]]; then
             install -m "$1" "$2" "$3"
-            changed=1
         fi
     }
     if [[ -f "$prepared/cua-driver" ]]; then
@@ -73,21 +70,16 @@ embed)
         put 644 "$prepared/Cua-LICENSE.md" "$resources"
         put 644 "$prepared/Cua-NOTICES.md" "$resources"
     else
-        for file in "$helper/cua-driver" "$resources/Cua-LICENSE.md" "$resources/Cua-NOTICES.md"; do
-            if [[ -e "$file" || -L "$file" ]]; then
-                rm -f "$file"
-                changed=1
-            fi
-        done
+        rm -f "$helper/cua-driver" "$resources/Cua-LICENSE.md" "$resources/Cua-NOTICES.md"
     fi
-    # An app an earlier build signed (it has a resource seal; a clean build's is only linker
-    # signed, and Xcode signs it after this step) whose driver changed, or whose seal is broken
-    # (an earlier build changed it, or signing failed): sign it again, as Xcode would, so macOS
-    # keeps knowing it (its Keychain items and grants follow the signature).
+    # Xcode signs the app after this step only when its own inputs changed, so a driver
+    # changed here, or a signing that failed, would leave an earlier build's seal broken and
+    # macOS no longer knowing the app (its Keychain items and grants follow the signature).
+    # A sealed app whose seal doesn't hold is signed again, as Xcode would. A clean build's
+    # app has no seal yet: Xcode signs it next.
     app="$TARGET_BUILD_DIR/${WRAPPER_NAME:-}"
     if [[ ${CODE_SIGNING_ALLOWED:-NO} == YES && -n ${EXPANDED_CODE_SIGN_IDENTITY:-} && -n ${WRAPPER_NAME:-} &&
-        -f "$app/Contents/_CodeSignature/CodeResources" ]] &&
-        { ((changed)) || ! codesign --verify --strict "$app" 2>/dev/null; }; then
+        -f "$app/Contents/_CodeSignature/CodeResources" ]] && ! codesign --verify --strict "$app" 2>/dev/null; then
         codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --timestamp=none \
             --preserve-metadata=identifier,entitlements,requirements,flags,runtime "$app"
     fi
