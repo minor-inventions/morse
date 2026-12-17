@@ -36,7 +36,7 @@ extension ScreenReader {
         AXUIElementSetMessagingTimeout(app, 0.05)
         var found: AXUIElement?
         guard AXUIElementCopyElementAtPosition(app, Float(point.x), Float(point.y), &found) == .success,
-            let found = found.map({ quick($0) }), let (role, secure) = kind(of: found)
+            let found = found.map({ deepest(at: point, from: quick($0)) }), let (role, secure) = kind(of: found)
         else { return nil }
         let window = title(of: found)
         guard !secure else { return Hit(role: kAXSecureTextFieldSubrole, label: "", window: window, pid: pid) }
@@ -74,15 +74,33 @@ extension ScreenReader {
         }
 
         private static func own(_ role: String, _ name: String?) -> Bool {
-            name == nil || !ScreenReader.containers.contains(role)
+            name == nil || !ScreenReader.places.contains(role)
         }
     }
 
-    /// Roles that hold others: their name says where a click is, not what it presses.
-    static let containers: Set<String> = [
+    /// Roles whose name says where a click is, not what it presses: a page, a window, a group.
+    static let places: Set<String> = [
         kAXApplicationRole, kAXWindowRole, kAXSheetRole, "AXWebArea", kAXScrollAreaRole, kAXSplitGroupRole,
         kAXLayoutAreaRole, kAXGroupRole, kAXUnknownRole,
     ]
+
+    /// The deepest element under `point`, from `element` down through containers. Chrome
+    /// answers a point with its last answer when the point lies inside it: after a query on a
+    /// page's main group, a query on its Send button gets the group back. A child drawn later
+    /// is on top, so the last child under the point wins.
+    static func deepest(at point: CGPoint, from element: AXUIElement) -> AXUIElement {
+        var current = element
+        for _ in 0..<12 {
+            guard let (role, secure) = kind(of: current), !secure, containers.contains(role) || places.contains(role)
+            else { break }
+            let under = children(of: current).prefix(200).last { child in
+                frame(of: quick(child))?.contains(point) == true
+            }
+            guard let under else { break }
+            current = under
+        }
+        return current
+    }
 
     /// Roles a click presses, whatever inside them it lands on.
     static let pressable: Set<String> = ["AXButton", "AXLink", "AXMenuItem", "AXMenuButton", "AXPopUpButton"]
