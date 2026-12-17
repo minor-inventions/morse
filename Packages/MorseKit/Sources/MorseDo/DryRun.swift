@@ -72,6 +72,10 @@ public struct DryRunExecutor: CommandExecutor {
             return "would wait \(ms) ms"
         case .say(let text):
             return "would show: \(text)"
+        case .show(let mark):
+            let rect = try Pointing.find(mark, on: observation).rect
+            let place = [rect.minX, rect.minY].map { Self.number($0) }.joined(separator: ", ")
+            return "would \(mark.kind.rawValue) (\(place), \(Self.number(rect.width))×\(Self.number(rect.height))) pt"
         case .done(let summary):
             return summary.map { "finished: \($0)" } ?? "finished"
         }

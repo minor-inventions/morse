@@ -35,6 +35,8 @@ final class DoCoordinator {
     @ObservationIgnored private var record: (request: String, steps: [String], front: FrontApp?)?
     /// The countdown's ring on screen, at what it's about to act on.
     @ObservationIgnored private let ring = CountdownRing()
+    /// Guide mode's marks on screen, where a how-to answer shows the way.
+    @ObservationIgnored private let guide = GuideMarks()
     @ObservationIgnored private let mic = DoMicrophone()
     @ObservationIgnored private var take = PushToTalk()
     /// Background mode's driver, kept across requests (and stopped at quit) once made.
@@ -91,6 +93,7 @@ final class DoCoordinator {
         let standard = KeyBindings(one: .combo(key: 49, modifiers: [.control, .shift]))
         shortcut = KeyBindings.load(from: AppDefaults.shared, key: Self.keyPreference, default: standard).one
         session.onChange = { [weak self] phase in self?.changed(phase) }
+        session.onShow = { [weak self] pointing in self?.guide.show(pointing) }
         watch()
     }
 
@@ -111,6 +114,8 @@ final class DoCoordinator {
     /// The pill, and whether Esc is caught, as the session is now.
     private func refresh() {
         model?.showPill()
+        // A how-to answer's mark stays while its answer is in the pill, then lingers.
+        if !visible { guide.finish() }
         if holdsEscape {
             model?.keyMonitor.catchEscape(true)
         } else if take.state == .idle {
@@ -132,6 +137,7 @@ final class DoCoordinator {
         if let drop = take.drop() { return follow(drop) }
         if session.phase.isRunning { return session.escape() }
         quiet()
+        guide.end()
         session.dismiss()
     }
 
@@ -285,6 +291,7 @@ final class DoCoordinator {
         }
         let decider = DecisionModel.saved(in: AppDefaults.shared).decider(keys: AppDefaults.providerKeys)
         lastSaid = nil
+        guide.end()
         record = (task, [], FrontApp.current())
         // A follow-up carries the conversation so far; the pill and history show only the
         // request. One Morse opens by itself ("open gmail") needs no conversation.
@@ -300,7 +307,8 @@ final class DoCoordinator {
             }
             return AgentRun(
                 task: asked, planner: planner, observer: observer,
-                executor: GatedExecutor.onMac(input: input, decider: decider, confirm: hooks.confirm, say: say),
+                executor: GatedExecutor.onMac(
+                    input: input, decider: decider, confirm: hooks.confirm, say: say, show: hooks.show),
                 turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace)
         }
     }
@@ -334,6 +342,7 @@ final class DoCoordinator {
         case .stopped(let why):
             ending = phase
             quiet()
+            guide.end()
             remember(reply: why)
         default: break
         }

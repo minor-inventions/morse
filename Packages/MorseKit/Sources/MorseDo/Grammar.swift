@@ -68,6 +68,8 @@ extension AgentCommand {
             guard (0...longestWait).contains(ms) else { throw LineError("wait is 0 to \(longestWait) ms") }
             command = .wait(ms)
         case "say": command = try .say(arguments.quoted("say"))
+        case "point", "circle", "highlight", "arrow":
+            command = try .show(GuideMark.read(first.lowercased(), &arguments))
         case "done":
             // `done` ends the run and posts nothing, so stray text after it (a model's trailing
             // token) doesn't keep a finished task from finishing. Only a quoted summary is kept.
@@ -99,7 +101,23 @@ extension AgentCommand {
     /// Every command `parse` reads.
     static let names: Set<String> = [
         "move", "click", "double", "drag", "scroll", "type", "press", "key", "focus", "open", "wait", "say", "done",
+        "point", "circle", "highlight", "arrow",
     ]
+}
+
+extension GuideMark {
+    /// `circle #N`, `point X Y`, `highlight #N`, `arrow #N ["words"]`.
+    static func read(_ name: String, _ arguments: inout Arguments) throws(LineError) -> GuideMark {
+        guard let kind = Kind(rawValue: name) else { throw LineError("unknown command") }
+        let target: Target
+        if let control = arguments.optionalControl() {
+            target = .control(control)
+        } else {
+            guard kind != .highlight else { throw LineError("highlight takes #N") }
+            target = try .pixel(arguments.point())
+        }
+        return GuideMark(kind, target, text: kind == .arrow ? arguments.optionalQuoted() : nil)
+    }
 }
 
 extension OpenTarget {

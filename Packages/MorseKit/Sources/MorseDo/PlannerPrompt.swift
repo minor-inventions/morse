@@ -27,6 +27,13 @@ public enum PlannerPrompt {
         After open, end your reply (a wait first is fine): the screen changes, and lines \
         after it that click, press or type are held back until you see the new picture.
 
+        When the task asks how to do something ("how do I…", "where is…", "show me how…") \
+        rather than asking you to do it, show the user instead of doing it: mark what they \
+        should use with point, circle, highlight or arrow, then end with done and the answer \
+        in a sentence or two. One mark at a time: a new one replaces the last, so say what \
+        each is for before the next. Mark only what's on screen now; describe later steps in \
+        words. Never click, type or press for a how-to question.
+
         Write done only when the task will be complete once the lines before it have run, and \
         then right after the last of those lines, with no wait before it. If \
         you need to see what your commands did first, end your reply without done, after a \
@@ -41,6 +48,10 @@ public enum PlannerPrompt {
         Task: search for flights to SFO in the browser
         open "https://www.google.com/travel/flights?q=flights+to+SFO"
         done "Searched for flights to SFO"
+
+        Task: how do I share this document
+        circle #14
+        done "Click Share, circled at the top right, then choose how to send it."
 
         Task: reply "on my way" to the message on screen
         click 812 604
@@ -69,6 +80,10 @@ public enum PlannerPrompt {
         open "mailto:…"                start an email draft (subject and body only)
         wait MS                        wait for the screen to settle, at most 10000
         say "text"                     tell the user something short
+        point #N (or point X Y)        point at something, to show the user where
+        circle #N (or circle X Y)      circle it
+        highlight #N                   highlight a control or field
+        arrow #N "words" (or arrow X Y "words")   an arrow to it, with a few words
         done ["summary"]               the task is complete
 
         Write text in double quotes, with \\" for a quote and \\n for a new line. Keys: \

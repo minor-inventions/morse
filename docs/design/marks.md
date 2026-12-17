@@ -1,12 +1,14 @@
 # The assistant's marks
 
-Ask, which answered questions about the screen out loud, pointed at what it was talking about
-in the window it read: a ring, a pointer, a highlight, an underline, an arrow with a few words,
-or a note beside something. Ask was removed once Do it replaced it; the marks stay for a guide
-mode. This is how they look and move. Code: `Packages/MorseKit/Sources/MorseOverlay/`
-(`DrawnMark.swift` draws, `MarkStyle.swift` holds the look and the timings, `Drawing.swift`
-decides when, `Placement.swift` keeps them in their window and away from passwords). The
-film tool (`just marks-film`) and the locator that found what a mark named went with Ask.
+Asked how to do something, Do it shows the way instead of doing it (guide mode): the planner
+writes `point`, `circle`, `highlight` or `arrow` with a control's `#N` or a spot in its
+picture (`PlannerPrompt`, `Guide.swift` in MorseDo), and the app draws it over the screen
+(`App/Do/GuideMarks.swift`). This is how marks look and move. Code:
+`Packages/MorseKit/Sources/MorseOverlay/` (`DrawnMark.swift` draws, `MarkStyle.swift` holds the
+look and the timings, `Drawing.swift` decides when, `Placement.swift` keeps them in their
+window and away from passwords). `underline` and `label` are drawn too, but the planner isn't
+offered them. Ask, which first drew these marks while it answered out loud, is gone, and with
+it the film tool (`just marks-film`) and the locator that found what a mark named.
 
 ## The look, and why this one
 
@@ -42,9 +44,9 @@ edge, and diagonally to each corner. Each is scored by how much of the things ar
 target its shaft and capsule would cover: the target's own label, the field beside it, the
 next button. The way that covers least wins; straight beats diagonal, and the side facing
 the middle of the display beats the others, when they tie. Nothing goes off the display,
-and a capsule never sits on the target. Rings and washes hug the frame macOS gave, or the
-box text recognition gave for a line or a few words, with 6 pt (ring) or 4 pt (wash) of
-room. So "Permission denied" gets a ring round those two words, not the whole terminal.
+and a capsule never sits on the target. Rings and washes hug the frame Accessibility gave the
+control, with 6 pt (ring) or 4 pt (wash) of room; a spot the planner named in its picture is
+a 32 pt square round that point.
 
 ## Motion
 
@@ -68,11 +70,10 @@ the user has looked.
 
 ## When
 
-- A mark shows when the voice starts the sentence it was written in. Models put the mark
-  before the words it goes with, and the thing is usually named mid-sentence, so the mark
-  lands a beat before it's named: what people do when they point.
-- One mark per sentence. A new one replaces the last (the old one leaves as the new one
-  enters).
-- Marks normally leave 3 s after Morse stops speaking.
-- Before each one, Morse reads the window's frame again: moved, the mark moves with it;
-  resized or closed, or another app in front, or a password showing, nothing is drawn.
+- A guide mark shows the moment the planner writes it, before the answer it goes with is
+  read, so the eye is there by the time the thing is named.
+- One at a time. A new one replaces the last (the old one leaves as the new one enters).
+- Marks leave 3 s after the answer has left the pill. A new request, a stop or Esc clears
+  them at once.
+- A mark follows its window as it moves; the window resized or closed, another app in
+  front, or a password showing, and it goes. It's never drawn on or near a password field.

@@ -18,6 +18,8 @@ public struct MacExecutor: CommandExecutor {
     public let front: @Sendable () async -> Int32?
     /// Shows a `say` line to the user.
     public let say: @Sendable (String) -> Void
+    /// Draws a guide mark on screen.
+    public let show: @Sendable (Pointing) -> Void
 
     public init(
         input: any InputDriver, opener: Opener = Opener(), controls: any ControlActing = AccessibilityControls(),
@@ -25,8 +27,9 @@ public struct MacExecutor: CommandExecutor {
         front: @escaping @Sendable () async -> Int32? = {
             await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier }
         },
-        say: @escaping @Sendable (String) -> Void
+        say: @escaping @Sendable (String) -> Void, show: @escaping @Sendable (Pointing) -> Void = { _ in }
     ) {
+        self.show = show
         self.input = input
         self.opener = opener
         self.controls = controls
@@ -125,6 +128,11 @@ public struct MacExecutor: CommandExecutor {
         case .say(let text):
             say(text)
             return "said it"
+        case .show(let mark):
+            let pointing = try Pointing.find(mark, on: observation)
+            show(pointing)
+            if case .control(let number) = mark.target { return "\(pointing.effect) #\(number)" }
+            return "\(pointing.effect) a spot"
         case .done(let summary):
             if let summary { say(summary) }
             return "finished"
@@ -277,9 +285,9 @@ extension GatedExecutor {
     /// which doesn't reach behind other windows, is checked against what's on top there.
     public static func onMac(
         input: any InputDriver, decider: (any Decider)?, confirm: @escaping @Sendable (Confirmation) async -> Bool,
-        say: @escaping @Sendable (String) -> Void
+        say: @escaping @Sendable (String) -> Void, show: @escaping @Sendable (Pointing) -> Void = { _ in }
     ) -> GatedExecutor {
         let gate = SafetyGate(decisions: Decisions(model: decider), targets: MacTargets(topmost: !input.reachesBehind))
-        return GatedExecutor(MacExecutor(input: input, say: say), gate: gate, confirm: confirm)
+        return GatedExecutor(MacExecutor(input: input, say: say, show: show), gate: gate, confirm: confirm)
     }
 }

@@ -231,7 +231,7 @@ public struct SafetyGate: Sendable {
             }
             reach.always = Self.tabsAway(text)
             return reach
-        case .move, .scroll, .focus, .open, .wait, .say, .done:
+        case .move, .scroll, .focus, .open, .wait, .say, .show, .done:
             return nil
         }
     }

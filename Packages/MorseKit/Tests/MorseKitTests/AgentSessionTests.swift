@@ -33,6 +33,16 @@ private final class Ran: CommandExecutor, Sendable {
     }
 }
 
+/// Input that must never be posted.
+private struct NoPosting: InputDriver {
+    func move(to point: CGPoint) async throws { Issue.record("moved") }
+    func click(at point: CGPoint, button: MouseButton, count: Int) async throws { Issue.record("clicked") }
+    func drag(from start: CGPoint, to end: CGPoint) async throws { Issue.record("dragged") }
+    func scroll(at point: CGPoint, dx: Int, dy: Int) async throws { Issue.record("scrolled") }
+    func type(_ text: String, pid: Int32?) async throws { Issue.record("typed") }
+    func press(_ chord: KeyChord, pid: Int32?) async throws { Issue.record("pressed") }
+}
+
 @MainActor
 @Suite struct AgentSessionTests {
     private func run(_ reply: [String], executor: any CommandExecutor, hooks: AgentSession.Hooks) -> AgentRun {
@@ -60,6 +70,49 @@ private final class Ran: CommandExecutor, Sendable {
         try await clock.waitForTimers()
         clock.advance(by: AgentSession.linger)
         try await until({ session.phase == .idle }, "idle")
+    }
+
+    @Test("Asked how, Morse circles the control, says how, and posts no input")
+    func guide() async throws {
+        let clock = ManualClock()
+        let session = AgentSession(clock: clock)
+        var drawn: [Pointing] = []
+        var phases: [AgentSession.Phase] = []
+        session.onShow = { drawn.append($0) }
+        session.onChange = { phases.append($0) }
+        session.start("how do I send this", released: clock.now) { hooks in
+            let gate = SafetyGate(decisions: Decisions(model: nil), targets: MacTargets())
+            let live = MacExecutor(input: NoPosting(), say: hooks.say, show: hooks.show)
+            return AgentRun(
+                task: "how do I send this",
+                planner: ScriptedPlanner(pieces: ["circle #3\n", "done \"Click Send, circled.\"\n"]),
+                observer: FixedObserver(seen), executor: GatedExecutor(live, gate: gate, confirm: hooks.confirm),
+                turns: 1)
+        }
+        try await until({ session.phase == .finished("Click Send, circled.") }, "finished")
+        #expect(drawn.map(\.rect) == [send.frame])
+        #expect(drawn.first?.kind == .circle)
+        #expect(phases.contains(.acting("Circling “Send”")))
+        // No countdown: a mark presses nothing.
+        #expect(!phases.contains { if case .confirming = $0 { true } else { false } })
+    }
+
+    @Test("A mark from a stopped request is never drawn")
+    func guideStopped() async throws {
+        let session = AgentSession(clock: ManualClock())
+        var drawn: [Pointing] = []
+        session.onShow = { drawn.append($0) }
+        var hooks: AgentSession.Hooks?
+        session.start("how do I send this") { made in
+            hooks = made
+            return run([], executor: Ran(), hooks: made)
+        }
+        session.escape()
+        session.escape()
+        hooks?.show(try Pointing.find(GuideMark(.circle, .control(3)), on: seen))
+        // timing-ok: an absence check; the mark's hop to the main actor has run by then.
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(drawn.isEmpty)
     }
 
     @Test("A send waits out the countdown a second at a time, then runs")

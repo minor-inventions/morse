@@ -239,7 +239,7 @@ public struct AgentRun: Sendable {
 
         /// Why `command` must wait for a new look, or nil when it can run now.
         func held(_ command: AgentCommand) -> String? {
-            if command.acts { return stale }
+            if command.looks { return stale }
             if case .done = command { return doubt }
             return nil
         }

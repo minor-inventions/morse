@@ -20,6 +20,8 @@ public enum AgentCommand: Sendable, Equatable {
     /// Milliseconds, at most `AgentCommand.longestWait`.
     case wait(Int)
     case say(String)
+    /// Guide mode: a mark on screen showing the user where, with no input posted.
+    case show(GuideMark)
     case done(String?)
 
     /// The longest `wait` a line may ask for.
@@ -30,8 +32,15 @@ public enum AgentCommand: Sendable, Equatable {
     public var acts: Bool {
         switch self {
         case .move, .click, .double, .drag, .scroll, .type, .press, .pressControl, .typeInto, .focus: true
-        case .open, .wait, .say, .done: false
+        case .open, .wait, .say, .show, .done: false
         }
+    }
+
+    /// Whether it's placed by what's on screen: it acts, or it marks a spot. Either is held
+    /// back once the screen may have changed since the picture.
+    public var looks: Bool {
+        if case .show = self { return true }
+        return acts
     }
 
     /// The command's first word, for timings: never its text or coordinates.
@@ -48,6 +57,7 @@ public enum AgentCommand: Sendable, Equatable {
         case .open: "open"
         case .wait: "wait"
         case .say: "say"
+        case .show: "show"
         case .done: "done"
         }
     }
