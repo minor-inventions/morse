@@ -323,7 +323,10 @@ in a new tab, not over the page you have in front. After a step that changes the
 waits for the screen to settle (at most 1.5 s) and looks again, up to 10 times per request; a
 reply that comes back empty or cut off before anything ran is asked again once more. The planner is the
 assistant's model (Settings → Assistant): your ChatGPT plan, or OpenAI or Anthropic with your
-key. A local model can't plan these yet.
+key. A local model can't plan these yet. A request that only opens something ("open Gmail",
+"go to example.com", "open Safari", "search the web for …") opens it at once: the look Morse
+started when you pressed the key is dropped unused, and nothing goes to the planner. A web search said this way opens Google
+in your browser; with a password showing, nothing opens.
 
 **Before it sends, deletes or pays**, Morse counts down 3 seconds in the capsule. Press Esc to
 stop it. Morse's own rules decide which steps count (a Send, Delete or Buy button, a password
@@ -391,6 +394,11 @@ It goes online for these, and nothing else:
   sends it only once you let go; if no request comes of it, the look is dropped. It never
   looks between requests, and sends nothing while a password field is focused, secure typing
   is on or a password manager is in front.
+- A Do it request that only opens something ("open Gmail", "go to example.com") sends nothing
+  from Morse: it hands the address to your default browser, which loads it as if you'd typed
+  it. A web search you ask Do it for opens a search site with your words in the address,
+  whatever search engine your browser uses: Google when Morse handles the request itself, or
+  the search page the planner picks otherwise (its instructions point it to Google).
 - Loading cloud models sends your credential to the chosen provider, with no question or screen.
   Opening Cleanup, Assistant or the defaults review can load the signed-in ChatGPT
   account’s model list, as can the launch that moves a Codex assistant to ChatGPT (and the
