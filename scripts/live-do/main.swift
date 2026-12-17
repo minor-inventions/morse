@@ -33,11 +33,16 @@ import AppKit
 
 // Each line as it's printed, even into a file or a pipe: a suite takes minutes.
 setvbuf(stdout, nil, _IOLBF, 0)
-for interrupt in [SIGINT, SIGTERM] {
-    signal(interrupt) { _ in
+// ⌃C cleans up off the signal itself: a dispatch source runs it on a queue of its own.
+let interrupts = [SIGINT, SIGTERM].map { interrupt in
+    signal(interrupt, SIG_IGN)
+    let source = DispatchSource.makeSignalSource(signal: interrupt, queue: DispatchQueue(label: "live-do.interrupt"))
+    source.setEventHandler {
         finish()
         exit(130)
     }
+    source.resume()
+    return source
 }
 var args = Array(CommandLine.arguments.dropFirst())
 let escape = args.contains("--escape")

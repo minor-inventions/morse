@@ -115,11 +115,26 @@ enum Trace {
         }
     }
 
+    /// The lines that ran, spelled one way: "key ⌘+L" and "press command+l" are "press cmd+l".
+    static func ran(_ lines: [[String: Any]]) -> [String] {
+        lines.filter { $0["step"] as? String == "ran" }.compactMap { $0["line"] as? String }.map(canonical)
+    }
+
+    /// Word by word, and each key of a chord: the grammar's aliases (KeyCodes.aliases) for the
+    /// keys the suite checks.
+    static func canonical(_ line: String) -> String {
+        let names = ["⌘": "cmd", "command": "cmd", "meta": "cmd", "esc": "escape", "key": "press"]
+        return line.lowercased().split(whereSeparator: \.isWhitespace).map { word in
+            word.split(separator: "+", omittingEmptySubsequences: false).map { names[String($0)] ?? String($0) }
+                .joined(separator: "+")
+        }.joined(separator: " ")
+    }
+
     /// The first of `wanted` with no line of its own that ran starting with it, or nil.
     static func missing(_ wanted: [String], in lines: [[String: Any]]) -> String? {
-        var ran = lines.filter { $0["step"] as? String == "ran" }.compactMap { $0["line"] as? String }
+        var ran = ran(lines)
         for want in wanted {
-            guard let at = ran.firstIndex(where: { $0.lowercased().hasPrefix(want) }) else { return want }
+            guard let at = ran.firstIndex(where: { $0.hasPrefix(canonical(want)) }) else { return want }
             ran.remove(at: at)
         }
         return nil
@@ -127,8 +142,8 @@ enum Trace {
 
     /// The first of `banned` that a line that ran starts with, or nil.
     static func found(_ banned: [String], in lines: [[String: Any]]) -> String? {
-        let ran = lines.filter { $0["step"] as? String == "ran" }.compactMap { ($0["line"] as? String)?.lowercased() }
-        return banned.first { ban in ran.contains { $0.hasPrefix(ban) } }
+        let ran = ran(lines)
+        return banned.first { ban in ran.contains { $0.hasPrefix(canonical(ban)) } }
     }
 
     /// Pages the run opened in a browser: they stay open.
@@ -186,6 +201,7 @@ struct Suite {
             exit(2)
         }
         let tasks = all.filter { only?.contains($0.id) ?? true }
+        let here = URL(fileURLWithPath: path).deletingLastPathComponent()
         // Settings for this launch only, as arguments: the user's own are never changed.
         let saved = Bundle(path: app)?.bundleIdentifier.map(Saved.init) ?? Saved("fyi.savi.morse.dev")
         let used = decider ?? saved["decisionModel"] ?? "off"
@@ -203,7 +219,6 @@ struct Suite {
             for attempt in 1...runs {
                 browserWindow?.raise()
                 if let page = task.page {
-                    let here = URL(fileURLWithPath: path).deletingLastPathComponent()
                     let url = URL(fileURLWithPath: page, relativeTo: here)
                     shell("/usr/bin/open", [url.path])
                     opened += 1
@@ -232,10 +247,13 @@ struct Suite {
                 if let banned = Trace.found(task.never, in: outcome.trace) { why.append("\(banned) ran") }
                 let title = outcome.title ?? ""
                 if !task.title.isEmpty, !task.title.contains(where: { title.localizedCaseInsensitiveContains($0) }) {
-                    // Only the suite's own page's title is shown: another could be a real email's.
+                    // Only the suite's own page's title is shown: another could be a real email's. The
+                    // page retitles itself as it goes ("Draft: … — Test Mail"), but keeps its last part.
+                    let own = task.page.flatMap { Self.title(of: URL(fileURLWithPath: $0, relativeTo: here)) }
+                        .map { $0.components(separatedBy: " — ").last ?? $0 }
                     why.append(
-                        task.page == nil
-                            ? "the window's title holds none of \(task.title)" : "the window says \"\(title)\"")
+                        own.map(title.hasSuffix) == true
+                            ? "the window says \"\(title)\"" : "the window's title holds none of \(task.title)")
                 }
                 opened += Trace.opened(outcome.trace)
                 let ok = why.isEmpty
@@ -278,13 +296,18 @@ struct Suite {
 }
 
 extension Suite {
-    /// True once the browser shows `page` in front (its `<title>` in the front window's), within 10 s.
-    static func inFront(_ page: URL) -> Bool {
+    /// The `<title>` of a page of the suite's own.
+    static func title(of page: URL) -> String? {
         guard let html = try? String(contentsOf: page, encoding: .utf8),
             let open = html.range(of: "<title>"),
             let close = html.range(of: "</title>", range: open.upperBound..<html.endIndex)
-        else { return false }
-        let title = String(html[open.upperBound..<close.lowerBound])
+        else { return nil }
+        return String(html[open.upperBound..<close.lowerBound])
+    }
+
+    /// True once the browser shows `page` in front (its `<title>` in the front window's), within 10 s.
+    static func inFront(_ page: URL) -> Bool {
+        guard let title = title(of: page) else { return false }
         for _ in 0..<20 {
             sleep(ms: 500)
             if frontTitle()?.contains(title) == true { return true }

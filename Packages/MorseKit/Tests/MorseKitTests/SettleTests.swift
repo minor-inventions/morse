@@ -88,6 +88,16 @@ private final class Glances: Sendable {
         }
     }
 
+    @Test("A first glance that fails late waits no longer than the longest wait in all")
+    func lateFailure() async {
+        let clock = SkippingClock()
+        await Settle.wait(from: glance(0), clock: clock) {
+            clock.elapsed.withLock { $0 += .milliseconds(1400) }
+            return nil
+        }
+        #expect(clock.elapsed.withLock { $0 } == Settle.longest)
+    }
+
     @Test("A caret blinking is not a change")
     func speck() {
         var levels = [UInt8](repeating: 0, count: 64 * 40)

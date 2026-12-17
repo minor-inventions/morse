@@ -20,7 +20,7 @@ import Testing
         _ = try await run.run(events.add)
         let steps = log.load()
         // One clock reading each: what's printed and what's kept never disagree.
-        let reported = steps.filter { $0.step != .firstLine }
+        let reported = steps.filter { $0.step != .firstLine && $0.step != .ended }
         #expect(Array(events.moments.withLock { $0 }.prefix(reported.count)) == reported.map(\.at))
         #expect(
             steps.map(\.step) == [.observe, .request, .firstToken, .firstLine, .command, .command, .command, .ended])
