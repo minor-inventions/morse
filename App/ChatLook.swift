@@ -165,7 +165,7 @@ struct ComposeRow<Field: View>: View {
     private var sendButton: some View {
         Button(action: send) {
             Image(systemName: "arrow.up")
-                .font(Look.label.weight(.bold))
+                .font(Look.calloutBold)
                 .foregroundStyle(Look.capsule)
                 .frame(width: Self.sendSize, height: Self.sendSize)
                 .background(Look.capsuleInk, in: Circle())
