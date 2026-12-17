@@ -34,7 +34,8 @@ struct LiveLocalCorrectionTests {
 
     @Test func downloaded() async throws {
         let store = ProcessInfo.processInfo.environment["MORSE_TEXT_STORE"].map { URL(fileURLWithPath: $0) }
-        let engine = DownloadedText(store: store ?? CohereSpeech.store, replacing: .qwen3)
+        // No `replacing`: a folder with only Qwen3 in it must not stand in for Gemma.
+        let engine = DownloadedText(store: store ?? CohereSpeech.store)
         try #require(engine.isInstalled, "Gemma 4 E2B isn't downloaded")
         await engine.prewarm()
         await run(LocalCleanup(model: .downloaded, engine: engine))
@@ -47,26 +48,32 @@ struct LiveLocalCorrectionTests {
         await run(LocalCleanup(model: .apple, engine: engine))
     }
 
-    private func run(_ cleanup: LocalCleanup) async {
+    /// The app's order: `LocalCleanup.clean` checks the raw reply, then the pipeline trims it.
+    private func run(_ base: LocalCleanup) async {
+        var cleanup = base
+        let raw = Refused()
+        cleanup.refused = { reply in raw.reply.withLock { $0 = reply } }
         var right = 0
         var pasted = 0
         for (said, expected) in Self.corrections {
-            let reply = Mutex("")
+            raw.reply.withLock { $0 = nil }
             let started = ContinuousClock.now
+            let wrote: String
+            var refused: [String] = []
             do {
-                try await cleanup.engine.generate(
-                    instructions: cleanup.instructions, prompt: CleanupPrompt.message(said), limit: 512
-                ) { piece in reply.withLock { $0 += piece } }
+                let reply = try await cleanup.clean(said) {}
+                wrote = Pipeline.trimmed(reply)
+                if Pipeline.adds(wrote, to: said) || Pipeline.addsHidden(wrote, to: said) { refused.append("adds") }
+                if let change = MeaningGuard.change(from: said, to: wrote) { refused.append("meaning: \(change)") }
             } catch {
-                print("\(cleanup.name): \(said)\n  error: \(error)")
-                continue
+                guard let reply = raw.reply.withLock({ $0 }) else {
+                    print("\(cleanup.name): \(said)\n  error: \(error)")
+                    continue
+                }
+                wrote = reply
+                refused.append("keepsLocalContent")
             }
             let took = started.duration(to: .now).milliseconds
-            let wrote = Pipeline.trimmed(reply.withLock { $0 })
-            var refused: [String] = []
-            if !CleanupGate.keepsLocalContent(from: said, to: wrote) { refused.append("keepsLocalContent") }
-            if Pipeline.adds(wrote, to: said) || Pipeline.addsHidden(wrote, to: said) { refused.append("adds") }
-            if let change = MeaningGuard.change(from: said, to: wrote) { refused.append("meaning: \(change)") }
             let isRight = Self.plain(wrote) == Self.plain(expected)
             if refused.isEmpty { pasted += 1 }
             if refused.isEmpty && isRight { right += 1 }
@@ -77,6 +84,8 @@ struct LiveLocalCorrectionTests {
         }
         print("\(cleanup.name): \(right) of \(Self.corrections.count) right and pasted, \(pasted) pasted")
     }
+
+    final class Refused: Sendable { let reply = Mutex<String?>(nil) }
 
     /// Words only, lowercased: "Let's meet on Wednesday." and "let's meet on wednesday" match.
     static func plain(_ text: String) -> [Substring] {

@@ -118,18 +118,6 @@ public enum CleanupGate {
                 && MeaningGuard.negations(in: dropped.joined(separator: " ")) == 0
         }
         if keeps(after[...]) { return true }
-        // "Book the flight for Monday. Scratch that, book it for Tuesday." may keep "the flight"
-        // for "it", but only the whole of it: up to the word said again after "it".
-        if phrase.map(At.wholeClause.contains) == true, after.count > 2, At.pronouns.contains(after[1]),
-            before.dropFirst(fixed.count).first == after[0]
-        {
-            let retained = proposed.count - (after.count - 2)
-            if (fixed.count + 2...fixed.count + 4).contains(retained), before.indices.contains(retained),
-                before[retained] == after[2], keeps(after.dropFirst(2))
-            {
-                return true
-            }
-        }
         if after.starts(with: ["make", "it"]) { return keeps(after.dropFirst(2)) }
         if after.first == "it's" { return keeps(after.dropFirst()) }
         return false
@@ -306,7 +294,6 @@ private struct At {
 
     /// Take-backs that drop the whole clause before them, not just its last words.
     static let wholeClause: Set = ["scratch that", "never mind"]
-    static let pronouns: Set = ["it", "them"]
     static let adverbs: Set<String> = ["ever", "even", "really", "just", "still", "yet", "again", "please", "always"]
 
     /// Who a clause starts with, for spotting a sentence begun again.
