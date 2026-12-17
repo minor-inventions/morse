@@ -177,7 +177,7 @@ and spoken questions without screen access. Neither needs Ollama or LM Studio. I
 or the assistant still uses Qwen3 1.7B from an earlier Morse, Morse downloads Gemma 4 E2B in
 the background when it starts, keeps using Qwen3 until E2B opens, then deletes Qwen3. A
 failed download tries again next launch; cancel it in Local models and it won't start by
-itself again.
+itself again. If neither uses Qwen3, Morse deletes it once.
 Local cleanup can leave spoken corrections in place. If an edit drops the
 replacement or rewrites the sentence, Morse keeps the original dictation.
 
