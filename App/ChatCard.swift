@@ -140,7 +140,7 @@ struct ChatBubbles: View {
                 .padding(.bottom, -CardInset.shadowRoom)
         }
         .background(alignment: .top) {
-            if !solid {
+            if !solid, HazeLayer.strength > 0 {
                 // From the chat's top down past the card, as wide as the panel.
                 let size = CGSize(width: PillPanel.size.width, height: CardInset.chatHeight + CardInset.hazeBelow)
                 ChatHaze(size: size, ramp: ramp)

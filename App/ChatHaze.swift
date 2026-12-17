@@ -63,7 +63,7 @@ struct HazeLayer {
     }
 
     /// How much of the haze shows: all of it, unless a Debug run asks for less
-    /// (MORSE_HAZE_STRENGTH=0.6), to compare a fainter, more see-through haze.
+    /// (MORSE_HAZE_STRENGTH=0.6), to compare a fainter, more see-through haze; 0 leaves it out.
     static var strength: CGFloat {
         #if DEBUG
             if let asked = ProcessInfo.processInfo.environment["MORSE_HAZE_STRENGTH"].flatMap(Double.init) {
