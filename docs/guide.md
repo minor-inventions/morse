@@ -214,10 +214,10 @@ failed download tries again at the next two launches; cancel it in Local models 
 won't start by itself again. Either way, Local models can still download it. If cleanup
 no longer uses Qwen3, Morse deletes it once.
 When Gemma 4 E2B is your cleanup model, Morse opens it in the background as it starts
-(about 4 s on an M1 Pro) and lets it go after 90 s without a dictation; open, it uses about
-2.5 GB of memory. Pressing your shortcut opens it again while you talk. A dictation that
-ends while it's still opening is pasted as you said it, without waiting, and the popover
-says so.
+(about 4 s on an M1 Pro, checking every file against Morse's hashes) and lets it go after
+90 s without a dictation; open, it uses about 2.5 GB of memory. Pressing your shortcut
+opens it again while you talk, in about 1.4 s, so even a short dictation after a pause
+rarely waits for it.
 Local cleanup can leave spoken corrections in place. If an edit drops the
 replacement or rewrites the sentence, Morse keeps the original dictation.
 

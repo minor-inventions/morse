@@ -374,17 +374,12 @@ closeOwnPage(target)
 
 // Morse's own trace for these runs: names and milliseconds, never text.
 let traces = morseLog(containing: "release→paste", since: runsStarted)
-// A dictation that ended while a model on this Mac was still loading is pasted as said:
-// it has a cleanup span, but nothing reached the model.
-let loadingFallbacks = morseLog(containing: "failed: loading", since: runsStarted).count
-let cleaned = traces.filter { $0.contains("cleanup ") }.count - loadingFallbacks
+let cleaned = traces.filter { $0.contains("cleanup ") }.count
 if cleanup {
     print("Cleanup ran on \(cleaned) of \(traces.count) dictations, by Morse's trace.")
-    if loadingFallbacks > 0 { print("\(loadingFallbacks) pasted as said while the model on this Mac loaded.") }
     if cleaned == 0 { print("Nothing went to the cleanup model: is cleanup on in Settings, with a key? Secure input on?") }
 }
 json["cleanupRan"] = cleaned
-json["cleanupLoading"] = loadingFallbacks
 print("\nMorse's trace, last \(min(4, traces.count)) of \(traces.count):")
 traces.suffix(4).forEach { print("  \($0)") }
 if let jsonPath {

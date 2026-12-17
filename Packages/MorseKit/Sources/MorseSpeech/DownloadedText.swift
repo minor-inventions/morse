@@ -27,10 +27,8 @@ public actor DownloadedText: LocalTextEngine {
     private var loading: (id: UUID, task: Task<ModelContainer, any Error>)?
     private var unload: Task<Void, Never>?
     private var active = 0
-    /// Where the weights are, readable without waiting on the actor: a dictation ending
-    /// asks without queueing behind a load.
-    private enum Stage { case unloaded, loading, open }
-    private nonisolated let stage = Mutex(Stage.unloaded)
+    /// The weights are open, readable without waiting on the actor.
+    private nonisolated let open = Mutex(false)
     /// The model has written since it loaded, so the GPU's first run is behind it.
     private var warmed = false
     /// Each folder's files as last checked in full, by path inside it.
@@ -65,9 +63,7 @@ public actor DownloadedText: LocalTextEngine {
 
     public nonisolated var isInstalled: Bool { current != nil }
 
-    public nonisolated var isReady: Bool { stage.withLock { $0 == .open } }
-
-    public nonisolated var isLoading: Bool { stage.withLock { $0 == .loading } }
+    public nonisolated var isReady: Bool { open.withLock { $0 } }
 
     /// Only the replaced weights are here: the new ones still need downloading.
     public nonisolated var needsReplacing: Bool { replacing != nil && current == replacing }
@@ -126,7 +122,7 @@ public actor DownloadedText: LocalTextEngine {
                     let model = try await LLMModelFactory.shared.loadContainer(
                         from: directory, using: LocalTokenizerLoader(closesThinking: weights.closesThinking))
                     if weights == preferred, let retired { try? FileManager.default.removeItem(at: retired) }
-                    // Names and milliseconds only: read by W47's measurements and `just live-test`.
+                    // Names and milliseconds only: how long a reload takes, and whether it hashed.
                     Self.log.info(
                         "\(weights.name, privacy: .public) opened in \(started.duration(to: .now).milliseconds, privacy: .public) ms, files \(hashed ? "hashed" : "unchanged", privacy: .public) in \(checkTook.milliseconds, privacy: .public) ms"
                     )
@@ -140,7 +136,6 @@ public actor DownloadedText: LocalTextEngine {
             throw CleanupError.localUnavailable
         }
         loading = (id, task)
-        stage.withLock { $0 = .loading }
         return task
     }
 
@@ -156,13 +151,13 @@ public actor DownloadedText: LocalTextEngine {
 
     /// Only the load still wanted counts: one let go while it ran (idle) changes nothing.
     private func opened(_ id: UUID) {
-        if loading?.id == id { stage.withLock { $0 = .open } }
+        if loading?.id == id { open.withLock { $0 = true } }
     }
 
     private func failed(_ id: UUID) {
         guard loading?.id == id else { return }
         loading = nil
-        stage.withLock { $0 = .unloaded }
+        open.withLock { $0 = false }
     }
 
     public func generate(
@@ -205,7 +200,7 @@ public actor DownloadedText: LocalTextEngine {
 
     private func releaseWeights() {
         guard active == 0, !Task.isCancelled else { return }
-        stage.withLock { $0 = .unloaded }
+        open.withLock { $0 = false }
         warmed = false
         loading = nil
         MLX.Memory.clearCache()

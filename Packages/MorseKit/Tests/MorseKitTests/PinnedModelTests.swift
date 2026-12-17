@@ -35,21 +35,23 @@ struct PinnedModelTests {
     func stamps() throws {
         let (_, folder) = try setUp()
         let path = "Encoder.mlmodelc/weights/weight.bin"
-        let weights = folder.appendingPathComponent(path)
-        let date = try #require(try FileManager.default.attributesOfItem(atPath: weights.path)[.modificationDate])
+        let weights = folder.appendingPathComponent(path).path
+        var original = stat()
+        #expect(lstat(weights, &original) == 0)
         let first = FileStamp.files(in: folder)
         #expect(Set(first.keys) == [path, "vocab.json"])
         #expect(FileStamp.files(in: folder) == first)
-        Thread.sleep(forTimeInterval: 0.01)
-        let handle = try FileHandle(forWritingTo: weights)
+        // Same size, then the exact old dates back (to the nanosecond): only the change time moves.
+        let handle = try #require(FileHandle(forWritingAtPath: weights))
         try handle.write(contentsOf: Data("weightz".utf8))
         try handle.close()
-        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: weights.path)
+        let times = [original.st_atimespec, original.st_mtimespec]
+        #expect(utimensat(AT_FDCWD, weights, times, 0) == 0)
         let rewritten = try #require(FileStamp.files(in: folder)[path])
         let before = try #require(first[path])
         #expect(
             rewritten.size == before.size && rewritten.modified == before.modified && rewritten.inode == before.inode)
-        #expect(rewritten != before)
+        #expect(rewritten.changed != before.changed)
         #expect(FileStamp.files(in: folder.appendingPathComponent("missing")).isEmpty)
     }
 

@@ -263,7 +263,7 @@ final class AppModel {
     }
 
     /// The cleanup model on this Mac, when it's the one picked, loads now rather than on the
-    /// first dictation, which until then is pasted without cleanup. Read by `just live-test`.
+    /// first dictation, which would otherwise wait for it.
     private func warmCleanup() {
         Task {
             let started = ContinuousClock.now

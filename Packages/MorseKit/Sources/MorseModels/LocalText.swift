@@ -8,8 +8,6 @@ public protocol LocalTextEngine: Sendable {
     var isInstalled: Bool { get }
     /// Whether a request would start writing now, without loading the model first.
     var isReady: Bool { get }
-    /// Whether a load is under way, which a request would have to wait for.
-    var isLoading: Bool { get }
     func prewarm() async
     func generate(
         instructions: String, prompt: String, limit: Int,
@@ -19,7 +17,6 @@ public protocol LocalTextEngine: Sendable {
 
 extension LocalTextEngine {
     public var isReady: Bool { true }
-    public var isLoading: Bool { false }
 }
 
 public enum LocalTextModel: String, CaseIterable, Sendable {
@@ -152,10 +149,6 @@ struct LocalCleanup: Cleanup {
     }
 
     func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
-        // A load under way takes seconds: paste what was said now, and clean the next one.
-        // With none under way (it failed, or nothing started one), this request loads the
-        // model itself, as before, and says why if it can't.
-        guard !engine.isLoading else { throw CleanupError.loading }
         let result = Mutex("")
         do {
             try await engine.generate(
