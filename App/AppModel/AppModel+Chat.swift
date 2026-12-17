@@ -49,7 +49,7 @@ extension AppModel {
 
     /// One of the answers to Morse's last question, clicked: sent as that answer (with the
     /// conversation, never as a quick command like "open gmail"), while the question is still
-    /// within a follow-up's reach. After that the buttons are gone and a click does nothing.
+    /// within a follow-up's reach. A click after that does nothing but redraw the card without them.
     func answerChat(_ text: String) {
         guard let choices = doing.choices, choices.answers.contains(text),
             let asked = recent.entries.first(where: { $0.id == choices.entry }),

@@ -13,8 +13,10 @@ struct PillView: View {
 
     var body: some View {
         let card: Bool = if case .chat = model.stage.pill { true } else { false }
-        // Answers take a click only while the card waits for a request, never mid-dictation.
-        let ready: Bool = if case .chat(.ready) = model.stage.pill { true } else { false }
+        // Answers take a click only while the card waits for a request: never mid-dictation, and
+        // not over words written in the field, which a click would throw away.
+        let waiting: Bool = if case .chat(.ready) = model.stage.pill { true } else { false }
+        let ready = waiting && model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             VStack(spacing: 0) {
