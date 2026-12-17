@@ -7,9 +7,18 @@ import Security
 /// upstream build, or the one the release signed with Morse's team and sealed into the app.
 public struct CuaHelper: Sendable {
     public let executable: URL
+    /// Tests' stand-in driver, a script: started without the checks. Never set in the app.
+    let unchecked: Bool
 
     public init(executable: URL) {
         self.executable = executable
+        unchecked = false
+    }
+
+    /// A stand-in driver for tests (`CuaWireTests`), started without the checks.
+    init(testing executable: URL) {
+        self.executable = executable
+        unchecked = true
     }
 
     /// Inside Morse.app.
@@ -38,6 +47,7 @@ public struct CuaHelper: Sendable {
     }
 
     public var verified: Bool {
+        if unchecked { return present }
         guard present,
             let file = try? executable.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey]),
             file.isRegularFile == true, file.isSymbolicLink == false,

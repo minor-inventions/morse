@@ -71,14 +71,28 @@ public struct AgentRun: Sendable {
 
     private func run(_ state: inout State) async throws -> Ending {
         if released != nil { state.mark(.transcribed) }
-        for turn in 1...turns {
+        // Once a run, a reply with nothing to run (empty, all junk, or cut off before any
+        // step ran) is asked again, with a note, without using up a turn.
+        var reasked = false
+        var turn = 0
+        // What the last look saw, when steps ran on it since: the next look waits for the screen.
+        var acted: Sight?
+        while turn < turns {
             try Task.checkCancellation()
+            turn += 1
             state.turn = turn
+            if let acted {
+                let settling = state.clock.now
+                await observer.settle(after: acted)
+                // Esc while it settled: no look after a stop.
+                try Task.checkCancellation()
+                state.mark(.settle, took: State.ms(state.clock.now - settling))
+            }
             let looking = state.clock.now
             let observation = try await observer.observe()
             try Task.checkCancellation()
             let took = State.ms(state.clock.now - looking)
-            state.record(.observe, took: took) { .observed(observation, turn: turn, at: $0, took: took) }
+            state.record(.observe, took: took) { [turn] in .observed(observation, turn: turn, at: $0, took: took) }
             let executor = self.executor
             Task { await executor.prepare(observation) }
             let request = PlannerTurn(
@@ -86,47 +100,102 @@ public struct AgentRun: Sendable {
                 text: PlannerPrompt.turn(
                     task: task, observation: observation, steps: state.steps, reachesBehind: executor.reachesBehind),
                 frame: observation.frame)
-            state.record(.request) { .requested(turn: turn, at: $0) }
-            var lines = CommandStream()
-            var started = false
-            var lined = false
-            var tally = Tally()
-            var outcome = Outcome.next
-            reading: for try await text in planner.plan(request) {
-                tally.text += text.utf8.count
-                // Leaving the reply's loop ends its stream, which cancels the request.
-                guard tally.text <= AgentRun.mostText else { throw AgentError.runaway }
-                if !started {
-                    started = true
-                    state.record(.firstToken) { .firstText(turn: turn, at: $0) }
-                }
-                for line in lines.feed(text) {
-                    if !lined {
-                        lined = true
-                        state.mark(.firstLine)
-                    }
-                    outcome = try await state.handle(line, on: observation, tally: &tally)
-                    if outcome != .next { break reading }
-                }
+            let reply = try await read(request, on: observation, state: &state)
+            acted = reply.tally.performed > 0 && executor.isLive ? observation : nil
+            if case .finished(let summary) = reply.outcome { return .done(summary) }
+            state.record(.reply) { [turn] in .replyEnded(turn: turn, at: $0) }
+            let tally = reply.tally
+            // After steps that ran, a reply with no lines means there's nothing left to do; one
+            // with no text at all is the provider failing, so it's asked again once first.
+            if reply.cut == nil, tally.lines == 0, state.performed > 0 {
+                guard tally.text == 0, !reasked else { return .done(nil) }
+                state.remember("(your reply was empty: write done if the task is complete)")
+                reasked = true
+                turn -= 1
+                continue
             }
-            // The planner said its reply is complete: a last line without a newline counts.
-            if outcome == .next {
-                for line in lines.finish() {
-                    if !lined {
-                        lined = true
-                        state.mark(.firstLine)
-                    }
-                    outcome = try await state.handle(line, on: observation, tally: &tally)
-                    if outcome != .next { break }
-                }
+            if let cut = reply.cut {
+                // Steps already ran: the next look shows where things are.
+                guard tally.performed > 0 || !reasked else { throw cut }
+                state.remember("(your reply was cut off; carry on from the new picture)")
+            } else if tally.commands == 0 {
+                guard !reasked else { throw AgentError.nothingPlanned }
+                state.remember("(your reply had no command Morse could run: write commands, one per line)")
+            } else {
+                continue
             }
-            if case .finished(let summary) = outcome { return .done(summary) }
-            state.record(.reply) { .replyEnded(turn: turn, at: $0) }
-            // After steps that ran, an empty reply means there's nothing left to do.
-            if tally.lines == 0, state.performed > 0 { return .done(nil) }
-            guard tally.commands > 0 else { throw AgentError.nothingPlanned }
+            if tally.performed == 0 {
+                reasked = true
+                turn -= 1
+            }
         }
         return .outOfTurns
+    }
+
+    /// One reply, each line run as soon as it's whole. A reply the provider cut off (or failed
+    /// partway, with a server or network error) comes back with `cut`: its half-written last
+    /// line never runs.
+    private func read(_ request: PlannerTurn, on observation: Sight, state: inout State) async throws -> Reply {
+        let turn = state.turn
+        state.record(.request) { .requested(turn: turn, at: $0) }
+        var lines = CommandStream()
+        var started = false
+        var lined = false
+        var tally = Tally()
+        var outcome = Outcome.next
+        // Only the reply's own errors can be a cut-off: a step's error always ends the run.
+        var reply = planner.plan(request).makeAsyncIterator()
+        reading: while true {
+            let next: String?
+            do { next = try await reply.next() } catch let error where Self.cutOff(error) {
+                return Reply(outcome: outcome, tally: tally, cut: error)
+            }
+            guard let text = next else { break }
+            tally.text += text.utf8.count
+            // Leaving the reply's loop ends its stream, which cancels the request.
+            guard tally.text <= AgentRun.mostText else { throw AgentError.runaway }
+            if !started {
+                started = true
+                state.record(.firstToken) { .firstText(turn: turn, at: $0) }
+            }
+            for line in lines.feed(text) {
+                if !lined {
+                    lined = true
+                    state.mark(.firstLine)
+                }
+                outcome = try await state.handle(line, on: observation, tally: &tally)
+                if outcome != .next { break reading }
+            }
+        }
+        // The planner said its reply is complete: a last line without a newline counts.
+        if outcome == .next {
+            for line in lines.finish() {
+                if !lined {
+                    lined = true
+                    state.mark(.firstLine)
+                }
+                outcome = try await state.handle(line, on: observation, tally: &tally)
+                if outcome != .next { break }
+            }
+        }
+        return Reply(outcome: outcome, tally: tally, cut: nil)
+    }
+
+    /// A reply the provider ended early: worth asking again. Never a stop, a refusal, a
+    /// sign-in or limit problem, or anything from a step itself.
+    static func cutOff(_ error: any Error) -> Bool {
+        switch error {
+        // A connection lost mid-reply arrives as offline (`AssistantError(URLError)`).
+        case AssistantError.cutOff, AssistantError.unreachable, AssistantError.offline: return true
+        case AssistantError.server(let status): return status >= 500
+        default: return false
+        }
+    }
+
+    private struct Reply {
+        var outcome: Outcome
+        var tally: Tally
+        var cut: (any Error)?
     }
 
     /// What a line leaves the run to do.
@@ -144,6 +213,8 @@ public struct AgentRun: Sendable {
     private struct Tally {
         var lines = 0
         var commands = 0
+        /// Commands that ran.
+        var performed = 0
         /// UTF-8 bytes received.
         var text = 0
         /// Why a `done` can't be believed without a look: a line before it couldn't be read,
@@ -271,6 +342,7 @@ public struct AgentRun: Sendable {
                     throw error
                 }
                 performed += 1
+                tally.performed += 1
                 tally.ran(command, live: run.executor.isLive)
                 if case .done(let summary) = command { return .finished(summary) }
                 return .next

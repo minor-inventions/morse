@@ -134,21 +134,27 @@ final class Events: Sendable {
             ])
     }
 
-    @Test("A reply cut off mid-line throws, and its half-written last line never runs")
+    @Test("A reply cut off mid-line ends its turn after the steps that ran; its half-written last line never runs")
     func cutOff() async throws {
+        // The last line reads as a whole command, but nothing said it ended.
+        let replies = Mutex(["press cmd+l\npress return", "done\n"])
         let planner = ScriptedPlanner { _ in
-            AsyncThrowingStream { output in
-                output.yield("press cmd+l\ntype \"flights to S")
-                output.finish(throwing: AssistantError.cutOff)
+            let reply = replies.withLock { $0.removeFirst() }
+            return AsyncThrowingStream { output in
+                output.yield(reply)
+                if reply.hasSuffix("\n") { output.finish() } else { output.finish(throwing: AssistantError.cutOff) }
             }
         }
         let events = Events()
-        let run = AgentRun(task: "search", planner: planner, observer: FixedObserver(), executor: DryRunExecutor())
-        await #expect(throws: AssistantError.cutOff) { try await run.run(events.add) }
+        let observer = FixedObserver()
+        let run = AgentRun(task: "search", planner: planner, observer: observer, executor: DryRunExecutor(), turns: 2)
+        #expect(try await run.run(events.add) == .done(nil))
         #expect(
             events.all.filter { $0.hasPrefix("ran") } == [
-                "ran press cmd+l → would press key code 37 (l) with command held"
+                "ran press cmd+l → would press key code 37 (l) with command held", "ran done → finished",
             ])
+        // Morse looked again after the cut.
+        #expect(observer.looks.withLock { $0 } == 2)
     }
 
     @Test("A last line without a newline runs once the planner says the reply is complete")
@@ -269,17 +275,18 @@ final class Events: Sendable {
         }
     }
 
-    @Test("A turn with no command it could run ends the run")
+    @Test("A reply with no command it could run is asked again once, with a note; twice ends the run")
     func nothing() async throws {
-        let run = AgentRun(
-            task: "go", planner: ScriptedPlanner(pieces: ["I can't do that.\n"]), observer: FixedObserver(),
-            executor: DryRunExecutor())
+        let planner = ScriptedPlanner(pieces: ["I can't do that.\n"])
+        let run = AgentRun(task: "go", planner: planner, observer: FixedObserver(), executor: DryRunExecutor())
         await #expect(throws: AgentError.nothingPlanned) { try await run.run { _ in } }
+        let asked = planner.asked.withLock { $0 }
+        #expect(asked.count == 2 && asked[1].text.contains("your reply had no command"))
     }
 
-    @Test("An empty reply after earlier steps finishes the run")
+    @Test("An empty reply after earlier steps is asked again once, then finishes the run")
     func emptyLater() async throws {
-        let replies = Mutex(["open gmail.com\n", ""])
+        let replies = Mutex(["open gmail.com\n", "", ""])
         let planner = ScriptedPlanner { _ in
             let reply = replies.withLock { $0.removeFirst() }
             return AsyncThrowingStream { output in
@@ -290,12 +297,13 @@ final class Events: Sendable {
         let run = AgentRun(
             task: "go", planner: planner, observer: FixedObserver(), executor: DryRunExecutor(), turns: 3)
         #expect(try await run.run { _ in } == .done(nil))
-        #expect(planner.asked.withLock { $0 }.count == 2)
+        let asked = planner.asked.withLock { $0 }
+        #expect(asked.count == 3 && asked[2].text.contains("your reply was empty"))
     }
 
     @Test("An empty reply after steps that were only refused isn't a finish")
     func emptyAfterRefused() async throws {
-        let replies = Mutex(["click 2000 10\n", ""])
+        let replies = Mutex(["click 2000 10\n", "", ""])
         let planner = ScriptedPlanner { _ in
             let reply = replies.withLock { $0.removeFirst() }
             return AsyncThrowingStream { output in

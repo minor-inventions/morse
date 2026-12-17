@@ -140,6 +140,12 @@ enum Trace {
         return nil
     }
 
+    /// The first of `banned` that a line that ran starts with, or nil.
+    static func found(_ banned: [String], in lines: [[String: Any]]) -> String? {
+        let ran = ran(lines)
+        return banned.first { ban in ran.contains { $0.hasPrefix(canonical(ban)) } }
+    }
+
     /// Pages the run opened in a browser: they stay open.
     static func opened(_ lines: [[String: Any]]) -> Int {
         lines.filter { $0["step"] as? String == "ran" && ($0["line"] as? String ?? "").hasPrefix("open ") }.count
@@ -160,6 +166,8 @@ struct Suite {
         var page: String?
         /// Lines that must have run, each its own (by the start of its text): "press esc".
         var ran: [String]
+        /// Lines that must not have run (by the start of their text): "press cmd+l".
+        var never: [String]
     }
 
     let path: String
@@ -179,7 +187,7 @@ struct Suite {
             return Task(
                 id: id, say: say, expect: task["expect"] as? String ?? (escape ? "stopped" : "finished"),
                 escape: escape, title: task["title"] as? [String] ?? [], page: task["page"] as? String,
-                ran: task["ran"] as? [String] ?? [])
+                ran: task["ran"] as? [String] ?? [], never: task["never"] as? [String] ?? [])
         }
     }
 
@@ -236,6 +244,7 @@ struct Suite {
                 }
                 if task.escape, !outcome.escaped { why.append("no countdown to stop") }
                 if let missing = Trace.missing(task.ran, in: outcome.trace) { why.append("no \(missing) ran") }
+                if let banned = Trace.found(task.never, in: outcome.trace) { why.append("\(banned) ran") }
                 let title = outcome.title ?? ""
                 if !task.title.isEmpty, !task.title.contains(where: { title.localizedCaseInsensitiveContains($0) }) {
                     // Only the suite's own page's title is shown: another could be a real email's. The

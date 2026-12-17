@@ -160,8 +160,21 @@ struct ResponsesPlanner: Planner {
     }
 
     /// An API key's errors: the usual status mapping, never the server's text.
+    /// An error event in the middle of a reply: a quota or rate limit is busy and a refusal
+    /// is a refusal, never worth asking again; a server error, or none named, is a cut-off.
+    static func streamFailure(_ body: Data) -> AssistantError {
+        let event = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
+        let response = event?["response"] as? [String: Any] ?? event
+        let error = response?["error"] as? [String: Any] ?? response
+        switch error?["code"] as? String {
+        case nil, "server_error": return .cutOff
+        case "rate_limit_exceeded", "insufficient_quota": return .busy
+        default: return .refused
+        }
+    }
+
     static func rejectKeyed(status: Int?, body: Data) throws -> Never {
-        guard let status else { throw AssistantError.cutOff }
+        guard let status else { throw streamFailure(body) }
         do {
             try URLSession.check(status, body, refine: { _, _ in nil })
         } catch let error as CleanupError {

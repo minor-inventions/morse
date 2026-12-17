@@ -318,8 +318,10 @@ How it works: Morse looks at the screen (a picture of the whole display and the 
 the app it works in, numbered: the app in front, or the one it just opened) while you talk,
 and when you let go it asks the planner, which writes one command
 per line: open an app or a web address, click, type, press a key or a numbered control,
-scroll, wait, say something, done. Each line runs as soon as it's written. After a step that
-changes the screen, Morse looks again, up to 10 times per request. The planner is the
+scroll, wait, say something, done. Each line runs as soon as it's written; a web address opens
+in a new tab, not over the page you have in front. After a step that changes the screen, Morse
+waits for the screen to settle (at most 1.5 s) and looks again, up to 10 times per request; a
+reply that comes back empty or cut off before anything ran is asked again once more. The planner is the
 assistant's model (Settings → Assistant): your ChatGPT plan, or OpenAI or Anthropic with your
 key. A local model can't plan these yet.
 
