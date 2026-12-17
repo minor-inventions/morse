@@ -52,7 +52,7 @@ struct ConnectionDetail: View {
             if item.cloud == .chatGPT && settings.profile(item)?.status == .ready
                 || !settings.recommended(from: item).isEmpty
             {
-                Button("Use \(item.name) defaults…") { MainWindow.settings.push(.defaults(item)) }.reviewButton()
+                Button("Use \(item.name) defaults…") { MainWindow.settings.push(.defaults(item)) }.morseButton()
             }
             if case .api(let provider) = item, !editingAddress, provider.api == .openAIChat,
                 settings.canUse(provider), provider.models.isEmpty
@@ -106,7 +106,7 @@ struct ConnectionDetail: View {
                         }
                     Button("Save address") {
                         if uses.contains("Cleanup") { confirm = .server } else { changeConnection(.server) }
-                    }.reviewButton().disabled(
+                    }.morseButton().disabled(
                         CleanupSettings.server(at: address) == nil
                             || (address == model.cleanup.address(for: provider) && settings.configured.contains(item))
                     )
@@ -124,7 +124,7 @@ struct ConnectionDetail: View {
                     } else {
                         changeConnection(.replace)
                     }
-                }.reviewButton().disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }.morseButton().disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel((saved ? "Replace " : "Save ") + item.name + " key")
                 if saved {
                     Button("Remove key…", role: .destructive) { confirm = .remove }
@@ -133,7 +133,7 @@ struct ConnectionDetail: View {
                 }
             }
             if saved, let source = settings.connection(item) {
-                Button("Load models") { loading = true }.reviewButton().disabled(loading)
+                Button("Load models") { loading = true }.morseButton().disabled(loading)
                     .accessibilityLabel("Load \(item.name) models")
                     .task(id: loading) {
                         guard loading, !AppDefaults.snapshotting else { return }

@@ -70,7 +70,7 @@ struct DownloadControl: View {
             Button(library.failure == asset ? "Retry" : "Download") {
                 library.download(asset)
             }
-            .reviewButton()
+            .morseButton()
             .disabled(library.active != nil || AppDefaults.snapshotting)
             .accessibilityLabel("Download " + asset.name)
         }

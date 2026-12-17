@@ -209,8 +209,7 @@ private struct Line<Action: View>: View {
     }
 }
 
-/// The setup screen's buttons: the one that moves you forward in the accent, the rest
-/// the Mac's own.
+/// The setup screen's buttons: the one that moves you forward is primary.
 private struct SetupButton: View {
     let title: String
     let primary: Bool
@@ -223,11 +222,6 @@ private struct SetupButton: View {
     }
 
     var body: some View {
-        if primary {
-            Button(title, action: action)
-                .buttonStyle(AccentButtonStyle())
-        } else {
-            Button(title, action: action)
-        }
+        Button(title, action: action).morseButton(primary: primary)
     }
 }

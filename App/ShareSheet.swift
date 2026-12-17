@@ -17,6 +17,7 @@ struct InsightsShareButton: View {
             } label: {
                 Label("Share…", systemImage: "square.and.arrow.up")
             }
+            .morseButton()
             .sheet(isPresented: $sharing) { ShareSheet(card: card) }
             #if DEBUG
                 .onChange(of: ShareSnapshot.shared.open, initial: true) { _, open in sharing = open }
@@ -55,10 +56,10 @@ struct ShareSheet: View {
                 .foregroundStyle(Look.quiet)
                 .padding(.top, Look.Space.x12)
             HStack(spacing: Look.Space.x12) {
-                Button("Save Image…", action: save)
+                Button("Save Image…", action: save).morseButton()
                 Spacer()
-                ShareMenuButton(file: shareFile, copy: copy, save: save)
-                Button("Copy Image", action: copy).keyboardShortcut(.defaultAction)
+                ShareMenuButton(file: shareFile, copy: copy, save: save).morseButton()
+                Button("Copy Image", action: copy).morseButton(primary: true).keyboardShortcut(.defaultAction)
             }
             .disabled(image == nil)
             .padding(.top, Look.Space.x20)

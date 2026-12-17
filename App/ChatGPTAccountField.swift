@@ -36,7 +36,7 @@ struct ChatGPTAccountField: View {
                 HStack {
                     ProgressView().controlSize(.small)
                     Text("Continue in your browser")
-                    Button("Cancel") { login.cancel() }.reviewButton()
+                    Button("Cancel") { login.cancel() }.morseButton()
                 }
             } else if let account {
                 accountControls(account)
@@ -75,7 +75,7 @@ struct ChatGPTAccountField: View {
             let loaded = settings.catalogs[.chatGPT(account.id)] != nil
             HStack(spacing: Look.Space.x12) {
                 Button(loaded ? "Refresh models" : "Load models") { loading = true }
-                    .reviewButton()
+                    .morseButton()
                     .accessibilityLabel(loaded ? "Refresh ChatGPT models" : "Load ChatGPT models")
                     .disabled(loading)
                     .task(id: loading) {
@@ -101,7 +101,7 @@ struct ChatGPTAccountField: View {
                 Button("Resume") {
                     if reactivates { restoring = true } else { resume(account.id) }
                 }
-                .reviewButton()
+                .morseButton()
                 .accessibilityLabel("Resume ChatGPT")
             } else {
                 if account.status == .denied {
@@ -110,7 +110,7 @@ struct ChatGPTAccountField: View {
                 }
                 Button(account.status == .needsPermission ? "Enable ChatGPT plan access" : "Sign in again") {
                     if reactivates { restoring = true } else { signIn(account.id) }
-                }.reviewButton().accessibilityLabel(
+                }.morseButton().accessibilityLabel(
                     account.status == .needsPermission ? "Enable ChatGPT plan access" : "Sign in to ChatGPT again")
             }
             if account.status != .signedOut {
@@ -138,7 +138,7 @@ struct ChatGPTAccountField: View {
     }
 
     private var connect: some View {
-        Button("Continue with ChatGPT") { signIn(nil) }.reviewButton(prominent: true).fixedSize()
+        Button("Continue with ChatGPT") { signIn(nil) }.morseButton(primary: true).fixedSize()
     }
 
     private var reactivates: Bool {

@@ -80,7 +80,7 @@ struct ModelPicker: View {
                 } else if let missing {
                     DownloadControl(model: model, asset: missing)
                 } else if case .speech(let speech) = choice, selected, model.speechModels.active != speech {
-                    Button("Retry") { Task { await model.speechModels.choose(speech) } }.reviewButton()
+                    Button("Retry") { Task { await model.speechModels.choose(speech) } }.morseButton()
                         .accessibilityLabel("Retry loading " + title)
                 }
             }

@@ -22,7 +22,7 @@ struct UpdateSettings: View {
                 }
                 if status.staysOnBeta { note(status) }
                 HStack(spacing: Look.Space.x12) {
-                    Button("Check Now") { updates.checkNow() }.reviewButton()
+                    Button("Check Now") { updates.checkNow() }.morseButton()
                         .disabled(updates.check == .checking)
                     TimelineView(.everyMinute) { context in
                         Text(updates.check.text(now: context.date)).font(Look.callout, tabular: true)
