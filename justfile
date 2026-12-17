@@ -79,12 +79,14 @@ _snapshots-here folder *args: build
 # release → paste. Restarts Morse in test mode (quit it after). `--runs N`,
 # `--mode hold|tap|both`, `--quiet` (also at 8% volume, like a mic far away). On the check
 # host when one answers (`--json` is copied back); `--here` always here.
+[positional-arguments]
 live-test *args:
-    scripts/on-host.sh live-test {{args}}
+    scripts/on-host.sh live-test "$@"
 
+[positional-arguments]
 _live-test-here *args: build
     swiftc -o .build/live-test scripts/live-test/*.swift
-    scripts/app-lock.sh scripts/live-test-run.sh "{{app}}" {{args}}
+    scripts/app-lock.sh scripts/live-test-run.sh "{{app}}" "$@"
 
 # Do it, live: `just live-do "open gmail"` says the request to the Debug app in place of the
 # mic and holds ⌃⇧Space, then prints key release → first step and how it ended, failing unless
@@ -105,11 +107,12 @@ _live-do:
 
 # The live test against an optimized build, like the one `just install` puts in
 # Applications (with the test hook, which installed builds don't have).
+[positional-arguments]
 live-test-release *args: gen
     xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
         -derivedDataPath .build/xcode-live {{xcflags}} build SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) LIVE_TEST'
     swiftc -o .build/live-test scripts/live-test/*.swift
-    scripts/app-lock.sh .build/live-test ".build/xcode-live/Build/Products/Release/{{app_name}}.app" {{args}}
+    scripts/app-lock.sh .build/live-test ".build/xcode-live/Build/Products/Release/{{app_name}}.app" "$@"
 
 # Build an optimized (Release) Morse Dev and put it in /Applications as "Morse Dev.app",
 # replacing the one there. A downloaded Morse.app beside it is left alone (opening one quits the other).
