@@ -13,12 +13,17 @@ extension ScreenReader {
         /// The title of its window.
         public var window: String
         public var pid: Int32
+        /// The label names what's clicked (the control, or the button it's in), not a page, window
+        /// or group around it: Chrome's page area is named after the page, whatever is under the
+        /// point.
+        public var own: Bool
 
-        public init(role: String, label: String, window: String, pid: Int32) {
+        public init(role: String, label: String, window: String, pid: Int32, own: Bool = true) {
             self.role = role
             self.label = label
             self.window = window
             self.pid = pid
+            self.own = own
         }
     }
 
@@ -35,23 +40,51 @@ extension ScreenReader {
         else { return nil }
         let window = title(of: found)
         guard !secure else { return Hit(role: kAXSecureTextFieldSubrole, label: "", window: window, pid: pid) }
-        // An icon or text inside a button is what's hit, but the button is what's pressed:
-        // its role and name are what the rules need.
-        var hit = Hit(role: role, label: name(of: found, role: role) ?? "", window: window, pid: pid)
+        var naming = Naming(role: role, name: name(of: found, role: role), window: window, pid: pid)
         var node = element(found, kAXParentAttribute).map({ quick($0) })
-        for _ in 0..<3 where !pressable.contains(hit.role) {
+        for _ in 0..<3 where !naming.done {
             guard let current = node, let (role, secure) = kind(of: current) else { break }
             if secure { return Hit(role: kAXSecureTextFieldSubrole, label: "", window: window, pid: pid) }
-            if pressable.contains(role) {
-                hit.role = role
-                if let name = name(of: current, role: role) { hit.label = name }
-            } else if hit.label.isEmpty, let name = name(of: current, role: role) {
-                hit.label = name
-            }
+            naming.parent(role: role, name: name(of: current, role: role))
             node = element(current, kAXParentAttribute).map({ quick($0) })
         }
-        return hit
+        return naming.hit
     }
+
+    /// Names a hit from the element under the point up through its parents. An icon or text
+    /// inside a button is what's hit, but the button is what's pressed: its role and name are
+    /// what the rules need. A name borrowed from a page, window or group around the point
+    /// isn't the hit's own.
+    struct Naming {
+        private(set) var hit: Hit
+        /// Done once the hit is something a click presses.
+        var done: Bool { ScreenReader.pressable.contains(hit.role) }
+
+        init(role: String, name: String?, window: String, pid: Int32) {
+            hit = Hit(role: role, label: name ?? "", window: window, pid: pid, own: Self.own(role, name))
+        }
+
+        mutating func parent(role: String, name: @autoclosure () -> String?) {
+            if ScreenReader.pressable.contains(role) {
+                hit.role = role
+                if let name = name() { (hit.label, hit.own) = (name, true) }
+            } else if hit.label.isEmpty, let name = name() {
+                (hit.label, hit.own) = (name, Self.own(role, name))
+            }
+        }
+
+        private static func own(_ role: String, _ name: String?) -> Bool {
+            name == nil || !ScreenReader.surroundings.contains(role)
+        }
+    }
+
+    /// Roles whose name says where a click is, not what it presses: a page, a window, a group,
+    /// a list, a row. Chrome answers a point with its last answer when the point lies inside
+    /// it, so after a query on a page's main group (or a row), a query on the Send button in it
+    /// can get the group (or the row) back: such a name never clears a click.
+    static let surroundings: Set<String> = containers.union([
+        kAXApplicationRole, kAXWindowRole, kAXSheetRole, kAXSplitGroupRole, kAXLayoutAreaRole,
+    ])
 
     /// Roles a click presses, whatever inside them it lands on.
     static let pressable: Set<String> = ["AXButton", "AXLink", "AXMenuItem", "AXMenuButton", "AXPopUpButton"]

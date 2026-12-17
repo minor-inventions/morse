@@ -1,0 +1,183 @@
+import MorseCore
+import SwiftUI
+
+/// The Insights page's tape: one line per week with its first day and its words, the apps
+/// this week beside it when there's room, and the key. Pointing at a day shows its words
+/// and dictations right under it.
+struct InsightsTapeBlock: View {
+    let readout: InsightsPage
+    let roomy: Bool
+    @Binding var hovered: Date?
+    let appName: (String) -> String
+
+    private typealias Page = Look.Print.Page
+
+    var body: some View {
+        // The key stacks beside the apps while they're taller than the tape; under a long
+        // tape it's one line.
+        let stacked = readout.lines.count + 1 < readout.apps.count + 2
+        VStack(alignment: .leading, spacing: 0) {
+            if roomy {
+                HStack(alignment: .top, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        lines
+                        if stacked { key(stacked: true) }
+                    }
+                    Spacer(minLength: cells(2))
+                    apps
+                }
+                if !stacked { key(stacked: false) }
+            } else {
+                lines
+                key(stacked: true)
+                if !readout.apps.isEmpty {
+                    gap
+                    apps
+                }
+            }
+        }
+    }
+
+    private var lines: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(readout.lines.enumerated()), id: \.offset) { _, line in
+                HStack(spacing: 0) {
+                    Group {
+                        Text(line.label).frame(width: cells(Page.total), alignment: .leading)
+                        Text(line.words).fixedSize().frame(width: cells(Page.totalWidth), alignment: .trailing)
+                    }
+                    .font(line.isThisWeek ? Page.strong : Page.text)
+                    .foregroundStyle(line.isThisWeek ? Page.ink : Page.quiet)
+                    .accessibilityHidden(true)
+                    Color.clear.frame(width: cells(Page.tape - Page.total - Page.totalWidth))
+                    let crossed = line.isThisWeek ? readout.milestone : nil
+                    TapeLine(
+                        marks: line.days.map(\.mark), scale: .page, companion: line.isThisWeek,
+                        hovered: line.days.first { $0.date == hovered }?.mark.start, looksUp: crossed != nil
+                    )
+                    .overlay(alignment: .topLeading) { pointers(line) }
+                    .overlay(alignment: .topLeading) { crossed.map { milestone($0, after: line) } }
+                    .zIndex(1)
+                }
+                .frame(height: Page.row)
+                .zIndex(line.days.contains { $0.date == hovered } ? 1 : 0)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(line.spoken)
+            }
+        }
+    }
+
+    /// Board frame P5: "crossed 100,000 today" on the row above the companion, starting where
+    /// it does, or past last week's marks when that line runs longer. Only on the crossing day;
+    /// the page's other days leave it out.
+    private func milestone(_ number: String, after line: InsightsPage.Line) -> some View {
+        func end(_ line: InsightsPage.Line?) -> Int { line?.days.last.map { $0.mark.start + $0.mark.cells } ?? 0 }
+        let above = readout.lines.dropLast().last
+        let cells = max(end(line), end(above))
+        return (Text("crossed ") + Text(number).font(Page.strong) + Text(" today"))
+            .fixedSize()
+            .frame(height: Page.row)
+            .offset(x: TapeScale.page.companionStart(after: cells), y: -Page.row)
+            .allowsHitTesting(false)
+            .accessibilityLabel("Crossed \(number) words today")
+    }
+
+    /// Hover targets over each day, and the hovered day's tooltip hanging under it.
+    private func pointers(_ line: InsightsPage.Line) -> some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(line.days, id: \.mark.start) { day in
+                Color.clear
+                    .frame(width: CGFloat(day.mark.cells) * Page.cell, height: Page.row)
+                    .contentShape(Rectangle())
+                    .onHover { inside in
+                        if inside { hovered = day.date } else if hovered == day.date { hovered = nil }
+                    }
+                    .offset(x: CGFloat(day.mark.start) * Page.cell)
+                    .accessibilityElement()
+                    .accessibilityLabel(day.tip)
+                if day.date == hovered {
+                    let end = CGFloat(day.mark.start + day.mark.cells) * Page.cell - Page.tipInset
+                    InsightsTip(text: day.tip)
+                        .frame(width: end, alignment: .trailing)
+                        .offset(y: Page.row / 2 + Page.tipInset)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+    }
+
+    private var apps: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !readout.apps.isEmpty {
+                HStack(spacing: Page.cell) {
+                    Text("Apps").font(Page.strong)
+                    Text("this week").foregroundStyle(Page.quiet)
+                }
+                .frame(height: Page.row)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                Text("dictations").foregroundStyle(Page.quiet)
+                    .frame(width: cells(Page.apps), height: Page.row, alignment: .trailing)
+                    .accessibilityHidden(true)
+                ForEach(readout.apps, id: \.bundleID) { app in
+                    HStack(spacing: 0) {
+                        Text(appName(app.bundleID)).foregroundStyle(Page.quiet).lineLimit(1)
+                            .truncationMode(.middle)
+                            .frame(width: cells(Page.appName), alignment: .leading)
+                        Text(app.dictations).frame(width: cells(Page.apps - Page.appName), alignment: .trailing)
+                    }
+                    .frame(height: Page.row)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .frame(width: cells(Page.apps), alignment: .leading)
+    }
+
+    /// What a dot, a dash and a gap mean: one line under a long tape, else one item a line.
+    @ViewBuilder private func key(stacked: Bool) -> some View {
+        let items = InsightsPage.key.map { item in
+            HStack(spacing: 0) {
+                TapeLine(marks: item.marks, scale: .page, color: Page.quiet)
+                    .frame(width: stacked ? cells(Page.legend) : nil, alignment: .leading)
+                    .padding(.trailing, stacked ? 0 : Page.cell)
+                Text(item.text).foregroundStyle(Page.quiet)
+            }
+            .frame(height: Page.row)
+        }
+        Group {
+            if stacked {
+                VStack(alignment: .leading, spacing: 0) { ForEach(items.indices, id: \.self) { items[$0] } }
+            } else {
+                HStack(spacing: cells(4)) { ForEach(items.indices, id: \.self) { items[$0] } }
+            }
+        }
+        .padding(.top, Page.row)
+        .padding(.leading, cells(Page.tape))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var gap: some View { Color.clear.frame(height: Page.row) }
+
+    private func cells(_ count: Int) -> CGFloat { CGFloat(count) * Page.cell }
+}
+
+/// The tooltip under a hovered day: like the Mac's own, drawn here so it sits right under
+/// the mark (board frame P1) and shows in snapshots.
+private struct InsightsTip: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(Look.Print.Page.tip)
+            .monospacedDigit()
+            .foregroundStyle(Look.ink)
+            .padding(.horizontal, Look.Space.x6)
+            .padding(.vertical, Look.Space.x4)
+            .background(Look.sheet, in: RoundedRectangle(cornerRadius: Look.Radius.xs))
+            .overlay(RoundedRectangle(cornerRadius: Look.Radius.xs).strokeBorder(Look.rule))
+            .shadow(color: Look.Float.color, radius: Look.Space.x6, y: Look.Space.x2)
+            .fixedSize()
+    }
+}
