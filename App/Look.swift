@@ -30,7 +30,6 @@ enum Look {
     static let now = color(Tone(0xD63F26), Tone(0xFF5A3D))
     /// The tape's other days: ink, dimmed in dark so the numbers stay crisper than the marks.
     static let tapeMark = color(Tone(0x21201E), Tone(0xD6D2CA), Tone(0x0E0D0B), Tone(0xFFFFFF))
-    /// Links in the window: ink, underlined where used, until Morse's color work.
     static let windowLink = color(Tone(0x21201E), Tone(0xF2F1EE), Tone(0x0E0D0B), Tone(0xFFFFFF))
     /// Hairlines and edges. Solid with Increase Contrast.
     static let rule = color(Tone(0x21201E, 0.10), Tone(0xF2F1EE, 0.10), Tone(0x4A4742), Tone(0xD8D5CF))
@@ -79,13 +78,10 @@ enum Look {
     /// Contrast); with some transparency, the pill's pre-26 fallback and the label under a mark.
     static let capsule = color(Tone(0x211F1B), Tone(0x211F1B))
     static let capsuleInk = Color.white
-    /// Only the action that moves you forward, as a fill: near-black on light paper, white on
-    /// dark, until Morse's color work. `onAccent` on it is 16:1 or more.
+    /// The one forward action's fill, ink until Morse's color work; `onAccent` on it is 16:1 or more.
     static let accent = color(Tone(0x21201E), Tone(0xFFFFFF), Tone(0x0E0D0B), Tone(0xFFFFFF))
-    /// Words on an `accent` fill.
     static let onAccent = color(Tone(0xFFFFFF), Tone(0x21201E), Tone(0xFFFFFF), Tone(0x0E0D0B))
-    /// The accent as text or a line, such as a key being recorded (15:1 or more on paper).
-    static let accentText = color(Tone(0x21201E), Tone(0xFFFFFF), Tone(0x0E0D0B), Tone(0xFFFFFF))
+    static let accentText = accent
     /// Problem text and failed states. Always with words that say what's wrong.
     static let danger = color(Tone(0xB3261E), Tone(0xFF7B6E), Tone(0x8C1A14), Tone(0xFF9C92))
     /// A symbol that needs attention.
