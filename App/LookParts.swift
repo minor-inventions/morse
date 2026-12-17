@@ -322,6 +322,8 @@ struct KeySurface: ViewModifier {
 /// The one action that moves you forward: filled with `Look.accent`, its words in
 /// `Look.onAccent`, so they stay dark on the white fill in dark mode.
 struct AccentButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Look.bodyStrong)
@@ -329,7 +331,7 @@ struct AccentButtonStyle: ButtonStyle {
             .padding(.horizontal, Look.Space.x16)
             .padding(.vertical, Look.Space.x6)
             .background(Look.accent, in: Capsule())
-            .opacity(configuration.isPressed ? 0.8 : 1)
+            .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
             .contentShape(Capsule())
     }
 }
