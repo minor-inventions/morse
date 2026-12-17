@@ -21,6 +21,9 @@ jobs:
       - id: setup
         run: |
           scripts/ci-setup.sh xcodegen
+          # Both jobs use one Xcode, whichever image they get, so job two can read job one's cache.
+          x=/Applications/Xcode_27.2.0.app; ls -d "$x"; sudo xcode-select -s "$x/Contents/Developer"
+          echo "DEVELOPER_DIR=$x/Contents/Developer" >> "$GITHUB_ENV"; export DEVELOPER_DIR="$x/Contents/Developer"
           echo "xcode=$(xcodebuild -version | shasum | cut -c1-12)" >> "$GITHUB_OUTPUT"
           mkdir -p Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
           cp Packages/MorseKit/Package.resolved Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
@@ -34,11 +37,14 @@ jobs:
         run: |
           . scripts/release-identity.sh
           public_key=$(sed -n 's/^ *MORSE_UPDATE_PUBLIC_KEY: *"\(.*\)"$/\1/p' project.yml)
+          build=$(plutil -extract CFBundleVersion raw "$RUNNER_TEMP/new.xcarchive/Products/Applications/Morse.app/Contents/Info.plist")
+          short=$(plutil -extract CFBundleShortVersionString raw "$RUNNER_TEMP/new.xcarchive/Products/Applications/Morse.app/Contents/Info.plist")
+          echo "the same version as release.sh's: $short ($build)"
           start=$(date +%s)
           xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
             -derivedDataPath "$RUNNER_TEMP/old-derived" -archivePath "$RUNNER_TEMP/old.xcarchive" -quiet archive \
             -onlyUsePackageVersionsFromResolvedFile \
-            MARKETING_VERSION=0.4.0 CURRENT_PROJECT_VERSION=9001 \
+            MARKETING_VERSION="$short" CURRENT_PROJECT_VERSION="$build" \
             MORSE_UPDATE_FEED="https://github.com/minor-inventions/morse-releases/releases/latest/download/appcast.xml" \
             MORSE_BETA_UPDATE_FEED="https://raw.githubusercontent.com/minor-inventions/morse-releases/main/beta/appcast.xml" \
             MORSE_UPDATE_PUBLIC_KEY="$public_key" MORSE_APP_NAME="$RELEASE_APP_NAME" MORSE_BUNDLE_ID="$RELEASE_BUNDLE_ID" \
@@ -97,6 +103,9 @@ jobs:
       - id: setup
         run: |
           scripts/ci-setup.sh xcodegen
+          # Both jobs use one Xcode, whichever image they get, so job two can read job one's cache.
+          x=/Applications/Xcode_27.2.0.app; ls -d "$x"; sudo xcode-select -s "$x/Contents/Developer"
+          echo "DEVELOPER_DIR=$x/Contents/Developer" >> "$GITHUB_ENV"; export DEVELOPER_DIR="$x/Contents/Developer"
           echo "xcode=$(xcodebuild -version | shasum | cut -c1-12)" >> "$GITHUB_OUTPUT"
           mkdir -p Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
           cp Packages/MorseKit/Package.resolved Morse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
