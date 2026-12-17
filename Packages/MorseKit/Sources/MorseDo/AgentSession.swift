@@ -257,10 +257,11 @@ public final class AgentSession {
         let type = String(describing: Swift.type(of: error))
         let mirror = Mirror(reflecting: error)
         guard mirror.displayStyle == .enum else { return type }
-        // A case with a payload names itself here; one without does through its description,
-        // unless that's written for people.
+        // A case with a payload names itself here; one without does through its description
+        // when that's one word (its name), never a sentence written for people.
         if let label = mirror.children.first?.label { return type + "." + label }
-        return error is any CustomStringConvertible ? type : type + "." + String(describing: error)
+        let name = String(describing: error)
+        return name.count <= 40 && name.allSatisfy(\.isLetter) ? type + "." + name : type
     }
 
     private func end(_ last: Phase) {
