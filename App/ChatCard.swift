@@ -311,8 +311,9 @@ private enum CardInset {
     static let shortestRamp: CGFloat = 72
     /// How far the haze runs below the chat: under the card, to the panel's bottom.
     static let hazeBelow: CGFloat = 4 + 104 + Pill.shadowRoom
-    /// How far the glass sheet runs below the chat: to the card's bottom.
-    static let sheetBelow: CGFloat = 4 + 104
+    /// How far the glass sheet runs below the chat: under the card, to the panel's bottom
+    /// edge, so the blur starts at the very bottom.
+    static let sheetBelow: CGFloat = 4 + 104 + Pill.shadowRoom
     static let space = "chat"
     static let bubbleWidth: CGFloat = 280
     static let bubbleRadius: CGFloat = 18

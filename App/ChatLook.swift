@@ -11,8 +11,8 @@ enum ChatLook: String {
     case glass
     /// As `glass`, with the clearer Liquid Glass: more of what's behind shows, less blurred.
     case clear
-    /// One Liquid Glass sheet behind the whole conversation and the card, its top edge
-    /// feathered; the bubbles keep their dark glass on it.
+    /// One Liquid Glass sheet behind the whole conversation and the card, from the panel's
+    /// bottom edge up, its top edge feathered; the bubbles keep their dark glass on it.
     case sheet
 
     static var current: ChatLook {
@@ -29,8 +29,10 @@ enum ChatLook: String {
     var glassBubbles: Bool { self == .glass || self == .clear }
 }
 
-/// One Liquid Glass sheet, as tall as the chat and the card together, in the Mac's own
-/// appearance, faded in over its top `fade` points so it has no hard top edge.
+/// One Liquid Glass sheet, as tall as the chat and the card together and down to the panel's
+/// bottom edge, in the Mac's own appearance: square at the bottom, so the blur starts there
+/// with no clear strip under the card, and faded in over its top `fade` points so it has no
+/// hard top edge.
 struct ChatGlassSheet: View {
     let size: CGSize
     static let fade: CGFloat = 64
@@ -40,7 +42,7 @@ struct ChatGlassSheet: View {
         if #available(macOS 26, *) {
             Color.clear
                 .frame(width: size.width, height: size.height)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
+                .glassEffect(.regular, in: Self.shape)
                 .environment(\.appearsActive, true)
                 .environment(\.colorScheme, Self.scheme)
                 .mask {
@@ -53,6 +55,10 @@ struct ChatGlassSheet: View {
                 }
         }
     }
+
+    private static let shape = UnevenRoundedRectangle(
+        topLeadingRadius: radius, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: radius,
+        style: .continuous)
 
     @MainActor private static var scheme: ColorScheme {
         HazeLayer.appearance?.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
