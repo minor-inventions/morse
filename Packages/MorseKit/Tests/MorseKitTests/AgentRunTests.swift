@@ -136,19 +136,25 @@ final class Events: Sendable {
 
     @Test("A reply cut off mid-line ends its turn after the steps that ran; its half-written last line never runs")
     func cutOff() async throws {
+        // The last line reads as a whole command, but nothing said it ended.
+        let replies = Mutex(["press cmd+l\npress return", "done\n"])
         let planner = ScriptedPlanner { _ in
-            AsyncThrowingStream { output in
-                output.yield("press cmd+l\ntype \"flights to S")
-                output.finish(throwing: AssistantError.cutOff)
+            let reply = replies.withLock { $0.removeFirst() }
+            return AsyncThrowingStream { output in
+                output.yield(reply)
+                if reply.hasSuffix("\n") { output.finish() } else { output.finish(throwing: AssistantError.cutOff) }
             }
         }
         let events = Events()
-        let run = AgentRun(task: "search", planner: planner, observer: FixedObserver(), executor: DryRunExecutor())
-        #expect(try await run.run(events.add) == .outOfTurns)
+        let observer = FixedObserver()
+        let run = AgentRun(task: "search", planner: planner, observer: observer, executor: DryRunExecutor(), turns: 2)
+        #expect(try await run.run(events.add) == .done(nil))
         #expect(
             events.all.filter { $0.hasPrefix("ran") } == [
-                "ran press cmd+l → would press key code 37 (l) with command held"
+                "ran press cmd+l → would press key code 37 (l) with command held", "ran done → finished",
             ])
+        // Morse looked again after the cut.
+        #expect(observer.looks.withLock { $0 } == 2)
     }
 
     @Test("A last line without a newline runs once the planner says the reply is complete")

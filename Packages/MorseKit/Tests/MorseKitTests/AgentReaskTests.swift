@@ -42,4 +42,19 @@ import Testing
         let refused = AgentRun(task: "go", planner: badKey, observer: FixedObserver(), executor: DryRunExecutor())
         await #expect(throws: AssistantError.badKey) { try await refused.run { _ in } }
     }
+
+    @Test("A step that fails with a network error ends the run: it's never taken for a cut-off reply")
+    func stepErrorIsNotCutOff() async throws {
+        struct Offline: CommandExecutor {
+            var isLive: Bool { true }
+            func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
+                throw AssistantError.offline
+            }
+        }
+        let planner = ScriptedPlanner(pieces: ["press return\n"])
+        let run = AgentRun(task: "send", planner: planner, observer: FixedObserver(), executor: Offline(), turns: 3)
+        await #expect(throws: AssistantError.offline) { _ = try await run.run { _ in } }
+        // Asked once: the input may have gone, so it's never planned again.
+        #expect(planner.asked.withLock { $0.count } == 1)
+    }
 }

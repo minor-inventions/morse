@@ -84,6 +84,8 @@ public struct AgentRun: Sendable {
             if let acted {
                 let settling = state.clock.now
                 await observer.settle(after: acted)
+                // Esc while it settled: no look after a stop.
+                try Task.checkCancellation()
                 state.mark(.settle, took: State.ms(state.clock.now - settling))
             }
             let looking = state.clock.now
@@ -141,26 +143,29 @@ public struct AgentRun: Sendable {
         var lined = false
         var tally = Tally()
         var outcome = Outcome.next
-        do {
-            reading: for try await text in planner.plan(request) {
-                tally.text += text.utf8.count
-                // Leaving the reply's loop ends its stream, which cancels the request.
-                guard tally.text <= AgentRun.mostText else { throw AgentError.runaway }
-                if !started {
-                    started = true
-                    state.record(.firstToken) { .firstText(turn: turn, at: $0) }
-                }
-                for line in lines.feed(text) {
-                    if !lined {
-                        lined = true
-                        state.mark(.firstLine)
-                    }
-                    outcome = try await state.handle(line, on: observation, tally: &tally)
-                    if outcome != .next { break reading }
-                }
+        // Only the reply's own errors can be a cut-off: a step's error always ends the run.
+        var reply = planner.plan(request).makeAsyncIterator()
+        reading: while true {
+            let next: String?
+            do { next = try await reply.next() } catch let error where Self.cutOff(error) {
+                return Reply(outcome: outcome, tally: tally, cut: error)
             }
-        } catch let error where Self.cutOff(error) {
-            return Reply(outcome: outcome, tally: tally, cut: error)
+            guard let text = next else { break }
+            tally.text += text.utf8.count
+            // Leaving the reply's loop ends its stream, which cancels the request.
+            guard tally.text <= AgentRun.mostText else { throw AgentError.runaway }
+            if !started {
+                started = true
+                state.record(.firstToken) { .firstText(turn: turn, at: $0) }
+            }
+            for line in lines.feed(text) {
+                if !lined {
+                    lined = true
+                    state.mark(.firstLine)
+                }
+                outcome = try await state.handle(line, on: observation, tally: &tally)
+                if outcome != .next { break reading }
+            }
         }
         // The planner said its reply is complete: a last line without a newline counts.
         if outcome == .next {
@@ -180,9 +185,9 @@ public struct AgentRun: Sendable {
     /// sign-in or limit problem, or anything from a step itself.
     static func cutOff(_ error: any Error) -> Bool {
         switch error {
-        case AssistantError.cutOff, AssistantError.unreachable: return true
+        // A connection lost mid-reply arrives as offline (`AssistantError(URLError)`).
+        case AssistantError.cutOff, AssistantError.unreachable, AssistantError.offline: return true
         case AssistantError.server(let status): return status >= 500
-        case let error as URLError: return error.code == .networkConnectionLost
         default: return false
         }
     }

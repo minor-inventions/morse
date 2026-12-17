@@ -558,7 +558,9 @@ picked, and speaks the streamed answer.
   is sent; a take that ends without a request drops it, and a dropped look stops reading. Key
   down also sends one `HEAD` to the planner's provider root, for a ChatGPT plan as for a key,
   with no key, request, screen or cookie. A numbered control whose name changed since the look
-  is refused, since the gate judged it by the name it was read with. The planner's lines are
+  is refused, since the gate judged it by the name it was read with. After steps, the next
+  look waits for the screen to settle (`Settle.swift`) by comparing glances: 64-pixel-wide grey
+  copies of the display, kept in memory for that wait only, none taken while a password shows. The planner's lines are
   untrusted: a hostile page can inject instructions. The grammar (`Grammar.swift`) is strict
   and refuses anything it can't read exactly; `open` takes only an installed app's name, an
   http(s) address or a `mailto:` draft, never a path or another scheme (`Opener.swift`); a
