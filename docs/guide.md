@@ -319,8 +319,10 @@ request stops, and Morse reopens once it's on. Building from source? Run
 can't settle while it acts: None, or OpenAI (using the OpenAI API key saved under Providers).
 It can add a countdown, never take one away; when it refuses, takes over 3 seconds or answers
 badly, the step counts down. With None, a step the rules can't judge (a key like Return or a
-letter outside a text field, a typed return, a point or control without a name of its own
-Accessibility can read, not just a page's, group's, list's or row's around it) counts down.
+letter outside a text field, a typed return, typing that replaces all the text already in a
+multi-line field,
+a point or control without a name of its own Accessibility can read, not just a page's,
+group's, list's or row's around it) counts down.
 `just decide-eval` scores the rules and the model on a labelled set (`evals/decisions/`).
 
 ## Privacy

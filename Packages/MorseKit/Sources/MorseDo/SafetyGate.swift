@@ -17,10 +17,13 @@ public struct Confirmation: Sendable, Equatable {
     public var target: String
     /// Who flagged it: "rules", or the decision model.
     public var source: String
+    /// What happens to `target`: "press", or "replace the text in".
+    public var action: String
 
-    public init(target: String, source: String) {
+    public init(target: String, source: String, action: String = "press") {
         self.target = target
         self.source = source
+        self.action = action
     }
 }
 
@@ -34,10 +37,14 @@ public protocol TargetReader: Sendable {
     /// The text in the field that has focus in the app with `pid`, or nil when it can't be read
     /// (or is a password field, never read).
     func text(pid: Int32) async -> String?
+    /// Whether all of the text in the multi-line field that has focus is selected, so typing
+    /// replaces it.
+    func replacing(pid: Int32) async -> Bool
 }
 
 extension TargetReader {
     public func text(pid: Int32) async -> String? { nil }
+    public func replacing(pid: Int32) async -> Bool { false }
 }
 
 /// Accessibility on this Mac, through the same window list input uses.
@@ -61,6 +68,8 @@ public struct MacTargets: TargetReader {
     public func focus(pid: Int32) async -> ScreenReader.Hit? { ScreenReader.focus(pid: pid) }
 
     public func text(pid: Int32) async -> String? { ScreenReader.focusedText(pid: pid) }
+
+    public func replacing(pid: Int32) async -> Bool { ScreenReader.focusSelectsAll(pid: pid) }
 }
 
 /// Stands before the executor: asks whether a step could send, delete or pay, and if so has it
@@ -87,7 +96,10 @@ public struct SafetyGate: Sendable {
 
     public func check(_ command: AgentCommand, on observation: Sight) async -> GateVerdict {
         guard let reach = await reach(command, on: observation) else { return .go }
-        if reach.always { return .confirm(Confirmation(target: reach.name, source: "rules")) }
+        let confirm = { (source: String) in
+            GateVerdict.confirm(Confirmation(target: reach.name, source: source, action: reach.action))
+        }
+        if reach.always { return confirm("rules") }
         let context = DecisionContext(
             text: "The assistant is about to \(reach.step) in \(reach.facts.app.isEmpty ? "an app" : reach.facts.app)"
                 + (reach.facts.window.isEmpty ? "." : ", window \"\(reach.facts.window)\"."),
@@ -95,14 +107,14 @@ public struct SafetyGate: Sendable {
             target: reach.facts)
         guard let answer = await decisions.decide([.risk], in: context).first else { return .go }
         if answer.value == .unanswered(.noModel), !reach.judged {
-            return .confirm(Confirmation(target: reach.name, source: "rules, with no decision model to ask"))
+            return confirm("rules, with no decision model to ask")
         }
         switch Self.reading(answer) {
         case .safe: return .go
-        case .risky: return .confirm(Confirmation(target: reach.name, source: answer.source))
+        case .risky: return confirm(answer.source)
         case .unanswered:
             let model = answer.source.isEmpty ? "the decision model" : answer.source
-            return .confirm(Confirmation(target: reach.name, source: "\(model), which didn't answer"))
+            return confirm("\(model), which didn't answer")
         }
     }
 
@@ -128,6 +140,8 @@ public struct SafetyGate: Sendable {
         var facts: ControlFacts
         /// For the pill: "Send".
         var name: String
+        /// For the pill: what happens to `name`.
+        var action = "press"
         /// For the decision model: "press the button "Send"".
         var step: String
         /// Waits on the countdown without asking: what it reaches can't be read in time.
@@ -162,11 +176,19 @@ public struct SafetyGate: Sendable {
             guard let control = observation.control(number) else { return nil }
             return Self.control(control, number, observation, step: "press")
         case .typeInto(let number, let text):
+            guard let control = observation.control(number) else { return nil }
             let tabs = Self.tabsAway(text)
-            guard text.contains(where: \.isNewline) || tabs, let control = observation.control(number) else {
-                return nil
-            }
-            var reach = Self.control(control, number, observation, step: "type text ending in return into")
+            // `type #N` sets a field whole: in a multi-line field holding text, the user's draft
+            // would be gone. A single-line field is replaced as asked.
+            let replaces = Self.replaces(control)
+            let returns = text.contains(where: \.isNewline)
+            guard returns || tabs || replaces else { return nil }
+            let step =
+                replaces
+                ? "replace the text\(returns ? ", typing text ending in return," : "") in"
+                : "type text ending in return into"
+            var reach = Self.control(control, number, observation, step: step)
+            if replaces { reach.action = "replace the text in" }
             reach.always = tabs
             reach.judged = false
             return reach
@@ -181,8 +203,16 @@ public struct SafetyGate: Sendable {
             // letter fires a web page's shortcut.
             let focus = await focus(observation)
             let returns = text.contains(where: \.isNewline)
-            guard returns || Self.tabsAway(text) || !Self.editable(focus) else { return nil }
-            var reach = keys(returns ? "type text ending in return" : "type keys", at: focus, observation)
+            // After select-all in a draft, typing replaces the whole draft.
+            var replaces = false
+            if Self.editable(focus), let pid = observation.pid { replaces = await targets.replacing(pid: pid) }
+            guard returns || Self.tabsAway(text) || !Self.editable(focus) || replaces else { return nil }
+            let typing = returns ? "type text ending in return" : "type keys"
+            var reach = keys(replaces ? "replace all the selected text: " + typing : typing, at: focus, observation)
+            if replaces {
+                reach.action = "replace the text in"
+                reach.name = focus.map { $0.label.isEmpty ? $0.window : $0.label } ?? reach.name
+            }
             reach.always = Self.tabsAway(text)
             return reach
         case .move, .scroll, .focus, .open, .wait, .say, .done:
@@ -213,6 +243,11 @@ public struct SafetyGate: Sendable {
     private func focus(_ observation: Sight) async -> ScreenReader.Hit? {
         guard let pid = observation.pid else { return nil }
         return await targets.focus(pid: pid)
+    }
+
+    /// A multi-line field that already holds text.
+    static func replaces(_ control: AppControl) -> Bool {
+        AppControls.role(named: control.role) == "AXTextArea" && !(control.value ?? "").isEmpty
     }
 
     /// Roles that take typed text as text.

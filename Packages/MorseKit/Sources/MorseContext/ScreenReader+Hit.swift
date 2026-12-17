@@ -133,4 +133,24 @@ extension ScreenReader {
         }
         return value as? String
     }
+
+    /// Whether the focused element of the app with `pid` is a multi-line field holding text,
+    /// all of it selected: what's typed next replaces it.
+    public static func focusSelectsAll(pid: Int32) -> Bool {
+        guard AXIsProcessTrusted(), pid != getpid() else { return false }
+        let app = quick(AXUIElementCreateApplication(pid), within: 0.25)
+        guard let focused = element(app, kAXFocusedUIElementAttribute).map({ quick($0, within: 0.25) }),
+            let (role, secure) = kind(of: focused), role == kAXTextAreaRole, !secure
+        else { return false }
+        var count: CFTypeRef?
+        var selected: CFTypeRef?
+        var range = CFRange()
+        guard AXUIElementCopyAttributeValue(focused, kAXNumberOfCharactersAttribute as CFString, &count) == .success,
+            let length = (count as? NSNumber)?.intValue, length > 0,
+            AXUIElementCopyAttributeValue(focused, kAXSelectedTextRangeAttribute as CFString, &selected) == .success,
+            let selected, CFGetTypeID(selected) == AXValueGetTypeID(),
+            AXValueGetValue(selected as! AXValue, .cfRange, &range)  // Checked by type ID above.
+        else { return false }
+        return range.location == 0 && range.length >= length
+    }
 }
