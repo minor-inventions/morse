@@ -65,4 +65,23 @@ private final class Looks: Observer {
         observer.password.withLock { $0 = true }
         await #expect(throws: AgentError.privateScreen) { _ = try await early.observe() }
     }
+
+    @Test("An early look that failed on a password the user then closed is taken again at key up")
+    func clearedSince() async throws {
+        final class ClosedSince: Observer {
+            let looks = Mutex(0)
+            func observe() async throws -> Sight {
+                let first = looks.withLock {
+                    $0 += 1
+                    return $0 == 1
+                }
+                if first { throw AgentError.privateScreen }
+                return AgentFixtures.observation
+            }
+        }
+        let observer = ClosedSince()
+        let early = LookAhead(observer)
+        _ = try await early.observe()
+        #expect(observer.looks.withLock { $0 } == 2)
+    }
 }
