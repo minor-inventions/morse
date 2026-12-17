@@ -115,18 +115,22 @@ struct ChatBubbles: View {
                 }
             }
             .frame(width: CardInset.size.width)
-            // Room for the backdrop to feather out inside, so it never ends in a hard edge.
             .padding(.horizontal, Look.Space.x24)
             .padding(.vertical, Look.Space.x16)
             .background { if backdrop { ChatBackdrop() } }
         }
         .frame(width: CardInset.chatWidth, height: CardInset.chatHeight, alignment: .bottom)
-        // The top fades out, so the conversation reads as going back in time.
-        .mask(
+        // The top fades out, so the conversation reads as going back in time. The mask reaches
+        // past the sides and under the card, so the backdrop's feather and the bubbles'
+        // shadows run out softly there rather than stopping at a line.
+        .mask {
             LinearGradient(
                 stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3)], startPoint: .top,
-                endPoint: .bottom)
-        )
+                endPoint: .bottom
+            )
+            .padding(.horizontal, -CardInset.backdropSpread)
+            .padding(.bottom, -CardInset.backdropSpread)
+        }
         .environment(\.colorScheme, .dark)
         .allowsHitTesting(interactive)
         .accessibilityElement(children: .contain)
@@ -243,9 +247,12 @@ private struct ChatBackdrop: View {
         }
         .mask {
             RoundedRectangle(cornerRadius: CardInset.backdropRadius, style: .continuous)
-                .padding(CardInset.backdropFeather)
+                .padding(CardInset.backdropSpread)
                 .blur(radius: CardInset.backdropFeather)
         }
+        // Laid out `backdropSpread` past the column on every side, where its feather has run
+        // out, with the rounded edge on the column's.
+        .padding(-CardInset.backdropSpread)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -292,4 +299,7 @@ private enum CardInset {
     static let bubbleRadius: CGFloat = 18
     static let backdropRadius: CGFloat = 32
     static let backdropFeather: CGFloat = 12
+    /// How far the backdrop runs past the column: three feathers, where it has faded to
+    /// nothing, and as far as the panel's 520 pt leaves on either side of the chat.
+    static let backdropSpread: CGFloat = 36
 }
