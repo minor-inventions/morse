@@ -29,8 +29,8 @@ enum ChatLook: String {
     var glassBubbles: Bool { self == .glass || self == .clear }
 }
 
-/// One Liquid Glass sheet, as tall as the chat and the card together and down to the panel's
-/// bottom edge, in the Mac's own appearance: square at the bottom, so the blur starts there
+/// One Liquid Glass sheet, as wide as the panel and as tall as the chat and the card together,
+/// down to the panel's bottom edge, in the Mac's own appearance: square at the bottom, so the blur starts there
 /// with no clear strip under the card, and faded in over its top `fade` points so it has no
 /// hard top edge.
 struct ChatGlassSheet: View {

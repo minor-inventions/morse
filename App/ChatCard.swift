@@ -156,7 +156,8 @@ struct ChatBubbles: View {
             let size = CGSize(width: PillPanel.size.width, height: CardInset.chatHeight + CardInset.hazeBelow)
             ChatHaze(size: size, ramp: ramp).frame(width: size.width, height: size.height)
         case .sheet:
-            let size = CGSize(width: CardInset.chatWidth, height: CardInset.chatHeight + CardInset.sheetBelow)
+            // As wide as the panel: 60 pt of room on either side of the card and the bubbles.
+            let size = CGSize(width: PillPanel.size.width, height: CardInset.chatHeight + CardInset.sheetBelow)
             ChatGlassSheet(size: size)
         default:
             EmptyView()
