@@ -150,7 +150,7 @@ private struct Bubble: View {
         case .you, .morse:
             VStack(alignment: .leading, spacing: 0) {
                 if line.kind == .morse {
-                    Text("Morse").font(Look.caption).foregroundStyle(Look.voiceGlow)
+                    Text("Morse").font(Look.caption).foregroundStyle(Look.accentText)
                 }
                 Text(line.text)
                     .font(Look.body)
