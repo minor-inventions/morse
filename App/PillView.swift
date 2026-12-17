@@ -50,7 +50,7 @@ struct PillView: View {
             .frame(width: size.width, height: size.height)
             .overlay(alignment: .bottom) {
                 // Laid out in the panel's room (500 pt at most, as wide as a problem
-                // gets), not the capsule, so a face that's arriving takes its own size
+                // gets; the card's inside, on the card), not the capsule, so a face that's arriving takes its own size
                 // rather than the size it's growing from. Sat on the capsule's bottom
                 // edge, which never moves, so a face is never placed by a size that's
                 // still on its way.
@@ -62,11 +62,17 @@ struct PillView: View {
                         .id(stage.face.transitionID)
                         .transition(.pillFace(model.motion))
                 }
-                .frame(
-                    width: PillPanel.size.width - 20, height: PillPanel.room, alignment: .bottom)
+                .frame(width: room, height: PillPanel.room, alignment: .bottom)
             }
             .clipShape(PillShape())
             .background(PillSurface(stage: stage))
+    }
+
+    /// How wide a face may be: the panel's room, or on the card (a run sent from it), the
+    /// card's width inside its edges, so long words end in "…" on the card rather than past it.
+    private var room: CGFloat {
+        let composing: Bool = if case .chat = model.stage.pill { true } else { false }
+        return model.showsChat && !composing ? ChatCardGlass.width - 2 * Look.Space.x12 : PillPanel.size.width - 20
     }
 
     /// The face for the current state has its size: the capsule moves to fit it.

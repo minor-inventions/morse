@@ -54,7 +54,10 @@
                     save(panel, "pill-do-\(name)\(look)")
                 }
                 showForSnapshot(recent: Self.snapshotChat)
-                let midrun = SharedPill.Session(.acting("Typing “see you at 1”"))
+                // Long words, so the shot shows the run's pill staying inside the card.
+                let midrun = SharedPill.Session(
+                    .acting("Typing “see you at 1”"),
+                    said: "I'm writing to Priya that you'll be there at 1, then I'll send it from Gmail.")
                 let live = Chat.Live(
                     request: "Tell Priya I'll be there at 1", steps: ["Opening mail.google.com", "Clicking"])
                 pill.dictationKey = "⌥Space"

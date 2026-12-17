@@ -72,6 +72,22 @@ private struct NoPosting: InputDriver {
         try await until({ session.phase == .idle }, "idle")
     }
 
+    @Test("What Morse says is shown as it's said, never as a step")
+    func sayIsNotAStep() async throws {
+        let clock = ManualClock()
+        let session = AgentSession(clock: clock)
+        var phases: [AgentSession.Phase] = []
+        session.onChange = { phases.append($0) }
+        session.start("what is two plus two", released: clock.now) { hooks in
+            run(
+                ["say \"Two plus two is four.\"\n", "done \"4\"\n"],
+                executor: MacExecutor(input: NoPosting(), say: hooks.say), hooks: hooks)
+        }
+        try await until({ session.phase == .finished("4") && session.said != nil }, "finished, words heard")
+        #expect(!phases.contains(.acting("Two plus two is four.")))
+        #expect(!phases.contains { if case .acting = $0 { true } else { false } })
+    }
+
     @Test("Asked how, Morse circles the control, says how, and posts no input")
     func guide() async throws {
         let clock = ManualClock()
