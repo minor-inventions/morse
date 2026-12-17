@@ -5,6 +5,12 @@ import MorseCore
 /// Reads apps' windows and controls through Accessibility, which Morse already holds for
 /// pasting: no new permission. Never a secure field's value.
 public enum ScreenReader {
+    /// Roles that only group others: a click's hit never names what it presses by one of these.
+    static let containers: Set<String> = [
+        "AXGroup", "AXScrollArea", "AXSplitGroup", "AXLayoutArea", "AXUnknown", "AXList", "AXRow", "AXColumn",
+        "AXTable", "AXOutline", "AXWebArea", "AXTabGroup", "AXToolbar",
+    ]
+
     /// Where the front window of the app with `pid` is now.
     /// One Accessibility read; nil when there's no window or no Accessibility.
     public static func windowFrame(pid: Int32) -> CGRect? {
