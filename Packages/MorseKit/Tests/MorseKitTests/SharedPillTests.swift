@@ -25,6 +25,15 @@ import Testing
             (Session(.listening("")), Pill.Assist.listening("")),
             (Session(.listening("open gmail")), .listening("open gmail")),
             (Session(.thinking("open gmail")), .working("Working on it…")),
+            (
+                Session(.thinking("what is two plus two"), said: "Two plus two is four."),
+                .saying(step: "Working on it…", words: "Two plus two is four.", speaking: false)
+            ),
+            (
+                Session(.finished(nil), said: "Two plus two is four."),
+                .ended(.done, "Two plus two is four.", speaking: false)
+            ),
+            (Session(.finished("4"), said: "Two plus two is four."), .ended(.done, "4", speaking: false)),
             (Session(.acting("Opening mail.google.com")), .working("Opening mail.google.com")),
             (
                 Session(.acting("Typing “hi”"), said: "I wrote hi.", speaking: true),

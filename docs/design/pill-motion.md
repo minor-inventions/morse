@@ -131,7 +131,9 @@ newest turn sits by the composer; older ones scroll away under the card's top ed
 fade. The card has no accent color. Reduce Transparency and Increase Contrast make it solid.
 
 A request sent from the card keeps the card up while it runs, the run's own pill inside it
-12 pt above its bottom edge. Esc or a click beside the card shrinks it back to the mark.
+12 pt above its bottom edge and no wider than the card's inside (376 pt): longer words end in
+"…". What Morse says shows in that pill as it's said, never as a step chip; the chat's reply
+is its closing words (or, with none, the last thing it said). Esc or a click beside the card shrinks it back to the mark.
 
 ## Inside the window
 
