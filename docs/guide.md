@@ -295,8 +295,9 @@ cut short.
 
 **Typing instead.** With an assistant picked, click the pill: it opens into a card, with your
 recent requests, the steps Morse took and its replies floating above it. Type a request and press
-Return, or press ⌥Space to dictate into the card, and Morse carries it out like a spoken one.
-Esc or a click elsewhere closes the card. A request within 10 minutes of the last one is a
+Return, or dictate into the card (its mic, or ⌥Space), and Morse carries it out like a spoken
+one. Esc or a click elsewhere closes the card; right-click it to clear the chat. In the pill a
+failure is one short line; the chat has the whole of it. A request within 10 minutes of the last one is a
 follow-up ("now send it"): see Privacy for what goes with it. Change the key in **Settings → Shortcuts**.
 
 How it works: when you let go, Morse looks at the screen (a picture of the whole display and

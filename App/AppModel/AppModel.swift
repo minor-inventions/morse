@@ -279,6 +279,8 @@ final class AppModel {
         pill.onClick = { [weak self] in self?.pillClicked() }
         pill.onSend = { [weak self] text in self?.sendChat(text) }
         pill.onClose = { [weak self] in self?.closeChat() }
+        pill.onClearChat = { [weak self] in self?.clearChat() }
+        pill.onDictate = { [weak self] in self?.handle(.click) }
         pill.onFix = { [weak self] in self?.fixProblem() }
         pill.onDismiss = { [weak self] in self?.dismissProblem() }
         pill.onCancel = { [weak self] in self?.doing.cancelCountdown() }

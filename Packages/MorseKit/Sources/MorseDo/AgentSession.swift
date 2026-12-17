@@ -65,6 +65,9 @@ public final class AgentSession {
     /// What ended the last run that failed, by kind only (`AgentError.inputUnconfirmed`,
     /// `URLError -1005`), never its words: for the log.
     public private(set) var failure: String?
+    /// What the last failure means in full, when `.failed`'s one line for the pill leaves
+    /// some out: for the chat.
+    public private(set) var failureDetail: String?
     public var onChange: ((Phase) -> Void)?
 
     /// Seconds a risky step waits.
@@ -118,6 +121,7 @@ public final class AgentSession {
         said = nil
         firstAction = nil
         failure = nil
+        failureDetail = nil
         escapeArmed = false
         phase = .thinking(task)
         let hooks = Hooks(
@@ -154,11 +158,13 @@ public final class AgentSession {
         }
     }
 
-    /// The take ended without a task to run (nothing heard, no planner set up): say why.
-    public func couldNotStart(_ why: String) {
+    /// The take ended without a task to run (nothing heard, no planner set up): say why, in
+    /// one short line, and in full when that leaves something out.
+    public func couldNotStart(_ why: String, detail: String? = nil) {
         guard !phase.isRunning else { return }
         stopRun()
         failure = nil
+        failureDetail = detail
         end(.failed(why))
     }
 
@@ -274,14 +280,21 @@ public final class AgentSession {
         guard current == run else { return }
         work = nil
         if case .failure(let error) = result { failure = Self.kind(error) }
+        // The pill gets one short line; the chat, the whole of it.
         switch result {
         case .success(.done(let summary)): end(.finished(summary ?? said))
-        case .success(.outOfTurns): end(.failed("Morse couldn't finish it. Try saying it another way."))
+        case .success(.outOfTurns):
+            failureDetail = "Morse couldn't finish it. Try saying it another way."
+            end(.failed("Morse couldn't finish it"))
         case .failure(let error as AgentError) where error == .stopped: end(.stopped("Stopped"))
         case .failure(is CancellationError): end(.stopped("Stopped"))
-        case .failure(let error as AgentError): end(.failed(error.description))
+        case .failure(let error as AgentError):
+            failureDetail = error.description
+            end(.failed(error.line))
         case .failure(let error as AssistantError): end(.failed(error.spoken(provider: "The planner")))
-        case .failure: end(.failed("Something went wrong, so Morse stopped."))
+        case .failure:
+            failureDetail = "Something went wrong, so Morse stopped."
+            end(.failed("Something went wrong"))
         }
     }
 

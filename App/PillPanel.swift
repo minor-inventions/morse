@@ -40,11 +40,13 @@ final class PillPanel {
         var chat: [Chat.Line] = []
         /// What's written in the card.
         var draft = ""
-        /// The keys the card names: the assistant's (hold to say it) and dictation's.
-        var assistantKey = ""
+        /// The dictation key, named in the mic's tooltip.
         var dictationKey = ""
         @ObservationIgnored var send: (String) -> Void = { _ in }
         @ObservationIgnored var close: () -> Void = {}
+        @ObservationIgnored var clearChat: () -> Void = {}
+        /// The card's mic: dictation into the card, hands-free.
+        @ObservationIgnored var dictate: () -> Void = {}
     }
 
     /// Room around the pill for its shadow. The window is this much bigger than
@@ -115,6 +117,11 @@ final class PillPanel {
         get { model.close }
         set { model.close = newValue }
     }
+    /// The card's Clear: the chat's history goes, on this Mac.
+    var onClearChat: () -> Void {
+        get { model.clearChat }
+        set { model.clearChat = newValue }
+    }
 
     /// Clicking the idle pill opens the chat: hovering says so.
     var opensChat: Bool {
@@ -128,10 +135,16 @@ final class PillPanel {
         set { if model.chat != newValue { model.chat = newValue } }
     }
 
-    /// The keys the card names.
-    func keys(assistant: String, dictation: String) {
-        if model.assistantKey != assistant { model.assistantKey = assistant }
-        if model.dictationKey != dictation { model.dictationKey = dictation }
+    /// The dictation key, for the mic's tooltip.
+    var dictationKey: String {
+        get { model.dictationKey }
+        set { if model.dictationKey != newValue { model.dictationKey = newValue } }
+    }
+
+    /// The card's mic: starts and finishes dictating into the card.
+    var onDictate: () -> Void {
+        get { model.dictate }
+        set { model.dictate = newValue }
     }
 
     /// ⌥Space while the card is open: the words go into it, after what's there.
@@ -371,21 +384,5 @@ private final class PillHost<Content: View>: NSHostingView<Content> {
     override func mouseExited(with event: NSEvent) {
         super.mouseExited(with: event)
         onPointer()
-    }
-}
-
-/// Gives the app model a way to open Morse Settings, which only a view can do.
-/// Put on the menu bar label, which exists for the app's whole life.
-struct OpensSettings: ViewModifier {
-    let model: AppModel
-    @Environment(\.openWindow) private var openWindow
-
-    func body(content: Content) -> some View {
-        content.task { [model, openWindow] in
-            model.openSettings = { MainWindow.openSettings(with: openWindow, at: $0) }
-            model.openMain = { MainWindow.open(with: openWindow) }
-            // The first launch ever: the window opens on the setup screen, once.
-            if model.startSetupAtLaunch() { MainWindow.open(with: openWindow, at: .home) }
-        }
     }
 }

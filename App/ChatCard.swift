@@ -2,8 +2,9 @@ import MorseCore
 import MorseShell
 import SwiftUI
 
-/// The pill, clicked open: a card to write a request in, or dictate one into with the
-/// dictation key. Return sends it to the assistant like a spoken one; Esc closes the card.
+/// The pill, clicked open: a card to write a request in, or dictate one into (the mic, or
+/// the dictation key). Return sends it to the assistant like a spoken one; Esc closes the
+/// card. Right-click clears the chat.
 struct ComposeFace: View {
     let compose: Pill.Compose
     @Bindable var model: PillPanel.Model
@@ -19,23 +20,14 @@ struct ComposeFace: View {
                 .onSubmit(send)
                 .accessibilityLabel("Message Morse")
             Spacer(minLength: Look.Space.x8)
-            HStack(spacing: Look.Space.x12) {
-                if !model.assistantKey.isEmpty {
-                    Label("Hold \(model.assistantKey)", systemImage: "mic.fill")
-                        .accessibilityLabel("Or hold \(model.assistantKey) and say it")
-                }
-                dictation
+            HStack(spacing: Look.Space.x8) {
+                mic
                 Spacer(minLength: 0)
-                Button("Esc", action: model.close)
-                    .buttonStyle(CardButton(prominent: false))
-                    .accessibilityLabel("Close")
                 Button("Send ⏎", action: send)
                     .buttonStyle(CardButton(prominent: true))
                     .disabled(model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .font(Look.callout)
-            .foregroundStyle(Look.capsuleInk.opacity(0.6))
-            .labelStyle(.titleAndIcon)
         }
         .padding(.leading, CardInset.leading)
         .padding(.trailing, Look.Space.x12)
@@ -45,18 +37,32 @@ struct ComposeFace: View {
         .environment(\.colorScheme, .dark)
         .onExitCommand(perform: model.close)
         .onAppear { focused = true }
+        .contextMenu {
+            if !model.chat.isEmpty {
+                Button("Clear Chat", role: .destructive, action: model.clearChat)
+            }
+        }
     }
 
-    /// What the dictation key does here, or that it's doing it.
-    @ViewBuilder private var dictation: some View {
-        switch compose {
-        case .ready:
-            if !model.dictationKey.isEmpty { Text("\(model.dictationKey) dictates here") }
-        case .listening:
-            Label("Listening…", systemImage: "waveform").foregroundStyle(Look.recording)
-        case .working:
-            Label("Writing it down…", systemImage: "ellipsis")
+    /// Dictates into the card, hands-free: click to start, click again to finish. While it
+    /// listens (by the mic or the dictation key), it says so.
+    private var mic: some View {
+        Button(action: model.dictate) {
+            HStack(spacing: Look.Space.x6) {
+                Image(systemName: compose == .listening ? "waveform" : "mic.fill")
+                switch compose {
+                case .ready: EmptyView()
+                case .listening: Text("Listening…")
+                case .working: Text("Writing it down…")
+                }
+            }
+            .foregroundStyle(compose == .listening ? Look.recording : Look.capsuleInk.opacity(0.7))
+            .frame(minWidth: Look.hitTarget, minHeight: Look.hitTarget)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(compose == .listening ? "Finish dictating" : "Dictate")
+        .help(model.dictationKey.isEmpty ? "Dictate" : "Dictate (\(model.dictationKey))")
     }
 
     private func send() {

@@ -174,7 +174,7 @@ final class DoCoordinator {
             _ = take.drop()
             mic.cancel()
             if let refused {
-                session.couldNotStart(refused)
+                session.couldNotStart(refused.line, detail: refused.detail)
                 model?.keyMonitor.catchEscape(holdsEscape)
             }
         case .finish(let held):
@@ -196,7 +196,9 @@ final class DoCoordinator {
         guard let model, take.state == .idle, model.phase != .listening, model.phase != .working else { return }
         clearForRequest(model)
         if let refused = ready(model) {
-            session.couldNotStart(refused)
+            // Typed, it's a request the chat keeps, with the whole reason.
+            record = (text, [], FrontApp.current())
+            session.couldNotStart(refused.line, detail: refused.detail)
             return refresh()
         }
         log.info("typed request")
@@ -215,15 +217,15 @@ final class DoCoordinator {
 
     /// Turns the mic on for a new take, or says why it can't (nil and no mic: dictation or
     /// the assistant has it).
-    private func listen() -> String? {
+    private func listen() -> Refusal? {
         guard let model, model.phase != .listening, model.phase != .working else { return nil }
         clearForRequest(model)
         guard let engine = model.speechModels.engine else {
-            return "The speech model isn't ready yet."
+            return Refusal("The speech model isn't ready yet")
         }
         guard model.micAccess == .allowed else {
             if model.micAccess == .notAsked { Task { await model.askForMic() } }
-            return "Morse needs the microphone: allow it in System Settings."
+            return Refusal("Allow the microphone in System Settings")
         }
         if let refused = ready(model) { return refused }
         session.listening("")
@@ -247,28 +249,34 @@ final class DoCoordinator {
 
     /// Whether a request can run now (a planner, the driver, Accessibility, Screen Recording
     /// asked once), or why not, said before the user speaks or sends.
-    private func ready(_ model: AppModel) -> String? {
+    private func ready(_ model: AppModel) -> Refusal? {
         // What can't work is said before the user speaks, not after.
         do {
             planner = try model.assistant.makePlanner()
         } catch let error as AssistantError {
-            return error.spoken(provider: model.assistant.cloud.name)
+            return Refusal(error.spoken(provider: model.assistant.cloud.name))
         } catch {
-            return "Pick ChatGPT, OpenAI or Anthropic for the assistant in Settings."
+            return Refusal(
+                "Pick a model for the assistant in Settings",
+                detail: "Do it plans with ChatGPT, OpenAI or Anthropic: pick one in Settings → Assistant.")
         }
         drive = AppDefaults.shared.bool(forKey: Self.driveKey)
         if !drive, !CuaHelper.bundledVerified {
-            return "Background mode needs Morse's Cua Driver helper: turn on Drive mode instead."
+            return Refusal(
+                "Background mode needs Cua Driver",
+                detail: "Background mode needs Morse's Cua Driver helper: turn on Drive mode instead.")
         }
         guard AXIsProcessTrusted() else {
-            return "Morse needs Accessibility to act: allow it in System Settings."
+            return Refusal("Allow Accessibility in System Settings")
         }
         // Asked once, before the first request, so no run overlaps System Settings. Without
         // it the planner works from the app's controls. Morse reopens once it's switched on.
         if !ScreenPicture.isAllowed, !AppDefaults.shared.bool(forKey: Self.askedScreenKey) {
             AppDefaults.shared.set(true, forKey: Self.askedScreenKey)
             model.openScreenRecording()
-            return "Allow Screen Recording so Morse can see the screen, then try again."
+            return Refusal(
+                "Allow Screen Recording, then try again",
+                detail: "Allow Screen Recording so Morse can see the screen, then try again.")
         }
         return nil
     }
@@ -325,8 +333,8 @@ final class DoCoordinator {
             remember(reply: summary ?? "Done")
         case .failed(let why):
             ending = phase
-            speak(why)
-            remember(reply: why)
+            speak(session.failureDetail ?? why)
+            remember(reply: session.failureDetail ?? why)
         case .stopped(let why):
             ending = phase
             quiet()
@@ -374,5 +382,17 @@ final class DoCoordinator {
         guard place != marked else { return }
         marked = place
         if let place { marks.draw([Placed(.circle, place)]) } else { marks.fade() }
+    }
+}
+
+/// Why a request can't start: one short line for the pill, and the whole of it when that
+/// leaves something out.
+struct Refusal {
+    let line: String
+    let detail: String?
+
+    init(_ line: String, detail: String? = nil) {
+        self.line = line
+        self.detail = detail
     }
 }

@@ -34,7 +34,7 @@ extension AppModel {
             blockedBy: blockedBy, cleaningWith: cleaningWith)
         if chatOpen {
             pill.chat = Chat.lines(history: recent.entries)
-            pill.keys(assistant: doing.keyLabel, dictation: listeningKeys.dictation.holdKey?.label ?? dictationKey)
+            pill.dictationKey = listeningKeys.dictation.holdKey?.label ?? dictationKey
         }
         pill.show(SharedPill.shown(dictation: dictation, session: doing.shown, chatOpen: chatOpen))
         if phase == .listening || phase == .answering {

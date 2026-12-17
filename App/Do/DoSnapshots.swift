@@ -24,8 +24,8 @@
                         .init(target: "Delete all 214 conversations in the Archive folder permanently", remaining: 2)))
             ),
             ("done", .init(.finished("Replied to Sam"), speaking: true)),
-            ("failed", .init(.failed("Pick ChatGPT, OpenAI or Anthropic for the assistant in Settings."))),
-            ("failed-long", .init(.failed(AgentError.privateScreen.description))),
+            ("failed", .init(.failed("Pick a model for the assistant in Settings"))),
+            ("failed-private", .init(.failed(AgentError.privateScreen.line))),
             ("stopped", .init(.stopped("Stopped before Send"))),
         ]
     }
@@ -57,7 +57,7 @@
                 for (name, compose) in [("chat", Pill.Compose.ready), ("chat-dictating", .listening)] {
                     chatOpen = true
                     pill.chat = Chat.lines(history: recent.entries)
-                    pill.keys(assistant: "⌃⇧Space", dictation: "⌥Space")
+                    pill.dictationKey = "⌥Space"
                     let panel = snapshotPill(.chat(compose), level: 0.6)
                     try? await Task.sleep(for: .milliseconds(500))
                     save(panel, "pill-\(name)\(look)")

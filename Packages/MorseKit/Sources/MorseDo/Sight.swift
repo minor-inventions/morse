@@ -94,6 +94,18 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
         }
     }
 
+    /// One short line for the pill; `description` says the rest, in the chat.
+    public var line: String {
+        switch self {
+        case .privateScreen: "Can't look while a password is in front"
+        case .nothingPlanned: "The planner sent nothing to do"
+        case .runaway: "The planner's reply ran too long"
+        case .noApp(let name): "No app named \(name) is open"
+        case .stopped: "Stopped"
+        case .inputUnconfirmed: "Cua Driver stopped answering"
+        }
+    }
+
     /// The case alone, for the log: never the app's name `noApp` carries.
     public var name: String {
         switch self {

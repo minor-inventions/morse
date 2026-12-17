@@ -168,7 +168,9 @@ private final class Ran: CommandExecutor, Sendable {
                 task: "go", planner: ScriptedPlanner(pieces: ["done\n"]), observer: FixedObserver(seen, refuse: true),
                 executor: Ran(), turns: 1)
         }
-        try await until({ session.phase == .failed(AgentError.privateScreen.description) }, "private")
+        try await until({ session.phase == .failed(AgentError.privateScreen.line) }, "private")
+        // One line in the pill, the whole of it for the chat.
+        #expect(session.failureDetail == AgentError.privateScreen.description)
     }
 
     @Test("A failure is logged by kind, never by what it carries")

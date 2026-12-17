@@ -53,9 +53,8 @@ private struct Strip: View {
                 .font(Look.bodyMedium)
                 // What's heard grows at its end: keep the newest words.
                 .truncationMode(lead == .listening ? .head : .tail)
-                // A failure says what to do: two lines rather than cut off.
-                .lineLimit(lead == .failed ? 2 : 1)
-                .fixedSize(horizontal: false, vertical: true)
+                // Always one line: the chat has the whole of a failure.
+                .lineLimit(1)
                 .contentTransition(.opacity)
             if speaking { Wave() }
         }

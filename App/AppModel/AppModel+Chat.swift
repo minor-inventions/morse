@@ -25,6 +25,14 @@ extension AppModel {
         showPill()
     }
 
+    /// The card's Clear: the chat goes, from memory and from the history file; dictations stay.
+    func clearChat() {
+        recent.removeAssistant()
+        if keepHistory { saveHistory() }
+        log.info("chat cleared")
+        showPill()
+    }
+
     /// Return in the card: the request goes to the assistant, and the card closes so the
     /// keyboard is the app's again.
     func sendChat(_ text: String) {

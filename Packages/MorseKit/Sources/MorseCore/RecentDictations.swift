@@ -97,6 +97,11 @@ public struct RecentDictations: Sendable, Equatable {
         prune(now: date)
     }
 
+    /// The chat's Clear: drops everything said to the assistant, keeps the dictations.
+    public mutating func removeAssistant() {
+        entries.removeAll(where: \.isAssistant)
+    }
+
     /// Drops what's older than a week, then all but the newest 500.
     public mutating func prune(now: Date = .now) {
         entries.removeAll { now.timeIntervalSince($0.date) > Self.maxAge }

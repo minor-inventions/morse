@@ -57,6 +57,17 @@ import Testing
         #expect(Pill.clickArea(card, panel: panel, drawn: CGSize(width: 400, height: 92)) != nil)
     }
 
+    @Test("A failure is one short line in the pill; the whole of it is for the chat")
+    func shortFailures() {
+        let errors: [AgentError] = [
+            .privateScreen, .nothingPlanned, .runaway, .noApp("Microsoft Excel"), .stopped, .inputUnconfirmed,
+        ]
+        for error in errors {
+            #expect(error.line.count <= 45, "\(error.name): \(error.line)")
+            #expect(!error.line.hasSuffix("."))
+        }
+    }
+
     @Test("After one Esc the pill says the next one stops, in place of the step or what was said")
     func escapeArmed() {
         for phase in [AgentSession.Phase.thinking("go"), .acting("Clicking")] {
