@@ -48,6 +48,10 @@ final class FixedObserver: Observer {
         if refuse { throw AgentError.privateScreen }
         return observation
     }
+
+    func check() async throws {
+        if refuse { throw AgentError.privateScreen }
+    }
 }
 
 /// The dry run, calling `performed` after each command.
@@ -121,7 +125,7 @@ final class Events: Sendable {
         }
         let events = Events()
         let run = AgentRun(
-            task: "open gmail", planner: planner, observer: FixedObserver(),
+            task: "check my gmail", planner: planner, observer: FixedObserver(),
             executor: WatchedExecutor { _ in signal.yield() })
         let ending = try await run.run(events.add)
         #expect(ending == .done("Opened Gmail"))
