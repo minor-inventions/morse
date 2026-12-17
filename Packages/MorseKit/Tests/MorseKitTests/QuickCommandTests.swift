@@ -69,8 +69,9 @@ import Testing
 
     @Test("While a password shows, a quick command opens nothing")
     func privateScreen() async {
-        let run = AgentRun(task: "open gmail", planner: ScriptedPlanner(pieces: ["done\n"]),
-            observer: FixedObserver(refuse: true), executor: DryRunExecutor())
+        let run = AgentRun(
+            task: "open gmail", planner: ScriptedPlanner(pieces: ["done\n"]), observer: FixedObserver(refuse: true),
+            executor: DryRunExecutor())
         let events = Events()
         await #expect(throws: AgentError.privateScreen) { _ = try await run.run(events.add) }
         #expect(events.all.isEmpty)
