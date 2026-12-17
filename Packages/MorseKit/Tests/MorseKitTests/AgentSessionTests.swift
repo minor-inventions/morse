@@ -157,6 +157,17 @@ private final class Ran: CommandExecutor, Sendable {
         try await until({ session.phase == .failed(AgentError.privateScreen.description) }, "private")
     }
 
+    @Test("A failure is logged by kind, never by what it carries")
+    func failureKinds() {
+        #expect(AgentSession.kind(AgentError.inputUnconfirmed) == "AgentError.inputUnconfirmed")
+        #expect(AgentSession.kind(AgentError.noApp("Secret Notes")) == "AgentError.noApp")
+        #expect(AgentSession.kind(AssistantError.notSetUp("Add a key")) == "AssistantError.notSetUp")
+        #expect(AgentSession.kind(AssistantError.server(503)) == "AssistantError.server")
+        #expect(AgentSession.kind(AssistantError.cutOff) == "AssistantError.cutOff")
+        #expect(AgentSession.kind(URLError(.networkConnectionLost)) == "URLError -1005")
+        #expect(AgentSession.kind(StepRefusal("typed hello")) == "StepRefusal")
+    }
+
     @Test("Steps read as words, never coordinates")
     func words() {
         #expect(StepWords.describe(.click(PixelPoint(1, 2), button: .left, count: 1), nil) == "Clicking")

@@ -116,7 +116,7 @@ final class DoCoordinator {
                 model?.keyMonitor.catchEscape(holdsEscape)
             }
         case .finish(let held):
-            log.info("key up: held \(Int((held / .milliseconds(1)).rounded()), privacy: .public) ms")
+            log.notice("key up: held \(Int((held / .milliseconds(1)).rounded()), privacy: .public) ms")
             mic.finish()
         case .drop:
             mic.cancel()
@@ -217,18 +217,20 @@ final class DoCoordinator {
             model?.keyMonitor.catchEscape(false)
         }
         if phase.isRunning { watchForTakeover() } else { stopWatching() }
-        // Milliseconds and outcomes only: never what was said or done.
+        // Milliseconds and outcomes only, never what was said or done; kept (notice), so a
+        // request can be read back after the fact.
         switch phase {
         case .acting:
             if let first = session.firstAction, !loggedFirst {
                 loggedFirst = true
                 let ms = Int((first / .milliseconds(1)).rounded())
-                log.info("key release to first step: \(ms, privacy: .public) ms")
+                log.notice("key release to first step: \(ms, privacy: .public) ms")
             }
-        case .confirming: log.info("countdown")
-        case .finished: log.info("request ended: finished")
-        case .failed: log.info("request ended: failed")
-        case .stopped: log.info("request ended: stopped")
+        case .confirming: log.notice("countdown")
+        case .finished: log.notice("request ended: finished")
+        case .failed:
+            log.notice("request ended: failed (\(self.session.failure ?? "before it ran", privacy: .public))")
+        case .stopped: log.notice("request ended: stopped")
         case .listening: loggedFirst = false
         case .idle, .thinking: break
         }

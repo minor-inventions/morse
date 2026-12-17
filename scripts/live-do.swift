@@ -162,7 +162,7 @@ guard !morseLog(containing: "live test: playing a recording", since: started).is
     print("FAIL: Morse didn't play the recording (it listened to the mic).")
     exit(1)
 }
-guard let ending, ending.hasSuffix(": \(expected)") else {
+guard let ending, ending.contains("request ended: \(expected)") else {
     print("FAIL: expected the request to end \(expected).")
     exit(1)
 }
