@@ -68,9 +68,12 @@ struct InsightsTapeBlock: View {
     }
 
     /// Board frame P5: "crossed 100,000 today" on the row above the companion, starting where
-    /// it does. Only on the crossing day; the page's other days leave it out.
+    /// it does, or past last week's marks when that line runs longer. Only on the crossing day;
+    /// the page's other days leave it out.
     private func milestone(_ number: String, after line: InsightsPage.Line) -> some View {
-        let cells = line.days.last.map { $0.mark.start + $0.mark.cells } ?? 0
+        func end(_ line: InsightsPage.Line?) -> Int { line?.days.last.map { $0.mark.start + $0.mark.cells } ?? 0 }
+        let above = readout.lines.dropLast().last
+        let cells = max(end(line), end(above))
         return (Text("crossed ") + Text(number).font(Page.strong) + Text(" today"))
             .fixedSize()
             .frame(height: Page.row)
