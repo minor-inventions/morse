@@ -120,12 +120,13 @@ words in place.
 Clicked with an assistant picked, the faint mark grows into the card (400 × 104 pt, the
 ease-out at 200 ms): the same shape, its ends rounding into 26 pt corners once it's taller
 than a capsule (`PillShape`). The chat fades in above it as separate glass bubbles, one turn per
-request, 24 pt apart. Older turns fade and blur out (up to 6 pt) over the top 120 pt; the
-newest never does. Behind them a haze blurs what's underneath, most under the card and the
-newest turns and less and less up to none at the chat's top, feathered at the sides, so it has
-no edge (`ChatHaze`: three behind-window blurs stacked, the strongest lowest, each under a mask
-drawn once, in the Mac's own appearance so a white page doesn't go grey). Reduce Transparency and Increase
-Contrast leave the haze out and make the bubbles solid. A run's steps are small chips that
+request, 24 pt apart. Behind them a haze blurs what's underneath: fully up to the newest
+exchange, then less and less to none at the chat's top, feathered at the sides, so it has no
+edge (`ChatHaze`: three behind-window blurs stacked, the strongest lowest, each under a mask, in
+the Mac's own appearance so a white page doesn't go grey). Older turns fade and blur out (up to
+6 pt) on the same curve (`HazeRamp`), so they and the haze go together; the newest exchange is
+always whole. Reduce Transparency and Increase Contrast leave the haze out and make the bubbles
+solid. A run's steps are small chips that
 fold into one when it ends. A request sent from the card keeps the chat up while it runs. Esc shrinks it back to the mark. A request sent from the card
 changes shape into the assistant's line.
 

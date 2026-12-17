@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// The haze behind the chat: what's under the conversation and the card blurred, most at the
-/// bottom and less and less toward the top, gone by the time the oldest turn has faded.
+/// The haze behind the chat: what's under the conversation and the card blurred, fully up to
+/// the newest exchange and less and less above it (`HazeRamp`), gone at the chat's top.
 /// Three behind-window blurs that WindowServer draws, stacked: a light one reaching highest,
 /// a stronger one lower, the strongest under the card and the newest turns. Each has its own
 /// mask, drawn once for its size, so nothing in Morse redraws while the bubbles move, and
@@ -13,21 +13,22 @@ import SwiftUI
 struct ChatHaze: View {
     /// From the chat's top, where the haze is gone, down past the card.
     let size: CGSize
+    let ramp: HazeRamp
 
     var body: some View {
         ZStack {
             ForEach(Array(HazeLayer.stack.enumerated()), id: \.offset) { _, layer in
                 HazeBlur(
                     material: layer.material,
-                    shape: HazeMask(size: size, start: layer.start, full: layer.full))
+                    shape: HazeMask(size: size, start: layer.start * ramp.height, full: layer.full * ramp.height))
             }
         }
         .frame(width: size.width, height: size.height)
     }
 }
 
-/// One of the stacked blurs: its material (how strongly it blurs) and where it rises, in
-/// points from the chat's top: from nothing at `start` to all of it at `full`.
+/// One of the stacked blurs: its material (how strongly it blurs) and where it rises, as parts
+/// of the ramp's height from the chat's top: from nothing at `start` to all of it at `full`.
 struct HazeLayer {
     let material: NSVisualEffectView.Material
     let start: CGFloat
@@ -37,9 +38,9 @@ struct HazeLayer {
     static let stack: [HazeLayer] = {
         let materials = HazeLayer.materials
         return [
-            HazeLayer(material: materials[0], start: 0, full: 150),
-            HazeLayer(material: materials[1], start: 80, full: 220),
-            HazeLayer(material: materials[2], start: 160, full: 290),
+            HazeLayer(material: materials[0], start: 0, full: 0.5),
+            HazeLayer(material: materials[1], start: 0.25, full: 0.75),
+            HazeLayer(material: materials[2], start: 0.5, full: 1),
         ]
     }()
 
@@ -72,6 +73,34 @@ struct HazeLayer {
         #endif
         return NSApp.effectiveAppearance
     }
+}
+
+/// The haze's curve, which the chat's older turns fade and blur out on too: how strong it is
+/// `y` points down from the chat's top. None at the top, all of it from `height` (where the
+/// newest exchange starts) down: the three blurs' rises, averaged.
+struct HazeRamp: Equatable {
+    let height: CGFloat
+
+    func strength(_ y: CGFloat) -> CGFloat {
+        let rises = HazeLayer.stack.map { hazeEase((y / height - $0.start) / ($0.full - $0.start)) }
+        return rises.reduce(0, +) / CGFloat(rises.count)
+    }
+
+    /// The curve as a top-to-bottom mask over a column `total` points tall.
+    func stops(over total: CGFloat) -> [Gradient.Stop] {
+        let samples = 24
+        let ramp = (0...samples).map { step in
+            let y = height * CGFloat(step) / CGFloat(samples)
+            return Gradient.Stop(color: .black.opacity(strength(y)), location: min(y / total, 1))
+        }
+        return ramp + [Gradient.Stop(color: .black, location: 1)]
+    }
+}
+
+/// 0 to 1, eased at both ends.
+func hazeEase(_ t: CGFloat) -> CGFloat {
+    let t = min(max(t, 0), 1)
+    return t * t * (3 - 2 * t)
 }
 
 private struct HazeBlur: NSViewRepresentable {
@@ -113,19 +142,13 @@ struct HazeMask: Equatable {
 
     /// How much shows `y` points down from the top: 0 above `start`, 1 from `full` on.
     func vertical(_ y: CGFloat) -> CGFloat {
-        let rise = smooth((y - start) / max(full - start, 1))
-        let fall = smooth((size.height - y) / Self.bottom)
+        let rise = hazeEase((y - start) / max(full - start, 1))
+        let fall = hazeEase((size.height - y) / Self.bottom)
         return rise * fall
     }
 
     func horizontal(_ x: CGFloat) -> CGFloat {
-        smooth(min(x, size.width - x) / Self.side)
-    }
-
-    /// 0 to 1, eased at both ends.
-    private func smooth(_ t: CGFloat) -> CGFloat {
-        let t = min(max(t, 0), 1)
-        return t * t * (3 - 2 * t)
+        hazeEase(min(x, size.width - x) / Self.side)
     }
 
     /// The mask as an image the blur takes: opaque where it shows, clear where it doesn't. Two

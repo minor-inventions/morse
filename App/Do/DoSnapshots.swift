@@ -93,6 +93,36 @@
                 ])
             return made
         }
+
+        /// For the pill stage: a longer conversation of short exchanges, so the fade above the
+        /// newest one shows on any background.
+        static var stageChat: RecentDictations {
+            var made = RecentDictations()
+            let now = Date.now
+            for (asked, app, ago, reply, steps) in [
+                (
+                    "What’s on my calendar tomorrow?", "Calendar", 86_400.0, "Design sync at 10, interview at 2.",
+                    ["Opening Calendar"]
+                ),
+                (
+                    "Move the design sync to 11", "Calendar", 86_000, "Done. It’s at 11 now.",
+                    ["Moved “Design sync” to 11:00"]
+                ),
+                ("Open the Q3 deck", "Keynote", 5_400, "It’s open in Keynote.", ["Opening Keynote"]),
+                (
+                    "Turn on Do Not Disturb", "System Settings", 1_800, "Do Not Disturb is on until 5.",
+                    ["Opening Control Center", "Clicking Do Not Disturb"]
+                ),
+                (
+                    "Reply to Priya and say Wednesday works", "Google Chrome", 300,
+                    "Sent: “Wednesday works for me, see you then!”",
+                    ["Opening mail.google.com", "Typing “Wednesday works”", "Going ahead: Send"]
+                ),
+            ] {
+                made.add(asked, app: app, at: now - ago, answer: reply, steps: steps)
+            }
+            return made
+        }
     }
 #endif
 
@@ -126,7 +156,7 @@
                     request: "Tell Priya I'll be there at 1", steps: ["Opening mail.google.com", "Clicking"])
                 pill.dictationKey = "⌥Space"
                 pill.showsChat = true
-                pill.chat = Chat.turns(history: Self.snapshotChat.entries, live: running ? live : nil)
+                pill.chat = Chat.turns(history: Self.stageChat.entries, live: running ? live : nil)
                 let shown =
                     running ? SharedPill.shown(dictation: .idle, session: .init(.acting("Clicking"))) : .chat(.ready)
                 _ = snapshotPill(shown, level: 0.6)
