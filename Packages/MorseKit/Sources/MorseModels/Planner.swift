@@ -25,6 +25,13 @@ public protocol Planner: Sendable {
     /// The provider's model id.
     var model: String { get }
     func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error>
+    /// Opens the connection the first turn will ride (`Warmup`), while the user is still
+    /// talking: no key, request or screen goes with it. How long it took, or nil.
+    func warm() async -> Duration?
+}
+
+extension Planner {
+    public func warm() async -> Duration? { nil }
 }
 
 /// The planners Morse has, each a thin client of one provider's streaming API.
@@ -92,6 +99,11 @@ struct ResponsesPlanner: Planner {
     var provider: String {
         if case .plan = access { return "ChatGPT" }
         return "OpenAI"
+    }
+
+    /// A ChatGPT plan's turns go to the same address as a key's.
+    func warm() async -> Duration? {
+        await Warmup.connect(to: OpenAICompatibleCleanup.openAI, http: http)
     }
 
     func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error> {
@@ -165,6 +177,10 @@ struct AnthropicPlanner: Planner {
     let http: any HTTP
 
     var provider: String { "Anthropic" }
+
+    func warm() async -> Duration? {
+        await Warmup.connect(to: AnthropicCleanup.endpoint, http: http)
+    }
 
     func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error> {
         http.streamText(

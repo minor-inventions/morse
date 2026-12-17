@@ -84,4 +84,18 @@ private final class Recording: HTTP {
         settings.brain = .local
         #expect(settings.warmupURL == nil)
     }
+
+    @Test("Each planner warms its provider's address the same way, a key's or a plan's, carrying no key")
+    func planners() async throws {
+        let http = Recording()
+        _ = await Planners.openAI(model: "m", key: "sk-secret", http: http).warm()
+        _ = await Planners.anthropic(model: "m", key: "sk-secret", http: http).warm()
+        _ = await ModelProviders(keys: ProviderTestKeys(), http: http).planner(chatGPT: UUID(), model: "m").warm()
+        let requests = http.requests.withLock { $0 }
+        #expect(
+            requests.map { $0.url?.absoluteString } == [
+                "https://api.openai.com/", "https://api.anthropic.com/", "https://api.openai.com/",
+            ])
+        #expect(requests.allSatisfy { $0.httpMethod == "HEAD" && ($0.allHTTPHeaderFields?.isEmpty ?? true) })
+    }
 }
