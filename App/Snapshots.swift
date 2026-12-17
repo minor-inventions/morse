@@ -352,7 +352,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             try? await Task.sleep(for: .milliseconds(300))
         }
 
-        private func shootPopover(_ url: URL) async {
+        func shootPopover(_ url: URL) async {
             guard let button = MenuBarPopover.statusButton else { return log.error("no status item") }
             // A click can miss while another window of ours is closing: try again.
             for _ in 0..<3 where MenuBarPopover.window == nil {

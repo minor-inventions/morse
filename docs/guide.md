@@ -152,8 +152,10 @@ slash key” stay literal. The speech filter keeps brackets and parentheses in `
 Choose an app from **All apps** beside the title. In a narrow window, click
 the filter icon. Choose **All apps** again to include dictations with no
 app identifier. Widen the window to see how you're doing beside the list: your words a
-minute (after 2 minutes of talking in the last 7 days), this week's words against the 7 days
-before, and code names Morse spelled right.
+minute (after 2 minutes of timed talking in the last 7 days), this week's words against the 7 days
+before, and code names Morse spelled right (left out while there are none). Before there's a
+speed, this week's words come first, with "Speed shows after 2 min of talking" and how much
+is timed so far ("· 38 s so far"): words filled in from history have no timing.
 Under the numbers, every day since you started is written as Morse code, one line per
 7 days ending today: a light day (under 600 words) is a dot, a heavier day a longer dash,
 a day off a gap. Today's mark is red. Nothing in the column moves.
@@ -164,15 +166,20 @@ dictated this week.
 **Insights.** Click **Insights ›** under the column, or **Insights** in the sidebar, for the
 whole printout: words a minute and how much of your speech they were measured from, this
 week's words, dictations, code names and words taught in the Dictionary, every week of tape
-with its first day and its words, and the apps you dictated into most this week. Point at a
-day for its words and dictations. In dark mode the page is a terminal. It reads the daily
-counts file; it never goes back through your history.
+with its first day and its words, and "Dictations by app" this week. Point at a
+day for its words and dictations. It sits on the window's own background, light or dark, set in
+SF Mono. Before there's a speed, the big number is this week's words, with when the speed shows;
+the week's words aren't repeated in a Words line, and its "first week" (or change against the
+week before) follows the dates.
+A line with nothing in it (no code names, no words taught) is left out rather than printed as
+0, and in your first 7 days the week reads "first week". The privacy line and **Share…** follow
+the printout. It reads the daily counts file; it never goes back through your history.
 On the day your total passes 100,000 words (then 250,000, 500,000 and each million), the
 page prints "crossed 100,000 today" on its own line above the companion, which looks up at
 it once. The next day it's gone. Morse never sends a notification about it.
 
 **Share…** at the bottom of Insights, or beside "Insights ›" on Dictation, shows the card
-you'd post: your words a minute, this week's words and code names, and your tape since you
+you'd post: your words a minute, this week's words and code names (once there are some), and your tape since you
 started, with what Morse is and where to get it. Pick **Terminal** or **Paper** at the top
 (← and → switch). **Copy Image** (or Return) puts it on the clipboard as a 1200 × 630
 picture; **Save Image…** saves the same PNG; **Share** opens the Mac's share menu (Messages,

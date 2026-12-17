@@ -32,21 +32,61 @@ public struct InsightsPage: Equatable, Sendable {
     public struct KeyItem: Equatable, Sendable {
         public let marks: [Tape.Mark]
         public let text: String
+
+        /// Its marks, a cell, then its text.
+        public var cells: Int { (marks.map { $0.start + $0.cells }.max() ?? 0) + 1 + text.count }
     }
 
-    public static let key = [
-        KeyItem(marks: [Tape.Mark(start: 0, cells: 1, isToday: false, date: "")], text: "a light day"),
-        KeyItem(
-            marks: [
-                Tape.Mark(start: 0, cells: 3, isToday: false, date: ""),
-                Tape.Mark(start: 4, cells: 7, isToday: false, date: ""),
-            ], text: "longer with more words"),
-        KeyItem(
-            marks: [
-                Tape.Mark(start: 0, cells: 1, isToday: false, date: ""),
-                Tape.Mark(start: 4, cells: 1, isToday: false, date: ""),
-            ], text: "a gap is a day off"),
-    ]
+    /// A key's items, and whether they sit on one row (`Key.spacing` cells apart) or one a line.
+    public struct Key: Equatable, Sendable {
+        public let items: [KeyItem]
+        public let oneRow: Bool
+
+        public init(items: [KeyItem], oneRow: Bool) {
+            self.items = items
+            self.oneRow = oneRow
+        }
+
+        /// Cells between items on one row.
+        public static let spacing = 4
+        /// One row's width.
+        public var cells: Int { items.reduce(0) { $0 + $1.cells } + Self.spacing * max(0, items.count - 1) }
+    }
+
+    private static func marks(_ spans: (Int, Int)...) -> [Tape.Mark] {
+        spans.map { Tape.Mark(start: $0.0, cells: $0.1, isToday: false, date: "") }
+    }
+
+    /// Board P1's key, on one row under a long tape.
+    public static let key = Key(
+        items: [
+            KeyItem(marks: marks((0, 1)), text: "a light day"),
+            KeyItem(marks: marks((0, 3), (4, 7)), text: "longer with more words"),
+            KeyItem(marks: marks((0, 1), (4, 1)), text: "a gap is a day off"),
+        ], oneRow: true)
+
+    /// The same key, short enough to sit on one row under a single line beside the apps.
+    public static let compactKey = Key(
+        items: [
+            KeyItem(marks: marks((0, 1)), text: "light day"),
+            KeyItem(marks: marks((0, 2), (3, 5)), text: "more words"),
+            KeyItem(marks: marks((0, 1), (4, 1)), text: "day off"),
+        ], oneRow: true)
+
+    /// The key for `room` cells: board P1's on one row where it fits, else the compact one,
+    /// else P1's one item a line.
+    public static func key(room: Int) -> Key {
+        if key.cells <= room { return key }
+        if compactKey.cells <= room { return compactKey }
+        return Key(items: key.items, oneRow: false)
+    }
+
+    /// A line of the week's block: "Words  9,480  up 18% from 8,034".
+    public struct Row: Equatable, Sendable {
+        public let key: String
+        public let value: String
+        public let note: String
+    }
 
     /// How many apps the page lists.
     public static let shownApps = 5
@@ -69,16 +109,28 @@ public struct InsightsPage: Equatable, Sendable {
     /// Words taught in the Dictionary, and "words" or "word" after them.
     public let taught: String
     public let taughtNoun: String
-    /// Today's mark on its own, nil before a word today; "1,100 words" beside it.
+    /// Today's mark on its own, nil before a word today; "1,100 words" beside it, nil when
+    /// there's nothing today or the week is only today.
     public let today: Tape.Mark?
-    public let todayWords: String
+    public let todayWords: String?
     /// Nil under 2 minutes of this week's recordings (`InsightsSummary.timedAtLeast`).
     public let wordsPerMinute: Int?
-    /// "Measured from 62 min 22 s\nof your speech this week.", broken where the page breaks it.
+    /// The big number: the speed, or this week's words before there is one (as the card).
+    public let hero: String
+    /// "words a minute" or "words this week".
+    public let heroLabel: String
+    /// Under the hero, broken where the page breaks it: "Measured from 62 min 22 s\nof your
+    /// speech this week.", or before a speed, when it shows and how far along it is.
     public let measured: String
-    /// "Since 1 Sep", "100,214 words", "talked on 74 of 107 days".
+    /// This week's lines: dictations always; words when the hero is the speed (else the hero
+    /// says them); code names and taught when not 0.
+    public let rows: [Row]
+    /// Beside the range when the Words row is left out: its comparison, "first week".
+    public let weekNote: String?
+    /// "Since 1 Sep", "100,214 words", "talked on 74 of 107 days". No total in the first week,
+    /// where it's this week's words again.
     public let since: String
-    public let totalWords: String
+    public let totalWords: String?
     public let talked: String
     /// "100,000" on the day the running total passes a milestone (board P5), else nil: the
     /// page lifts "crossed 100,000 today" beside the companion that day only.
@@ -100,7 +152,9 @@ public struct InsightsPage: Equatable, Sendable {
 
         range = Self.range(from: start, to: today, calendar: calendar, locale: locale)
         words = number(thisWeek)
-        if first > back(6) {
+        // Counting that began 6 days ago is this week's first day: still the first week.
+        let firstWeek = first >= back(6)
+        if firstWeek {
             comparison = "first week"
         } else if lastWeek == 0 {
             comparison = "none the week before"
@@ -162,19 +216,38 @@ public struct InsightsPage: Equatable, Sendable {
             $0.isToday ? Tape.Mark(start: 0, cells: $0.cells, isToday: true, date: $0.date) : nil
         }
         let todayCountWords = todays?.words ?? 0
-        todayWords = "\(number(todayCountWords)) \(todayCountWords == 1 ? "word" : "words")"
-
+        // Nothing today, or nothing but today (the hero and the words line say it already).
+        todayWords =
+            todayCountWords == 0 || todayCountWords == thisWeek
+            ? nil : "\(number(todayCountWords)) \(todayCountWords == 1 ? "word" : "words")"
+        let codeNameCount = week.reduce(0) { $0 + $1.codeNames }
         let seconds = week.reduce(0) { $0 + $1.seconds }
         let timedWords = week.reduce(0) { $0 + $1.timedWords }
         wordsPerMinute =
             seconds < InsightsSummary.timedAtLeast ? nil : Int((Double(timedWords) / seconds * 60).rounded())
-        let whole = Int(seconds.rounded())
-        let length = whole % 60 == 0 ? "\(whole / 60) min" : "\(whole / 60) min \(whole % 60) s"
-        measured = "Measured from \(length)\nof your speech this week."
+        // When the hero is this week's words, a Words row would print them a third time (with
+        // the tape's "This week"): its comparison moves beside the range instead.
+        weekNote = wordsPerMinute == nil ? comparison : nil
+        rows =
+            (wordsPerMinute == nil ? [] : [Row(key: "Words", value: words, note: comparison)])
+            + [Row(key: "Dictations", value: dictations, note: dictationsToday)]
+            + (codeNameCount == 0 ? [] : [Row(key: "Code names", value: codeNames, note: "spelled right")])
+            + (taught == 0 ? [] : [Row(key: "Taught", value: self.taught, note: taughtNoun)])
+
+        if let wordsPerMinute {
+            hero = number(wordsPerMinute)
+            heroLabel = "words a minute"
+            measured = "Measured from \(InsightsSummary.length(seconds))\nof your speech this week."
+        } else {
+            hero = words
+            heroLabel = "\(thisWeek == 1 ? "word" : "words") this week"
+            measured =
+                InsightsSummary.speedShows + (InsightsSummary.progress(seconds).map { "\n\($0)" } ?? "")
+        }
 
         since = "Since \(Self.day(first, calendar: calendar, locale: locale, weekday: false))"
         let total = totals.days.reduce(0) { $0 + $1.words }
-        totalWords = "\(number(total)) \(total == 1 ? "word" : "words")"
+        totalWords = firstWeek ? nil : "\(number(total)) \(total == 1 ? "word" : "words")"
         let before = totals.days.filter { (DailyTotals.date($0.date, calendar: calendar) ?? today) < today }
             .reduce(0) { $0 + $1.words }
         milestone = Self.milestone(before: before, after: total).map(number)

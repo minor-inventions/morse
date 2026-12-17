@@ -22,32 +22,35 @@ struct InsightsView: View {
             let room = columns - Page.tape - Page.companionCells - 2 - (roomy ? Page.apps + 2 : 0)
             let readout = InsightsPage(
                 model.totals, taught: taught, calendar: calendar, tapeWidest: max(room, Tape.widest))
-            VStack(alignment: .leading, spacing: 0) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        HStack(spacing: Page.cell) {
-                            Text("%").foregroundStyle(Page.quiet)
-                            Text("morse stats").font(Page.strong)
-                        }
-                        .frame(height: Page.row)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityAddTraits(.isHeader)
-                        gap()
-                        if readout.isEmpty { nothingYet } else { printout(readout, roomy: roomy) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: Page.cell) {
+                        Text("%").foregroundStyle(Page.quiet)
+                        Text("morse stats").font(Page.strong)
                     }
-                    .padding(.leading, Page.leading)
-                    .padding(.trailing, Page.trailing)
-                    .padding(.top, Page.top)
-                    .padding(.bottom, Page.row)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: Page.row)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                    gap()
+                    if readout.isEmpty {
+                        nothingYet
+                    } else {
+                        printout(readout, roomy: roomy, columns: columns)
+                    }
+                    // The foot follows the printout: a short week doesn't leave it out on its own.
+                    gap(2)
+                    foot
                 }
-                .scrollIndicators(.automatic)
-                foot
+                .padding(.leading, Page.leading)
+                .padding(.trailing, Page.trailing)
+                .padding(.top, Page.top)
+                .padding(.bottom, Look.Space.x32)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollIndicators(.automatic)
         }
         .font(Page.text)
         .foregroundStyle(Page.ink)
-        .background(Page.ground)
         .ignoresSafeArea(.container, edges: .top)
         .toolbar { ToolbarSteady() }
         .transaction { $0.animation = nil }
@@ -80,7 +83,7 @@ struct InsightsView: View {
         }
     }
 
-    private func printout(_ readout: InsightsPage, roomy: Bool) -> some View {
+    private func printout(_ readout: InsightsPage, roomy: Bool, columns: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if roomy {
                 HStack(alignment: .top, spacing: 0) {
@@ -96,65 +99,65 @@ struct InsightsView: View {
             since(readout)
             gap()
             InsightsTapeBlock(
-                readout: readout, roomy: roomy, hovered: $hovered,
+                readout: readout, roomy: roomy, columns: columns, hovered: $hovered,
                 appName: { name(of: $0) })
         }
     }
 
     // MARK: Pieces
 
-    /// The hero: words a minute and what they were measured from, or when they'll show.
-    @ViewBuilder private func speed(_ readout: InsightsPage) -> some View {
-        if let speed = readout.wordsPerMinute {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(speed, format: .number)
-                    .font(Page.hero(dark: scheme == .dark))
-                    .monospacedDigit()
-                    .fixedSize()
-                    .offset(Page.heroNudge)
-                    .frame(height: 5.5 * Page.row, alignment: .topLeading)
-                Text("words a minute").font(Page.subhead).frame(height: 2 * Page.row)
-                gap(0.5)
-                rows(readout.measured).foregroundStyle(Page.quiet)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(speed) words a minute, measured from your speech this week")
-        } else {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Words a minute").font(Page.subhead).frame(height: 2 * Page.row)
-                Text("shows after 2 minutes of talking.").foregroundStyle(Page.quiet).frame(height: Page.row)
-            }
-            // The speed's rows stay the same, so what's below keeps its place on the grid.
-            .frame(height: 10 * Page.row, alignment: .top)
-            .accessibilityElement(children: .combine)
+    /// The hero: words a minute and what they were measured from; before there's a speed,
+    /// this week's words, with when the speed shows and how far along it is.
+    private func speed(_ readout: InsightsPage) -> some View {
+        let size = readout.wordsPerMinute == nil ? Page.heroWordsSize : Page.heroSize
+        let scale = size / Page.heroSize
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(readout.hero)
+                .font(Page.hero(dark: scheme == .dark, size: size))
+                .monospacedDigit()
+                .fixedSize()
+                .offset(x: Page.heroNudge.width * scale, y: Page.heroNudge.height * scale)
+                .frame(height: (readout.wordsPerMinute == nil ? 4 : 5.5) * Page.row, alignment: .topLeading)
+            Text(readout.heroLabel).font(Page.subhead).frame(height: 2 * Page.row)
+            gap(0.5)
+            rows(readout.measured).foregroundStyle(Page.quiet)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            "\(readout.hero) \(readout.heroLabel). \(readout.measured.replacingOccurrences(of: "\n", with: " "))")
     }
 
     /// This week's key: value lines, then today.
     private func week(_ readout: InsightsPage) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) {
-                Text("This week").font(Page.strong).frame(width: cells(Page.key), alignment: .leading)
-                Text(readout.range).foregroundStyle(Page.quiet)
-            }
-            .frame(height: Page.row)
-            .accessibilityElement(children: .combine)
+            // With the week's words as the hero, the Words row's comparison follows the range.
+            header(readout, note: readout.weekNote.map { " · \($0)" })
             gap()
-            line("Words", readout.words, readout.comparison)
-            line("Dictations", readout.dictations, readout.dictationsToday)
-            line("Code names", readout.codeNames, "spelled right")
-            line("Taught", readout.taught, readout.taughtNoun)
-            gap()
-            HStack(spacing: 0) {
-                Text("Today").foregroundStyle(Page.quiet).frame(width: cells(Page.key), alignment: .leading)
-                if let mark = readout.today {
-                    TapeLine(marks: [mark], scale: .page).padding(.trailing, cells(2))
+            ForEach(readout.rows, id: \.key) { line($0.key, $0.value, $0.note) }
+            if let todayWords = readout.todayWords {
+                gap()
+                HStack(spacing: 0) {
+                    Text("Today").foregroundStyle(Page.quiet).frame(width: cells(Page.key), alignment: .leading)
+                    if let mark = readout.today {
+                        TapeLine(marks: [mark], scale: .page).padding(.trailing, cells(2))
+                    }
+                    Text(todayWords) + Text(" so far").foregroundStyle(Page.quiet)
                 }
-                Text(readout.todayWords) + Text(" so far").foregroundStyle(Page.quiet)
+                .frame(height: Page.row)
+                .accessibilityElement(children: .combine)
             }
-            .frame(height: Page.row)
-            .accessibilityElement(children: .combine)
         }
+    }
+
+    private func header(_ readout: InsightsPage, note: String?) -> some View {
+        HStack(spacing: 0) {
+            Text("This week").font(Page.strong).frame(width: cells(Page.key), alignment: .leading)
+            Text(readout.range).foregroundStyle(Page.quiet)
+            if let note { Text(note).foregroundStyle(Page.quiet) }
+        }
+        .lineLimit(1)
+        .frame(height: Page.row)
+        .accessibilityElement(children: .combine)
     }
 
     private func line(_ key: String, _ value: String, _ note: String) -> some View {
@@ -172,7 +175,7 @@ struct InsightsView: View {
     private func since(_ readout: InsightsPage) -> some View {
         HStack(spacing: 0) {
             Text(readout.since).font(Page.strong).padding(.trailing, cells(3))
-            Text(readout.totalWords).padding(.trailing, cells(2))
+            if let total = readout.totalWords { Text(total).padding(.trailing, cells(2)) }
             Text(readout.talked).foregroundStyle(Page.quiet)
         }
         .lineLimit(1)
@@ -180,20 +183,15 @@ struct InsightsView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The privacy line on the page's last row; in dark, a quiet prompt waits at its start.
+    /// The privacy line and Share…, two rows under the printout's last line.
     private var foot: some View {
         HStack(spacing: 0) {
-            if scheme == .dark { Text("%").foregroundStyle(Page.quiet).accessibilityHidden(true) }
-            Spacer(minLength: Page.cell)
+            Spacer(minLength: 0)
             Text("These numbers stay on this Mac. Clearing Morse history clears them.")
                 .font(Page.foot).foregroundStyle(Page.quiet)
             InsightsShareButton(totals: model.totals).padding(.leading, Look.Space.x16)
         }
-        .frame(height: Page.row)
-        .padding(.leading, Page.leading)
-        .padding(.trailing, Page.trailing)
-        .padding(.top, Page.row / 2)
-        .padding(.bottom, Look.Space.x32 + Look.Space.x2)
+        .frame(minHeight: Page.row)
     }
 
     // MARK: Grid

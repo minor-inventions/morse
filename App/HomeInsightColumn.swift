@@ -61,14 +61,16 @@ struct HomeInsightColumn<Tip: View>: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(speed) words a minute, measured from your speech this week")
-        } else {
-            Text("Words a minute shows after 2 minutes of talking.")
+        }
+        number(insights.thisWeek, insights.weekLabel)
+        // Before there's a speed, the week's words lead, and this says when it shows.
+        if let untilSpeed = insights.untilSpeed {
+            Text(untilSpeed)
                 .font(Look.Print.label)
                 .lineSpacing(Look.Print.row - 15)
                 .foregroundStyle(Look.windowHint)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        number(insights.thisWeek, insights.weekLabel)
         if insights.codeNames > 0 {
             number(insights.codeNames, insights.codeNames == 1 ? "code name spelled right" : "code names spelled right")
         }
