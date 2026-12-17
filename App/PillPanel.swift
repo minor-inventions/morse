@@ -1,12 +1,13 @@
 import AppKit
 import MorseCore
+import MorseShell
 import Observation
 import SwiftUI
 
 /// The pill at the bottom center of the screen you're working on. A borderless
-/// panel that floats over every app, full-screen ones too, and never becomes key,
-/// so the paste still lands in the app you were in. `Pill` decides what it shows
-/// and where; this only draws it.
+/// panel that floats over every app, full-screen ones too, and becomes key only while
+/// the card is open to type in, so a paste still lands in the app you were in. `Pill`
+/// decides what it shows and where; this only draws it.
 @MainActor
 final class PillPanel {
     /// What the view draws. Changed only through this class.
@@ -19,8 +20,6 @@ final class PillPanel {
         var levels = [Double](repeating: 0, count: 7)
         /// The key to name when hovering, like ⌥Space.
         var key = ""
-        /// VoiceOver distinguishes questions from dictation. Both use the same meter.
-        var asking = false
         /// The pill's size as drawn, so only it takes clicks.
         @ObservationIgnored var drawn = CGSize.zero {
             // A new size after a state change: re-check whether the pointer is over it.
@@ -30,15 +29,34 @@ final class PillPanel {
         @ObservationIgnored var click: () -> Void = {}
         @ObservationIgnored var fix: () -> Void = {}
         @ObservationIgnored var dismiss: () -> Void = {}
+        /// The assistant's countdown: Cancel, and Now.
+        @ObservationIgnored var cancel: () -> Void = {}
+        @ObservationIgnored var now: () -> Void = {}
+        /// Clicking the idle pill opens the chat, rather than starting dictation.
+        var opensChat = false
+        /// The chat above the card, oldest first.
+        var chat: [Chat.Turn] = []
+        /// The chat shows: the card is open, or a request sent from it runs.
+        var showsChat = false
+        /// What's written in the card.
+        var draft = ""
+        /// The dictation key, named in the mic's tooltip.
+        var dictationKey = ""
+        @ObservationIgnored var send: (String) -> Void = { _ in }
+        @ObservationIgnored var close: () -> Void = {}
+        @ObservationIgnored var clearChat: () -> Void = {}
+        /// The card's mic: dictation into the card, hands-free.
+        @ObservationIgnored var dictate: () -> Void = {}
     }
 
     /// Room around the pill for its shadow. The window is this much bigger than
-    /// the largest pill, and the pill sits at its bottom center.
-    /// Tall enough for a problem that takes two lines.
-    static let size = CGSize(width: 520, height: 72)
+    /// the largest pill, and the pill sits at its bottom center, with room above for the chat.
+    static let size = CGSize(width: 520, height: 500)
+    /// The pill's own room: tall enough for the card, and for a problem that takes two lines.
+    static let room: CGFloat = 112
 
     private let model = Model()
-    private let panel: NSPanel
+    private let panel: PillWindow
     var suspended = false {
         didSet {
             guard suspended != oldValue else { return }
@@ -51,6 +69,11 @@ final class PillPanel {
                 pointerMoved()
             }
         }
+    }
+    /// Left out of screen captures: while Drive mode works, so its real clicks can land under
+    /// the pill (`MacWindows.topmost` counts Morse's windows as private, but for those).
+    var hiddenFromCaptures = false {
+        didSet { panel.sharingType = hiddenFromCaptures ? .none : .readOnly }
     }
     private var observers: [NSObjectProtocol] = []
     private var mouse: [Any] = []
@@ -75,6 +98,70 @@ final class PillPanel {
         set { model.dismiss = newValue }
     }
 
+    /// The assistant's countdown: Cancel stops the step, Now takes it at once.
+    var onCancel: () -> Void {
+        get { model.cancel }
+        set { model.cancel = newValue }
+    }
+    var onNow: () -> Void {
+        get { model.now }
+        set { model.now = newValue }
+    }
+
+    /// The card: send what's written, or close it (Esc, its Esc button, or a click elsewhere).
+    var onSend: (String) -> Void {
+        get { model.send }
+        set { model.send = newValue }
+    }
+    var onClose: () -> Void {
+        get { model.close }
+        set { model.close = newValue }
+    }
+    /// The card's Clear: the chat's history goes, on this Mac.
+    var onClearChat: () -> Void {
+        get { model.clearChat }
+        set { model.clearChat = newValue }
+    }
+
+    /// Clicking the idle pill opens the chat: hovering says so.
+    var opensChat: Bool {
+        get { model.opensChat }
+        set { if model.opensChat != newValue { model.opensChat = newValue } }
+    }
+
+    /// The chat above the card.
+    var chat: [Chat.Turn] {
+        get { model.chat }
+        set { if model.chat != newValue { model.chat = newValue } }
+    }
+    var showsChat: Bool {
+        get { model.showsChat }
+        set { if model.showsChat != newValue { model.showsChat = newValue } }
+    }
+
+    /// The dictation key, for the mic's tooltip.
+    var dictationKey: String {
+        get { model.dictationKey }
+        set { if model.dictationKey != newValue { model.dictationKey = newValue } }
+    }
+
+    /// The card's mic: starts and finishes dictating into the card.
+    var onDictate: () -> Void {
+        get { model.dictate }
+        set { model.dictate = newValue }
+    }
+
+    /// ⌥Space while the card is open: the words go into it, after what's there.
+    func write(_ text: String) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        let before = model.draft.trimmingCharacters(in: .whitespaces)
+        model.draft = before.isEmpty ? text : before + " " + text
+    }
+
+    /// Clears the card once its request is sent.
+    func clearDraft() { model.draft = "" }
+
     /// The key that starts and stops hands-free, shown when hovering.
     var key: String {
         get { model.key }
@@ -82,13 +169,9 @@ final class PillPanel {
     }
 
     /// The listening action for VoiceOver.
-    var asking: Bool {
-        get { model.asking }
-        set { if model.asking != newValue { model.asking = newValue } }
-    }
 
     init() {
-        panel = NSPanel(
+        panel = PillWindow(
             contentRect: CGRect(origin: .zero, size: Self.size),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isFloatingPanel = true
@@ -119,6 +202,15 @@ final class PillPanel {
             MainActor.assumeIsolated { self?.place() }
         }
         observers = [
+            // A click in another app takes the keyboard back: the card closes.
+            center.addObserver(
+                forName: NSWindow.didResignKeyNotification, object: panel, queue: .main,
+                using: { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        guard let self, self.panel.takesKeys else { return }
+                        self.model.close()
+                    }
+                }),
             center.addObserver(
                 forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main, using: replace),
             workspace.addObserver(
@@ -154,7 +246,7 @@ final class PillPanel {
         landNext = false
         guard pill != model.stage.pill else { return }
         let wasListening = model.stage.face == .voice
-        if pill == .answering || (!wasListening && pill.face(hovering: false) == .voice) {
+        if !wasListening && pill.face(hovering: false) == .voice {
             model.levels = model.levels.map { _ in 0 }
         }
         var stage = model.stage
@@ -162,7 +254,33 @@ final class PillPanel {
         apply(move, stage)
         if stage.landed { settleLater() }
         place()
+        let composing: Bool = if case .chat = pill { true } else { false }
+        takeKeys(composing)
         pointerMoved()
+    }
+
+    /// The card takes the keyboard while it's open, without making Morse the active app;
+    /// closed, the keyboard goes back to the app in front.
+    private func takeKeys(_ on: Bool) {
+        guard on != panel.takesKeys else { return }
+        panel.takesKeys = on
+        if on {
+            panel.makeKey()
+            focusField()
+        } else {
+            panel.resignKey()
+        }
+    }
+
+    /// The card's text field takes the keyboard. SwiftUI's focus doesn't reach a field in a
+    /// panel that's key while another app stays active, so it's set here, once the card is
+    /// in the panel (the next turn of the main loop).
+    private func focusField() {
+        DispatchQueue.main.async { [panel] in
+            guard panel.takesKeys, let field = panel.contentView?.firstSubview(of: NSTextField.self) else { return }
+            field.isAutomaticTextCompletionEnabled = false  // else macOS opens its AutoFill panel under the card
+            panel.makeFirstResponder(field)
+        }
     }
 
     /// The text was just pasted: the next change to idle keeps the dark capsule a moment,
@@ -231,7 +349,8 @@ final class PillPanel {
     }
 
     /// The pill takes the mouse only where it can be clicked: the idle line (to start
-    /// talking) and hands-free (to finish). Everywhere else, clicks pass through.
+    /// talking), hands-free (to finish), a problem, and the assistant's countdown.
+    /// Everywhere else, clicks pass through.
     private func pointerMoved() {
         guard !suspended else { return }
         let area = Pill.clickArea(model.stage.pill, panel: panel.frame, drawn: model.drawn)
@@ -241,51 +360,5 @@ final class PillPanel {
             if hoverOverride != nil { return }
         #endif
         setHovering(over)
-    }
-}
-
-/// Hosts the pill. Takes the first click, so the pill works without Morse being
-/// the active app (and without becoming it), and reports pointer moves over the
-/// panel even while another app is active.
-private final class PillHost<Content: View>: NSHostingView<Content> {
-    var onPointer: () -> Void = {}
-    private var pointerArea: NSTrackingArea?
-
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        // Only ours: SwiftUI keeps its own tracking areas on this view.
-        if let pointerArea { removeTrackingArea(pointerArea) }
-        let area = NSTrackingArea(
-            rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseMoved, .mouseEnteredAndExited], owner: self)
-        addTrackingArea(area)
-        pointerArea = area
-    }
-
-    override func mouseMoved(with event: NSEvent) {
-        super.mouseMoved(with: event)
-        onPointer()
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        super.mouseExited(with: event)
-        onPointer()
-    }
-}
-
-/// Gives the app model a way to open Morse Settings, which only a view can do.
-/// Put on the menu bar label, which exists for the app's whole life.
-struct OpensSettings: ViewModifier {
-    let model: AppModel
-    @Environment(\.openWindow) private var openWindow
-
-    func body(content: Content) -> some View {
-        content.task { [model, openWindow] in
-            model.openSettings = { MainWindow.openSettings(with: openWindow, at: $0) }
-            model.openMain = { MainWindow.open(with: openWindow) }
-            // The first launch ever: the window opens on the setup screen, once.
-            if model.startSetupAtLaunch() { MainWindow.open(with: openWindow, at: .home) }
-        }
     }
 }

@@ -1,0 +1,68 @@
+import MorseCore
+import MorseDo
+
+/// Dictation and the assistant share one pill at the bottom of the screen. This decides what
+/// it shows: the assistant's session while it shows anything, then the chat card if it's
+/// open, dictation's state otherwise.
+/// They never run at once (each yields to the other), so one always has the pill to itself.
+///
+/// Pure, so every rule is a test.
+public enum SharedPill {
+    /// What the session shows, as the session left it.
+    public struct Session: Equatable, Sendable {
+        public var phase: AgentSession.Phase
+        /// The planner's latest words.
+        public var said: String?
+        /// One Esc came: the next stops.
+        public var escapeArmed: Bool
+        /// Morse is reading its words aloud.
+        public var speaking: Bool
+
+        public init(_ phase: AgentSession.Phase, said: String? = nil, escapeArmed: Bool = false, speaking: Bool = false)
+        {
+            self.phase = phase
+            self.said = said
+            self.escapeArmed = escapeArmed
+            self.speaking = speaking
+        }
+    }
+
+    /// `chatOpen`: the pill was clicked open into the card. The session still comes first (a
+    /// request closes the card), and a problem shows over it until dismissed; dictation shows
+    /// inside it, since ⌥Space writes into the card then.
+    public static func shown(dictation: Pill, session: Session, chatOpen: Bool = false) -> Pill {
+        if let assist = assist(session) { return .assistant(assist) }
+        guard chatOpen else { return dictation }
+        switch dictation {
+        case .listening, .handsFree: return .chat(.listening)
+        case .working, .cleaning: return .chat(.working)
+        case .problem, .download: return dictation
+        case .idle, .locked, .hint, .chat, .assistant: return .chat(.ready)
+        }
+    }
+
+    /// Nil while the session is idle.
+    public static func assist(_ session: Session) -> Pill.Assist? {
+        let stopping = "Esc again to stop"
+        switch session.phase {
+        case .idle:
+            return nil
+        case .listening(let heard):
+            return .listening(heard)
+        case .thinking:
+            return .working(session.escapeArmed ? stopping : "Working on it…")
+        case .acting(let step):
+            if session.escapeArmed { return .working(stopping) }
+            guard let said = session.said, !said.isEmpty else { return .working(step) }
+            return .saying(step: step, words: said, speaking: session.speaking)
+        case .confirming(let countdown):
+            return .confirming(target: countdown.target, remaining: countdown.remaining, action: countdown.action)
+        case .finished(let summary):
+            return .ended(.done, summary ?? "Done", speaking: session.speaking)
+        case .failed(let why):
+            return .ended(.failed, why, speaking: session.speaking)
+        case .stopped(let why):
+            return .ended(.stopped, why, speaking: false)
+        }
+    }
+}

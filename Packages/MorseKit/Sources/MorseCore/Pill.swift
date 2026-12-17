@@ -14,11 +14,6 @@ public enum Pill: Equatable, Sendable {
     case working
     /// Still working after a while, waiting on the cleanup model (its name).
     case cleaning(String)
-    /// The assistant has the question and what it saw, and waits for the model's first
-    /// words. Esc stops the request.
-    case looking
-    /// The assistant is speaking its answer. Use the key or Esc to stop.
-    case answering
     /// Idle, but the front app (named, if known) has Secure Keyboard Entry on, so the
     /// dictation key can't reach Morse. Clicking still works.
     case locked(String?)
@@ -29,6 +24,40 @@ public enum Pill: Equatable, Sendable {
     /// The speech model is downloading, or being made ready: after the download, or when
     /// macOS compiles it again (after a macOS update, or once it cleared its caches).
     case download(Download)
+    /// Clicked with the assistant on: the pill opens into a card to type (or dictate) a
+    /// request, with the chat above it.
+    case chat(Compose)
+    /// The assistant at work (the do-it key), in the same pill: what it hears, does and says,
+    /// and the step it's about to take.
+    case assistant(Assist)
+
+    /// What the card's dictation is doing: ⌥Space writes into the card while it's open.
+    public enum Compose: Equatable, Sendable { case ready, listening, working }
+
+    /// What the assistant's session shows. MorseShell decides it from the session.
+    public enum Assist: Equatable, Sendable {
+        /// The key is held: what's been heard so far, "" before the first words.
+        case listening(String)
+        /// What it's doing now, as one line: "Opening mail.google.com".
+        case working(String)
+        /// It said something while working: the step, and its words, read aloud while
+        /// `speaking`.
+        case saying(step: String, words: String, speaking: Bool)
+        /// About to act on `target` in `remaining` seconds, unless stopped: `action` is
+        /// "press", or "replace the text in".
+        case confirming(target: String, remaining: Int, action: String = "press")
+        /// It ended: how, and the words for it, read aloud while `speaking`.
+        case ended(Ending, String, speaking: Bool)
+
+        public enum Ending: Sendable { case done, failed, stopped }
+
+        /// What the countdown says: "“Send” in 3", or for anything but a press, what it'll do:
+        /// "Replace the text in “Notes” in 3".
+        public static func countdown(target: String, remaining: Int, action: String = "press") -> String {
+            guard action != "press" else { return "“\(target)” in \(remaining)" }
+            return "\(action.prefix(1).uppercased())\(action.dropFirst()) “\(target)” in \(remaining)"
+        }
+    }
 
     public enum Download: Equatable, Sendable {
         /// 0...1 of the whole first-time setup.
@@ -44,7 +73,7 @@ public enum Pill: Equatable, Sendable {
     }
 
     /// What the app is doing, in the app's own terms.
-    public enum Phase: Sendable { case loading, idle, listening, working, problem, looking, answering }
+    public enum Phase: Sendable { case loading, idle, listening, working, problem }
 
     /// `blockedBy` is set while keys are blocked: the front app's name, or "" if unknown.
     /// `download` is set while the speech model downloads for the first time. `hint`
@@ -58,8 +87,6 @@ public enum Pill: Equatable, Sendable {
         switch phase {
         case .listening: self = handsFree ? .handsFree : .listening
         case .working: self = cleaningWith.map(Pill.cleaning) ?? .working
-        case .looking: self = .looking
-        case .answering: self = .answering
         case .problem: self = problem.map(Pill.problem) ?? idle
         case .loading: self = download.map(Pill.download) ?? idle
         case .idle:
@@ -97,16 +124,20 @@ public enum Pill: Equatable, Sendable {
     /// Room between the panel's bottom edge and the pill, for its shadow.
     public static let shadowRoom: CGFloat = 8
 
-    /// Where the pill takes clicks inside its panel: the pill as drawn, and only in
-    /// states with something to click (the idle line and the hint start talking, hands-free finishes,
-    /// a problem has its fix and ✕). The faint idle line counts as at
-    /// least 100 by 30, so it's easy to hit. Everywhere else, clicks reach what's underneath.
+    /// Where the pill takes clicks inside its panel: the pill as drawn, and only in states
+    /// with something to click (the idle line and the hint start talking, hands-free
+    /// finishes, a problem has its fix and ✕, a countdown its Cancel and Now, the card is
+    /// typed in). The faint idle line counts as at least 100 by 30, so it's easy to hit.
+    /// Everywhere else, clicks reach what's underneath.
     public static func clickArea(_ pill: Pill, panel: CGRect, drawn: CGSize) -> CGRect? {
         var size = drawn
         switch pill {
         case .idle, .locked: size = CGSize(width: max(drawn.width, 100), height: max(drawn.height, 30))
-        case .handsFree, .problem, .hint: break
-        case .listening, .working, .cleaning, .download, .looking, .answering: return nil
+        // A request's ending opens the chat on click.
+        case .handsFree, .problem, .hint, .assistant(.confirming), .assistant(.ended): break
+        // The card open: the whole panel, so a click beside it closes it.
+        case .chat: return panel
+        case .listening, .working, .cleaning, .download, .assistant: return nil
         }
         return CGRect(
             x: panel.midX - size.width / 2, y: panel.minY + shadowRoom, width: size.width, height: size.height)

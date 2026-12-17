@@ -75,13 +75,6 @@ struct PillTests {
 struct PillClickAreaTests {
     let drawn = CGSize(width: 90, height: 30)
 
-    @Test("Waiting and playback let clicks reach the app beneath them")
-    func passive() {
-        for pill in [Pill.looking, .answering] {
-            #expect(Pill.clickArea(pill, panel: .zero, drawn: CGSize(width: 80, height: 38)) == nil)
-        }
-    }
-
     @Test(
         "Only states with something to click take clicks",
         arguments: [

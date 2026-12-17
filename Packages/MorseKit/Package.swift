@@ -75,8 +75,9 @@ let package = Package(
         .target(
             name: "MorsePipeline",
             dependencies: ["MorseCore", "MorseSpeech", "MorseContext", "MorseModels", "MorseCodeWords"]),
-        // One take at a time, and its privacy from key-down to paste.
-        .target(name: "MorseShell", dependencies: ["MorseContext"]),
+        // One take at a time, and its privacy from key-down to paste; and what the one pill
+        // dictation and the assistant share shows.
+        .target(name: "MorseShell", dependencies: ["MorseContext", "MorseCore", "MorseDo"]),
         // The assistant's voice.
         .target(name: "MorseVoice", dependencies: ["MorseCore"]),
         // Marks drawn over the screen: circles, arrows, labels.

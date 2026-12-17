@@ -106,7 +106,9 @@ file name, Morse pastes what you said instead.
 looks at the screen, asks your assistant's model for the steps and carries each out as it
 arrives, in the background through the bundled
 [Cua Driver](https://cua.ai/docs/cua-driver) or, in Drive mode, with your pointer and
-keyboard. Sending, deleting and paying wait on a 3-second countdown you can stop with Esc.
+keyboard. Each step shows in the same pill as dictation, and what Morse says is read aloud
+unless you turn that off. Sending, deleting and paying wait on a 3-second countdown you can
+stop with Esc.
 New on `main`.
 
 The full guide, with every setting, is in [docs/guide.md](docs/guide.md).

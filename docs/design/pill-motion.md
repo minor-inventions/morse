@@ -31,7 +31,7 @@ so far is revealed as the capsule grows, rather than spilling out.
 
 Faces are grouped so that states which are close share one: holding the key and
 hands-free are both **voice**, so a quick tap (which starts as a hold and turns into
-hands-free when you let go) keeps the same bars and size. The mark, listening and speaking share one view.
+hands-free when you let go) keeps the same bars and size. The mark and listening share one view.
 The idle dot becomes the middle bar. Three more open on either side of it as the
 companion moves to the right. Cancelling folds the bars back into the same dot.
 Transcribing and a slow cleanup are both **dots**.
@@ -75,7 +75,7 @@ ease-out at 150 ms. The old face always leaves in 100 ms. These are `MotionDurat
 | From → to | What you see | Move |
 |---|---|---|
 | idle → listening (key held) | the faint mark darkens and grows into the voice bars | grow |
-| idle → hands-free (clicking the pill) | the same size as a hold | grow |
+| idle → hands-free (clicking the pill, with no assistant picked) | the same size as a hold | grow |
 | listening → hands-free (a quick tap: let go) | the bars and the companion stay in place | no resize |
 | listening or hands-free → working (let go, or finish) | the bars fade to the companion with three dots as the capsule narrows | change shape |
 | working → cleaning (cleanup slower than 1.5 s) | the dots stay; the capsule widens for the model's name | change shape |
@@ -110,15 +110,35 @@ fade (150 ms in, 100 ms out, plain ease). No scale, no blur, no gliding bars.
 
 ## The assistant
 
-Waiting uses the working dots. When Morse speaks, three bars inside a chat
-bubble follow the reply. They settle into dots between words. The bubble
-stays to the left of the companion. A steady blue halo follows the rim unless solid
-controls are on. An interruption or follow-up replaces the bubble with
-listening bars and clears the halo without swapping out the companion.
+Do it (the do-it key) draws in the same pill, on the same dark capsule, with its own faces
+(`App/AssistFace.swift`; `SharedPill` in MorseShell decides which): one line while it
+listens, works or ends, led by white bars, a beating white dot, or a check, warning or stop
+mark; the step with what Morse said under it; and the countdown with Cancel and Now (Now white
+with dark words). Moving between them changes shape like any active state. A new step in the
+same line swaps its words in place.
+
+Clicked with an assistant picked, the pill opens into one card, after the answer card of
+macOS's Siri (`App/ChatCardGlass.swift`): dark Liquid Glass whatever the Mac's appearance,
+400 pt wide with 26 pt corners, lightest at the top and darkest at the bottom. It fades in
+while growing from 96% from its bottom edge, with the face's timing (200 ms in, 100 ms out;
+Reduce Motion: a fade). The capsule draws no glass of its own while the card is open. The
+card's bottom is the composer (`App/ComposeFace.swift`): one capsule field and, while it's
+empty, a round mic beside it; once there are words, a white send arrow takes the mic's place
+inside the field. Above it, the conversation (`App/ChatCard.swift`), 360 pt tall, one turn per
+request, 24 pt apart: your words as light pills with dark text on the right, Morse's as plain
+white text on the left, a run's steps as small chips that fold into one when it ends. The
+newest turn sits by the composer; older ones scroll away under the card's top edge, with no
+fade. The card has no accent color. Reduce Transparency and Increase Contrast make it solid.
+
+A request sent from the card keeps the card up while it runs, the run's own pill inside it
+12 pt above its bottom edge. Esc or a click beside the card shrinks it back to the mark.
 
 ## Inside the window
 
-- The panel is a fixed 520 × 72 pt and never resizes; only the capsule drawn in it does.
+- The panel is a fixed 520 × 500 pt and never resizes; only the capsule drawn in it does.
+  The pill has the bottom 112 pt; the chat floats in the room above it. The panel takes
+  clicks only where the pill is (`Pill.clickArea`), so the rest passes through, except
+  while the card is open, when a click beside it closes it.
   That avoids resizing a window in step with its content, which AppKit does badly.
 - The panel moves to the screen with keyboard focus at once, without animating. Its origin
   is rounded to whole points.

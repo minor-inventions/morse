@@ -105,7 +105,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 ("idle", Pill.idle), ("listening", .listening), ("hands-free", .handsFree), ("working", .working),
                 ("cleaning", .cleaning("Groq")), ("locked", .locked("Ghostty")),
                 ("downloading", .download(.downloading(0.42))), ("preparing", .download(.preparing)),
-                ("hint", .hint("⌥Space")), ("looking", .looking), ("answering", .answering),
+                ("hint", .hint("⌥Space")),
                 ("problem-paste", .problem(.pasteNotAllowed)),
                 ("problem-key", .problem(.keyNeedsAccessibility("Left ⌥"))), ("problem-mic", .problem(.noSound)),
                 ("problem-ask-mic", .problem(.askedForMic)), ("problem-mic-off", .problem(.micNotAllowed)),
@@ -133,10 +133,8 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             save(locked, to: folder.appendingPathComponent("pill-locked-hover.png"))
             model.snapshotHover(false)
             model.snapshotPillDone()
-            // The do-it capsule in each state.
-            await model.doing.snapshotStates { name, panel in
-                save(panel, to: folder.appendingPathComponent("\(name).png"))
-            }
+            // The assistant's states in the same pill, and the chat, light and dark.
+            await model.snapshotAssistant { save($0, to: folder.appendingPathComponent("\($1).png")) }
 
             if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_LISTEN"] != nil {
                 main.close()

@@ -45,6 +45,18 @@ extension AppModel {
         // Keep secure input sticky through transcription, even if it ended during cleanup.
         guard isCurrent(job) else { return }
         let trace = job.trace
+        // The chat's card is open: the words go into it, to send to the assistant, not into
+        // the app behind it. Not kept as a dictation; the request they become is.
+        if chatOpen {
+            pill.write(text)
+            trace.finish()
+            showResult(status: summary)
+            dictated()
+            let seconds = Double(samples.count) / Double(Audio.sampleRate)
+            log.info(
+                "\(seconds, format: .fixed(precision: 1))s of speech into the chat; \(trace.summary, privacy: .public)")
+            return
+        }
         let frontApp = job.front
         let privatePaste = job.privacy.refresh()
         let passwordField = job.privacy.passwordField

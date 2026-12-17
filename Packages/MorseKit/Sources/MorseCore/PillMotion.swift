@@ -18,14 +18,20 @@ extension Pill {
         case voice
         /// The three dots: transcribing, and a slow cleanup with its model's name.
         case dots
-        /// A chat bubble beside the companion for the duration of a spoken answer.
-        case speaking
         case problem, hint, download
+        /// The assistant's one line: listening, working, or how it ended.
+        case strip
+        /// The assistant's step with what it said under it.
+        case caption
+        /// The assistant's countdown, with Cancel and Now.
+        case countdown
+        /// The card to write a request in.
+        case compose
 
         /// Faces that move the same companion in place share a view between states.
         public var transitionID: Face {
             switch self {
-            case .mark, .speaking: .voice
+            case .mark: .voice
             default: self
             }
         }
@@ -46,11 +52,14 @@ extension Pill {
         case .idle: hovering ? .key : .mark
         case .locked: hovering ? .lockNote : .lock
         case .listening, .handsFree: .voice
-        case .working, .cleaning, .looking: .dots
-        case .answering: .speaking
+        case .working, .cleaning: .dots
         case .problem: .problem
         case .hint: .hint
         case .download: .download
+        case .chat: .compose
+        case .assistant(.saying): .caption
+        case .assistant(.confirming): .countdown
+        case .assistant: .strip
         }
     }
 
@@ -161,8 +170,6 @@ public struct PillStage: Equatable, Sendable {
 
     public var face: Pill.Face { pill.face(hovering: hovering) }
 
-    public var playback: Bool { face == .speaking }
-    public func showsGlow(solid: Bool) -> Bool { playback && !solid }
     public var showsFinish: Bool { pill == .handsFree && hovering && !startedUnderPointer }
     private var startedUnderPointer = false
 

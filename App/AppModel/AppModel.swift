@@ -151,6 +151,10 @@ final class AppModel {
     let doing = DoCoordinator()
     /// The pill at the bottom of the screen: what Morse is doing, where you're looking.
     let pill = PillPanel()
+    /// The pill is open into the card, to write a request (`AppModel+Chat.swift`).
+    var chatOpen = false
+    /// A request sent from the card is running: the chat stays up above the pill.
+    var chatFollowsRun = false
     /// The panel beside System Settings while a permission is asked for.
     let privacyHelper = PrivacyHelper()
     /// Feeds the pill's voice level while listening.
@@ -218,9 +222,15 @@ final class AppModel {
         }
         useKeys()
         Task { await prepare() }
-        pill.onClick = { [weak self] in self?.handle(.click) }
+        pill.onClick = { [weak self] in self?.pillClicked() }
+        pill.onSend = { [weak self] text in self?.sendChat(text) }
+        pill.onClose = { [weak self] in self?.closeChat() }
+        pill.onClearChat = { [weak self] in self?.clearChat() }
+        pill.onDictate = { [weak self] in self?.handle(.click) }
         pill.onFix = { [weak self] in self?.fixProblem() }
         pill.onDismiss = { [weak self] in self?.dismissProblem() }
+        pill.onCancel = { [weak self] in self?.doing.cancelCountdown() }
+        pill.onNow = { [weak self] in self?.doing.goNow() }
         watchSecureInput()
         watchDownload()
         #if DEBUG || LIVE_TEST
@@ -228,6 +238,7 @@ final class AppModel {
         #endif
         #if DEBUG
             testReopen()
+            watchPillStage()
         #endif
     }
 

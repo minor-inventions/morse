@@ -16,15 +16,25 @@ public struct RecentDictations: Sendable, Equatable {
         /// Nil for a
         /// dictation. Never what was on screen. Absent in files written before the assistant.
         public let answer: String?
+        /// For a request Morse carried out (Do it): each step as the pill showed it, and
+        /// `answer` is Morse's reply. Nil for a dictation or a question; absent in older files.
+        public let steps: [String]?
 
-        public init(id: Int, text: String, app: String, bundleID: String?, date: Date, answer: String? = nil) {
+        public init(
+            id: Int, text: String, app: String, bundleID: String?, date: Date, answer: String? = nil,
+            steps: [String]? = nil
+        ) {
             self.id = id
             self.text = text
             self.app = app
             self.bundleID = bundleID
             self.date = date
             self.answer = answer
+            self.steps = steps
         }
+
+        /// Said to the assistant (a question, or a request it carried out), not dictated.
+        public var isAssistant: Bool { answer != nil || steps != nil }
 
         /// The text as one paragraph, for a row of one or two lines: line breaks and
         /// runs of spaces become one space.
@@ -75,13 +85,21 @@ public struct RecentDictations: Sendable, Equatable {
         prune(now: now)
     }
 
-    /// `answer`: the assistant's answer, when `text` was a question to it.
+    /// `answer`: the assistant's answer, when `text` was a question to it. `steps`: what it
+    /// did, when `text` was a request it carried out.
     public mutating func add(
-        _ text: String, app: String, bundleID: String? = nil, at date: Date = .now, answer: String? = nil
+        _ text: String, app: String, bundleID: String? = nil, at date: Date = .now, answer: String? = nil,
+        steps: [String]? = nil
     ) {
         count += 1
-        entries.insert(Entry(id: count, text: text, app: app, bundleID: bundleID, date: date, answer: answer), at: 0)
+        entries.insert(
+            Entry(id: count, text: text, app: app, bundleID: bundleID, date: date, answer: answer, steps: steps), at: 0)
         prune(now: date)
+    }
+
+    /// The chat's Clear: drops everything said to the assistant, keeps the dictations.
+    public mutating func removeAssistant() {
+        entries.removeAll(where: \.isAssistant)
     }
 
     /// Drops what's older than a week, then all but the newest 500.
