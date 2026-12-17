@@ -396,8 +396,9 @@ It goes online for these, and nothing else:
   is on or a password manager is in front.
 - A Do it request that only opens something ("open Gmail", "go to example.com") sends nothing
   from Morse: it hands the address to your default browser, which loads it as if you'd typed
-  it. Web searches Do it makes, at once or through the planner, open Google with your words in
-  the address, whatever search engine your browser uses.
+  it. A web search you ask Do it for opens a search site with your words in the address,
+  whatever search engine your browser uses: Google when Morse handles the request itself, or
+  the search page the planner picks otherwise (its instructions point it to Google).
 - Loading cloud models sends your credential to the chosen provider, with no question or screen.
   Opening Cleanup, Assistant or the defaults review can load the signed-in ChatGPT
   account’s model list, as can the launch that moves a Codex assistant to ChatGPT (and the
