@@ -15,9 +15,9 @@ final class GuideMarks {
 
     func show(_ pointing: Pointing) {
         end()
-        guard let kind = Mark.Kind(rawValue: pointing.kind.rawValue) else { return }
+        guard let kind = MorseOverlay.Mark.Kind(rawValue: pointing.kind.rawValue) else { return }
         let placement = Placement(window: pointing.window, secrets: pointing.secrets, others: pointing.others)
-        guard let placed = placement.place(Mark(kind, text: pointing.text), on: pointing.rect) else { return }
+        guard let placed = placement.place(MorseOverlay.Mark(kind, text: pointing.text), on: pointing.rect) else { return }
         let pid = pointing.pid
         let stage = MarkStage(
             canvas: canvas, window: pointing.window,
