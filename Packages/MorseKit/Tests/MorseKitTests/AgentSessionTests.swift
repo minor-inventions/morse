@@ -112,6 +112,7 @@ private final class Ran: CommandExecutor, Sendable {
         #expect(session.phase == .thinking("go"))
         session.escape()
         #expect(session.escapeArmed && session.phase.isRunning)
+        try await until({ clock.waiting > 0 }, "the window's timer")
         clock.advance(by: .seconds(2))
         // Past the window the capsule stops offering "Esc again to stop", and one Esc arms again.
         try await until({ !session.escapeArmed }, "disarmed")

@@ -1,6 +1,7 @@
 import AppKit
 import MorseAudio
 import MorseContext
+import MorseCore
 import MorseDecide
 import MorseDo
 import MorseKeys
