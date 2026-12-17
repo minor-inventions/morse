@@ -1,0 +1,308 @@
+import Foundation
+import MorseCore
+import MorseModels
+import Observation
+
+/// One spoken request carried out on the Mac, as the app shows it: the run's steps, the
+/// countdown before a step that could send, delete or pay, and the ways to stop it (Esc
+/// twice, Esc once during a countdown, or the user's own input). The app draws `phase`;
+/// anything else that shows the session (Guide mode, the chat) reads the same phases.
+@MainActor
+@Observable
+public final class AgentSession {
+    public enum Phase: Equatable, Sendable {
+        case idle
+        /// The key is held: what's been heard so far.
+        case listening(String)
+        /// Looking and asking the planner, before the first step.
+        case thinking(String)
+        /// Carrying out steps: the latest, as the user reads it ("Opening mail.google.com").
+        case acting(String)
+        /// A step that could send, delete or pay, about to run unless stopped.
+        case confirming(Countdown)
+        /// The planner wrote `done`, with its summary.
+        case finished(String?)
+        case failed(String)
+        /// Stopped by the user, and how.
+        case stopped(String)
+
+        public var isRunning: Bool {
+            switch self {
+            case .thinking, .acting, .confirming: true
+            default: false
+            }
+        }
+    }
+
+    public struct Countdown: Equatable, Sendable {
+        /// What the step acts on: "Send".
+        public var target: String
+        /// Whole seconds left.
+        public var remaining: Int
+
+        public init(target: String, remaining: Int) {
+            self.target = target
+            self.remaining = remaining
+        }
+    }
+
+    public private(set) var phase: Phase = .idle {
+        didSet { if phase != oldValue { onChange?(phase) } }
+    }
+    /// The planner's latest `say`, shown under the step.
+    public private(set) var said: String?
+    /// Whether one Esc came within `escapeWindow`: the next one stops.
+    public private(set) var escapeArmed = false
+    /// From the key's release (`start`'s `released`) to the first step carried out.
+    public private(set) var firstAction: Duration?
+    /// What ended the last run that failed, by kind only (`AgentError.inputUnconfirmed`,
+    /// `URLError -1005`), never its words: for the log.
+    public private(set) var failure: String?
+    public var onChange: ((Phase) -> Void)?
+
+    /// Seconds a risky step waits.
+    public static let countdown = 3
+    /// The second Esc must come within this of the first.
+    public static let escapeWindow: Duration = .milliseconds(1500)
+    /// How long the ending stays up before the session goes idle.
+    public static let linger: Duration = .seconds(3)
+
+    private let clock: any Sleeper
+    private var work: Task<Void, Never>?
+    private var ending: Task<Void, Never>?
+    private var disarm: Task<Void, Never>?
+    private var escaped: ContinuousClock.Instant?
+    /// Each run's id, so a late event from a stopped run changes nothing.
+    private var current = UUID()
+
+    public init(clock: any Sleeper = RealSleeper()) {
+        self.clock = clock
+    }
+
+    /// What the run needs from the session: the countdown, and where `say` lines go.
+    public struct Hooks: Sendable {
+        public let confirm: @Sendable (Confirmation) async -> Bool
+        public let say: @Sendable (String) -> Void
+    }
+
+    public func listening(_ heard: String) {
+        guard !phase.isRunning else { return }
+        ending?.cancel()
+        phase = .listening(heard)
+    }
+
+    /// Nothing was said, or the take failed before a task: back to idle.
+    public func cancelListening() {
+        if case .listening = phase { phase = .idle }
+    }
+
+    /// Carries out `task`, with the run `make` builds around the session's hooks. `released`
+    /// is when the key went up, for the latency to the first step.
+    public func start(
+        _ task: String, released: ContinuousClock.Instant = .now, make: (Hooks) -> AgentRun
+    ) {
+        stopRun()
+        ending?.cancel()
+        let id = UUID()
+        current = id
+        said = nil
+        firstAction = nil
+        failure = nil
+        escapeArmed = false
+        phase = .thinking(task)
+        let hooks = Hooks(
+            confirm: { [weak self] confirmation in await self?.confirm(confirmation, run: id) ?? false },
+            say: { [weak self] text in Task { @MainActor in self?.heard(text, run: id) } })
+        let run = make(hooks)
+        let (events, sink) = AsyncStream<AgentRun.Event>.makeStream()
+        work = Task { [weak self] in
+            let reader = Task { @MainActor [weak self] in
+                var observation: Sight?
+                for await event in events {
+                    guard let self, current == id else { continue }
+                    switch event {
+                    case .observed(let seen, _, _, _): observation = seen
+                    case .ran(let command, _, _, _):
+                        if firstAction == nil, Self.acts(command) { firstAction = clock.now - released }
+                        if case .done = command { continue }
+                        // A step that ran before the countdown, read late, never covers it.
+                        if case .confirming = phase { continue }
+                        phase = .acting(StepWords.describe(command, observation))
+                    default: break
+                    }
+                }
+            }
+            let result: Result<AgentRun.Ending, any Error>
+            do {
+                result = .success(try await run.run { sink.yield($0) })
+            } catch {
+                result = .failure(error)
+            }
+            sink.finish()
+            await reader.value
+            self?.finish(result, run: id)
+        }
+    }
+
+    /// The take ended without a task to run (nothing heard, no planner set up): say why.
+    public func couldNotStart(_ why: String) {
+        guard !phase.isRunning else { return }
+        stopRun()
+        failure = nil
+        end(.failed(why))
+    }
+
+    /// Esc: stops a countdown at once; otherwise the second within `escapeWindow` stops the run.
+    public func escape() {
+        guard phase.isRunning else { return }
+        if case .confirming(let countdown) = phase {
+            return stop("Stopped before \(countdown.target)")
+        }
+        if let escaped, clock.now - escaped <= Self.escapeWindow {
+            return stop("Stopped")
+        }
+        let armed = clock.now
+        escaped = armed
+        escapeArmed = true
+        // Past the window the next Esc arms again, so the capsule stops saying it would stop.
+        disarm?.cancel()
+        disarm = Task { [weak self, clock] in
+            try? await clock.sleep(for: Self.escapeWindow)
+            guard !Task.isCancelled, let self, escaped == armed else { return }
+            escaped = nil
+            escapeArmed = false
+        }
+    }
+
+    /// What the user sees happen on screen: a step that acts, or an open. Not `say`, `wait` or `done`.
+    static func acts(_ command: AgentCommand) -> Bool {
+        if case .open = command { return true }
+        return command.acts
+    }
+
+    /// The user clicked or typed while Morse was acting: they have the Mac back.
+    public func takeOver() {
+        guard phase.isRunning else { return }
+        stop("You took over")
+    }
+
+    /// Stops the run (and any countdown) and shows why.
+    public func stop(_ why: String = "Stopped") {
+        guard phase.isRunning else { return }
+        stopRun()
+        end(.stopped(why))
+    }
+
+    /// Shows `phase` with no run behind it: for the app's snapshots of each state.
+    public func preview(_ phase: Phase, said: String? = nil, escapeArmed: Bool = false) {
+        stopRun()
+        ending?.cancel()
+        self.said = said
+        self.escapeArmed = escapeArmed
+        self.phase = phase
+    }
+
+    /// Back to idle now, without waiting out the ending.
+    public func dismiss() {
+        stopRun()
+        ending?.cancel()
+        phase = .idle
+    }
+
+    private func stopRun() {
+        current = UUID()
+        work?.cancel()
+        work = nil
+        disarm?.cancel()
+        escaped = nil
+        escapeArmed = false
+    }
+
+    private func heard(_ text: String, run: UUID) {
+        guard current == run else { return }
+        said = text
+    }
+
+    /// The countdown: `countdown` seconds, one tick a second. False when stopped meanwhile.
+    private func confirm(_ confirmation: Confirmation, run: UUID) async -> Bool {
+        for remaining in stride(from: Self.countdown, to: 0, by: -1) {
+            guard current == run, phase.isRunning else { return false }
+            phase = .confirming(Countdown(target: confirmation.target, remaining: remaining))
+            do { try await clock.sleep(for: .seconds(1)) } catch { return false }
+        }
+        guard current == run, case .confirming = phase else { return false }
+        phase = .acting("Going ahead: \(confirmation.target)")
+        return true
+    }
+
+    private func finish(_ result: Result<AgentRun.Ending, any Error>, run: UUID) {
+        guard current == run else { return }
+        work = nil
+        if case .failure(let error) = result { failure = Self.kind(error) }
+        switch result {
+        case .success(.done(let summary)): end(.finished(summary ?? said))
+        case .success(.outOfTurns): end(.failed("Morse couldn't finish it. Try saying it another way."))
+        case .failure(let error as AgentError) where error == .stopped: end(.stopped("Stopped"))
+        case .failure(is CancellationError): end(.stopped("Stopped"))
+        case .failure(let error as AgentError): end(.failed(error.description))
+        case .failure(let error as AssistantError): end(.failed(error.spoken(provider: "The planner")))
+        case .failure: end(.failed("Something went wrong, so Morse stopped."))
+        }
+    }
+
+    /// An error's type and case, without what it carries (an app's name, a message).
+    static func kind(_ error: any Error) -> String {
+        if let error = error as? AgentError { return "AgentError." + error.name }
+        if let error = error as? URLError { return "URLError \(error.code.rawValue)" }
+        let type = String(describing: Swift.type(of: error))
+        let mirror = Mirror(reflecting: error)
+        guard mirror.displayStyle == .enum else { return type }
+        // A case with a payload names itself here; one without does through its description
+        // when that's one word (its name), never a sentence written for people.
+        if let label = mirror.children.first?.label { return type + "." + label }
+        let name = String(describing: error)
+        return name.count <= 40 && name.allSatisfy(\.isLetter) ? type + "." + name : type
+    }
+
+    private func end(_ last: Phase) {
+        disarm?.cancel()
+        escaped = nil
+        escapeArmed = false
+        phase = last
+        ending = Task { [weak self, clock] in
+            try? await clock.sleep(for: Self.linger)
+            guard !Task.isCancelled, let self, !phase.isRunning else { return }
+            if case .listening = phase { return }
+            phase = .idle
+        }
+    }
+}
+
+/// A step as the user reads it in the pill: never coordinates, and only as much of what's
+/// typed as fits.
+public enum StepWords {
+    public static func describe(_ command: AgentCommand, _ observation: Sight?) -> String {
+        switch command {
+        case .open(.web(let url)): "Opening \(url.host ?? "the page")"
+        case .open(.mail): "Starting an email"
+        case .open(.app(let name)): "Opening \(name)"
+        case .click, .double: "Clicking"
+        case .move: "Pointing"
+        case .drag: "Dragging"
+        case .scroll: "Scrolling"
+        case .type(let text), .typeInto(_, let text): "Typing “\(short(text))”"
+        case .press(let chord): "Pressing \(chord.written)"
+        case .pressControl(let number):
+            observation?.control(number)?.label.map { "Pressing “\(short($0))”" } ?? "Pressing a button"
+        case .focus: "Choosing a field"
+        case .wait: "Waiting for the screen"
+        case .say(let text): text
+        case .done: "Done"
+        }
+    }
+
+    static func short(_ text: String) -> String {
+        let line = text.replacingOccurrences(of: "\n", with: " ")
+        return line.count <= 32 ? line : String(line.prefix(31)) + "…"
+    }
+}

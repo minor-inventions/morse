@@ -41,6 +41,8 @@ final class KeyMonitor {
     /// whichever is listening.
     var onEvent: (Trigger.Event, Action?) -> Void = { _, _ in }
     var onControl: (Bool) -> Void = { _ in }
+    /// Esc stays caught while this says so, whatever else lets go of it: Do it on screen.
+    var keepsEscape: () -> Bool = { false }
 
     /// Ignore every key, while Settings records a new shortcut.
     var paused = false {
@@ -140,6 +142,7 @@ final class KeyMonitor {
 
     /// While listening, Esc belongs to Morse.
     func catchEscape(_ on: Bool) {
+        let on = on || keepsEscape()
         let escape = KeyboardShortcuts.Shortcut(.escape)
         guard (KeyboardShortcuts.getShortcut(for: .cancelListening) != nil) != on else { return }
         KeyboardShortcuts.setShortcut(on ? escape : nil, for: .cancelListening)

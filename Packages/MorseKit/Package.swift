@@ -38,9 +38,8 @@ let tools = [
 let grandfathered: [String] = []
 
 let layered = services + features.sorted { $0.key < $1.key }.flatMap(\.value) + shell
-// What the app links: every layered target but those it doesn't use yet. MorseDo runs only
-// from morse-do until the app session uses it.
-let app = layered.filter { $0 != "MorseDo" }
+// What the app links: every layered target.
+let app = layered
 
 let package = Package(
     name: "MorseKit",

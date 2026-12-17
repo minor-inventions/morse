@@ -28,7 +28,7 @@ extension AppModel {
 
     /// Recording a shortcut temporarily disables global keys, including Escape.
     /// Keep the original key available until it finishes the current take.
-    var shortcutEditorBusy: Bool { control.visible || (phase != .loading && switchingBusy) || trigger.isListening }
+    var shortcutEditorBusy: Bool { doing.visible || (phase != .loading && switchingBusy) || trigger.isListening }
 
     func keysChanged(from old: KeyBindings, to new: KeyBindings, for action: Action) {
         if action == .dictate { useDictationKeys() }
@@ -70,7 +70,7 @@ extension AppModel {
     func refusal(for action: Action) -> (Shortcut) -> String? {
         { [weak self] shortcut in
             guard let self else { return nil }
-            if shortcut == control.shortcut { return "That’s the Control Mac key." }
+            if shortcut == doing.shortcut { return "That’s the do-it key." }
             let keys: [Action: KeyBindings] = [.dictate: keys, .ask: askKeys]
             return switch KeyClash.check(shortcut, for: action, keys: keys, system: SystemShortcuts.enabled()) {
             case .other(.dictate): "That's the dictation key."
@@ -84,7 +84,7 @@ extension AppModel {
     func useKeys() {
         useDictationKeys()
         useAskKeys()
-        control.useKey()
+        doing.useKey()
         showPill()
     }
 
@@ -111,10 +111,10 @@ extension AppModel {
     /// what it says.
     func handle(_ event: Trigger.Event, for action: Action? = nil) {
         if case .down = event, let action, !listeningKeys.enabled(action) { return }
-        if control.visible {
+        if doing.visible {
             switch event {
             case .down, .up, .interrupted, .mouseDown, .tick: break
-            case .escape: return control.close()
+            case .escape: return doing.escape()
             default: return
             }
         }
@@ -157,9 +157,9 @@ extension AppModel {
             event, at: ProcessInfo.processInfo.systemUptime,
             frontPID: idle ? NSWorkspace.shared.frontmostApplication?.processIdentifier : front?.pid)
         // A modifier down may still be the start of a capital letter or ⌘Return.
-        if control.visible {
+        if doing.visible {
             guard commands.contains(.listen) else { return schedule() }
-            control.close()
+            doing.yield()
         }
         if event != .sound(loud: true) && event != .sound(loud: false) {
             let line = "\(action) \(event) → \(commands)"

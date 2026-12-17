@@ -33,6 +33,8 @@ public let morseInputTag: Int64 = 0x4D4F_5253  // "MORS"
 
 /// Drive mode: real input through the system, as if from the keyboard and mouse. The pointer
 /// moves, and keys go to the app in front. Opt-in: it takes the Mac over while it runs.
+/// Keys are posted to that app's process, past the system's hotkeys: Morse's own (Esc while it
+/// works, its keys) would otherwise catch a key it presses as the user's.
 public struct DriveInput: InputDriver {
     public init() {}
 
@@ -47,10 +49,11 @@ public struct DriveInput: InputDriver {
 
     private var source: CGEventSource? { CGEventSource(stateID: .hidSystemState) }
 
-    private func post(_ event: CGEvent?) throws {
+    /// To `pid`'s process when given (keys), otherwise through the system (the pointer).
+    private func post(_ event: CGEvent?, to pid: Int32? = nil) throws {
         guard let event else { throw StepRefusal("macOS refused the input event") }
         event.setIntegerValueField(.eventSourceUserData, value: morseInputTag)
-        event.post(tap: .cghidEventTap)
+        if let pid { event.postToPid(pid) } else { event.post(tap: .cghidEventTap) }
     }
 
     public func move(to point: CGPoint) async throws {
@@ -117,7 +120,7 @@ public struct DriveInput: InputDriver {
                     event?.flags = []
                     let units = Array(chunk.utf16)
                     event?.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
-                    try post(event)
+                    try post(event, to: pid)
                 }
                 await Self.pause()
             }
@@ -131,7 +134,7 @@ public struct DriveInput: InputDriver {
         for down in [true, false] {
             let event = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(code), keyDown: down)
             event?.flags = flags
-            try post(event)
+            try post(event, to: pid)
             await Self.pause()
         }
     }

@@ -3,11 +3,10 @@ import MorseModels
 import MorseSpeech
 import SwiftUI
 
-/// Hidden until the computer-use agent uses it (W4 brings it back in Settings → Assistant).
-/// Settings → Assistant: which model answers Morse's quick checks while it acts (is this
-/// click risky, did that step work) when its own rules can't tell. OpenAI uses the OpenAI API
-/// key saved under Providers, the same one cleanup and the assistant use; On this Mac runs
-/// Perplexity's open Decider Flash, downloaded once.
+/// Settings → Assistant, under the do-it key: which model answers Morse's quick checks while
+/// it acts (is this click risky) when its own rules can't tell. OpenAI uses the OpenAI API key
+/// saved under Providers, the same one cleanup and the assistant use; On this Mac runs
+/// Perplexity's open Decider Flash, downloaded once, offered only on a Mac with the memory for it.
 struct DecisionModelSection: View {
     let model: AppModel
     let open: (ProviderItem) -> Void
@@ -25,7 +24,9 @@ struct DecisionModelSection: View {
                         DownloadControl(model: model, asset: .decider)
                     }
                     Picker("Decision model", selection: $choice) {
-                        ForEach(DecisionModel.allCases, id: \.self) { model in Text(model.name).tag(model) }
+                        ForEach(DecisionModel.offered(picked: choice), id: \.self) { model in
+                            Text(model.name).tag(model)
+                        }
                     }
                     .labelsHidden()
                     .fixedSize()
@@ -34,6 +35,7 @@ struct DecisionModelSection: View {
 
             Text(note).settingsNote()
         }
+        .onChange(of: choice) { model.doing.settingsChanged() }
     }
 
     private var download: String {
@@ -44,12 +46,13 @@ struct DecisionModelSection: View {
     private var note: String {
         switch choice {
         case .off:
-            "Not used yet. When Morse acts and its own rules can’t tell whether a step is risky or worked, it will ask you."
+            "While Morse does something for you, a step its own rules flag, or can’t judge without a model (keys, a typed return), waits on a countdown."
         case .openAI:
-            "Not used yet. When Morse acts and its own rules can’t tell whether a step is risky or worked, the question, the window’s picture and the step will go to OpenAI. A risk the rules flag always asks you."
+            "While Morse does something for you and its own rules can’t tell whether a step could send, delete or pay, the step, what it acts on and the screen’s picture go to OpenAI. It can add a countdown, never take one away."
+                + (model.providers.hasKey(.api(.openAI)) ? "" : " Until a key is saved, it works as None.")
         case .local:
-            "Not used yet. When Morse acts and its own rules can’t tell whether a step is risky or worked, Perplexity’s open Decider Flash will answer on this Mac, and nothing will leave it. A risk the rules flag always asks you."
-                + (model.ready(.decider) ? "" : " " + download)
+            "While Morse does something for you and its own rules can’t tell whether a step could send, delete or pay, Perplexity’s open Decider Flash answers on this Mac, and nothing leaves it. It can add a countdown, never take one away."
+                + (model.ready(.decider) ? "" : " " + download + " Until then, it works as None.")
         }
     }
 }

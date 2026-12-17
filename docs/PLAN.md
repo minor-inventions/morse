@@ -68,14 +68,13 @@ stands; update it in the PR that changes it.
   echo cancelling and voice barge-in, and turn timings. Any can come back.
 - **Capability registry:** built. What the brain can do is one module each behind
   `Capability` (`MorseAgent/Capabilities/`): today, marks shown by tags in the answer.
-- **Stage 3, Control Mac** is implemented for review. Tap ⌃⇧Space to type or hold
-  it to speak. Routine steps start immediately. The pointer companion follows
-  the task until Control closes. Morse checks the result before continuing and
-  asks about uncertain steps. Local commands work without an account. Control
-  needs Cua Driver for input and Accessibility to check targets. Window pictures,
-  model suggestions and sharing a picture each need a user choice (ADR 0086 covers the
-  helper).
-  Dictation and Ask have no access to this session.
+- **Stage 3, Do it:** built. Hold ⌃⇧Space, say what to do, let go: the planner (the
+  assistant's model) sees the whole screen and the front app's numbered controls and streams
+  one command per line, each run as it arrives (`MorseDo`). Background mode acts through Cua
+  Driver without taking the pointer (ADR 0087); Drive mode is opt-in. A safety gate before
+  every step that could commit asks Morse's rules, then the decision model, and a send,
+  delete or payment (or, with no decision model, a step the rules can't judge) waits on a
+  3-second countdown. Esc twice stops. It replaced Control's fixed command parser.
 - **Assistant speed:** the screen is read and the brain's connection opened while the user is
   still talking; a hands-free question ends after a 2 s pause.
 - **In progress on other branches:** skipping cleanup when there's nothing to clean, and research on speech providers and local models.

@@ -305,7 +305,9 @@ public protocol WindowFinder: Sendable {
 
 /// The window server's list, front to back: the first ordinary window (not a menu, the Dock
 /// or this process's own) that contains the point. A password manager's or Morse's window
-/// stays in the list, marked private, so nothing reaches the window behind it instead.
+/// stays in the list, marked private, so nothing reaches the window behind it instead. On top
+/// (`topmost`, where Drive's real clicks land) this process's own windows count too, as
+/// private, all but those kept out of captures (the capsule, which takes no clicks).
 public struct MacWindows: WindowFinder {
     public init() {}
 
@@ -339,21 +341,24 @@ public struct MacWindows: WindowFinder {
         windows(in: list, ours: ours, isPrivate: isPrivate).first { $0.bounds.contains(point) }
     }
 
-    /// Ordinary windows (or with `anyLayer`, every window), front to back, never this
-    /// process's own (they let clicks through) or a clear or empty one.
+    /// Ordinary windows (or with `anyLayer`, every window), front to back, never a clear or
+    /// empty one. This process's own are left out of ordinary ones (Background mode reaches
+    /// the app behind them, as the picture shows it); with `anyLayer` they're private, but
+    /// for those kept out of captures, which take no clicks.
     static func windows(
         in list: [[String: Any]], ours: Int32, isPrivate: (Int32) -> Bool = { _ in false }, anyLayer: Bool = false
     ) -> [CuaWindowRef] {
         list.compactMap { info in
             guard anyLayer || info[kCGWindowLayer as String] as? Int == 0,
-                let pid = (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pid != ours,
+                let pid = (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
+                pid != ours || anyLayer && info[kCGWindowSharingState as String] as? Int != 0,
                 let id = info[kCGWindowNumber as String] as? Int,
                 let bounds = info[kCGWindowBounds as String] as? [String: Any],
                 let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary),
                 // A clear or empty window (a browser's helper) gets no clicks: it isn't one.
                 rect.width > 1, rect.height > 1, (info[kCGWindowAlpha as String] as? Double ?? 1) > 0
             else { return nil }
-            return CuaWindowRef(pid: pid, id: id, bounds: rect, isPrivate: isPrivate(pid))
+            return CuaWindowRef(pid: pid, id: id, bounds: rect, isPrivate: pid == ours || isPrivate(pid))
         }
     }
 }

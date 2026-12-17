@@ -549,15 +549,41 @@ picked, and speaks the streamed answer.
   connection over HTTPS without a key, question, screen or cookie. ChatGPT plan and
   local connections skip this step. The API provider learns only that a
   question may follow. The question itself goes only once it has ended.
-- *Decision model*. Not called by the app yet (only `just decide-eval`); this is what it does
-  once the rebuilt agent uses it and its setting (hidden for now) is back. With the decision model set
-  to OpenAI, a check the rules (`MorseDecide/RulesDecider.swift`) can't settle sends the step's
-  text, the question and its choices, any JSON state the caller adds and the window's picture
-  to `api.openai.com/v1/decisions` with the user's OpenAI API key (the Keychain item cleanup and
+- *Do it (computer use)*. Holding ⌃⇧Space records only while held; on release the whole
+  take is transcribed on this Mac and the request runs (a take past 30 s is dropped, never run) (`MorseDo/AgentRun.swift`). Each
+  look (`MacObserver.swift`) captures the whole display (password managers and Morse's own
+  windows left out; Morse's capsule has `sharingType = .none`) and reads the controls of the
+  app it works in (the front app, or the app its last `open` opened), never a secure field's
+  name or value, and sends both with the request and steps to the assistant's model; nothing
+  is captured between requests or while a password is in front. The planner's lines are
+  untrusted: a hostile page can inject instructions. The grammar (`Grammar.swift`) is strict
+  and refuses anything it can't read exactly; `open` takes only an installed app's name, an
+  http(s) address or a `mailto:` draft, never a path or another scheme (`Opener.swift`); a
+  reply is cut at 40 lines or 16 KB; a refused step, or one planned before an `open` changed
+  the screen, ends the reply and the run looks again. Nothing is read from, captured in or
+  sent to a password manager's or Morse's window, and typing into a password field is
+  refused (checked on the focus right before typing). Before every step that could commit (a
+  click or press on anything, Return, Space, Delete, a shortcut outside the everyday ones,
+  typing outside a text field or ending in a return), the safety gate (`SafetyGate.swift`)
+  reads what's under the point in the window that gets it, or focused, through Accessibility
+  and asks the risk rules, then the decision model; a step either flags waits on a 3 s
+  countdown in the capsule that Esc stops, which ends the request. The model can only add a
+  countdown: one that doesn't answer adds it too, and with no decision model a step the rules
+  can't clear (keys, a typed return, a point they can't read) counts down. Esc twice stops any
+  request, and in Drive mode any input of the user's own (told apart by `morseInputTag`) takes
+  over; Drive's keys go only to the app worked in while it's in front, posted to its process so
+  Morse's own hotkeys (Esc, its keys) never take one as the user's. Background mode posts
+  through the pinned, verified Cua Driver (ADR 0087); a lost answer after input ends the run
+  and the input is never resent. Logs keep step names and milliseconds only.
+- *Decision model*. With Settings → Assistant → Decision model set to OpenAI, a do-it step
+  the rules (`MorseDecide/RulesDecider.swift`) can't settle sends the step's text, what it
+  acts on (role, label, window title) and the screen's picture to
+  `api.openai.com/v1/decisions` with the user's OpenAI API key (the Keychain item cleanup and
   the assistant share). Set to On this Mac, the same goes to Perplexity's Decider Flash running
   on the Mac (`MorseSpeech/DownloadedDecider.swift`), and nothing leaves it; screen text can't
   write the model's readout marker, its separator or the tokenizer's special tokens, which are
-  escaped as Perplexity's encoder does (other template words, like `<think>`, pass as written). Same no-redirect, no-cookie connection, made only in `MorseModels`
+  escaped as Perplexity's encoder does (other template words, like `<think>`, pass as written).
+  OpenAI's goes over the same no-redirect, no-cookie connection, made only in `MorseModels`
   (`DecisionsTransport.swift`); bodies are never logged. A hostile screen can steer the model's
   answer, so the combinator (`MorseDecide/Decisions.swift`) never sends a question the rules
   answered, and the rules only ever flag a risk, never clear one: a flagged risk can't be
@@ -580,8 +606,8 @@ thing that leaves is the cleanup call you turned on.* What leaves today is the l
 | Nothing from password fields | Not stored, but sent to cleanup, and kept for paste-last | Fixed; paste-last since removed |
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
-| Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes | — |
-| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | Assistant questions go to the chosen brain. Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. Once the rebuilt agent calls it (nothing does yet), a picked decision model gets the step, its question and choices, any structured state and the window's picture for checks the rules can't settle. |
+| Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes (a do-it take: release, Esc or 30 s) | — |
+| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | Assistant questions go to the chosen brain. Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. While a do-it request runs, the assistant's model gets the screen's picture, the controls of the app it works in, the request and its steps, and a picked decision model gets a step the rules can't settle, what it acts on and the picture. |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update
 checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps

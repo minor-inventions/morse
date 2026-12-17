@@ -3,8 +3,9 @@ import CoreGraphics
 import ScreenCaptureKit
 
 /// One picture of the front window, for the assistant, only when the user turned pictures
-/// on in Settings.
-/// Needs Screen Recording, which the app asks for when that setting is turned on, never here.
+/// on in Settings, or of the screen while Do it works.
+/// Needs Screen Recording, which the app asks for when that setting is turned on or before the
+/// first Do it request, never here.
 public enum ScreenPicture {
     /// The longest side captured, in pixels: what the locator reads text off on this Mac.
     /// The brain gets a smaller copy, `PictureSize.forBrain`.

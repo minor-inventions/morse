@@ -131,6 +131,10 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             save(locked, to: folder.appendingPathComponent("pill-locked-hover.png"))
             model.snapshotHover(false)
             model.snapshotPillDone()
+            // The do-it capsule in each state.
+            await model.doing.snapshotStates { name, panel in
+                save(panel, to: folder.appendingPathComponent("\(name).png"))
+            }
 
             if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_LISTEN"] != nil {
                 main.close()

@@ -44,17 +44,6 @@ struct StatusView: View {
                 Hairline().padding(.vertical, 6)
             }
             AssistantSwitchRow(model: model)
-            MenuItem(
-                "Control Mac…",
-                shortcut: model.control.display.shortcut
-            ) {
-                dismiss()
-                Task { @MainActor in
-                    await Task.yield()
-                    model.control.open()
-                }
-            }
-            .disabled(model.phase == .listening || model.phase == .working)
             MenuItem("Open Morse") { MainWindow.open(with: openWindow, at: .home) }
             MenuItem("Settings…", shortcut: "⌘,") { MainWindow.openSettings(with: openWindow) }
                 .keyboardShortcut(",")

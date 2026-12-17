@@ -19,6 +19,7 @@ struct AssistantSettingsView: View {
                     "When you ask, your assistant gets the front window’s text. Morse skips private screens. Pictures require Screen Recording."
                 )
             }
+            ComputerUseSection(model: model)
         }
         .onChange(of: settings.seesPictures) { _, on in
             // Asked only now, when the user turns pictures on.

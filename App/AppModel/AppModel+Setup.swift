@@ -100,7 +100,7 @@ extension AppModel {
         return true
     }
 
-    /// Screen Recording, for pictures and Control: the page and the drag panel. True if
+    /// Screen Recording, for pictures and Do it: the page and the drag panel. True if
     /// it's already allowed.
     @discardableResult
     func openScreenRecording() -> Bool {
@@ -112,12 +112,12 @@ extension AppModel {
     }
 
     /// Screen Recording takes effect only in a new Morse. Once nothing is in progress (a take,
-    /// an answer or a Control task finishes first), Morse quits and opens itself again.
+    /// an answer or a Do it request finishes first), Morse quits and opens itself again.
     /// Settings are already saved; macOS's own Quit & Reopen does the same if it comes first.
     func reopenWhenIdle() {
         guard !AppDefaults.snapshotting else { return }
         Task { [weak self] in
-            while let self, ![.idle, .problem, .loading].contains(phase) || control.visible {
+            while let self, ![.idle, .problem, .loading].contains(phase) || doing.visible {
                 try? await Task.sleep(for: .milliseconds(500))
             }
             guard let self else { return }

@@ -42,10 +42,7 @@ extension AppModel {
         preparedToAnswer = false
         announceStart()
         #if DEBUG || LIVE_TEST
-            if let feed = liveTestFeed {
-                liveTestFeed = nil
-                source = try? PlayedAudio(contentsOf: feed.url, gain: feed.gain)
-            }
+            source = takeLiveTestFeed()
         #endif
         let played = source
         audio.async { [weak self] in

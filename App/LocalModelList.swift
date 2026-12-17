@@ -10,7 +10,7 @@ struct LocalModelList: View {
         Text("Models run on this Mac. Download once, then choose where to use each model.").settingsNote()
         VStack(spacing: 0) {
             ForEach(LocalAsset.all, id: \.self) { asset in
-                // The decision model's setting is hidden, so it shows only once picked or downloaded.
+                // Only once picked or downloaded: Settings → Assistant offers it where it fits.
                 if asset != .text(.apple) || LocalTextModel.appleAvailable, asset != .decider || model.decidesLocally {
                     ModelLine(title: asset.name, detail: asset.tasks + " · " + model.detail(for: asset)) {
                         if model.ready(asset) {

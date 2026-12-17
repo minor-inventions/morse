@@ -156,6 +156,14 @@ struct LocalDeciderTests {
         #expect(DecisionModel.local.decider(keys: keys, local: ready)?.name == "local:pplx-decider-flash-v1.3")
         #expect(DecisionModel.local.provider == nil)
     }
+
+    @Test("On this Mac is offered only with the memory for it (W12-F3), or once picked so it can be changed")
+    func offered() {
+        let small: UInt64 = 16 << 30
+        #expect(DecisionModel.offered(memory: small, picked: .off) == [.off, .openAI])
+        #expect(DecisionModel.offered(memory: small, picked: .local) == [.off, .openAI, .local])
+        #expect(DecisionModel.offered(memory: 24 << 30, picked: .off) == [.off, .openAI, .local])
+    }
 }
 
 struct DownloadedDeciderTests {

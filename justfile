@@ -86,6 +86,14 @@ _live-test-here *args: build
     swiftc -o .build/live-test scripts/live-test/*.swift
     scripts/app-lock.sh scripts/live-test-run.sh "{{app}}" {{args}}
 
+# Do it, live: `just live-do "open gmail"` says the request to the Debug app in place of the
+# mic and holds ⌃⇧Space, then prints key release → first step and how it ended, failing unless
+# it ended as `--expect`ed (finished by default). `--escape` stops a countdown with Esc. Runs
+# here, on what's on screen. Header of scripts/live-do.swift.
+live-do request *flags: build
+    swiftc -o .build/live-do scripts/live-do.swift
+    scripts/app-lock.sh .build/live-do "{{app}}" "{{request}}" {{flags}}
+
 # The live test against an optimized build, like the one `just install` puts in
 # Applications (with the test hook, which installed builds don't have).
 live-test-release *args: gen
@@ -252,7 +260,7 @@ record-evals *args:
 # asks OpenAI Decisions. `--provider openai|anthropic[:model]` (OPENAI_API_KEY,
 # ANTHROPIC_API_KEY) or `chatgpt:<model>` (Morse's ChatGPT sign-in), `--app <name>`, `--turns
 # N`. Needs Screen Recording and Accessibility for the terminal. Step timings, never words:
-# ~/Library/Application Support/Morse/agent-steps.jsonl.
+# agent-steps.jsonl in ~/Library/Application Support/Morse Dev (Morse until Morse Dev has run here).
 [positional-arguments]
 do *args:
     cd Packages/MorseKit && swift run {{spm}} --quiet morse-do "$@"

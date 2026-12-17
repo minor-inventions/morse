@@ -1,8 +1,8 @@
 import Foundation
 import MorseModels
 
-/// The decision model the user picks (its Settings row is hidden until the agent uses it). None by default: the rules answer
-/// alone, and what they're unsure of goes to the user.
+/// The decision model the user picks in Settings → Assistant → Computer use. None by default: the
+/// rules answer alone, and what they're unsure of goes to the user.
 public enum DecisionModel: String, CaseIterable, Sendable {
     case off
     case openAI
@@ -26,6 +26,18 @@ public enum DecisionModel: String, CaseIterable, Sendable {
         case .off, .local: nil
         case .openAI: .openAI
         }
+    }
+
+    /// The memory On this Mac needs: Decider Flash holds about 9 GB while loaded and peaks
+    /// near 18 GB reading a picture, so a smaller Mac would swap.
+    public static let localMemory: UInt64 = 24 << 30
+
+    /// The choices to offer on a Mac with `memory` bytes: On this Mac only where it fits, or
+    /// when it's already picked, so it can be changed.
+    public static func offered(
+        memory: UInt64 = ProcessInfo.processInfo.physicalMemory, picked: Self
+    ) -> [Self] {
+        allCases.filter { $0 != .local || memory >= localMemory || picked == .local }
     }
 
     public static func saved(in defaults: UserDefaults) -> Self {
