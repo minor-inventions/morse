@@ -28,17 +28,6 @@ jobs:
         run: swift build --build-tests --force-resolved-versions --disable-index-store 2>&1 | tail -5
       - working-directory: Packages/MorseKit
         run: |
-          cores=$(sysctl -n hw.ncpu); echo "cores $cores"
-          for i in $(seq 1 $((cores * 4))); do (sudo nice -n -20 yes >/dev/null &); done
-          sleep 2; uptime
-          new=0 old=0 runs=15
-          for i in $(seq 1 $runs); do
-            swift test --skip-build --disable-automatic-resolution >"/tmp/suite-$i.log" 2>&1 || true
-            sed 's/\x1b\[[0-9;]*m//g' "/tmp/suite-$i.log" | grep -E "^✘ Test .* recorded an issue" | sort -u | head -5
-            grep -q '✘ Test "Stopping right as the talking ends' "/tmp/suite-$i.log" && new=$((new+1))
-            grep -q '✘ Test "TRIAL old real-time tail test"' "/tmp/suite-$i.log" && old=$((old+1))
-            grep -oE "Test run with [0-9]+ tests.*" "/tmp/suite-$i.log" | tail -1
+          for i in $(seq 1 5); do
+            swift test --skip-build --disable-automatic-resolution --filter 'trialStalledTail|stopKeepsTheFinalChunk' 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -E '^(✔|✘) Test|recorded an issue'
           done
-          echo "RESULT full suite x$runs under load: new test failed $new times, old real-time test failed $old times"
-          uptime
-          sudo pkill yes || true
