@@ -33,6 +33,16 @@ import Testing
         #expect(draft.destination == .reply(id))
     }
 
+    @Test("Typing while a late correction transcribes cannot turn it into a new request")
+    func delayedRecording() {
+        let id = UUID()
+        var draft = Chat.Draft()
+        draft.edit("Please", during: nil)
+        draft.append("use Outlook", from: .reply(id))
+        #expect(draft.destination == .reply(id))
+        #expect(draft.text == "Please use Outlook")
+    }
+
     @Test("A live task keeps the composer and its mic while the countdown stays in the transcript")
     func composer() {
         let session = SharedPill.Session(.confirming(.init(target: "Send", remaining: 2)))
@@ -41,6 +51,11 @@ import Testing
         #expect(SharedPill.shown(dictation: .working, session: session, chatOpen: true) == .chat(.working))
         let strip = SharedPill.shown(dictation: .idle, session: session)
         #expect(strip == .assistant(.confirming(target: "Send", remaining: 2)))
+        let failed = SharedPill.shown(dictation: .problem(.noSound), session: session, chatOpen: true)
+        #expect(failed == .chat(.ready))
+        let panel = CGRect(x: 0, y: 0, width: 520, height: 500)
+        let row = CGSize(width: 300, height: 80)
+        #expect(Pill.clickArea(failed, panel: panel, drawn: row) == panel)
         let live = Chat.Live(id: 1, request: "send it", steps: [])
         let turn = Chat.turns(history: [], live: live).last
         #expect(turn?.message(during: strip)?.state == .countdown)
@@ -60,9 +75,12 @@ import Testing
         var recent = RecentDictations()
         var live = Chat.Live(id: recent.nextID, request: "Draft a note", steps: [])
         live.record("Typing…", progress: .typing("private step text"))
-        live.corrections = ["Use Outlook", "Make it short"]
+        live.correct("Use Outlook")
+        live.record("Open Outlook", progress: nil)
+        live.correct("Make it short")
+        live.record("Typing…", progress: .typing("another private step"))
         let running = try #require(Chat.turns(history: [], live: live).last)
-        #expect(running.corrections == ["Use Outlook", "Make it short"])
+        #expect(running.corrections.map(\.text) == ["Use Outlook", "Make it short"])
         recent.add(
             live.request, app: "", answer: "Drafted", steps: live.steps, fullTyping: live.fullTyping,
             corrections: live.corrections)
@@ -71,6 +89,10 @@ import Testing
         let saved = try #require(Chat.turns(history: history).last)
         #expect(saved.id == running.id && saved.corrections == running.corrections)
         #expect(saved.fullTyping[0] == "private step text")
+        let segments = saved.segments(above: nil)
+        #expect(segments.map(\.request) == ["Draft a note", "Use Outlook", "Make it short"])
+        #expect(segments.map { Array($0.steps) } == [["Typing…"], ["Open Outlook"], ["Typing…"]])
+        #expect(saved.fullTyping[segments[2].steps.startIndex] == "another private step")
         let followUp = Chat.task("Send it", history: history)
         #expect(followUp.contains("Use Outlook") && followUp.contains("Make it short"))
         #expect(!followUp.contains("private step text"))

@@ -23,6 +23,7 @@ extension AppModel {
             return trigger.reset()
         }
         chatTake = chatOpen ? Chat.Draft.Destination(run: doing.session.runningID) : nil
+        if chatOpen { doing.quiet() }
         phase = .listening
         lookUpContext(front)
         if !privacy.secret && cleanup.enabled && cleanup.source == .onDevice {

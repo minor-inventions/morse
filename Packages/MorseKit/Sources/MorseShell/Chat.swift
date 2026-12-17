@@ -12,7 +12,7 @@ public enum Chat {
         /// The day's label ("Today"), on the first turn of each day shown.
         public let day: String?
         public let request: String
-        public let corrections: [String]
+        public let corrections: [RecentDictations.Correction]
         public let steps: [String]
         public let fullTyping: [Int: String]
         public let driving: Bool
@@ -29,7 +29,7 @@ public enum Chat {
         public init(
             id: String, day: String? = nil, request: String, steps: [String], reply: String?, live: Bool = false,
             progress: AgentSession.ChatProgress? = nil, choices: [String] = [],
-            fullTyping: [Int: String] = [:], driving: Bool = false, corrections: [String] = []
+            fullTyping: [Int: String] = [:], driving: Bool = false, corrections: [RecentDictations.Correction] = []
         ) {
             self.id = id
             self.day = day
@@ -80,8 +80,26 @@ public enum Chat {
             return steps[...]
         }
 
-        /// The steps that waited on a countdown and went ahead ("Going ahead: Send").
-        public var risky: [String] { steps.filter(StepWords.isGoingAhead) }
+        public struct Segment {
+            public let request: String
+            public let steps: ArraySlice<String>
+            public var riskyIndices: [Int] { steps.indices.filter { StepWords.isGoingAhead(steps[$0]) } }
+        }
+
+        /// Keep each correction beside the steps that followed it. Slices retain the
+        /// original indices for expanding a typing step in the middle of the turn.
+        public func segments(above message: Message?) -> [Segment] {
+            var remaining = chips(above: message)
+            var text = request
+            var result: [Segment] = []
+            for change in corrections {
+                let end = min(remaining.endIndex, max(remaining.startIndex, change.afterSteps))
+                result.append(Segment(request: text, steps: remaining[..<end]))
+                remaining = remaining[end...]
+                text = change.text
+            }
+            return result + [Segment(request: text, steps: remaining)]
+        }
     }
 
     /// One row throughout a request, from the first step to the reply in history.
@@ -100,7 +118,12 @@ public enum Chat {
     public struct Live: Equatable, Sendable {
         public let id: Int
         public var request: String
-        public var corrections: [String] = []
+        public private(set) var corrections: [RecentDictations.Correction] = []
+
+        public mutating func correct(_ text: String) {
+            corrections.append(.init(text, afterSteps: steps.count))
+        }
+
         public var steps: [String]
         public private(set) var fullTyping: [Int: String] = [:]
         public var driving = false
@@ -215,7 +238,7 @@ public enum Chat {
         var lines = ["Earlier in this conversation, oldest first:"]
         for entry in earlier.reversed() {
             lines.append("- The user asked: \(entry.text)")
-            for text in entry.corrections ?? [] { lines.append("  The user added: \(text)") }
+            for change in entry.corrections ?? [] { lines.append("  The user added: \(change.text)") }
             if let answer = entry.answer, !answer.isEmpty { lines.append("  You replied: \(answer)") }
         }
         lines.append("Now the user asks: \(request)")

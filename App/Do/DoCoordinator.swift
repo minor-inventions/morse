@@ -245,7 +245,7 @@ final class DoCoordinator {
         guard !drive, session.reply(text, to: id) else { return false }
         quiet()
         lastSaid = nil
-        record?.turn.corrections.append(text)
+        record?.turn.correct(text)
         return true
     }
 
@@ -350,11 +350,13 @@ final class DoCoordinator {
 
     /// Reads `line` aloud, unless Speak replies is off.
     private func speak(_ line: String) {
-        guard let model, Self.speaksReplies, !line.isEmpty, !AppDefaults.snapshotting else { return }
+        guard let model, model.phase != .listening, Self.speaksReplies, !line.isEmpty, !AppDefaults.snapshotting else {
+            return
+        }
         voice.speak(line, with: model.macVoice)
     }
 
-    private func quiet() { voice.quiet() }
+    func quiet() { voice.quiet() }
 
     private func changed(_ phase: AgentSession.Phase) {
         switch phase {
@@ -386,9 +388,7 @@ final class DoCoordinator {
         logTimings(phase)
     }
 
-    /// The request that just ended goes into history, with its steps and Morse's reply: the
-    /// chat shows it, and a follow-up soon after carries it. On this Mac only, and kept past
-    /// quitting only with history on; clearing history clears it.
+    /// Only the request, corrections and answer go into a follow-up. Steps stay local.
     private func remember(reply: String) {
         guard let model, let record else { return }
         self.record = nil

@@ -71,11 +71,9 @@ private struct TurnView: View {
                     .chipFill()
                     .padding(.bottom, Look.Space.x8)
             }
-            Request(text: turn.request)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            steps.frame(maxWidth: .infinity, alignment: .leading)
-            ForEach(Array(turn.corrections.enumerated()), id: \.offset) { _, text in
-                Request(text: text).frame(maxWidth: .infinity, alignment: .trailing)
+            ForEach(Array(turn.segments(above: message).enumerated()), id: \.offset) { _, segment in
+                Request(text: segment.request).frame(maxWidth: .infinity, alignment: .trailing)
+                steps(segment).frame(maxWidth: .infinity, alignment: .leading)
             }
             if let message { MessageRow(turn: turn, message: message, model: model) }
             if !answers.isEmpty {
@@ -87,11 +85,12 @@ private struct TurnView: View {
 
     /// Live, each step as it happens. Ended, one chip for all of them (click to unfold), and
     /// any step a countdown let through on its own line, so it stays in sight.
-    @ViewBuilder private var steps: some View {
-        let chips = turn.chips(above: message)
+    @ViewBuilder private func steps(_ segment: Chat.Turn.Segment) -> some View {
+        let chips = segment.steps
         if !chips.isEmpty && (turn.live || unfolded || chips.count == 1) {
             VStack(alignment: .leading, spacing: Look.Space.x4) {
-                ForEach(Array(chips.enumerated()), id: \.offset) { index, step in
+                ForEach(chips.indices, id: \.self) { index in
+                    let step = chips[index]
                     if let full = turn.fullTyping[index] {
                         ChatTypingStep(id: .init(turn: turn.id, index: index), full: full, live: false, model: model) {
                             text, expanded in
@@ -112,10 +111,12 @@ private struct TurnView: View {
             }
         } else if !chips.isEmpty {
             VStack(alignment: .leading, spacing: Look.Space.x4) {
-                Button(action: toggle) { Chip(text: Chat.folded(turn.steps.count), risky: false) }
+                Button(action: toggle) { Chip(text: Chat.folded(chips.count), risky: false) }
                     .buttonStyle(.plain)
                     .accessibilityHint("Shows each step")
-                ForEach(turn.risky, id: \.self) { Chip(text: $0, risky: true) }
+                ForEach(segment.riskyIndices, id: \.self) {
+                    Chip(text: chips[$0], risky: true)
+                }
             }
         }
     }

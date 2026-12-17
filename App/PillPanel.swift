@@ -207,7 +207,7 @@ final class PillPanel {
         let landed = landNext && pill == .idle
         landNext = false
         if model.canExpand, case .assistant(.confirming) = progress ?? pill {
-            model.replacingTyping = model.showsChat && !model.typingAreas.isEmpty && !panel.ignoresMouseEvents
+            model.replacingTyping = overTypingStep(NSEvent.mouseLocation)
         }
         if model.progress != progress { model.progress = progress }
         if model.replyTo != replyTo { model.replyTo = replyTo }
@@ -316,20 +316,30 @@ final class PillPanel {
         if panel.frame != frame { panel.setFrame(frame, display: true) }
     }
 
+    /// The whole panel accepts clicks while composing. Only a click over a cut step
+    /// needs protection when a countdown takes its place.
+    private func overTypingStep(_ mouse: CGPoint) -> Bool {
+        guard model.showsChat, model.canExpand, !model.typingAreas.isEmpty else { return false }
+        let inset: CGFloat
+        switch model.stage.pill {
+        case .chat: inset = model.drawn.height + Look.Space.x4
+        case .assistant: inset = 0
+        default: return false
+        }
+        let point = CGPoint(
+            x: mouse.x - panel.frame.midX + ChatCardGlass.width / 2,
+            y: panel.frame.minY + Pill.shadowRoom + inset + CardInset.chatHeight - mouse.y)
+        let viewport = CGRect(x: 0, y: 0, width: ChatCardGlass.width, height: CardInset.chatHeight)
+        return viewport.contains(point) && model.typingAreas.contains { $0.contains(point) }
+    }
+
     /// Take clicks only on the active pill or the visible part of a cut typing step.
     private func pointerMoved() {
         guard !suspended else { return }
         let area = Pill.clickArea(
             model.stage.pill, panel: panel.frame, drawn: model.drawn, canReply: model.replyTo != nil)
         let mouse = NSEvent.mouseLocation
-        var over = area?.contains(mouse) ?? false
-        if model.showsChat, model.canExpand, case .assistant = model.stage.pill {
-            let point = CGPoint(
-                x: mouse.x - panel.frame.midX + ChatCardGlass.width / 2,
-                y: panel.frame.minY + Pill.shadowRoom + CardInset.chatHeight - mouse.y)
-            let viewport = CGRect(x: 0, y: 0, width: ChatCardGlass.width, height: CardInset.chatHeight)
-            if viewport.contains(point), model.typingAreas.contains(where: { $0.contains(point) }) { over = true }
-        }
+        let over = area?.contains(mouse) == true || overTypingStep(mouse)
         if panel.ignoresMouseEvents == over { panel.ignoresMouseEvents = !over }
         #if DEBUG
             if hoverOverride != nil { return }

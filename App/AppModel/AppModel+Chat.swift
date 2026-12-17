@@ -4,9 +4,7 @@ import MorseShell
 /// requests go to the assistant like spoken ones; the conversation above the card is the
 /// assistant's history on this Mac (`Chat`).
 extension AppModel {
-    /// A click on the pill: opens the card when the assistant could take a request and
-    /// nothing else is under way; otherwise it does what it always did (dictation hands-free,
-    /// or finishing it).
+    /// A running Background task can be opened from the same pill as an idle chat.
     func pillClicked() {
         guard !chatOpen else { return }
         if doing.session.phase.isRunning, !doing.drive {
@@ -30,6 +28,14 @@ extension AppModel {
         guard chatOpen else { return }
         chatOpen = false
         chatFollowsRun = false
+        // Never leave an invisible mic recording behind the running assistant.
+        if phase == .listening, chatTake != nil {
+            let handsFree = trigger.isHandsFree
+            trigger.reset()
+            schedule()
+            keyMonitor.catchEscape(false)
+            finish(trimQuiet: handsFree)
+        }
         showPill()
     }
 

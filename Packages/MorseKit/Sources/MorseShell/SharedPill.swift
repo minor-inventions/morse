@@ -31,7 +31,10 @@ public enum SharedPill {
         switch dictation {
         case .listening, .handsFree: return .chat(.listening)
         case .working, .cleaning: return .chat(.working)
-        case .problem, .download: return dictation
+        case .problem, .download:
+            // Keep Cancel clickable until the countdown ends.
+            if case .confirming = session.phase { return .chat(.ready) }
+            return dictation
         case .idle, .locked, .hint, .chat, .assistant: return .chat(.ready)
         }
     }

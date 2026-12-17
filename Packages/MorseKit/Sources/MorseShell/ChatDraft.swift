@@ -34,7 +34,9 @@ extension Chat {
             let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !words.isEmpty else { return }
             let before = text.trimmingCharacters(in: .whitespaces)
-            if before.isEmpty { destination = source }
+            // The user can type after the run ends but before its transcript arrives.
+            // Never let those keystrokes turn a pending reply into a new request.
+            if before.isEmpty || destination == .newRequest { destination = source }
             text = before.isEmpty ? words : before + " " + words
         }
 

@@ -37,7 +37,8 @@ import Testing
         #expect(turns.map(\.reply) == ["Two meetings.", "Sent."])
         #expect(turns.allSatisfy { !$0.live })
         // A finished run's steps fold, but the one a countdown let through stays in sight.
-        #expect(turns[1].risky == ["Going ahead: Send"])
+        let segment = turns[1].segments(above: nil)[0]
+        #expect(segment.riskyIndices.map { segment.steps[$0] } == ["Going ahead: Send"])
         #expect(Chat.folded(turns[1].steps.count) == "3 steps")
         #expect(Chat.folded(1) == "1 step")
     }
