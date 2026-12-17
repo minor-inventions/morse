@@ -15,9 +15,9 @@
 // how it ended and the front window's title, and prints a table: each phase from key release
 // (transcript, observe, first planner byte, first line, gate, the first step itself) as the
 // median over the runs, from agent-steps.jsonl. `--only id,id` picks tasks; `--decider off|openAI`
-// sets Morse's decision model for the run (put back after); `--json <file>` also writes every
-// run. A failed run prints its trace: the planner's lines and what came of each (LiveTrace),
-// kept only until read.
+// sets Morse's decision model for the run (put back after); `--drive` runs it in Drive mode, which
+// moves the real pointer (put back after); `--json <file>` also writes every run. A failed run
+// prints its trace: the planner's lines and what came of each (LiveTrace), kept only until read.
 //
 // Runs on what's on screen: a task opens pages in the default browser, which stay open.
 // Needs: Accessibility for whatever runs this (to press the keys), Morse's Do it key left at
@@ -30,7 +30,8 @@ import AppKit
 
 var args = Array(CommandLine.arguments.dropFirst())
 let escape = args.contains("--escape")
-args.removeAll { $0 == "--escape" }
+let drive = args.contains("--drive")
+args.removeAll { $0 == "--escape" || $0 == "--drive" }
 /// The value after `flag`, taken out of the arguments.
 func option(_ flag: String) -> String? {
     guard let at = args.firstIndex(of: flag), at + 1 < args.count else { return nil }
@@ -52,11 +53,13 @@ guard AXIsProcessTrusted() else {
 
 if let suitePath {
     guard args.count == 1 else {
-        print("usage: live-do <Morse.app> --suite <file> [--runs N] [--only IDS] [--decider NAME] [--json FILE]")
+        print(
+            "usage: live-do <Morse.app> --suite <file> [--runs N] [--only IDS] [--decider NAME] [--drive] "
+                + "[--json FILE]")
         exit(2)
     }
     let suite = Suite(path: suitePath, app: args[0])
-    exit(suite.run(runs: max(1, runs), only: only, decider: decider, json: jsonPath) ? 0 : 1)
+    exit(suite.run(runs: max(1, runs), only: only, decider: decider, drive: drive, json: jsonPath) ? 0 : 1)
 }
 
 guard args.count == 2, ["finished", "failed", "stopped"].contains(expected) else {
