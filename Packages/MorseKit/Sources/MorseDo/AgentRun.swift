@@ -16,6 +16,8 @@ public struct AgentRun: Sendable {
     public let released: ContinuousClock.Instant?
     /// `just live-do`'s record of each step in words; nil everywhere else.
     public let trace: LiveTrace?
+    /// A request `QuickCommand` reads ("open gmail") is opened at once, with no look or planner.
+    public let quick: Bool
     /// Recent steps the planner is reminded of.
     static let remembered = 20
     /// Lines one reply may hold before the run stops it: a turn is a handful of commands,
@@ -26,7 +28,7 @@ public struct AgentRun: Sendable {
 
     public init(
         task: String, planner: any Planner, observer: any Observer, executor: any CommandExecutor, turns: Int = 1,
-        log: StepLog? = nil, released: ContinuousClock.Instant? = nil, trace: LiveTrace? = nil
+        log: StepLog? = nil, released: ContinuousClock.Instant? = nil, trace: LiveTrace? = nil, quick: Bool = true
     ) {
         self.task = task
         self.planner = planner
@@ -36,6 +38,7 @@ public struct AgentRun: Sendable {
         self.log = log
         self.released = released
         self.trace = trace
+        self.quick = quick
     }
 
     /// What happened, as it happens. `at` and `took` are milliseconds, `at` after the run started
@@ -60,6 +63,7 @@ public struct AgentRun: Sendable {
     public func run(_ report: @escaping @Sendable (Event) -> Void) async throws -> Ending {
         var state = State(run: self, report: report)
         if released != nil { state.mark(.transcribed) }
+        if quick, let target = QuickCommand.target(task), try await state.open(target) { return .done(nil) }
         // Once a run, a reply with nothing to run (empty, all junk, or cut off before any
         // step ran) is asked again, with a note, without using up a turn.
         var reasked = false
@@ -308,6 +312,24 @@ public struct AgentRun: Sendable {
                 if case .done(let summary) = command { return .finished(summary) }
                 return .next
             }
+        }
+
+        /// A quick command, run as the planner's `open` line would be. False when it couldn't
+        /// be opened (no such app): the planner gets the request.
+        mutating func open(_ target: OpenTarget) async throws -> Bool {
+            let command = AgentCommand.open(target)
+            let text = QuickCommand.line(target)
+            let starting = clock.now
+            do {
+                let effect = try await run.executor.perform(command, on: Sight(app: nil))
+                let took = Self.ms(clock.now - starting)
+                record(.command, verb: command.verb, took: took) { .ran(command, line: text, effect: effect, at: $0) }
+            } catch is StepRefusal {
+                return false
+            }
+            performed += 1
+            if run.executor.isLive { await run.observer.follow(target) }
+            return true
         }
 
         mutating func remember(_ step: String) {

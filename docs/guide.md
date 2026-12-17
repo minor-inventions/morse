@@ -295,7 +295,9 @@ per line: open an app or a web address, click, type, press a key or a numbered c
 scroll, wait, say something, done. Each line runs as soon as it's written. After a step that
 changes the screen, Morse looks again, up to 10 times per request. The planner is the
 assistant's model (Settings → Assistant): your ChatGPT plan, or OpenAI or Anthropic with your
-key. A local model can't plan these yet.
+key. A local model can't plan these yet. A request that only opens something ("open Gmail",
+"go to example.com", "open Safari", "search the web for …") opens it at once: Morse doesn't
+look at the screen, and nothing goes to the planner.
 
 **Before it sends, deletes or pays**, Morse counts down 3 seconds in the capsule. Press Esc to
 stop it. Morse's own rules decide which steps count (a Send, Delete or Buy button, a password
