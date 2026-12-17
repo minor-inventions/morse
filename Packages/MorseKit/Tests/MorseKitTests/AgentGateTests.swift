@@ -137,6 +137,26 @@ private func gate(
         #expect(await gate(focused: field).check(.type("a\tb"), on: observation()) == .go)
     }
 
+    @Test("Typing into a multi-line field that holds text replaces it, so it's checked; a single-line one isn't")
+    func replacing() async throws {
+        let rules = Confirmation(target: "replace Message", source: "rules, with no decision model to ask")
+        let draft = AppControl(
+            number: 5, role: "text area", label: "Message", value: "Hi Sam, thanks for lunch.",
+            frame: CGRect(x: 0, y: 0, width: 9, height: 9))
+        #expect(await gate().check(.typeInto(5, "see you Friday"), on: observation([draft])) == .confirm(rules))
+        let model = RiskModel([1, 0, 0, 0, 0])
+        #expect(await gate(model).check(.typeInto(5, "see you Friday"), on: observation([draft])) == .go)
+        let context = try #require(model.seen.withLock { $0.first })
+        #expect(context.text.contains("replace the text in the textarea \"Message\""))
+        let empty = AppControl(
+            number: 5, role: "text area", label: "Message", value: nil, frame: CGRect(x: 0, y: 0, width: 9, height: 9))
+        #expect(await gate().check(.typeInto(5, "see you Friday"), on: observation([empty])) == .go)
+        let subject = AppControl(
+            number: 5, role: "text field", label: "Subject", value: "Lunch",
+            frame: CGRect(x: 0, y: 0, width: 9, height: 9))
+        #expect(await gate().check(.typeInto(5, "Friday"), on: observation([subject])) == .go)
+    }
+
     @Test("With no decision model, keys, typed returns and points it can't read count down; read controls don't")
     func rulesOnly() async {
         let body = ScreenReader.Hit(role: "AXTextArea", label: "Message Body", window: "Compose", pid: 42)

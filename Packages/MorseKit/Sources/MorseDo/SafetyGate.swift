@@ -162,11 +162,15 @@ public struct SafetyGate: Sendable {
             guard let control = observation.control(number) else { return nil }
             return Self.control(control, number, observation, step: "press")
         case .typeInto(let number, let text):
+            guard let control = observation.control(number) else { return nil }
             let tabs = Self.tabsAway(text)
-            guard text.contains(where: \.isNewline) || tabs, let control = observation.control(number) else {
-                return nil
-            }
-            var reach = Self.control(control, number, observation, step: "type text ending in return into")
+            // `type #N` sets a field whole: in a multi-line field holding text, the user's draft
+            // would be gone. A single-line field is replaced as asked.
+            let replaces = Self.replaces(control)
+            guard text.contains(where: \.isNewline) || tabs || replaces else { return nil }
+            let step = replaces ? "replace the text in" : "type text ending in return into"
+            var reach = Self.control(control, number, observation, step: step)
+            if replaces { reach.name = "replace " + reach.name }
             reach.always = tabs
             reach.judged = false
             return reach
@@ -213,6 +217,11 @@ public struct SafetyGate: Sendable {
     private func focus(_ observation: Sight) async -> ScreenReader.Hit? {
         guard let pid = observation.pid else { return nil }
         return await targets.focus(pid: pid)
+    }
+
+    /// A multi-line field that already holds text.
+    static func replaces(_ control: AppControl) -> Bool {
+        AppControls.role(named: control.role) == "AXTextArea" && !(control.value ?? "").isEmpty
     }
 
     /// Roles that take typed text as text.
