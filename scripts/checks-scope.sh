@@ -1,39 +1,58 @@
 #!/usr/bin/env bash
-# Whether a Checks run runs the tests and the build. Prints `code=true` or `code=false` for
-# $GITHUB_OUTPUT, and why on stderr. Used by .github/workflows/checks.yml; a skipped job
-# counts as passed.
+# What a Checks run runs. Prints `code=true|false` (the tests and the build) and, for a pull
+# request or the merge queue, `scripts=true|false` (the scripts' own tests, in static), for
+# $GITHUB_OUTPUT, and why on stderr. Used by .github/workflows/checks.yml; a skipped job counts
+# as passed.
 #
 #   scripts/checks-scope.sh pull_request <base commit>
 #   scripts/checks-scope.sh merge_group
 #   scripts/checks-scope.sh since <commit> <later commit>   whether code changed in between
 #                                                           (warm.yml)
 #
-# Static always runs. On a pull request, tests and build skip when only docs changed since its
-# base, for quick feedback. The merge queue runs everything on exactly what will land on main,
-# so nothing reaches main unchecked.
+# Static always runs. On a pull request, for quick feedback, tests and build skip when only docs
+# changed since its base, and the scripts' own tests skip when only the app, its packages and
+# docs changed (they test scripts/, the git hook and project.yml). The merge queue runs
+# everything on exactly what will land on main, so nothing reaches main unchecked.
 set -euo pipefail
 
 event=$1 base=${2:-} later=${3:-HEAD}
 # Paths that never reach the app or its tests (warm.yml's paths-ignore lists the same).
 docs=(. ':(exclude)docs' ':(exclude).agents' ':(exclude).out-of-scope' ':(exclude,glob)**/*.md')
 
-scope() { echo "code=$1"; echo "checks: $2" >&2; exit 0; }
-# Only docs changed from base to later. An unknown base, or a diff git can't make, counts as code.
-docs_only() {
+# What the scripts' own tests never read: the app, its packages (scripts/boundaries.py checks
+# MorseKit's manifest itself) and docs.
+app=("${docs[@]}" ':(exclude)App' ':(exclude)Packages')
+
+scope() { echo "code=$1"; echo "checks: $2" >&2; }
+# Nothing in the pathspecs given (what they exclude doesn't count) changed from base to later.
+# An unknown base, or a diff git can't make, counts as a change.
+unchanged() {
     local changed
     [[ -n $base ]] && git cat-file -e "$base^{commit}" 2>/dev/null &&
-        changed=$(git diff --name-only --no-renames "$base...$later" -- "${docs[@]}") && [[ -z $changed ]]
+        changed=$(git diff --name-only --no-renames "$base...$later" -- "$@") && [[ -z $changed ]]
 }
+docs_only() { unchanged "${docs[@]}"; }
 
 case $event in
-merge_group) scope true "the merge queue checks everything that will land on main" ;;
+merge_group)
+    scope true "the merge queue checks everything that will land on main"
+    echo "scripts=true"
+    ;;
 pull_request)
-    docs_only && scope false "only docs changed since the base, so tests and build skip (the merge queue runs them)"
-    scope true "the change touches code"
+    if docs_only; then
+        scope false "only docs changed since the base, so tests and build skip (the merge queue runs them)"
+    else
+        scope true "the change touches code"
+    fi
+    if unchanged "${app[@]}"; then
+        echo "scripts=false"
+        echo "checks: only the app, its packages or docs changed, so the scripts' own tests skip (the merge queue runs them)" >&2
+    else
+        echo "scripts=true"
+    fi
     ;;
 since)
-    docs_only && scope false "no code changed from ${base:0:8} to $later"
-    scope true "code changed from ${base:0:8} to $later"
+    if docs_only; then scope false "no code changed from ${base:0:8} to $later"; else scope true "code changed from ${base:0:8} to $later"; fi
     ;;
 *) echo "checks-scope: unknown event $event" >&2; exit 2 ;;
 esac

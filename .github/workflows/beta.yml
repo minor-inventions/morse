@@ -164,8 +164,9 @@ jobs:
           path: ${{ runner.temp }}/unsigned
 
       - name: Pick the newest Xcode 27.x and unpack the unsigned app
+        # Signing compiles nothing, so this job skips the Metal toolchain.
         run: |
-          scripts/ci-setup.sh
+          scripts/ci-setup.sh --no-metal
           mkdir -p .build/xcode-dist
           tar -xf "$RUNNER_TEMP/unsigned/unsigned.tar" -C .build/xcode-dist
 

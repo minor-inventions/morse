@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# check.sh [--unsigned] [--verbose] [static] [tests] [build]: the checks a change must pass.
+# check.sh [--unsigned] [--verbose] [--no-script-tests] [static] [tests] [build]: the checks a
+# change must pass.
 # With no stage named it runs all three, as `just check` does. CI runs each stage as its
 # own job, in parallel (.github/workflows/checks.yml).
 #
 #   static  formatting, no audio in git, the network guard, the ADRs, the guards,
-#           MorseKit's layers, Package.resolved, the git hook's and the beta release
-#           script's tests
+#           MorseKit's layers, Package.resolved, and the scripts' own tests: the layer
+#           check's, the git hook's, the CI scripts' and the beta's (`--no-script-tests` skips
+#           those, as CI does on a pull request that changes nothing they test:
+#           scripts/checks-scope.sh)
 #   tests   MorseKit's unit tests
 #   build   the app, signed with the Apple Development identity (`--unsigned`: not signed),
 #           and its bundled fonts each with their licence
@@ -17,14 +20,16 @@
 set -uo pipefail
 
 verbose=0
+script_tests=1
 build_recipe=build
 stages=()
 for arg in "$@"; do
     case "$arg" in
         -v | --verbose) verbose=1 ;;
         --unsigned) build_recipe=_build-unsigned-check ;;
+        --no-script-tests) script_tests=0 ;;
         static | tests | build) stages+=("$arg") ;;
-        *) echo "check: unknown option $arg (options: --unsigned, --verbose, static, tests, build)" >&2; exit 2 ;;
+        *) echo "check: unknown option $arg (options: --unsigned, --verbose, --no-script-tests, static, tests, build)" >&2; exit 2 ;;
     esac
 done
 ((${#stages[@]})) || stages=(static tests build)
@@ -113,12 +118,16 @@ if wants static; then
     run adrs adr_summary "" scripts/adr-check.sh
     run guards ok "" scripts/guards.sh
     run boundaries ok "" scripts/boundaries.py
-    run boundaries-tests ok "" python3 scripts/test-boundaries.py
     run package-resolved ok "" scripts/resolved-guard.sh
-    run guardrails ok "" scripts/test-guardrails.sh
-    run checks-scope ok "" scripts/test-checks-scope.sh
-    run ci-mtimes ok "" scripts/test-ci-mtimes.sh
-    run beta ok "" scripts/test-beta.sh
+    if ((script_tests)); then
+        run boundaries-tests ok "" python3 scripts/test-boundaries.py
+        run guardrails ok "" scripts/test-guardrails.sh
+        run checks-scope ok "" scripts/test-checks-scope.sh
+        run ci-mtimes ok "" scripts/test-ci-mtimes.sh
+        run beta ok "" scripts/test-beta.sh
+    else
+        echo "script tests skipped: boundaries-tests, guardrails, checks-scope, ci-mtimes, beta"
+    fi
 fi
 # A fresh worktree borrows the package downloads another checkout already has (no network).
 if wants tests || wants build; then scripts/seed-packages.sh >/dev/null; fi

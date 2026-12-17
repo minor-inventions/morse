@@ -2,7 +2,8 @@ name: Checks
 # `just check --unsigned` on every pull request and in the merge queue, on GitHub's free
 # Xcode 27 image, split into three jobs that run at once. These are the checks: nothing runs
 # them before a push. A pull request gets quick feedback (docs alone skip the tests and the
-# build); the merge queue runs all of them on exactly the commit that lands on main, so a push
+# build; a change to nothing but the app, its packages and docs skips the scripts' own tests);
+# the merge queue runs all of them on exactly the commit that lands on main, so a push
 # to main runs no checks, only the beta and warm.yml's cache warmer. No secrets. A run from
 # an outside contributor waits for a maintainer to approve it.
 on:
@@ -25,6 +26,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.scope.outputs.code }}
+      scripts: ${{ steps.scope.outputs.scripts }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -40,6 +42,7 @@ jobs:
           tee -a "$GITHUB_STEP_SUMMARY" <"$why" >&2
 
   static:
+    needs: changes
     runs-on: xcode-27
     timeout-minutes: 15
     steps:
@@ -48,8 +51,14 @@ jobs:
           # The network guard and the ADR check compare the change with origin/main.
           fetch-depth: 0
           persist-credentials: false
-      - run: scripts/ci-setup.sh
-      - run: scripts/check.sh --verbose static
+      # Static compiles nothing, so it skips the Metal toolchain.
+      - run: scripts/ci-setup.sh --no-metal
+      - env:
+          SCRIPT_TESTS: ${{ needs.changes.outputs.scripts }}
+        run: |
+          flags=(--verbose)
+          [[ $SCRIPT_TESTS == false ]] && flags+=(--no-script-tests)
+          scripts/check.sh "${flags[@]}" static
 
   tests:
     needs: changes

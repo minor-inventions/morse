@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Tests scripts/checks-scope.sh in a scratch repository: which changes skip the tests and build.
+# Tests scripts/checks-scope.sh in a scratch repository: which changes skip the tests and build,
+# and which skip the scripts' own tests.
 set -uo pipefail
 script="$(cd "$(dirname "$0")" && pwd)/checks-scope.sh"
 repo=$(mktemp -d)
@@ -22,17 +23,22 @@ expect() { # want, description, args...
 }
 
 change docs/guide.md && change README.md && change .agents/notes.md && change .out-of-scope/idea.md
-expect $'code=false\nexit=0' "docs only skips" pull_request "$base"
-expect $'code=true\nexit=0' "the merge queue runs everything, even for docs" merge_group
+docs=$(git rev-parse HEAD)
+expect $'code=false\nscripts=false\nexit=0' "docs only skips" pull_request "$base"
+expect $'code=true\nscripts=true\nexit=0' "the merge queue runs everything, even for docs" merge_group
 expect $'code=false\nexit=0' "no code since a commit only docs followed" since "$base" HEAD
-expect $'code=true\nexit=0' "an unknown base runs everything" pull_request 0000000000000000000000000000000000000000
-expect $'code=true\nexit=0' "no base runs everything" pull_request
-change Packages/MorseKit/README.txt
-expect $'code=true\nexit=0' "a non-Markdown file outside docs runs everything" pull_request "$base"
+expect $'code=true\nscripts=true\nexit=0' "an unknown base runs everything" pull_request 0000000000000000000000000000000000000000
+expect $'code=true\nscripts=true\nexit=0' "no base runs everything" pull_request
+change Packages/MorseKit/README.txt && change App/Other.swift && change Packages/MorseKit/Package.swift
+expect $'code=true\nscripts=false\nexit=0' "the app and its packages run tests and build, not the scripts' tests" pull_request "$base"
 expect $'code=false\nexit=0' "no code since the commit itself" since "$(git rev-parse HEAD)" HEAD
 expect $'code=true\nexit=0' "code since a commit when code followed it" since "$base" HEAD
 expect $'code=true\nexit=0' "a later commit git doesn't know counts as code" since "$base" no-such-ref
+for path in scripts/release.sh .claude/hooks/git-guardrails.sh project.yml justfile .github/workflows/checks.yml; do
+    (cd "$repo" && command git checkout -q "$docs")
+    change "$path"
+    expect $'code=true\nscripts=true\nexit=0' "$path runs the scripts' tests" pull_request "$base"
+done
 expect $'exit=2' "an unknown event fails" push
-
 ((fails)) && exit 1
 echo "checks-scope: $cases cases pass"
