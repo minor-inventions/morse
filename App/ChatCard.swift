@@ -281,7 +281,9 @@ private struct Bubble: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Look.Space.x12)
                 .padding(.vertical, Look.Space.x6)
-                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: Look.Radius.lg, style: .continuous))
+                .background(
+                    Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: Look.Radius.lg, style: .continuous)
+                )
                 .frame(maxWidth: CardInset.bubbleWidth, alignment: .trailing)
         }
     }
