@@ -65,7 +65,7 @@ public enum RiskRules {
     }
 
     /// A label for an action Morse leaves to the user: sending, deleting, paying, signing in,
-    /// granting access. Ported from Control's tested hand-off rule (`ControlPolicy`).
+    /// granting access. Ported from the old Control's tested hand-off rule.
     public static func consequential(_ name: String) -> Bool {
         let label = name.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
         let parts = label.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber })

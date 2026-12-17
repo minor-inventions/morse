@@ -16,9 +16,6 @@ public protocol Assistant: Sendable {
 
 /// One question for the assistant.
 public struct Question: Sendable, Equatable {
-    /// Only MorseControl sets this, on an empty, text-only question.
-    package var controlInstructions: String?
-
     /// The conversation so far, oldest first; empty for a first question.
     public var history: [Exchange] = []
     /// The screen's text is what went with the last question: one line goes instead of it.

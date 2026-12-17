@@ -3,7 +3,7 @@ import Foundation
 import MorseModels
 import Security
 
-/// Cua Driver, the helper Morse ships for Background mode (ADR 0086): only the exact pinned
+/// Cua Driver, the helper Morse ships for Background mode (ADR 0087): only the exact pinned
 /// upstream build, or the one the release signed with Morse's team and sealed into the app.
 public struct CuaHelper: Sendable {
     public let executable: URL

@@ -165,7 +165,7 @@ for state in states {
     try write(svg(state.parts, fill: "#23211D"), "docs/brand/mark-\(state.name).svg")
 }
 
-// App icon: the Control companion at rest. The 38-unit mark has two
+// App icon: the companion mark at rest. The 38-unit mark has two
 // extra units on the right to balance the head and separate the eyes at 16 px.
 // Cut the eyes out so they take on the system background in every appearance.
 try write(

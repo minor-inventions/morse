@@ -20,7 +20,7 @@ The Xcode build phase copies the verified helper and notices. The archive and
 the copy used for signing must match the vendor's hashes and signature.
 The signing step then signs the helper with the app's identity, records its
 new digest in the app and checks the team and hardened runtime. Run
-`just prepare-cua` and `just test-control-package` to check the vendor copy
+`just prepare-cua` and `just test-cua-package` to check the vendor copy
 and both build configurations without accessing signing keys.
 
 ## Beta builds
