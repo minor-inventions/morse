@@ -255,13 +255,13 @@ private struct NoPosting: InputDriver {
         if !onPresentation {
             try await clock.waitForTimers()
             clock.advance(by: .seconds(1))
-            try await until { session.phase == .confirming(.init(target: "Send", remaining: 2)) }
+            try await until { session.phase == .confirming(.init(target: "Send", remaining: 2, app: "Mail")) }
             let id = try #require(session.runningID)
             #expect(session.reply("send it from Outlook", to: id))
         }
         try await until {
             planner.asked.withLock { $0.count } == 2
-                && session.phase == .confirming(.init(target: "Send", remaining: 3))
+                && session.phase == .confirming(.init(target: "Send", remaining: 3, app: "Mail"))
         }
         #expect(planner.asked.withLock { $0.last?.corrections } == ["send it from Outlook"])
         #expect(ran.lines.withLock { $0.isEmpty })
