@@ -12,21 +12,31 @@ struct ComposeFace: View {
     @FocusState private var focused: Bool
 
     var body: some View {
+        Group {
+            if ChatLook.current == .card {
+                ComposeRow(field: field, mic: mic, send: sendButton)
+            } else {
+                stacked
+            }
+        }
+        .environment(\.colorScheme, .dark)
+        .onExitCommand(perform: model.close)
+        .onAppear { focused = true }
+        .contextMenu {
+            if !model.chat.isEmpty {
+                Button("Clear Chat", role: .destructive, action: model.clearChat)
+            }
+        }
+    }
+
+    private var stacked: some View {
         VStack(alignment: .leading, spacing: 0) {
-            TextField("Message Morse…", text: $model.draft)
-                .textFieldStyle(.plain)
-                .font(Look.reading)
-                .foregroundStyle(Look.capsuleInk)
-                .focused($focused)
-                .onSubmit(send)
-                .accessibilityLabel("Message Morse")
+            field
             Spacer(minLength: Look.Space.x8)
             HStack(spacing: Look.Space.x8) {
                 mic
                 Spacer(minLength: 0)
-                Button("Send ⏎", action: send)
-                    .buttonStyle(CardButton(prominent: true))
-                    .disabled(model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                sendButton
             }
             .font(Look.callout)
             .lineLimit(1)
@@ -36,14 +46,22 @@ struct ComposeFace: View {
         .padding(.top, Look.Space.x16)
         .padding(.bottom, Look.Space.x12)
         .frame(width: CardInset.size.width, height: CardInset.size.height)
-        .environment(\.colorScheme, .dark)
-        .onExitCommand(perform: model.close)
-        .onAppear { focused = true }
-        .contextMenu {
-            if !model.chat.isEmpty {
-                Button("Clear Chat", role: .destructive, action: model.clearChat)
-            }
-        }
+    }
+
+    private var field: some View {
+        TextField("Message Morse…", text: $model.draft)
+            .textFieldStyle(.plain)
+            .font(Look.reading)
+            .foregroundStyle(Look.capsuleInk)
+            .focused($focused)
+            .onSubmit(send)
+            .accessibilityLabel("Message Morse")
+    }
+
+    private var sendButton: some View {
+        Button("Send ⏎", action: send)
+            .buttonStyle(CardButton(prominent: true))
+            .disabled(model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
     /// Dictates into the card, hands-free: click to start, click again to finish. While it
@@ -126,7 +144,7 @@ struct ChatBubbles: View {
                     }
                 }
             }
-            .frame(width: CardInset.size.width)
+            .frame(width: ChatLook.current == .card ? ChatCardGlass.textWidth : CardInset.size.width)
             .padding(.horizontal, Look.Space.x24)
             .padding(.vertical, Look.Space.x16)
         }
@@ -245,6 +263,30 @@ private struct Bubble: View {
     let morse: Bool
 
     var body: some View {
+        if ChatLook.current == .card { carded } else { bubble }
+    }
+
+    /// In the glass card: Morse's words as plain text, yours as a small quiet pill.
+    @ViewBuilder private var carded: some View {
+        if morse {
+            Text(text)
+                .font(Look.reading)
+                .foregroundStyle(Look.capsuleInk)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            Text(text)
+                .font(Look.callout)
+                .foregroundStyle(Look.capsuleInk.opacity(0.75))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Look.Space.x12)
+                .padding(.vertical, Look.Space.x6)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .frame(maxWidth: CardInset.bubbleWidth, alignment: .trailing)
+        }
+    }
+
+    private var bubble: some View {
         VStack(alignment: .leading, spacing: Look.Space.x2) {
             if morse {
                 Text("Morse").font(Look.detailLabel).foregroundStyle(Look.accentText)
@@ -279,6 +321,9 @@ private struct PillGlass<S: InsettableShape>: ViewModifier {
     func body(content: Content) -> some View {
         if solid {
             content.background(Look.capsule, in: shape)
+        } else if ChatLook.current == .card {
+            // Inside the glass card: no glass of its own, a faint fill.
+            content.background(Color.white.opacity(quiet ? 0.08 : 0.1), in: shape)
         } else if #available(macOS 26, *), ChatLook.current.glassBubbles {
             // Only a light dark tint, so the glass's own blur is what shows.
             let tint = Color.black.opacity(quiet ? 0.2 : 0.3)

@@ -10,19 +10,29 @@ struct PillView: View {
     let model: PillPanel.Model
     /// The capsule's size as drawn; animates to fit each new face.
     @State private var size = CGSize.zero
+    @Environment(\.solidAssistantControls) private var solid
 
     var body: some View {
         let card: Bool = if case .chat = model.stage.pill { true } else { false }
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            if model.showsChat {
-                // The conversation floats above the card (or the run sent from it), older
-                // turns fading out at the top.
-                ChatBubbles(turns: model.chat, interactive: card)
-                    .padding(.bottom, Look.Space.x4)
-                    .transition(.opacity.animation(model.motion.content.animation))
+            VStack(spacing: 0) {
+                if model.showsChat {
+                    // The conversation floats above the card (or the run sent from it), older
+                    // turns fading out at the top.
+                    ChatBubbles(turns: model.chat, interactive: card)
+                        .padding(.bottom, Look.Space.x4)
+                        .transition(.opacity.animation(model.motion.content.animation))
+                }
+                capsule
             }
-            capsule.padding(.bottom, Pill.shadowRoom)
+            .background(alignment: .bottom) {
+                // `ChatLook.card`: one glass card holds the conversation and the composer.
+                if model.showsChat, ChatLook.current == .card, !solid {
+                    ChatCardGlass().transition(.opacity.animation(model.motion.content.animation))
+                }
+            }
+            .padding(.bottom, Pill.shadowRoom)
         }
         .font(Look.body)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

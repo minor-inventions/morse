@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// How the chat sits over what's behind it, while Sree picks one. Debug runs choose with
-/// MORSE_CHAT_LOOK=haze|glass|clear|sheet; everything else gets the haze.
+/// MORSE_CHAT_LOOK=haze|glass|clear|sheet|card; everything else gets the haze.
 enum ChatLook: String {
     /// Three behind-window blurs fading out upward (`ChatHaze`), under dark glass bubbles.
     case haze
@@ -15,6 +15,10 @@ enum ChatLook: String {
     /// panel's bottom edge up, wider than the card, its top and sides feathered; the bubbles
     /// keep their dark glass on it.
     case sheet
+    /// One dark Liquid Glass card holds the conversation and the composer, as Siri's answer
+    /// card does: your requests as small pills, Morse's replies as plain text, the message
+    /// field an inset capsule at the bottom (`ChatCardGlass`).
+    case card
 
     static var current: ChatLook {
         #if DEBUG
@@ -92,4 +96,66 @@ struct ChatGlassSheet: View {
     @MainActor private static var scheme: ColorScheme {
         HazeLayer.appearance?.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
     }
+}
+
+/// The one glass card behind the conversation and the composer, in `ChatLook.card`: dark
+/// Liquid Glass whatever the Mac's appearance, darkest at the top and opening up lower down,
+/// with the card's corners. Debug runs set the tint's top and bottom with
+/// MORSE_CARD_TINT=0.75,0.35.
+struct ChatCardGlass: View {
+    /// The card's width: the compose card's.
+    static let width: CGFloat = 400
+    /// How wide the conversation's words run inside it.
+    static let textWidth: CGFloat = width - 2 * Look.Space.x20
+
+    var body: some View {
+        if #available(macOS 26, *) {
+            let shape = RoundedRectangle(cornerRadius: PillShape.cardRadius, style: .continuous)
+            LinearGradient(
+                colors: [.black.opacity(Self.tint.top), .black.opacity(Self.tint.bottom)],
+                startPoint: .top, endPoint: .bottom
+            )
+            .clipShape(shape.inset(by: 1))
+            .glassEffect(.regular, in: shape)
+            .environment(\.appearsActive, true)
+            .environment(\.colorScheme, .dark)
+            .frame(width: Self.width)
+        }
+    }
+
+    private static var tint: (top: Double, bottom: Double) {
+        #if DEBUG
+            let asked = (ProcessInfo.processInfo.environment["MORSE_CARD_TINT"] ?? "")
+                .split(separator: ",").compactMap { Double($0) }
+            if asked.count == 2 { return (asked[0], asked[1]) }
+        #endif
+        return (0.75, 0.35)
+    }
+}
+
+/// The composer in `ChatLook.card`: the message field an inset capsule, the mic and Send
+/// beside it, all on the card's own glass.
+struct ComposeRow<Field: View, Mic: View, Send: View>: View {
+    let field: Field
+    let mic: Mic
+    let send: Send
+
+    var body: some View {
+        HStack(spacing: Look.Space.x8) {
+            field
+                .padding(.horizontal, Look.Space.x16)
+                .frame(height: Self.fieldHeight)
+                .background(Color.white.opacity(0.08), in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+            mic
+            send
+        }
+        .font(Look.callout)
+        .lineLimit(1)
+        .padding(.horizontal, Look.Space.x12)
+        .frame(width: ChatCardGlass.width, height: Self.height)
+    }
+
+    private static var fieldHeight: CGFloat { 36 }
+    static var height: CGFloat { 60 }
 }

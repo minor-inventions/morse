@@ -15,7 +15,10 @@ struct PillSurface: View {
         !reduceMotion && (stage.face == .key || stage.face == .hint || stage.face == .lockNote)
     }
 
-    var body: some View { material }
+    var body: some View {
+        // `ChatLook.card`: the open card sits on the chat's glass card, with none of its own.
+        if ChatLook.current == .card, case .chat = stage.pill, !solid { Color.clear } else { material }
+    }
 
     @ViewBuilder private var material: some View {
         if solid {
