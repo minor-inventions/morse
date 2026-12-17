@@ -1,6 +1,7 @@
 # Local cleanup models
 
-Is Qwen3 1.7B, the model Morse downloads for local cleanup (ADR 0077), still the right one?
+Was Qwen3 1.7B, the model Morse downloaded for local cleanup, still the right one? It wasn't:
+Morse now downloads Gemma 4 E2B (see [What Morse downloads now](#what-morse-downloads-now)).
 Read 2026-12-15. Outside numbers come from other projects' own tests; none of them used
 Morse's prompts, gate or meaning checks, so they only pick what to measure here.
 
@@ -51,9 +52,9 @@ clean dictations, three `say` voices taking turns, through the real pipeline (Pa
 model, meaning checks). Accuracy is word accuracy against the clean target on the
 dictations the gate sent. `evals/prose.json` checks clean sentences come through unchanged.
 
-`qwen3.5-2b`, `gemma4-e4b` and `gemma4-e2b` are pinned in
-`Packages/MorseKit/Sources/MorseSpeech/TextWeights.swift` for the eval only; the app neither
-offers nor downloads them. All three get Qwen3's instructions and worked examples, unchanged.
+`qwen3.5-2b`, `gemma4-e4b` and `gemma4-e2b` were pinned in
+`Packages/MorseKit/Sources/MorseSpeech/TextWeights.swift` for the eval only when these were
+measured. All three get Qwen3's instructions and worked examples, unchanged.
 
 Measured 2026-12-15 on a 10-core M1 Pro with 32 GB, macOS 27.2.1, release build. The Mac
 was not idle: other sessions kept the load average at 12–15 throughout, so times are under
@@ -171,3 +172,16 @@ that page." for `i-mean`. No wrong reply pastes: each pasted reply is either the
 text or what was said with only capitals and punctuation changed. An untimed pass with a
 temporary print (not committed) showed the same rejected replies. What the tightening rejects
 that the old check let through is not on this set; it is in `LocalTextTests`.
+
+## What Morse downloads now
+
+Gemma 4 E2B, chosen on these numbers: E4B's accuracy and self-corrections at about half its
+time, download and memory. It cleans with the same instructions and worked examples, and
+answers spoken questions too. A Mac whose cleanup or assistant still uses Qwen3 downloads E2B
+once and deletes Qwen3 when E2B loads (`DownloadedText`, `LocalLibrary.replaceDownloadedText`).
+
+The cost is the first cleanup after 90 s idle, when the weights load again and every file's
+hash is checked. Measured 2026-12-16 on the same M1 Pro (load average 6.6–8.9), the eval's
+prewarm, three runs each with the files already downloaded: Qwen3 0.79, 0.76 and 0.80 s,
+Gemma 4 E2B 2.85, 2.62 and 2.68 s. Loading starts when dictation starts, so a short
+dictation after a pause can paste about 2 s later than it did with Qwen3.
