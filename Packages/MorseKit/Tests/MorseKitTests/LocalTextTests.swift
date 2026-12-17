@@ -99,6 +99,7 @@ import Testing
 
     struct Engine: LocalTextEngine {
         var isInstalled: Bool
+        var isReady = true
         var answer: String?
         var warmed: @Sendable () -> Void = {}
 
@@ -133,6 +134,18 @@ import Testing
         await #expect(throws: CleanupError.unusable) {
             try await LocalCleanup(model: .downloaded, engine: Fault()).clean("um stay here")
         }
+    }
+
+    @Test("A model still loading when the dictation ends isn't waited for: it's pasted as said, with why")
+    func stillLoading() async {
+        let loading = Engine(isInstalled: true, isReady: false, answer: "Never asked.")
+        await #expect(throws: CleanupError.loading) {
+            try await LocalCleanup(model: .downloaded, engine: loading).clean("um move it")
+        }
+        #expect(!CleanupError.loading.needsAttention)
+        #expect(
+            CleanupError.loading.message(provider: "Gemma 4 E2B")
+                == "Pasted without cleanup: Gemma 4 E2B was still loading. The next dictation will be cleaned.")
     }
 
     @Test("A local model keeping the abandoned day is rejected before paste")

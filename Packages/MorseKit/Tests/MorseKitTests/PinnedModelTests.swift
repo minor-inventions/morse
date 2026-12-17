@@ -31,6 +31,20 @@ struct PinnedModelTests {
         try pinned.verify(folder, model: "Test")
     }
 
+    @Test("A reload trusts files whose size and date haven't changed; a rewritten file is hashed again")
+    func stamps() throws {
+        let (_, folder) = try setUp()
+        let first = FileStamp.files(in: folder)
+        #expect(Set(first.keys) == ["Encoder.mlmodelc/weights/weight.bin", "vocab.json"])
+        #expect(FileStamp.files(in: folder) == first)
+        let weights = folder.appendingPathComponent("Encoder.mlmodelc/weights/weight.bin")
+        try Data("weightz".utf8).write(to: weights)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSince1970: 1)], ofItemAtPath: weights.path)
+        #expect(FileStamp.files(in: folder) != first)
+        #expect(FileStamp.files(in: folder.appendingPathComponent("missing")).isEmpty)
+    }
+
     @Test("A changed file, a file of the wrong size, an unknown file or a link doesn't match")
     func mismatches() throws {
         let (pinned, folder) = try setUp()

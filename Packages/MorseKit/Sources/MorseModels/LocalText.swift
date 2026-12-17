@@ -6,11 +6,17 @@ import Synchronization
 /// The text model on this Mac that cleanup runs on.
 public protocol LocalTextEngine: Sendable {
     var isInstalled: Bool { get }
+    /// Whether a request would start writing now, without loading the model first.
+    var isReady: Bool { get }
     func prewarm() async
     func generate(
         instructions: String, prompt: String, limit: Int,
         receive: @escaping @Sendable (String) -> Void
     ) async throws
+}
+
+extension LocalTextEngine {
+    public var isReady: Bool { true }
 }
 
 public enum LocalTextModel: String, CaseIterable, Sendable {
@@ -143,6 +149,8 @@ struct LocalCleanup: Cleanup {
     }
 
     func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
+        // Loading takes seconds: paste what was said now, and clean the next one.
+        guard engine.isReady else { throw CleanupError.loading }
         let result = Mutex("")
         do {
             try await engine.generate(

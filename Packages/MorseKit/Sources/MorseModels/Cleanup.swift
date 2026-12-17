@@ -30,6 +30,9 @@ public enum CleanupError: Error, Sendable, Equatable {
     /// No provider picked yet, or no API key saved for it.
     case noKey
     case planAccess, planLimit, localUnavailable
+    /// The model on this Mac was still loading when the dictation ended: pasted as said,
+    /// rather than waiting. The load goes on, so the next dictation is cleaned.
+    case loading
     /// A provider is picked but no model.
     case noModel
     /// The server address in Settings isn't a usable https URL (or http on this Mac).
@@ -83,6 +86,7 @@ public enum CleanupError: Error, Sendable, Equatable {
         case .planLimit:
             "ChatGPT usage limit reached. Review your plan or this app’s limit in ChatGPT settings."
         case .localUnavailable: "the local model isn’t available. Check Cleanup in Settings."
+        case .loading: "\(provider) was still loading. The next dictation will be cleaned."
         case .noModel: "pick a cleanup model in Settings."
         case .badAddress: "the server address in Settings doesn't look right."
         case .badKey: "\(provider) didn't accept your key. Check it in Settings."
