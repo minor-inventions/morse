@@ -297,6 +297,7 @@ final class AppModel {
         #endif
         #if DEBUG
             testReopen()
+            watchPillStage()
         #endif
     }
 

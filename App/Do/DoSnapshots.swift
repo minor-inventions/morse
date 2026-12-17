@@ -99,3 +99,46 @@
         }
     }
 #endif
+
+#if DEBUG
+    import Foundation
+
+    extension AppModel {
+        /// `just run MORSE_PILL_STAGE=1`: holds a pill state on the real screen, over whatever
+        /// is behind it, for live screenshots of the glass. Each distributed notification
+        /// `fyi.savi.morse.pill-stage`, object "<name>" or "<name>|blur", shows one of
+        /// `DoCoordinator.snapshotSessions`' names, "chat" or "chat-midrun" (made-up
+        /// conversation), and "off" puts back what Morse is really doing. Debug builds only.
+        func watchPillStage() {
+            guard ProcessInfo.processInfo.environment["MORSE_PILL_STAGE"] == "1" else { return }
+            log.notice("pill stage: states can be shown on request")
+            DistributedNotificationCenter.default().addObserver(
+                forName: .init("fyi.savi.morse.pill-stage"), object: nil, queue: .main
+            ) { [weak self] note in
+                let parts = (note.object as? String)?.split(separator: "|").map(String.init) ?? []
+                MainActor.assumeIsolated { self?.stage(parts.first ?? "off", blur: parts.contains("blur")) }
+            }
+        }
+
+        private func stage(_ name: String, blur: Bool) {
+            pill.showsChat = false
+            pill.backdrop = blur
+            if name == "off" { return snapshotPillDone() }
+            if name == "chat" || name == "chat-midrun" {
+                showForSnapshot(recent: Self.snapshotChat)
+                let running = name == "chat-midrun"
+                let live = Chat.Live(
+                    request: "Tell Priya I'll be there at 1", steps: ["Opening mail.google.com", "Clicking"])
+                pill.dictationKey = "⌥Space"
+                pill.showsChat = true
+                pill.chat = Chat.turns(history: recent.entries, live: running ? live : nil)
+                let shown =
+                    running ? SharedPill.shown(dictation: .idle, session: .init(.acting("Clicking"))) : .chat(.ready)
+                _ = snapshotPill(shown, level: 0.6)
+            } else if let session = DoCoordinator.snapshotSessions.first(where: { $0.0 == name })?.1 {
+                _ = snapshotPill(SharedPill.shown(dictation: .idle, session: session), level: 0.6)
+            }
+            log.notice("pill stage: \(name, privacy: .public)\(blur ? " with blur" : "", privacy: .public)")
+        }
+    }
+#endif
