@@ -153,3 +153,19 @@ public final class GateClock: Sendable {
     func checked(_ took: Duration) { measured.withLock { $0.check = took } }
     func waited(_ took: Duration) { measured.withLock { $0.countdown = took } }
 }
+
+extension AgentSession {
+    /// An error's type and case, without what it carries (an app's name, a message).
+    static func kind(_ error: any Error) -> String {
+        if let error = error as? AgentError { return "AgentError." + error.name }
+        if let error = error as? URLError { return "URLError \(error.code.rawValue)" }
+        let type = String(describing: Swift.type(of: error))
+        let mirror = Mirror(reflecting: error)
+        guard mirror.displayStyle == .enum else { return type }
+        // A case with a payload names itself here; one without does through its description
+        // when that's one word (its name), never a sentence written for people.
+        if let label = mirror.children.first?.label { return type + "." + label }
+        let name = String(describing: error)
+        return name.count <= 40 && name.allSatisfy(\.isLetter) ? type + "." + name : type
+    }
+}

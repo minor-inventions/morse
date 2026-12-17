@@ -49,6 +49,8 @@ public final class LookAhead: Observer {
     }
 
     public func follow(_ target: OpenTarget) async {
+        // A correction after a quick open needs the new app, not the key-down frame.
+        cancel()
         await observer.follow(target)
     }
 

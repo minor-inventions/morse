@@ -75,7 +75,13 @@ extension AppModel {
     /// does what it says.
     func handle(_ event: Trigger.Event, for action: Action? = nil) {
         if case .down = event, action != nil, !dictationEnabled { return }
-        if doing.visible {
+        // A reply uses the mic without dismissing the task. Esc still belongs to the assistant.
+        if event == .escape, doing.holdsEscape {
+            doing.escape()
+            if !doing.session.phase.isRunning && trigger.isListening { cancel() }
+            return
+        }
+        if doing.visible && !chatOpen {
             switch event {
             case .down, .up, .interrupted, .mouseDown, .tick: break
             case .escape: return doing.escape()
@@ -93,7 +99,7 @@ extension AppModel {
             event, at: ProcessInfo.processInfo.systemUptime,
             frontPID: idle ? NSWorkspace.shared.frontmostApplication?.processIdentifier : front?.pid)
         // A modifier down may still be the start of a capital letter or ⌘Return.
-        if doing.visible {
+        if doing.visible && !chatOpen {
             guard commands.contains(.listen) else { return schedule() }
             doing.yield()
         }

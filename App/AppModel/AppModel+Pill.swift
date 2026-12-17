@@ -36,7 +36,11 @@ extension AppModel {
                 history: recent.entries, live: chatFollowsRun ? doing.live : nil, choices: doing.choices)
             pill.dictationKey = activeKeys.holdKey?.label ?? dictationKey
         }
-        pill.show(SharedPill.shown(dictation: dictation, session: doing.shown, chatOpen: chatOpen))
+        let session = doing.shown
+        let progress = chatOpen && session.phase.isRunning ? SharedPill.assist(session).map(Pill.assistant) : nil
+        pill.show(
+            SharedPill.shown(dictation: dictation, session: session, chatOpen: chatOpen),
+            progress: progress, replyTo: doing.drive ? nil : doing.session.runningID)
         if phase == .listening {
             guard levels == nil else { return }
             levels = Task { [weak self] in

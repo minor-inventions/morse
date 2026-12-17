@@ -58,6 +58,32 @@ import Testing
             ])
     }
 
+    @Test("Both planner APIs get corrections in order as separate user messages after the screen")
+    func correctionMessages() throws {
+        var updated = turn
+        updated.corrections = ["use Outlook", "only draft it"]
+        let http = ProviderTestHTTP { _ in throw URLError(.cancelled) }
+        let responses = ResponsesPlanner(model: "test", access: .key("k"), http: http)
+        let anthropic = AnthropicPlanner(model: "test", key: "k", http: http)
+        let request = try responses.request(updated, token: "k", reasoning: false)
+        let openAI = try body(request)
+        let claude = anthropic.body(updated)
+        for (input, type) in [(openAI["input"], "input_text"), (claude["messages"], "text")] {
+            let messages = try #require(input as? [[String: Any]])
+            #expect(messages.map { $0["role"] as? String } == ["user", "user", "user"])
+            let changes = try messages.dropFirst().map { message in
+                try #require(message["content"] as? [[String: String]])
+            }
+            #expect(
+                changes == [
+                    [["type": type, "text": "use Outlook"]],
+                    [["type": type, "text": "only draft it"]],
+                ])
+        }
+        #expect(openAI["instructions"] as? String == turn.instructions)
+        #expect((claude["system"] as? [[String: Any]])?.first?["text"] as? String == turn.instructions)
+    }
+
     @Test("Each output part starts on its own line, so a preamble never runs into a command")
     func parts() async throws {
         let http = ProviderTestHTTP { _ in

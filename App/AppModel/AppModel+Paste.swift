@@ -45,10 +45,9 @@ extension AppModel {
         // Keep secure input sticky through transcription, even if it ended during cleanup.
         guard isCurrent(job) else { return }
         let trace = job.trace
-        // The chat's card is open: the words go into it, to send to the assistant, not into
-        // the app behind it. Not kept as a dictation; the request they become is.
-        if chatOpen {
-            pill.write(text)
+        // A card recording always stays in the draft, even if the panel lost focus.
+        if let recording = job.chat {
+            pill.write(text, from: recording)
             trace.finish()
             showResult(status: summary)
             dictated()

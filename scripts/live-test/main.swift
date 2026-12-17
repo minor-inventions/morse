@@ -1,17 +1,11 @@
 // Live dictation test, no voice needed: `just live-test`.
 //
-// Relaunches the Debug build of Morse with MORSE_LIVE_TEST=1, then for each run:
-// names a `say` recording for Morse to play in place of the mic, holds the
-// dictation key (a synthetic Left ⌥) or taps it for hands-free, lets go the
-// moment the sentence ends, and watches TextEdit (or the app named by --app) until
-// the text lands, then checks what the clipboard holds.
-// Everything from the key to the paste is the real app: the trigger, Recorder,
-// the pipeline and ⌘V. Only the mic is swapped for the recording, chunked the
-// way a mic hands audio over.
+// Relaunches Morse with MORSE_LIVE_TEST=1. A `say` recording feeds the real
+// dictation pipeline in mic-sized chunks. The runner holds or taps Left ⌥,
+// releases it as speech ends, then checks the target field and clipboard.
 //
-// Prints what landed, whether the ending survived, and key release → text in
-// the app as seen from outside, where Morse sorted the app (terminal, editor, chat or
-// prose) and whether it saw a password field, then Morse's own trace per span.
+// Reports what landed, whether the ending survived, release-to-paste time,
+// the app category, password-field detection and Morse's timing trace.
 //
 // Needs: Morse's key set to Left ⌥ (checked), and Accessibility for whatever runs this.
 //
@@ -40,6 +34,8 @@ import AVFoundation
 import AppKit
 import ApplicationServices
 import Foundation
+
+LiveClipboard.runHelperIfNeeded()
 
 var sentences: [(say: String, ending: String)] = [
     ("start it on port eighty eighty and open localhost five thousand", "5000|five thousand"),
@@ -252,8 +248,12 @@ struct Result {
     /// The clipboard after: the dictation, or for a password field, what was there before.
     let clipboardRight: Bool
 }
-let clipboardMark = "morse live test: the clipboard before dictating"
-let savedClipboard = SavedClipboard()
+let clipboardMark = LiveClipboard.marker
+guard let savedClipboard = try? LiveClipboard(board: .general, app: app) else {
+    print("Could not start clipboard protection. Stopping the live test.")
+    closeOwnPage(target)
+    exit(1)
+}
 var results: [Result] = []
 var groups: [String] = []
 let plain = clips.filter { $0.sentence < sentences.count }
@@ -276,8 +276,11 @@ for (group, mode, gain, groupClips) in plan {
         }
         clearPage()
         // Something of "the user's" on the clipboard: a dictation replaces it; a password, never.
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(clipboardMark, forType: .string)
+        guard (try? savedClipboard.mark()) != nil else {
+            print("Could not protect the clipboard. Stopping the live test.")
+            closeOwnPage(target)
+            exit(1)
+        }
         feed(clip, gain: gain)
         let clipMs = Int(clip.seconds * 1000)
         if mode == "hold" {
@@ -370,8 +373,12 @@ print("\(clipboardExpected) after \(clipboardCount)")
 let sorted = Set(morseLog(containing: "front: ", since: runsStarted))
 sorted.sorted().forEach { print("Morse saw \($0)") }
 
-savedClipboard.putBack()
+let restored = (try? savedClipboard.restore()) != nil
 closeOwnPage(target)
+if !restored {
+    print("Could not restore the clipboard.")
+    exit(1)
+}
 
 // Morse's own trace for these runs: names and milliseconds, never text.
 let traces = morseLog(containing: "release→paste", since: runsStarted)

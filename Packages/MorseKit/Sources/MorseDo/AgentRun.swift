@@ -9,7 +9,7 @@ public struct AgentRun: Sendable {
     public let planner: any Planner
     public let observer: any Observer
     public let executor: any CommandExecutor
-    /// Planning turns at most, each with a fresh look.
+    /// Planning turns, each with a fresh look. A turn interrupted by the user is replaced.
     public let turns: Int
     public let log: StepLog?
     /// When the key went up, if the run came from one: timings count from it.
@@ -66,30 +66,34 @@ public struct AgentRun: Sendable {
         var state = State(run: self, report: report)
         // An early look the run never took (a quick command, a stop) stops reading.
         defer { (observer as? LookAhead)?.cancel() }
-        do {
-            let ending = try await run(&state)
+        defer {
+            RunReplies.current?.close()
             state.mark(.ended)
-            return ending
-        } catch {
-            state.mark(.ended)
-            throw error
         }
+        return try await run(&state)
     }
 
     private func run(_ state: inout State) async throws -> Ending {
+        let replies = RunReplies.current
         if released != nil { state.mark(.transcribed) }
         if quick, let target = QuickCommand.target(task) {
             // No look, but no opening either while a password shows.
             try await observer.check()
-            if try await state.open(target) { return .done(nil) }
+            try Task.checkCancellation()
+            if replies?.pending != true, try await state.open(target) {
+                if replies?.finishIfEmpty() != false { return .done(nil) }
+                state.remember(QuickCommand.line(target))
+            }
         }
         // Once a run, a reply with nothing to run (empty, all junk, or cut off before any
         // step ran) is asked again, with a note, without using up a turn.
         var reasked = false
         var turn = 0
+        var corrections: [String] = []
         // What the last look saw, when steps ran on it since: the next look waits for the screen.
         var acted: Sight?
-        while turn < turns {
+        // If a reply races the last turn, either take it or tell the composer it was too late.
+        while turn < turns || replies?.finishIfEmpty() == false {
             try Task.checkCancellation()
             turn += 1
             state.turn = turn
@@ -107,22 +111,32 @@ public struct AgentRun: Sendable {
             state.record(.observe, took: took) { [turn] in .observed(observation, turn: turn, at: $0, took: took) }
             let executor = self.executor
             Task { await executor.prepare(observation) }
+            if let changes = replies?.take(), !changes.isEmpty {
+                corrections += changes
+                // An earlier step alone cannot satisfy a later request.
+                state.performed = 0
+            }
             let request = PlannerTurn(
                 instructions: PlannerPrompt.instructions,
                 text: PlannerPrompt.turn(
                     task: task, observation: observation, steps: state.steps, reachesBehind: executor.reachesBehind),
-                frame: observation.frame)
+                frame: observation.frame, corrections: corrections)
             let reply = try await read(request, on: observation, state: &state)
             acted = reply.tally.performed > 0 && executor.isLive ? observation : nil
             if case .finished(let summary) = reply.outcome { return .done(summary) }
             if case .asked(let question, let choices) = reply.outcome { return .asked(question, choices: choices) }
             state.record(.reply) { [turn] in .replyEnded(turn: turn, at: $0) }
             let tally = reply.tally
-            // After steps that ran, a reply with no lines means there's nothing left to do; one
-            // with no text at all is the provider failing, so it's asked again once, and a second
-            // fails the run: an unfinished task never ends as finished.
-            if reply.cut == nil, tally.lines == 0, state.performed > 0 {
-                guard tally.text == 0 else { return .done(nil) }
+            let noLinesAfterSteps = reply.cut == nil && tally.lines == 0 && state.performed > 0
+            if noLinesAfterSteps, tally.text > 0, replies?.finishIfEmpty() != false { return .done(nil) }
+            // A change of plan gets a fresh look even on the last turn. Only the user
+            // can extend the run this way, never a command from the planner.
+            if replies?.pending == true {
+                turn -= 1
+                continue
+            }
+            // No text at all after earlier steps: retry once, then fail.
+            if noLinesAfterSteps {
                 guard !reasked else { throw AgentError.plannerStopped }
                 state.remember("(your reply was empty: write done if the task is complete)")
                 reasked = true
@@ -156,15 +170,20 @@ public struct AgentRun: Sendable {
         var lines = CommandStream()
         var started = false
         var lined = false
-        var tally = Tally()
+        var tally = ReplyTally()
         var outcome = Outcome.next
         // Only the reply's own errors can be a cut-off: a step's error always ends the run.
-        var reply = planner.plan(request).makeAsyncIterator()
+        let source = planner.plan(request)
+        let replies = RunReplies.current
+        var reply = (replies?.listen(source) ?? source).makeAsyncIterator()
+        defer { replies?.stopListening() }
         reading: while true {
             let next: String?
             do { next = try await reply.next() } catch let error where Self.cutOff(error) {
                 return Reply(outcome: outcome, tally: tally, cut: error)
             }
+            try Task.checkCancellation()
+            if replies?.pending == true { return Reply(outcome: .lookAgain, tally: tally) }
             guard let text = next else { break }
             tally.text += text.utf8.count
             // Leaving the reply's loop ends its stream, which cancels the request.
@@ -209,7 +228,7 @@ public struct AgentRun: Sendable {
 
     private struct Reply {
         var outcome: Outcome
-        var tally: Tally
+        var tally: ReplyTally
         var cut: (any Error)?
     }
 
@@ -226,40 +245,6 @@ public struct AgentRun: Sendable {
         case lookAgain
     }
 
-    /// One reply's lines so far.
-    private struct Tally {
-        var lines = 0
-        var commands = 0
-        /// Commands that ran.
-        var performed = 0
-        /// UTF-8 bytes received.
-        var text = 0
-        /// Why a `done` can't be believed without a look: a line before it couldn't be read,
-        /// or a wait came before it (so the planner meant to see the result).
-        var doubt: String?
-        /// Why a step that acts can't run on the picture it was planned from: a live `open`
-        /// changed the screen and the app in front, or a step before it couldn't be read (it may
-        /// have been the click that puts focus where the typing goes).
-        var stale: String?
-
-        /// Why `command` must wait for a new look, or nil when it can run now.
-        func held(_ command: AgentCommand) -> String? {
-            if command.looks { return stale }
-            if case .done = command { return doubt }
-            if case .ask = command { return doubt }
-            return nil
-        }
-
-        /// What a step that ran says about the lines after it.
-        mutating func ran(_ command: AgentCommand, live: Bool) {
-            switch command {
-            case .wait: doubt = doubt ?? "it came after a wait"
-            case .open where live: stale = "open changed the screen"
-            default: break
-            }
-        }
-    }
-
     /// The run's clock, steps and log as it goes.
     private struct State {
         let run: AgentRun
@@ -270,7 +255,7 @@ public struct AgentRun: Sendable {
         let date = Date()
         var turn = 1
         var steps: [String] = []
-        /// Commands that ran.
+        /// Commands that ran since the latest user message.
         var performed = 0
 
         init(run: AgentRun, report: @escaping @Sendable (Event) -> Void) {
@@ -314,10 +299,11 @@ public struct AgentRun: Sendable {
         }
 
         /// Runs one line.
-        mutating func handle(_ line: PlannedLine, on observation: Sight, tally: inout Tally) async throws
+        mutating func handle(_ line: PlannedLine, on observation: Sight, tally: inout ReplyTally) async throws
             -> Outcome
         {
             try Task.checkCancellation()
+            if RunReplies.current?.pending == true { return .lookAgain }
             tally.lines += 1
             guard tally.lines <= AgentRun.mostLines else { throw AgentError.runaway }
             switch line {
@@ -334,6 +320,13 @@ public struct AgentRun: Sendable {
                     record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
                     remember(text + " (held back: \(reason); look at the new picture first)")
                     return .lookAgain
+                }
+                // The executor speaks the answer. Settle the race with the composer
+                // before speaking, while the session may still look busy.
+                switch command {
+                case .done, .ask:
+                    if RunReplies.current?.finishIfEmpty() == false { return .lookAgain }
+                default: break
                 }
                 let starting = clock.now
                 // The gate, when there is one, says how long it and its countdown held the step.
@@ -377,7 +370,9 @@ public struct AgentRun: Sendable {
             let text = QuickCommand.line(target)
             let starting = clock.now
             do {
-                let effect = try await run.executor.perform(command, on: Sight(app: nil))
+                let effect = try await QuickCommand.$opening.withValue(true) {
+                    try await run.executor.perform(command, on: Sight(app: nil))
+                }
                 let took = Self.ms(clock.now - starting)
                 record(.command, verb: command.verb, took: took) { .ran(command, line: text, effect: effect, at: $0) }
             } catch is StepRefusal {

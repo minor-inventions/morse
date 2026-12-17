@@ -161,7 +161,15 @@ private struct PillFace: View {
         case .download:
             if case .download(let download) = pill { DownloadFace(download: download) }
         case .strip, .caption, .countdown:
-            if case .assistant(let assist) = pill { AssistFace(assist: assist, model: model) }
+            if case .assistant(let assist) = pill {
+                if model.replyTo != nil && face != .countdown {
+                    Button(action: model.click) { AssistFace(assist: assist, model: model) }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens the chat to reply")
+                } else {
+                    AssistFace(assist: assist, model: model)
+                }
+            }
         case .compose:
             if case .chat(let compose) = pill { ComposeFace(compose: compose, model: model) }
         }

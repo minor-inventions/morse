@@ -287,10 +287,12 @@ extension GatedExecutor {
     /// Carries out steps on this Mac with `input`, behind the safety gate. Drive's real input,
     /// which doesn't reach behind other windows, is checked against what's on top there.
     public static func onMac(
-        input: any InputDriver, decider: (any Decider)?, confirm: @escaping @Sendable (Confirmation) async -> Bool,
+        input: any InputDriver, decider: (any Decider)?, opener: Opener = Opener(),
+        confirm: @escaping @Sendable (Confirmation) async -> Bool,
         say: @escaping @Sendable (String) -> Void, show: @escaping @Sendable (Pointing) -> Void = { _ in }
     ) -> GatedExecutor {
         let gate = SafetyGate(decisions: Decisions(model: decider), targets: MacTargets(topmost: !input.reachesBehind))
-        return GatedExecutor(MacExecutor(input: input, say: say, show: show), gate: gate, confirm: confirm)
+        return GatedExecutor(
+            MacExecutor(input: input, opener: opener, say: say, show: show), gate: gate, confirm: confirm)
     }
 }

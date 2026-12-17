@@ -5,6 +5,10 @@ import Foundation
 /// ("open gmail and reply to Ana") goes to the planner. Three of the five Skydive clones do
 /// the same. If it can't open what it names (no such app), the planner gets the request.
 public enum QuickCommand {
+    /// Only the direct open may take focus from an empty composer. A fallback or
+    /// corrected plan in the very same run must leave the keyboard where it is.
+    @TaskLocal static var opening = false
+
     /// What to open for `request`, or nil when the planner should have it.
     public static func target(_ request: String) -> OpenTarget? {
         var text = request.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)

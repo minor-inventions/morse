@@ -5,7 +5,7 @@ import SwiftUI
 
 /// The conversation on the card: one turn per request, with room between turns; your words
 /// on the right as light pills, Morse's on the left as plain text, and the steps it took as
-/// small chips that fold into one once the run ends (but for any step a countdown let through).
+/// small chips grouped by message once the run ends (except steps a countdown let through).
 /// The newest turn sits at the bottom, by the composer; older ones scroll away under the card's
 /// top edge.
 struct ChatBubbles: View {
@@ -16,11 +16,12 @@ struct ChatBubbles: View {
     @State private var unfolded: Set<String> = []
 
     var body: some View {
-        let locked = !composing && !(model.canExpand && model.expansion.open != nil)
+        let currentPill = model.chatPill
+        let locked = !model.canExpand || (!composing && model.expansion.open == nil)
         ScrollView {
             VStack(spacing: Look.Space.x24) {
                 ForEach(model.chat) { turn in
-                    let current = turn.id == model.chat.last?.id ? model.stage.pill : nil
+                    let current = turn.id == model.chat.last?.id ? currentPill : nil
                     TurnView(
                         turn: turn, unfolded: unfolded.contains(turn.id), answers: answering ? turn.choices : [],
                         message: turn.message(during: current), model: model
@@ -71,9 +72,10 @@ private struct TurnView: View {
                     .chipFill()
                     .padding(.bottom, Look.Space.x8)
             }
-            Request(text: turn.request)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            steps.frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(Array(turn.segments(above: message).enumerated()), id: \.offset) { _, segment in
+                Request(text: segment.request).frame(maxWidth: .infinity, alignment: .trailing)
+                steps(segment).frame(maxWidth: .infinity, alignment: .leading)
+            }
             if let message { MessageRow(turn: turn, message: message, model: model) }
             if !answers.isEmpty {
                 Answers(answers: answers, choose: model.answer)
@@ -82,13 +84,14 @@ private struct TurnView: View {
         }
     }
 
-    /// Live, each step as it happens. Ended, one chip for all of them (click to unfold), and
+    /// Live, each step as it happens. Ended, one chip per group (click to unfold), and
     /// any step a countdown let through on its own line, so it stays in sight.
-    @ViewBuilder private var steps: some View {
-        let chips = turn.chips(above: message)
+    @ViewBuilder private func steps(_ segment: Chat.Turn.Segment) -> some View {
+        let chips = segment.steps
         if !chips.isEmpty && (turn.live || unfolded || chips.count == 1) {
             VStack(alignment: .leading, spacing: Look.Space.x4) {
-                ForEach(Array(chips.enumerated()), id: \.offset) { index, step in
+                ForEach(chips.indices, id: \.self) { index in
+                    let step = chips[index]
                     if let full = turn.fullTyping[index] {
                         ChatTypingStep(id: .init(turn: turn.id, index: index), full: full, live: false, model: model) {
                             text, expanded in
@@ -109,10 +112,12 @@ private struct TurnView: View {
             }
         } else if !chips.isEmpty {
             VStack(alignment: .leading, spacing: Look.Space.x4) {
-                Button(action: toggle) { Chip(text: Chat.folded(turn.steps.count), risky: false) }
+                Button(action: toggle) { Chip(text: Chat.folded(chips.count), risky: false) }
                     .buttonStyle(.plain)
                     .accessibilityHint("Shows each step")
-                ForEach(turn.risky, id: \.self) { Chip(text: $0, risky: true) }
+                ForEach(segment.riskyIndices, id: \.self) {
+                    Chip(text: chips[$0], risky: true)
+                }
             }
         }
     }

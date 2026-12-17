@@ -78,6 +78,19 @@ microphone allowed, accessibility allowed".
 
 ### Live test
 
+A helper keeps the original clipboard in memory and puts it back when the runner exits,
+even if the runner is killed. On an interrupted run the helper quits the test build
+before restoring, so it cannot paste over the original later. A newer ordinary copy
+takes precedence. The test stops
+before replacing an unreadable or concealed item. To exercise recovery on a private
+pasteboard without opening Morse, run this on a Mac.
+
+```sh
+mkdir -p .build
+swiftc scripts/live-test/Clipboard.swift scripts/test-live-clipboard/main.swift -o .build/test-live-clipboard
+.build/test-live-clipboard
+```
+
 Here the live test gets Accessibility from your terminal. On the host there is none, so
 `.build/live-test` is signed (as `fyi.savi.morse.live-test`) and runs as its own launchd
 job, and macOS asks Accessibility of it. The first run on the host stops with "This needs

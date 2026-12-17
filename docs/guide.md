@@ -293,15 +293,31 @@ answer leaves the pill; Esc or a new request clears it at once.
 
 **Typing instead.** With an assistant picked, click the pill: it opens into a glass card
 with a message field at the bottom and, above it, your recent requests, the steps Morse took
-(folded into one; click to see each) and its replies. A request sent from the card keeps the
-card in view while it runs. The last message shows what Morse is doing or saying in softer
-text. Its reply appears in the same place in white. Click it to write a follow-up.
+(folded between messages, click to see each) and its replies. A request sent from the card
+keeps the card in view until you click away or another app takes focus. The last message shows what Morse is doing or saying in softer
+text. Its reply appears in the same place in white.
+
+**Reply while Morse works.** In Background mode the message field stays open. While
+the card is open, Morse asks apps it opens along the way to stay in the background.
+A direct command like “Open Gmail” still brings the app forward. For a task
+started with the do-it key, click the working pill to open the card. If you click away,
+Morse keeps working in the pill. Click it to reopen the card. During a countdown
+the pill shows the action button and **×**. Press Esc or click **×** to stop
+the pending action if the card is closed. With the card open, type or dictate a
+correction like “Use the 2 pm one” and press Return. Morse finishes the action already
+under way, skips the rest of that plan and looks again with your correction. Sending a
+reply during a countdown cancels the pending action. A replacement action gets the
+usual safety checks and countdown. Esc twice still stops the task, or once during a
+countdown. If the task has already ended, Morse keeps your draft and tells you. Send
+again to start a new request. In Drive mode, using the mouse or keyboard still stops
+the task. What you send next starts a new request.
+
 When a typing step ends in “…” and the pointer becomes a hand, click to read the full
 text. Click again to fold it. This works during a Background task and after a task in
 either mode. In Drive, clicking while Morse works still stops the task. Older steps
 saved with only a preview can't expand.
 Type a request and press Return, or dictate into the card (its mic, or ⌥Space), and Morse
-carries it out like a spoken one. While composing, Esc or a click elsewhere closes the card.
+carries it out like a spoken one. Click elsewhere to close the card, or use Esc while idle.
 Right-click it to clear the chat. In the pill a
 failure is one short line; the chat has the whole of it. When Morse needs you to choose (two
 people named Priya, say), it asks, and the card shows the answers it found as buttons under the
@@ -317,7 +333,8 @@ in a new tab, not over the page you have in front. A line Morse can't read is sk
 guessed at; when it was meant as a step (a command with something wrong, or `#39` with its
 command left out), the clicks, typing and keys after it wait for the next look. After a step
 that changes the screen, Morse waits for the screen to settle (at most 1.5 s) and looks again,
-up to 10 times per request; a reply that comes back empty or cut off before anything ran is
+up to 10 times per request. A turn interrupted by your correction gets another look.
+A reply that comes back empty or cut off before anything ran is
 asked again, once per request.
 After steps ran, an empty reply once that retry is used ends the request as failed ("The planner
 stopped replying"), never as done, since the task may or may not have finished. The planner is
@@ -369,8 +386,10 @@ group's, list's or row's around it) counts down.
 
 Morse transcribes audio on your Mac. You choose whether to send text to
 cleanup or the assistant. Morse listens while you hold the key, or tap to record, and your
-voice is never kept. The dictation key always dictates: what you say with it is pasted, never
-sent to the assistant. Only the do-it key reaches the assistant.
+voice is never kept. Outside the chat, the dictation key never sends text to the assistant.
+Inside the card, dictation writes a draft. Closing the card stops its mic and keeps
+the draft. Dictating a correction to a running task skips cleanup. Morse sends the
+draft to your chosen assistant only when you send it.
 
 Morse keeps one local history of up to 500 entries from the last 7 days: your dictations, on
 the Dictation page, and your spoken or typed Do it requests in the card's chat. The chat
@@ -379,7 +398,7 @@ history stays on this Mac. Morse never logs it or includes it in follow-up reque
 Open **History options** (•••, beside the page title) to turn off saving and keep only this
 session in memory. **Clear all Morse history…** clears it, the chat included, along with
 entries hidden by an app filter. Clearing history leaves a running task alone. Its request,
-steps and reply become a new entry when the task ends. These controls only affect Morse’s
+corrections, steps and reply become a new entry when the task ends. These controls only affect Morse’s
 own history.
 For the numbers beside Dictation and on Insights, Morse also keeps a small file of daily counts
 (`totals.json`): dates and numbers only, never what you said. It follows the same switch:
@@ -402,15 +421,15 @@ It goes online for these, and nothing else:
   still uses Qwen3, which it replaces) and the Kokoro voice, each from a fixed version on
   Hugging Face, checked against hashes built into Morse.
 - Cleanup sends text only to the provider you picked. Local cleanup stays on your Mac.
-- While a request you made with the do-it key runs ([Do it](#do-it)), the assistant's model
-  gets what you asked, a picture of the whole display (password managers and Morse's own
+- While a [Do it](#do-it) request runs, the assistant's model gets your request, any
+  corrections you send, a picture of the whole display (password managers and Morse's own
   windows left out), the names of the app it works in and the app in front, that app's
   controls (their names, values and places; a password field's place only, never its name or
   contents) and the steps taken so far, once per look, only while the request runs. A request
   within 10 minutes of the one before also carries the earlier requests of that conversation
-  (up to 3) and Morse's replies to them, as text: never their steps or screens. Morse
-  starts its first look when you press the key, so the first step doesn't wait for it, and
-  sends it only once you let go; if no request comes of it, the look is dropped. A typed
+  (up to 3), your corrections and Morse's replies as text. Steps and screens stay out of
+  follow-ups. Morse starts its first look when you press the key and sends it once
+  you let go. If no request comes of it, Morse drops the look. A typed
   request is looked at once you send it. It never looks between requests, and sends nothing
   while a password field is focused, secure typing is on or a password manager is in front.
 - A Do it request that only opens something ("open Gmail", "go to example.com") sends nothing

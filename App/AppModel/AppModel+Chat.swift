@@ -1,18 +1,31 @@
+import MorseDo
 import MorseShell
 
 /// The chat: clicking the pill with the assistant on opens it into a card. Typed or dictated
 /// requests go to the assistant like spoken ones; the conversation above the card is the
 /// assistant's history on this Mac (`Chat`).
 extension AppModel {
-    /// A click on the pill: opens the card when the assistant could take a request and
-    /// nothing else is under way; otherwise it does what it always did (dictation hands-free,
-    /// or finishing it).
+    /// A running Background task can be opened from the same pill as an idle chat.
     func pillClicked() {
         guard !chatOpen else { return }
+        if doing.session.phase.isRunning, !doing.drive {
+            chatFollowsRun = true
+            return openChat()
+        }
         // A request that just ended: its line gives way to the chat, where it's kept.
         if doing.showsEnding { doing.dismissEnding() }
         if phase == .idle, !doing.visible, assistant.isOn { return openChat() }
         handle(.click)
+    }
+
+    /// A Background step mustn't send the next keystrokes to the app it opens.
+    /// A direct "open" still brings the app forward unless a reply has begun.
+    func opener() -> Opener {
+        let workspace = MacWorkspace { [weak self] direct in
+            guard let self, chatOpen, !doing.drive else { return true }
+            return direct && pill.draft.text.isEmpty && phase != .listening && phase != .working
+        }
+        return Opener(workspace: workspace)
     }
 
     func openChat() {
@@ -25,6 +38,15 @@ extension AppModel {
     func closeChat() {
         guard chatOpen else { return }
         chatOpen = false
+        chatFollowsRun = false
+        // Never leave an invisible mic recording behind the running assistant.
+        if phase == .listening, chatTake != nil {
+            let handsFree = trigger.isHandsFree
+            trigger.reset()
+            schedule()
+            keyMonitor.catchEscape(false)
+            finish(trimQuiet: handsFree)
+        }
         showPill()
     }
 
@@ -35,15 +57,19 @@ extension AppModel {
         showPill()
     }
 
-    /// Return in the card: the request goes to the assistant, and the card closes so the
-    /// keyboard is the app's again. Not while a take is under way: the card stays, so a
-    /// dictation still lands in it.
+    /// The draft remembers which task was running when the user started replying.
+    /// Never fall through to a new request on a late send.
     func sendChat(_ text: String, answering: Bool = false) {
-        guard doing.takesRequests else { return }
-        closeChat()
-        pill.clearDraft()
-        chatFollowsRun = true
-        doing.send(text, answering: answering)
+        guard chatOpen, doing.takesRequests else { return }
+        switch pill.draft.destination {
+        case .reply(let id):
+            guard doing.reply(text, to: id) else { return pill.tooLate() }
+            pill.clearDraft()
+        case .newRequest:
+            guard !doing.session.phase.isRunning else { return pill.tooLate() }
+            pill.clearDraft()
+            doing.send(text, answering: answering)
+        }
         showPill()
     }
 
