@@ -90,8 +90,12 @@ private final class Recording: HTTP {
         let http = Recording()
         _ = await Planners.openAI(model: "m", key: "sk-secret", http: http).warm()
         _ = await Planners.anthropic(model: "m", key: "sk-secret", http: http).warm()
+        _ = await ModelProviders(keys: ProviderTestKeys(), http: http).planner(chatGPT: UUID(), model: "m").warm()
         let requests = http.requests.withLock { $0 }
-        #expect(requests.map { $0.url?.absoluteString } == ["https://api.openai.com/", "https://api.anthropic.com/"])
+        #expect(
+            requests.map { $0.url?.absoluteString } == [
+                "https://api.openai.com/", "https://api.anthropic.com/", "https://api.openai.com/",
+            ])
         #expect(requests.allSatisfy { $0.httpMethod == "HEAD" && ($0.allHTTPHeaderFields?.isEmpty ?? true) })
     }
 }
