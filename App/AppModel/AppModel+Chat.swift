@@ -20,10 +20,10 @@ extension AppModel {
 
     /// A Background step mustn't send the next keystrokes to the app it opens.
     /// A direct "open" still brings the app forward unless a reply has begun.
-    func opener(quick: Bool) -> Opener {
-        let workspace = MacWorkspace { [weak self] in
+    func opener() -> Opener {
+        let workspace = MacWorkspace { [weak self] direct in
             guard let self, chatOpen, !doing.drive else { return true }
-            return quick && pill.draft.text.isEmpty && phase != .listening && phase != .working
+            return direct && pill.draft.text.isEmpty && phase != .listening && phase != .working
         }
         return Opener(workspace: workspace)
     }

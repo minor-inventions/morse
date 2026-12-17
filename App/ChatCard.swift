@@ -16,11 +16,12 @@ struct ChatBubbles: View {
     @State private var unfolded: Set<String> = []
 
     var body: some View {
+        let currentPill = model.chatPill
         let locked = !model.canExpand || (!composing && model.expansion.open == nil)
         ScrollView {
             VStack(spacing: Look.Space.x24) {
                 ForEach(model.chat) { turn in
-                    let current = turn.id == model.chat.last?.id ? model.chatPill : nil
+                    let current = turn.id == model.chat.last?.id ? currentPill : nil
                     TurnView(
                         turn: turn, unfolded: unfolded.contains(turn.id), answers: answering ? turn.choices : [],
                         message: turn.message(during: current), model: model

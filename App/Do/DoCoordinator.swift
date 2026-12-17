@@ -322,7 +322,7 @@ final class DoCoordinator {
         // Answers to questions always carry the conversation, even "open gmail".
         let quick = !answering && QuickCommand.target(task) != nil
         let asked = quick ? task : Chat.task(task, history: model.recent.entries)
-        let opener = model.opener(quick: quick)
+        let opener = model.opener()
         let trace = liveTrace()
         let observer: any Observer = lookAhead ?? MacObserver()
         lookAhead = nil

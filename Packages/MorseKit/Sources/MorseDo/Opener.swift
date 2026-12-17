@@ -58,16 +58,16 @@ public struct Opener: Sendable {
 
 /// `NSWorkspace`, and the folders apps are installed in.
 public struct MacWorkspace: Workspace {
-    private let activates: @MainActor @Sendable () -> Bool
+    private let activates: @MainActor @Sendable (_ direct: Bool) -> Bool
 
-    public init(activates: @escaping @MainActor @Sendable () -> Bool = { true }) {
+    public init(activates: @escaping @MainActor @Sendable (_ direct: Bool) -> Bool = { _ in true }) {
         self.activates = activates
     }
 
     /// The composer can open or close between steps. Check just before each launch.
     @MainActor func configuration() -> NSWorkspace.OpenConfiguration {
         let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = activates()
+        configuration.activates = activates(QuickCommand.opening)
         return configuration
     }
 

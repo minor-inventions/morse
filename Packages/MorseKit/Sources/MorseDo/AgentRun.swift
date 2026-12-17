@@ -370,7 +370,9 @@ public struct AgentRun: Sendable {
             let text = QuickCommand.line(target)
             let starting = clock.now
             do {
-                let effect = try await run.executor.perform(command, on: Sight(app: nil))
+                let effect = try await QuickCommand.$opening.withValue(true) {
+                    try await run.executor.perform(command, on: Sight(app: nil))
+                }
                 let took = Self.ms(clock.now - starting)
                 record(.command, verb: command.verb, took: took) { .ran(command, line: text, effect: effect, at: $0) }
             } catch is StepRefusal {

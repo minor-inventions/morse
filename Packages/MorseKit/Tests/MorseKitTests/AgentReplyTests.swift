@@ -11,6 +11,7 @@ import Testing
     private final class Paused: CommandExecutor {
         let clock = ManualClock()
         let ran = Mutex<[AgentCommand]>([])
+        let directOpens = Mutex<[Bool]>([])
         let paused: AgentCommand
         var isLive: Bool { true }
 
@@ -18,6 +19,7 @@ import Testing
 
         func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
             if paused == command { try await clock.sleep(for: .seconds(1)) }
+            if case .open = command { directOpens.withLock { $0.append(QuickCommand.opening) } }
             ran.withLock { $0.append(command) }
             return "ran"
         }
@@ -138,7 +140,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: log.url) }
         let planner = ScriptedPlanner { turn in
             AsyncThrowingStream { output in
-                output.yield(turn.text.contains("wait 50") ? "done \"Use Outlook\"" : "wait 50")
+                output.yield(turn.text.contains("open \"Outlook\"") ? "done \"Use Outlook\"" : "open \"Outlook\"")
                 output.finish()
             }
         }
@@ -156,6 +158,7 @@ import Testing
         let turns = planner.asked.withLock { $0 }
         #expect(turns.map(\.corrections) == [["Use Outlook"], ["Use Outlook"]])
         #expect(turns.first?.text.contains("mail.google.com") == true)
+        #expect(executor.directOpens.withLock { $0 } == [true, false])
         #expect(session.phase == .finished("Use Outlook"))
         #expect(log.load().last?.step == .ended)
         let timings = try String(contentsOf: log.url, encoding: .utf8)

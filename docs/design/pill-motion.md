@@ -139,7 +139,7 @@ newest turn sits by the composer; older ones scroll away under the card's top ed
 fade. The card has no accent color. Reduce Transparency and Increase Contrast make it solid.
 
 A request sent from the card keeps it up. In Background mode the composer stays
-below the live row until you click away. The task continues in the pill, which
+below the live row until you click away or another app takes focus. The task continues in the pill, which
 reopens the card on click except during a countdown. Each correction sits above
 the steps that follow it.
 The last row shows the step or what Morse says

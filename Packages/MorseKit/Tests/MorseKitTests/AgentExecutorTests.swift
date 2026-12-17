@@ -259,9 +259,12 @@ private func observation() -> Sight {
     @Test("Opening checks for a live composer at each step")
     @MainActor func activation() {
         let composing = Mutex(false)
-        let workspace = MacWorkspace { !composing.withLock { $0 } }
+        let workspace = MacWorkspace { direct in direct || !composing.withLock { $0 } }
         #expect(workspace.configuration().activates)
         composing.withLock { $0 = true }
+        QuickCommand.$opening.withValue(true) {
+            #expect(workspace.configuration().activates)
+        }
         #expect(!workspace.configuration().activates)
         composing.withLock { $0 = false }
         #expect(workspace.configuration().activates)
