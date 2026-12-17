@@ -98,6 +98,11 @@ public enum QuickCommand {
                 google = tail == " on google"
             }
         }
+        // "search the web for pizza on google" names Google too.
+        if !google, let named = query, named.hasSuffix(" on google") {
+            query = named.dropLast(" on google".count)
+            google = true
+        }
         guard let query = query?.trimmingCharacters(in: .whitespaces), !query.isEmpty,
             !query.contains(","), !query.contains(" then "), SearchTab.words(query)
         else { return nil }

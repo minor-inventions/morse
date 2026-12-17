@@ -111,10 +111,21 @@ public struct MacWorkspace: Workspace {
         return nil
     }
 
+    /// Any web page: the app that opens it is the default browser. Never fetched.
+    public static let anyPage = URL(string: "https://example.com")!  // network-ok: only names the browser
+
+    /// Whether the app with `pid` is the default browser.
+    public static func isDefaultBrowser(_ pid: Int32) async -> Bool {
+        await MainActor.run {
+            guard let app = NSRunningApplication(processIdentifier: pid)?.bundleURL,
+                let browser = NSWorkspace.shared.urlForApplication(toOpen: anyPage)
+            else { return false }
+            return app.standardizedFileURL == browser.standardizedFileURL
+        }
+    }
+
     public func browser() async throws -> (name: String, pid: Int32) {
-        // The default browser is the app that opens web pages; nothing is fetched here.
-        let page = URL(string: "https://example.com")!  // network-ok: only names the default browser
-        guard let app = NSWorkspace.shared.urlForApplication(toOpen: page) else {
+        guard let app = NSWorkspace.shared.urlForApplication(toOpen: Self.anyPage) else {
             throw StepRefusal("there's no default browser")
         }
         let configuration = NSWorkspace.OpenConfiguration()
@@ -126,9 +137,12 @@ public struct MacWorkspace: Workspace {
             throw StepRefusal("macOS couldn't open the default browser")
         }
         // A browser just started drops keys until it has finished launching, and Drive mode's
-        // keys go to the app in front. Bounded: past it, the keys' own checks refuse.
+        // keys go to the app in front: no keys until it's both.
         let deadline = ContinuousClock.now + .seconds(5)
-        while ContinuousClock.now < deadline, await MainActor.run(body: { !Self.ready(pid) }) {
+        while await MainActor.run(body: { !Self.ready(pid) }) {
+            guard ContinuousClock.now < deadline else {
+                throw StepRefusal("the default browser didn't come up in time")
+            }
             try await Task.sleep(for: .milliseconds(50))
         }
         let name = await MainActor.run { NSRunningApplication(processIdentifier: pid)?.localizedName }

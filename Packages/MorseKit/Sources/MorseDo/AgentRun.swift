@@ -149,8 +149,7 @@ public struct AgentRun: Sendable {
     func follow(_ command: AgentCommand) async {
         switch command {
         case .open(let target): await observer.follow(target)
-        // The default browser is the app that opens web pages; nothing is fetched.
-        case .search: await observer.follow(.web(URL(string: "https://example.com")!))  // network-ok: names the browser
+        case .search: await observer.follow(.web(MacWorkspace.anyPage))
         default: break
         }
     }
@@ -371,7 +370,8 @@ public struct AgentRun: Sendable {
         }
 
         /// A quick command, run as the planner's `open` or `search` line would be. False when it
-        /// couldn't (no such app): the planner gets the request.
+        /// couldn't open it (no such app): the planner gets the request. A search refused part
+        /// way ends the run, since the planner could repeat what already went in.
         mutating func quick(_ command: AgentCommand) async throws -> Bool {
             let text = QuickCommand.line(command)
             let starting = clock.now
@@ -379,8 +379,10 @@ public struct AgentRun: Sendable {
                 let effect = try await run.executor.perform(command, on: Sight(app: nil))
                 let took = Self.ms(clock.now - starting)
                 record(.command, verb: command.verb, took: took) { .ran(command, line: text, effect: effect, at: $0) }
-            } catch is StepRefusal {
-                return false
+            } catch let refusal as StepRefusal {
+                guard case .search = command else { return false }
+                record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
+                throw refusal
             }
             performed += 1
             if run.executor.isLive { await run.follow(command) }

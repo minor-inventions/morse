@@ -247,6 +247,7 @@ public final class AgentSession {
         case .failure(is CancellationError): end(.stopped("Stopped"))
         case .failure(let error as AgentError): end(.failed(error.description))
         case .failure(let error as AssistantError): end(.failed(error.spoken(provider: "The planner")))
+        case .failure(let refusal as StepRefusal): end(.failed("Morse didn't do it: \(refusal.reason)."))
         case .failure: end(.failed("Something went wrong, so Morse stopped."))
         }
     }

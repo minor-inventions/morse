@@ -31,13 +31,13 @@ public protocol TargetReader: Sendable {
     func hit(at point: CGPoint) async -> ScreenReader.Hit?
     /// Where keys sent to the app with `pid` go.
     func focus(pid: Int32) async -> ScreenReader.Hit?
-    /// Whether what has focus in the app with `pid` is a text field in its window's own bar
-    /// (a browser's address bar), not in a web page.
-    func addressBar(pid: Int32) async -> Bool
+    /// The text in the default browser's address bar when the app with `pid` is that browser
+    /// and its address bar has focus; nil otherwise.
+    func addressBar(pid: Int32) async -> String?
 }
 
 extension TargetReader {
-    public func addressBar(pid: Int32) async -> Bool { false }
+    public func addressBar(pid: Int32) async -> String? { nil }
 }
 
 /// Accessibility on this Mac, through the same window list input uses.
@@ -60,7 +60,10 @@ public struct MacTargets: TargetReader {
 
     public func focus(pid: Int32) async -> ScreenReader.Hit? { ScreenReader.focus(pid: pid) }
 
-    public func addressBar(pid: Int32) async -> Bool { ScreenReader.addressBar(pid: pid) }
+    public func addressBar(pid: Int32) async -> String? {
+        guard await MacWorkspace.isDefaultBrowser(pid) else { return nil }
+        return ScreenReader.addressBar(pid: pid)
+    }
 }
 
 /// Stands before the executor: asks whether a step could send, delete or pay, and if so has it
@@ -298,12 +301,7 @@ public struct GatedExecutor: CommandExecutor {
     public func browser() async throws -> Sight { try await inner.browser() }
 
     public func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
-        // A search is its steps, each through the gate, in the default browser.
-        if case .search(let words) = command, inner.isLive {
-            let browser = try await inner.browser()
-            for step in SearchTab.steps(words) { _ = try await perform(step, on: browser) }
-            return "searched in a new tab of \(browser.app ?? "the default browser")"
-        }
+        if case .search(let words) = command, inner.isLive { return try await search(words) }
         let clock = ContinuousClock()
         let checking = clock.now
         let verdict = await judged(command, on: observation)
@@ -326,13 +324,30 @@ public struct GatedExecutor: CommandExecutor {
         }
     }
 
-    /// The gate's verdict, but for the Return of this run's own search in its address bar.
+    /// The gate's verdict, but for the Return of this run's own search: words that can't be
+    /// read as an address, and the address bar holding just them.
     private func judged(_ command: AgentCommand, on observation: Sight) async -> GateVerdict {
-        if searchTab.ends(command, pid: observation.pid), let pid = observation.pid,
-            await gate.targets.addressBar(pid: pid)
+        if let pid = observation.pid, let words = searchTab.ends(command, pid: pid), SearchTab.unmistakable(words),
+            await gate.targets.addressBar(pid: pid) == words
         {
             return .go
         }
         return await gate.check(command, on: observation)
+    }
+
+    /// A search's steps, each through the gate, in the default browser. The words are typed
+    /// only once the new tab's empty address bar has focus: never onto a page.
+    private func search(_ words: String) async throws -> String {
+        searchTab.reset()
+        let browser = try await inner.browser()
+        guard let pid = browser.pid else { throw StepRefusal("there's no browser to search in") }
+        let steps = SearchTab.steps(words)
+        _ = try await perform(steps[0], on: browser)
+        guard try await SearchTab.opened(within: .seconds(1), { await gate.targets.addressBar(pid: pid) == "" }) else {
+            searchTab.reset()
+            throw StepRefusal("the browser didn't open a new tab with its address bar ready, so nothing was typed")
+        }
+        for step in steps.dropFirst() { _ = try await perform(step, on: browser) }
+        return "searched in a new tab of \(browser.app ?? "the default browser")"
     }
 }

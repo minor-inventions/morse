@@ -119,30 +119,35 @@ extension ScreenReader {
         return Hit(role: secure ? kAXSecureTextFieldSubrole : role, label: label, window: window, pid: pid)
     }
 
-    /// Whether what has focus in the app with `pid` is a text field in its window's own bar,
-    /// such as a browser's address bar, not in a web page: read up to the window, through no
-    /// web area. Anything unreadable on the way says no.
-    public static func addressBar(pid: Int32) -> Bool {
-        guard AXIsProcessTrusted(), pid != getpid() else { return false }
+    /// The text in the focused field of the app with `pid` when that field sits in its window's
+    /// toolbar, as a browser's address bar does, and not in a web page or a sheet; nil when
+    /// focus is anywhere else. Read up to the window: anything unreadable on the way says nil.
+    public static func addressBar(pid: Int32) -> String? {
+        guard AXIsProcessTrusted(), pid != getpid() else { return nil }
         let app = quick(AXUIElementCreateApplication(pid), within: 0.25)
-        var node = element(app, kAXFocusedUIElementAttribute).map({ quick($0, within: 0.25) })
+        guard let focused = element(app, kAXFocusedUIElementAttribute).map({ quick($0, within: 0.25) }) else {
+            return nil
+        }
+        var node: AXUIElement? = focused
         var roles: [String] = []
         while let current = node, roles.count < Self.deepestBar {
-            guard let (role, secure) = kind(of: current), !secure else { return false }
+            guard let (role, secure) = kind(of: current), !secure else { return nil }
             roles.append(role)
             if role == kAXWindowRole { break }
             node = element(current, kAXParentAttribute).map({ quick($0) })
         }
-        return inBar(roles)
+        guard inBar(roles) else { return nil }
+        return string(focused, kAXValueAttribute) ?? ""
     }
 
     /// How far above the focused field its window may be.
     static let deepestBar = 30
 
-    /// `roles` from the focused element up: a text field, then no web area before the window.
+    /// `roles` from the focused element up: a text field in a toolbar, with no web area or
+    /// sheet before the window.
     static func inBar(_ roles: [String]) -> Bool {
         guard let field = roles.first, ["AXTextField", "AXComboBox"].contains(field), roles.last == kAXWindowRole
         else { return false }
-        return !roles.contains("AXWebArea")
+        return roles.contains(kAXToolbarRole) && !roles.contains("AXWebArea") && !roles.contains(kAXSheetRole)
     }
 }
