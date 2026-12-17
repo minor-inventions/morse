@@ -107,18 +107,18 @@ struct InsightsPageTests {
         #expect(readout.wordsPerMinute == nil)
         #expect(readout.hero == "3,853")
         #expect(readout.heroLabel == "words this week")
-        #expect(readout.measured == "Words a minute shows after\n2 minutes of timed talking.\n38 s of 2 min so far.")
+        #expect(readout.measured == "Speed shows after 2 min of talking\n38 s so far")
 
         // Nothing timed yet: no "0 s so far".
         var untimed = DailyTotals()
         untimed.add(said(212), at: now, calendar: calendar)
         #expect(page(untimed).heroLabel == "words this week")
-        #expect(page(untimed).measured == "Words a minute shows after\n2 minutes of timed talking.")
+        #expect(page(untimed).measured == "Speed shows after 2 min of talking")
 
         // Past a minute, the progress counts minutes too.
         var more = DailyTotals()
         more.add(said(212, seconds: 95), at: now, calendar: calendar)
-        #expect(page(more).measured.hasSuffix("\n1 min 35 s of 2 min so far."))
+        #expect(page(more).measured.hasSuffix("\n1 min 35 s so far"))
 
         var timed = DailyTotals()
         timed.add(said(9480, seconds: 3742), at: now, calendar: calendar)
@@ -131,16 +131,26 @@ struct InsightsPageTests {
         var totals = DailyTotals()
         totals.add(said(400), at: now - day, calendar: calendar)
         let bare = page(totals)
-        #expect(bare.rows.map(\.key) == ["Words", "Dictations"])
-        #expect(bare.rows.map(\.value) == ["400", "1"])
-        #expect(bare.rows.map(\.note) == ["first week", "none today"])
+        // The hero is this week's words, so no Words row: its comparison goes beside the range.
+        #expect(bare.rows.map(\.key) == ["Dictations"])
+        #expect(bare.rows.map(\.value) == ["1"])
+        #expect(bare.rows.map(\.note) == ["none today"])
+        #expect(bare.weekNote == "first week")
         // Nothing said today: no "0 words so far".
         #expect(bare.todayWords == nil)
 
         totals.add(said(300, codeNames: 2), at: now, calendar: calendar)
         let full = page(totals, taught: 1)
-        #expect(full.rows.map(\.key) == ["Words", "Dictations", "Code names", "Taught"])
-        #expect(full.rows.map(\.note) == ["first week", "1 of them today", "spelled right", "word"])
+        #expect(full.rows.map(\.key) == ["Dictations", "Code names", "Taught"])
+        #expect(full.rows.map(\.note) == ["1 of them today", "spelled right", "word"])
+
+        // With a speed as the hero, the Words row is back and carries the comparison itself.
+        var timed = totals
+        timed.add(said(400, seconds: 160), at: now - 2 * day, calendar: calendar)
+        let fast = page(timed, taught: 1)
+        #expect(fast.rows.map(\.key) == ["Words", "Dictations", "Code names", "Taught"])
+        #expect(fast.rows.first?.note == "first week")
+        #expect(fast.weekNote == nil)
         #expect(full.todayWords == "300 words")
         // A first day: today is the whole week, already said by the hero and the words line.
         var firstDay = DailyTotals()

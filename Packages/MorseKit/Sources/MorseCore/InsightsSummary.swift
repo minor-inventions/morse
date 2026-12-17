@@ -30,17 +30,19 @@ public struct InsightsSummary: Equatable, Sendable {
     /// The least recording time the speed is worked out from: less says little.
     public static let timedAtLeast: Double = 120
 
-    /// Before there's a speed: when it shows, and on its own line, how far along it is once
-    /// anything is timed.
+    /// Before there's a speed: when it shows, then " · 38 s so far" once anything is timed.
+    /// Two lines at most in Home's column.
     public var untilSpeed: String? {
         guard wordsPerMinute == nil else { return nil }
-        return ["Words a minute shows after 2 minutes of timed talking.", Self.progress(timedSeconds)]
-            .compactMap { $0 }.joined(separator: "\n")
+        return [Self.speedShows, Self.progress(timedSeconds)].compactMap { $0 }.joined(separator: " · ")
     }
 
-    /// "38 s of 2 min so far.", or nil with nothing timed.
+    /// The line Home and the page print where the speed will be.
+    public static let speedShows = "Speed shows after 2 min of talking"
+
+    /// "38 s so far", or nil with nothing timed.
     public static func progress(_ seconds: Double) -> String? {
-        seconds.rounded() < 1 ? nil : "\(length(seconds)) of \(length(timedAtLeast)) so far."
+        seconds.rounded() < 1 ? nil : "\(length(seconds)) so far"
     }
 
     /// "38 s", "2 min", "62 min 22 s".

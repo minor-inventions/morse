@@ -18,7 +18,7 @@ struct InsightsTapeBlock: View {
         let under = columns - Page.tape
         // Under a tape longer than the apps, the key runs below both (board P1); beside a
         // short tape it fits the room the apps leave, shortened if it must.
-        let below = readout.apps.isEmpty || readout.lines.count >= readout.apps.count + 2
+        let below = readout.apps.isEmpty || readout.lines.count >= readout.apps.count + 1
         let beside = InsightsPage.key(room: under - (readout.apps.isEmpty ? 0 : Page.apps + 2))
         VStack(alignment: .leading, spacing: 0) {
             if roomy {
@@ -32,8 +32,9 @@ struct InsightsTapeBlock: View {
                 }
                 if below { key(InsightsPage.key(room: under)) }
             } else {
+                // Too narrow to indent the key under the marks: it starts at the margin.
                 lines
-                key(InsightsPage.key(room: under))
+                key(InsightsPage.key(room: columns), indent: false)
                 if !readout.apps.isEmpty {
                     gap
                     apps
@@ -114,16 +115,9 @@ struct InsightsTapeBlock: View {
     private var apps: some View {
         VStack(alignment: .leading, spacing: 0) {
             if !readout.apps.isEmpty {
-                HStack(spacing: Page.cell) {
-                    Text("Apps").font(Page.strong)
-                    Text("this week").foregroundStyle(Page.quiet)
-                }
-                .frame(height: Page.row)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
-                Text("dictations").foregroundStyle(Page.quiet)
-                    .frame(width: cells(Page.apps), height: Page.row, alignment: .trailing)
-                    .accessibilityHidden(true)
+                Text("Dictations by app").font(Page.strong)
+                    .frame(height: Page.row)
+                    .accessibilityAddTraits(.isHeader)
                 ForEach(readout.apps, id: \.bundleID) { app in
                     HStack(spacing: 0) {
                         Text(appName(app.bundleID)).foregroundStyle(Page.quiet).lineLimit(1)
@@ -140,7 +134,7 @@ struct InsightsTapeBlock: View {
     }
 
     /// What a dot, a dash and a gap mean: one line where it fits, else one item a line.
-    @ViewBuilder private func key(_ key: InsightsPage.Key) -> some View {
+    @ViewBuilder private func key(_ key: InsightsPage.Key, indent: Bool = true) -> some View {
         let stacked = !key.oneRow
         let items = key.items.map { item in
             HStack(spacing: 0) {
@@ -159,7 +153,7 @@ struct InsightsTapeBlock: View {
             }
         }
         .padding(.top, Page.row)
-        .padding(.leading, cells(Page.tape))
+        .padding(.leading, indent ? cells(Page.tape) : 0)
         .accessibilityElement(children: .combine)
     }
 

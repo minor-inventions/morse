@@ -122,8 +122,11 @@ public struct InsightsPage: Equatable, Sendable {
     /// Under the hero, broken where the page breaks it: "Measured from 62 min 22 s\nof your
     /// speech this week.", or before a speed, when it shows and how far along it is.
     public let measured: String
-    /// This week's lines: words and dictations always; code names and taught when not 0.
+    /// This week's lines: dictations always; words when the hero is the speed (else the hero
+    /// says them); code names and taught when not 0.
     public let rows: [Row]
+    /// Beside the range when the Words row is left out: its comparison, "first week".
+    public let weekNote: String?
     /// "Since 1 Sep", "100,214 words", "talked on 74 of 107 days". No total in the first week,
     /// where it's this week's words again.
     public let since: String
@@ -218,18 +221,19 @@ public struct InsightsPage: Equatable, Sendable {
             todayCountWords == 0 || todayCountWords == thisWeek
             ? nil : "\(number(todayCountWords)) \(todayCountWords == 1 ? "word" : "words")"
         let codeNameCount = week.reduce(0) { $0 + $1.codeNames }
-        rows =
-            [
-                Row(key: "Words", value: words, note: comparison),
-                Row(key: "Dictations", value: dictations, note: dictationsToday),
-            ]
-            + (codeNameCount == 0 ? [] : [Row(key: "Code names", value: codeNames, note: "spelled right")])
-            + (taught == 0 ? [] : [Row(key: "Taught", value: self.taught, note: taughtNoun)])
-
         let seconds = week.reduce(0) { $0 + $1.seconds }
         let timedWords = week.reduce(0) { $0 + $1.timedWords }
         wordsPerMinute =
             seconds < InsightsSummary.timedAtLeast ? nil : Int((Double(timedWords) / seconds * 60).rounded())
+        // When the hero is this week's words, a Words row would print them a third time (with
+        // the tape's "This week"): its comparison moves beside the range instead.
+        weekNote = wordsPerMinute == nil ? comparison : nil
+        rows =
+            (wordsPerMinute == nil ? [] : [Row(key: "Words", value: words, note: comparison)])
+            + [Row(key: "Dictations", value: dictations, note: dictationsToday)]
+            + (codeNameCount == 0 ? [] : [Row(key: "Code names", value: codeNames, note: "spelled right")])
+            + (taught == 0 ? [] : [Row(key: "Taught", value: self.taught, note: taughtNoun)])
+
         if let wordsPerMinute {
             hero = number(wordsPerMinute)
             heroLabel = "words a minute"
@@ -238,8 +242,7 @@ public struct InsightsPage: Equatable, Sendable {
             hero = words
             heroLabel = "\(thisWeek == 1 ? "word" : "words") this week"
             measured =
-                "Words a minute shows after\n2 minutes of timed talking."
-                + (InsightsSummary.progress(seconds).map { "\n\($0)" } ?? "")
+                InsightsSummary.speedShows + (InsightsSummary.progress(seconds).map { "\n\($0)" } ?? "")
         }
 
         since = "Since \(Self.day(first, calendar: calendar, locale: locale, weekday: false))"

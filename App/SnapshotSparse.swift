@@ -91,6 +91,16 @@ import SwiftUI
                     await shootPopover(URL(fileURLWithPath: base.path + "-popover\(dark).png"))
                 }
             }
+            // A window too narrow for the page's two columns: the apps go under the tape.
+            let size = window.contentLayoutRect.size
+            NSApp.appearance = NSAppearance(named: .aqua)
+            model.showForSnapshot(recent: names, totals: Self.sparseStates[1].totals)
+            AppDefaults.shared.set(MainView.Page.insights.rawValue, forKey: MainWindow.pageKey)
+            window.setContentSize(NSSize(width: window.contentMinSize.width, height: size.height))
+            try? await Task.sleep(for: .milliseconds(600))
+            save(window, to: folder.appendingPathComponent("sparse-first-week-narrow.png"))
+            window.setContentSize(size)
+            try? await Task.sleep(for: .milliseconds(300))
         }
     }
 #endif

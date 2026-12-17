@@ -161,8 +161,8 @@ the filter icon. Choose **All apps** again to include dictations with no
 app identifier. Widen the window to see how you're doing beside the list: your words a
 minute (after 2 minutes of timed talking in the last 7 days), this week's words against the 7 days
 before, and code names Morse spelled right (left out while there are none). Before there's a
-speed, this week's words come first, with how much timed talking there is so far ("38 s of
-2 min so far"): words filled in from history have no timing.
+speed, this week's words come first, with "Speed shows after 2 min of talking" and how much
+is timed so far ("· 38 s so far"): words filled in from history have no timing.
 Under the numbers, every day since you started is written as Morse code, one line per
 7 days ending today: a light day (under 600 words) is a dot, a heavier day a longer dash,
 a day off a gap. Today's mark is red. Nothing in the column moves.
@@ -173,9 +173,11 @@ dictated this week.
 **Insights.** Click **Insights ›** under the column, or **Insights** in the sidebar, for the
 whole printout: words a minute and how much of your speech they were measured from, this
 week's words, dictations, code names and words taught in the Dictionary, every week of tape
-with its first day and its words, and the apps you dictated into most this week. Point at a
+with its first day and its words, and "Dictations by app" this week. Point at a
 day for its words and dictations. It sits on the window's own background, light or dark, set in
-SF Mono. Before there's a speed, the big number is this week's words, with when the speed shows.
+SF Mono. Before there's a speed, the big number is this week's words, with when the speed shows;
+the week's words aren't repeated in a Words line, and its "first week" (or change against the
+week before) follows the dates.
 A line with nothing in it (no code names, no words taught) is left out rather than printed as
 0, and in your first 7 days the week reads "first week". The privacy line and **Share…** follow
 the printout. It reads the daily counts file; it never goes back through your history.

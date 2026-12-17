@@ -130,12 +130,8 @@ struct InsightsView: View {
     /// This week's key: value lines, then today.
     private func week(_ readout: InsightsPage) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) {
-                Text("This week").font(Page.strong).frame(width: cells(Page.key), alignment: .leading)
-                Text(readout.range).foregroundStyle(Page.quiet)
-            }
-            .frame(height: Page.row)
-            .accessibilityElement(children: .combine)
+            // With the week's words as the hero, the Words row's comparison follows the range.
+            header(readout, note: readout.weekNote.map { " · \($0)" })
             gap()
             ForEach(readout.rows, id: \.key) { line($0.key, $0.value, $0.note) }
             if let todayWords = readout.todayWords {
@@ -151,6 +147,17 @@ struct InsightsView: View {
                 .accessibilityElement(children: .combine)
             }
         }
+    }
+
+    private func header(_ readout: InsightsPage, note: String?) -> some View {
+        HStack(spacing: 0) {
+            Text("This week").font(Page.strong).frame(width: cells(Page.key), alignment: .leading)
+            Text(readout.range).foregroundStyle(Page.quiet)
+            if let note { Text(note).foregroundStyle(Page.quiet) }
+        }
+        .lineLimit(1)
+        .frame(height: Page.row)
+        .accessibilityElement(children: .combine)
     }
 
     private func line(_ key: String, _ value: String, _ note: String) -> some View {

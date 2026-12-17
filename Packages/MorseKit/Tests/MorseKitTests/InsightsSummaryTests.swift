@@ -118,15 +118,15 @@ struct InsightsSummaryTests {
         #expect(summary.glance(locale: Locale(identifier: "en_US")) == label)
     }
 
-    @Test("Without a speed, Home says when it shows and how much timed talking there is so far")
+    @Test("Without a speed, Home says when it shows and how much talking is timed so far, in two lines at most")
     func untilSpeed() throws {
         var totals = DailyTotals()
         totals.add(said(661), at: now - 2 * day, calendar: calendar)
         let none = try #require(InsightsSummary(totals, now: now, calendar: calendar))
-        #expect(none.untilSpeed == "Words a minute shows after 2 minutes of timed talking.")
+        #expect(none.untilSpeed == "Speed shows after 2 min of talking")
         totals.add(said(107, seconds: 38.2), at: now - 60, calendar: calendar)
         let some = try #require(InsightsSummary(totals, now: now, calendar: calendar))
-        #expect(some.untilSpeed == "Words a minute shows after 2 minutes of timed talking.\n38 s of 2 min so far.")
+        #expect(some.untilSpeed == "Speed shows after 2 min of talking · 38 s so far")
         totals.add(said(300, seconds: 120), at: now - 60, calendar: calendar)
         #expect(try #require(InsightsSummary(totals, now: now, calendar: calendar)).untilSpeed == nil)
     }
