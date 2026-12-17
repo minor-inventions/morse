@@ -73,6 +73,22 @@ final class AppModel {
         AppDefaults.snapshotting
         ? HistoryFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("morse-snapshot-history.json"))
         : .standard
+    /// How much was dictated each day, past history's week: counts only, kept and cleared
+    /// with history (`TotalsFile`).
+    var totals = DailyTotals() {
+        didSet { rebuildInsights() }
+    }
+    /// Built from `totals` when they change, so the popover opens without counting.
+    private(set) var insights: InsightsSummary?
+    private(set) var insightsBuilt = Date.distantPast
+    func rebuildInsights() {
+        insights = InsightsSummary(totals)
+        insightsBuilt = .now
+    }
+    let totalsFile: TotalsFile =
+        AppDefaults.snapshotting
+        ? TotalsFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("morse-snapshot-totals.json"))
+        : .standard
     /// Preferences key for the history switch.
     static let historyKey = "keepHistory"
     /// History retention is independent of the Dictation and Assistant switches.
@@ -81,7 +97,12 @@ final class AppModel {
         didSet {
             guard keepHistory != oldValue else { return }
             AppDefaults.shared.set(keepHistory, forKey: Self.historyKey)
-            if keepHistory { saveHistory() } else { clearHistoryFile() }
+            if keepHistory {
+                saveHistory()
+                saveTotals()
+            } else {
+                clearHistoryFile()
+            }
         }
     }
     /// At key-down and through the last effect, even after a switch to Ask.
@@ -145,8 +166,6 @@ final class AppModel {
     // Snapshots copy preferences, but must never resolve user account IDs to a real email or credential.
     let providers: ProviderSettings
     let library: LocalLibrary
-    /// The decision model On this Mac: one copy of its weights, loaded while it's used.
-    let localDecider = DownloadedDecider()
     var cleanup: CleanupSettings { providers.cleanup }
     var assistant: AssistantSettings { providers.assistant }
     let keyMonitor = KeyMonitor()
@@ -249,7 +268,10 @@ final class AppModel {
         keepHistory = AppDefaults.shared.object(forKey: Self.historyKey) as? Bool ?? true
         dictateTrigger = Trigger(.oneKey(lone: false))
         askTrigger = Trigger(.oneKey(lone: false))
-        if keepHistory { recent = history.load() }
+        if keepHistory {
+            recent = history.load()
+            loadTotals()
+        }
         keyMonitor.onEvent = { [weak self] event, action in self?.handle(event, for: action) }
         doing.model = self
         keyMonitor.onControl = { [weak self] down in self?.doing.key(down: down) }
