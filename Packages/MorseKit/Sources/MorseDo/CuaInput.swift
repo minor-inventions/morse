@@ -34,9 +34,21 @@ public actor CuaInput: InputDriver {
     /// another Space or display.
     static let readTimeout: TimeInterval = 10
 
+    /// Seconds for the driver to start and answer `initialize`; each call then has its own.
+    private let startTimeout: TimeInterval
+
     public init(helper: CuaHelper = .bundled, windows: any WindowFinder = MacWindows()) {
         self.helper = helper
         self.windows = windows
+        startTimeout = Self.timeout
+    }
+
+    /// A test's stand-in driver is a Python script, which can take longer than the bundled
+    /// driver to start on a busy runner.
+    init(helper: CuaHelper, startTimeout: TimeInterval) {
+        self.helper = helper
+        windows = MacWindows()
+        self.startTimeout = startTimeout
     }
 
     public nonisolated var reachesBehind: Bool { true }
@@ -226,7 +238,7 @@ public actor CuaInput: InputDriver {
         var new: CuaWire?
         do {
             let process = try helper.launch(folder)
-            let started = CuaWire(pipe: try AgentProcess(helper: process, timeout: Self.timeout))
+            let started = CuaWire(pipe: try AgentProcess(helper: process, timeout: startTimeout))
             new = started
             let live = lifetime.withLock {
                 if !$0.stopped { $0.interrupt = started.pipe.interrupt }
