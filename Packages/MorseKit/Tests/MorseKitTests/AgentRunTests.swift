@@ -48,6 +48,10 @@ final class FixedObserver: Observer {
         if refuse { throw AgentError.privateScreen }
         return observation
     }
+
+    func check() async throws {
+        if refuse { throw AgentError.privateScreen }
+    }
 }
 
 /// The dry run, calling `performed` after each command.

@@ -62,6 +62,8 @@ public struct AgentRun: Sendable {
 
     public func run(_ report: @escaping @Sendable (Event) -> Void) async throws -> Ending {
         var state = State(run: self, report: report)
+        // An early look the run never took (a quick command, a stop) stops reading.
+        defer { (observer as? LookAhead)?.cancel() }
         do {
             let ending = try await run(&state)
             state.mark(.ended)
@@ -74,7 +76,11 @@ public struct AgentRun: Sendable {
 
     private func run(_ state: inout State) async throws -> Ending {
         if released != nil { state.mark(.transcribed) }
-        if quick, let target = QuickCommand.target(task), try await state.open(target) { return .done(nil) }
+        if quick, let target = QuickCommand.target(task) {
+            // No look, but no opening either while a password shows.
+            try await observer.check()
+            if try await state.open(target) { return .done(nil) }
+        }
         // Once a run, a reply with nothing to run (empty, all junk, or cut off before any
         // step ran) is asked again, with a note, without using up a turn.
         var reasked = false

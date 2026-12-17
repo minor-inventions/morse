@@ -305,7 +305,8 @@ changes the screen, Morse looks again, up to 10 times per request. The planner i
 assistant's model (Settings → Assistant): your ChatGPT plan, or OpenAI or Anthropic with your
 key. A local model can't plan these yet. A request that only opens something ("open Gmail",
 "go to example.com", "open Safari", "search the web for …") opens it at once: Morse doesn't
-look at the screen, and nothing goes to the planner.
+look at the screen, and nothing goes to the planner. A web search said this way opens Google
+in your browser; with a password showing, nothing opens.
 
 **Before it sends, deletes or pays**, Morse counts down 3 seconds in the capsule. Press Esc to
 stop it. Morse's own rules decide which steps count (a Send, Delete or Buy button, a password

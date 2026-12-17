@@ -17,12 +17,15 @@ public enum QuickCommand {
         guard let verb = openers.first(where: { text.hasPrefix($0 + " ") }) else { return nil }
         var name = String(text.dropFirst(verb.count + 1)).trimmingCharacters(in: .whitespaces)
         for article in ["the ", "my "] where name.hasPrefix(article) { name.removeFirst(article.count) }
+        // "the Outlook app" is the app, even with a website of that name.
+        let app = name.hasSuffix(" app")
         for tail in [" in the browser", " in my browser", " website", " app"] where name.hasSuffix(tail) {
             name.removeLast(tail.count)
         }
         guard !name.isEmpty, !name.contains(" and "), !name.contains(" then ") else { return nil }
-        if let site = sites[name] { return .web(URL(string: site)!) }
-        if isDomain(name), let url = URL(string: "https://\(name)") { return .web(url) }
+        if !app, let site = sites[name] { return .web(URL(string: site)!) }
+        // `Safari.app` and `tax.pdf` are names on this Mac, never websites: the planner gets them.
+        if !app, OpenTarget.isDomain(name), let url = URL(string: "https://\(name)") { return .web(url) }
         // A name of at most three words could be an app; the opener checks it's installed.
         guard name.split(separator: " ").count <= 3, name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == " " })
         else { return nil }
@@ -53,9 +56,11 @@ public enum QuickCommand {
     ]
 
     /// "search the web for X", "search google for X", "search for X in the browser",
-    /// "google X": a web search. A plain "search for X" could mean the app in front, so it
-    /// goes to the planner.
+    /// "google X": a web search, on Google. A plain "search for X" could mean the app in front,
+    /// and "google drive, find my tax returns" or a search with more to do after it is more than
+    /// a search, so those go to the planner.
     static func search(_ text: String) -> OpenTarget? {
+        if sites.keys.contains(where: { $0.hasPrefix("google ") && text.hasPrefix($0) }) { return nil }
         var query: Substring?
         for prefix in ["search the web for ", "search google for ", "search online for ", "google "]
         where text.hasPrefix(prefix) {
@@ -67,17 +72,13 @@ public enum QuickCommand {
                 query = text.dropFirst(start).dropLast(tail.count)
             }
         }
-        guard let query, !query.trimmingCharacters(in: .whitespaces).isEmpty,
-            var parts = URLComponents(string: "https://www.google.com/search")
+        guard let query = query?.trimmingCharacters(in: .whitespaces), !query.isEmpty,
+            !query.contains(","), !query.contains(" then ")
         else { return nil }
-        parts.queryItems = [URLQueryItem(name: "q", value: query.trimmingCharacters(in: .whitespaces))]
-        return parts.url.map { .web($0) }
-    }
-
-    /// `example.com`, `news.ycombinator.com`: letters, digits and dashes around dots.
-    static func isDomain(_ text: String) -> Bool {
-        let parts = text.split(separator: ".", omittingEmptySubsequences: false)
-        return parts.count >= 2 && parts.last.map { $0.count >= 2 && $0.allSatisfy(\.isLetter) } == true
-            && parts.allSatisfy { !$0.isEmpty && $0.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" } }
+        // A plus in the query is a plus ("c++"), not a space.
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "+&=#")
+        guard let encoded = query.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
+        return URL(string: "https://www.google.com/search?q=" + encoded).map { .web($0) }
     }
 }

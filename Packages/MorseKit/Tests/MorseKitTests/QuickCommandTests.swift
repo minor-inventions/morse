@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import MorseDo
@@ -11,6 +12,8 @@ import Testing
         #expect(QuickCommand.target("open my google calendar") == .web(URL(string: "https://calendar.google.com")!))
         #expect(QuickCommand.target("open Safari") == .app("Safari"))
         #expect(QuickCommand.target("launch the calculator app") == .app("Calculator"))
+        // Said as an app, it's the app, though a website has that name.
+        #expect(QuickCommand.target("open the Outlook app") == .app("Outlook"))
     }
 
     @Test("A web search said as one goes straight to the browser; a plain search goes to the planner")
@@ -19,6 +22,24 @@ import Testing
         #expect(QuickCommand.target("Search for the best pizza in Chicago in the browser") == .web(pizza))
         #expect(QuickCommand.target("search the web for the best pizza in chicago") == .web(pizza))
         #expect(QuickCommand.target("search for invoices") == nil)
+        let plus = URL(string: "https://www.google.com/search?q=c%2B%2B%20tutorials")!
+        #expect(QuickCommand.target("google C++ tutorials") == .web(plus))
+    }
+
+    @Test("A search with more to do, or a Google product named, is more than a search")
+    func notSearches() {
+        for request in [
+            "search the web for pizza then text Ana the address", "google drive, find my tax returns",
+            "google drive find my tax returns", "search the web for pizza, then call them",
+        ] {
+            #expect(QuickCommand.target(request) == nil, "\(request)")
+        }
+    }
+
+    @Test("A file's or an app bundle's name is never opened as a website")
+    func notWebsites() {
+        #expect(QuickCommand.target("open Safari.app") == nil)
+        #expect(QuickCommand.target("open my tax.pdf") == nil)
     }
 
     @Test("Anything more than one open goes to the planner")
@@ -41,6 +62,37 @@ import Testing
         #expect(try await run.run(events.add) == .done(nil))
         #expect(planner.asked.withLock { $0 }.isEmpty && observer.looks.withLock { $0 } == 0)
         #expect(events.all.count == 1 && events.all[0].hasPrefix("ran open \"https://mail.google.com\""))
+    }
+
+    @Test("While a password shows, a quick command opens nothing")
+    func privateScreen() async {
+        let run = AgentRun(task: "open gmail", planner: ScriptedPlanner(pieces: ["done\n"]),
+            observer: FixedObserver(refuse: true), executor: DryRunExecutor())
+        let events = Events()
+        await #expect(throws: AgentError.privateScreen) { _ = try await run.run(events.add) }
+        #expect(events.all.isEmpty)
+    }
+
+    @Test("The early look a quick command never needed is cancelled", .timeLimit(.minutes(1)))
+    func dropsEarlyLook() async throws {
+        final class Held: Observer {
+            let ended = Mutex(false)
+            func observe() async throws -> Sight {
+                defer { ended.withLock { $0 = true } }
+                // timing-ok: never waited out; only cancelling the look ends it.
+                try await Task.sleep(for: .seconds(3600))
+                return AgentFixtures.observation
+            }
+        }
+        let held = Held()
+        let run = AgentRun(
+            task: "open gmail", planner: ScriptedPlanner(pieces: ["done\n"]), observer: LookAhead(held),
+            executor: DryRunExecutor())
+        #expect(try await run.run { _ in } == .done(nil))
+        while !held.ended.withLock({ $0 }) {
+            // timing-ok: a poll on the look ending; the time limit fails it, never the pace.
+            try await Task.sleep(for: .milliseconds(10))
+        }
     }
 
     @Test("An app that isn't there leaves the request to the planner")
