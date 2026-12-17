@@ -14,11 +14,15 @@ notice="$app/Contents/Resources/Cua-NOTICES.md"
 for configuration in Debug Release; do
     CONFIGURATION=$configuration scripts/cua.sh embed
     [[ -x "$helper" && -s "$notice" ]] || { echo "No driver in $configuration"; exit 1; }
-    # Unchanged files are left alone, so a signed app's seal holds.
-    before=$(stat -f %m%c "$helper" "$notice")
+    # Unchanged files are left alone, so a signed app's seal holds; a lost mode is put back.
+    license="$app/Contents/Resources/Cua-LICENSE.md"
+    before=$(stat -f %m%c "$helper" "$notice" "$license")
     sleep 1
     CONFIGURATION=$configuration scripts/cua.sh embed
-    [[ $(stat -f %m%c "$helper" "$notice") == "$before" ]] || { echo "Unchanged files copied again"; exit 1; }
+    [[ $(stat -f %m%c "$helper" "$notice" "$license") == "$before" ]] || { echo "Unchanged files copied again"; exit 1; }
+    chmod 644 "$helper"
+    CONFIGURATION=$configuration scripts/cua.sh embed
+    [[ -x "$helper" ]] || { echo "A helper that lost its mode was left so"; exit 1; }
     scripts/cua.sh check "$app"
     printf '\n' >>"$notice"
     if scripts/cua.sh check "$app" 2>/dev/null; then echo "Changed notices accepted"; exit 1; fi
@@ -31,3 +35,20 @@ for configuration in Debug Release; do
     rm "$helper"
     echo "Verified $configuration Cua Driver and notices. Refused modified files and links."
 done
+
+# A signed app (ad hoc here) whose driver changes, or whose seal is already broken, is signed
+# again by the embed step, so its seal verifies.
+mkdir -p "$app/Contents/MacOS"
+cp /usr/bin/true "$app/Contents/MacOS/Fixture"
+printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleExecutable</key><string>Fixture</string><key>CFBundleIdentifier</key><string>fyi.savi.morse.fixture</string></dict></plist>\n' >"$app/Contents/Info.plist"
+export CODE_SIGNING_ALLOWED=YES EXPANDED_CODE_SIGN_IDENTITY=- WRAPPER_NAME=Fixture.app
+scripts/cua.sh embed
+codesign --force --sign - "$app"
+rm "$notice"
+scripts/cua.sh embed
+codesign --verify --deep --strict "$app" || { echo "Changed driver left the seal broken"; exit 1; }
+printf '\n' >>"$app/Contents/Info.plist"
+scripts/cua.sh embed
+codesign --verify --deep --strict "$app" || { echo "A broken seal was left broken"; exit 1; }
+echo "Signed again when the driver changed and when the seal was broken."
+
