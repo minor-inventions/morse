@@ -56,7 +56,7 @@ extension AppModel {
         }
     }
 
-    /// The first-time download, for the pill: nil when the model is already on the Mac.
+    /// The speech model downloading or being made ready, for the pill (`Pill.Download`).
     var download: Pill.Download? { Pill.Download(loading: speechModels.loading) }
 
     /// Shows download progress in the pill as it changes.

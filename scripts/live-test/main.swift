@@ -163,18 +163,7 @@ func number(before label: String, in line: String) -> Int? {
     return Int(line[..<end.lowerBound].split(separator: " ").last ?? "")
 }
 
-// Wait for the model (slower in Debug): "ready to dictate: 1840 ms after launch, model opened in 1200 ms".
-var coldStart: Int?
-var modelOpen: Int?
-for _ in 0..<60 {
-    sleep(ms: 1000)
-    if let line = morseLog(containing: "ready to dictate", since: launched).last {
-        coldStart = number(before: " ms after launch", in: line)
-        modelOpen = number(before: " ms", in: line.components(separatedBy: "opened in").last ?? "")
-        break
-    }
-}
-if coldStart == nil { print("Morse never logged \"ready to dictate\" (an older build?); going on.") }
+let (coldStart, modelOpen) = waitUntilReady(since: launched, process: AppUnderTest(app).process)
 sleep(ms: 2000)
 
 // Memory, CPU and energy, from the kernel's counters for Morse's process.
@@ -243,7 +232,7 @@ for (index, sentence) in allSentences.enumerated() {
     }
 }
 
-let target = Target(name: targetName, open: openPath, page: folder.appendingPathComponent("landed.txt"))
+let target = Target(name: targetName, open: openPath, page: folder.appendingPathComponent("landed-\(getpid()).txt"))
 func clearPage() { target.clear() }
 func landedText() -> String { target.landed() }
 let isSecure = target.isSecure
@@ -340,7 +329,7 @@ for (group, mode, gain, groupClips) in plan {
         results.append(Result(group: group, kept: kept, ms: ms, clipboardRight: clipboardRight))
         let clipboardNote = isSecure ? ", clipboard not put back" : ", dictation not left on the clipboard"
         print("\(kept ? "✓" : "✗") \(ms.map { "\($0) ms" } ?? "nothing pasted")\(clipboardRight ? "" : clipboardNote)  \(landed)")
-        if ms == nil { print(missNote()) }
+        if ms == nil { print(missNote(since: released)) }
     }
 }
 let peakFootprint = megabytes(peak.value)

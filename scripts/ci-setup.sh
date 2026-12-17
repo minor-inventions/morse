@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ci-setup.sh [tool...]: get a GitHub-hosted `xcode-27` runner ready to build Morse.
+# ci-setup.sh [--no-metal] [tool...]: get a GitHub-hosted `xcode-27` runner ready to build Morse.
 # Used by .github/workflows/beta.yml and checks.yml and .github/actions/check-stage, never on
 # your own Mac.
 #
@@ -8,8 +8,12 @@
 #    newest the image has, never a beta or RC, never below 27.1 (the first that built a
 #    signed beta). It prints the one it picked.
 # 2. Installs the tools named (`xcodegen`, `just`) from Homebrew.
-# 3. Downloads the Metal toolchain if that Xcode doesn't have it (MLX needs it).
+# 3. Downloads the Metal toolchain if that Xcode doesn't have it (MLX needs it), unless
+#    `--no-metal`: a job that compiles nothing (the static checks, signing) skips its ~840 MB.
 set -euo pipefail
+
+metal=true
+if [[ ${1:-} == --no-metal ]]; then metal=false; shift; fi
 
 [[ ${GITHUB_ACTIONS:-} == true ]] || { echo "ci-setup: only for GitHub-hosted runners" >&2; exit 2; }
 
@@ -42,6 +46,6 @@ xcodebuild -version
 export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
 if (($#)); then brew install "$@"; fi
 
-if ! xcrun -sdk macosx metal --version >/dev/null 2>&1; then
+if [[ $metal == true ]] && ! xcrun -sdk macosx metal --version >/dev/null 2>&1; then
     xcodebuild -downloadComponent MetalToolchain
 fi

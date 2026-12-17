@@ -22,11 +22,12 @@ public final class SpeechModels {
         public var stage: Stage = .opening
 
         public enum Stage: Equatable, Sendable {
-            /// Loading from files already on the Mac: a few seconds, nothing to show.
+            /// Loading from files already on the Mac: about a second, nothing to show.
             case opening
             /// Files are arriving.
             case downloading
-            /// Downloaded; macOS is getting the model ready to run.
+            /// macOS is getting the model ready to run: after a download, or when opening
+            /// runs past `SpeechModels.slowOpen` because macOS is compiling it again.
             case preparing
         }
 
@@ -46,6 +47,13 @@ public final class SpeechModels {
             } else if stage == .downloading && step.last {
                 stage = .preparing
             }
+        }
+
+        /// Opening has run past `slowOpen`: macOS is compiling the model for the Neural
+        /// Engine again, after a macOS update or once it cleared its caches for space
+        /// (about two minutes on an M1 Pro). A download in progress stays one.
+        mutating func openingIsSlow() {
+            if stage == .opening { stage = .preparing }
         }
     }
 
@@ -68,13 +76,22 @@ public final class SpeechModels {
     private let defaults: UserDefaults
     private let loader: Loader
     private var task: Task<any SpeechToText, any Error>?
+    /// Shows a slow open as preparing (`slowOpen`).
+    private var slow: Task<Void, Never>?
+    private let sleeper: any Sleeper
     private var generation = 0
     /// `start()` callers waiting for the latest load to finish or fail.
     private var settled: [CheckedContinuation<Void, Never>] = []
     private let log = Log.make("speech")
 
-    public init(defaults: UserDefaults = .standard, loader: @escaping Loader) {
+    /// How long opening a model already on the Mac takes before it shows as preparing,
+    /// counted from the load's first step that isn't a download. A cached open takes about a
+    /// second; macOS compiling the model again takes far longer.
+    static let slowOpen: Duration = .seconds(5)
+
+    public init(defaults: UserDefaults = .standard, sleeper: any Sleeper = .real, loader: @escaping Loader) {
         self.defaults = defaults
+        self.sleeper = sleeper
         self.loader = loader
         chosen = defaults.string(forKey: Self.key).flatMap(SpeechModel.init(id:)) ?? .standard
     }
@@ -98,6 +115,8 @@ public final class SpeechModels {
         failedCheck = false
         task?.cancel()
         task = nil
+        slow?.cancel()
+        slow = nil
         loading = nil
         generation += 1
         guard model != active else { return }
@@ -114,6 +133,8 @@ public final class SpeechModels {
                         "\(model.id, privacy: .public): \(String(describing: loading.stage), privacy: .public)")
                 }
                 self.loading = loading
+                // Files on the Mac and being opened: time it. Never while waiting on a server.
+                if !step.downloading, loading.stage == .opening, self.slow == nil { self.timeOpening(model, mine) }
             }
         }
         self.task = task
@@ -125,17 +146,33 @@ public final class SpeechModels {
             active = model
             loading = nil
             self.task = nil
+            slow?.cancel()
+            slow = nil
             settle()
             log.info("speech model: \(model.id, privacy: .public)")
         } catch {
             guard generation == mine else { return }
             loading = nil
             self.task = nil
+            slow?.cancel()
+            slow = nil
             failure = "Couldn't load \(model.name): \(error.localizedDescription)"
             failedCheck = error is ModelDidntMatch
             log.error("couldn't load \(model.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
             if let active { save(active) }
             settle()
+        }
+    }
+
+    /// Shows an open that runs past `slowOpen` as preparing.
+    private func timeOpening(_ model: SpeechModel, _ mine: Int) {
+        slow = Task { [weak self, sleeper] in
+            try? await sleeper.sleep(for: Self.slowOpen)
+            guard !Task.isCancelled, let self, self.generation == mine, var loading = self.loading else { return }
+            loading.openingIsSlow()
+            guard loading != self.loading else { return }
+            self.loading = loading
+            self.log.info("\(model.id, privacy: .public): preparing, slow to open")
         }
     }
 
@@ -151,8 +188,8 @@ public final class SpeechModels {
 }
 
 extension Pill.Download {
-    /// The first-time download, as the pill shows it: nil when the model is already on
-    /// the Mac and only opening.
+    /// The speech model downloading or being made ready, as the pill shows it: nil while a
+    /// model already on the Mac opens as usual.
     public init?(loading: SpeechModels.Loading?) {
         switch loading?.stage {
         case .downloading: self = .downloading(loading?.progress ?? 0)

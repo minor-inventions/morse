@@ -31,6 +31,10 @@ import Testing
                 .saying(step: "Typing “hi”", words: "I wrote hi.", speaking: true)
             ),
             (Session(.confirming(.init(target: "Send", remaining: 2))), .confirming(target: "Send", remaining: 2)),
+            (
+                Session(.confirming(.init(target: "Notes", remaining: 2, action: "replace the text in"))),
+                .confirming(target: "Notes", remaining: 2, action: "replace the text in")
+            ),
             (Session(.finished("Sent."), speaking: true), .ended(.done, "Sent.", speaking: true)),
             (Session(.finished(nil)), .ended(.done, "Done", speaking: false)),
             (Session(.failed("No planner")), .ended(.failed, "No planner", speaking: false)),
@@ -92,6 +96,9 @@ import Testing
         // An ending opens the chat on click.
         #expect(Pill.clickArea(.assistant(.ended(.done, "Done", speaking: true)), panel: panel, drawn: drawn) != nil)
         #expect(Pill.Assist.countdown(target: "Send", remaining: 3) == "“Send” in 3")
+        #expect(
+            Pill.Assist.countdown(target: "Notes", remaining: 2, action: "replace the text in")
+                == "Replace the text in “Notes” in 2")
     }
 }
 

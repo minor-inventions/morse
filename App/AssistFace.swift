@@ -17,8 +17,9 @@ struct AssistFace: View {
                 Strip(lead: .working, text: step)
             case .saying(let step, let words, let speaking):
                 Caption(step: step, words: words, speaking: speaking)
-            case .confirming(let target, let remaining):
-                Countdown(text: Pill.Assist.countdown(target: target, remaining: remaining), model: model)
+            case .confirming(let target, let remaining, let action):
+                Countdown(
+                    text: Pill.Assist.countdown(target: target, remaining: remaining, action: action), model: model)
             case .ended(let ending, let text, let speaking):
                 Strip(lead: Strip.Lead(ending), text: text, speaking: speaking)
                     // Clicked, it opens the chat, where the request and its reply are kept.

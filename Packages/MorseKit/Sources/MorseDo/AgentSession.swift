@@ -42,15 +42,20 @@ public final class AgentSession {
         /// Where the target is on screen (global points, top left), when known: the
         /// countdown shows there as well as in the pill.
         public var place: CGRect?
+        /// What happens to `target`: "press", or "replace the text in".
+        public var action: String
 
-        public init(target: String, remaining: Int, place: CGRect? = nil) {
+        public init(target: String, remaining: Int, place: CGRect? = nil, action: String = "press") {
             self.target = target
             self.remaining = remaining
             self.place = place
+            self.action = action
         }
 
         /// The same countdown at the same second. Where it shows is only for drawing.
-        public static func == (a: Self, b: Self) -> Bool { a.target == b.target && a.remaining == b.remaining }
+        public static func == (a: Self, b: Self) -> Bool {
+            a.target == b.target && a.remaining == b.remaining && a.action == b.action
+        }
     }
 
     public private(set) var phase: Phase = .idle {
@@ -255,7 +260,9 @@ public final class AgentSession {
         for remaining in stride(from: Self.countdown, to: 0, by: -1) {
             guard current == run, phase.isRunning else { return false }
             phase = .confirming(
-                Countdown(target: confirmation.target, remaining: remaining, place: confirmation.place))
+                Countdown(
+                    target: confirmation.target, remaining: remaining, place: confirmation.place,
+                    action: confirmation.action))
             // Its own task, so "Now" can end this second without stopping the run.
             let second = Task { [clock] in try await clock.sleep(for: .seconds(1)) }
             tick = second

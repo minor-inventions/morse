@@ -176,8 +176,8 @@ that the old check let through is not on this set; it is in `LocalTextTests`.
 ## What Morse downloads now
 
 Gemma 4 E2B, chosen on these numbers: E4B's accuracy and self-corrections at about half its
-time, download and memory. It cleans with the same instructions and worked examples, and
-answers spoken questions too. A Mac whose cleanup or assistant still uses Qwen3 downloads E2B
+time, download and memory. It cleans with the same instructions and worked examples (three
+more since "Spoken corrections" below), and answers spoken questions too. A Mac whose cleanup or assistant still uses Qwen3 downloads E2B
 in the background (up to three launches if it fails) and deletes Qwen3 when E2B loads
 (`DownloadedText`, `LocalLibrary.replaceDownloadedText`).
 
@@ -208,3 +208,48 @@ The slowest of those four first calls took 335 ms longer to clean and 322 ms lon
 than the slowest loaded call. The weights' file was 100% resident in the file cache (`mincore`)
 after one of the four; the cache wasn't checked for the others, or for the one first call that
 didn't finish inside the limit.
+
+## Spoken corrections
+
+`evals/corrections.json` has 15 self-corrections, each said once by Samantha, Daniel or Karen:
+"no", "make that", "I meant", "actually", "sorry", "or rather", "wait, make it", "scratch that".
+`just eval --set evals/corrections.json --place prose --local-cleanup <id> --all` prints each
+reply the checks turned down; `just test-corrections` sends the same sentences as text.
+
+Through Parakeet, Gemma 4 E2B's worst failure was the live one: Parakeet writes "send the draft
+to priya no to marcus before lunch" with no commas, and E2B read the "no" as "not" ("Send the
+draft to Priya, not Marcus, before lunch.", which the local check refused). It also pasted three
+corrections unresolved ("The call moved to three, make that four thirty."). Three more worked
+examples in its prompt, in words not on the set, fixed those: an unpunctuated "no", "make that"
+and "actually". Apple Intelligence gets no examples.
+
+Measured 2026-12-17 on the M1 Pro, the before (f5f6f172) and after (e7c18092) runs alternated
+so both saw the same load (load average 4–10; 64 at the start of the after run on
+`corrections.json`):
+
+| Gemma 4 E2B | Sent | Pasted | Unusable | Accuracy before → after | Cleanup median / p95 |
+|---|---|---|---|---|---|
+| `corrections.json`, before | 12 of 15 | 7 (3 unresolved) | 5 | 36.8% → 55.9% | 890 / 1,045 ms |
+| `corrections.json`, after | 12 of 15 | 9 (all resolved) | 3 | 36.8% → 82.4% | 896 / 918 ms |
+| `cleanup.json`, before (two runs) | 14 of 40 | 10 | 4 | 65.4% → 76.1% | 756, 764 / 1,474, 1,445 ms |
+| `cleanup.json`, after (two runs) | 14 of 40 | 11 | 3 | 65.4% → 81.1% | 917, 907 / 1,640, 1,674 ms |
+
+The longer prompt costs about 150 ms a call at the median on `cleanup.json`. Apple
+Intelligence pasted 5 of 14 on `cleanup.json` before and after, and 3, then 4, of 12 on
+`corrections.json`, with no change to what it is sent.
+
+What still falls back to what was said, with E2B:
+
+- "Send it to Sarah. I mean Priya, she owns that page.": the right reply, refused. The check
+  reads "she" as a sentence begun again (above, "With the fixed check").
+- "Order twelve, no, twenty boxes": E2B dropped only the "no"; the check refused it.
+- "Call me at six, wait, make it seven": Parakeet heard "make at seven", so the right reply
+  doesn't match a correction the check can see.
+- Three the gate didn't send: Parakeet dropped the word that marks the correction
+  ("Set the time out to five seconds, ten seconds.").
+
+A check rule for "Scratch that, book it for Tuesday." written back as "Book the flight for
+Tuesday." was tried and dropped: review found right-looking replies it let through that change
+the meaning ("Delete files over 30 days old. Scratch that, delete them over the weekend
+instead." → "Delete files over the weekend instead."). Those are in `LocalTextTests` as
+replies the check must refuse. E2B now writes "Book it for Tuesday.", which pastes.

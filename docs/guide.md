@@ -15,6 +15,10 @@ the menu bar. The dot beside it changes to sound bars while Morse listens, three
 while it works, and `!` when something goes wrong. A pill at the bottom of the screen
 shows what Morse is doing even in full-screen apps. On first launch Morse
 downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
+macOS then compiles the model for your Mac's Neural Engine: up to two minutes
+on an M1 Pro. It compiles it again after a macOS update, or after it clears caches to free
+space on a nearly full disk, and the pill says "Preparing the speech model" until you can
+dictate. Updating Morse usually doesn't repeat this step.
 Choose **Open Morse** from the menu bar. The sidebar has four tabs for
 Dictation, Dictionary, Insights and Settings.
 Can’t see Morse in the menu bar? If the notch hides the icon, open Morse
@@ -332,8 +336,10 @@ request stops, and Morse reopens once it's on. Building from source? Run
 can't settle while it acts: None, or OpenAI (using the OpenAI API key saved under Providers).
 It can add a countdown, never take one away; when it refuses, takes over 3 seconds or answers
 badly, the step counts down. With None, a step the rules can't judge (a key like Return or a
-letter outside a text field, a typed return, a point or control without a name of its own
-Accessibility can read, not just a page's, group's, list's or row's around it) counts down.
+letter outside a text field, a typed return, typing that replaces all the text already in a
+multi-line field,
+a point or control without a name of its own Accessibility can read, not just a page's,
+group's, list's or row's around it) counts down.
 `just decide-eval` scores the rules and the model on a labelled set (`evals/decisions/`).
 
 ## Privacy

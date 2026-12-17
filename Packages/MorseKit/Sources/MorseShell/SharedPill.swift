@@ -56,7 +56,7 @@ public enum SharedPill {
             guard let said = session.said, !said.isEmpty else { return .working(step) }
             return .saying(step: step, words: said, speaking: session.speaking)
         case .confirming(let countdown):
-            return .confirming(target: countdown.target, remaining: countdown.remaining)
+            return .confirming(target: countdown.target, remaining: countdown.remaining, action: countdown.action)
         case .finished(let summary):
             return .ended(.done, summary ?? "Done", speaking: session.speaking)
         case .failed(let why):

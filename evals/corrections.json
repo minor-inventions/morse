@@ -1,0 +1,116 @@
+{
+  "name": "corrections",
+  "voices": [
+    "Samantha",
+    "Daniel",
+    "Karen"
+  ],
+  "place": "prose",
+  "prompts": [
+    {
+      "id": "send-the-draft-to",
+      "say": "Send the draft to Priya, no, to Marcus before lunch.",
+      "expected": "Send the draft to Marcus before lunch.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "the-call-moved-to",
+      "say": "The call moved to three, make that four thirty.",
+      "expected": "The call moved to four thirty.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "book-the-room-for",
+      "say": "Book the room for Monday, I meant Thursday morning.",
+      "expected": "Book the room for Thursday morning.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "let-s-meet-on",
+      "say": "Let's meet on Tuesday, no, on Wednesday at ten.",
+      "expected": "Let's meet on Wednesday at ten.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "send-it-to-sarah",
+      "say": "Send it to Sarah, I mean Priya, she owns that page.",
+      "expected": "Send it to Priya, she owns that page.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "set-the-timeout-to",
+      "say": "Set the timeout to five seconds, actually ten seconds.",
+      "expected": "Set the timeout to ten seconds.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "open-the-red-folder",
+      "say": "Open the red folder, sorry, the blue folder.",
+      "expected": "Open the blue folder.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "we-ll-launch-in",
+      "say": "We'll launch in March, or rather early April.",
+      "expected": "We'll launch in early April.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "call-me-at-six",
+      "say": "Call me at six, wait, make it seven.",
+      "expected": "Call me at seven.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "book-the-flight-for",
+      "say": "Book the flight for Monday. Scratch that, book it for Tuesday.",
+      "expected": "Book the flight for Tuesday.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "invite-dana-and-lee",
+      "say": "Invite Dana and Lee, no, Dana and Sam to the review.",
+      "expected": "Invite Dana and Sam to the review.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "move-the-deadline-to",
+      "say": "Move the deadline to the fifth, no, the fifteenth.",
+      "expected": "Move the deadline to the fifteenth.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "reply-to-alex-sorry",
+      "say": "Reply to Alex, sorry, to Alexis, and copy the team.",
+      "expected": "Reply to Alexis, and copy the team.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "order-twelve-no-twenty",
+      "say": "Order twelve, no, twenty boxes of paper.",
+      "expected": "Order twenty boxes of paper.",
+      "codeWords": [],
+      "cleanup": "clean"
+    },
+    {
+      "id": "put-it-in-the",
+      "say": "Put it in the shared drive, actually in my documents folder.",
+      "expected": "Put it in my documents folder.",
+      "codeWords": [],
+      "cleanup": "clean"
+    }
+  ]
+}

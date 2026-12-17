@@ -148,7 +148,7 @@ struct SetupView: View {
         .modifier(EditingSurface(focused: trying))
     }
 
-    /// The first-time download, if the speech model is still arriving.
+    /// The speech model downloading or being made ready (`Pill.Download`).
     private var download: Pill.Download? {
         #if DEBUG
             if let shown = model.snapshotDownload { return shown }

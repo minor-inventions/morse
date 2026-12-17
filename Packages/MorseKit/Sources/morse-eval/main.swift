@@ -6,6 +6,7 @@ import MorseEval
 import MorseModels
 import MorsePipeline
 import MorseSpeech
+import Synchronization
 
 // `just eval`: runs a test set through the same pipeline the app uses and prints
 // how many prompts got every code word right, word accuracy, and speed.
@@ -228,6 +229,8 @@ func main() async throws {
             cleaned.append(result)
             if showAll { print("    cleanup \(prompt.id): \(result.outcome.rawValue)") }
             if showAll, result.outcome == .cleaned { print("    pasted:   \(pasted)") }
+            // A local model's reply the checks turned down: made-up prompts, printed here only.
+            if showAll, let reply = refusedReply.withLock({ $0.take() }) { print("    refused:  \(reply)") }
         }
 
         if showAll || !result.missing.isEmpty {
@@ -280,13 +283,18 @@ func evaluationCleanup(local: LocalTextModel?, candidate: TextWeights?) async th
             print(String(format: "Downloading %@ (%.1f GB) at its pinned commit…", candidate.name, candidate.gigabytes))
             try await text.download { _ in }
         }
-        return (await ModelProviders.preparedCandidateCleanup(name: candidate.name, engine: text), candidate.name)
+        let cleanup = await ModelProviders.preparedCandidateCleanup(
+            name: candidate.name, engine: text, refused: noteRefused)
+        return (cleanup, candidate.name)
     }
     // Plan renewals must reach the real Keychain. API-key overrides cannot fund a plan request.
     let providers = ModelProviders(localText: DownloadedText(store: store ?? CohereSpeech.store, replacing: .qwen3))
     if let local {
-        do { return (try await providers.preparedLocalCleanup(local), local.name) } catch CleanupError.localUnavailable
-        { throw Failure(description: "\(local.name) is unavailable on this Mac.") }
+        do {
+            return (try await providers.preparedLocalCleanup(local, refused: noteRefused), local.name)
+        } catch CleanupError.localUnavailable {
+            throw Failure(description: "\(local.name) is unavailable on this Mac.")
+        }
     }
     guard let defaults = UserDefaults(suiteName: AppIdentity.current.bundleID) else {
         throw Failure(description: "Can't read Morse's settings.")
@@ -300,6 +308,10 @@ func evaluationCleanup(local: LocalTextModel?, candidate: TextWeights?) async th
     await settings.prewarmLocal()
     return (engine, source == .onDevice ? engine.name : "\(source.name) \(settings.model)")
 }
+
+/// The last reply a local cleanup model wrote that the checks turned down.
+let refusedReply = Mutex<String?>(nil)
+let noteRefused: @Sendable (String) -> Void = { reply in refusedReply.withLock { $0 = reply } }
 
 /// MORSE_CLEANUP_KEY if set, else the Keychain, read only.
 struct EnvironmentKey: KeyStore {

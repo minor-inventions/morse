@@ -21,7 +21,8 @@ public enum Pill: Equatable, Sendable {
     case problem(Problem)
     /// First run, once ready: which key to hold (its name), until the first dictation.
     case hint(String)
-    /// First run: the speech model is downloading, or being made ready after it.
+    /// The speech model is downloading, or being made ready: after the download, or when
+    /// macOS compiles it again (after a macOS update, or once it cleared its caches).
     case download(Download)
     /// Clicked with the assistant on: the pill opens into a card to type (or dictate) a
     /// request, with the chat above it.
@@ -42,15 +43,20 @@ public enum Pill: Equatable, Sendable {
         /// It said something while working: the step, and its words, read aloud while
         /// `speaking`.
         case saying(step: String, words: String, speaking: Bool)
-        /// About to act on `target` in `remaining` seconds, unless stopped.
-        case confirming(target: String, remaining: Int)
+        /// About to act on `target` in `remaining` seconds, unless stopped: `action` is
+        /// "press", or "replace the text in".
+        case confirming(target: String, remaining: Int, action: String = "press")
         /// It ended: how, and the words for it, read aloud while `speaking`.
         case ended(Ending, String, speaking: Bool)
 
         public enum Ending: Sendable { case done, failed, stopped }
 
-        /// What the countdown says: "“Send” in 3".
-        public static func countdown(target: String, remaining: Int) -> String { "“\(target)” in \(remaining)" }
+        /// What the countdown says: "“Send” in 3", or for anything but a press, what it'll do:
+        /// "Replace the text in “Notes” in 3".
+        public static func countdown(target: String, remaining: Int, action: String = "press") -> String {
+            guard action != "press" else { return "“\(target)” in \(remaining)" }
+            return "\(action.prefix(1).uppercased())\(action.dropFirst()) “\(target)” in \(remaining)"
+        }
     }
 
     public enum Download: Equatable, Sendable {

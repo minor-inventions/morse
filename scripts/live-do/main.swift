@@ -27,7 +27,7 @@
 // ⌃⇧Space, and Morse's own Microphone, Accessibility and Screen Recording grants.
 //
 // Usage: swiftc -o .build/live-do scripts/live-do/*.swift, then
-//        .build/live-do <Morse.app> "<request>" [--escape] [--expect ENDING] [--wait SECONDS]
+//        .build/live-do <Morse.app> "<request>" [--escape] [--expect ENDING] [--wait SECONDS] [--drive]
 //        .build/live-do <Morse.app> --suite <file> [--runs N] [--only IDS] [--decider NAME] [--json FILE]
 import AppKit
 
@@ -79,11 +79,13 @@ if let suitePath {
 }
 
 guard args.count == 2, ["finished", "failed", "stopped"].contains(expected) else {
-    print("usage: live-do <Morse.app> \"<request>\" [--escape] [--expect finished|failed|stopped] [--wait SECONDS]")
+    print(
+        "usage: live-do <Morse.app> \"<request>\" [--escape] [--expect finished|failed|stopped] [--wait SECONDS] "
+            + "[--drive]")
     exit(2)
 }
 let (app, request) = (args[0], args[1])
-launch(app)
+launch(app, settings: drive ? ["-doDriveMode", "YES"] : [])
 let outcome: Outcome
 do { outcome = try say(request, escape: escape, wait: wait) } catch {
     print("Couldn't record the request: \(error)")

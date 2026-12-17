@@ -33,4 +33,18 @@ import Testing
     @MainActor func thisMac() {
         #expect(PasteKey.current < 128)
     }
+
+    @Test("The ⌘V log line holds the key's own character and numbers, never the pasted text")
+    @MainActor func logLine() throws {
+        // `sent` reads only the event, and Morse's ⌘V event never carries the pasted text.
+        let text = "Send the draft to Marcus before lunch."
+        let event = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: true))
+        event.flags = .maskCommand
+        let line = Inserter.sent(event, to: 41)
+        #expect(line.hasPrefix("pressed ⌘V: key 9, flags 0x100000, types \""))
+        #expect(line.contains(", to pid 41, keyboard holds 0x"))
+        let types = try #require(line.split(separator: "\"", omittingEmptySubsequences: false).dropFirst().first)
+        #expect(types.count <= 1)
+        for word in text.split(separator: " ") where word.count > 3 { #expect(!line.contains(word)) }
+    }
 }

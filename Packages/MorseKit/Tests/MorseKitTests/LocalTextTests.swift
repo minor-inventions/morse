@@ -50,9 +50,26 @@ import Testing
             ("I was going to, we should review it.", "We should review it.", true),
             ("Do not send it, no, send it after lunch.", "Send it after lunch.", false),
             ("Don't erase. Send it Tuesday, no Wednesday.", "Don't erase. Send it Wednesday.", true),
-            // "Scratch that" drops the whole clause; folding "book it" into what was kept is a rewrite.
+            // "Scratch that" drops the whole clause; folding "book it" into what was kept is a rewrite:
+            // nothing in the words says how much of the old clause "it" or "them" stands for.
             ("Book the flight for Monday. Scratch that. Book it for Tuesday.", "Book it for Tuesday.", true),
             ("Book the flight for Monday. Scratch that. Book it for Tuesday.", "Book the flight for Tuesday.", false),
+            (
+                "Delete files over 30 days old. Scratch that, delete them over the weekend instead.",
+                "Delete files over the weekend instead.", false
+            ),
+            (
+                "Pay Ann and Bob 50 dollars. Scratch that, pay them and Carol 40 dollars each.",
+                "Pay Ann and Carol 40 dollars each.", false
+            ),
+            (
+                "Email the team in London. Scratch that, email them in the morning.", "Email the team in the morning.",
+                false
+            ),
+            (
+                "Book dinner for two at six. Scratch that, book it at seven for four.",
+                "Book dinner for two at seven for four.", false
+            ),
             ("Book the flight for Monday. Scratch that. Book it for Tuesday.", "Book the flight for Monday.", false),
             ("Don't send it Monday. Scratch that, don't send it Tuesday.", "Send it Tuesday.", false),
             ("Don't delete the logs. Scratch that, delete the logs.", "Don't delete the logs.", false),

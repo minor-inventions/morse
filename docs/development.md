@@ -25,7 +25,8 @@ just run
 
 The checks run on GitHub, on every pull request: formatting and the guards, the unit tests
 and an unsigned app build, as three jobs at once; a pull request that changes docs alone
-skips the tests and the build (`scripts/checks-scope.sh`). A pull request merges through the
+skips the tests and the build, and one that changes only the app, its packages and docs skips
+the scripts' own tests (`scripts/checks-scope.sh`). A pull request merges through the
 merge queue (`gh pr merge --auto --squash`), which runs every check on exactly the commit that
 will land on main and merges only if they pass; a push to main runs no checks, only the beta
 and the cache warmer below. Nothing runs before a push. `just test` gives quick feedback while
@@ -134,6 +135,10 @@ using your settings (Gemma 4 E2B downloads if missing); `qwen` (the Qwen3 1.7B M
 to download), `qwen3.5-2b` or `gemma4-e4b` downloads a model the app doesn't offer
 (`docs/research/cleanup-models.md`). Morse deletes Qwen3 from the shared model folder once
 E2B loads, so with Morse running set `MORSE_TEXT_STORE` to another folder for `qwen`.
+`--set evals/corrections.json` with `--local-cleanup` scores 15 spoken self-corrections, and
+`--all` also prints a local model's reply the checks turned down. `just test-corrections`
+sends the same sentences as text, without speech, to Gemma 4 E2B and Apple Intelligence, and
+prints each reply and which check would refuse it.
 `just record-evals` records your own voice in one sitting of about 15 minutes: the 30
 dictation prompts (`just eval --mine`), 40 questions for the assistant and 10 messy dictations
 (`just eval --mine messy`). The clips stay in Application Support and never go in the repo.
