@@ -573,7 +573,7 @@ picked, and speaks the streamed answer.
   and the input is never resent. Logs keep step names and milliseconds only.
 - *Decision model*. With Settings → Assistant → Decision model set to OpenAI, a do-it step
   the rules (`MorseDecide/RulesDecider.swift`) can't settle sends the step's text, what it
-  acts on (role, label, window title) and the screen's picture to
+  acts on (role, label, app name, window title) and the screen's picture to
   `api.openai.com/v1/decisions` with the user's OpenAI API key (the Keychain item cleanup and
   the assistant share). It goes over the same no-redirect, no-cookie connection, made only in `MorseModels`
   (`DecisionsTransport.swift`); bodies are never logged. A hostile screen can steer the model's

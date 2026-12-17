@@ -376,8 +376,8 @@ It goes online for these, and nothing else:
   finished, failed or was stopped, on your Mac.
 - The decision model you chose (Settings → Assistant → **Decision model**; None by default):
   while a do-it request runs, when Morse's own rules can't tell whether a step could send,
-  delete or pay, that model gets the step, what it acts on (its role and label, and the
-  window's title) and the same picture of the screen. Nothing about a password manager's or
+  delete or pay, that model gets the step, what it acts on (its role and label, the app's
+  name and the window's title) and the same picture of the screen. Nothing about a password manager's or
   Morse's own windows goes to it, nothing goes otherwise, and with None nothing goes at all.
   The OpenAI key (saved under Providers) and
   what you say never reach logs.

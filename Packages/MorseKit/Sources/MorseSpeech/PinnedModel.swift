@@ -35,8 +35,7 @@ public struct PinnedModel: Sendable, Equatable {
     public static let all: [PinnedModel] = [
         .clean, .verbatim, .multilingual, .wordChecker, .kokoro, .kokoroPronunciation,
     ]
-    /// Every model Morse downloads itself (`ModelDownload`): Cohere Nano, Gemma 4 E2B and
-    /// the decision model, for MLX.
+    /// Every model Morse downloads itself (`ModelDownload`): Cohere Nano and Gemma 4 E2B, for MLX.
     public static let own: [PinnedModel] = [.cohereNano, .gemma4Small]
 
     /// Cheap inventory for Settings. Loading still verifies each digest off the main actor.

@@ -103,6 +103,19 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: pack.path))
     }
 
+    @Test("A model store that is itself a symbolic link (a shared library) is left alone")
+    func linkedStore() throws {
+        try withDefaults { defaults in
+            let shared = folder.url.appendingPathComponent("Shared", isDirectory: true)
+            let decider = shared.appendingPathComponent(Leftovers.deciderFolder, isDirectory: true)
+            try FileManager.default.createDirectory(at: decider, withIntermediateDirectories: true)
+            let linked = folder.url.appendingPathComponent("Linked", isDirectory: true)
+            try FileManager.default.createSymbolicLink(at: linked, withDestinationURL: shared)
+            #expect(Leftovers.removeDecider(defaults: defaults, store: linked).removed == 0)
+            #expect(FileManager.default.fileExists(atPath: decider.path))
+        }
+    }
+
     @Test("Done once it works; a failure is tried at later launches, at most three")
     func onceAndRetries() {
         withDefaults { defaults in

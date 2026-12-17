@@ -5,8 +5,7 @@ Voices go in PinnedModel+VoiceHashes.swift beside it, to keep each file short.
 
 Run after bumping FluidAudio or moving a model to a newer Hugging Face commit, on a Mac
 where Morse (or `just test-e2e`) has downloaded every model with the new FluidAudio, and
-Cohere Nano, Gemma 4 E2B and the decision model into Morse's own model folder (download in Settings →
-Local):
+Cohere Nano and Gemma 4 E2B into Morse's own model folder (download in Settings → Local):
 
     python3 -I scripts/pin-models.py                 # pin each repo's current commit
     python3 -I scripts/pin-models.py --keep          # keep the commits pinned now, re-check files

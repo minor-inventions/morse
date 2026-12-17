@@ -121,15 +121,18 @@ public enum Leftovers {
     }
 
     /// Present, and reached only through real folders: a symbolic link anywhere below
-    /// `models` (pointing at another disk, say) is left alone.
+    /// `models`, or `models` (or the folder it's in) being one, pointing at a model library
+    /// shared with other apps, say, is left alone.
     private static func exists(_ url: URL, below models: URL, files: FileManager) -> Bool {
+        func isFolder(_ path: URL) -> Bool {
+            (try? files.attributesOfItem(atPath: path.path)[.type] as? FileAttributeType) == .typeDirectory
+        }
+        guard isFolder(models.deletingLastPathComponent()), isFolder(models) else { return false }
         let parts = url.pathComponents.dropFirst(models.pathComponents.count)
         var path = models
         for part in parts {
             path.appendPathComponent(part)
-            guard let type = try? files.attributesOfItem(atPath: path.path)[.type] as? FileAttributeType,
-                type == .typeDirectory
-            else { return false }
+            guard isFolder(path) else { return false }
         }
         return !parts.isEmpty
     }
