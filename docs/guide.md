@@ -262,7 +262,7 @@ comma. Ask answers and points; it doesn't open apps, search the web or type into
 Hold **⌃⇧Space**, say what you want done, and let go: Morse does it on your Mac. "Open
 gmail" opens Gmail in your browser; "reply on my way to this message" clicks, types and sends.
 The words show in a capsule at the bottom of the screen as you say them, then each step as
-Morse takes it. Change the key in **Settings → Shortcuts**.
+Morse takes it. A request over 30 seconds is dropped, never carried out cut short. Change the key in **Settings → Shortcuts**.
 
 How it works: when you let go, Morse looks at the screen (a picture of the whole display and
 the controls of the app it works in, numbered: the app in front, or the one it just opened)
@@ -282,10 +282,12 @@ one-time code but to ask you.
 
 **Background or Drive.** By default Morse works in the background through the bundled
 [Cua Driver](https://cua.ai/docs/cua-driver): clicks and keys go to the app under the step
-without moving your pointer or taking your keyboard. **Drive mode** (Settings → Assistant)
+without moving your pointer or taking your keyboard, except Esc, which stops Morse while it
+works. **Drive mode** (Settings → Assistant)
 moves your pointer and types as you would, for apps that ignore background input; touching
 the mouse or keyboard takes over and stops it. Both need Accessibility; the picture needs
-Screen Recording, which Morse asks for the first time you use Do it. Building from source? Run
+Screen Recording, which Morse asks for the first time you hold the key; that first request
+stops so you can answer. Building from source? Run
 `just prepare-cua` first, or use Drive mode.
 
 **Decision model.** Settings → Assistant → **Decision model** answers the checks Morse's rules

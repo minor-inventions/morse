@@ -54,6 +54,12 @@ final class DoCoordinator {
     /// Shown: listening, working, or the ending.
     var visible: Bool { session.phase != .idle }
 
+    /// Esc is Morse's only while it listens or works; over an ending it's the user's again.
+    var holdsEscape: Bool {
+        if case .listening = session.phase { return true }
+        return session.phase.isRunning
+    }
+
     init() {
         let standard = KeyBindings(one: .combo(key: 49, modifiers: [.control, .shift]))
         shortcut = KeyBindings.load(from: AppDefaults.shared, key: Self.keyPreference, default: standard).one
@@ -79,8 +85,8 @@ final class DoCoordinator {
         }
     }
 
-    /// Esc: twice stops a task, once stops a countdown; over an ending, it clears it. While
-    /// listening, or transcribing after the release, it drops the take.
+    /// Esc: twice stops a task, once stops a countdown; over an ending (if Esc reaches Morse
+    /// then), it clears it. While listening, or transcribing after the release, it drops the take.
     func escape() {
         if case .listening = session.phase {
             mic.cancel()
@@ -142,6 +148,13 @@ final class DoCoordinator {
         guard AXIsProcessTrusted() else {
             return session.couldNotStart("Morse needs Accessibility to act: allow it in System Settings.")
         }
+        // Asked once, before the first request, so no run overlaps macOS's dialog. Without it
+        // the planner works from the app's controls.
+        if !ScreenPicture.isAllowed, !AppDefaults.shared.bool(forKey: Self.askedScreenKey) {
+            AppDefaults.shared.set(true, forKey: Self.askedScreenKey)
+            ScreenPicture.askToAllow()
+            return session.couldNotStart("Allow Screen Recording so Morse can see the screen, then try again.")
+        }
         session.listening("")
         // A cold load takes 10–12 s: started while the user talks, it's ready sooner.
         let local = model.localDecider
@@ -158,6 +171,8 @@ final class DoCoordinator {
             switch event {
             case .partial(let text): if keyHeld { session.listening(text) }
             case .finished(.success(let text)): start(text)
+            case .tooLong:
+                session.couldNotStart("That went past 30 seconds, so Morse did nothing. Say it shorter.")
             case .finished(.failure(let error)):
                 let nothing = error as? SpokenTask.Problem == .nothingHeard
                 session.couldNotStart(nothing ? "Didn't catch that." : "The microphone stopped. Try again.")
@@ -167,11 +182,6 @@ final class DoCoordinator {
 
     private func start(_ task: String) {
         guard let model, let planner else { return }
-        // Asked once, the first time a request runs; without it the planner works from controls.
-        if !ScreenPicture.isAllowed, !AppDefaults.shared.bool(forKey: Self.askedScreenKey) {
-            AppDefaults.shared.set(true, forKey: Self.askedScreenKey)
-            ScreenPicture.askToAllow()
-        }
         let input: any InputDriver
         if drive {
             input = DriveInput()
@@ -192,12 +202,11 @@ final class DoCoordinator {
 
     private func changed(_ phase: AgentSession.Phase) {
         model?.showPill()
-        if phase == .idle {
-            panel.hide()
-            if !mic.recording { model?.keyMonitor.catchEscape(false) }
-        } else {
-            panel.show()
+        if phase == .idle { panel.hide() } else { panel.show() }
+        if holdsEscape {
             model?.keyMonitor.catchEscape(true)
+        } else if !mic.recording {
+            model?.keyMonitor.catchEscape(false)
         }
         if phase.isRunning { watchForTakeover() } else { stopWatching() }
         // Milliseconds and outcomes only: never what was said or done.
