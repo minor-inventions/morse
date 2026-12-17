@@ -54,7 +54,9 @@ public enum Chat {
             switch assist {
             case .working(let fallback), .saying(let fallback, _, _):
                 switch progress {
-                case .typing(let step), .step(let step): return Message(text: step, state: .working)
+                case .typing(let step):
+                    return Message(text: step, state: .working, typingIndex: steps.indices.last)
+                case .step(let step): return Message(text: step, state: .working)
                 case .caption(let words): return Message(text: words, state: .saying)
                 case nil: return Message(text: fallback, state: .working)
                 }
@@ -88,6 +90,7 @@ public enum Chat {
 
         public let text: String
         public let state: State
+        public private(set) var typingIndex: Int? = nil
         public var inProgress: Bool { state == .working || state == .saying }
     }
 

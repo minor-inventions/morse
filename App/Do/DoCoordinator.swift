@@ -101,6 +101,7 @@ final class DoCoordinator {
         let standard = KeyBindings(one: .combo(key: 49, modifiers: [.control, .shift]))
         shortcut = KeyBindings.load(from: AppDefaults.shared, key: Self.keyPreference, default: standard).one
         session.onChange = { [weak self] phase in self?.changed(phase) }
+        session.onStep = { [weak self] step, progress in self?.record?.turn.record(step, progress: progress) }
         session.onShow = { [weak self] pointing in self?.guide.show(pointing) }
         watch()
     }
@@ -349,8 +350,9 @@ final class DoCoordinator {
 
     private func changed(_ phase: AgentSession.Phase) {
         switch phase {
-        case .acting(let step):
-            record?.turn.record(step, progress: session.chatProgress)
+        case .idle:
+            // Dictation can dismiss a run without an ending. Don't attach its text to a later failure.
+            record = nil
         case .finished(let summary):
             ending = phase
             if let summary, summary != lastSaid { speak(summary) }

@@ -27,6 +27,10 @@ struct HistoryFileTests {
         try file.save(recent)
         #expect(file.load(now: nine + 2).entries.last?.fullTyping == [0: full])
         #expect(file.load(now: nine + RecentDictations.maxAge + 1).entries.allSatisfy { $0.fullTyping == nil })
+        let onDisk = try JSONDecoder().decode([RecentDictations.Entry].self, from: Data(contentsOf: file.url))
+        #expect(onDisk.map(\.text) == ["Keep this"])
+        #expect(try !String(contentsOf: file.url, encoding: .utf8).contains("private tail"))
+        try file.save(recent)
         var cleared = recent
         cleared.removeAssistant()
         try file.save(cleared)
@@ -37,6 +41,8 @@ struct HistoryFileTests {
         #expect(file.load(now: nine + 2).entries.isEmpty)
         for _ in 0..<RecentDictations.limit { recent.add("Hello", app: "Notes", at: nine + 2) }
         #expect(recent.entries.allSatisfy { $0.fullTyping == nil })
+        try file.save(recent)
+        #expect(try !String(contentsOf: file.url, encoding: .utf8).contains("private tail"))
         recent.removeAll()
         #expect(recent.entries.isEmpty)
     }

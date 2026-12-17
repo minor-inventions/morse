@@ -17,8 +17,7 @@ extension Chat {
 
         public init(open: StepID? = nil) { self.open = open }
 
-        public mutating func toggle(_ id: StepID, typing: Typing) {
-            guard typing.cut else { return }
+        public mutating func toggle(_ id: StepID) {
             open = open == id ? nil : id
         }
     }

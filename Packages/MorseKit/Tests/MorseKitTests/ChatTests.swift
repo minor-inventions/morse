@@ -108,11 +108,13 @@ import Testing
     func typingAfterSpeech() throws {
         let full = "Typing “Please let me know what works for you tomorrow”"
         let preview = "Typing “Please let me know what works f…”"
-        var live = Chat.Live(id: 1, request: "reply", steps: ["Clicking", preview], progress: .step(full))
+        var live = Chat.Live(id: 1, request: "reply", steps: ["Clicking"], progress: .typing(full))
+        live.record(preview, progress: live.progress)
         let pill = Pill.assistant(.saying(step: preview, words: "Writing a reply", speaking: false))
         let typing = try #require(Chat.turns(history: [], live: live).last)
         let message = typing.message(during: pill)
         #expect(message?.text == full)
+        #expect(message?.typingIndex == 1)
         #expect(message?.state == .working)
         #expect(typing.chips(above: message) == ["Clicking"])
         live.progress = .caption("Ready")

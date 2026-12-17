@@ -16,6 +16,7 @@ struct ChatBubbles: View {
     @State private var unfolded: Set<String> = []
 
     var body: some View {
+        let locked = !composing && !(model.canExpand && model.expansion.open != nil)
         ScrollView {
             VStack(spacing: Look.Space.x24) {
                 ForEach(model.chat) { turn in
@@ -38,9 +39,12 @@ struct ChatBubbles: View {
         .environment(\.colorScheme, .dark)
         // Start each new request at the bottom, even after reading older history.
         .id(model.chat.last?.id)
+        // Returning from a scrolled expansion to progress, a countdown or an ending
+        // always starts a bottom-anchored viewport before locking it.
+        .id(locked)
         .coordinateSpace(name: "chatViewport")
         .onPreferenceChange(TypingAreas.self) { areas in model.typingAreas = areas }
-        .scrollDisabled(!composing && !(model.canExpand && model.expansion.open != nil))
+        .scrollDisabled(locked)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Conversation with Morse")
     }
@@ -119,17 +123,17 @@ private struct Chip: View {
     var expanded = false
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Look.Space.x4) {
+        HStack(alignment: .firstTextBaseline, spacing: CardInset.chipGap) {
             Image(systemName: risky ? "exclamationmark.triangle.fill" : "checkmark")
                 .foregroundStyle(risky ? Look.warning : Look.success)
-                .frame(width: Look.Space.x16)
+                .frame(width: CardInset.chipIcon)
             Text(text)
                 .lineLimit(expanded ? nil : 1)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .font(Look.detailLabel)
         .foregroundStyle(Look.capsuleInk.opacity(0.85))
-        .padding(.horizontal, Look.Space.x8)
+        .padding(.horizontal, CardInset.chipPadding)
         .padding(.vertical, Look.Space.x4)
         .modifier(ChipFill(expanded: expanded))
     }
@@ -200,13 +204,16 @@ private struct MessageRow: View {
         Group {
             if message.state == .countdown {
                 Countdown(text: message.text, model: model, inChat: true)
-            } else if message.state == .working, let index = turn.steps.indices.last,
-                turn.fullTyping[index] == message.text
-            {
+            } else if let index = message.typingIndex {
                 ChatTypingStep(id: .init(turn: turn.id, index: index), full: message.text, live: true, model: model) {
                     text, expanded in
                     words(text, expanded: expanded)
                 }
+            } else if message.state == .ended {
+                Button(action: model.click) { words(message.text).multilineTextAlignment(.leading) }
+                    .buttonStyle(.plain)
+                    .focusable(false)
+                    .accessibilityHint("Opens the chat")
             } else {
                 words(message.text)
             }
@@ -224,7 +231,6 @@ private struct MessageRow: View {
 
     private func words(_ text: String, expanded: Bool = false) -> some View {
         let working = message.inProgress
-        let ended = message.state == .ended
         // Keep the action verb or the newest words of a caption in the two visible lines.
         // VoiceOver always gets the whole message.
         return Text(text)
@@ -242,12 +248,8 @@ private struct MessageRow: View {
             .font(Look.reading)
             .clipped()
             .contentShape(Rectangle())
-            .onTapGesture { if ended { model.click() } }
-            .allowsHitTesting(ended)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(working ? "Morse is working: \(message.text)" : message.text)
-            .accessibilityAddTraits(ended ? .isButton : [])
-            .accessibilityHint(ended ? "Opens the chat" : "")
     }
 
     private func ink(at date: Date) -> AnyShapeStyle {
@@ -288,6 +290,10 @@ private struct ChipFill: ViewModifier {
 /// The card's own sizes: the chat 360 pt tall above the composer, your pills at most 70% of
 /// the card's width.
 enum CardInset {
+    static let chipPadding = Look.Space.x8
+    static let chipIcon = Look.Space.x16
+    static let chipGap = Look.Space.x4
+    static let chipTextWidth = ChatCardGlass.textWidth - 2 * chipPadding - chipIcon - chipGap
     static let chatHeight: CGFloat = 360
     static let bubbleWidth: CGFloat = 280
 }

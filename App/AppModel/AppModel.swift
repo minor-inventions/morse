@@ -209,7 +209,7 @@ final class AppModel {
         keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
         keepHistory = AppDefaults.shared.object(forKey: Self.historyKey) as? Bool ?? true
         if keepHistory {
-            recent = history.load()
+            recent = history.load { historyClearFailures += 1 }
             loadTotals()
         }
         keyMonitor.onEvent = { [weak self] event, action in self?.handle(event, for: action) }

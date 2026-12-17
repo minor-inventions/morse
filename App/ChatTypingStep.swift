@@ -17,14 +17,12 @@ struct ChatTypingStep<Content: View>: View {
     var detail = ScaledType(Look.detailLabel)
 
     var body: some View {
-        // A chip has two 8 pt insets and a 16 pt checkmark with a 4 pt gap.
-        let inset = 2 * Look.Space.x8 + Look.Space.x16 + Look.Space.x4
         let typing = Chat.Typing(
-            full: full, width: ChatCardGlass.textWidth - (live ? 0 : inset),
+            full: full, width: live ? ChatCardGlass.textWidth : CardInset.chipTextWidth,
             font: live ? reading.native() : detail.native(), lines: live ? 2 : 1)
         let open = model.expansion.open == id
         if typing.cut && model.canExpand {
-            let toggle = { model.expansion.toggle(id, typing: typing) }
+            let toggle = { model.expansion.toggle(id) }
             Button(action: toggle) {
                 content(open ? full : typing.preview, open)
                     .multilineTextAlignment(.leading)

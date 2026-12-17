@@ -80,6 +80,8 @@ public final class AgentSession {
     /// some out: for the chat.
     public private(set) var failureDetail: String?
     public var onChange: ((Phase) -> Void)?
+    /// Completed steps for the chat, even when a countdown owns the visible phase.
+    public var onStep: ((String, ChatProgress) -> Void)?
     /// A guide mark the running request drew, for the app to put on screen.
     public var onShow: ((Pointing) -> Void)?
 
@@ -159,17 +161,7 @@ public final class AgentSession {
                         if firstAction == nil, Self.acts(command) { firstAction = clock.now - released }
                         if case .done = command { continue }
                         if case .ask = command { continue }
-                        // A step that ran before the countdown, read late, never covers it.
-                        if case .confirming = phase { continue }
-                        let full = StepWords.describe(command, observation, preview: false)
-                        let next = Phase.acting(StepWords.describe(command, observation))
-                        switch command {
-                        case .type, .typeInto:
-                            chatProgress = .typing(full)
-                            if phase == next { onChange?(next) }  // Distinct texts can share a preview.
-                        default: chatProgress = .step(full)
-                        }
-                        phase = next
+                        completed(command, on: observation)
                     default: break
                     }
                 }
@@ -184,6 +176,22 @@ public final class AgentSession {
             await reader.value
             self?.finish(result, run: id)
         }
+    }
+
+    /// An event can arrive after the next step has already asked to count down.
+    /// Record it once without replacing the countdown or waiting for another phase.
+    func completed(_ command: AgentCommand, on observation: Sight?) {
+        let preview = StepWords.describe(command, observation)
+        let full = StepWords.describe(command, observation, preview: false)
+        let progress: ChatProgress =
+            switch command {
+            case .type, .typeInto: .typing(full)
+            default: .step(full)
+            }
+        onStep?(preview, progress)
+        if case .confirming = phase { return }
+        chatProgress = progress
+        phase = .acting(preview)
     }
 
     /// The take ended without a task to run (nothing heard, no planner set up): say why, in
@@ -312,6 +320,7 @@ public final class AgentSession {
         tick = nil
         guard current == run, case .confirming = phase else { return false }
         let step = StepWords.goingAhead(confirmation.target)
+        onStep?(step, .step(step))
         chatProgress = .step(step)
         phase = .acting(step)
         return true

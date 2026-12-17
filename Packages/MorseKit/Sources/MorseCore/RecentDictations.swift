@@ -97,7 +97,7 @@ public struct RecentDictations: Sendable, Equatable {
         _ text: String, app: String, bundleID: String? = nil, at date: Date = .now, answer: String? = nil,
         steps: [String]? = nil, fullTyping: [Int: String]? = nil
     ) {
-        count = nextID
+        count += 1
         entries.insert(
             Entry(
                 id: count, text: text, app: app, bundleID: bundleID, date: date, answer: answer, steps: steps,

@@ -14,11 +14,16 @@ public struct HistoryFile: Sendable {
     public static let standard = HistoryFile(url: AppIdentity.current.folder.appendingPathComponent("history.json"))
 
     /// A missing or unreadable file is an empty history: dictation never fails over it.
-    public func load(now: Date = .now) -> RecentDictations {
+    public func load(now: Date = .now, onPruneFailure: () -> Void = {}) -> RecentDictations {
         guard let data = try? Data(contentsOf: url),
             let entries = try? JSONDecoder().decode([RecentDictations.Entry].self, from: data)
         else { return RecentDictations() }
-        return RecentDictations(entries: entries, now: now)
+        let recent = RecentDictations(entries: entries, now: now)
+        // Remove expired words from disk even if there is never another dictation.
+        if recent.entries.count < entries.count {
+            do { try save(recent) } catch { onPruneFailure() }
+        }
+        return recent
     }
 
     /// Replaces the file with `recent`, already pruned by `add`.

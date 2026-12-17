@@ -20,11 +20,11 @@ import Testing
         #expect(chip.preview.count < long.preview.count)
         var expansion = Chat.Expansion()
         let id = Chat.StepID(turn: "1", index: 0)
-        expansion.toggle(id, typing: short)
-        #expect(expansion.open == nil)
-        expansion.toggle(id, typing: long)
+        #expect(!short.cut)
+        #expect(long.cut && chip.cut)
+        expansion.toggle(id)
         #expect(expansion.open == id)
-        expansion.toggle(id, typing: long)
+        expansion.toggle(id)
         #expect(expansion.open == nil)
     }
 

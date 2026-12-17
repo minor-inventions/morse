@@ -16,6 +16,9 @@ extension AppModel {
     }
 
     func openChat() {
+        let count = recent.entries.count
+        recent.prune(now: .now)
+        if keepHistory && recent.entries.count < count { saveHistory() }
         chatOpen = true
         showPill()
     }

@@ -168,6 +168,39 @@ private struct NoPosting: InputDriver {
         #expect(drawn.isEmpty)
     }
 
+    @Test("Typing events keep both drafts with the same preview and never cover a later countdown")
+    func typingDuringCountdown() {
+        let session = AgentSession(clock: ManualClock())
+        var previews: [String] = []
+        var drafts: [AgentSession.ChatProgress] = []
+        session.onStep = { step, progress in
+            previews.append(step)
+            drafts.append(progress)
+        }
+        let prefix = String(repeating: "test ", count: 9)
+        session.completed(.type(prefix + "one"), on: nil)
+        let countdown = AgentSession.Phase.confirming(.init(target: "Send", remaining: 3))
+        session.preview(countdown)
+        session.completed(.typeInto(3, prefix + "two"), on: nil)
+        #expect(previews.count == 2)
+        #expect(previews.first == previews.last)
+        #expect(drafts == [.typing("Typing “\(prefix)one”"), .typing("Typing “\(prefix)two”")])
+        #expect(session.phase == countdown)
+        #expect(session.chatProgress == nil)
+    }
+
+    @Test("Yielding to dictation ends a typing turn before a failed voice take")
+    func dismissTyping() {
+        let session = AgentSession(clock: ManualClock())
+        var phases: [AgentSession.Phase] = []
+        session.onChange = { phases.append($0) }
+        session.completed(.type("draft"), on: nil)
+        session.dismiss()
+        #expect(session.chatProgress == nil)
+        session.couldNotStart("Nothing heard")
+        #expect(phases == [.acting("Typing “draft”"), .idle, .failed("Nothing heard")])
+    }
+
     @Test("A send waits out the countdown a second at a time, then runs")
     func countdown() async throws {
         let clock = ManualClock()
