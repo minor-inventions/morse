@@ -24,6 +24,8 @@ public final class Recorder: @unchecked Sendable {
     private var running = false
     private let take = OSAllocatedUnfairLock(initialState: Take())
     private let makeMic: () -> any AudioSource
+    /// Host time (`mach_absolute_time`), the clock chunks are stamped with. Tests stop it.
+    private let hostTime: @Sendable () -> UInt64
     /// Made on the first start and kept: tearing down an audio engine takes
     /// about 200 ms, which would land between key release and paste.
     private var mic: (any AudioSource)?
@@ -71,8 +73,13 @@ public final class Recorder: @unchecked Sendable {
         var chunks: [(AVAudioPCMBuffer, UInt64)] = []
     }
 
-    public init(mic: @escaping () -> any AudioSource = { Microphone() }) {
+    public convenience init(mic: @escaping () -> any AudioSource = { Microphone() }) {
+        self.init(mic: mic, hostTime: { mach_absolute_time() })
+    }
+
+    init(mic: @escaping () -> any AudioSource, hostTime: @escaping @Sendable () -> UInt64) {
         self.makeMic = mic
+        self.hostTime = hostTime
     }
 
     /// Starts recording from the mic, or from `source` in its place (tests,
@@ -96,7 +103,7 @@ public final class Recorder: @unchecked Sendable {
             nonisolated(unsafe) let chunk = chunk
             take.withLock { $0.receive(chunk, end: endTime) }
         }
-        let opened = mach_absolute_time()
+        let opened = hostTime()
         guard let resampler = Resampler(from: format) else {
             source.stop()
             throw RecorderError.unsupportedFormat
@@ -134,7 +141,7 @@ public final class Recorder: @unchecked Sendable {
     /// `stalledAfter` without frames. Quiet frames
     /// still advance the clock, even when every sample is exactly zero.
     public var isStalled: Bool {
-        take.withLock { $0.missingSeconds(at: mach_absolute_time()) >= Self.stalledAfter }
+        take.withLock { [hostTime] in $0.missingSeconds(at: hostTime()) >= Self.stalledAfter }
     }
 
     /// For callers that only need the samples, including discarding a cancelled take.
@@ -152,10 +159,11 @@ public final class Recorder: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard running, let source else { return ([], false) }
-        let stoppedAt = mach_absolute_time()
-        let deadline = ContinuousClock.now + Self.longestTailWait
+        let stoppedAt = hostTime()
+        let wait = Self.longestTailWait.components
+        let deadline = stoppedAt + AVAudioTime.hostTime(forSeconds: Double(wait.seconds) + Double(wait.attoseconds) * 1e-18)
         trace.measure("tail") {
-            while take.withLock({ $0.heardUntil }) < stoppedAt && ContinuousClock.now < deadline {
+            while take.withLock({ $0.heardUntil }) < stoppedAt && hostTime() < deadline {
                 usleep(2_000)
             }
         }
