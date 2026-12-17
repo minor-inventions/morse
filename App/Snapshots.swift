@@ -42,11 +42,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 await PillFilm(model: model, folder: folder.appendingPathComponent("film")).run()
                 if film == "only" { return log.notice("snapshots done") }
             }
-            // `MORSE_SNAPSHOT_PRIVACY=1`: only the panel beside System Settings, for real.
-            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_PRIVACY"] != nil {
-                model.openScreenRecording()
-                return await model.privacyHelper.snapshot(into: folder, save: save)
-            }
+            if await model.snapshotPrivacy(into: folder, save: save) { return }
             await shootPopover(folder.appendingPathComponent("popover.png"))
 
             MainWindow.openSettings(with: openWindow)

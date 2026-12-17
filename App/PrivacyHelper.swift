@@ -248,3 +248,16 @@ struct PrivacyHelperView: View {
         }
     }
 }
+
+#if DEBUG
+    extension AppModel {
+        /// `MORSE_SNAPSHOT_PRIVACY=1`: open Screen Recording for real and shoot only the
+        /// panel beside System Settings. False, doing nothing, when it isn't set.
+        func snapshotPrivacy(into folder: URL, save: (NSWindow, URL) -> Void) async -> Bool {
+            guard ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_PRIVACY"] != nil else { return false }
+            openScreenRecording()
+            await privacyHelper.snapshot(into: folder, save: save)
+            return true
+        }
+    }
+#endif
