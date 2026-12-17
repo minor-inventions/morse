@@ -36,8 +36,10 @@ identity).
 
 CI compiles only what a change touched: a push to main that changes code saves a build of the
 tests and the app, with our own code compiled from scratch (`.github/workflows/warm.yml`).
-If that workflow fails, it opens a GitHub issue linking to the failed run. Merges and betas
-don't wait for it. Pull requests and the merge queue start from the newest saved build,
+The workflow checks that GitHub saved each completed stage under that commit's cache key.
+A missing save appears in the job summary and fails the run. Any failure opens a GitHub
+issue linking to the run. Merges and betas don't wait for it. Pull requests and the merge
+queue start from the newest saved build,
 with every file's time set by its git history so unchanged code isn't rebuilt
 (`.github/actions/check-stage`, `scripts/ci-mtimes.py`). A change to `Package.swift` or
 `project.yml` builds all of our own code again, which `scripts/guards.sh` keeps named

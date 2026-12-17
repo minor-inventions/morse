@@ -29,6 +29,14 @@ jobs:
       max-parallel: 1 # one Mac at a time, so the checks and betas keep theirs
       matrix:
         stage: [tests, build]
+    # Each matrix job sets only its own output. Only completed builds need a cache.
+    outputs:
+      tests: >-
+        ${{ matrix.stage == 'tests' &&
+            ((steps.stage.outcome != 'success' || steps.stage.outputs.ran == 'false') && 'not-built' || steps.stage.outputs.key) || '' }}
+      build: >-
+        ${{ matrix.stage == 'build' &&
+            ((steps.stage.outcome != 'success' || steps.stage.outputs.ran == 'false') && 'not-built' || steps.stage.outputs.key) || '' }}
     # Never a self-hosted runner (scripts/guards.sh).
     runs-on: xcode-27
     timeout-minutes: 45
@@ -67,16 +75,28 @@ jobs:
     permissions:
       actions: write
     steps:
-      - env:
+      - name: Verify saves and prune old builds
+        env:
           GH_TOKEN: ${{ github.token }}
+          tests: ${{ needs.warm.outputs.tests }}
+          build: ${{ needs.warm.outputs.build }}
         run: |
           set -euo pipefail
+          missing=0
           for stage in tests build; do
-            gh cache list --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --key "$stage-" --limit 100 \
-              --json id,key,createdAt \
-              --jq 'group_by(.key | split("-")[1]) | map(sort_by(.createdAt) | reverse | .[1:][]) | .[] | "\(.id) \(.key)"' |
+            caches=$(gh cache list --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --key "$stage-" \
+              --limit 100 --sort created_at --json id,key,createdAt)
+            # cache/save can succeed with just a warning. An older build doesn't count.
+            expected=${!stage}
+            if [[ $expected != not-built ]] && ! jq -e --arg key "$expected" 'any(.[]; .key == $key)' <<<"$caches" >/dev/null; then
+              echo "::error::Missing $stage cache for $GITHUB_SHA"
+              echo "### Missing $stage cache for $GITHUB_SHA" >>"$GITHUB_STEP_SUMMARY"
+              missing=1
+            fi
+            jq -r 'group_by(.key | split("-")[1]) | map(sort_by(.createdAt) | reverse | .[1:][]) | .[] | "\(.id) \(.key)"' <<<"$caches" |
               while read -r id key; do echo "dropping $key"; gh cache delete --repo "$GITHUB_REPOSITORY" "$id"; done
           done
+          exit "$missing"
 
   alert:
     needs: [warm, prune]
@@ -93,4 +113,4 @@ jobs:
           run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
           gh api "repos/$GITHUB_REPOSITORY/issues" --jq .html_url \
             -f title="Warm caches failed on $GITHUB_REF_NAME at ${GITHUB_SHA:0:8}" \
-            -f body="[Inspect the failed run]($run) for $GITHUB_SHA. If the clean build or tests failed, the incremental checks may have missed a regression. Betas publish independently."
+            -f body="[Inspect the failed run]($run) for $GITHUB_SHA. If the clean build or tests failed, the incremental checks may have missed a regression. A missing cache can slow later checks. Betas publish independently."
