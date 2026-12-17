@@ -34,7 +34,9 @@ struct TapeTests {
             var text = ""
             for mark in line {
                 text += String(repeating: " ", count: mark.start - text.count)
-                text += String(repeating: mark.isToday ? (mark.cells == 1 ? "*" : "#") : (mark.cells == 1 ? "." : "="), count: mark.cells)
+                text += String(
+                    repeating: mark.isToday ? (mark.cells == 1 ? "*" : "#") : (mark.cells == 1 ? "." : "="),
+                    count: mark.cells)
             }
             return text
         }
@@ -70,6 +72,14 @@ struct TapeTests {
             (0, 100),  // today, after 4 days off
         ])
         #expect(try picture(days) == [".   .", "", "  .         *"])
+    }
+
+    @Test("A busy week shortens every dash until its line fits Home's column")
+    func busyWeek() throws {
+        // Seven heavy days would take 7 × 10 + 6 = 76 cells; at most 48 fit, so the longest
+        // dash is 6.
+        let week = totals((0..<7).map { (daysAgo: $0, words: 3000 + 100 * $0) })
+        #expect(try picture(week) == ["====== ====== ====== ====== ====== ====== #####"])
     }
 
     @Test("Under the tape: every word since the first day, and the days talked")

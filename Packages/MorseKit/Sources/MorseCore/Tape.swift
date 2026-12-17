@@ -21,15 +21,27 @@ public struct Tape: Equatable, Sendable {
     /// Cells between two days, and the more for each day off between them.
     static let between = 1
     static let perDayOff = 2
+    /// The most cells a line takes: Home's 200-point column holds 55, less the companion's 7
+    /// after this week's line. A busy week shortens every dash until its line fits; 7 days of
+    /// the shortest dash take 27.
+    static let widest = 48
 
     init(_ totals: DailyTotals, today: Date, calendar: Calendar) {
+        lines =
+            stride(from: Self.dashCells.upperBound, through: Self.dashCells.lowerBound, by: -1)
+            .lazy.map { Self.lines(totals, today: today, calendar: calendar, longest: $0) }
+            .first { $0.allSatisfy { ($0.last.map { $0.start + $0.cells } ?? 0) <= Self.widest } }
+            ?? Self.lines(totals, today: today, calendar: calendar, longest: Self.dashCells.lowerBound)
+    }
+
+    private static func lines(_ totals: DailyTotals, today: Date, calendar: Calendar, longest: Int) -> [[Mark]] {
         let words = Dictionary(totals.days.map { ($0.date, $0.words) }, uniquingKeysWith: +)
         let busiest = words.values.max() ?? 0
         let todayKey = DailyTotals.key(today, calendar: calendar)
         let firstKey = totals.firstTalked?.date ?? todayKey
         let first = DailyTotals.date(firstKey, calendar: calendar) ?? today
         let span = calendar.dateComponents([.day], from: calendar.startOfDay(for: first), to: today).day ?? 0
-        lines = (0...max(0, span) / 7).reversed().map { weeksBack in
+        return (0...max(0, span) / 7).reversed().map { weeksBack in
             var line: [Mark] = []
             var cell = 0
             var daysOff = 0
@@ -46,7 +58,7 @@ public struct Tape: Equatable, Sendable {
                 if !line.isEmpty { cell += Self.between }
                 cell += Self.perDayOff * daysOff
                 daysOff = 0
-                let cells = Self.cells(count, busiest: busiest)
+                let cells = Self.cells(count, busiest: busiest, longest: longest)
                 line.append(Mark(start: cell, cells: cells, isToday: key == todayKey))
                 cell += cells
             }
@@ -54,10 +66,10 @@ public struct Tape: Equatable, Sendable {
         }
     }
 
-    static func cells(_ words: Int, busiest: Int) -> Int {
+    static func cells(_ words: Int, busiest: Int, longest: Int = dashCells.upperBound) -> Int {
         guard words >= dashFrom else { return 1 }
-        guard busiest > dashFrom else { return dashCells.upperBound }
+        guard busiest > dashFrom else { return longest }
         let share = Double(words - dashFrom) / Double(busiest - dashFrom)
-        return dashCells.lowerBound + Int((share * Double(dashCells.upperBound - dashCells.lowerBound)).rounded())
+        return dashCells.lowerBound + Int((share * Double(longest - dashCells.lowerBound)).rounded())
     }
 }
