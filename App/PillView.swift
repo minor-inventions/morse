@@ -12,12 +12,32 @@ struct PillView: View {
     @State private var size = CGSize.zero
 
     var body: some View {
+        let card: Bool = if case .chat = model.stage.pill { true } else { false }
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            capsule.padding(.bottom, Pill.shadowRoom)
+            VStack(spacing: 0) {
+                if model.showsChat {
+                    // The conversation on the card, above the composer (or the run sent from it).
+                    ChatBubbles(turns: model.chat, interactive: card)
+                        .padding(.bottom, Look.Space.x4)
+                        .transition(.cardRise(model.motion))
+                }
+                // A run's own pill sits inside the card, off its bottom edge.
+                capsule.padding(.bottom, model.showsChat && !card ? Look.Space.x12 : 0)
+            }
+            .background(alignment: .bottom) {
+                // One glass card holds the conversation and the composer.
+                if model.showsChat { ChatCardGlass().transition(.cardRise(model.motion)) }
+            }
+            .padding(.bottom, Pill.shadowRoom)
         }
         .font(Look.body)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            // With the card open the whole panel takes clicks: one outside the card and the
+            // conversation closes it, as a click in another app does.
+            if card { Color.clear.contentShape(Rectangle()).onTapGesture(perform: model.close) }
+        }
     }
 
     private var capsule: some View {
@@ -39,10 +59,9 @@ struct PillView: View {
                         .transition(.pillFace(model.motion))
                 }
                 .frame(
-                    width: PillPanel.size.width - 20, height: PillPanel.size.height - Pill.shadowRoom,
-                    alignment: .bottom)
+                    width: PillPanel.size.width - 20, height: PillPanel.room, alignment: .bottom)
             }
-            .clipShape(Capsule())
+            .clipShape(PillShape())
             .background(PillSurface(stage: stage))
     }
 
@@ -70,11 +89,11 @@ private struct PillFace: View {
 
     var body: some View {
         switch face {
-        case .mark, .voice, .speaking:
+        case .mark, .voice:
             VoiceFace(model: model, face: face, pill: pill, bright: bright)
         case .key:
             Button(action: model.click) {
-                Text(model.key)
+                Text(model.opensChat ? "Message Morse" : model.key)
                     .font(Look.callout)
                     .foregroundStyle(.white.opacity(0.9))
                     .padding(.horizontal, PillInset.text)
@@ -82,7 +101,7 @@ private struct PillFace: View {
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Talk to Morse")
+            .accessibilityLabel(model.opensChat ? "Message Morse" : "Talk to Morse")
         case .lock:
             Image(systemName: "lock.fill")
                 .font(Look.caption)
@@ -138,6 +157,10 @@ private struct PillFace: View {
             .accessibilityHint("Click to talk to Morse")
         case .download:
             if case .download(let download) = pill { DownloadFace(download: download) }
+        case .strip, .caption, .countdown:
+            if case .assistant(let assist) = pill { AssistFace(assist: assist, model: model) }
+        case .compose:
+            if case .chat(let compose) = pill { ComposeFace(compose: compose, model: model) }
         }
     }
 

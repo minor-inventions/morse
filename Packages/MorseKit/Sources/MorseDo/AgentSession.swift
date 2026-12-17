@@ -39,13 +39,22 @@ public final class AgentSession {
         public var target: String
         /// Whole seconds left.
         public var remaining: Int
+        /// Where the target is on screen (global points, top left), when known: the
+        /// countdown shows there as well as in the pill.
+        public var place: CGRect?
         /// What happens to `target`: "press", or "replace the text in".
         public var action: String
 
-        public init(target: String, remaining: Int, action: String = "press") {
+        public init(target: String, remaining: Int, place: CGRect? = nil, action: String = "press") {
             self.target = target
             self.remaining = remaining
+            self.place = place
             self.action = action
+        }
+
+        /// The same countdown at the same second. Where it shows is only for drawing.
+        public static func == (a: Self, b: Self) -> Bool {
+            a.target == b.target && a.remaining == b.remaining && a.action == b.action
         }
     }
 
@@ -61,6 +70,9 @@ public final class AgentSession {
     /// What ended the last run that failed, by kind only (`AgentError.inputUnconfirmed`,
     /// `URLError -1005`), never its words: for the log.
     public private(set) var failure: String?
+    /// What the last failure means in full, when `.failed`'s one line for the pill leaves
+    /// some out: for the chat.
+    public private(set) var failureDetail: String?
     public var onChange: ((Phase) -> Void)?
 
     /// Seconds a risky step waits.
@@ -74,6 +86,9 @@ public final class AgentSession {
     private var work: Task<Void, Never>?
     private var ending: Task<Void, Never>?
     private var disarm: Task<Void, Never>?
+    /// The countdown's current second, and whether "Now" cut it short.
+    private var tick: Task<Void, any Error>?
+    private var hurried = false
     private var escaped: ContinuousClock.Instant?
     /// Each run's id, so a late event from a stopped run changes nothing.
     private var current = UUID()
@@ -111,6 +126,7 @@ public final class AgentSession {
         said = nil
         firstAction = nil
         failure = nil
+        failureDetail = nil
         escapeArmed = false
         phase = .thinking(task)
         let hooks = Hooks(
@@ -147,11 +163,13 @@ public final class AgentSession {
         }
     }
 
-    /// The take ended without a task to run (nothing heard, no planner set up): say why.
-    public func couldNotStart(_ why: String) {
+    /// The take ended without a task to run (nothing heard, no planner set up): say why, in
+    /// one short line, and in full when that leaves something out.
+    public func couldNotStart(_ why: String, detail: String? = nil) {
         guard !phase.isRunning else { return }
         stopRun()
         failure = nil
+        failureDetail = detail
         end(.failed(why))
     }
 
@@ -216,6 +234,8 @@ public final class AgentSession {
         current = UUID()
         work?.cancel()
         work = nil
+        tick?.cancel()
+        tick = nil
         disarm?.cancel()
         escaped = nil
         escapeArmed = false
@@ -226,16 +246,40 @@ public final class AgentSession {
         said = text
     }
 
-    /// The countdown: `countdown` seconds, one tick a second. False when stopped meanwhile.
+    /// "Now", during a countdown: the step goes ahead at once.
+    public func goNow() {
+        guard case .confirming = phase else { return }
+        hurried = true
+        tick?.cancel()
+    }
+
+    /// The countdown: `countdown` seconds, one tick a second, unless "Now" ends it sooner.
+    /// False when stopped meanwhile.
     private func confirm(_ confirmation: Confirmation, run: UUID) async -> Bool {
+        hurried = false
         for remaining in stride(from: Self.countdown, to: 0, by: -1) {
             guard current == run, phase.isRunning else { return false }
-            let countdown = Countdown(target: confirmation.target, remaining: remaining, action: confirmation.action)
-            phase = .confirming(countdown)
-            do { try await clock.sleep(for: .seconds(1)) } catch { return false }
+            phase = .confirming(
+                Countdown(
+                    target: confirmation.target, remaining: remaining, place: confirmation.place,
+                    action: confirmation.action))
+            // Its own task, so "Now" can end this second without stopping the run.
+            let second = Task { [clock] in try await clock.sleep(for: .seconds(1)) }
+            tick = second
+            do {
+                try await withTaskCancellationHandler {
+                    try await second.value
+                } onCancel: {
+                    second.cancel()
+                }
+            } catch {
+                guard hurried, current == run else { return false }
+            }
+            if hurried { break }
         }
+        tick = nil
         guard current == run, case .confirming = phase else { return false }
-        phase = .acting("Going ahead: \(confirmation.target)")
+        phase = .acting(StepWords.goingAhead(confirmation.target))
         return true
     }
 
@@ -243,14 +287,21 @@ public final class AgentSession {
         guard current == run else { return }
         work = nil
         if case .failure(let error) = result { failure = Self.kind(error) }
+        // The pill gets one short line; the chat, the whole of it.
         switch result {
         case .success(.done(let summary)): end(.finished(summary ?? said))
-        case .success(.outOfTurns): end(.failed("Morse couldn't finish it. Try saying it another way."))
+        case .success(.outOfTurns):
+            failureDetail = "Morse couldn't finish it. Try saying it another way."
+            end(.failed("Morse couldn't finish it"))
         case .failure(let error as AgentError) where error == .stopped: end(.stopped("Stopped"))
         case .failure(is CancellationError): end(.stopped("Stopped"))
-        case .failure(let error as AgentError): end(.failed(error.description))
+        case .failure(let error as AgentError):
+            failureDetail = error.description
+            end(.failed(error.line))
         case .failure(let error as AssistantError): end(.failed(error.spoken(provider: "The planner")))
-        case .failure: end(.failed("Something went wrong, so Morse stopped."))
+        case .failure:
+            failureDetail = "Something went wrong, so Morse stopped."
+            end(.failed("Something went wrong"))
         }
     }
 
@@ -285,6 +336,10 @@ public final class AgentSession {
 /// A step as the user reads it in the pill: never coordinates, and only as much of what's
 /// typed as fits.
 public enum StepWords {
+    /// The step a countdown let through: kept in sight in the chat after the run.
+    public static func goingAhead(_ target: String) -> String { "Going ahead: \(target)" }
+    public static func isGoingAhead(_ step: String) -> Bool { step.hasPrefix("Going ahead: ") }
+
     public static func describe(_ command: AgentCommand, _ observation: Sight?) -> String {
         switch command {
         case .open(.web(let url)): "Opening \(url.host ?? "the page")"

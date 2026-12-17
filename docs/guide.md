@@ -278,8 +278,20 @@ you to choose a model; continue with ChatGPT again or pick another account.
 
 Hold **⌃⇧Space**, say what you want done, and let go: Morse does it on your Mac. "Open
 gmail" opens Gmail in your browser; "reply on my way to this message" clicks, types and sends.
-The words show in a capsule at the bottom of the screen as you say them, then each step as
-Morse takes it. A request over 30 seconds is dropped, never carried out cut short. Change the key in **Settings → Shortcuts**.
+The words show in the pill at the bottom of the screen, the one dictation uses, as you say
+them, then each step as Morse takes it. What Morse says about the request is written there and
+read aloud with the voice on this Mac; turn off **Speak replies** (Settings → Assistant) to
+only read it. Esc stops it reading. A request over 30 seconds is dropped, never carried out
+cut short.
+
+**Typing instead.** With an assistant picked, click the pill: it opens into a glass card
+with a message field at the bottom and, above it, your recent requests, the steps Morse took
+(folded into one; click to see each) and its replies. A request sent from the card keeps the
+card in view while it runs. Type a request and press
+Return, or dictate into the card (its mic, or ⌥Space), and Morse carries it out like a spoken
+one. Esc or a click elsewhere closes the card; right-click it to clear the chat. In the pill a
+failure is one short line; the chat has the whole of it. A request within 10 minutes of the last one is a
+follow-up ("now send it"): see Privacy for what goes with it. Change the key in **Settings → Shortcuts**.
 
 How it works: Morse looks at the screen (a picture of the whole display and the controls of
 the app it works in, numbered: the app in front, or the one it just opened) while you talk,
@@ -300,8 +312,9 @@ key. A local model can't plan these yet. A request that only opens something ("o
 started when you pressed the key is dropped unused, and nothing goes to the planner. A web search said this way opens Google
 in your browser; with a password showing, nothing opens.
 
-**Before it sends, deletes or pays**, Morse counts down 3 seconds in the capsule. Press Esc to
-stop it. Morse's own rules decide which steps count (a Send, Delete or Buy button, a password
+**Before it sends, deletes or pays**, Morse counts down 3 seconds in the pill and circles what
+it's about to press on screen. Press Esc or **Cancel** to stop it, or **Now** to go ahead at once
+(in Drive mode, moving the mouse stops it instead). Morse's own rules decide which steps count (a Send, Delete or Buy button, a password
 field, Return in a payment window); with a decision model picked (below), a step the rules
 aren't sure of can get a countdown too, never lose one. Esc twice stops anything. Morse refuses to
 type into a password field, and tells the planner never to type a password, a card number or a
@@ -336,10 +349,12 @@ cleanup or the assistant. Morse listens while you hold the key, or tap to record
 voice is never kept. The dictation key always dictates: what you say with it is pasted, never
 sent to the assistant. Only the do-it key reaches the assistant.
 
-Dictation keeps one local history of up to 500 entries from the last 7 days.
+Morse keeps one local history of up to 500 entries from the last 7 days: your dictations, on
+the Dictation page, and your Do it requests, spoken or typed, with the steps Morse took and its
+reply, in the card's chat. It stays on this Mac.
 Open **History options** (•••, beside the page title) to turn off saving and keep only this
-session in memory. **Clear all Morse history…** clears it, including entries hidden by
-an app filter. These controls only affect Morse’s own history.
+session in memory. **Clear all Morse history…** clears it, the chat included, along with
+entries hidden by an app filter. These controls only affect Morse’s own history.
 For the numbers beside Dictation and on Insights, Morse also keeps a small file of daily counts
 (`totals.json`): dates and numbers only, never what you said. It follows the same switch:
 clearing history deletes it, and with saving off the numbers last only until Morse quits.
@@ -365,11 +380,13 @@ It goes online for these, and nothing else:
   gets what you asked, a picture of the whole display (password managers and Morse's own
   windows left out), the names of the app it works in and the app in front, that app's
   controls (their names, values and places; a password field's place only, never its name or
-  contents) and the steps taken so far, once per look, only while the request runs. Morse
+  contents) and the steps taken so far, once per look, only while the request runs. A request
+  within 10 minutes of the one before also carries the earlier requests of that conversation
+  (up to 3) and Morse's replies to them, as text: never their steps or screens. Morse
   starts its first look when you press the key, so the first step doesn't wait for it, and
-  sends it only once you let go; if no request comes of it, the look is dropped. It never
-  looks between requests, and sends nothing while a password field is focused, secure typing
-  is on or a password manager is in front.
+  sends it only once you let go; if no request comes of it, the look is dropped. A typed
+  request is looked at once you send it. It never looks between requests, and sends nothing
+  while a password field is focused, secure typing is on or a password manager is in front.
 - A Do it request that only opens something ("open Gmail", "go to example.com") sends nothing
   from Morse: it hands the address to your default browser, which loads it as if you'd typed
   it. A web search you ask Do it for opens a search site with your words in the address,

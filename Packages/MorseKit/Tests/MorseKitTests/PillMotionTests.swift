@@ -13,8 +13,6 @@ struct PillMotionTests {
             (.listening, false, .voice, .solid),
             (.handsFree, false, .voice, .solid),
             (.working, false, .dots, .solid),
-            (.looking, false, .dots, .solid),
-            (.answering, false, .speaking, .solid),
             (.cleaning("Groq"), false, .dots, .solid),
             (.problem(.noSound), false, .problem, .solid),
             (.hint("⌥Space"), false, .hint, .solid),
@@ -26,11 +24,11 @@ struct PillMotionTests {
         #expect(pill.surface(hovering: hovering) == surface)
     }
 
-    @Test("The idle dot and both voices keep the same companion during interruptions")
+    @Test("The idle dot and the voice keep the same companion during interruptions")
     func companion() {
         var stage = PillStage()
         let idle = stage.face.transitionID
-        for pill in [Pill.listening, .handsFree, .answering, .answering, .listening, .idle] {
+        for pill in [Pill.listening, .handsFree, .listening, .idle] {
             _ = stage.show(pill)
             #expect(stage.face.transitionID == idle)
         }
@@ -39,20 +37,6 @@ struct PillMotionTests {
         for face in [Pill.Face.key, .lock, .lockNote, .dots, .problem, .hint, .download] {
             #expect(face.transitionID == face)
             #expect(face.transitionID != idle)
-        }
-    }
-
-    @Test("Only playback permits the voice glow")
-    func voiceCues() {
-        var stage = PillStage()
-        for pill in [
-            Pill.idle, .listening, .handsFree, .working, .looking, .answering, .answering, .listening,
-            .problem(.noSound), .idle,
-        ] {
-            _ = stage.show(pill)
-            #expect(stage.playback == (pill == .answering))
-            #expect(stage.showsGlow(solid: false) == stage.playback)
-            #expect(!stage.showsGlow(solid: true))
         }
     }
 

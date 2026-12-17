@@ -1,33 +1,169 @@
 #if DEBUG
-    import AppKit
     import MorseDo
+    import MorseShell
 
     extension DoCoordinator {
-        /// Each state of the do-it capsule, for `just snapshots`: shown with no run behind it,
-        /// each handed to `save` with the panel's window, then cleared.
-        func snapshotStates(_ save: (String, NSWindow) async -> Void) async {
-            let states: [(String, AgentSession.Phase, String?)] = [
-                ("listening", .listening("open gmail and reply on my way to Sam"), nil),
-                ("thinking", .thinking("open gmail and reply on my way to Sam"), nil),
-                ("acting", .acting("Typing “on my way”"), "Replying to Sam"),
-                ("countdown", .confirming(.init(target: "Send", remaining: 3)), nil),
-                (
-                    "countdown-long",
+        /// Each state the assistant shows in the pill, for `just snapshots`, with no run behind it.
+        static let snapshotSessions: [(String, SharedPill.Session)] = [
+            ("listening", .init(.listening(""))),
+            ("listening-words", .init(.listening("open gmail and reply on my way to Sam"))),
+            ("thinking", .init(.thinking("open gmail and reply on my way to Sam"))),
+            ("acting", .init(.acting("Opening mail.google.com"))),
+            ("escape", .init(.acting("Typing “on my way”"), escapeArmed: true)),
+            (
+                "saying",
+                .init(
+                    .acting("Typing “on my way”"), said: "I wrote “On my way!” to Sam. Sending in 3 seconds.",
+                    speaking: true)
+            ),
+            ("countdown", .init(.confirming(.init(target: "Send", remaining: 3)))),
+            (
+                "countdown-long",
+                .init(
                     .confirming(
-                        .init(target: "Delete all 214 conversations in the Archive folder permanently", remaining: 2)),
-                    nil
-                ),
-                ("failed-long", .failed(AgentError.privateScreen.description), nil),
-                ("done", .finished("Replied to Sam"), nil),
-                ("failed", .failed("Pick ChatGPT, OpenAI or Anthropic for the assistant in Settings."), nil),
-                ("stopped", .stopped("Stopped before Send"), nil),
-            ]
-            for (name, phase, said) in states {
-                session.preview(phase, said: said)
-                try? await Task.sleep(for: .milliseconds(400))
-                if let window = panelWindow { await save("do-\(name)", window) }
+                        .init(target: "Delete all 214 conversations in the Archive folder permanently", remaining: 2)))
+            ),
+            ("done", .init(.finished("Replied to Sam"), speaking: true)),
+            ("failed", .init(.failed("Pick a model for the assistant in Settings"))),
+            ("failed-private", .init(.failed(AgentError.privateScreen.line))),
+            ("stopped", .init(.stopped("Stopped before Send"))),
+        ]
+    }
+#endif
+
+#if DEBUG
+    import AppKit
+    import MorseCore
+
+    extension AppModel {
+        /// For `MORSE_SNAPSHOTS`: each assistant state in the pill, then the chat open over a
+        /// made-up conversation, in light and dark, each handed to `save` with its name.
+        func snapshotAssistant(_ save: (NSWindow, String) -> Void) async {
+            let real = recent
+            defer {
+                showForSnapshot(recent: real)
+                NSApp.appearance = nil
+                closeChat()
+                snapshotPillDone()
             }
-            session.dismiss()
+            for (look, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
+                NSApp.appearance = appearance
+                for (name, session) in DoCoordinator.snapshotSessions {
+                    let panel = snapshotPill(SharedPill.shown(dictation: .idle, session: session), level: 0.6)
+                    try? await Task.sleep(for: .milliseconds(400))
+                    save(panel, "pill-do-\(name)\(look)")
+                }
+                showForSnapshot(recent: Self.snapshotChat)
+                let midrun = SharedPill.Session(.acting("Typing “see you at 1”"))
+                let live = Chat.Live(
+                    request: "Tell Priya I'll be there at 1", steps: ["Opening mail.google.com", "Clicking"])
+                pill.dictationKey = "⌥Space"
+                pill.showsChat = true
+                for (name, shown, running) in [
+                    ("chat", Pill.chat(.ready), false), ("chat-dictating", .chat(.listening), false),
+                    ("chat-midrun", SharedPill.shown(dictation: .idle, session: midrun), true),
+                ] {
+                    pill.chat = Chat.turns(history: recent.entries, live: running ? live : nil)
+                    let panel = snapshotPill(shown, level: 0.6)
+                    try? await Task.sleep(for: .milliseconds(500))
+                    save(panel, "pill-\(name)\(look)")
+                }
+                pill.showsChat = false
+            }
+        }
+
+        /// The mock-up's conversation: yesterday's calendar requests, then today's reply.
+        static var snapshotChat: RecentDictations {
+            var made = RecentDictations()
+            let now = Date.now
+            made.add(
+                "What’s on my calendar tomorrow?", app: "Calendar", at: now - 86_400,
+                answer: "Two meetings: design sync at 10 and an interview at 2.", steps: ["Opening Calendar"])
+            made.add(
+                "Move the design sync to 11", app: "Calendar", at: now - 86_000, answer: "Done. It’s at 11 now.",
+                steps: ["Moved “Design sync” to 11:00"])
+            made.add("Ship it after lunch.", app: "Messages", at: now - 3_000)
+            made.add(
+                "Reply to Priya and say Wednesday works", app: "Google Chrome", at: now - 300,
+                answer:
+                    "I wrote “Wednesday works for me, see you then!” and sent it to Priya. She suggested the new ramen place near the office, so I left that as it was.",
+                steps: [
+                    "Opening mail.google.com", "Found “Lunch next week?” from Priya", "Typing “Wednesday works”",
+                    "Going ahead: Send",
+                ])
+            return made
+        }
+
+        /// For the pill stage: a longer conversation of short exchanges, so the fade above the
+        /// newest one shows on any background.
+        static var stageChat: RecentDictations {
+            var made = RecentDictations()
+            let now = Date.now
+            for (asked, app, ago, reply, steps) in [
+                (
+                    "What’s on my calendar tomorrow?", "Calendar", 86_400.0, "Design sync at 10, interview at 2.",
+                    ["Opening Calendar"]
+                ),
+                (
+                    "Move the design sync to 11", "Calendar", 86_000, "Done. It’s at 11 now.",
+                    ["Moved “Design sync” to 11:00"]
+                ),
+                ("Open the Q3 deck", "Keynote", 5_400, "It’s open in Keynote.", ["Opening Keynote"]),
+                (
+                    "Turn on Do Not Disturb", "System Settings", 1_800, "Do Not Disturb is on until 5.",
+                    ["Opening Control Center", "Clicking Do Not Disturb"]
+                ),
+                (
+                    "Reply to Priya and say Wednesday works", "Google Chrome", 300,
+                    "Sent: “Wednesday works for me, see you then!”",
+                    ["Opening mail.google.com", "Typing “Wednesday works”", "Going ahead: Send"]
+                ),
+            ] {
+                made.add(asked, app: app, at: now - ago, answer: reply, steps: steps)
+            }
+            return made
+        }
+    }
+#endif
+
+#if DEBUG
+    import Foundation
+
+    extension AppModel {
+        /// `just run MORSE_PILL_STAGE=1`: holds a pill state on the real screen, over whatever
+        /// is behind it, for live screenshots of the glass. Each distributed notification
+        /// `fyi.savi.morse.pill-stage`, object "<name>", shows one of
+        /// `DoCoordinator.snapshotSessions`' names, "chat" or "chat-midrun" (made-up
+        /// conversation), and "off" puts back what Morse is really doing. Debug builds only.
+        func watchPillStage() {
+            guard ProcessInfo.processInfo.environment["MORSE_PILL_STAGE"] == "1" else { return }
+            log.notice("pill stage: states can be shown on request")
+            DistributedNotificationCenter.default().addObserver(
+                forName: .init("fyi.savi.morse.pill-stage"), object: nil, queue: .main
+            ) { [weak self] note in
+                let name = note.object as? String ?? "off"
+                MainActor.assumeIsolated { self?.stage(name) }
+            }
+        }
+
+        private func stage(_ name: String) {
+            pill.showsChat = false
+            if name == "off" { return snapshotPillDone() }
+            if name == "chat" || name == "chat-midrun" {
+                // The made-up conversation is drawn only, never put in history.
+                let running = name == "chat-midrun"
+                let live = Chat.Live(
+                    request: "Tell Priya I'll be there at 1", steps: ["Opening mail.google.com", "Clicking"])
+                pill.dictationKey = "⌥Space"
+                pill.showsChat = true
+                pill.chat = Chat.turns(history: Self.stageChat.entries, live: running ? live : nil)
+                let shown =
+                    running ? SharedPill.shown(dictation: .idle, session: .init(.acting("Clicking"))) : .chat(.ready)
+                _ = snapshotPill(shown, level: 0.6)
+            } else if let session = DoCoordinator.snapshotSessions.first(where: { $0.0 == name })?.1 {
+                _ = snapshotPill(SharedPill.shown(dictation: .idle, session: session), level: 0.6)
+            }
+            log.notice("pill stage: \(name, privacy: .public)")
         }
     }
 #endif

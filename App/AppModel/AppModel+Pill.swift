@@ -18,13 +18,24 @@ extension AppModel {
             case .problem: .problem
             }
         // An idle click always means Dictation. Do not give it another meaning
-        // when only Assistant is on.
-        pill.suspended = doing.visible || (!dictationEnabled && phase == .idle)
-        pill.key = activeKeys.tapKey?.label ?? ""
-        pill.show(
-            Pill(
-                shown, handsFree: trigger.isHandsFree, problem: currentProblem, download: download, hint: hint,
-                blockedBy: blockedBy, cleaningWith: cleaningWith))
+        // when only Assistant is on. The assistant's session shows in the same pill (`SharedPill`).
+        pill.suspended = !doing.visible && !chatOpen && !dictationEnabled && phase == .idle
+        pill.hiddenFromCaptures = doing.visible && doing.drive && !AppDefaults.snapshotting
+        let dictationKey = activeKeys.tapKey?.label ?? ""
+        pill.key = dictationKey
+        // With the assistant on, a click opens the chat: hovering says so.
+        pill.opensChat = assistant.isOn
+        let dictation = Pill(
+            shown, handsFree: trigger.isHandsFree, problem: currentProblem, download: download, hint: hint,
+            blockedBy: blockedBy, cleaningWith: cleaningWith)
+        // A request sent from the card keeps the chat up while it runs and ends.
+        if chatFollowsRun, !doing.visible { chatFollowsRun = false }
+        pill.showsChat = chatOpen || chatFollowsRun
+        if pill.showsChat {
+            pill.chat = Chat.turns(history: recent.entries, live: chatFollowsRun ? doing.live : nil)
+            pill.dictationKey = activeKeys.holdKey?.label ?? dictationKey
+        }
+        pill.show(SharedPill.shown(dictation: dictation, session: doing.shown, chatOpen: chatOpen))
         if phase == .listening {
             guard levels == nil else { return }
             levels = Task { [weak self] in

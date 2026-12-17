@@ -1,0 +1,118 @@
+import Foundation
+import MorseCore
+import MorseDo
+
+/// The chat with the assistant: what floats above the card when the pill is clicked, and the
+/// earlier exchanges a follow-up carries. Both come from the assistant's entries in history
+/// (`RecentDictations`), kept only on this Mac, so clearing it clears the chat.
+public enum Chat {
+    /// One exchange: what the user asked, the steps Morse took, and its reply.
+    public struct Turn: Equatable, Sendable, Identifiable {
+        public let id: String
+        /// The day's label ("Today"), on the first turn of each day shown.
+        public let day: String?
+        public let request: String
+        public let steps: [String]
+        /// Nil while it runs.
+        public let reply: String?
+        /// Under way: its steps show one by one as they happen. Once it ends they fold into
+        /// one chip, but for the steps a countdown let through, which stay in sight.
+        public let live: Bool
+
+        public init(
+            id: String, day: String? = nil, request: String, steps: [String], reply: String?, live: Bool = false
+        ) {
+            self.id = id
+            self.day = day
+            self.request = request
+            self.steps = steps
+            self.reply = reply
+            self.live = live
+        }
+
+        /// The steps that waited on a countdown and went ahead ("Going ahead: Send").
+        public var risky: [String] { steps.filter(StepWords.isGoingAhead) }
+    }
+
+    /// The request under way, for the chat while it runs.
+    public struct Live: Equatable, Sendable {
+        public var request: String
+        public var steps: [String]
+
+        public init(request: String, steps: [String]) {
+            self.request = request
+            self.steps = steps
+        }
+    }
+
+    /// The most turns shown: fewer, with room, rather than many squeezed in.
+    public static let shown = 6
+
+    /// Oldest first: the newest `shown` exchanges in `history` (newest first, as kept), then
+    /// the one under way.
+    public static func turns(
+        history: [RecentDictations.Entry], live: Live? = nil, now: Date = .now, calendar: Calendar = .current
+    ) -> [Turn] {
+        var turns: [Turn] = []
+        var day: Date?
+        func label(for date: Date) -> String? {
+            let start = calendar.startOfDay(for: date)
+            guard start != day else { return nil }
+            day = start
+            return Self.label(start, now: now, calendar: calendar)
+        }
+        let kept = history.filter(\.isAssistant).prefix(live == nil ? shown : shown - 1).reversed()
+        for entry in kept {
+            turns.append(
+                Turn(
+                    id: "\(entry.id)", day: label(for: entry.date), request: entry.text, steps: entry.steps ?? [],
+                    reply: entry.answer.flatMap { $0.isEmpty ? nil : $0 }))
+        }
+        if let live {
+            turns.append(
+                Turn(id: "live", day: label(for: now), request: live.request, steps: live.steps, reply: nil, live: true)
+            )
+        }
+        return turns
+    }
+
+    static func label(_ day: Date, now: Date, calendar: Calendar) -> String {
+        if calendar.isDate(day, inSameDayAs: now) { return "Today" }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+            calendar.isDate(day, inSameDayAs: yesterday)
+        {
+            return "Yesterday"
+        }
+        return day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
+    }
+
+    /// What a finished run's folded steps say: "1 step", "4 steps".
+    public static func folded(_ count: Int) -> String { count == 1 ? "1 step" : "\(count) steps" }
+
+    /// A request soon after another is a follow-up ("now send it"): within this long of the
+    /// last one, the earlier requests and replies go with it.
+    public static let followUpWindow: TimeInterval = 10 * 60
+    /// The most earlier exchanges a follow-up carries.
+    public static let followUpMost = 3
+
+    /// What the planner gets for `request`: the request alone, or after the earlier requests
+    /// Morse carried out in this conversation and its replies, as text. A conversation is
+    /// requests each within `followUpWindow` of the next. Never steps or anything on screen.
+    public static func task(_ request: String, history: [RecentDictations.Entry], now: Date = .now) -> String {
+        var earlier: [RecentDictations.Entry] = []
+        var after = now
+        for entry in history where entry.steps != nil {
+            guard after.timeIntervalSince(entry.date) <= followUpWindow, earlier.count < followUpMost else { break }
+            earlier.append(entry)
+            after = entry.date
+        }
+        guard !earlier.isEmpty else { return request }
+        var lines = ["Earlier in this conversation, oldest first:"]
+        for entry in earlier.reversed() {
+            lines.append("- The user asked: \(entry.text)")
+            if let answer = entry.answer, !answer.isEmpty { lines.append("  You replied: \(answer)") }
+        }
+        lines.append("Now the user asks: \(request)")
+        return lines.joined(separator: "\n")
+    }
+}
