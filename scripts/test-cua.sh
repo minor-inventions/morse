@@ -76,4 +76,14 @@ expect 1 "Driver added"
 printf '\n' >>"$app/Contents/Info.plist"
 embed
 expect 1 "Seal broken"
-echo "Signed again when the driver was added or taken away, or the seal broke; never when nothing changed."
+# A Swift change: Xcode links its debug dylib again, unsigned, and signs the app after this step.
+dylib="$app/Contents/MacOS/Fixture.debug.dylib"
+cp /usr/bin/true "$dylib"
+codesign --remove-signature "$dylib"
+embed
+[[ ! -s $signings ]] || { echo "Signed an app holding code Xcode just linked"; exit 1; }
+codesign --force --sign - "$dylib"
+codesign --force --sign - "$app"
+expect 0 "Code linked"
+echo "Signed again when the driver was added or taken away, or the seal broke; never when nothing changed"
+echo "or Xcode had just linked code it signs next."
