@@ -547,7 +547,7 @@ picked, and speaks the streamed answer.
   local connections skip this step. The API provider learns only that a
   question may follow. The question itself goes only once it has ended.
 - *Do it (computer use)*. Holding ⌃⇧Space records only while held; on release the whole
-  take is transcribed on this Mac and the request runs (`MorseDo/AgentRun.swift`). Each
+  take is transcribed on this Mac and the request runs (a take past 30 s is dropped, never run) (`MorseDo/AgentRun.swift`). Each
   look (`MacObserver.swift`) captures the whole display (password managers and Morse's own
   windows left out; Morse's capsule has `sharingType = .none`) and reads the controls of the
   app it works in (the front app, or the app its last `open` opened), never a secure field's
@@ -568,7 +568,8 @@ picked, and speaks the streamed answer.
   countdown: one that doesn't answer adds it too, and with no decision model a step the rules
   can't clear (keys, a typed return, a point they can't read) counts down. Esc twice stops any
   request, and in Drive mode any input of the user's own (told apart by `morseInputTag`) takes
-  over; Drive's keys go only to the app worked in while it's in front. Background mode posts
+  over; Drive's keys go only to the app worked in while it's in front, posted to its process so
+  Morse's own hotkeys (Esc, its keys) never take one as the user's. Background mode posts
   through the pinned, verified Cua Driver (ADR 0087); a lost answer after input ends the run
   and the input is never resent. Logs keep step names and milliseconds only.
 - *Decision model*. With Settings → Assistant → Decision model set to OpenAI, a do-it step

@@ -14,10 +14,12 @@ final class DoMicrophone {
         /// The words so far.
         case partial(String)
         case finished(Result<String, any Error>)
+        /// The take went past `longest` with the key still down: the mic is off, and nothing runs.
+        case tooLong
     }
 
     static let partialEvery: Duration = .milliseconds(800)
-    /// A take that goes past this ends there, as if the key went up.
+    /// A take that goes past this is dropped, never carried out cut short.
     static let longest = 30.0
 
     private var capture: (recorder: Recorder, queue: DispatchQueue)?
@@ -54,7 +56,8 @@ final class DoMicrophone {
                 guard let self, !Task.isCancelled, generation == id else { return }
                 let samples = recorder.recent(seconds: Self.longest + 1)
                 if samples.count > Int(Double(Audio.sampleRate) * Self.longest) {
-                    finish()
+                    cancel()
+                    report(.tooLong)
                     return
                 }
                 guard samples.count >= heard + Audio.shortest, Audio.loudness(samples) >= Audio.silence else {
