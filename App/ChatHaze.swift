@@ -137,7 +137,9 @@ struct HazeMask: Equatable {
     let size: CGSize
     let start: CGFloat
     let full: CGFloat
-    static let side: CGFloat = 56
+    /// Wider than the 60 pt the panel leaves beside the card, so the haze thins out across the
+    /// card's own edges and never shows a side.
+    static let side: CGFloat = 120
     static let bottom: CGFloat = 16
 
     /// How much shows `y` points down from the top: 0 above `start`, 1 from `full` on.
