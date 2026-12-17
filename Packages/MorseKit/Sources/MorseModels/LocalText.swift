@@ -135,7 +135,7 @@ struct LocalCleanup: Cleanup {
 
     /// A concrete correction helps the small downloaded model distinguish a
     /// replacement from a range, without applying a text rewrite to every number.
-    private var instructions: String {
+    var instructions: String {
         guard examples else { return CleanupPrompt.system }
         return CleanupPrompt.system + """
 
