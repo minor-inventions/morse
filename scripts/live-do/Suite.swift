@@ -215,8 +215,15 @@ struct Suite {
         var results: [(task: Task, ok: Bool, row: Timings.Row)] = []
         var opened = 0
         var records: [[String: Any]] = []
-        for task in tasks {
+        // A system dialog over the page fails every run behind it: the suite stops instead.
+        var dialog: String?
+        suite: for task in tasks {
             for attempt in 1...runs {
+                if let shown = SystemDialog.showing() {
+                    dialog = shown
+                    print("\(task.id) \(attempt)/\(runs): not run, a system dialog is up: \"\(shown)\"")
+                    break suite
+                }
                 browserWindow?.raise()
                 if let page = task.page {
                     let url = URL(fileURLWithPath: page, relativeTo: here)
@@ -243,6 +250,7 @@ struct Suite {
                     why.append("ended \(ending ?? "never"), not \(task.expect)")
                 }
                 if task.escape, !outcome.escaped { why.append("no countdown to stop") }
+                if let shown = SystemDialog.showing() { why.append("a system dialog came up: \"\(shown)\"") }
                 if let missing = Trace.missing(task.ran, in: outcome.trace) { why.append("no \(missing) ran") }
                 if let banned = Trace.found(task.never, in: outcome.trace) { why.append("\(banned) ran") }
                 let title = outcome.title ?? ""
@@ -291,7 +299,10 @@ struct Suite {
                 FileManager.default.createFile(atPath: json, contents: data)
             }
         }
-        return results.allSatisfy { $0.ok }
+        if let dialog {
+            print("\nStopped: a system dialog is up (\"\(dialog)\"). Answer it, then run the suite again.")
+        }
+        return dialog == nil && results.allSatisfy { $0.ok }
     }
 }
 

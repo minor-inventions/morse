@@ -145,7 +145,9 @@ table of each phase from the key's release (transcript, observe, the planner's f
 first line, the gate, the first step) as medians, read from `agent-steps.jsonl`. A run that
 fails prints its trace: the planner's lines and what came of each, which only live-test builds
 write, to live-do's own temporary folder, deleted once read. The suite works in a new Chrome
-window that it closes at the end; `--decider` and `--drive` hold for its launch only. When it
+window that it closes at the end; `--decider` and `--drive` hold for its launch only. A macOS
+dialog (a permission or password prompt) covers the page and fails every run behind it, so the
+suite stops when one is up, says what it asks, and leaves it for you to answer. When it
 ends, or on ⌃C, Morse Dev quits, since it would go on tracing. `just live-do "<request>"` says
 one request the same way. Run it before landing a change to Do it.
 
