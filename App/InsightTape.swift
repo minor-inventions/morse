@@ -8,24 +8,14 @@ struct InsightTape: View {
     let tape: Tape
 
     private typealias Size = Look.Print.Tape
-    /// A mark's ends sit this far inside its cells, so a dot is round and centered.
-    private static let inset = (Size.cell - Size.thickness) / 2
 
     var body: some View {
         let lastCells = tape.lines.last?.last.map { $0.start + $0.cells } ?? 0
         let companionStart = CGFloat(lastCells + Size.companionGap) * Size.cell
         ZStack(alignment: .topLeading) {
             ForEach(Array(tape.lines.enumerated()), id: \.offset) { row, line in
-                ForEach(line, id: \.start) { mark in
-                    Capsule()
-                        .fill(mark.isToday ? Look.now : Look.tapeMark)
-                        .frame(
-                            width: CGFloat(mark.cells) * Size.cell - 2 * Self.inset, height: Size.thickness
-                        )
-                        .offset(
-                            x: CGFloat(mark.start) * Size.cell + Self.inset,
-                            y: (CGFloat(row) + 0.5) * Size.line - Size.thickness / 2)
-                }
+                TapeLine(marks: line, cell: Size.cell, height: Size.line)
+                    .offset(y: CGFloat(row) * Size.line)
             }
             TapeCompanion()
                 .offset(
@@ -37,6 +27,30 @@ struct InsightTape: View {
             height: CGFloat(tape.lines.count) * Size.line, alignment: .topLeading
         )
         .accessibilityHidden(true)
+    }
+}
+
+/// One line of tape, as wide as its marks: each centered on the line, today's in `Look.now`.
+struct TapeLine: View {
+    let marks: [Tape.Mark]
+    /// One cell's width, and the line's height.
+    let cell: CGFloat
+    let height: CGFloat
+
+    var body: some View {
+        let thickness = Look.Print.Tape.thickness
+        // A mark's ends sit this far inside its cells, so a dot is round and centered.
+        let inset = (cell - thickness) / 2
+        ZStack(alignment: .topLeading) {
+            ForEach(marks, id: \.start) { mark in
+                Capsule()
+                    .fill(mark.isToday ? Look.now : Look.tapeMark)
+                    .frame(width: CGFloat(mark.cells) * cell - 2 * inset, height: thickness)
+                    .offset(x: CGFloat(mark.start) * cell + inset, y: (height - thickness) / 2)
+            }
+        }
+        .frame(
+            width: CGFloat(marks.last.map { $0.start + $0.cells } ?? 0) * cell, height: height, alignment: .topLeading)
     }
 }
 

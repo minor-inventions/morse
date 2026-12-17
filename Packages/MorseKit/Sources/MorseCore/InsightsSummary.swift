@@ -6,6 +6,8 @@ import Foundation
 public struct InsightsSummary: Equatable, Sendable {
     /// Words this week.
     public let thisWeek: Int
+    /// Words today.
+    public let today: Int
     /// Words in the 7 days before this week.
     public let lastWeek: Int
     /// From this week's recordings; nil under `timedAtLeast` of them.
@@ -32,6 +34,7 @@ public struct InsightsSummary: Equatable, Sendable {
         let week = totals.days(from: back(6), through: today, calendar: calendar)
         guard !week.isEmpty else { return nil }
         thisWeek = week.reduce(0) { $0 + $1.words }
+        self.today = week.last { $0.date == DailyTotals.key(today, calendar: calendar) }?.words ?? 0
         let seconds = week.reduce(0) { $0 + $1.seconds }
         let timedWords = week.reduce(0) { $0 + $1.timedWords }
         wordsPerMinute = seconds < Self.timedAtLeast ? nil : Int((Double(timedWords) / seconds * 60).rounded())
@@ -53,5 +56,13 @@ public struct InsightsSummary: Equatable, Sendable {
         if change > 0 { return "\(noun), up \(change)%" }
         if change < 0 { return "\(noun), down \(-change)%" }
         return "\(noun), the same as the week before"
+    }
+
+    /// The menu bar's line beside this week's tape: "152 words a minute", or under 2 minutes
+    /// of talking, "212 words today" (this week's words when there are none today).
+    public func glance(locale: Locale = .current) -> String {
+        if let wordsPerMinute { return "\(wordsPerMinute.formatted(.number.locale(locale))) words a minute" }
+        let (count, when) = today > 0 ? (today, "today") : (thisWeek, "this week")
+        return "\(count.formatted(.number.locale(locale))) \(count == 1 ? "word" : "words") \(when)"
     }
 }
