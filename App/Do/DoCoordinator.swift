@@ -131,7 +131,7 @@ final class DoCoordinator {
         if holdsEscape {
             model?.keyMonitor.catchEscape(true)
         } else if take.state == .idle {
-            model?.keyMonitor.catchEscape(false)
+            model?.keyMonitor.catchEscape(model?.trigger.isListening == true)
         }
     }
 
@@ -236,24 +236,30 @@ final class DoCoordinator {
         }
     }
 
-    /// A request typed (or dictated) into the chat's card: carried out like a spoken one.
-    /// No take is under way: a typed request or an answer can start.
     var takesRequests: Bool {
         guard let model else { return false }
         return take.state == .idle && model.phase != .listening && model.phase != .working
     }
 
-    /// A typed request, or with `answering` a click on one of the answers to Morse's question.
+    func reply(_ text: String, to id: UUID) -> Bool {
+        guard !drive, session.reply(text, to: id) else { return false }
+        quiet()
+        lastSaid = nil
+        record?.turn.corrections.append(text)
+        return true
+    }
+
+    /// Keep the field open for Background. Drive needs the keyboard back.
     func send(_ text: String, answering: Bool = false) {
-        guard let model, takesRequests else { return }
-        clearForRequest(model)
+        guard let model, takesRequests, !session.phase.isRunning else { return }
+        quiet()
         if let refused = ready(model) {
-            // Typed, it's a request the chat keeps, with the whole reason.
             record = (Chat.Live(id: model.recent.nextID, request: text, steps: []), FrontApp.current())
             session.couldNotStart(refused.line, detail: refused.detail)
             return refresh()
         }
-        log.info("typed request")
+        if drive { model.closeChat() }
+        model.chatFollowsRun = true
         start(text, released: .now, answering: answering)
     }
 
@@ -388,7 +394,7 @@ final class DoCoordinator {
         self.record = nil
         model.recent.add(
             record.turn.request, app: record.front?.name ?? "", bundleID: record.front?.bundleID, answer: reply,
-            steps: record.turn.steps, fullTyping: record.turn.fullTyping)
+            steps: record.turn.steps, fullTyping: record.turn.fullTyping, corrections: record.turn.corrections)
         if model.keepHistory { model.saveHistory() }
     }
 }

@@ -75,7 +75,15 @@ extension AppModel {
     /// does what it says.
     func handle(_ event: Trigger.Event, for action: Action? = nil) {
         if case .down = event, action != nil, !dictationEnabled { return }
-        if doing.visible {
+        // While composing, the assistant owns Esc but dictation can use the mic
+        // without dismissing the running task, even if the panel loses focus mid-take.
+        let composing = chatOpen || (chatTake != nil && phase == .listening)
+        if event == .escape, doing.session.phase.isRunning {
+            doing.escape()
+            if !doing.session.phase.isRunning && trigger.isListening { cancel() }
+            return
+        }
+        if doing.visible && !composing {
             switch event {
             case .down, .up, .interrupted, .mouseDown, .tick: break
             case .escape: return doing.escape()
@@ -93,7 +101,7 @@ extension AppModel {
             event, at: ProcessInfo.processInfo.systemUptime,
             frontPID: idle ? NSWorkspace.shared.frontmostApplication?.processIdentifier : front?.pid)
         // A modifier down may still be the start of a capital letter or ⌘Return.
-        if doing.visible {
+        if doing.visible && !composing {
             guard commands.contains(.listen) else { return schedule() }
             doing.yield()
         }

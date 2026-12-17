@@ -129,7 +129,7 @@ public enum Pill: Equatable, Sendable {
     /// finishes, a problem has its fix and ✕, a countdown its Cancel and Now, the card is
     /// typed in). The faint idle line counts as at least 100 by 30, so it's easy to hit.
     /// Everywhere else, clicks reach what's underneath.
-    public static func clickArea(_ pill: Pill, panel: CGRect, drawn: CGSize) -> CGRect? {
+    public static func clickArea(_ pill: Pill, panel: CGRect, drawn: CGSize, canReply: Bool = false) -> CGRect? {
         var size = drawn
         switch pill {
         case .idle, .locked: size = CGSize(width: max(drawn.width, 100), height: max(drawn.height, 30))
@@ -137,6 +137,8 @@ public enum Pill: Equatable, Sendable {
         case .handsFree, .problem, .hint, .assistant(.confirming), .assistant(.ended): break
         // The card open: the whole panel, so a click beside it closes it.
         case .chat: return panel
+        case .assistant(.working), .assistant(.saying):
+            guard canReply else { return nil }
         case .listening, .working, .cleaning, .download, .assistant: return nil
         }
         return CGRect(

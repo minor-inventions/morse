@@ -96,7 +96,11 @@ import Testing
             try await Task.sleep(for: .milliseconds(5))  // timing-ok: capped wait for the first request
         }
         try #require(planner.asked.withLock { $0.count } == 1)
+        session.completed(.type("An earlier draft"), on: nil)
+        #expect(session.chatProgress != nil)
         #expect(session.reply("use Outlook", to: id))
+        #expect(session.phase == .thinking("use Outlook"))
+        #expect(session.chatProgress == nil)
         try await finished(session)
         #expect(session.phase == .finished("Replanned"))
         #expect(planner.asked.withLock { $0.last?.corrections } == ["use Outlook"])

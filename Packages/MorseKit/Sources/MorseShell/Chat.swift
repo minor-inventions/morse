@@ -12,6 +12,7 @@ public enum Chat {
         /// The day's label ("Today"), on the first turn of each day shown.
         public let day: String?
         public let request: String
+        public let corrections: [String]
         public let steps: [String]
         public let fullTyping: [Int: String]
         public let driving: Bool
@@ -28,7 +29,7 @@ public enum Chat {
         public init(
             id: String, day: String? = nil, request: String, steps: [String], reply: String?, live: Bool = false,
             progress: AgentSession.ChatProgress? = nil, choices: [String] = [],
-            fullTyping: [Int: String] = [:], driving: Bool = false
+            fullTyping: [Int: String] = [:], driving: Bool = false, corrections: [String] = []
         ) {
             self.id = id
             self.day = day
@@ -40,6 +41,7 @@ public enum Chat {
             self.choices = choices
             self.fullTyping = fullTyping
             self.driving = driving
+            self.corrections = corrections
         }
 
         /// Only the newest turn follows the pill. The saved answer can be fuller than its
@@ -98,6 +100,7 @@ public enum Chat {
     public struct Live: Equatable, Sendable {
         public let id: Int
         public var request: String
+        public var corrections: [String] = []
         public var steps: [String]
         public private(set) var fullTyping: [Int: String] = [:]
         public var driving = false
@@ -159,13 +162,14 @@ public enum Chat {
                 Turn(
                     id: "\(entry.id)", day: label(for: entry.date), request: entry.text, steps: entry.steps ?? [],
                     reply: entry.answer.flatMap { $0.isEmpty ? nil : $0 }, choices: offered ?? [],
-                    fullTyping: entry.fullTyping ?? [:]))
+                    fullTyping: entry.fullTyping ?? [:], corrections: entry.corrections ?? []))
         }
         if let live {
             turns.append(
                 Turn(
                     id: "\(live.id)", day: label(for: now), request: live.request, steps: live.steps, reply: nil,
-                    live: true, progress: live.progress, fullTyping: live.fullTyping, driving: live.driving)
+                    live: true, progress: live.progress, fullTyping: live.fullTyping, driving: live.driving,
+                    corrections: live.corrections)
             )
         }
         return turns
@@ -211,6 +215,7 @@ public enum Chat {
         var lines = ["Earlier in this conversation, oldest first:"]
         for entry in earlier.reversed() {
             lines.append("- The user asked: \(entry.text)")
+            for text in entry.corrections ?? [] { lines.append("  The user added: \(text)") }
             if let answer = entry.answer, !answer.isEmpty { lines.append("  You replied: \(answer)") }
         }
         lines.append("Now the user asks: \(request)")

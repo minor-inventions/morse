@@ -112,10 +112,10 @@ public final class AgentSession {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, runningID == id, let replies else { return false }
         guard replies.submit(text) else { return false }
-        if case .confirming = phase {
-            tick?.cancel()
-            phase = .thinking(text)
-        }
+        tick?.cancel()
+        chatProgress = nil
+        said = nil
+        phase = .thinking(text)
         return true
     }
 
@@ -373,20 +373,6 @@ public final class AgentSession {
             failureDetail = "Something went wrong, so Morse stopped."
             end(.failed("Something went wrong"))
         }
-    }
-
-    /// An error's type and case, without what it carries (an app's name, a message).
-    static func kind(_ error: any Error) -> String {
-        if let error = error as? AgentError { return "AgentError." + error.name }
-        if let error = error as? URLError { return "URLError \(error.code.rawValue)" }
-        let type = String(describing: Swift.type(of: error))
-        let mirror = Mirror(reflecting: error)
-        guard mirror.displayStyle == .enum else { return type }
-        // A case with a payload names itself here; one without does through its description
-        // when that's one word (its name), never a sentence written for people.
-        if let label = mirror.children.first?.label { return type + "." + label }
-        let name = String(describing: error)
-        return name.count <= 40 && name.allSatisfy(\.isLetter) ? type + "." + name : type
     }
 
     private func end(_ last: Phase) {

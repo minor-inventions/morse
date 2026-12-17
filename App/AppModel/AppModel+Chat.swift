@@ -9,6 +9,10 @@ extension AppModel {
     /// or finishing it).
     func pillClicked() {
         guard !chatOpen else { return }
+        if doing.session.phase.isRunning, !doing.drive {
+            chatFollowsRun = true
+            return openChat()
+        }
         // A request that just ended: its line gives way to the chat, where it's kept.
         if doing.showsEnding { doing.dismissEnding() }
         if phase == .idle, !doing.visible, assistant.isOn { return openChat() }
@@ -25,6 +29,7 @@ extension AppModel {
     func closeChat() {
         guard chatOpen else { return }
         chatOpen = false
+        chatFollowsRun = false
         showPill()
     }
 
@@ -35,15 +40,19 @@ extension AppModel {
         showPill()
     }
 
-    /// Return in the card: the request goes to the assistant, and the card closes so the
-    /// keyboard is the app's again. Not while a take is under way: the card stays, so a
-    /// dictation still lands in it.
+    /// The draft remembers which task was running when the user started replying.
+    /// Never fall through to a new request on a late send.
     func sendChat(_ text: String, answering: Bool = false) {
-        guard doing.takesRequests else { return }
-        closeChat()
-        pill.clearDraft()
-        chatFollowsRun = true
-        doing.send(text, answering: answering)
+        guard chatOpen, doing.takesRequests else { return }
+        switch pill.draftDestination {
+        case .reply(let id):
+            guard doing.reply(text, to: id) else { return pill.tooLate() }
+            pill.clearDraft()
+        case .newRequest:
+            guard !doing.session.phase.isRunning else { return pill.tooLate() }
+            pill.clearDraft()
+            doing.send(text, answering: answering)
+        }
         showPill()
     }
 

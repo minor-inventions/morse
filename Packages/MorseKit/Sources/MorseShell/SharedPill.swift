@@ -1,12 +1,8 @@
 import MorseCore
 import MorseDo
 
-/// Dictation and the assistant share one pill at the bottom of the screen. This decides what
-/// it shows: the assistant's session while it shows anything, then the chat card if it's
-/// open, dictation's state otherwise.
-/// They never run at once (each yields to the other), so one always has the pill to itself.
-///
-/// Pure, so every rule is a test.
+/// While composing, the transcript shows assistant progress and the pill shows the
+/// message field. Outside the card the assistant and dictation share one pill.
 public enum SharedPill {
     /// What the session shows, as the session left it.
     public struct Session: Equatable, Sendable {
@@ -27,12 +23,11 @@ public enum SharedPill {
         }
     }
 
-    /// `chatOpen`: the pill was clicked open into the card. The session still comes first (a
-    /// request closes the card), and a problem shows over it until dismissed; dictation shows
-    /// inside it, since ⌥Space writes into the card then.
+    /// Spoken requests have their own listening state. In an open card, dictation
+    /// writes into the composer even while the assistant works.
     public static func shown(dictation: Pill, session: Session, chatOpen: Bool = false) -> Pill {
-        if let assist = assist(session) { return .assistant(assist) }
-        guard chatOpen else { return dictation }
+        if !chatOpen { return assist(session).map(Pill.assistant) ?? dictation }
+        if case .listening(let heard) = session.phase { return .assistant(.listening(heard)) }
         switch dictation {
         case .listening, .handsFree: return .chat(.listening)
         case .working, .cleaning: return .chat(.working)

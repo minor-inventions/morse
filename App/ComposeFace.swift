@@ -14,17 +14,31 @@ struct ComposeFace: View {
     private var draft: String { model.draft.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
+        VStack(spacing: 0) {
+            if model.editor.late {
+                Text(
+                    model.replyTo == nil
+                        ? "Task ended. Send again as a new request." : "Task ended. Clear this draft to reply here."
+                )
+                .font(Look.callout)
+                .foregroundStyle(Look.capsuleInk)
+            }
+            composer
+        }
+    }
+
+    private var composer: some View {
         HStack(spacing: Look.Space.x8) {
             HStack(spacing: Look.Space.x8) {
                 field
-                if !draft.isEmpty { sendButton }
+                if !draft.isEmpty && compose == .ready { sendButton }
             }
             .padding(.leading, Look.Space.x16)
             .padding(.trailing, draft.isEmpty ? Look.Space.x16 : Look.Space.x4)
             .frame(height: ComposeInset.field)
             .background(Color.white.opacity(0.08), in: Capsule())
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
-            if draft.isEmpty { mic }
+            if draft.isEmpty || compose != .ready { mic.disabled(compose == .working) }
         }
         .padding(.horizontal, Look.Space.x12)
         .frame(width: ChatCardGlass.width, height: ComposeInset.height)
@@ -39,7 +53,7 @@ struct ComposeFace: View {
     }
 
     private var field: some View {
-        TextField("Message Morse…", text: $model.draft)
+        TextField(model.replyTo == nil ? "Message Morse…" : "Reply to Morse…", text: $model.draft)
             .textFieldStyle(.plain)
             .font(Look.reading)
             .foregroundStyle(Look.capsuleInk)
@@ -87,7 +101,7 @@ struct ComposeFace: View {
     }
 
     private func send() {
-        guard !draft.isEmpty else { return }
+        guard compose == .ready, !draft.isEmpty else { return }
         model.send(draft)
     }
 }
