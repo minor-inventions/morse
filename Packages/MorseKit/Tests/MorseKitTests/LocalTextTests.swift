@@ -133,14 +133,14 @@ import Testing
             }
         }
         await #expect(throws: CleanupError.unusable) {
-            try await LocalCleanup(model: .qwen, engine: Fault()).clean("um stay here")
+            try await LocalCleanup(model: .downloaded, engine: Fault()).clean("um stay here")
         }
     }
 
     @Test("A local model keeping the abandoned day is rejected before paste")
     func abandonedDay() async throws {
         let wrong = Engine(isInstalled: true, answer: "Set the deadline for Monday.")
-        let engine = LocalCleanup(model: .qwen, engine: wrong)
+        let engine = LocalCleanup(model: .downloaded, engine: wrong)
         await #expect(throws: CleanupError.unusable) {
             try await engine.clean("set the deadline for Monday no Tuesday")
         }
@@ -154,7 +154,7 @@ import Testing
         let settings = ProviderSettings(defaults: store.defaults, keys: store.keys, localText: engine)
         await settings.cleanup.prewarmLocal()
         #expect(calls.withLock { $0 } == 0)
-        try #require(settings.selectLocalCleanup(.qwen))
+        try #require(settings.selectLocalCleanup(.downloaded))
         await settings.cleanup.prewarmLocal()
         #expect(calls.withLock { $0 } == 1)
         settings.cleanup.enabled = false
@@ -172,13 +172,13 @@ import Testing
         func open(_ installed: Bool) -> ProviderSettings {
             ProviderSettings(defaults: store.defaults, keys: store.keys, localText: Engine(isInstalled: installed))
         }
-        let choice = ModelSelection(connection: .onDevice, modelID: LocalTextModel.qwen.rawValue)
+        let choice = ModelSelection(connection: .onDevice, modelID: LocalTextModel.downloaded.rawValue)
         let empty = open(false)
-        #expect(!empty.selectLocalCleanup(.qwen))
+        #expect(!empty.selectLocalCleanup(.downloaded))
         #expect(!empty.select(choice))
         let ready = open(true)
         #expect(!ready.assistant.isOn && !ready.cleanup.enabled)
-        #expect(ready.selectLocalCleanup(.qwen))
+        #expect(ready.selectLocalCleanup(.downloaded))
         #expect(!ready.assistant.isOn)
         let local = try #require(ready.cleanup.forDictation)
         #expect(!local.allowsBackup)

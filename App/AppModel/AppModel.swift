@@ -233,7 +233,7 @@ final class AppModel {
     var followUp: Task<Void, Never>?
 
     init() {
-        let text = DownloadedText()
+        let text = DownloadedText.app()
         library = LocalLibrary(text: text)
         providers = ProviderSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys, localText: text)
         let dictation = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
@@ -284,6 +284,7 @@ final class AppModel {
             status = "Ready. \(howTo)"
             checkKeyAccess()
             useAssistant()
+            library.replaceDownloadedText()
         } else {
             fail(speechModels.failedCheck ? .modelDidntMatch : .modelFailed, detail: speechModels.failure)
         }

@@ -11,7 +11,7 @@ extension ModelProviders {
         var request: URLRequest
         switch connection {
         case .onDevice:
-            let model = LocalTextModel.qwen
+            let model = LocalTextModel.downloaded
             return engine(for: model) == nil ? [] : [.init(id: model.rawValue, name: model.name)]
         case .chatGPT(let id):
             return try await chatGPT.withAccess(to: id) { token in

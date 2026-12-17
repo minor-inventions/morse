@@ -233,8 +233,10 @@ SHA-256 (LFS) or Git blob hash that listing gives (`ModelCache.hasMatchingConten
 FluidAudio). Morse also pins each repo to one commit and checks every file
 against hashes it ships itself (`PinnedModel.swift`, `PinnedModel+Hashes.swift`, and
 the voice's in `PinnedModel+VoiceHashes.swift`: Kokoro).
-The optional Qwen3 1.7B download uses the same checks. Morse verifies the four files
-from `Qwen/Qwen3-1.7B-MLX-4bit` before loading them from disk. So does the optional decision
+The optional Gemma 4 E2B download uses the same checks. Morse verifies the six files
+from `mlx-community/gemma-4-e2b-it-4bit`, a community MLX build of Google's release, at a
+pinned commit (`TextWeights.swift`) before loading them from disk. Qwen3 1.7B, which it
+replaces, is checked the same way while a Mac still has it, and deleted once E2B is verified. So does the optional decision
 model (about 9.1 GB, only on request): nine files of Perplexity's own release,
 `perplexity-ai/pplx-decider-flash-v1.3` at a pinned commit (`PinnedModel+Hashes.swift`), whose
 shard hashes also match the release's own manifest. It reads the screen's picture and text on

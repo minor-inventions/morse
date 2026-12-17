@@ -8,18 +8,37 @@ import Tokenizers
 /// One set of verified weights. Each request prepares its own context. No Hub downloads
 /// or token lookups during inference. When idle the Mac gets its memory back.
 public actor DownloadedText: LocalTextEngine {
-    private nonisolated let folder: URL
+    private nonisolated let store: URL
     private nonisolated let weights: TextWeights
+    /// Weights these replace: used only until `weights` are downloaded, then removed, so
+    /// cleanup keeps working while the new ones download.
+    private nonisolated let replacing: TextWeights?
     private var loading: (id: UUID, task: Task<ModelContainer, any Error>)?
     private var unload: Task<Void, Never>?
     private var active = 0
 
-    public init(store: URL = CohereSpeech.store, weights: TextWeights = .qwen3) {
+    public init(store: URL = CohereSpeech.store, weights: TextWeights = .standard, replacing: TextWeights? = nil) {
+        self.store = store
         self.weights = weights
-        folder = store.appending(path: weights.pinned.folder, directoryHint: .isDirectory)
+        self.replacing = replacing
     }
 
-    public nonisolated var isInstalled: Bool { weights.pinned.isPresent(in: folder) }
+    /// The app's: Gemma 4 E2B, or Qwen3 1.7B on a Mac that downloaded it before E2B.
+    public static func app() -> DownloadedText { DownloadedText(replacing: .qwen3) }
+
+    private nonisolated func folder(_ weights: TextWeights) -> URL {
+        store.appending(path: weights.pinned.folder, directoryHint: .isDirectory)
+    }
+
+    /// What a request loads: the weights once they're here, else the ones they replace.
+    private nonisolated var current: TextWeights? {
+        [weights, replacing].compactMap { $0 }.first { $0.pinned.isPresent(in: folder($0)) }
+    }
+
+    public nonisolated var isInstalled: Bool { current != nil }
+
+    /// Only the replaced weights are here: download the new ones once.
+    public nonisolated var needsReplacing: Bool { replacing != nil && current == replacing }
 
     public func prewarm() async {
         guard isInstalled, !Task.isCancelled else { return }
@@ -30,9 +49,18 @@ public actor DownloadedText: LocalTextEngine {
     }
 
     public nonisolated func download(progress: @escaping @Sendable (Double) -> Void) async throws {
-        try await CohereSpeech.prepare(weights.pinned, in: folder, model: weights.name) { download in
-            try await download.run(into: folder, progress: progress)
+        let directory = folder(weights)
+        try await CohereSpeech.prepare(weights.pinned, in: directory, model: weights.name) { download in
+            try await download.run(into: directory, progress: progress)
         }
+        await replaced()
+    }
+
+    /// The new weights are verified: the next request loads them, and the old ones go.
+    private func replaced() {
+        guard let replacing else { return }
+        loading = nil
+        try? FileManager.default.removeItem(at: folder(replacing))
     }
 
     private func container() async throws -> ModelContainer {
@@ -44,13 +72,17 @@ public actor DownloadedText: LocalTextEngine {
     func load() -> Task<ModelContainer, any Error> {
         if let loading { return loading.task }
         let id = UUID()
-        let task = Task.detached { [weak self, folder, weights] in
+        let weights = current
+        let directory = weights.map { folder($0) }
+        let task = Task.detached { [weak self] in
             do {
-                guard weights.pinned.isPresent(in: folder) else { throw CleanupError.localUnavailable }
-                try weights.pinned.verify(folder, model: weights.name)
+                guard let weights, let directory, weights.pinned.isPresent(in: directory) else {
+                    throw CleanupError.localUnavailable
+                }
+                try weights.pinned.verify(directory, model: weights.name)
                 MLX.Memory.cacheLimit = CohereSpeech.cacheLimit
                 return try await LLMModelFactory.shared.loadContainer(
-                    from: folder, using: LocalTokenizerLoader(closesThinking: weights.closesThinking))
+                    from: directory, using: LocalTokenizerLoader(closesThinking: weights.closesThinking))
             } catch {
                 await self?.failed(id)
                 throw CleanupError.localUnavailable

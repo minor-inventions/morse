@@ -34,8 +34,8 @@ import Testing
     func oneLocalEngine() throws {
         let engine = SharedEngine()
         let settings = ProviderSettings(defaults: test.defaults, keys: test.keys, localText: engine)
-        #expect(settings.selectLocalCleanup(.qwen))
-        #expect(settings.select(ModelSelection(connection: .onDevice, modelID: LocalTextModel.qwen.rawValue)))
+        #expect(settings.selectLocalCleanup(.downloaded))
+        #expect(settings.select(ModelSelection(connection: .onDevice, modelID: LocalTextModel.downloaded.rawValue)))
 
         let cleanup = try #require(settings.cleanup.forDictation as? LocalCleanup)
         let assistant = try #require(try settings.assistant.makeAssistant() as? AgentAssistant<LocalAgent>)

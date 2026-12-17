@@ -45,7 +45,7 @@ extension ProviderConnection {
 
 extension AssistantSettings {
     public func model(for connection: ProviderConnection) -> String {
-        if connection == .onDevice { return LocalTextModel.qwen.rawValue }
+        if connection == .onDevice { return LocalTextModel.downloaded.rawValue }
         guard let slot = connection.slot else { return localModel }
         return cloudModels[slot] ?? connection.item.cloud?.suggestedModel ?? ""
     }
@@ -241,7 +241,8 @@ public final class ProviderSettings {
         switch source {
         case .local(let url): return ProviderConnection.isLocalServer(url)
         case .onDevice:
-            return choice.modelID == LocalTextModel.qwen.rawValue && assistant.providers.engine(for: .qwen) != nil
+            return LocalTextModel(rawValue: choice.modelID) == .downloaded
+                && assistant.providers.engine(for: .downloaded) != nil
         case .openAI: return canUse(.openAI)
         case .anthropic: return canUse(.anthropic)
         case .chatGPT:

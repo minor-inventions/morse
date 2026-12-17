@@ -36,7 +36,7 @@ import MorseSpeech
 // --cleanup   score the selected model and the meaning guard. Cloud usage can cost money.
 //             MORSE_CLEANUP_KEY overrides API keys only. Plans use their own credentials.
 // --local-cleanup apple|qwen|qwen3.5-2b|gemma4-e4b|gemma4-e2b   use a local model without reading
-//             Morse's settings. Qwen3 and the candidates (docs/research/cleanup-models.md)
+//             Morse's settings. Gemma 4 E2B, Qwen3 and the candidates (docs/research/cleanup-models.md)
 //             download at their pinned commits on first use.
 
 struct Failure: Error, CustomStringConvertible {
@@ -112,7 +112,7 @@ func main() async throws {
             jsonPath = evaluationURL(path).path
         case "--cleanup": cleaning = true
         case "--local-cleanup":
-            let weights = [TextWeights.qwen3] + TextWeights.candidates
+            let weights = [TextWeights.standard, .qwen3] + TextWeights.candidates
             let id = arguments.popFirst()
             if id == "apple" {
                 localCleanup = .apple

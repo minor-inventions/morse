@@ -9,7 +9,7 @@ import Testing
     @Test("Files visible during verification cannot mark a failed download ready or block its retry")
     func verifying() async throws {
         let verification = AsyncStream<Void>.makeStream()
-        let asset = LocalAsset.text(.qwen)
+        let asset = LocalAsset.text(.downloaded)
         let library = LocalLibrary { _, _ in
             for await _ in verification.stream {}
             throw CleanupError.localUnavailable
@@ -44,6 +44,50 @@ import Testing
         _ = await next.result
     }
 
+    @Test("Settings saved with Qwen3's id pick the downloaded model, now Gemma 4 E2B")
+    func savedID() {
+        #expect(LocalTextModel(rawValue: "qwen3-1.7b-4bit") == .downloaded)
+        #expect(LocalTextModel(rawValue: LocalTextModel.downloaded.rawValue) == .downloaded)
+        #expect(LocalTextModel(rawValue: "qwen3.5-2b") == nil)
+        #expect(LocalTextModel.allCases == [.apple, .downloaded])
+    }
+
+    @Test("Qwen3 keeps cleaning until Gemma 4 E2B is here, and only the app's engine replaces it")
+    func replacing() throws {
+        let folder = TestFolder()
+        let text = DownloadedText(store: folder.url, replacing: .qwen3)
+        #expect(!text.isInstalled && !text.needsReplacing)
+        try place(.qwen3, in: folder.url)
+        #expect(text.isInstalled && text.needsReplacing)
+        #expect(!DownloadedText(store: folder.url).isInstalled)
+        try place(.standard, in: folder.url)
+        #expect(text.isInstalled && !text.needsReplacing)
+        #expect(!DownloadedText(store: folder.url, weights: .qwen3).needsReplacing)
+    }
+
+    @Test("Only a Mac with just Qwen3 downloads Gemma 4 E2B at launch")
+    func replaceDownloadedText() async throws {
+        let library = LocalLibrary(replacing: { true }) { asset, _ in #expect(asset == .text(.downloaded)) }
+        let job = try #require(library.replaceDownloadedText())
+        await job.value
+        #expect(library.ready.contains(.text(.downloaded)))
+        let current = LocalLibrary(replacing: { false }) { _, _ in Issue.record("Downloaded without Qwen3") }
+        #expect(current.replaceDownloadedText() == nil)
+    }
+
+    /// Files of the pinned sizes, without their bytes: enough for `isPresent`, never for loading.
+    private func place(_ weights: TextWeights, in store: URL) throws {
+        let folder = store.appending(path: weights.pinned.folder)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for (path, file) in weights.pinned.files {
+            let url = folder.appending(path: path)
+            #expect(FileManager.default.createFile(atPath: url.path, contents: nil))
+            let handle = try FileHandle(forWritingTo: url)
+            try handle.truncate(atOffset: UInt64(file.size))
+            try handle.close()
+        }
+    }
+
     @Test("Starting Assistant discloses its first voice download only when it will actually happen")
     func firstVoice() {
         let assistant = ProviderChoice.assistant(.init(connection: .openAI, modelID: "test"))
@@ -65,7 +109,7 @@ import Testing
         let settings = fixture.providers
         let choices = settings.recommended(from: .onDevice, appleAvailable: false)
         let missing = ModelPlan(choices, excluding: [.speech], ready: { _ in false })
-        #expect(missing.downloads == [.text(.qwen), .voice(.kokoro)])
+        #expect(missing.downloads == [.text(.downloaded), .voice(.kokoro)])
         #expect(missing.validated(using: settings) == nil)
         let checked = ModelPlan(choices, excluding: [.cleanup, .assistant], ready: { _ in true })
         #expect(checked.downloads.isEmpty)
@@ -94,22 +138,22 @@ import Testing
         let fixture = ProviderFixture()
         let settings = fixture.providers
         let library = LocalLibrary { asset, progress in
-            #expect(asset == .text(.qwen))
+            #expect(asset == .text(.downloaded))
             progress(0.7)
             progress(0.2)
         }
         let list = settings.recommended(from: .onDevice, appleAvailable: false)
-        #expect(list.compactMap(\.asset) == [.speech(.clean), .text(.qwen), .text(.qwen), .voice(.kokoro)])
-        #expect(LocalAsset.text(.qwen).bytes == 925_748_053)
+        #expect(list.compactMap(\.asset) == [.speech(.clean), .text(.downloaded), .text(.downloaded), .voice(.kokoro)])
+        #expect(LocalAsset.text(.downloaded).bytes == 3_582_866_859)
         #expect(LocalAsset.text(.apple).bytes == 0)
         #expect(ProviderChoice.speech(.ultra).asset == ProviderChoice.speech(.multilingual).asset)
-        let job = try #require(library.download(.text(.qwen)))
-        #expect(library.download(.text(.qwen)) == nil)
+        let job = try #require(library.download(.text(.downloaded)))
+        #expect(library.download(.text(.downloaded)) == nil)
         await job.value
-        #expect(library.ready.contains(.text(.qwen)))
+        #expect(library.ready.contains(.text(.downloaded)))
         #expect(library.active == nil)
         #expect(!settings.assistant.isOn && !settings.cleanup.enabled)
-        #expect(library.download(.text(.qwen)) == nil)
+        #expect(library.download(.text(.downloaded)) == nil)
     }
 
     @Test("Interrupted or failed downloads offer retry and never appear ready")

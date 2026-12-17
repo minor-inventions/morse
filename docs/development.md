@@ -123,9 +123,10 @@ speech model once. `--set evals/holdout.json` uses prompts no word list was writ
 and `--set evals/prose.json` checks that everyday sentences come through unchanged.
 `--no-code-words` skips the code-words stage, and `--nearby <file>` uses a file's code names
 as if they were on screen.
-`--local-cleanup apple` or `--local-cleanup qwen` scores a local cleanup model without using
-your settings (Qwen3 downloads if missing); `qwen3.5-2b`, `gemma4-e4b` or `gemma4-e2b`
-downloads a candidate the app doesn't offer (`docs/research/cleanup-models.md`).
+`--local-cleanup apple` or `--local-cleanup gemma4-e2b` scores a local cleanup model without
+using your settings (Gemma 4 E2B downloads if missing); `qwen` (the Qwen3 1.7B Morse used
+to download), `qwen3.5-2b` or `gemma4-e4b` downloads a model the app doesn't offer
+(`docs/research/cleanup-models.md`).
 `just record-evals` records your own voice in one sitting of about 15 minutes: the 30
 dictation prompts (`just eval --mine`), 40 questions for the assistant and 10 messy dictations
 (`just eval --mine messy`). The clips stay in Application Support and never go in the repo.

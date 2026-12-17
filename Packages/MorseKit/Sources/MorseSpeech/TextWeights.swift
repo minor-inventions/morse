@@ -1,8 +1,9 @@
 import MorseModels
 
-/// Pinned weights `DownloadedText` can run. The app downloads only Qwen3; the candidates
-/// are for `just eval --local-cleanup <id>` to compare against it, and nothing in the app
-/// offers or fetches them (docs/research/cleanup-models.md).
+/// Pinned weights `DownloadedText` can run. The app downloads only Gemma 4 E2B, and runs
+/// Qwen3 1.7B only until E2B replaces it. The candidates are for
+/// `just eval --local-cleanup <id>` to compare against it, and nothing in the app offers or
+/// fetches them (docs/research/cleanup-models.md).
 public struct TextWeights: Sendable, Equatable {
     /// What `just eval --local-cleanup` takes.
     public let id: String
@@ -16,15 +17,17 @@ public struct TextWeights: Sendable, Equatable {
     public var gigabytes: Double { Double(pinned.files.values.map(\.size).reduce(0, +)) / 1e9 }
 
     public static let qwen3 = TextWeights(
-        id: "qwen", name: LocalTextModel.qwen.name, pinned: .qwen, closesThinking: true)
+        id: "qwen", name: "Qwen3 1.7B", pinned: .qwen, closesThinking: true)
     public static let qwen35 = TextWeights(
         id: "qwen3.5-2b", name: "Qwen3.5 2B", pinned: .qwen35, closesThinking: false)
     public static let gemma4 = TextWeights(
         id: "gemma4-e4b", name: "Gemma 4 E4B", pinned: .gemma4, closesThinking: false)
     public static let gemma4Small = TextWeights(
-        id: "gemma4-e2b", name: "Gemma 4 E2B", pinned: .gemma4Small, closesThinking: false)
+        id: "gemma4-e2b", name: LocalTextModel.downloaded.name, pinned: .gemma4Small, closesThinking: false)
 
-    public static let candidates: [TextWeights] = [.qwen35, .gemma4, .gemma4Small]
+    /// What the app downloads.
+    public static let standard = gemma4Small
+    public static let candidates: [TextWeights] = [.qwen35, .gemma4]
 }
 
 extension PinnedModel {
