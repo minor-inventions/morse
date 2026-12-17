@@ -26,7 +26,8 @@ public enum Pill: Equatable, Sendable {
     case problem(Problem)
     /// First run, once ready: which key to hold (its name), until the first dictation.
     case hint(String)
-    /// First run: the speech model is downloading, or being made ready after it.
+    /// The speech model is downloading, or being made ready: after the download, or when
+    /// macOS compiles it again (after a macOS update, or once it cleared its caches).
     case download(Download)
 
     public enum Download: Equatable, Sendable {
