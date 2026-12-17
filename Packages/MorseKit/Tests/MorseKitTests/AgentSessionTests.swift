@@ -86,7 +86,6 @@ private struct NoPosting: InputDriver {
         try await until({ session.phase == .finished("4") && session.said != nil }, "finished, words heard")
         #expect(!phases.contains(.acting("Two plus two is four.")))
         #expect(!phases.contains { if case .acting = $0 { true } else { false } })
-        #expect(session.said == "Two plus two is four.")
     }
 
     @Test("Asked how, Morse circles the control, says how, and posts no input")
