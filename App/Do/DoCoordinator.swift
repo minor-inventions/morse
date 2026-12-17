@@ -184,7 +184,7 @@ final class DoCoordinator {
     }
 
     private func start(_ task: String, released: ContinuousClock.Instant) {
-        guard let model, let planner else { return }
+        guard model != nil, let planner else { return }
         let input: any InputDriver
         if drive {
             input = DriveInput()
