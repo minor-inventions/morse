@@ -14,6 +14,11 @@ notice="$app/Contents/Resources/Cua-NOTICES.md"
 for configuration in Debug Release; do
     CONFIGURATION=$configuration scripts/cua.sh embed
     [[ -x "$helper" && -s "$notice" ]] || { echo "No driver in $configuration"; exit 1; }
+    # Unchanged files are left alone, so a signed app's seal holds.
+    before=$(stat -f %m%c "$helper" "$notice")
+    sleep 1
+    CONFIGURATION=$configuration scripts/cua.sh embed
+    [[ $(stat -f %m%c "$helper" "$notice") == "$before" ]] || { echo "Unchanged files copied again"; exit 1; }
     scripts/cua.sh check "$app"
     printf '\n' >>"$notice"
     if scripts/cua.sh check "$app" 2>/dev/null; then echo "Changed notices accepted"; exit 1; fi

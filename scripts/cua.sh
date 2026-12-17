@@ -56,13 +56,37 @@ prepare)
 embed)
     helper="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers"
     resources="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+    changed=0
+    # Only what differs is copied: an incremental build that changes nothing else isn't
+    # signed again by Xcode, so a file copied into a signed app breaks its seal.
+    put() { # mode, file, folder
+        local target="$3/$(basename "$2")"
+        if [[ -L "$target" ]] || ! cmp -s "$2" "$target"; then
+            install -m "$1" "$2" "$3"
+            changed=1
+        fi
+    }
     if [[ -f "$prepared/cua-driver" ]]; then
         check_bundle "$prepared"
         mkdir -p "$helper" "$resources"
-        install -m 755 "$prepared/cua-driver" "$helper"
-        install -m 644 "$prepared/Cua-LICENSE.md" "$prepared/Cua-NOTICES.md" "$resources"
+        put 755 "$prepared/cua-driver" "$helper"
+        put 644 "$prepared/Cua-LICENSE.md" "$resources"
+        put 644 "$prepared/Cua-NOTICES.md" "$resources"
     else
-        rm -f "$helper/cua-driver" "$resources/Cua-LICENSE.md" "$resources/Cua-NOTICES.md"
+        for file in "$helper/cua-driver" "$resources/Cua-LICENSE.md" "$resources/Cua-NOTICES.md"; do
+            if [[ -e "$file" || -L "$file" ]]; then
+                rm -f "$file"
+                changed=1
+            fi
+        done
+    fi
+    # The app already signed (an earlier build), and the driver changed: sign it again, as
+    # Xcode would, so macOS keeps knowing it (its Keychain items and grants follow the signature).
+    app="$TARGET_BUILD_DIR/${WRAPPER_NAME:-}"
+    if ((changed)) && [[ ${CODE_SIGNING_ALLOWED:-NO} == YES && -n ${EXPANDED_CODE_SIGN_IDENTITY:-} ]] &&
+        [[ -n ${WRAPPER_NAME:-} ]] && codesign -d "$app" 2>/dev/null; then
+        codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --timestamp=none \
+            --preserve-metadata=identifier,entitlements,requirements,flags,runtime "$app"
     fi
     ;;
 *) exit 2 ;;
