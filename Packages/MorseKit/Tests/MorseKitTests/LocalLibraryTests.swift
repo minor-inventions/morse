@@ -76,11 +76,15 @@ import Testing
         let current = LocalLibrary(replacing: { false }) { _, _ in Issue.record("Downloaded without Qwen3") }
         #expect(current.replaceDownloadedText(inUse: true, defaults: defaults) == nil)
 
-        // A failure tries again next launch, up to three launches in all.
+        // A failure tries again at the next launch, three launches in all.
+        defaults.removeObject(forKey: LocalLibrary.replaceAttempts)
         let failing = LocalLibrary(replacing: { true }) { _, _ in throw URLError(.notConnectedToInternet) }
-        await failing.replaceDownloadedText(inUse: true, defaults: defaults)?.value
+        for _ in 1...3 {
+            let attempt = try #require(failing.replaceDownloadedText(inUse: true, defaults: defaults))
+            await attempt.value
+            #expect(failing.failure == .text(.downloaded))
+        }
         #expect(!defaults.bool(forKey: LocalLibrary.keepReplaced))
-        await failing.replaceDownloadedText(inUse: true, defaults: defaults)?.value
         #expect(failing.replaceDownloadedText(inUse: true, defaults: defaults) == nil)
         defaults.removeObject(forKey: LocalLibrary.replaceAttempts)
         let cancelled = LocalLibrary(replacing: { true }) { _, _ in
