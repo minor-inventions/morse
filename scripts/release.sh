@@ -145,6 +145,9 @@ if [[ "$phase" != sign ]]; then
     # reuses what an earlier one left in $derived (beta.yml caches the packages' part).
     # DEPLOYMENT_POSTPROCESSING strips the app as an archive does, and the archive folder
     # holds what an archive would: the app, which is all the signing reads, and its dSYMs.
+    built="$derived/Build/Products/Release"
+    # Xcode leaves a removed resource or helper in an app it built before: start the app fresh.
+    rm -rf "$built/Morse.app" "$built/Morse.app.dSYM"
     xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
         -destination generic/platform=macOS -derivedDataPath "$derived" -quiet build \
         -onlyUsePackageVersionsFromResolvedFile DEPLOYMENT_POSTPROCESSING=YES \
@@ -152,7 +155,6 @@ if [[ "$phase" != sign ]]; then
         MORSE_UPDATE_FEED="$FEED_URL" MORSE_BETA_UPDATE_FEED="$BETA_FEED_URL" MORSE_UPDATE_PUBLIC_KEY="$public_key" \
         MORSE_APP_NAME="$RELEASE_APP_NAME" MORSE_BUNDLE_ID="$RELEASE_BUNDLE_ID" \
         CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO CODE_SIGNING_ALLOWED=NO
-    built="$derived/Build/Products/Release"
     rm -rf "$archive" && mkdir -p "$archive/Products/Applications" "$archive/dSYMs"
     ditto "$built/Morse.app" "$archive/Products/Applications/Morse.app"
     for dsym in "$built"/*.dSYM; do ditto "$dsym" "$archive/dSYMs/${dsym##*/}"; done
