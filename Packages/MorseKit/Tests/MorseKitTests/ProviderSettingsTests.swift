@@ -244,7 +244,7 @@ extension ProviderSettingsTests {
 extension ProviderSettingsTests {
     /// Morse Dev copies the release's preferences on its first start but has its own Keychain, and a
     /// user can delete an item in Keychain Access: neither leaves a sign-in to renew.
-    @Test("An account whose Keychain item is gone isn't listed, and comes back with it")
+    @Test("An account whose Keychain item is gone isn't listed or offered to sign in again, and comes back with it")
     func missingSignIn() async throws {
         let fixture = try ChatGPTFixture()
         let settings = test.reopen(http: ProviderTestHTTP { try fixture.respond($0) })
@@ -253,10 +253,13 @@ extension ProviderSettingsTests {
         let b = try await accounts.complete(fixture.attempt, callback: fixture.callback, returning: nil)
         let item = try #require(test.keys.key(for: ChatGPTAccounts.account(b.id)))
         try test.keys.setKey(nil, for: ChatGPTAccounts.account(b.id))
+        #expect(settings.assistant.chatGPTIDs == [a.id])
+        #expect(settings.problem(.chatGPT(b.id)) == "Choose a model")
         let restored = test.reopen()
         #expect(restored.assistant.chatGPTIDs == [a.id])
         #expect(restored.all.filter { $0.cloud == .chatGPT } == [.chatGPT(a.id), .chatGPT(nil)])
         try test.keys.setKey(item, for: ChatGPTAccounts.account(b.id))
+        #expect(settings.assistant.chatGPTIDs == [a.id, b.id])
         #expect(test.reopen().assistant.chatGPTIDs == [a.id, b.id])
     }
 }
