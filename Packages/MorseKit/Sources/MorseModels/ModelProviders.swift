@@ -93,10 +93,11 @@ public struct ModelProviders: Sendable {
         let connection = selection.connection
         switch connection {
         case .onDevice:
-            guard model == LocalTextModel.qwen.rawValue, let engine = engine(for: .qwen) else {
-                throw AssistantError.notSetUp("Download Qwen3 from Local models in Settings.")
+            guard LocalTextModel(rawValue: model) == .downloaded, let engine = engine(for: .downloaded) else {
+                throw AssistantError.notSetUp(
+                    "Download \(LocalTextModel.downloaded.name) from Local models in Settings.")
             }
-            return AgentAssistant(name: LocalTextModel.qwen.name, client: LocalAgent(engine: engine))
+            return AgentAssistant(name: LocalTextModel.downloaded.name, client: LocalAgent(engine: engine))
         case .chatGPT(let id):
             return ChatGPTAssistant(name: model, id: id, accounts: chatGPT, http: http)
         case .local(let server):

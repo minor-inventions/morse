@@ -69,7 +69,7 @@ import Testing
     @MainActor func restart(_ said: String, _ reply: String, _ safe: Bool) async throws {
         let engine = LocalTextTests.Engine(isInstalled: true, answer: reply)
         let pipeline = Pipeline(
-            speech: Speech(raw: said), starter: .starter, cleanup: LocalCleanup(model: .qwen, engine: engine))
+            speech: Speech(raw: said), starter: .starter, cleanup: LocalCleanup(model: .downloaded, engine: engine))
         let result = try await pipeline.run(samples, context: Context(place: .prose), mode: .clean)
         #expect(result.outcome == .paste(safe ? reply : said))
         if !safe { #expect(result.cleanup == .failed(.unusable)) }

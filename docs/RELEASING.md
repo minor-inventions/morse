@@ -10,7 +10,9 @@ involved, and an agent can run both steps:
   What testers ran is byte for byte what everyone gets.
 
 Installed copies check for updates about once a day (what a check sends: the privacy list
-in `docs/guide.md`; why the feed can't move: ADR 0084). Builds from `just run` and `just install` never check.
+in `docs/guide.md`; why the feed can't move: ADR 0084). Builds from `just run` and `just install` never check: they are Morse Dev
+(`fyi.savi.morse.dev`), and `release.sh` and `promote.sh` refuse to ship that name or id
+(`scripts/release-identity.sh`, ADR 0088).
 
 Control requires Cua Driver. The release build prepares version 0.76.1 in the worktree.
 The first run needs access to the pinned GitHub release and its notices.
@@ -202,9 +204,11 @@ redirect.
 - **Testers lost Microphone or Accessibility after an update**: the update was signed by a
   different team, or not with Developer ID. Check with
   `codesign -dvv /Applications/Morse.app` (look for `TeamIdentifier=7V37E9XS66`).
-- **Your own Mac**: switching from a `just install` build to a release build means macOS asks
-  for Microphone and Accessibility once more, because the signature changed. After that,
-  updates keep them.
+- **Your own Mac**: a `just install` build is Morse Dev, a separate app with its own
+  switches, so installing a release beside it asks for Microphone and Accessibility once for
+  Morse, and neither takes the other's. An old `/Applications/Morse.app` from `just install`
+  before Morse Dev (signed Apple Development) still shares the id with releases: replace it
+  with a download.
 
 ## Not done yet
 

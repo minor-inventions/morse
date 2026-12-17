@@ -48,7 +48,7 @@ stands; update it in the PR that changes it.
 - **Assistant model selection** keeps a connection and model ID
   together. In the main window, Settings lists models by task and previews a provider’s
   recommended defaults. Local offers Apple Intelligence for cleanup and downloadable
-  Qwen3 for cleanup and spoken questions. A ChatGPT plan works for cleanup and answers in
+  Gemma 4 E2B for cleanup and spoken questions. A ChatGPT plan works for cleanup and answers in
   every build, including the private beta. The assistant release hold still applies.
 - **Stage 2, show me, v2 (point):** built. While Morse answers it points, rings, highlights,
   underlines or labels the things it's talking about in the window it read, each mark drawn
@@ -151,7 +151,7 @@ Every thinking part is a slot behind one small interface, picked by the user per
 | Slot | Local (no key) | Cloud options (user's own key) |
 |---|---|---|
 | Speech to text | Parakeet (FluidAudio), Cohere Nano (MLX), Whisper (WhisperKit), Apple | Deepgram, AssemblyAI, OpenAI, ElevenLabs, Groq |
-| Language model, per job: cleanup, answers, agent | Apple Intelligence, downloaded Qwen3 or a local server | Anthropic, OpenAI, Gemini, OpenRouter, anything OpenAI-compatible |
+| Language model, per job: cleanup, answers, agent | Apple Intelligence, downloaded Gemma 4 E2B or a local server | Anthropic, OpenAI, Gemini, OpenRouter, anything OpenAI-compatible |
 | Text to speech | Kokoro, Apple voices | ElevenLabs, Cartesia, OpenAI |
 | Vision / computer use | Same as the language model | Same |
 

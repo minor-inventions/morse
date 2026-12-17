@@ -1,6 +1,6 @@
 import Foundation
 
-/// A brain that takes only the spoken exchanges (Qwen on this Mac). Each question gets an
+/// A brain that takes only the spoken exchanges (the downloaded model on this Mac). Each question gets an
 /// independent session.
 protocol SpokenAgent: Sendable {
     func ask(_ prompt: String, model: String, receive: @escaping @Sendable (String) -> Void) async throws

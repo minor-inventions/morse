@@ -173,10 +173,11 @@ extension ProviderSettings {
         if item == .onDevice {
             switch task {
             case .speech: return SpeechModel.all.map(ProviderChoice.speech)
-            case .assistant: return [.assistant(.init(connection: .onDevice, modelID: LocalTextModel.qwen.rawValue))]
+            case .assistant:
+                return [.assistant(.init(connection: .onDevice, modelID: LocalTextModel.downloaded.rawValue))]
             case .cleanup:
                 return LocalTextModel.appleAvailable
-                    ? [.localCleanup(.apple), .localCleanup(.qwen)] : [.localCleanup(.qwen)]
+                    ? [.localCleanup(.apple), .localCleanup(.downloaded)] : [.localCleanup(.downloaded)]
             case .voice: return LocalVoice.allCases.map(ProviderChoice.voice)
             }
         }
@@ -205,8 +206,8 @@ extension ProviderSettings {
     ) -> [ProviderChoice] {
         if item == .onDevice {
             return [
-                .speech(.standard), .localCleanup(appleAvailable ? .apple : .qwen),
-                .assistant(.init(connection: .onDevice, modelID: LocalTextModel.qwen.rawValue)), .voice(.kokoro),
+                .speech(.standard), .localCleanup(appleAvailable ? .apple : .downloaded),
+                .assistant(.init(connection: .onDevice, modelID: LocalTextModel.downloaded.rawValue)), .voice(.kokoro),
             ]
         }
         // A successful API catalog constrains recommendations. An explicit

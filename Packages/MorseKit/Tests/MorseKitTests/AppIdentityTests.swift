@@ -1,0 +1,105 @@
+import Foundation
+import MorseCore
+import Testing
+
+/// Builds made on a Mac are "Morse Dev" (`fyi.savi.morse.dev`), downloads are "Morse"
+/// (`fyi.savi.morse`). macOS keeps privacy grants per bundle id and signature, so each needs
+/// its own id, and with it its own settings, Keychain items and folder.
+@Suite("Morse and Morse Dev")
+struct AppIdentityTests {
+    @Test("The app's bundle id decides; tools follow Morse Dev once it has run")
+    func which() {
+        #expect(AppIdentity.of(bundleID: "fyi.savi.morse", devHasRun: true) == .release)
+        #expect(AppIdentity.of(bundleID: "fyi.savi.morse.dev", devHasRun: false) == .dev)
+        #expect(AppIdentity.of(bundleID: nil, devHasRun: false) == .release)
+        #expect(AppIdentity.of(bundleID: nil, devHasRun: true) == .dev)
+        #expect(AppIdentity.of(bundleID: "com.apple.dt.xctest.tool", devHasRun: true) == .dev)
+    }
+
+    @Test("Each keeps its own Keychain service and folder; each quits only the other")
+    func separate() {
+        #expect(AppIdentity.release.keychainService == "fyi.savi.morse.cleanup")
+        #expect(AppIdentity.dev.keychainService == "fyi.savi.morse.dev.cleanup")
+        #expect(AppIdentity.release.folder.lastPathComponent == "Morse")
+        #expect(AppIdentity.dev.folder.lastPathComponent == "Morse Dev")
+        #expect(AppIdentity.dev.other == .release && AppIdentity.release.other == .dev)
+        #expect(AppIdentity.dev.name == "Morse Dev" && AppIdentity.release.name == "Morse")
+    }
+
+    @Test("Morse Dev's first start copies Morse's settings, history and words, once")
+    func adopts() throws {
+        let (defaults, suite) = try fresh()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (from, to) = try folders()
+        defer { try? FileManager.default.removeItem(at: from.deletingLastPathComponent()) }
+        try Data("[]".utf8).write(to: from.appending(path: "history.json"))
+        try Data("Kubernetes\n".utf8).write(to: from.appending(path: "words.txt"))
+        let release: [String: Any] = [
+            "dictateKeys": Data("leftOption".utf8), "cleanupEnabled": true,
+            "SULastCheckTime": Date(), "SUEnableAutomaticChecks": true, "askedForAccessibility": true,
+        ]
+
+        let first = AppIdentity.dev.adoptRelease(
+            release, into: defaults, skipping: ["askedForAccessibility"], from: from, to: to)
+        #expect(first == .init(settings: 2, files: ["history.json", "words.txt"]))
+        #expect(defaults.bool(forKey: "cleanupEnabled"))
+        #expect(defaults.data(forKey: "dictateKeys") == Data("leftOption".utf8))
+        // Sparkle's bookkeeping is the release copy's own.
+        #expect(defaults.object(forKey: "SULastCheckTime") == nil)
+        // Morse Dev needs its own Accessibility switch, so its first paste opens the page.
+        #expect(defaults.object(forKey: "askedForAccessibility") == nil)
+        #expect(try String(contentsOf: to.appending(path: "words.txt"), encoding: .utf8) == "Kubernetes\n")
+        let mode = try FileManager.default.attributesOfItem(atPath: to.path)[.posixPermissions] as? Int
+        #expect(mode == 0o700)
+
+        // A later change in Morse never overwrites Morse Dev's own.
+        defaults.set(false, forKey: "cleanupEnabled")
+        let again = AppIdentity.dev.adoptRelease(release, into: defaults, from: from, to: to)
+        #expect(again == nil)
+        #expect(!defaults.bool(forKey: "cleanupEnabled"))
+    }
+
+    @Test("Settings Morse Dev already has, and files it already has, stay its own")
+    func keepsOwn() throws {
+        let (defaults, suite) = try fresh()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (from, to) = try folders()
+        defer { try? FileManager.default.removeItem(at: from.deletingLastPathComponent()) }
+        try FileManager.default.createDirectory(at: to, withIntermediateDirectories: true)
+        try Data("mine\n".utf8).write(to: to.appending(path: "words.txt"))
+        try Data("theirs\n".utf8).write(to: from.appending(path: "words.txt"))
+        defaults.set("onDevice", forKey: "assistantBrain")
+
+        let done = AppIdentity.dev.adoptRelease(
+            ["assistantBrain": "cloud", "cleanupEnabled": true], into: defaults, from: from, to: to)
+        #expect(done == .init(settings: 1, files: []))
+        #expect(defaults.string(forKey: "assistantBrain") == "onDevice")
+        #expect(try String(contentsOf: to.appending(path: "words.txt"), encoding: .utf8) == "mine\n")
+    }
+
+    @Test("Morse itself, and a Mac that never had Morse, copy nothing")
+    func nothingToAdopt() throws {
+        let (defaults, suite) = try fresh()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (from, to) = try folders()
+        defer { try? FileManager.default.removeItem(at: from.deletingLastPathComponent()) }
+        #expect(AppIdentity.release.adoptRelease(["a": 1], into: defaults, from: from, to: to) == nil)
+        #expect(defaults.object(forKey: "a") == nil)
+        let none = AppIdentity.dev.adoptRelease(nil, into: defaults, from: from, to: to)
+        #expect(none == .init(settings: 0, files: []))
+        // Marked done: a Morse installed later doesn't pour into a Morse Dev already in use.
+        #expect(AppIdentity.dev.adoptRelease(["a": 1], into: defaults, from: from, to: to) == nil)
+    }
+
+    private func fresh() throws -> (UserDefaults, String) {
+        let suite = "fyi.savi.morse.tests-\(UUID().uuidString)"
+        return (try #require(UserDefaults(suiteName: suite)), suite)
+    }
+
+    private func folders() throws -> (URL, URL) {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let from = root.appending(path: "Morse")
+        try FileManager.default.createDirectory(at: from, withIntermediateDirectories: true)
+        return (from, root.appending(path: "Morse Dev"))
+    }
+}

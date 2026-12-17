@@ -46,13 +46,21 @@ with every file's time set by its git history so unchanged code isn't rebuilt
 launches it. The project defaults to the maintainers' Apple Development team (`7V37E9XS66`). To run
 your own build, set `DEVELOPMENT_TEAM` in `project.yml` to your team and use a matching
 Apple Development identity. Use the same identity across builds to keep macOS Microphone
-and Accessibility grants. A downloaded release (Developer ID) and your build (Apple
-Development) share the bundle id but not the signature, so macOS's switch belongs to
-whichever was granted last; the other finds it on but not its own. Allow… clears Morse's
-own entry and opens the page with the drag panel (`PrivacyEntry`, `PrivacyHelper`), which
-takes the switch from the other copy. `MORSE_SNAPSHOT_PRIVACY=1 just snapshots <folder>`
-opens Screen Recording for real and pictures the panel beside System Settings. Debug builds transcribe 2–4× slower, so for daily use run
-`just install`, which puts a Release build in /Applications.
+and Accessibility grants.
+
+Every build made here is **Morse Dev** (`Morse Dev.app`, bundle id `fyi.savi.morse.dev`,
+process `Morse Dev`), a separate app from the downloaded Morse (`fyi.savi.morse`), so each
+keeps its own privacy switches (ADR 0088). It has its own preferences, Keychain items and
+`~/Library/Application Support/Morse Dev` folder. On its first start it copies Morse's
+settings, history and words, once; API keys and ChatGPT sign-ins don't come over, so enter
+them again in Settings. Both can be installed, and opening one quits the other. Only
+`scripts/release.sh` builds Morse, and it refuses to ship Morse Dev. Tools run from the repo
+(`just eval --cleanup`, `just do`) read Morse Dev's settings and keys once it has run on this
+Mac, Morse's before that. If a switch is on but Morse still says no, Allow… clears its own
+entry and opens the page with the drag panel (`PrivacyEntry`, `PrivacyHelper`).
+`MORSE_SNAPSHOT_PRIVACY=1 just snapshots <folder>` opens Screen Recording for real and
+pictures the panel beside System Settings. Debug builds transcribe 2–4× slower, so for daily
+use run `just install`, which puts a Release build in /Applications as `Morse Dev.app`.
 
 `just` lists every recipe, and each one's comment in the `justfile` says what it does and
 its options.
@@ -125,9 +133,11 @@ speech model once. `--set evals/holdout.json` uses prompts no word list was writ
 and `--set evals/prose.json` checks that everyday sentences come through unchanged.
 `--no-code-words` skips the code-words stage, and `--nearby <file>` uses a file's code names
 as if they were on screen.
-`--local-cleanup apple` or `--local-cleanup qwen` scores a local cleanup model without using
-your settings (Qwen3 downloads if missing); `qwen3.5-2b`, `gemma4-e4b` or `gemma4-e2b`
-downloads a candidate the app doesn't offer (`docs/research/cleanup-models.md`).
+`--local-cleanup apple` or `--local-cleanup gemma4-e2b` scores a local cleanup model without
+using your settings (Gemma 4 E2B downloads if missing); `qwen` (the Qwen3 1.7B Morse used
+to download), `qwen3.5-2b` or `gemma4-e4b` downloads a model the app doesn't offer
+(`docs/research/cleanup-models.md`). Morse deletes Qwen3 from the shared model folder once
+E2B loads, so with Morse running set `MORSE_TEXT_STORE` to another folder for `qwen`.
 `just record-evals` records your own voice in one sitting of about 15 minutes: the 30
 dictation prompts (`just eval --mine`), 40 questions for the assistant and 10 messy dictations
 (`just eval --mine messy`). The clips stay in Application Support and never go in the repo.

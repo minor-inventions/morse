@@ -1,6 +1,7 @@
 import Foundation
 
-/// Where history lives: one JSON file in `~/Library/Application Support/Morse/`, which
+/// Where history lives: one JSON file in `~/Library/Application Support/Morse/` (Morse Dev:
+/// `Morse Dev/`, `AppIdentity`), which
 /// iCloud doesn't sync. Readable by this user only. Nothing here logs what's in it.
 public struct HistoryFile: Sendable {
     public let url: URL
@@ -9,9 +10,8 @@ public struct HistoryFile: Sendable {
         self.url = url
     }
 
-    /// `~/Library/Application Support/Morse/history.json`.
-    public static let standard = HistoryFile(
-        url: URL.applicationSupportDirectory.appendingPathComponent("Morse/history.json"))
+    /// `~/Library/Application Support/Morse/history.json`, or Morse Dev's.
+    public static let standard = HistoryFile(url: AppIdentity.current.folder.appendingPathComponent("history.json"))
 
     /// A missing or unreadable file is an empty history: dictation never fails over it.
     public func load(now: Date = .now) -> RecentDictations {

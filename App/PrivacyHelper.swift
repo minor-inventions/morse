@@ -213,7 +213,7 @@ struct PrivacyHelperView: View {
             Image(nsImage: NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath))
                 .resizable()
                 .frame(width: Self.iconSize, height: Self.iconSize)
-            Text("Morse").font(Look.body).foregroundStyle(Look.ink)
+            Text(AppIdentity.current.name).font(Look.body).foregroundStyle(Look.ink)
             Spacer(minLength: 0)
             Image(systemName: "line.3.horizontal")
                 .font(Look.label)

@@ -1,8 +1,9 @@
 import MorseModels
 
-/// Pinned weights `DownloadedText` can run. The app downloads only Qwen3; the candidates
-/// are for `just eval --local-cleanup <id>` to compare against it, and nothing in the app
-/// offers or fetches them (docs/research/cleanup-models.md).
+/// Pinned weights `DownloadedText` can run. The app downloads only Gemma 4 E2B, and runs
+/// Qwen3 1.7B only until E2B replaces it. The candidates are for
+/// `just eval --local-cleanup <id>` to compare against it, and nothing in the app offers or
+/// fetches them (docs/research/cleanup-models.md).
 public struct TextWeights: Sendable, Equatable {
     /// What `just eval --local-cleanup` takes.
     public let id: String
@@ -16,15 +17,17 @@ public struct TextWeights: Sendable, Equatable {
     public var gigabytes: Double { Double(pinned.files.values.map(\.size).reduce(0, +)) / 1e9 }
 
     public static let qwen3 = TextWeights(
-        id: "qwen", name: LocalTextModel.qwen.name, pinned: .qwen, closesThinking: true)
+        id: "qwen", name: "Qwen3 1.7B", pinned: .qwen, closesThinking: true)
     public static let qwen35 = TextWeights(
         id: "qwen3.5-2b", name: "Qwen3.5 2B", pinned: .qwen35, closesThinking: false)
     public static let gemma4 = TextWeights(
         id: "gemma4-e4b", name: "Gemma 4 E4B", pinned: .gemma4, closesThinking: false)
     public static let gemma4Small = TextWeights(
-        id: "gemma4-e2b", name: "Gemma 4 E2B", pinned: .gemma4Small, closesThinking: false)
+        id: "gemma4-e2b", name: LocalTextModel.downloaded.name, pinned: .gemma4Small, closesThinking: false)
 
-    public static let candidates: [TextWeights] = [.qwen35, .gemma4, .gemma4Small]
+    /// What the app downloads.
+    public static let standard = gemma4Small
+    public static let candidates: [TextWeights] = [.qwen35, .gemma4]
 }
 
 extension PinnedModel {
@@ -56,17 +59,15 @@ extension PinnedModel {
             "tokenizer_config.json": .init(2740, "080d9e1aff284e2f6043889cd05367966f7c7b80e025fbc0b06745e218158656"),
         ])
 
-    /// The same chat template and tokenizer as E4B.
-    static let gemma4Small = PinnedModel(
-        repo: "mlx-community/gemma-4-e2b-it-4bit", revision: "238767527555cb75a05732a84dff5d6ba0dd6809",
-        folder: "gemma-4-e2b-it-4bit",
+    /// What Morse downloaded before Gemma 4 E2B. Kept so a Mac that still has it cleans with it
+    /// until E2B loads (`DownloadedText`), and for the eval. Pinned when it was downloaded.
+    static let qwen = PinnedModel(
+        repo: "Qwen/Qwen3-1.7B-MLX-4bit", revision: "21457c6f51ed54a7c16e988c0844db973815c137",
+        folder: "Qwen3-1.7B-MLX-4bit",
         files: [
-            "chat_template.jinja": .init(17336, "2f1b4d75d067bae3fe44e676721c7f077d243bc007156cb9c2f8b5836613d082"),
-            "config.json": .init(6395, "6397cb6eca41b911d1dcab74e17941351057bd759284052a2331918ff6f9246c"),
-            "generation_config.json": .init(208, "d4226bbe3117d2d253ba4609720ba82c6c4ce4627a9a6ae05387c78983ac03de"),
-            "model.safetensors": .init(
-                3_550_670_554, "038e39a37a7667373d2c3991375446b10c96ae1d717a68674870343db376b76e"),
-            "tokenizer.json": .init(32_169_626, "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"),
-            "tokenizer_config.json": .init(2740, "080d9e1aff284e2f6043889cd05367966f7c7b80e025fbc0b06745e218158656"),
+            "config.json": .init(988, "4e95bb0b083bf4847aacc08e67c5d59410f45fff6f43889d6ff400511c243fa5"),
+            "model.safetensors": .init(914316100, "42e688d626b3e144bf721af7517a82f3ea7e97bb5764fef1c89942bf9165072a"),
+            "tokenizer.json": .init(11422654, "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"),
+            "tokenizer_config.json": .init(8311, "5fdfe1416aaa323832d52c5bd8624a6e9bba3e9acc6ca8104f017abc775e2368"),
         ])
 }

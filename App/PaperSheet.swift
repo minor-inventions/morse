@@ -57,8 +57,10 @@ struct PaperAnchorReader: NSViewRepresentable {
     private var typed = ""
     private var typedAt = Date.distantPast
 
+    /// Never key, like a system menu: the window behind keeps its active look, and the key
+    /// monitor types into the search.
     private final class Panel: NSPanel {
-        override var canBecomeKey: Bool { true }
+        override var canBecomeKey: Bool { false }
         override var canBecomeMain: Bool { false }
     }
 
@@ -90,8 +92,6 @@ struct PaperAnchorReader: NSViewRepresentable {
         panel = Panel(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         Self.borderless(panel)
-        // The sheet takes the keyboard only for its search field; rows work without it.
-        panel.becomesKeyOnlyIfNeeded = true
         panel.setAccessibilityLabel(title)
         shadow = NSPanel(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
@@ -117,8 +117,7 @@ struct PaperAnchorReader: NSViewRepresentable {
         parent?.addChildWindow(shadow, ordered: .above)
         parent?.addChildWindow(panel, ordered: .above)
         shadow.orderFront(nil)
-        // Only a sheet with a search field takes the keyboard; the rest leave the window key.
-        if model.list.showsSearch { panel.makeKeyAndOrderFront(nil) } else { panel.orderFront(nil) }
+        panel.orderFront(nil)
         watch()
     }
 
@@ -129,12 +128,10 @@ struct PaperAnchorReader: NSViewRepresentable {
         monitors = []
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
-        let wasKey = panel.isKeyWindow
         parent?.removeChildWindow(panel)
         parent?.removeChildWindow(shadow)
         panel.orderOut(nil)
         shadow.orderOut(nil)
-        if wasKey { parent?.makeKey() }
         closed()
     }
 
@@ -200,8 +197,6 @@ struct PaperAnchorReader: NSViewRepresentable {
     private func key(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .control, .option])
         guard flags.isEmpty else { return false }
-        // Return and the arrows belong to the input method while it's composing text.
-        if (panel.firstResponder as? NSTextView)?.hasMarkedText() == true { return false }
         switch event.keyCode {
         case 126, 125:  // up, down
             model.list.move(by: event.keyCode == 126 ? -1 : 1)
@@ -215,10 +210,22 @@ struct PaperAnchorReader: NSViewRepresentable {
         case 49 where !model.list.showsSearch && Date.now.timeIntervalSince(typedAt) >= 1:
             // Space picks, as in a menu, unless it's part of a name being typed.
             if let pick = model.list.picked { choose(pick) }
+        case 51 where model.list.showsSearch:  // Delete
+            if !model.list.query.isEmpty { model.list.query.removeLast() }
         default:
-            guard !model.list.showsSearch, let characters = event.charactersIgnoringModifiers,
+            if model.list.showsSearch {
+                // Printable characters go into the search; other keys do nothing while it's open.
+                if let characters = event.characters, !characters.isEmpty,
+                    characters.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) })
+                        && !characters.unicodeScalars.contains(where: { (0xF700...0xF8FF).contains($0.value) })
+                {
+                    model.list.query += characters
+                }
+                return true
+            }
+            guard let characters = event.charactersIgnoringModifiers,
                 characters.allSatisfy({ $0.isLetter || $0.isNumber || $0 == " " })
-            else { return model.list.showsSearch ? false : true }
+            else { return true }
             typed = Date.now.timeIntervalSince(typedAt) < 1 ? typed + characters : characters
             typedAt = .now
             model.list.jump(to: typed)

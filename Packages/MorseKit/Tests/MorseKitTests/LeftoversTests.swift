@@ -27,6 +27,27 @@ import Testing
         try body(defaults)
     }
 
+    @Test("Qwen3 1.7B goes once nothing uses the downloaded model, and only its own folder")
+    func removesReplacedText() throws {
+        try withDefaults { defaults in
+            let qwen = TextWeights.qwen3.pinned.folder
+            try make(qwen)
+            try make(TextWeights.standard.pinned.folder)
+            // Still cleaning with it (E2B not loaded yet, or its download cancelled): kept.
+            #expect(Leftovers.removeReplacedText(inUse: true, defaults: defaults, store: models) == .init())
+            #expect(exists(qwen) && !defaults.bool(forKey: Leftovers.replacedTextKey))
+            #expect(
+                Leftovers.removeReplacedText(inUse: false, defaults: defaults, store: models)
+                    == .init(removed: 1, complete: true))
+            #expect(!exists(qwen) && exists(TextWeights.standard.pinned.folder))
+            #expect(defaults.bool(forKey: Leftovers.replacedTextKey))
+            // Once done, never again, even if a later eval downloads Qwen3 back.
+            try make(qwen)
+            #expect(Leftovers.removeReplacedText(inUse: false, defaults: defaults, store: models) == .init())
+            #expect(exists(qwen))
+        }
+    }
+
     @Test("Removes the Fish Audio and Exa keys and the Phonon and LocalVQE models, and nothing else")
     func removesOnlyLeftovers() throws {
         let keys = ProviderTestKeys()

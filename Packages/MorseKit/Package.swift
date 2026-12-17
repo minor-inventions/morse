@@ -118,7 +118,7 @@ let package = Package(
         // The locator benchmark's runner (research/assistant/locator/).
         .executableTarget(name: "morse-locate", dependencies: ["MorseCore", "MorseContext", "MorseLocator"]),
         // The agent from the command line (`just do`).
-        .executableTarget(name: "morse-do", dependencies: ["MorseDecide", "MorseDo", "MorseModels"]),
+        .executableTarget(name: "morse-do", dependencies: ["MorseCore", "MorseDecide", "MorseDo", "MorseModels"]),
         // The decision judgment set's runner (`just decide-eval`).
         .executableTarget(name: "morse-decide", dependencies: ["MorseDecide", "MorseModels", "MorseSpeech"]),
         .testTarget(name: "MorseKitTests", dependencies: layered.map { .target(name: $0) } + ["MorseEval"]),

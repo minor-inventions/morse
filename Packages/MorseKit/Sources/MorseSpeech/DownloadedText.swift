@@ -3,23 +3,58 @@ import MLX
 import MLXLLM
 import MLXLMCommon
 import MorseModels
+import Synchronization
 import Tokenizers
 
 /// One set of verified weights. Each request prepares its own context. No Hub downloads
 /// or token lookups during inference. When idle the Mac gets its memory back.
 public actor DownloadedText: LocalTextEngine {
-    private nonisolated let folder: URL
+    private nonisolated let store: URL
     private nonisolated let weights: TextWeights
+    /// Weights these replace: used until `weights` are downloaded, and removed once those load,
+    /// so cleanup keeps working while the new ones download.
+    private nonisolated let replacing: TextWeights?
+    /// Whether loading the new weights deletes the old ones. Off for the eval and test runs,
+    /// which leave the Mac's models as they found them.
+    private nonisolated let removesReplaced: Bool
+    /// Files reach their full size before the download has checked them: until it has, a
+    /// request uses the old weights.
+    private nonisolated let downloading = Mutex(false)
     private var loading: (id: UUID, task: Task<ModelContainer, any Error>)?
     private var unload: Task<Void, Never>?
     private var active = 0
 
-    public init(store: URL = CohereSpeech.store, weights: TextWeights = .qwen3) {
+    public init(
+        store: URL = CohereSpeech.store, weights: TextWeights = .standard, replacing: TextWeights? = nil,
+        removesReplaced: Bool = false
+    ) {
+        self.store = store
         self.weights = weights
-        folder = store.appending(path: weights.pinned.folder, directoryHint: .isDirectory)
+        self.replacing = replacing
+        self.removesReplaced = removesReplaced
     }
 
-    public nonisolated var isInstalled: Bool { weights.pinned.isPresent(in: folder) }
+    /// The app's: Gemma 4 E2B, or Qwen3 1.7B on a Mac that downloaded it before E2B.
+    public static func app(removesReplaced: Bool) -> DownloadedText {
+        DownloadedText(replacing: .qwen3, removesReplaced: removesReplaced)
+    }
+
+    private nonisolated func folder(_ weights: TextWeights) -> URL {
+        store.appending(path: weights.pinned.folder, directoryHint: .isDirectory)
+    }
+
+    /// What a request loads: the weights once they're here, else the ones they replace.
+    private nonisolated var current: TextWeights? { choices.first.map(\.0) }
+
+    private nonisolated var choices: [(TextWeights, URL)] {
+        let wanted = downloading.withLock { $0 } && replacing != nil ? [replacing] : [weights, replacing]
+        return wanted.compactMap { $0 }.map { ($0, folder($0)) }.filter { $0.0.pinned.isPresent(in: $0.1) }
+    }
+
+    public nonisolated var isInstalled: Bool { current != nil }
+
+    /// Only the replaced weights are here: the new ones still need downloading.
+    public nonisolated var needsReplacing: Bool { replacing != nil && current == replacing }
 
     public func prewarm() async {
         guard isInstalled, !Task.isCancelled else { return }
@@ -30,8 +65,12 @@ public actor DownloadedText: LocalTextEngine {
     }
 
     public nonisolated func download(progress: @escaping @Sendable (Double) -> Void) async throws {
-        try await CohereSpeech.prepare(weights.pinned, in: folder, model: weights.name) { download in
-            try await download.run(into: folder, progress: progress)
+        let directory = folder(weights)
+        downloading.withLock { $0 = true }
+        defer { downloading.withLock { $0 = false } }
+        // Weights already loaded stay until idle; the next load opens the new ones.
+        try await CohereSpeech.prepare(weights.pinned, in: directory, model: weights.name) { download in
+            try await download.run(into: directory, progress: progress)
         }
     }
 
@@ -44,17 +83,27 @@ public actor DownloadedText: LocalTextEngine {
     func load() -> Task<ModelContainer, any Error> {
         if let loading { return loading.task }
         let id = UUID()
-        let task = Task.detached { [weak self, folder, weights] in
-            do {
-                guard weights.pinned.isPresent(in: folder) else { throw CleanupError.localUnavailable }
-                try weights.pinned.verify(folder, model: weights.name)
-                MLX.Memory.cacheLimit = CohereSpeech.cacheLimit
-                return try await LLMModelFactory.shared.loadContainer(
-                    from: folder, using: LocalTokenizerLoader(closesThinking: weights.closesThinking))
-            } catch {
-                await self?.failed(id)
-                throw CleanupError.localUnavailable
+        let preferred = weights
+        let choices = choices
+        let retired = removesReplaced ? replacing.map { folder($0) } : nil
+        let task = Task.detached { [weak self] in
+            // The new weights first, the old ones if the new won't open: weights that check
+            // out but don't load never leave the Mac without cleanup. Once the new ones open,
+            // the old ones go; nothing else is loading them, as there's one load at a time.
+            for (weights, directory) in choices {
+                do {
+                    try weights.pinned.verify(directory, model: weights.name)
+                    MLX.Memory.cacheLimit = CohereSpeech.cacheLimit
+                    let model = try await LLMModelFactory.shared.loadContainer(
+                        from: directory, using: LocalTokenizerLoader(closesThinking: weights.closesThinking))
+                    if weights == preferred, let retired { try? FileManager.default.removeItem(at: retired) }
+                    return model
+                } catch {
+                    continue
+                }
             }
+            await self?.failed(id)
+            throw CleanupError.localUnavailable
         }
         loading = (id, task)
         return task

@@ -109,7 +109,7 @@ private struct CohereLike: SpeechToText {
         for file in pinned.files.values {
             #expect(file.size > 0 && file.sha256.count == 64 && file.sha256.allSatisfy(\.isHexDigit))
         }
-        #expect(PinnedModel.own == [.cohereNano, .qwen, .decider])
+        #expect(PinnedModel.own == [.cohereNano, .gemma4Small, .decider])
         // FluidAudio's overrides never name a repo it doesn't download.
         #expect(PinnedModel.revisions[pinned.repo] == nil)
     }

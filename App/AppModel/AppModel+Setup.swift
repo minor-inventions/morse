@@ -33,10 +33,15 @@ extension AppModel {
 
     /// Once ever: the keys and models of the assistant extras cut on 2026-12-16 (`Leftovers`),
     /// and an assistant saved as Codex moves to a signed-in ChatGPT plan (`moveCutBrain`).
+    /// Qwen3 1.7B goes once nothing uses it, behind its own flag.
     /// Not in snapshot or live-test runs, which must leave the Mac as they found it.
     private func removeLeftovers() {
         let testing = AppDefaults.snapshotting || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"
-        guard !testing, !removingLeftovers, Leftovers.due(AppDefaults.shared) else { return }
+        guard !testing else { return }
+        if Leftovers.removeReplacedText(inUse: providers.usesDownloadedText, defaults: AppDefaults.shared).removed > 0 {
+            log.notice("launch: removed Qwen3 1.7B, which Gemma 4 E2B replaced")
+        }
+        guard !removingLeftovers, Leftovers.due(AppDefaults.shared) else { return }
         removingLeftovers = true
         let keys = AppDefaults.providerKeys
         Task {

@@ -73,7 +73,7 @@ doesn't answer, they run here and say so.
 An app built on the host is signed with the host's Apple Development certificate. It's a
 different certificate from this Mac's, but with the same name and team, and macOS matches
 Microphone and Accessibility grants on those (`codesign -d -r-` shows the requirement), so
-the grants here carry over. Morse logs what it has at every launch: `just logs`, "launch:
+the grants here carry over. Both Macs get it as `/Applications/Morse Dev.app` (ADR 0088). Morse logs what it has at every launch: `just logs`, "launch:
 microphone allowed, accessibility allowed".
 
 ### Live test

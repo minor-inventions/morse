@@ -4,7 +4,8 @@
 # NAME=VALUE pairs (MORSE_SNAPSHOT_LISTEN=1, MORSE_SNAPSHOT_SWITCH=<model>) are passed on.
 # App/Snapshots.swift says what gets captured. Run it through app-lock.sh.
 set -euo pipefail
-app=$1
+app=${1%/}
+name=$(basename "$app" .app)
 folder=$2
 shift 2
 mkdir -p "$folder"
@@ -17,15 +18,15 @@ for _ in $(seq 1 180); do
     if /usr/bin/log show --start "$started" --style compact \
         --predicate 'subsystem == "fyi.savi.morse" AND category == "snapshots"' 2>/dev/null |
         grep -q "snapshots done"; then
-        pkill -x Morse || true
-        echo "snapshots: $(find "$folder" -name '*.png' | wc -l | tr -d ' ') images in $folder. Morse is quit; just run brings it back."
+        pkill -x "$name" || true
+        echo "snapshots: $(find "$folder" -name '*.png' | wc -l | tr -d ' ') images in $folder. $name is quit; just run brings it back."
         exit 0
     fi
-    if ! pgrep -x Morse >/dev/null; then
-        echo "snapshots: Morse quit before it finished (something outside the app lock quit it?). Images so far are in $folder." >&2
+    if ! pgrep -x "$name" >/dev/null; then
+        echo "snapshots: $name quit before it finished (something outside the app lock quit it?). Images so far are in $folder." >&2
         exit 1
     fi
 done
-pkill -x Morse || true
-echo "snapshots: no \"snapshots done\" after 3 minutes; Morse quit. Images so far are in $folder." >&2
+pkill -x "$name" || true
+echo "snapshots: no \"snapshots done\" after 3 minutes; $name quit. Images so far are in $folder." >&2
 exit 1
