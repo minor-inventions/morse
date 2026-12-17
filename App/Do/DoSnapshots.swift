@@ -125,7 +125,7 @@
             pill.backdrop = blur
             if name == "off" { return snapshotPillDone() }
             if name == "chat" || name == "chat-midrun" {
-                showForSnapshot(recent: Self.snapshotChat)
+                // The made-up conversation is drawn only, never put in history.
                 let running = name == "chat-midrun"
                 let live = Chat.Live(
                     request: "Tell Priya I'll be there at 1", steps: ["Opening mail.google.com", "Clicking"])
