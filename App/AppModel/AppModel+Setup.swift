@@ -33,7 +33,8 @@ extension AppModel {
 
     /// Once ever: the keys and models of the assistant extras cut on 2026-12-16 (`Leftovers`),
     /// and an assistant saved as Codex moves to a signed-in ChatGPT plan (`moveCutBrain`).
-    /// Qwen3 1.7B goes once nothing uses it, and Decider Flash once, each behind its own flag.
+    /// Qwen3 1.7B goes once nothing uses it, and Decider Flash and Ask's debug snapshots once,
+    /// each behind its own flag.
     /// Not in snapshot or live-test runs, which must leave the Mac as they found it.
     private func removeLeftovers() {
         let testing = AppDefaults.snapshotting || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"
@@ -43,6 +44,9 @@ extension AppModel {
         }
         if Leftovers.removeDecider(defaults: AppDefaults.shared).removed > 0 {
             log.notice("launch: removed Decider Flash, the decision model on this Mac that was cut")
+        }
+        if Leftovers.removeAskDebug(defaults: AppDefaults.shared).removed > 0 {
+            log.notice("launch: removed the old assistant's debug snapshots")
         }
         guard !removingLeftovers, Leftovers.due(AppDefaults.shared) else { return }
         removingLeftovers = true
@@ -103,19 +107,19 @@ extension AppModel {
         return true
     }
 
-    /// Screen Recording, for pictures and Do it: the page and the drag panel. True if
+    /// Screen Recording, for Do it: the page and the drag panel. True if
     /// it's already allowed.
     @discardableResult
     func openScreenRecording() -> Bool {
-        if ScreenPicture.isAllowed { return true }
-        showPrivacyPage(.screenRecording, granted: { ScreenPicture.isAllowed }) { [weak self] in
+        if ScreenFrame.isAllowed { return true }
+        showPrivacyPage(.screenRecording, granted: { ScreenFrame.isAllowed }) { [weak self] in
             self?.reopenWhenIdle()
         }
         return false
     }
 
-    /// Screen Recording takes effect only in a new Morse. Once nothing is in progress (a take,
-    /// an answer or a Do it request finishes first), Morse quits and opens itself again.
+    /// Screen Recording takes effect only in a new Morse. Once nothing is in progress (a take
+    /// or a Do it request finishes first), Morse quits and opens itself again.
     /// Settings are already saved; macOS's own Quit & Reopen does the same if it comes first.
     func reopenWhenIdle() {
         guard !AppDefaults.snapshotting else { return }

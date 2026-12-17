@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The share card's look (spec #251, board P7) and the sheet around it (P6). The card is
-/// always the terminal, whatever the Mac's appearance, so its colors are fixed: the Insights
-/// page's dark ground, ink, quiet and tape, and "now" for today.
+/// always the terminal, whatever the Mac's appearance, so its colors are fixed: a dark ground,
+/// ink, quiet and tape, and "now" for today. The Insights page itself uses the window's background.
 extension Look.Print {
     enum Card {
         /// 1200 × 630 points, drawn at 2x: a 2400 × 1260 PNG.
@@ -18,6 +18,8 @@ extension Look.Print {
         static let text = Font.system(size: 20, design: .monospaced)
         static let row: CGFloat = 30
         static let hero = Font(NSFont.monospacedSystemFont(ofSize: 200, weight: NSFont.Weight(0.27)))
+        /// This week's words in the speed's place: 6 digits fit left of the tape at 120.
+        static let heroWords = Font(NSFont.monospacedSystemFont(ofSize: 120, weight: NSFont.Weight(0.27)))
         static let subhead = Font.system(size: 40, weight: .medium, design: .monospaced)
         static let foot = Font.system(size: 18, design: .monospaced)
         /// The footer's wordmark is the app's UI face, not the printout's.
@@ -29,6 +31,9 @@ extension Look.Print {
         /// The hero's glyphs, from the text grid: where their box starts.
         static let heroTop: CGFloat = 82
         static let heroNudge: CGFloat = -7
+        /// The smaller words hero sits on the same baseline.
+        static let heroWordsTop: CGFloat = 146
+        static let heroWordsNudge: CGFloat = -4
         static let subheadTop: CGFloat = 291
         static let measuredTop: CGFloat = 366
         static let factsTop: CGFloat = 426
@@ -85,6 +90,10 @@ extension Look.Print {
         static let hero = Font.system(size: 236, weight: .heavy, design: .rounded)
         /// The rounded figures and label sit tight, as drawn: matched to P8 by eye.
         static let heroTracking: CGFloat = -13.6
+        /// This week's words in the speed's place: 6 digits fit left of the tape at 140, on the
+        /// same baseline.
+        static let heroWords = Font.system(size: 140, weight: .heavy, design: .rounded)
+        static let heroWordsTracking: CGFloat = -8, heroWordsTop: CGFloat = 146, heroWordsNudge: CGFloat = -12
         static let subhead = Font.system(size: 40, weight: .bold, design: .rounded)
         static let subheadTracking: CGFloat = -0.6
         static let heroTop: CGFloat = 73

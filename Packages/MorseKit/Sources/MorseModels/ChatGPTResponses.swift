@@ -1,53 +1,8 @@
 import Foundation
 
-/// The user's ChatGPT plan uses the Responses API. It has no access to an API key
-/// and offers no actions. The caller owns the conversation and interruption.
-struct ChatGPTAssistant: Assistant {
-    let name: String
-    let id: UUID
-    let accounts: ChatGPTAccounts
-    let http: any HTTP
-
-    func answer(_ question: Question) -> AsyncThrowingStream<String, any Error> {
-        AsyncThrowingStream { output in
-            let reading = Task {
-                do {
-                    try await accounts.withAccess(to: id) { token in
-                        let request = try request(question, token: token)
-                        try await http.planResponse(request) { output.yield($0) }
-                    }
-                    output.finish()
-                } catch let error as ChatGPTError {
-                    output.finish(throwing: AssistantError.notSetUp(error.localizedDescription))
-                } catch {
-                    output.finish(throwing: error)
-                }
-            }
-            output.onTermination = { _ in reading.cancel() }
-        }
-    }
-
-    func request(_ question: Question, token: String) throws -> URLRequest {
-        var content = [["type": "input_text", "text": AssistantPrompt.said(question)]]
-        if let picture = AssistantPrompt.picture(question) {
-            content.append([
-                "type": "input_image", "image_url": "data:image/jpeg;base64,\(picture.base64EncodedString())",
-            ])
-        }
-        var input = AssistantPrompt.history(question)
-        input.append(["role": "user", "content": content])
-        return try URLSession.request(
-            OpenAICompatibleCleanup.openAI.appending(path: "responses"),
-            headers: ["Authorization": "Bearer \(token)"],
-            body: [
-                "model": name, "instructions": AssistantPrompt.prompt(question),
-                "input": input, "store": false, "stream": true,
-            ], timeout: OpenAICompatibleAssistant.timeout)
-    }
-}
-
 extension HTTP {
-    /// Share the stream parser. The calling task supplies its own instructions and input.
+    /// A ChatGPT plan's (or an API key's) streamed Responses reply, for cleanup and Do it's
+    /// planner. The caller supplies its own instructions and input.
     /// `reject` turns an error status (nil inside the stream) and its body into the error to
     /// throw: the plan's, unless the request went with an API key. `separateParts` starts
     /// each output part (a model's preamble, then its answer) on a new line, where the

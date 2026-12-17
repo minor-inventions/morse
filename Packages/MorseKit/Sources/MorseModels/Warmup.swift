@@ -1,14 +1,14 @@
 import Foundation
 
-/// Opens the connection to the brain's host while the user is still talking, so the
-/// question doesn't pay for DNS, TCP and TLS after they stop.
+/// Opens the connection to the planner's host while the user is still talking, so the
+/// request doesn't pay for DNS, TCP and TLS after they stop.
 ///
-/// One `HEAD` to the host's root through the same session the question will use, so the
-/// question rides the connection it left open. It carries no key, no question, no screen
+/// One `HEAD` to the host's root through the same session the request will use, so the
+/// request rides the connection it left open. It carries no key, no request, no screen
 /// and no cookie; the reply is thrown away. Sent only to the cloud provider the user picked,
-/// only once Morse knows a question is coming (the assistant key).
+/// only once Morse knows a request is coming (the do-it key).
 public enum Warmup {
-    /// How long the warm-up may take before it's dropped; the question goes out regardless.
+    /// How long the warm-up may take before it's dropped; the request goes out regardless.
     static let timeout: TimeInterval = 5
 
     /// Opens the connection to `url`'s host. Returns how long it took, or nil if it failed.

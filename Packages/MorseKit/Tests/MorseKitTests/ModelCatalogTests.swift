@@ -18,7 +18,7 @@ import Testing
         ] {
             let connection = ProviderConnection.local(try #require(URL(string: address)))
             let selection = ModelSelection(connection: connection, modelID: "writer")
-            #expect(throws: AssistantError.self) { try providers.assistant(for: selection) }
+            #expect(throws: AssistantError.self) { try providers.planner(for: selection) }
             await #expect(throws: AssistantError.self) { try await providers.models(for: connection) }
         }
     }

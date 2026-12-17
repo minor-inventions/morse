@@ -47,13 +47,6 @@ struct HomeTipView: View {
     private func words(short: Bool) -> some View {
         VStack(alignment: .leading, spacing: Look.Space.x6) {
             switch tip {
-            case .askScreen:
-                if short {
-                    Text("Try asking “What does this error mean?”")
-                } else {
-                    Text("Ask about your screen").font(Look.sectionLabel).foregroundStyle(Look.ink)
-                    Text("Try asking “What does this error mean?” Morse can point to the line as it answers.")
-                }
             case .projectNames:
                 if short {
                     HStack(alignment: .firstTextBaseline, spacing: Look.Space.x8) {

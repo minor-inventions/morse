@@ -39,27 +39,12 @@ import Testing
         }
     }
 
-    @MainActor @Test("A password manager at either end vetoes Ask without changing ordinary dictation")
-    func privateScreen() {
-        let editor = FrontApp(name: "Editor", bundleID: nil, pid: 41)
-        let manager = FrontApp(name: "Passwords", bundleID: "com.apple.Passwords", pid: 72)
-        for (start, current) in [(editor, manager), (manager, editor), (editor, editor)] {
-            let take = TakePrivacy(front: start)
-            #expect(!take.check(current: current, passwordField: false, secureInput: { _ in false }))
-            #expect(!take.check(current: start, passwordField: false, secureInput: { _ in false }))
-            #expect(take.privateScreen == (start == manager || current == manager))
-            #expect(take.pastePID == start.pid)
-        }
-    }
-
     @Test("One take at a time: the next starts once this one is done, and late or repeated callbacks change nothing")
     func oneAtATime() {
         var takes = TakeQueue<String>()
         #expect(takes.begin() == 1)
         #expect(takes.begin() == nil)
-        #expect(takes.canPrepareQuestion)
         takes.release(1)
-        #expect(!takes.canPrepareQuestion)
         // Still draining the recorder's tail.
         #expect(takes.awaitingAudio(1))
         #expect(takes.begin() == nil)

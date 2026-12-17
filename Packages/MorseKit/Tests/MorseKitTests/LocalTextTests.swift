@@ -114,8 +114,6 @@ import Testing
                 #expect(instructions.contains("Book for 8."))
                 receive("Move ")
                 receive("it.")
-            case "Spoken question: What time?":
-                receive("Noon.")
             default: Issue.record("Unexpected prompt")
             }
         }
@@ -187,13 +185,8 @@ import Testing
         #expect(try await local.clean("um move it") == "Move it.")
         #expect(ready.select(choice))
         let reopened = open(true)
-        #expect(reopened.assistant.spokenQuestionsOnly)
         #expect(reopened.assistant.selection == choice)
         #expect(reopened.usedFor(.onDevice) == ["Assistant", "Cleanup"])
-        let answers = try reopened.assistant.providers.assistant(for: choice).answer(Question(text: "What time?"))
-        var result = ""
-        for try await piece in answers { result += piece }
-        #expect(result == "Noon.")
         let missing = open(false)
         let unavailable = try #require(missing.cleanup.forDictation)
         await #expect(throws: CleanupError.localUnavailable) { try await unavailable.clean("test") }

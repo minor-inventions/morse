@@ -76,8 +76,106 @@ struct InsightsPageTests {
         #expect(readout.range == "Wed 13 – Fri 15 Jan")
         #expect(readout.comparison == "first week")
         #expect(readout.since == "Since 13 Jan")
-        #expect(readout.totalWords == "1,650 words")
+        #expect(readout.totalWords == nil)
         #expect(readout.talked == "talked on 2 of 3 days")
+    }
+
+    @Test("Counting that began exactly 6 days ago is still the first week, not \"none the week before\"")
+    func firstWeekSixDaysIn() {
+        var totals = DailyTotals()
+        totals.add(said(661), at: now - 6 * day, calendar: calendar)
+        totals.add(said(713), at: now, calendar: calendar)
+        let readout = page(totals)
+        #expect(readout.range == "Sat 9 – Fri 15 Jan")
+        #expect(readout.comparison == "first week")
+        // A day earlier, and there's a week before this one to compare against.
+        var older = totals
+        older.add(said(1374), at: now - 7 * day, calendar: calendar)
+        #expect(page(older).comparison == "the same as the week before")
+    }
+
+    @Test("Without a speed the hero is this week's words, with when the speed shows and how far along it is")
+    func heroWithoutSpeed() {
+        // Savi's first week: 3,746 words, only 38.2 s of it timed.
+        var totals = DailyTotals()
+        totals.add(said(661), at: now - 6 * day, calendar: calendar)
+        totals.add(said(1981), at: now - 2 * day, calendar: calendar)
+        totals.add(said(498), at: now - day, calendar: calendar)
+        totals.add(said(606), at: now - 60, calendar: calendar)
+        totals.add(said(107, seconds: 38.2), at: now - 120, calendar: calendar)
+        let readout = page(totals)
+        #expect(readout.wordsPerMinute == nil)
+        #expect(readout.hero == "3,853")
+        #expect(readout.heroLabel == "words this week")
+        #expect(readout.measured == "Speed shows after 2 min of talking\n38 s so far")
+
+        // Nothing timed yet: no "0 s so far".
+        var untimed = DailyTotals()
+        untimed.add(said(212), at: now, calendar: calendar)
+        #expect(page(untimed).heroLabel == "words this week")
+        #expect(page(untimed).measured == "Speed shows after 2 min of talking")
+
+        // Past a minute, the progress counts minutes too.
+        var more = DailyTotals()
+        more.add(said(212, seconds: 95), at: now, calendar: calendar)
+        #expect(page(more).measured.hasSuffix("\n1 min 35 s so far"))
+
+        var timed = DailyTotals()
+        timed.add(said(9480, seconds: 3742), at: now, calendar: calendar)
+        #expect(page(timed).hero == "152")
+        #expect(page(timed).heroLabel == "words a minute")
+    }
+
+    @Test("Rows with nothing in them are left out; words and dictations always show")
+    func zeroRows() {
+        var totals = DailyTotals()
+        totals.add(said(400), at: now - day, calendar: calendar)
+        let bare = page(totals)
+        // The hero is this week's words, so no Words row: its comparison goes beside the range.
+        #expect(bare.rows.map(\.key) == ["Dictations"])
+        #expect(bare.rows.map(\.value) == ["1"])
+        #expect(bare.rows.map(\.note) == ["none today"])
+        #expect(bare.weekNote == "first week")
+        // Nothing said today: no "0 words so far".
+        #expect(bare.todayWords == nil)
+
+        totals.add(said(300, codeNames: 2), at: now, calendar: calendar)
+        let full = page(totals, taught: 1)
+        #expect(full.rows.map(\.key) == ["Dictations", "Code names", "Taught"])
+        #expect(full.rows.map(\.note) == ["1 of them today", "spelled right", "word"])
+
+        // With a speed as the hero, the Words row is back and carries the comparison itself.
+        var timed = totals
+        timed.add(said(400, seconds: 160), at: now - 2 * day, calendar: calendar)
+        let fast = page(timed, taught: 1)
+        #expect(fast.rows.map(\.key) == ["Words", "Dictations", "Code names", "Taught"])
+        #expect(fast.rows.first?.note == "first week")
+        #expect(fast.weekNote == nil)
+        #expect(full.todayWords == "300 words")
+        // A first day: today is the whole week, already said by the hero and the words line.
+        var firstDay = DailyTotals()
+        firstDay.add(said(212), at: now, calendar: calendar)
+        #expect(page(firstDay).todayWords == nil)
+    }
+
+    @Test("In the first week the since line doesn't repeat the week's words")
+    func sinceInFirstWeek() {
+        var totals = DailyTotals()
+        totals.add(said(661), at: now - 6 * day, calendar: calendar)
+        totals.add(said(713), at: now, calendar: calendar)
+        #expect(page(totals).totalWords == nil)
+        #expect(page(totals).talked == "talked on 2 of 7 days")
+        totals.add(said(10), at: now - 20 * day, calendar: calendar)
+        #expect(page(totals).totalWords == "1,384 words")
+    }
+
+    @Test("The key is one row where it fits, a shorter row beside a short tape, else one item a line")
+    func keyFits() {
+        #expect(InsightsPage.key.cells == 79)
+        #expect(InsightsPage.compactKey.cells <= 56)
+        #expect(InsightsPage.key(room: 79) == InsightsPage.key)
+        #expect(InsightsPage.key(room: 60) == InsightsPage.compactKey)
+        #expect(InsightsPage.key(room: 40) == .init(items: InsightsPage.key.items, oneRow: false))
     }
 
     @Test("Each tape line prints its first day and its words, reads as one VoiceOver item, and names each day")

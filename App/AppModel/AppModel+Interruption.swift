@@ -10,7 +10,7 @@ extension AppModel {
     /// Watch only this recording. Its release or Esc ends the watch too.
     func watchForMicStall(take: Int) async {
         while takes.recording == take, phase == .listening, !Task.isCancelled {
-            if !start.asks, recorder.isStalled {
+            if recorder.isStalled {
                 trigger.reset()
                 timer?.cancel()
                 keyMonitor.catchEscape(false)

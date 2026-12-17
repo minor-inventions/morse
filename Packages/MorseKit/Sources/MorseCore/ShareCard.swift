@@ -120,7 +120,10 @@ public struct ShareCard: Equatable, Sendable {
             ? "\(InsightsPage.range(from: from, to: through, calendar: calendar, locale: locale)) \(through.formatted(year))"
             : "\(InsightsPage.day(from, calendar: calendar, locale: locale, weekday: true)) \(from.formatted(year)) – "
                 + "\(InsightsPage.day(through, calendar: calendar, locale: locale, weekday: true)) \(through.formatted(year))"
-        let facts = [Fact(number: number(weekWords), text: week), codes]
+        // A 0 isn't a fact worth posting: no code names, no line for them.
+        let facts =
+            (wordsPerMinute == nil ? [] : [Fact(number: number(weekWords), text: week)])
+            + (codeNames == 0 ? [] : [codes])
         let paper = style == .paper
         let start = Date.VerbatimFormatStyle(
             format: "\(day: .defaultDigits) \(month: .wide)", locale: locale, timeZone: calendar.timeZone,
@@ -134,7 +137,7 @@ public struct ShareCard: Equatable, Sendable {
             heroLabel: wordsPerMinute == nil ? "\(words(weekWords)) this week" : "words a minute",
             measured: wordsPerMinute == nil
                 ? nil : paper ? Self.measured(seconds: Double(seconds)) : "measured from my own speech",
-            facts: wordsPerMinute == nil ? [codes] : facts,
+            facts: facts,
             since: paper
                 ? "since \(since.formatted(start)),"
                 : "Since \(InsightsPage.day(since, calendar: calendar, locale: locale, weekday: false))",

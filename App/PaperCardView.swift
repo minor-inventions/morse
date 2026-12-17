@@ -40,12 +40,14 @@ struct PaperCardView: View {
     /// The speed (or the week's words), how long it was measured over, and the facts.
     private var left: some View {
         ZStack(alignment: .topLeading) {
+            let words = printout.measured == nil
             Text(printout.hero)
-                .font(Paper.hero)
-                .tracking(Paper.heroTracking)
+                .font(words ? Paper.heroWords : Paper.hero)
+                .tracking(words ? Paper.heroWordsTracking : Paper.heroTracking)
                 .monospacedDigit()
                 .fixedSize()
-                .offset(x: Paper.heroNudge, y: Paper.heroTop)
+                .offset(
+                    x: words ? Paper.heroWordsNudge : Paper.heroNudge, y: words ? Paper.heroWordsTop : Paper.heroTop)
             Text(printout.heroLabel)
                 .font(Paper.subhead)
                 .tracking(Paper.subheadTracking)

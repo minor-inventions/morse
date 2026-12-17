@@ -166,7 +166,7 @@ enum Look {
             static let stripCell: CGFloat = 3
             static let stripLine: CGFloat = 16
         }
-        /// The Insights page: SF Mono 14 on a 14 × 20 grid, paper in light, the terminal in dark.
+        /// The Insights page: SF Mono 14 on a 14 × 20 grid, on the window's own background.
         enum Page {
             static let cell: CGFloat = 8.4
             static let row: CGFloat = 20
@@ -175,15 +175,14 @@ enum Look {
             static let foot = Font.system(size: 13, design: .monospaced)
             /// "words a minute" at twice the cell, and the speed at 9 times it.
             static let subhead = Font.system(size: 28, weight: .medium, design: .monospaced)
-            static let heroSize: CGFloat = 126
-            static func hero(dark: Bool) -> Font {
-                Font(NSFont.monospacedSystemFont(ofSize: heroSize, weight: NSFont.Weight(dark ? 0.27 : 0.3)))
+            /// Before a speed, this week's words take its place at 6 times the text: 6 digits fit.
+            static let heroSize: CGFloat = 126, heroWordsSize: CGFloat = 84
+            static func hero(dark: Bool, size: CGFloat = heroSize) -> Font {
+                Font(NSFont.monospacedSystemFont(ofSize: size, weight: NSFont.Weight(dark ? 0.27 : 0.3)))
             }
-            /// From the hero's line box to the grid: its glyphs sit a little left and high.
+            /// From the hero's line box to the grid at `heroSize`: its glyphs sit a little left and high.
             static let heroNudge = CGSize(width: -4.4, height: -31)
-            static let ground = color(Tone(0xFBFAF8), Tone(0x161513))
-            static let ink = color(Tone(0x21201E), Tone(0xEBE8E2), Tone(0x0E0D0B), Tone(0xFFFFFF))
-            static let quiet = color(Tone(0x6C6964), Tone(0x9A968E), Tone(0x4A4742), Tone(0xD8D5CF))
+            static let ink = Look.ink, quiet = Look.quiet
             static let thickness: CGFloat = 6
             static let companionCells = 3
             /// Margins: the window's text inset on the left, a little less on the right.
@@ -198,8 +197,9 @@ enum Look {
             static let total = 10
             static let totalWidth = 6
             static let tape = 19
-            static let apps = 20
-            static let appName = 17
+            static let apps = 24
+            /// An app's name gets 20 characters before it's shortened in the middle.
+            static let appName = 20
             static let blankTape = 14
             /// A stacked key's text starts this many cells after its marks.
             static let legend = 13

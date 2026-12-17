@@ -174,22 +174,19 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 model.snapshotHomeAppID = nil
                 NSApp.appearance = nil
             }
-            var made = Self.madeUp
-            made.add("Which file sets the colors?", app: "Xcode", answer: "Open Look.swift in the App folder.")
+            let made = Self.madeUp
             for (name, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
                 NSApp.appearance = appearance
                 for (state, recent, totals) in [
                     ("empty", RecentDictations(), DailyTotals()), ("first-day", made, Self.firstDayTotals),
                     ("said", made, Self.madeUpTotals), ("filtered", made, Self.madeUpTotals),
-                    ("answer", made, Self.madeUpTotals),
                 ] {
                     model.snapshotHomeAppID = state == "filtered" ? "com.mitchellh.ghostty" : nil
                     model.showForSnapshot(recent: recent, totals: totals)
-                    model.snapshotHomeSelection = state == "said" || state == "answer" ? 0 : nil
+                    model.snapshotHomeSelection = state == "said" ? 0 : nil
                     AppDefaults.shared.set(MainView.Page.words.rawValue, forKey: MainWindow.pageKey)
                     try? await Task.sleep(for: .milliseconds(300))
-                    let page: MainView.Page = state == "answer" ? .questions : .home
-                    AppDefaults.shared.set(page.rawValue, forKey: MainWindow.pageKey)
+                    AppDefaults.shared.set(MainView.Page.home.rawValue, forKey: MainWindow.pageKey)
                     try? await Task.sleep(for: .milliseconds(600))
                     save(window, to: folder.appendingPathComponent("home-\(state)\(name).png"))
                     if state == "said" { await shootSheets(window, into: folder, look: name) }
@@ -355,7 +352,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             try? await Task.sleep(for: .milliseconds(300))
         }
 
-        private func shootPopover(_ url: URL) async {
+        func shootPopover(_ url: URL) async {
             guard let button = MenuBarPopover.statusButton else { return log.error("no status item") }
             // A click can miss while another window of ours is closing: try again.
             for _ in 0..<3 where MenuBarPopover.window == nil {
