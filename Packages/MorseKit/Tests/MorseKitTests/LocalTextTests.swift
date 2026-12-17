@@ -99,7 +99,7 @@ import Testing
 
     struct Engine: LocalTextEngine {
         var isInstalled: Bool
-        var isReady = true
+        var isLoading = false
         var answer: String?
         var warmed: @Sendable () -> Void = {}
 
@@ -137,11 +137,14 @@ import Testing
     }
 
     @Test("A model still loading when the dictation ends isn't waited for: it's pasted as said, with why")
-    func stillLoading() async {
-        let loading = Engine(isInstalled: true, isReady: false, answer: "Never asked.")
+    func stillLoading() async throws {
+        let loading = Engine(isInstalled: true, isLoading: true, answer: "Never asked.")
         await #expect(throws: CleanupError.loading) {
             try await LocalCleanup(model: .downloaded, engine: loading).clean("um move it")
         }
+        // No load under way (one failed, or none started): the request loads it, as before.
+        let unloaded = Engine(isInstalled: true, answer: "Move it.")
+        #expect(try await LocalCleanup(model: .downloaded, engine: unloaded).clean("um move it") == "Move it.")
         #expect(!CleanupError.loading.needsAttention)
         #expect(
             CleanupError.loading.message(provider: "Gemma 4 E2B")

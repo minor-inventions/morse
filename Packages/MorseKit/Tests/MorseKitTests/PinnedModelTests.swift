@@ -31,17 +31,25 @@ struct PinnedModelTests {
         try pinned.verify(folder, model: "Test")
     }
 
-    @Test("A reload trusts files whose size and date haven't changed; a rewritten file is hashed again")
+    @Test("A reload trusts untouched files; one rewritten with its old size and date put back is hashed again")
     func stamps() throws {
         let (_, folder) = try setUp()
+        let path = "Encoder.mlmodelc/weights/weight.bin"
+        let weights = folder.appendingPathComponent(path)
+        let date = try #require(try FileManager.default.attributesOfItem(atPath: weights.path)[.modificationDate])
         let first = FileStamp.files(in: folder)
-        #expect(Set(first.keys) == ["Encoder.mlmodelc/weights/weight.bin", "vocab.json"])
+        #expect(Set(first.keys) == [path, "vocab.json"])
         #expect(FileStamp.files(in: folder) == first)
-        let weights = folder.appendingPathComponent("Encoder.mlmodelc/weights/weight.bin")
-        try Data("weightz".utf8).write(to: weights)
-        try FileManager.default.setAttributes(
-            [.modificationDate: Date(timeIntervalSince1970: 1)], ofItemAtPath: weights.path)
-        #expect(FileStamp.files(in: folder) != first)
+        Thread.sleep(forTimeInterval: 0.01)
+        let handle = try FileHandle(forWritingTo: weights)
+        try handle.write(contentsOf: Data("weightz".utf8))
+        try handle.close()
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: weights.path)
+        let rewritten = try #require(FileStamp.files(in: folder)[path])
+        let before = try #require(first[path])
+        #expect(
+            rewritten.size == before.size && rewritten.modified == before.modified && rewritten.inode == before.inode)
+        #expect(rewritten != before)
         #expect(FileStamp.files(in: folder.appendingPathComponent("missing")).isEmpty)
     }
 

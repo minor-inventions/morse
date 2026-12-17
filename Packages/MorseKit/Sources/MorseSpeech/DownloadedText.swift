@@ -9,7 +9,7 @@ import Tokenizers
 /// One set of verified weights. Each request prepares its own context. No Hub downloads
 /// or token lookups during inference. When idle the Mac gets its memory back.
 /// The first load in a launch checks every file's SHA-256; a reload after idle trusts
-/// files whose size and modification date haven't changed since.
+/// files that haven't been touched since (`FileStamp`).
 public actor DownloadedText: LocalTextEngine {
     private nonisolated let store: URL
     private nonisolated let weights: TextWeights
@@ -25,11 +25,13 @@ public actor DownloadedText: LocalTextEngine {
     private var loading: (id: UUID, task: Task<ModelContainer, any Error>)?
     private var unload: Task<Void, Never>?
     private var active = 0
-    /// The weights are open: a request starts writing without loading them.
-    private nonisolated let loaded = Mutex(false)
-    /// The model has written once since it loaded, so the GPU's first run is behind it.
+    /// Where the weights are, readable without waiting on the actor: a dictation ending
+    /// asks without queueing behind a load.
+    private enum Stage { case unloaded, loading, open }
+    private nonisolated let stage = Mutex(Stage.unloaded)
+    /// The model has written since it loaded, so the GPU's first run is behind it.
     private var warmed = false
-    /// Each folder's files as last checked in full: path → size and modification date.
+    /// Each folder's files as last checked in full, by path inside it.
     private nonisolated let checked = Mutex<[URL: [String: FileStamp]]>([:])
 
     public init(
@@ -61,7 +63,9 @@ public actor DownloadedText: LocalTextEngine {
 
     public nonisolated var isInstalled: Bool { current != nil }
 
-    public nonisolated var isReady: Bool { loaded.withLock { $0 } }
+    public nonisolated var isReady: Bool { stage.withLock { $0 == .open } }
+
+    public nonisolated var isLoading: Bool { stage.withLock { $0 == .loading } }
 
     /// Only the replaced weights are here: the new ones still need downloading.
     public nonisolated var needsReplacing: Bool { replacing != nil && current == replacing }
@@ -75,11 +79,13 @@ public actor DownloadedText: LocalTextEngine {
         defer { releaseWhenIdle() }
         guard let model = try? await container(), !warmed, !Task.isCancelled else { return }
         warmed = true
-        guard let input = try? await model.prepare(input: UserInput(chat: [.user("Hi")])),
-            let stream = try? await model.generate(
-                input: input, parameters: GenerateParameters(maxTokens: 1, temperature: 0))
-        else { return }
-        for await _ in stream {}
+        do {
+            let input = try await model.prepare(input: UserInput(chat: [.user("Hi")]))
+            let parameters = GenerateParameters(maxTokens: 1, temperature: 0)
+            for await _ in try await model.generate(input: input, parameters: parameters) {}
+        } catch {
+            warmed = false
+        }
     }
 
     public nonisolated func download(progress: @escaping @Sendable (Double) -> Void) async throws {
@@ -119,7 +125,7 @@ public actor DownloadedText: LocalTextEngine {
                     let model = try await LLMModelFactory.shared.loadContainer(
                         from: directory, using: LocalTokenizerLoader(closesThinking: weights.closesThinking))
                     if weights == preferred, let retired { try? FileManager.default.removeItem(at: retired) }
-                    self?.loaded.withLock { $0 = true }
+                    await self?.opened(id)
                     return model
                 } catch {
                     continue
@@ -129,6 +135,7 @@ public actor DownloadedText: LocalTextEngine {
             throw CleanupError.localUnavailable
         }
         loading = (id, task)
+        stage.withLock { $0 = .loading }
         return task
     }
 
@@ -141,8 +148,15 @@ public actor DownloadedText: LocalTextEngine {
         checked.withLock { $0[directory] = stamps }
     }
 
+    /// Only the load still wanted counts: one let go while it ran (idle) changes nothing.
+    private func opened(_ id: UUID) {
+        if loading?.id == id { stage.withLock { $0 = .open } }
+    }
+
     private func failed(_ id: UUID) {
-        if loading?.id == id { loading = nil }
+        guard loading?.id == id else { return }
+        loading = nil
+        stage.withLock { $0 = .unloaded }
     }
 
     public func generate(
@@ -185,27 +199,34 @@ public actor DownloadedText: LocalTextEngine {
 
     private func releaseWeights() {
         guard active == 0, !Task.isCancelled else { return }
-        loaded.withLock { $0 = false }
+        stage.withLock { $0 = .unloaded }
         warmed = false
         loading = nil
         MLX.Memory.clearCache()
     }
 }
 
-/// A model file's size and modification date: unchanged ones needn't be hashed again.
+/// Which file this is and when it last changed: unchanged ones needn't be hashed again.
+/// The change time moves whenever the contents or the dates are set, and only the system
+/// clock could put it back, so a file rewritten in place (even with its old size and
+/// modification date restored) or swapped for another is hashed again.
 struct FileStamp: Equatable, Sendable {
-    let size: Int
-    let modified: Date
+    let device: Int64
+    let inode: UInt64
+    let size: Int64
+    let modified: [Int]
+    let changed: [Int]
 
-    /// Every model file in `directory`, by path inside it. Empty when it can't be read.
+    /// Every model file in `directory`, by path inside it. Empty when one can't be read.
     static func files(in directory: URL) -> [String: FileStamp] {
         var stamps: [String: FileStamp] = [:]
         for path in PinnedModel.modelFiles(in: directory) {
-            let url = directory.appendingPathComponent(path)
-            guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]),
-                let size = values.fileSize, let modified = values.contentModificationDate
-            else { return [:] }
-            stamps[path] = FileStamp(size: size, modified: modified)
+            var info = stat()
+            guard lstat(directory.appendingPathComponent(path).path, &info) == 0 else { return [:] }
+            stamps[path] = FileStamp(
+                device: Int64(info.st_dev), inode: UInt64(info.st_ino), size: Int64(info.st_size),
+                modified: [info.st_mtimespec.tv_sec, info.st_mtimespec.tv_nsec],
+                changed: [info.st_ctimespec.tv_sec, info.st_ctimespec.tv_nsec])
         }
         return stamps
     }
