@@ -61,6 +61,8 @@
                 let live = Chat.Live(
                     id: recent.nextID, request: "Tell Priya I'll be there at 1",
                     steps: ["Opening mail.google.com", "Clicking", "Typing “see you at 1”"])
+                let typing = AgentCommand.type("I’ll be there at 1 and bring the notes from this morning.")
+                let preview = StepWords.describe(typing, nil)
                 // Hold the words and the chip above them constant to compare the two baselines.
                 let pair = Chat.Live(
                     id: recent.nextID, request: "When is my next meeting?", steps: ["Opening Calendar"])
@@ -69,6 +71,7 @@
                 pill.showsChat = true
                 for (name, shown, running) in [
                     ("chat", Pill.chat(.ready), false), ("chat-dictating", .chat(.listening), false),
+                    ("chat-typing", .assistant(.saying(step: preview, words: "Opening Gmail", speaking: false)), true),
                     ("chat-working", .assistant(.working("Typing “see you at 1”")), true),
                     ("chat-midrun", SharedPill.shown(dictation: .idle, session: midrun), true),
                     ("chat-countdown", .assistant(.confirming(target: "Send", remaining: 3)), true),
@@ -82,7 +85,11 @@
                 ] {
                     var history = recent
                     var offered: Chat.Choices?
-                    let request = name.hasPrefix("chat-two-lines") ? pair : live
+                    var request = name.hasPrefix("chat-two-lines") ? pair : live
+                    if name == "chat-typing" {
+                        request.steps = ["Opening mail.google.com", "Clicking", preview]
+                        request.currentStep = StepWords.describe(typing, nil, preview: false)
+                    }
                     if case .assistant(.ended(_, let reply, _)) = shown {
                         let sent = name == "chat-finished"
                         history.add(

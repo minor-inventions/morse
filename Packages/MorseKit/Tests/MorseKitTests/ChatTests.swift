@@ -68,6 +68,17 @@ import Testing
         #expect(done.map(\.reply) == ["Sent."])
     }
 
+    @Test("Clearing all history mid-run keeps the live request's ID for the answer")
+    func clearDuringRun() {
+        var recent = RecentDictations()
+        recent.add("previous", app: "Notes")
+        let liveID = recent.nextID
+        recent.removeAll()
+        #expect(recent.entries.isEmpty)
+        recent.add("send", app: "", answer: "Sent.", steps: [])
+        #expect(recent.entries.first?.id == liveID)
+    }
+
     @Test("The last row follows the step, speech, Esc and countdown, then keeps the full reply")
     func message() throws {
         let live = Chat.Live(id: 1, request: "send", steps: ["Clicking"])
@@ -86,8 +97,34 @@ import Testing
         let saved = try #require(Chat.turns(history: entries).last)
         let failure = saved.message(during: .assistant(.ended(.failed, "Short reason", speaking: false)))
         #expect(failure?.text == "The full reason.")
-        #expect(failure?.state == .ended(.failed))
+        #expect(failure?.state == .ended)
         #expect(saved.message(during: nil)?.state == .saved)
+    }
+
+    @Test("A new typing step replaces the earlier caption, with the short preview only in the chips")
+    func typingAfterSpeech() throws {
+        let full = "Typing “Please let me know what works for you tomorrow”"
+        let preview = "Typing “Please let me know what works f…”"
+        var live = Chat.Live(id: 1, request: "reply", steps: ["Clicking", preview], currentStep: full)
+        let pill = Pill.assistant(.saying(step: preview, words: "Writing a reply", speaking: false))
+        let typing = try #require(Chat.turns(history: [], live: live).last)
+        let message = typing.message(during: pill)
+        #expect(message?.text == full)
+        #expect(typing.chips(above: message) == ["Clicking"])
+        live.currentStep = nil
+        let spoken = try #require(Chat.turns(history: [], live: live).last)
+        let next = spoken.message(during: .assistant(.saying(step: preview, words: "Ready", speaking: true)))
+        #expect(next?.text == "Ready")
+        #expect(spoken.chips(above: next) == ["Clicking", preview])
+    }
+
+    @Test("An empty completion still leaves a reply to click", arguments: ["", "   "])
+    func emptySummary(summary: String) throws {
+        let entries = history { $0.add("send", app: "", at: now, answer: summary, steps: []) }
+        let turn = try #require(Chat.turns(history: entries, now: now).last)
+        let message = turn.message(during: .assistant(.ended(.done, summary, speaking: false)))
+        #expect(message?.text == "Done")
+        #expect(message?.state == .ended)
     }
 
     @Test("An empty history is an empty chat; only the newest exchanges show, with room")

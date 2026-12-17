@@ -26,7 +26,10 @@ struct PillView: View {
                         .padding(.bottom, runInChat ? 0 : Look.Space.x4)
                         .transition(.cardRise(model.motion))
                 }
-                if !runInChat { capsule }
+                if !runInChat {
+                    let inset = model.showsChat && !card
+                    capsule(inset: inset).padding(.bottom, inset ? Look.Space.x12 : 0)
+                }
             }
             .background(alignment: .bottom) {
                 // One glass card holds the conversation and the composer.
@@ -43,12 +46,13 @@ struct PillView: View {
         }
     }
 
-    private var capsule: some View {
+    private func capsule(inset: Bool) -> some View {
         let stage = model.stage
+        let room = inset ? ChatCardGlass.width - 2 * Look.Space.x12 : PillPanel.size.width - 20
         return Color.clear
             .frame(width: size.width, height: size.height)
             .overlay(alignment: .bottom) {
-                // Measure the incoming face in the panel's full width. Its bottom edge
+                // Measure the incoming face in the available width. Its bottom edge
                 // stays fixed while the capsule grows or shrinks around it.
                 ZStack(alignment: .bottom) {
                     PillFace(face: stage.face, pill: stage.pill, bright: stage.surface == .solid, model: model)
@@ -58,7 +62,7 @@ struct PillView: View {
                         .id(stage.face.transitionID)
                         .transition(.pillFace(model.motion))
                 }
-                .frame(width: PillPanel.size.width - 20, height: PillPanel.room, alignment: .bottom)
+                .frame(width: room, height: PillPanel.room, alignment: .bottom)
             }
             .clipShape(PillShape())
             .background(PillSurface(stage: stage))

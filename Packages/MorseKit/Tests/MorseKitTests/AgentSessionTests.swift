@@ -88,6 +88,27 @@ private struct NoPosting: InputDriver {
         #expect(!phases.contains { if case .acting = $0 { true } else { false } })
     }
 
+    @Test("Chat follows speech, the next action and speech again, while bare done keeps the last words")
+    func latestAction() async throws {
+        let session = AgentSession(clock: ManualClock())
+        let (lines, planner) = AsyncThrowingStream<String, any Error>.makeStream()
+        defer { planner.finish() }
+        session.start("where is Send") { hooks in
+            AgentRun(
+                task: "where is Send", planner: ScriptedPlanner { _ in lines }, observer: FixedObserver(seen),
+                executor: MacExecutor(input: NoPosting(), say: hooks.say), turns: 1)
+        }
+        planner.yield("say \"Looking\"\n")
+        try await until({ session.said == "Looking" }, "first caption")
+        planner.yield("circle #3\n")
+        try await until({ session.chatStep == "Circling “Send”" }, "current step")
+        #expect(session.said == "Looking")
+        planner.yield("say \"Here it is\"\n")
+        try await until({ session.said == "Here it is" && session.chatStep == nil }, "new caption")
+        planner.yield("done\n")
+        try await until({ session.phase == .finished("Here it is") }, "last words")
+    }
+
     @Test("Asked how, Morse circles the control, says how, and posts no input")
     func guide() async throws {
         let clock = ManualClock()
@@ -262,6 +283,7 @@ private struct NoPosting: InputDriver {
         #expect(StepWords.describe(.pressControl(9), seen) == "Pressing a button")
         #expect(StepWords.describe(.open(.app("Notes")), nil) == "Opening Notes")
         let long = String(repeating: "a", count: 40)
+        #expect(StepWords.describe(.type(long), nil, preview: false) == "Typing “\(long)”")
         #expect(StepWords.describe(.type(long), nil) == "Typing “\(String(repeating: "a", count: 31))…”")
     }
 

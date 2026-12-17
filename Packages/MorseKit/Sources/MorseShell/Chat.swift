@@ -18,13 +18,14 @@ public enum Chat {
         /// Under way: its steps show one by one as they happen. Once it ends they fold into
         /// one chip, but for the steps a countdown let through, which stay in sight.
         public let live: Bool
+        private let currentStep: String?
         /// When the reply asks the user to choose: the answers, as buttons under it. Only on
         /// the newest turn, while nothing runs; a click sends the choice as the next request.
         public let choices: [String]
 
         public init(
             id: String, day: String? = nil, request: String, steps: [String], reply: String?, live: Bool = false,
-            choices: [String] = []
+            currentStep: String? = nil, choices: [String] = []
         ) {
             self.id = id
             self.day = day
@@ -32,22 +33,22 @@ public enum Chat {
             self.steps = steps
             self.reply = reply
             self.live = live
+            self.currentStep = currentStep
             self.choices = choices
         }
 
         /// Only the newest turn follows the pill. The saved answer can be fuller than its
         /// one-line ending, especially when a task fails.
         public func message(during pill: Pill?) -> Message? {
-            if let reply {
-                if case .assistant(.ended(let ending, _, _)) = pill {
-                    return Message(text: reply, state: .ended(ending))
-                }
-                return Message(text: reply, state: .saved)
+            if case .assistant(.ended(_, let summary, _)) = pill {
+                let answer = reply ?? summary
+                return Message(text: answer.allSatisfy(\.isWhitespace) ? "Done" : answer, state: .ended)
             }
+            if let reply { return Message(text: reply, state: .saved) }
             guard live, case .assistant(let assist) = pill else { return nil }
             switch assist {
-            case .working(let step): return Message(text: step, state: .working)
-            case .saying(_, let words, _): return Message(text: words, state: .working)
+            case .working(let words), .saying(_, let words, _):
+                return Message(text: currentStep ?? words, state: .working)
             case .confirming(let target, let remaining, let action):
                 let text = Pill.Assist.countdown(target: target, remaining: remaining, action: action)
                 return Message(text: text, state: .countdown)
@@ -58,7 +59,7 @@ public enum Chat {
         /// Don't mark the current step as done just above itself. Keep the safety record
         /// visible even while the step is going ahead.
         public func chips(above message: Message?) -> ArraySlice<String> {
-            if live, message?.state == .working, let last = steps.last, last == message?.text,
+            if live, message?.state == .working, let last = steps.last, currentStep != nil || last == message?.text,
                 !StepWords.isGoingAhead(last)
             {
                 return steps.dropLast()
@@ -73,7 +74,7 @@ public enum Chat {
     /// One row throughout a request, from the first step to the reply in history.
     public struct Message: Equatable, Sendable {
         public enum State: Equatable, Sendable {
-            case working, countdown, ended(Pill.Assist.Ending), saved
+            case working, countdown, ended, saved
         }
 
         public let text: String
@@ -85,11 +86,14 @@ public enum Chat {
         public let id: Int
         public var request: String
         public var steps: [String]
+        /// Only while the step is newer than the caption. Its preview stays in history.
+        public var currentStep: String?
 
-        public init(id: Int, request: String, steps: [String]) {
+        public init(id: Int, request: String, steps: [String], currentStep: String? = nil) {
             self.id = id
             self.request = request
             self.steps = steps
+            self.currentStep = currentStep
         }
     }
 
@@ -136,7 +140,7 @@ public enum Chat {
             turns.append(
                 Turn(
                     id: "\(live.id)", day: label(for: now), request: live.request, steps: live.steps, reply: nil,
-                    live: true)
+                    live: true, currentStep: live.currentStep)
             )
         }
         return turns

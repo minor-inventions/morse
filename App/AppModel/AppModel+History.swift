@@ -6,7 +6,7 @@ import MorseCore
 extension AppModel {
     /// Clear all Morse history: empties the list and deletes the file.
     func clearHistory() {
-        recent = RecentDictations()
+        recent.removeAll()
         totals = DailyTotals()
         clearHistoryFile()
     }

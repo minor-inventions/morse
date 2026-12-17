@@ -99,6 +99,11 @@ public struct RecentDictations: Sendable, Equatable {
         prune(now: date)
     }
 
+    /// Home's Clear all keeps the next ID stable for a request still running.
+    public mutating func removeAll() {
+        entries.removeAll()
+    }
+
     /// The chat's Clear: drops everything said to the assistant, keeps the dictations.
     public mutating func removeAssistant() {
         entries.removeAll(where: \.isAssistant)

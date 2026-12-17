@@ -201,7 +201,7 @@ private struct MessageRow: View {
 
     private var words: some View {
         let working = message.state == .working
-        let ended: Bool = if case .ended = message.state { true } else { false }
+        let ended = message.state == .ended
         // Measure at most two lines while running. The visible text keeps the latest
         // words in view without an ellipsis. VoiceOver always gets the whole message.
         return Text(message.text)

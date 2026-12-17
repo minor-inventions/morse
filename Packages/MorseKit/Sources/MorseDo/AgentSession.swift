@@ -63,6 +63,8 @@ public final class AgentSession {
     }
     /// The planner's latest `say`, shown under the step.
     public private(set) var said: String?
+    /// Full step for the live chat only, until the next caption or the end of the run.
+    public private(set) var chatStep: String?
     /// When the run ended on `ask`: the answers to offer as buttons (none for an open
     /// question). The question itself is `.finished`'s text.
     public private(set) var choices: [String] = []
@@ -150,15 +152,15 @@ public final class AgentSession {
                     guard let self, current == id else { continue }
                     switch event {
                     case .observed(let seen, _, _, _): observation = seen
+                    case .ran(.say, _, _, _): chatStep = nil
                     case .ran(let command, _, _, _):
                         if firstAction == nil, Self.acts(command) { firstAction = clock.now - released }
-                        // `done` and `ask` end the run: their words are its reply, not a step. What
-                        // Morse says is shown and read as it's said (`said`), never as a step.
+                        // The chat follows actions and captions in event order. The pill keeps both.
                         if case .done = command { continue }
                         if case .ask = command { continue }
-                        if case .say = command { continue }
                         // A step that ran before the countdown, read late, never covers it.
                         if case .confirming = phase { continue }
+                        chatStep = StepWords.describe(command, observation, preview: false)
                         phase = .acting(StepWords.describe(command, observation))
                     default: break
                     }
@@ -247,6 +249,7 @@ public final class AgentSession {
 
     private func stopRun() {
         current = UUID()
+        chatStep = nil
         work?.cancel()
         work = nil
         tick?.cancel()
@@ -300,7 +303,9 @@ public final class AgentSession {
         }
         tick = nil
         guard current == run, case .confirming = phase else { return false }
-        phase = .acting(StepWords.goingAhead(confirmation.target))
+        let step = StepWords.goingAhead(confirmation.target)
+        chatStep = step
+        phase = .acting(step)
         return true
     }
 
@@ -347,6 +352,7 @@ public final class AgentSession {
         disarm?.cancel()
         escaped = nil
         escapeArmed = false
+        chatStep = nil
         phase = last
         ending = Task { [weak self, clock] in
             try? await clock.sleep(for: Self.linger)
@@ -357,14 +363,13 @@ public final class AgentSession {
     }
 }
 
-/// A step as the user reads it in the pill: never coordinates, and only as much of what's
-/// typed as fits.
+/// The pill and history use short previews. Only the live chat shows the full step.
 public enum StepWords {
     /// The step a countdown let through: kept in sight in the chat after the run.
     public static func goingAhead(_ target: String) -> String { "Going ahead: \(target)" }
     public static func isGoingAhead(_ step: String) -> Bool { step.hasPrefix("Going ahead: ") }
 
-    public static func describe(_ command: AgentCommand, _ observation: Sight?) -> String {
+    public static func describe(_ command: AgentCommand, _ observation: Sight?, preview: Bool = true) -> String {
         switch command {
         case .open(.web(let url)): "Opening \(url.host ?? "the page")"
         case .open(.mail): "Starting an email"
@@ -373,20 +378,20 @@ public enum StepWords {
         case .move: "Pointing"
         case .drag: "Dragging"
         case .scroll: "Scrolling"
-        case .type(let text), .typeInto(_, let text): "Typing “\(short(text))”"
+        case .type(let text), .typeInto(_, let text): "Typing “\(line(text, preview))”"
         case .press(let chord): "Pressing \(chord.written)"
         case .pressControl(let number):
-            observation?.control(number)?.label.map { "Pressing “\(short($0))”" } ?? "Pressing a button"
+            observation?.control(number)?.label.map { "Pressing “\(line($0, preview))”" } ?? "Pressing a button"
         case .focus: "Choosing a field"
         case .wait: "Waiting for the screen"
         case .say(let text), .ask(let text, _): text
-        case .show(let mark): mark.described(observation)
+        case .show(let mark): mark.described(observation, preview: preview)
         case .done: "Done"
         }
     }
 
-    static func short(_ text: String) -> String {
+    static func line(_ text: String, _ preview: Bool) -> String {
         let line = text.replacingOccurrences(of: "\n", with: " ")
-        return line.count <= 32 ? line : String(line.prefix(31)) + "…"
+        return !preview || line.count <= 32 ? line : String(line.prefix(31)) + "…"
     }
 }
