@@ -79,11 +79,12 @@ embed)
     # app has no seal yet, and code Xcode has just linked isn't signed yet: Xcode signs both
     # next (and codesign refuses an app holding unsigned code).
     app="$TARGET_BUILD_DIR/${WRAPPER_NAME:-}"
-    linked() { # some of the app's code is unsigned
+    linked() { # the app's executable or a dylib beside it is unsigned (not a stray .DS_Store)
         local file
         while IFS= read -r -d '' file; do
             codesign -d "$file" 2>/dev/null || return 0
-        done < <(find "$app/Contents/MacOS" -type f -print0 2>/dev/null)
+        done < <(find "$app/Contents/MacOS" -type f \( -name '*.dylib' -o -name "${EXECUTABLE_NAME:-*.dylib}" \) \
+            -print0 2>/dev/null)
         return 1
     }
     if [[ ${CODE_SIGNING_ALLOWED:-NO} == YES && -n ${EXPANDED_CODE_SIGN_IDENTITY:-} && -n ${WRAPPER_NAME:-} &&

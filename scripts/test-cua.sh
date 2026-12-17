@@ -76,6 +76,12 @@ expect 1 "Driver added"
 printf '\n' >>"$app/Contents/Info.plist"
 embed
 expect 1 "Seal broken"
+# Finder's .DS_Store beside the code isn't code: a seal broken while it's there is signed again.
+touch "$app/Contents/MacOS/.DS_Store"
+printf '\n' >>"$app/Contents/Info.plist"
+embed
+expect 1 "Seal broken beside a .DS_Store"
+rm "$app/Contents/MacOS/.DS_Store"
 # A Swift change: Xcode links its debug dylib again, unsigned, and signs the app after this step.
 dylib="$app/Contents/MacOS/Fixture.debug.dylib"
 cp /usr/bin/true "$dylib"
