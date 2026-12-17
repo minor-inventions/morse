@@ -177,7 +177,7 @@ Connecting a provider or downloading a model leaves your choices alone.
 text model here, or next to the task that uses them. Apple Intelligence handles
 cleanup where macOS makes it available. Gemma 4 E2B (about 3.6 GB) handles cleanup.
 Neither needs Ollama or LM Studio. If cleanup
-or the assistant still uses Qwen3 1.7B from an earlier Morse, Morse downloads Gemma 4 E2B in
+still uses Qwen3 1.7B from an earlier Morse, Morse downloads Gemma 4 E2B in
 the background when it starts, keeps using Qwen3 until E2B opens, then deletes Qwen3. A
 failed download tries again at the next two launches; cancel it in Local models and it
 won't start by itself again. Either way, Local models can still download it. If neither
@@ -215,8 +215,8 @@ A direct correction like “Old.swift, no, New.swift” can keep just the replac
 
 **Choose an assistant model (optional, off by default).** In **Settings → Assistant**, pick
 your ChatGPT plan, or OpenAI or Anthropic with an API key (the same keys as cleanup):
-[Do it](#do-it) plans with it. Local models and servers on your Mac are listed too, but
-can't plan yet. Voice and dictation cleanup keep their own settings.
+[Do it](#do-it) plans with it. Servers on your Mac are listed too, but can't plan yet; the
+downloaded models on Local don't take this job. Voice and dictation cleanup keep their own settings.
 
 **Use your ChatGPT plan without an API key.** Open **Settings → Cleanup**, click
 **Continue with ChatGPT** and approve plan access in your browser. Choose one of
@@ -297,7 +297,7 @@ Universal Clipboard. After a private paste Morse restores the previous clipboard
 on this Mac only, or clears it if it was marked as a password too. A newer copy wins.
 
 It goes online for these, and nothing else:
-- Downloading models: the speech models, Gemma 4 E2B (by itself if cleanup or the assistant
+- Downloading models: the speech models, Gemma 4 E2B (by itself if cleanup
   still uses Qwen3, which it replaces) and the Kokoro voice, each from a fixed version on
   Hugging Face, checked against hashes built into Morse.
 - Cleanup sends text only to the provider you picked. Local cleanup stays on your Mac.

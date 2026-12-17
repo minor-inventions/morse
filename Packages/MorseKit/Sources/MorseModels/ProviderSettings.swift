@@ -44,11 +44,10 @@ extension ProviderConnection {
 }
 
 extension ProviderSettings {
-    /// Cleanup or the assistant runs on the downloaded model.
+    /// Cleanup runs on the downloaded model.
     public var usesDownloadedText: Bool {
         let cleansLocally = cleanup.enabled && cleanup.source == .onDevice
-        return (cleansLocally && LocalTextModel(rawValue: cleanup.model) == .downloaded)
-            || assistant.selectedItem == .onDevice
+        return cleansLocally && LocalTextModel(rawValue: cleanup.model) == .downloaded
     }
 }
 

@@ -166,3 +166,14 @@ final class FakeCanvas: Canvas {
         #expect(canvas.calls == [.draw([Self.a]), .clear])
     }
 }
+
+/// Waits for `condition`, polling, up to `waitMilliseconds`.
+@MainActor func waitForDrawing(
+    waitMilliseconds: Int = 2500, at location: SourceLocation = #_sourceLocation, _ condition: @MainActor () -> Bool
+) async throws {
+    for _ in 0..<(waitMilliseconds / 5) {
+        if condition() { return }
+        try await Task.sleep(for: .milliseconds(5))  // timing-ok: polls for a condition, capped
+    }
+    #expect(condition(), "Timed out waiting for the drawing", sourceLocation: location)
+}

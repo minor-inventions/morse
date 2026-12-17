@@ -59,8 +59,8 @@ Setup asks for two permissions:
 | Microphone | To hear you, only while you hold the key or have tapped it on |
 | Accessibility | To press ⌘V for you, to notice a modifier key pressed alone, and to check the app in front before pasting. Without it, Morse copies the text and you paste it |
 
-Screen Recording is asked for only if you turn on sending a picture of the window to an
-assistant, or when you first use Do it, which looks at the screen while a request runs.
+Screen Recording is asked for only when you first use Do it, which looks at the screen while
+a request runs.
 
 This README describes `main`, which runs ahead of the latest release. Do it, below, isn't
 in a release yet. Each release's notes on
@@ -76,10 +76,9 @@ in a release yet. Each release's notes on
   </picture>
 </p>
 
-Open Morse from the menu bar. **Dictation** and **Assistant** each have a switch
-beside the title. Click the keys to record your own shortcut, or click the arrow
-for suggestions. You can use either feature on its own. Switching one off frees
-its keys and keeps your settings and history.
+Open Morse from the menu bar. **Dictation** has a switch beside the title. Click the keys to
+record your own shortcut, or click the arrow for suggestions. Switching it off frees its keys
+and keeps your settings and history.
 
 **Dictation.** Hold ⌥Space and talk, or tap it to talk hands-free and tap again to finish.
 You can change the key, or use a modifier on its own like Right ⌥ or Fn. If you switched

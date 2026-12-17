@@ -70,7 +70,7 @@ let package = Package(
         .target(name: "MorseContext", dependencies: ["MorseCore"]),
         .target(name: "MorseInsert", dependencies: ["MorseCore"]),
         .target(name: "MorseKeys"),
-        .target(name: "MorseModels", dependencies: ["MorseCore", "MorseContext"]),
+        .target(name: "MorseModels", dependencies: ["MorseCore", "MorseContext", "MorseVoice"]),
         .target(name: "MorseCodeWords", dependencies: ["MorseCore"]),
         .target(
             name: "MorsePipeline",

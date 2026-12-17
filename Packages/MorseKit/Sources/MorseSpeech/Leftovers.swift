@@ -39,8 +39,8 @@ public enum Leftovers {
     /// most Macs ran the first pass before E2B came.
     public static let replacedTextKey = "replacedTextRemoved"
 
-    /// Qwen3 1.7B's folder, once neither cleanup nor the assistant uses the downloaded model:
-    /// Local models no longer lists it, so nothing else would remove it. While they do use it,
+    /// Qwen3 1.7B's folder, once cleanup doesn't use the downloaded model: Local models no
+    /// longer lists it, so nothing else would remove it. While cleanup does use it,
     /// it stays until Gemma 4 E2B loads, and `DownloadedText` removes it then.
     public static func removeReplacedText(
         inUse: Bool, defaults: UserDefaults, store: URL = CohereSpeech.store, files: FileManager = .default
