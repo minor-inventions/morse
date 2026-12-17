@@ -11,6 +11,8 @@ public struct Sight: Sendable {
     public var pid: Int32?
     /// The title of its window, for the safety gate.
     public var window: String?
+    /// Its window's frame in global points, where guide marks follow it.
+    public var windowFrame: CGRect?
     /// The app in front, when it isn't `app`.
     public var front: String?
     /// The display's picture, or nil when Morse may not capture it.
@@ -33,9 +35,10 @@ public struct Sight: Sendable {
     }
 
     public init(
-        app: String?, pid: Int32? = nil, window: String? = nil, front: String? = nil, picture: Picture? = nil,
-        controls: [AppControl] = [], gaps: [String] = [], handles: AppControls.Handles? = nil
+        app: String?, pid: Int32? = nil, window: String? = nil, windowFrame: CGRect? = nil, front: String? = nil,
+        picture: Picture? = nil, controls: [AppControl] = [], gaps: [String] = [], handles: AppControls.Handles? = nil
     ) {
+        self.windowFrame = windowFrame
         self.app = app
         self.pid = pid
         self.window = window

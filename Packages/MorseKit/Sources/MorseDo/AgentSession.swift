@@ -77,6 +77,8 @@ public final class AgentSession {
     /// some out: for the chat.
     public private(set) var failureDetail: String?
     public var onChange: ((Phase) -> Void)?
+    /// A guide mark the running request drew, for the app to put on screen.
+    public var onShow: ((Pointing) -> Void)?
 
     /// Seconds a risky step waits.
     public static let countdown = 3
@@ -100,10 +102,12 @@ public final class AgentSession {
         self.clock = clock
     }
 
-    /// What the run needs from the session: the countdown, and where `say` lines go.
+    /// What the run needs from the session: the countdown, and where `say` lines and guide
+    /// marks go.
     public struct Hooks: Sendable {
         public let confirm: @Sendable (Confirmation) async -> Bool
         public let say: @Sendable (String) -> Void
+        public let show: @Sendable (Pointing) -> Void
     }
 
     public func listening(_ heard: String) {
@@ -135,7 +139,8 @@ public final class AgentSession {
         phase = .thinking(task)
         let hooks = Hooks(
             confirm: { [weak self] confirmation in await self?.confirm(confirmation, run: id) ?? false },
-            say: { [weak self] text in Task { @MainActor in self?.heard(text, run: id) } })
+            say: { [weak self] text in Task { @MainActor in self?.heard(text, run: id) } },
+            show: { [weak self] pointing in Task { @MainActor in self?.shown(pointing, run: id) } })
         let run = make(hooks)
         let (events, sink) = AsyncStream<AgentRun.Event>.makeStream()
         work = Task { [weak self] in
@@ -201,10 +206,11 @@ public final class AgentSession {
         }
     }
 
-    /// What the user sees happen on screen: a step that acts, or an open. Not `say`, `wait` or `done`.
+    /// What the user sees happen on screen: a step that acts, an open or a guide mark. Not
+    /// `say`, `wait` or `done`.
     static func acts(_ command: AgentCommand) -> Bool {
         if case .open = command { return true }
-        return command.acts
+        return command.looks
     }
 
     /// The user clicked or typed while Morse was acting: they have the Mac back.
@@ -251,6 +257,12 @@ public final class AgentSession {
     private func heard(_ text: String, run: UUID) {
         guard current == run else { return }
         said = text
+    }
+
+    /// A mark from a run that's been stopped or replaced is never drawn.
+    private func shown(_ pointing: Pointing, run: UUID) {
+        guard current == run, phase.isRunning else { return }
+        onShow?(pointing)
     }
 
     /// "Now", during a countdown: the step goes ahead at once.
@@ -366,6 +378,7 @@ public enum StepWords {
         case .focus: "Choosing a field"
         case .wait: "Waiting for the screen"
         case .say(let text), .ask(let text, _): text
+        case .show(let mark): mark.described(observation)
         case .done: "Done"
         }
     }

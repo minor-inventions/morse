@@ -49,7 +49,7 @@ public struct MacObserver: Observer {
         if let target, app == nil { throw AgentError.noApp(target) }
         var gaps: [String] = []
         var controls: [AppControl] = []
-        var middle: CGPoint?
+        var windowFrame: CGRect?
         var window: String?
         let handles = AppControls.Handles()
         if ScreenPrivacy.isMorse(app?.bundleID) {
@@ -59,7 +59,7 @@ public struct MacObserver: Observer {
             controls = AppControls.read(pid: pid, into: handles)
             // A dropped take's early look stops here: nothing more is read or captured.
             try Task.checkCancellation()
-            middle = ScreenReader.windowFrame(pid: pid).map { CGPoint(x: $0.midX, y: $0.midY) }
+            windowFrame = ScreenReader.windowFrame(pid: pid)
             window = ScreenReader.windowTitle(pid: pid)
         } else if app == nil {
             gaps.append("no app in front")
@@ -68,12 +68,13 @@ public struct MacObserver: Observer {
         }
         try Task.checkCancellation()
         _ = try await privacyCheck(target)
-        let frame = await ScreenFrame.capture(showing: middle)
+        let frame = await ScreenFrame.capture(showing: windowFrame.map { CGPoint(x: $0.midX, y: $0.midY) })
         try Task.checkCancellation()
         let (front, _) = try await privacyCheck(target)
         if frame == nil { gaps.append(ScreenFrame.isAllowed ? "the screen capture failed" : "no Screen Recording") }
         return Sight(
-            app: app?.name, pid: app?.pid, window: window, front: Self.elsewhere(app: app, front: front),
+            app: app?.name, pid: app?.pid, window: window, windowFrame: windowFrame,
+            front: Self.elsewhere(app: app, front: front),
             picture: frame.map {
                 Sight.Picture(jpeg: $0.jpeg, geometry: FrameGeometry(pixels: $0.pixels, display: $0.display))
             },
@@ -97,6 +98,9 @@ public struct MacObserver: Observer {
         if Self.isPrivate(front) || (apart && Self.isPrivate(app)) { throw AgentError.privateScreen }
         return (front, app)
     }
+
+    /// Whether a password shows in front now, as a look would refuse: for marks left on screen.
+    @MainActor public static func passwordInFront() -> Bool { isPrivate(FrontApp.current()) }
 
     /// Fails closed: with no app in front, secure input being on is enough
     /// (`SecureInput.isSecret`).

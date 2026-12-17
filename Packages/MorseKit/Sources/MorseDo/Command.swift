@@ -20,6 +20,8 @@ public enum AgentCommand: Sendable, Equatable {
     /// Milliseconds, at most `AgentCommand.longestWait`.
     case wait(Int)
     case say(String)
+    /// Guide mode: a mark on screen showing the user where, with no input posted.
+    case show(GuideMark)
     /// A question only the user can answer, with the choices to offer as buttons (none for an
     /// open question). Like `done`, it ends the run: the answer comes as the next request.
     case ask(String, choices: [String])
@@ -37,8 +39,15 @@ public enum AgentCommand: Sendable, Equatable {
     public var acts: Bool {
         switch self {
         case .move, .click, .double, .drag, .scroll, .type, .press, .pressControl, .typeInto, .focus: true
-        case .open, .wait, .say, .ask, .done: false
+        case .open, .wait, .say, .show, .ask, .done: false
         }
+    }
+
+    /// Whether it's placed by what's on screen: it acts, or it marks a spot. Either is held
+    /// back once the screen may have changed since the picture.
+    public var looks: Bool {
+        if case .show = self { return true }
+        return acts
     }
 
     /// The command's first word, for timings: never its text or coordinates.
@@ -55,6 +64,7 @@ public enum AgentCommand: Sendable, Equatable {
         case .open: "open"
         case .wait: "wait"
         case .say: "say"
+        case .show: "show"
         case .ask: "ask"
         case .done: "done"
         }

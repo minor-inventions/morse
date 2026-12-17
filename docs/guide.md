@@ -284,6 +284,13 @@ read aloud with the voice on this Mac; turn off **Speak replies** (Settings → 
 only read it. Esc stops it reading. A request over 30 seconds is dropped, never carried out
 cut short.
 
+**Asking how.** Ask how to do something ("how do I share this?", "where's the export
+button?") and Morse shows you instead of doing it: it circles, points at, highlights or draws
+an arrow to what to use on screen, one mark at a time, and answers in a sentence or two in the
+pill and the chat. It clicks, types and presses nothing. The mark follows its window and goes
+when you switch apps, a password comes up, the window changes size, or 3 seconds after the
+answer leaves the pill; Esc or a new request clears it at once.
+
 **Typing instead.** With an assistant picked, click the pill: it opens into a glass card
 with a message field at the bottom and, above it, your recent requests, the steps Morse took
 (folded into one; click to see each) and its replies. A request sent from the card keeps the
@@ -299,7 +306,7 @@ How it works: Morse looks at the screen (a picture of the whole display and the 
 the app it works in, numbered: the app in front, or the one it just opened) while you talk,
 and when you let go it asks the planner, which writes one command
 per line: open an app or a web address, click, type, press a key or a numbered control,
-scroll, wait, say something, ask you something, done. Each line runs as soon as it's written; a web address opens
+scroll, wait, say something, point at something, ask you something, done. Each line runs as soon as it's written; a web address opens
 in a new tab, not over the page you have in front. A line Morse can't read is skipped, never
 guessed at; when it was meant as a step (a command with something wrong, or `#39` with its
 command left out), the clicks, typing and keys after it wait for the next look. After a step
