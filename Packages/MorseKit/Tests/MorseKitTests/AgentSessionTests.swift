@@ -105,17 +105,24 @@ private struct NoPosting: InputDriver {
         try await until({ session.said == "Looking" }, "first caption")
         planner.yield("circle #3\n")
         let step = "Circling “\(label)”"
-        try await until({ session.chatStep == step }, "current step")
+        try await until({ session.chatProgress == .step(step) }, "current step")
         #expect(session.said == "Looking")
         for blank in ["", "   "] {
             planner.yield("say \"\(blank)\"\n")
             try await until({ session.said == blank }, "blank caption")
-            #expect(session.chatStep == step)
+            #expect(session.chatProgress == .step(step))
         }
         planner.yield("say \"Here it is\"\n")
-        try await until({ session.said == "Here it is" && session.chatStep == nil }, "new caption")
+        try await until({ session.chatProgress == .caption("Here it is") }, "new caption")
+        for blank in ["", "   "] {
+            planner.yield("say \"\(blank)\"\n")
+            try await until({ session.said == blank }, "blank after caption")
+            #expect(session.chatProgress == .caption("Here it is"))
+        }
+        planner.yield("say \"All set\"\n")
+        try await until({ session.said == "All set" }, "last words")
         planner.yield("done\n")
-        try await until({ session.phase == .finished("Here it is") }, "last words")
+        try await until({ session.phase == .finished("All set") }, "last words")
     }
 
     @Test("Asked how, Morse circles the control, says how, and posts no input")

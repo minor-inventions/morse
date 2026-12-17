@@ -93,7 +93,9 @@
                     if name.hasPrefix("chat-typing") {
                         let command = name == "chat-typing" ? typing : long
                         request.steps = ["Opening mail.google.com", "Clicking", StepWords.describe(command, nil)]
-                        request.currentStep = StepWords.describe(command, nil, preview: false)
+                        request.progress = .step(StepWords.describe(command, nil, preview: false))
+                    } else if case .assistant(.saying(_, let words, _)) = shown {
+                        request.progress = .caption(words)
                     }
                     if case .assistant(.ended(_, let reply, _)) = shown {
                         let sent = name == "chat-finished"

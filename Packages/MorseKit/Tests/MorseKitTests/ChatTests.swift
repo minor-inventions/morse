@@ -87,8 +87,11 @@ import Testing
         #expect(step?.text == "Clicking")
         #expect(turn.chips(above: step).isEmpty)
         let said = Pill.assistant(.saying(step: "Clicking", words: "Ready", speaking: false))
-        #expect(turn.message(during: said)?.text == "Ready")
-        #expect(turn.chips(above: turn.message(during: said)) == ["Clicking"])
+        var speaking = live
+        speaking.progress = .caption("Ready")
+        let caption = try #require(Chat.turns(history: [], live: speaking).last)
+        #expect(caption.message(during: said)?.text == "Ready")
+        #expect(caption.chips(above: caption.message(during: said)) == ["Clicking"])
         #expect(turn.message(during: .assistant(.working("Esc again to stop")))?.text == "Esc again to stop")
         let countdown = Pill.assistant(.confirming(target: "Send", remaining: 2))
         #expect(turn.message(during: countdown)?.state == .countdown)
@@ -105,18 +108,20 @@ import Testing
     func typingAfterSpeech() throws {
         let full = "Typing “Please let me know what works for you tomorrow”"
         let preview = "Typing “Please let me know what works f…”"
-        var live = Chat.Live(id: 1, request: "reply", steps: ["Clicking", preview], currentStep: full)
+        var live = Chat.Live(id: 1, request: "reply", steps: ["Clicking", preview], progress: .step(full))
         let pill = Pill.assistant(.saying(step: preview, words: "Writing a reply", speaking: false))
         let typing = try #require(Chat.turns(history: [], live: live).last)
         let message = typing.message(during: pill)
         #expect(message?.text == full)
         #expect(message?.state == .working)
         #expect(typing.chips(above: message) == ["Clicking"])
-        live.currentStep = nil
+        live.progress = .caption("Ready")
         let spoken = try #require(Chat.turns(history: [], live: live).last)
         let next = spoken.message(during: .assistant(.saying(step: preview, words: "Ready", speaking: true)))
         #expect(next?.text == "Ready")
         #expect(next?.state == .saying)
+        #expect(spoken.message(during: .assistant(.working(preview))) == next)
+        #expect(spoken.message(during: .assistant(.saying(step: preview, words: "   ", speaking: false))) == next)
         #expect(spoken.chips(above: next) == ["Clicking", preview])
     }
 

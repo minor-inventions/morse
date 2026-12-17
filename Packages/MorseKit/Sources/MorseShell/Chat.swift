@@ -18,14 +18,14 @@ public enum Chat {
         /// Under way: its steps show one by one as they happen. Once it ends they fold into
         /// one chip, but for the steps a countdown let through, which stay in sight.
         public let live: Bool
-        private let currentStep: String?
+        private let progress: AgentSession.ChatProgress?
         /// When the reply asks the user to choose: the answers, as buttons under it. Only on
         /// the newest turn, while nothing runs; a click sends the choice as the next request.
         public let choices: [String]
 
         public init(
             id: String, day: String? = nil, request: String, steps: [String], reply: String?, live: Bool = false,
-            currentStep: String? = nil, choices: [String] = []
+            progress: AgentSession.ChatProgress? = nil, choices: [String] = []
         ) {
             self.id = id
             self.day = day
@@ -33,7 +33,7 @@ public enum Chat {
             self.steps = steps
             self.reply = reply
             self.live = live
-            self.currentStep = currentStep
+            self.progress = progress
             self.choices = choices
         }
 
@@ -47,10 +47,12 @@ public enum Chat {
             if let reply { return Message(text: reply, state: .saved) }
             guard live, case .assistant(let assist) = pill else { return nil }
             switch assist {
-            case .saying(_, let words, _) where currentStep == nil && !words.allSatisfy(\.isWhitespace):
-                return Message(text: words, state: .saying)
-            case .working(let step), .saying(let step, _, _):
-                return Message(text: currentStep ?? step, state: .working)
+            case .working(let fallback), .saying(let fallback, _, _):
+                switch progress {
+                case .step(let step): return Message(text: step, state: .working)
+                case .caption(let words): return Message(text: words, state: .saying)
+                case nil: return Message(text: fallback, state: .working)
+                }
             case .confirming(let target, let remaining, let action):
                 let text = Pill.Assist.countdown(target: target, remaining: remaining, action: action)
                 return Message(text: text, state: .countdown)
@@ -61,7 +63,7 @@ public enum Chat {
         /// Don't mark the current step as done just above itself. Keep the safety record
         /// visible even while the step is going ahead.
         public func chips(above message: Message?) -> ArraySlice<String> {
-            if live, message?.state == .working, let last = steps.last, currentStep != nil || last == message?.text,
+            if live, message?.state == .working, let last = steps.last, progress != nil || last == message?.text,
                 !StepWords.isGoingAhead(last)
             {
                 return steps.dropLast()
@@ -89,14 +91,14 @@ public enum Chat {
         public let id: Int
         public var request: String
         public var steps: [String]
-        /// Only while the step is newer than the caption. Its preview stays in history.
-        public var currentStep: String?
+        /// The last step or caption. Only the preview of a step goes into history.
+        public var progress: AgentSession.ChatProgress?
 
-        public init(id: Int, request: String, steps: [String], currentStep: String? = nil) {
+        public init(id: Int, request: String, steps: [String], progress: AgentSession.ChatProgress? = nil) {
             self.id = id
             self.request = request
             self.steps = steps
-            self.currentStep = currentStep
+            self.progress = progress
         }
     }
 
@@ -143,7 +145,7 @@ public enum Chat {
             turns.append(
                 Turn(
                     id: "\(live.id)", day: label(for: now), request: live.request, steps: live.steps, reply: nil,
-                    live: true, currentStep: live.currentStep)
+                    live: true, progress: live.progress)
             )
         }
         return turns

@@ -63,8 +63,9 @@ public final class AgentSession {
     }
     /// The planner's latest `say`, shown under the step.
     public private(set) var said: String?
-    /// Full step for the live chat only, until the next caption or the end of the run.
-    public private(set) var chatStep: String?
+    /// The latest readable event in run order. Only the live chat uses the full step.
+    public enum ChatProgress: Equatable, Sendable { case step(String), caption(String) }
+    public private(set) var chatProgress: ChatProgress?
     /// When the run ended on `ask`: the answers to offer as buttons (none for an open
     /// question). The question itself is `.finished`'s text.
     public private(set) var choices: [String] = []
@@ -153,7 +154,7 @@ public final class AgentSession {
                     switch event {
                     case .observed(let seen, _, _, _): observation = seen
                     case .ran(.say(let words), _, _, _):
-                        if !words.allSatisfy(\.isWhitespace) { chatStep = nil }
+                        if !words.allSatisfy(\.isWhitespace) { chatProgress = .caption(words) }
                     case .ran(let command, _, _, _):
                         if firstAction == nil, Self.acts(command) { firstAction = clock.now - released }
                         // The chat follows actions and captions in event order. The pill keeps both.
@@ -161,7 +162,7 @@ public final class AgentSession {
                         if case .ask = command { continue }
                         // A step that ran before the countdown, read late, never covers it.
                         if case .confirming = phase { continue }
-                        chatStep = StepWords.describe(command, observation, preview: false)
+                        chatProgress = .step(StepWords.describe(command, observation, preview: false))
                         phase = .acting(StepWords.describe(command, observation))
                     default: break
                     }
@@ -250,7 +251,7 @@ public final class AgentSession {
 
     private func stopRun() {
         current = UUID()
-        chatStep = nil
+        chatProgress = nil
         work?.cancel()
         work = nil
         tick?.cancel()
@@ -305,7 +306,7 @@ public final class AgentSession {
         tick = nil
         guard current == run, case .confirming = phase else { return false }
         let step = StepWords.goingAhead(confirmation.target)
-        chatStep = step
+        chatProgress = .step(step)
         phase = .acting(step)
         return true
     }
@@ -353,7 +354,7 @@ public final class AgentSession {
         disarm?.cancel()
         escaped = nil
         escapeArmed = false
-        chatStep = nil
+        chatProgress = nil
         phase = last
         ending = Task { [weak self, clock] in
             try? await clock.sleep(for: Self.linger)

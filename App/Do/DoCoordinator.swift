@@ -87,7 +87,7 @@ final class DoCoordinator {
         guard let model, let record else { return nil }
         return Chat.Live(
             id: model.recent.nextID, request: record.request, steps: record.steps,
-            currentStep: session.escapeArmed ? nil : session.chatStep)
+            progress: session.escapeArmed ? nil : session.chatProgress)
     }
 
     /// In the pill: listening, working, or the ending.
@@ -109,7 +109,7 @@ final class DoCoordinator {
     private func watch() {
         withObservationTracking {
             _ = session.said
-            _ = session.chatStep
+            _ = session.chatProgress
             _ = session.escapeArmed
             _ = speaking
         } onChange: { [weak self] in
