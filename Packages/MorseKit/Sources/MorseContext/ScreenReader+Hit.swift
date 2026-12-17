@@ -40,28 +40,46 @@ extension ScreenReader {
         else { return nil }
         let window = title(of: found)
         guard !secure else { return Hit(role: kAXSecureTextFieldSubrole, label: "", window: window, pid: pid) }
-        // An icon or text inside a button is what's hit, but the button is what's pressed:
-        // its role and name are what the rules need.
-        var hit = Hit(role: role, label: name(of: found, role: role) ?? "", window: window, pid: pid)
-        var named = role
+        var naming = Naming(role: role, name: name(of: found, role: role), window: window, pid: pid)
         var node = element(found, kAXParentAttribute).map({ quick($0) })
-        for _ in 0..<3 where !pressable.contains(hit.role) {
+        for _ in 0..<3 where !naming.done {
             guard let current = node, let (role, secure) = kind(of: current) else { break }
             if secure { return Hit(role: kAXSecureTextFieldSubrole, label: "", window: window, pid: pid) }
-            if pressable.contains(role) {
-                hit.role = role
-                if let name = name(of: current, role: role) { (hit.label, named) = (name, role) }
-            } else if hit.label.isEmpty, let name = name(of: current, role: role) {
-                (hit.label, named) = (name, role)
-            }
+            naming.parent(role: role, name: name(of: current, role: role))
             node = element(current, kAXParentAttribute).map({ quick($0) })
         }
-        hit.own = !containers.contains(named)
-        return hit
+        return naming.hit
+    }
+
+    /// Names a hit from the element under the point up through its parents. An icon or text
+    /// inside a button is what's hit, but the button is what's pressed: its role and name are
+    /// what the rules need. A name borrowed from a page, window or group around the point
+    /// isn't the hit's own.
+    struct Naming {
+        private(set) var hit: Hit
+        /// Done once the hit is something a click presses.
+        var done: Bool { ScreenReader.pressable.contains(hit.role) }
+
+        init(role: String, name: String?, window: String, pid: Int32) {
+            hit = Hit(role: role, label: name ?? "", window: window, pid: pid, own: Self.own(role, name))
+        }
+
+        mutating func parent(role: String, name: @autoclosure () -> String?) {
+            if ScreenReader.pressable.contains(role) {
+                hit.role = role
+                if let name = name() { (hit.label, hit.own) = (name, true) }
+            } else if hit.label.isEmpty, let name = name() {
+                (hit.label, hit.own) = (name, Self.own(role, name))
+            }
+        }
+
+        private static func own(_ role: String, _ name: String?) -> Bool {
+            name == nil || !ScreenReader.containers.contains(role)
+        }
     }
 
     /// Roles that hold others: their name says where a click is, not what it presses.
-    public static let containers: Set<String> = [
+    static let containers: Set<String> = [
         kAXApplicationRole, kAXWindowRole, kAXSheetRole, "AXWebArea", kAXScrollAreaRole, kAXSplitGroupRole,
         kAXLayoutAreaRole, kAXGroupRole, kAXUnknownRole,
     ]
