@@ -145,6 +145,15 @@ enum Look {
     static let calloutBold = TypeStyle(.callout, 12, .bold)
     static let caption = TypeStyle(.caption, 10, .semibold)
 
+    /// Insights is set in SF Mono like a printout (spec #251): Home's column on a 12 × 18 grid.
+    enum Print {
+        static let row: CGFloat = 18
+        static let speed = Font.system(size: 48, weight: .semibold, design: .monospaced)
+        static let number = Font.system(size: 24, weight: .medium, design: .monospaced)
+        static let label = Font.system(size: 12, design: .monospaced)
+        static let labelStrong = Font.system(size: 12, weight: .medium, design: .monospaced)
+    }
+
     // MARK: Space, corners and sizes
 
     /// The spacing scale: 2, then steps of 4.
