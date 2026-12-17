@@ -19,9 +19,7 @@ final class DoCoordinator {
     @ObservationIgnored weak var model: AppModel?
     @ObservationIgnored private lazy var panel = DoPanel(session: session)
     @ObservationIgnored private let mic = DoMicrophone()
-    @ObservationIgnored private var keyHeld = false
-    @ObservationIgnored private var pressed = ContinuousClock.now
-    @ObservationIgnored private var released = ContinuousClock.now
+    @ObservationIgnored private var take = PushToTalk()
     /// Background mode's driver, kept across requests (and stopped at quit) once made.
     @ObservationIgnored private var cua: CuaInput?
     /// The request's planner and mode, settled when the key goes down.
@@ -55,10 +53,7 @@ final class DoCoordinator {
     var visible: Bool { session.phase != .idle }
 
     /// Esc is Morse's only while it listens or works; over an ending it's the user's again.
-    var holdsEscape: Bool {
-        if case .listening = session.phase { return true }
-        return session.phase.isRunning
-    }
+    var holdsEscape: Bool { take.state != .idle || session.phase.isRunning }
 
     init() {
         let standard = KeyBindings(one: .combo(key: 49, modifiers: [.control, .shift]))
@@ -68,56 +63,63 @@ final class DoCoordinator {
 
     func key(down: Bool) {
         if down {
-            // A release macOS never delivered leaves the key "held": a press with no take
-            // under way starts afresh.
-            guard !keyHeld || !mic.recording else { return }
-            keyHeld = true
-            pressed = .now
-            log.info("key down")
-            listen()
+            follow(take.keyDown(at: .now))
         } else {
-            guard keyHeld else { return }
-            keyHeld = false
-            released = .now
-            let ms = Int(((released - pressed) / .milliseconds(1)).rounded())
-            log.info("key up: held \(ms, privacy: .public) ms")
-            mic.finish()
+            follow(take.keyUp(at: .now))
         }
     }
 
     /// Esc: twice stops a task, once stops a countdown; over an ending (if Esc reaches Morse
     /// then), it clears it. While listening, or transcribing after the release, it drops the take.
     func escape() {
-        if case .listening = session.phase {
-            mic.cancel()
-            return session.cancelListening()
-        }
+        if let drop = take.drop() { return follow(drop) }
         if session.phase.isRunning { return session.escape() }
         session.dismiss()
     }
 
     /// Dictation is starting: it gets the mic and the screen.
     func yield() {
-        mic.cancel()
+        follow(take.drop())
         session.dismiss()
     }
 
     /// The assistant's model or the decision model changed: a request under way stops, so
     /// nothing more goes where the user just turned off.
     func settingsChanged() {
-        guard session.phase != .idle else { return }
-        mic.cancel()
-        session.cancelListening()
+        follow(take.drop())
         session.stop("Stopped: the settings changed")
     }
 
     /// Quitting: stop the task and the driver, and let a local decision pass finish on the
     /// GPU first, since exiting under it crashes.
     func stop() async {
-        mic.cancel()
+        follow(take.drop())
         session.dismiss()
         await cua?.stop()
         await model?.localDecider.drain()
+    }
+
+    /// Does what the take says next.
+    private func follow(_ step: PushToTalk.Step?) {
+        switch step {
+        case nil: return
+        case .listen:
+            log.info("key down")
+            listen()
+            // Nothing to listen with, or nothing it may do: the take ends with the press.
+            if !mic.recording { _ = take.drop() }
+        case .finish(let held):
+            log.info("key up: held \(Int((held / .milliseconds(1)).rounded()), privacy: .public) ms")
+            mic.finish()
+        case .drop:
+            mic.cancel()
+            session.cancelListening()
+        case .run(let task, let released):
+            start(task, released: released)
+        case .fail(let why):
+            mic.cancel()
+            session.couldNotStart(why)
+        }
     }
 
     private func listen() {
@@ -169,18 +171,14 @@ final class DoCoordinator {
         mic.start(queue: model.audio, engine: engine, source: source) { [weak self] event in
             guard let self else { return }
             switch event {
-            case .partial(let text): if keyHeld { session.listening(text) }
-            case .finished(.success(let text)): start(text)
-            case .tooLong:
-                session.couldNotStart("That went past 30 seconds, so Morse did nothing. Say it shorter.")
-            case .finished(.failure(let error)):
-                let nothing = error as? SpokenTask.Problem == .nothingHeard
-                session.couldNotStart(nothing ? "Didn't catch that." : "The microphone stopped. Try again.")
+            case .partial(let text): if case .held = take.state { session.listening(text) }
+            case .finished(let result): follow(take.heard(result))
+            case .tooLong: follow(take.tooLong())
             }
         }
     }
 
-    private func start(_ task: String) {
+    private func start(_ task: String, released: ContinuousClock.Instant) {
         guard let model, let planner else { return }
         let input: any InputDriver
         if drive {
@@ -205,7 +203,7 @@ final class DoCoordinator {
         if phase == .idle { panel.hide() } else { panel.show() }
         if holdsEscape {
             model?.keyMonitor.catchEscape(true)
-        } else if !mic.recording {
+        } else if take.state == .idle {
             model?.keyMonitor.catchEscape(false)
         }
         if phase.isRunning { watchForTakeover() } else { stopWatching() }
