@@ -1,67 +1,105 @@
 import MorseCore
 import SwiftUI
 
+/// How big the tape is drawn: Home's column, or the Insights page's grid.
+struct TapeScale {
+    let cell: CGFloat
+    let line: CGFloat
+    let thickness: CGFloat
+    /// The companion after this week's line: this many cells on, this many wide.
+    let companionGap: Int
+    let companionCells: Int
+
+    static let home = TapeScale(
+        cell: Look.Print.Tape.cell, line: Look.Print.Tape.line, thickness: Look.Print.Tape.thickness,
+        companionGap: Look.Print.Tape.companionGap, companionCells: Look.Print.Tape.companionCells)
+    static let page = TapeScale(
+        cell: Look.Print.Page.cell, line: Look.Print.Page.row, thickness: Look.Print.Page.thickness,
+        companionGap: Look.Print.Tape.companionGap, companionCells: Look.Print.Page.companionCells)
+    /// The menu bar popover's strip: this week's line, no companion.
+    static let strip = TapeScale(
+        cell: Look.Print.Tape.stripCell, line: Look.Print.Tape.stripLine, thickness: Look.Print.Tape.thickness,
+        companionGap: 0, companionCells: 0)
+
+    /// Where the companion starts after a line `cells` long.
+    func companionStart(after cells: Int) -> CGFloat { CGFloat(cells + companionGap) * cell }
+}
+
 /// Your days as Morse tape, one line per 7 days, today's mark in `Look.now`, and the
 /// companion at the end of the last line looking back along it. `Tape` decides every mark;
 /// this only draws them. Nothing moves: Home is seen many times a day.
 struct InsightTape: View {
     let tape: Tape
 
-    private typealias Size = Look.Print.Tape
-
     var body: some View {
-        let lastCells = tape.lines.last?.last.map { $0.start + $0.cells } ?? 0
-        let companionStart = CGFloat(lastCells + Size.companionGap) * Size.cell
-        ZStack(alignment: .topLeading) {
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(tape.lines.enumerated()), id: \.offset) { row, line in
-                TapeLine(marks: line, cell: Size.cell, height: Size.line)
-                    .offset(y: CGFloat(row) * Size.line)
+                TapeLine(marks: line, scale: .home, companion: row == tape.lines.count - 1)
             }
-            TapeCompanion()
-                .offset(
-                    x: companionStart,
-                    y: (CGFloat(tape.lines.count) - 0.5) * Size.line - TapeCompanion.height / 2)
         }
-        .frame(
-            width: companionStart + CGFloat(Size.companionCells) * Size.cell,
-            height: CGFloat(tape.lines.count) * Size.line, alignment: .topLeading
-        )
         .accessibilityHidden(true)
     }
 }
 
-/// One line of tape, as wide as its marks: each centered on the line, today's in `Look.now`.
+/// One line of tape: its marks, the one under the pointer lit, and the companion after
+/// this week's.
 struct TapeLine: View {
     let marks: [Tape.Mark]
-    /// One cell's width, and the line's height.
-    let cell: CGFloat
-    let height: CGFloat
+    let scale: TapeScale
+    var companion = false
+    /// The line's length when it has no marks yet (the empty page).
+    var blankCells = 0
+    var color = Look.tapeMark
+    var hovered: Int?
+    /// The companion looks up at a milestone line above it (board P5) instead of back.
+    var looksUp = false
 
     var body: some View {
-        let thickness = Look.Print.Tape.thickness
-        // A mark's ends sit this far inside its cells, so a dot is round and centered.
-        let inset = (cell - thickness) / 2
+        let cells = marks.last.map { $0.start + $0.cells } ?? blankCells
+        let inset = (scale.cell - scale.thickness) / 2
         ZStack(alignment: .topLeading) {
             ForEach(marks, id: \.start) { mark in
+                if mark.start == hovered {
+                    RoundedRectangle(cornerRadius: Look.Radius.xs)
+                        .fill(Look.hover)
+                        .frame(width: CGFloat(mark.cells) * scale.cell + Look.Space.x6, height: scale.line * 0.8)
+                        .offset(x: CGFloat(mark.start) * scale.cell - Look.Space.x6 / 2, y: scale.line * 0.1)
+                }
                 Capsule()
-                    .fill(mark.isToday ? Look.now : Look.tapeMark)
-                    .frame(width: CGFloat(mark.cells) * cell - 2 * inset, height: thickness)
-                    .offset(x: CGFloat(mark.start) * cell + inset, y: (height - thickness) / 2)
+                    .fill(mark.isToday ? Look.now : color)
+                    .frame(width: CGFloat(mark.cells) * scale.cell - 2 * inset, height: scale.thickness)
+                    .offset(
+                        x: CGFloat(mark.start) * scale.cell + inset, y: (scale.line - scale.thickness) / 2)
+            }
+            if companion {
+                TapeCompanion(scale: scale, looksUp: looksUp)
+                    .offset(x: scale.companionStart(after: cells), y: (scale.line - TapeCompanion.height(scale)) / 2)
+                    .accessibilityHidden(true)
             }
         }
         .frame(
-            width: CGFloat(marks.last.map { $0.start + $0.cells } ?? 0) * cell, height: height, alignment: .topLeading)
+            width: companion
+                ? scale.companionStart(after: cells) + CGFloat(scale.companionCells) * scale.cell
+                : CGFloat(cells) * scale.cell,
+            height: scale.line, alignment: .topLeading)
     }
 }
 
-/// The sidebar's dot and capsule at tape size, eyes turned back along the line.
-private struct TapeCompanion: View {
+/// The sidebar's dot and capsule at tape size, eyes turned back along the line. Under a
+/// milestone they turn up to it once as it appears: 200 ms ease-out, none with Reduce Motion.
+struct TapeCompanion: View {
+    let scale: TapeScale
+    var looksUp = false
+    var color = Look.tapeMark
+    @State private var turned = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     /// The mark is drawn on a 34 × 18 grid, scaled to the tape's cells.
-    private static let scale = CGFloat(Look.Print.Tape.companionCells) * Look.Print.Tape.cell / 34
-    static let height = 18 * scale
+    private static func factor(_ scale: TapeScale) -> CGFloat { CGFloat(scale.companionCells) * scale.cell / 34 }
+    static func height(_ scale: TapeScale) -> CGFloat { 18 * factor(scale) }
 
     var body: some View {
-        let s = Self.scale
+        let s = Self.factor(scale)
         HStack(spacing: 2.5 * s) {
             Circle().frame(width: 6 * s, height: 6 * s)
             Capsule()
@@ -71,13 +109,18 @@ private struct TapeCompanion: View {
                         Capsule().frame(width: 3 * s, height: 8 * s)
                         Capsule().frame(width: 3 * s, height: 8 * s)
                     }
-                    .offset(x: -2.2 * s)
+                    // Back along the line, or up and a little ahead at the milestone.
+                    .offset(x: (turned ? 1 : -2.2) * s, y: (turned ? -2.2 : 0) * s)
+                    .animation(reduceMotion ? nil : .easeOut(duration: Look.Motion.enter), value: turned)
                     .blendMode(.destinationOut)
                 }
                 .compositingGroup()
         }
         .padding(.leading, 0.5 * s)
-        .frame(height: Self.height)
-        .foregroundStyle(Look.tapeMark)
+        .frame(height: Self.height(scale))
+        .foregroundStyle(color)
+        // The page drops animations; the eyes' own `.animation` above sits inside that and wins.
+        .onAppear { turned = looksUp }
+        .onChange(of: looksUp) { _, up in turned = up }
     }
 }

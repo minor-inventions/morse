@@ -76,10 +76,20 @@ embed)
     # changed here, or a signing that failed, would leave an earlier build's seal broken and
     # macOS no longer knowing the app (its Keychain items and grants follow the signature).
     # A sealed app whose seal doesn't hold is signed again, as Xcode would. A clean build's
-    # app has no seal yet: Xcode signs it next.
+    # app has no seal yet, and code Xcode has just linked isn't signed yet: Xcode signs both
+    # next (and codesign refuses an app holding unsigned code).
     app="$TARGET_BUILD_DIR/${WRAPPER_NAME:-}"
+    linked() { # the app's executable or a dylib beside it is unsigned (not a stray .DS_Store)
+        local file
+        while IFS= read -r -d '' file; do
+            codesign -d "$file" 2>/dev/null || return 0
+        done < <(find "$app/Contents/MacOS" -type f \( -name '*.dylib' -o -name "${EXECUTABLE_NAME:-*.dylib}" \) \
+            -print0 2>/dev/null)
+        return 1
+    }
     if [[ ${CODE_SIGNING_ALLOWED:-NO} == YES && -n ${EXPANDED_CODE_SIGN_IDENTITY:-} && -n ${WRAPPER_NAME:-} &&
-        -f "$app/Contents/_CodeSignature/CodeResources" ]] && ! codesign --verify --strict "$app" 2>/dev/null; then
+        -f "$app/Contents/_CodeSignature/CodeResources" ]] && ! codesign --verify --strict "$app" 2>/dev/null &&
+        ! linked; then
         codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --timestamp=none \
             --preserve-metadata=identifier,entitlements,requirements,flags,runtime "$app"
     fi
