@@ -1,3 +1,4 @@
+import CoreGraphics
 import Testing
 
 @testable import MorseContext
@@ -37,5 +38,43 @@ import Testing
         #expect(send.label == "Send" && !send.own)
         let text = hit([("AXStaticText", "Hi Sam"), ("AXGroup", "Message")])
         #expect(text.label == "Hi Sam" && text.own)
+    }
+
+    /// A stand-in Accessibility tree: each element's role, frame and children.
+    private final class Element {
+        let role: String
+        let frame: CGRect
+        let children: [Element]
+        init(_ role: String, _ frame: CGRect, _ children: [Element] = []) {
+            (self.role, self.frame, self.children) = (role, frame, children)
+        }
+    }
+
+    private func deepest(at point: CGPoint, from start: Element) -> Element {
+        ScreenReader.deepest(at: point, from: start, role: \.role, children: \.children, frame: \.frame)
+    }
+
+    @Test("Chrome's stale answer (the page's main group) is walked down to the button under the point")
+    func staleAnswer() {
+        let label = Element("AXStaticText", CGRect(x: 520, y: 500, width: 40, height: 16))
+        let send = Element("AXButton", CGRect(x: 507, y: 492, width: 65, height: 32), [label])
+        let body = Element("AXTextArea", CGRect(x: 507, y: 380, width: 900, height: 100))
+        let compose = Element("AXGroup", CGRect(x: 475, y: 370, width: 1000, height: 170), [body, send])
+        let main = Element("AXGroup", CGRect(x: 475, y: 114, width: 1037, height: 868), [compose])
+        // The button, not its label: a button is never walked into.
+        #expect(deepest(at: CGPoint(x: 539, y: 508), from: main) === send)
+        // A blank spot stays the group: nothing named is under it.
+        #expect(deepest(at: CGPoint(x: 1300, y: 240), from: main) === main)
+        // A fresh answer that is already the button stays it.
+        #expect(deepest(at: CGPoint(x: 539, y: 508), from: send) === send)
+    }
+
+    @Test("A secure field or an element that doesn't answer is never walked into")
+    func neverInto() {
+        let button = Element("AXButton", CGRect(x: 10, y: 10, width: 20, height: 20))
+        let field = Element("AXGroup", CGRect(x: 0, y: 0, width: 100, height: 100), [button])
+        let found = ScreenReader.deepest(
+            at: CGPoint(x: 15, y: 15), from: field, role: { _ in nil }, children: \.children, frame: \.frame)
+        #expect(found === field)
     }
 }

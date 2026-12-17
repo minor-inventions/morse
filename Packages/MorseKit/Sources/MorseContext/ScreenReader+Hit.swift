@@ -89,14 +89,24 @@ extension ScreenReader {
     /// page's main group, a query on its Send button gets the group back. A child drawn later
     /// is on top, so the last child under the point wins.
     static func deepest(at point: CGPoint, from element: AXUIElement) -> AXUIElement {
-        var current = element
+        deepest(
+            at: point, from: element,
+            role: { kind(of: $0).flatMap { $0.secure ? nil : $0.role } },
+            children: { children(of: $0) },
+            frame: { frame(of: quick($0)) })
+    }
+
+    /// The walk itself, over any tree: `role` is nil for an element never walked into (a
+    /// secure field, or one that didn't answer).
+    static func deepest<Node>(
+        at point: CGPoint, from start: Node, role: (Node) -> String?, children: (Node) -> [Node],
+        frame: (Node) -> CGRect?
+    ) -> Node {
+        var current = start
         for _ in 0..<12 {
-            guard let (role, secure) = kind(of: current), !secure, containers.contains(role) || places.contains(role)
+            guard let role = role(current), containers.contains(role) || places.contains(role) else { break }
+            guard let under = children(current).prefix(200).last(where: { frame($0)?.contains(point) == true })
             else { break }
-            let under = children(of: current).prefix(200).last { child in
-                frame(of: quick(child))?.contains(point) == true
-            }
-            guard let under else { break }
             current = under
         }
         return current
