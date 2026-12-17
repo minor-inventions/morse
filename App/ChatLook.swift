@@ -134,31 +134,96 @@ struct ChatCardGlass: View {
     }
 }
 
-/// The composer in `ChatLook.card`: the message field an inset capsule, the mic and Send
-/// beside it, all on the card's own glass.
-struct ComposeRow<Field: View, Mic: View, Send: View>: View {
+/// The composer in `ChatLook.card`, after Siri's: one capsule field. Empty, a round mic sits
+/// beside it; with words in it, a round send arrow takes the mic's place inside the field. No
+/// accent color anywhere: the caret is white, the arrow dark on a white circle.
+struct ComposeRow<Field: View>: View {
     let field: Field
-    let mic: Mic
-    let send: Send
+    let compose: Pill.Compose
+    let hasText: Bool
+    let dictationKey: String
+    let dictate: () -> Void
+    let send: () -> Void
 
     var body: some View {
         HStack(spacing: Look.Space.x8) {
-            field
-                .padding(.horizontal, Look.Space.x16)
-                .frame(height: Self.fieldHeight)
-                .background(Color.white.opacity(0.08), in: Capsule())
-                .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
-            mic
-            send
+            HStack(spacing: Look.Space.x8) {
+                field.tint(Look.capsuleInk)
+                if hasText { sendButton }
+            }
+            .padding(.leading, Look.Space.x16)
+            .padding(.trailing, hasText ? Look.Space.x4 : Look.Space.x16)
+            .frame(height: Self.fieldHeight)
+            .background(Color.white.opacity(0.08), in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+            if !hasText { micButton }
         }
-        .font(Look.callout)
-        .lineLimit(1)
         .padding(.horizontal, Look.Space.x12)
         .frame(width: ChatCardGlass.width, height: Self.height)
     }
 
+    private var sendButton: some View {
+        Button(action: send) {
+            Image(systemName: "arrow.up")
+                .font(Look.label.weight(.bold))
+                .foregroundStyle(Look.capsule)
+                .frame(width: Self.sendSize, height: Self.sendSize)
+                .background(Look.capsuleInk, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Send")
+    }
+
+    /// Dictates into the card, hands-free: click to start, click again to finish.
+    private var micButton: some View {
+        Button(action: dictate) {
+            Image(systemName: Self.micSymbol(compose))
+                .font(Look.callout)
+                .foregroundStyle(compose == .listening ? Look.recording : Look.capsuleInk.opacity(0.85))
+                .frame(width: Self.fieldHeight, height: Self.fieldHeight)
+                .background(Color.white.opacity(0.08), in: Circle())
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(compose == .listening ? "Finish dictating" : "Dictate")
+        .help(dictationKey.isEmpty ? "Dictate" : "Dictate (\(dictationKey))")
+    }
+
+    private static func micSymbol(_ compose: Pill.Compose) -> String {
+        switch compose {
+        case .ready: "mic.fill"
+        case .listening: "waveform"
+        case .working: "ellipsis"
+        }
+    }
+
     private static var fieldHeight: CGFloat { 36 }
+    private static var sendSize: CGFloat { 28 }
     static var height: CGFloat { 60 }
+}
+
+/// How your words and Morse's differ in the glass card, while Sree picks (Debug:
+/// MORSE_CARD_YOU=light|tint). Neither uses blue.
+enum CardVoices: String {
+    /// Yours a light pill with dark words, like the send arrow; Morse's plain white text.
+    case light
+    /// Yours a dark warm pill with white words; Morse's in a warm off-white.
+    case tint
+
+    static var current: CardVoices {
+        #if DEBUG
+            if let asked = ProcessInfo.processInfo.environment["MORSE_CARD_YOU"].flatMap(CardVoices.init) {
+                return asked
+            }
+        #endif
+        return .light
+    }
+
+    var yourFill: Color { self == .light ? Look.capsuleInk.opacity(0.92) : Look.capsule.opacity(0.85) }
+    var yourInk: Color { self == .light ? Look.capsule : Look.capsuleInk }
+    var morseInk: Color { self == .light ? Look.capsuleInk : Look.tapeMark }
 }
 
 @MainActor extension AnyTransition {

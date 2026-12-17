@@ -3,114 +3,6 @@ import MorseDo
 import MorseShell
 import SwiftUI
 
-/// The pill, clicked open: a card to write a request in, or dictate one into (the mic, or
-/// the dictation key). Return sends it to the assistant like a spoken one; Esc closes the
-/// card. Right-click clears the chat.
-struct ComposeFace: View {
-    let compose: Pill.Compose
-    @Bindable var model: PillPanel.Model
-    @FocusState private var focused: Bool
-
-    var body: some View {
-        Group {
-            if ChatLook.current == .card {
-                ComposeRow(field: field, mic: mic, send: sendButton)
-            } else {
-                stacked
-            }
-        }
-        .environment(\.colorScheme, .dark)
-        .onExitCommand(perform: model.close)
-        .onAppear { focused = true }
-        .contextMenu {
-            if !model.chat.isEmpty {
-                Button("Clear Chat", role: .destructive, action: model.clearChat)
-            }
-        }
-    }
-
-    private var stacked: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            field
-            Spacer(minLength: Look.Space.x8)
-            HStack(spacing: Look.Space.x8) {
-                mic
-                Spacer(minLength: 0)
-                sendButton
-            }
-            .font(Look.callout)
-            .lineLimit(1)
-        }
-        .padding(.leading, Look.Space.x20)
-        .padding(.trailing, Look.Space.x16)
-        .padding(.top, Look.Space.x16)
-        .padding(.bottom, Look.Space.x12)
-        .frame(width: CardInset.size.width, height: CardInset.size.height)
-    }
-
-    private var field: some View {
-        TextField("Message Morse…", text: $model.draft)
-            .textFieldStyle(.plain)
-            .font(Look.reading)
-            .foregroundStyle(Look.capsuleInk)
-            .focused($focused)
-            .onSubmit(send)
-            .accessibilityLabel("Message Morse")
-    }
-
-    private var sendButton: some View {
-        Button("Send ⏎", action: send)
-            .buttonStyle(CardButton(prominent: true))
-            .disabled(model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-    }
-
-    /// Dictates into the card, hands-free: click to start, click again to finish. While it
-    /// listens (by the mic or the dictation key), it says so.
-    private var mic: some View {
-        Button(action: model.dictate) {
-            HStack(spacing: Look.Space.x6) {
-                Image(systemName: compose == .listening ? "waveform" : "mic.fill")
-                switch compose {
-                case .ready: EmptyView()
-                case .listening: Text("Listening…")
-                case .working: Text("Writing it down…")
-                }
-            }
-            .foregroundStyle(compose == .listening ? Look.recording : Look.capsuleInk.opacity(0.7))
-            .frame(minWidth: Look.hitTarget, minHeight: Look.hitTarget)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(compose == .listening ? "Finish dictating" : "Dictate")
-        .help(model.dictationKey.isEmpty ? "Dictate" : "Dictate (\(model.dictationKey))")
-    }
-
-    private func send() {
-        let text = model.draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        model.send(text)
-    }
-}
-
-private struct CardButton: ButtonStyle {
-    let prominent: Bool
-    @Environment(\.isEnabled) private var enabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(Look.label)
-            .foregroundStyle(Look.capsuleInk)
-            .padding(.horizontal, Look.Space.x12)
-            .frame(height: CardInset.buttonHeight)
-            .background(
-                prominent ? AnyShapeStyle(Look.accent) : AnyShapeStyle(Color.white.opacity(0.12)), in: Capsule()
-            )
-            .contentShape(Capsule())
-            .brightness(configuration.isPressed ? -0.08 : 0)
-            .opacity(enabled ? 1 : 0.5)
-    }
-}
-
 /// The conversation above the card: one turn per request, with room between turns; your
 /// words on the right, Morse's on the left, and the steps it took as small chips that fold
 /// into one once the run ends (but for any step a countdown let through). Behind it a haze
@@ -130,23 +22,46 @@ struct ChatBubbles: View {
     private var ramp: HazeRamp { HazeRamp(height: max(newestTop - Look.Space.x8, CardInset.shortestRamp)) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            VStack(spacing: Look.Space.x24) {
-                ForEach(Array(turns.enumerated()), id: \.element.id) { index, turn in
-                    TurnView(turn: turn, unfolded: unfolded.contains(turn.id), ramp: ramp) {
-                        if unfolded.contains(turn.id) { unfolded.remove(turn.id) } else { unfolded.insert(turn.id) }
-                    }
-                    .onGeometryChange(for: CGFloat.self) {
-                        $0.frame(in: .named(CardInset.space)).minY
-                    } action: {
-                        if index == turns.count - 1 { newestTop = $0 }
-                    }
+        Group {
+            if ChatLook.current == .card {
+                // The card is the container: older turns scroll away under its top edge.
+                ScrollView { column.frame(minHeight: CardInset.chatHeight, alignment: .bottom) }
+                    .defaultScrollAnchor(.bottom)
+                    .scrollIndicators(.never)
+                    .frame(width: CardInset.chatWidth, height: CardInset.chatHeight)
+                    .coordinateSpace(.named(CardInset.space))
+            } else {
+                faded
+            }
+        }
+        .environment(\.colorScheme, .dark)
+        .allowsHitTesting(interactive)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Conversation with Morse")
+    }
+
+    private var column: some View {
+        VStack(spacing: Look.Space.x24) {
+            ForEach(Array(turns.enumerated()), id: \.element.id) { index, turn in
+                TurnView(turn: turn, unfolded: unfolded.contains(turn.id), ramp: ramp) {
+                    if unfolded.contains(turn.id) { unfolded.remove(turn.id) } else { unfolded.insert(turn.id) }
+                }
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.frame(in: .named(CardInset.space)).minY
+                } action: {
+                    if index == turns.count - 1 { newestTop = $0 }
                 }
             }
-            .frame(width: ChatLook.current == .card ? ChatCardGlass.textWidth : CardInset.size.width)
-            .padding(.horizontal, Look.Space.x24)
-            .padding(.vertical, Look.Space.x16)
+        }
+        .frame(width: ChatLook.current == .card ? ChatCardGlass.textWidth : CardInset.size.width)
+        .padding(.horizontal, Look.Space.x24)
+        .padding(.vertical, Look.Space.x16)
+    }
+
+    private var faded: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            column
         }
         .frame(width: CardInset.chatWidth, height: CardInset.chatHeight, alignment: .bottom)
         .coordinateSpace(.named(CardInset.space))
@@ -160,10 +75,6 @@ struct ChatBubbles: View {
         .background(alignment: .top) {
             if !solid { behind.allowsHitTesting(false).accessibilityHidden(true) }
         }
-        .environment(\.colorScheme, .dark)
-        .allowsHitTesting(interactive)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Conversation with Morse")
     }
 
     /// What's under the conversation and the card (`ChatLook`).
@@ -268,22 +179,21 @@ private struct Bubble: View {
 
     /// In the glass card: Morse's words as plain text, yours as a small quiet pill.
     @ViewBuilder private var carded: some View {
+        let voices = CardVoices.current
         if morse {
             Text(text)
                 .font(Look.reading)
-                .foregroundStyle(Look.capsuleInk)
+                .foregroundStyle(voices.morseInk)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             Text(text)
-                .font(Look.callout)
-                .foregroundStyle(Look.capsuleInk.opacity(0.75))
+                .font(Look.reading)
+                .foregroundStyle(voices.yourInk)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Look.Space.x12)
                 .padding(.vertical, Look.Space.x6)
-                .background(
-                    Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: Look.Radius.lg, style: .continuous)
-                )
+                .background(voices.yourFill, in: RoundedRectangle(cornerRadius: Look.Radius.lg, style: .continuous))
                 .frame(maxWidth: CardInset.bubbleWidth, alignment: .trailing)
         }
     }
@@ -347,7 +257,7 @@ private struct PillGlass<S: InsettableShape>: ViewModifier {
 
 /// The card's own sizes, from the approved mock-up and Sree's room for it: a 400 × 104 pt
 /// card, bubbles at most 70% of its width with 18 pt corners, the chat 360 pt tall above it.
-private enum CardInset {
+enum CardInset {
     static let size = CGSize(width: 400, height: 104)
     static let buttonHeight: CGFloat = 26
     /// The card's width and room on either side for the bubbles' shadows.
@@ -374,7 +284,7 @@ extension View {
     /// Blurred as much as the haze behind it has gone, at the middle of where it sits: worked
     /// out at layout, so nothing redraws per frame.
     fileprivate func hazeBlur(_ ramp: HazeRamp) -> some View {
-        let most = ChatLook.current.glassBubbles ? 0 : CardInset.fadeBlur
+        let most = ChatLook.current.glassBubbles || ChatLook.current == .card ? 0 : CardInset.fadeBlur
         return visualEffect { content, place in
             content.blur(radius: (1 - ramp.strength(place.frame(in: .named(CardInset.space)).midY)) * most)
         }
