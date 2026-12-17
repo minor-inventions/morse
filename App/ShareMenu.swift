@@ -1,0 +1,80 @@
+import AppKit
+import SwiftUI
+
+/// Share in the share sheet: the Mac's share menu (`NSSharingServicePicker`) for the chosen
+/// card, with Copy Image and Save Image… added at its top. The card goes only to the target
+/// the user picks there.
+struct ShareMenuButton: View {
+    /// The card as a PNG file, written when the menu opens.
+    let file: () -> URL?
+    let copy: () -> Void
+    let save: () -> Void
+    @State private var anchor = ShareAnchor()
+
+    var body: some View {
+        Button {
+            guard let file = file(), let view = anchor.view else { return }
+            anchor.show([file], from: view, copy: copy, save: save)
+        } label: {
+            HStack(spacing: Look.Space.x6) {
+                Image(systemName: "square.and.arrow.up")
+                Text("Share")
+                Image(systemName: "chevron.down").imageScale(.small)
+            }
+        }
+        .background(ShareAnchorView(anchor: anchor))
+        .accessibilityLabel("Share")
+        .help("Share with an app on this Mac")
+    }
+}
+
+/// Keeps the picker and its delegate alive while the menu is open, and the button's view to
+/// show it under.
+@MainActor final class ShareAnchor: NSObject, NSSharingServicePickerDelegate {
+    weak var view: NSView?
+    private var picker: NSSharingServicePicker?
+    /// Set on the main actor before the picker shows, which is when AppKit reads it.
+    nonisolated(unsafe) private var added: [NSSharingService] = []
+
+    func show(_ items: [Any], from view: NSView, copy: @escaping () -> Void, save: @escaping () -> Void) {
+        added = [
+            NSSharingService(
+                title: "Copy Image",
+                image: NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil) ?? NSImage(),
+                alternateImage: nil, handler: copy),
+            NSSharingService(
+                title: "Save Image…",
+                image: NSImage(systemSymbolName: "square.and.arrow.down", accessibilityDescription: nil) ?? NSImage(),
+                alternateImage: nil, handler: save),
+        ]
+        let picker = NSSharingServicePicker(items: items)
+        picker.delegate = self
+        self.picker = picker
+        picker.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
+    }
+
+    nonisolated func sharingServicePicker(
+        _ picker: NSSharingServicePicker, sharingServicesForItems items: [Any],
+        proposedSharingServices proposed: [NSSharingService]
+    ) -> [NSSharingService] {
+        added + proposed
+    }
+
+    nonisolated func sharingServicePicker(
+        _ picker: NSSharingServicePicker, didChoose service: NSSharingService?
+    ) {
+        MainActor.assumeIsolated { self.picker = nil }
+    }
+}
+
+private struct ShareAnchorView: NSViewRepresentable {
+    let anchor: ShareAnchor
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        anchor.view = view
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) { anchor.view = view }
+}
