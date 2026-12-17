@@ -139,7 +139,9 @@ private struct Answers: View {
 
     @ViewBuilder private var buttons: some View {
         ForEach(answers, id: \.self) { answer in
-            Button { choose(answer) } label: {
+            Button {
+                choose(answer)
+            } label: {
                 Text(answer)
                     .font(Look.reading)
                     .foregroundStyle(Look.capsuleInk)

@@ -129,10 +129,10 @@ import Testing
         // A request under way: the question's buttons go.
         let live = Chat.turns(
             history: recent.entries, live: Chat.Live(request: "Priya Raman", steps: []), choices: offered, now: now)
-        #expect(live.allSatisfy(\.choices.isEmpty))
+        #expect(live.allSatisfy { $0.choices.isEmpty })
         // Choices for an older turn never show on it.
         let older = Chat.Choices(entry: recent.entries.last!.id, answers: ["Yes"])
-        #expect(Chat.turns(history: recent.entries, choices: older, now: now).allSatisfy(\.choices.isEmpty))
+        #expect(Chat.turns(history: recent.entries, choices: older, now: now).allSatisfy { $0.choices.isEmpty })
     }
 
     @Test("The answers last as long as a follow-up: past it, the planner would get the answer alone")
@@ -147,7 +147,7 @@ import Testing
         #expect(Chat.turns(history: recent.entries, choices: offered, now: inTime).last?.choices == offered.answers)
         let late = inTime + 1
         #expect(!Chat.answerable(entry, now: late))
-        #expect(Chat.turns(history: recent.entries, choices: offered, now: late).allSatisfy(\.choices.isEmpty))
+        #expect(Chat.turns(history: recent.entries, choices: offered, now: late).allSatisfy { $0.choices.isEmpty })
         // In time, an answer that reads like a quick command still goes with the question.
         #expect(Chat.task("Open Numbers", history: recent.entries, now: inTime).contains("You replied: Which app?"))
     }
