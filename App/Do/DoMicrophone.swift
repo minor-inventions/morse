@@ -14,13 +14,11 @@ final class DoMicrophone {
         /// The words so far.
         case partial(String)
         case finished(Result<String, any Error>)
-        /// The take went past `longest` with the key still down: the mic is off, and nothing runs.
+        /// The take went past `PushToTalk.longest`: the mic is off.
         case tooLong
     }
 
     static let partialEvery: Duration = .milliseconds(800)
-    /// A take that goes past this is dropped, never carried out cut short.
-    static let longest = 30.0
 
     private var capture: (recorder: Recorder, queue: DispatchQueue)?
     private var partials: Task<Void, Never>?
@@ -54,8 +52,8 @@ final class DoMicrophone {
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.partialEvery)
                 guard let self, !Task.isCancelled, generation == id else { return }
-                let samples = recorder.recent(seconds: Self.longest + 1)
-                if samples.count > Int(Double(Audio.sampleRate) * Self.longest) {
+                let samples = recorder.recent(seconds: PushToTalk.longest + 1)
+                if samples.count > Int(Double(Audio.sampleRate) * PushToTalk.longest) {
                     cancel()
                     report(.tooLong)
                     return

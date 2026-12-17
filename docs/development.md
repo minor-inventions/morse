@@ -84,7 +84,7 @@ milliseconds, never text.
 - `Packages/MorseKit/Sources/MorseDo/` is the computer-use agent behind ⌃⇧Space: the line
   command grammar and its streaming parser, the planner's turn, the run, the dry run, the
   live executor (Background mode through Cua Driver, Drive mode with real input, `open`) and
-  the safety gate before it (ADR 0087). `AgentSession` is one request in the app. `just do --dry-run --text "…"`
+  the safety gate before it (ADR 0087). `AgentSession` is one request in the app, and `PushToTalk` the key's take before it. `just do --dry-run --text "…"`
   runs it from a terminal, `--live`/`--drive` carry it out.
 - `Packages/MorseKit/Sources/MorseDecide/` answers the assistant's quick typed checks (was
   that said to Morse, which thing, did the step work, is it risky, is the plan stale): rules
