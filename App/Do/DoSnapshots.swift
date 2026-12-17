@@ -38,6 +38,7 @@
 #if DEBUG
     import AppKit
     import MorseCore
+    import os
 
     extension Countdown {
         /// What reached the chat button, independent of the fixture passed to the panel.
@@ -149,8 +150,12 @@
                     let panel = snapshotPill(shown, level: 0.6)
                     try? await Task.sleep(for: .milliseconds(500))
                     save(panel, "pill-\(name)\(look)")
-                    if case .assistant(let action) = shown, case .confirming = action {
-                        assert(Countdown.snapshotAction == action, "The chat button did not follow the countdown.")
+                    if case .assistant(let action) = shown, case .confirming = action,
+                        Countdown.snapshotAction != action
+                    {
+                        // Report only the fixture name. Finish the remaining captures so both modes are checked.
+                        Log.make("snapshots").error(
+                            "snapshot failed for \(name + look, privacy: .public) (stale chat countdown)")
                     }
                     if name == "chat-two-lines" {
                         try? await Task.sleep(for: .milliseconds(600))

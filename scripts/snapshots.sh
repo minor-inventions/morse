@@ -15,10 +15,12 @@ started=$(date '+%Y-%m-%d %H:%M:%S')
 echo "snapshots: running into $folder"
 for _ in $(seq 1 180); do
     sleep 1
-    if /usr/bin/log show --start "$started" --style compact \
+    status=$(/usr/bin/log show --start "$started" --style compact \
         --predicate 'subsystem == "fyi.savi.morse" AND category == "snapshots"' 2>/dev/null |
-        grep -q "snapshots done"; then
+        grep -E 'snapshots done|snapshot failed for ' || true)
+    if [[ $status == *"snapshots done"* ]]; then
         pkill -x "$name" || true
+        if grep -F 'snapshot failed for ' <<<"$status" >&2; then exit 1; fi
         echo "snapshots: $(find "$folder" -name '*.png' | wc -l | tr -d ' ') images in $folder. $name is quit; just run brings it back."
         exit 0
     fi
