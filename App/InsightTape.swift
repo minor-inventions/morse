@@ -20,7 +20,8 @@ struct InsightTape: View {
                     Capsule()
                         .fill(mark.isToday ? Look.now : Look.tapeMark)
                         .frame(
-                            width: CGFloat(mark.cells) * Size.cell - 2 * Self.inset, height: Size.thickness)
+                            width: CGFloat(mark.cells) * Size.cell - 2 * Self.inset, height: Size.thickness
+                        )
                         .offset(
                             x: CGFloat(mark.start) * Size.cell + Self.inset,
                             y: (CGFloat(row) + 0.5) * Size.line - Size.thickness / 2)
@@ -33,7 +34,8 @@ struct InsightTape: View {
         }
         .frame(
             width: companionStart + CGFloat(Size.companionCells) * Size.cell,
-            height: CGFloat(tape.lines.count) * Size.line, alignment: .topLeading)
+            height: CGFloat(tape.lines.count) * Size.line, alignment: .topLeading
+        )
         .accessibilityHidden(true)
     }
 }
