@@ -47,8 +47,10 @@ public enum Chat {
             if let reply { return Message(text: reply, state: .saved) }
             guard live, case .assistant(let assist) = pill else { return nil }
             switch assist {
-            case .working(let words), .saying(_, let words, _):
-                return Message(text: currentStep ?? words, state: .working)
+            case .saying(_, let words, _) where currentStep == nil && !words.allSatisfy(\.isWhitespace):
+                return Message(text: words, state: .saying)
+            case .working(let step), .saying(let step, _, _):
+                return Message(text: currentStep ?? step, state: .working)
             case .confirming(let target, let remaining, let action):
                 let text = Pill.Assist.countdown(target: target, remaining: remaining, action: action)
                 return Message(text: text, state: .countdown)
@@ -74,11 +76,12 @@ public enum Chat {
     /// One row throughout a request, from the first step to the reply in history.
     public struct Message: Equatable, Sendable {
         public enum State: Equatable, Sendable {
-            case working, countdown, ended, saved
+            case working, saying, countdown, ended, saved
         }
 
         public let text: String
         public let state: State
+        public var inProgress: Bool { state == .working || state == .saying }
     }
 
     /// The request under way, for the chat while it runs.

@@ -200,16 +200,16 @@ private struct MessageRow: View {
     }
 
     private var words: some View {
-        let working = message.state == .working
+        let working = message.inProgress
         let ended = message.state == .ended
-        // Measure at most two lines while running. The visible text keeps the latest
-        // words in view without an ellipsis. VoiceOver always gets the whole message.
+        // Keep the action verb or the newest words of a caption in the two visible lines.
+        // VoiceOver always gets the whole message.
         return Text(message.text)
             .lineLimit(working ? 2 : nil)
             .fixedSize(horizontal: false, vertical: true)
             .hidden()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .bottomLeading) {
+            .overlay(alignment: message.state == .saying ? .bottomLeading : .topLeading) {
                 TimelineView(.animation(minimumInterval: 1 / 30, paused: !working || reduceMotion)) { context in
                     Text(message.text)
                         .fixedSize(horizontal: false, vertical: true)
@@ -229,7 +229,7 @@ private struct MessageRow: View {
 
     private func ink(at date: Date) -> AnyShapeStyle {
         let primary = CardVoices.morseInk
-        guard message.state == .working else { return AnyShapeStyle(primary) }
+        guard message.inProgress else { return AnyShapeStyle(primary) }
         let secondary = primary.opacity(0.7)
         guard !reduceMotion else { return AnyShapeStyle(secondary) }
         // The highlight starts and ends beyond the text so the repeat is invisible.

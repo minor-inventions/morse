@@ -91,18 +91,27 @@ private struct NoPosting: InputDriver {
     @Test("Chat follows speech, the next action and speech again, while bare done keeps the last words")
     func latestAction() async throws {
         let session = AgentSession(clock: ManualClock())
+        let label = "Send this message from the shared account"
+        let button = AppControl(number: 3, role: "button", label: label, value: nil, frame: send.frame)
+        let screen = Sight(app: "Mail", picture: seen.picture, controls: [button])
         let (lines, planner) = AsyncThrowingStream<String, any Error>.makeStream()
         defer { planner.finish() }
         session.start("where is Send") { hooks in
             AgentRun(
-                task: "where is Send", planner: ScriptedPlanner { _ in lines }, observer: FixedObserver(seen),
+                task: "where is Send", planner: ScriptedPlanner { _ in lines }, observer: FixedObserver(screen),
                 executor: MacExecutor(input: NoPosting(), say: hooks.say), turns: 1)
         }
         planner.yield("say \"Looking\"\n")
         try await until({ session.said == "Looking" }, "first caption")
         planner.yield("circle #3\n")
-        try await until({ session.chatStep == "Circling “Send”" }, "current step")
+        let step = "Circling “\(label)”"
+        try await until({ session.chatStep == step }, "current step")
         #expect(session.said == "Looking")
+        for blank in ["", "   "] {
+            planner.yield("say \"\(blank)\"\n")
+            try await until({ session.said == blank }, "blank caption")
+            #expect(session.chatStep == step)
+        }
         planner.yield("say \"Here it is\"\n")
         try await until({ session.said == "Here it is" && session.chatStep == nil }, "new caption")
         planner.yield("done\n")

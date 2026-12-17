@@ -152,7 +152,8 @@ public final class AgentSession {
                     guard let self, current == id else { continue }
                     switch event {
                     case .observed(let seen, _, _, _): observation = seen
-                    case .ran(.say, _, _, _): chatStep = nil
+                    case .ran(.say(let words), _, _, _):
+                        if !words.allSatisfy(\.isWhitespace) { chatStep = nil }
                     case .ran(let command, _, _, _):
                         if firstAction == nil, Self.acts(command) { firstAction = clock.now - released }
                         // The chat follows actions and captions in event order. The pill keeps both.

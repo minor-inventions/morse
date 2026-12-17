@@ -133,8 +133,9 @@ fade. The card has no accent color. Reduce Transparency and Increase Contrast ma
 A request sent from the card keeps it up. The last row shows the step or what Morse says
 in the same type and position as a reply, 8 pt below the steps. The softer text shimmers
 gently while Morse works and stays still with Reduce Motion. It wraps to two lines and
-keeps the newest words in view. The countdown and its Cancel and Now buttons appear in
-that row. The full reply appears in white in the same place. Click it to bring back the composer.
+keeps the start of a step or the latest words of a caption in view. The countdown and its
+Cancel and Now buttons appear in that row. The full reply appears in white in the same
+place. Click it to bring back the composer.
 What Morse says never becomes a step chip. Its closing words, or the last thing it said,
 become the reply. A request from the shortcut still uses the pill on its own.
 

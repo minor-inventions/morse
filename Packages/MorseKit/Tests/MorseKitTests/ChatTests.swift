@@ -110,11 +110,13 @@ import Testing
         let typing = try #require(Chat.turns(history: [], live: live).last)
         let message = typing.message(during: pill)
         #expect(message?.text == full)
+        #expect(message?.state == .working)
         #expect(typing.chips(above: message) == ["Clicking"])
         live.currentStep = nil
         let spoken = try #require(Chat.turns(history: [], live: live).last)
         let next = spoken.message(during: .assistant(.saying(step: preview, words: "Ready", speaking: true)))
         #expect(next?.text == "Ready")
+        #expect(next?.state == .saying)
         #expect(spoken.chips(above: next) == ["Clicking", preview])
     }
 
