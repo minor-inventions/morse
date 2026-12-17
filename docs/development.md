@@ -147,7 +147,8 @@ fails prints its trace: the planner's lines and what came of each, which only li
 write, to live-do's own temporary folder, deleted once read. The suite works in a new Chrome
 window that it closes at the end; `--decider` and `--drive` hold for its launch only. A macOS
 dialog (a permission or password prompt) covers the page and fails every run behind it, so the
-suite stops when one is up, says what it asks, and leaves it for you to answer. When it
+suite stops when one stays up for 5 s, names the process showing it and its buttons, and leaves
+it for you to answer; it looks through Accessibility, so it can miss one. When it
 ends, or on ⌃C, Morse Dev quits, since it would go on tracing. `just live-do "<request>"` says
 one request the same way. Run it before landing a change to Do it.
 

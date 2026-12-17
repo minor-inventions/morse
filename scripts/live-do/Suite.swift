@@ -219,9 +219,9 @@ struct Suite {
         var dialog: String?
         suite: for task in tasks {
             for attempt in 1...runs {
-                if let shown = SystemDialog.showing() {
+                if let shown = SystemDialog.lasting() {
                     dialog = shown
-                    print("\(task.id) \(attempt)/\(runs): not run, a system dialog is up: \"\(shown)\"")
+                    print("\(task.id) \(attempt)/\(runs): not run, a system dialog is up (\(shown))")
                     break suite
                 }
                 browserWindow?.raise()
@@ -231,7 +231,9 @@ struct Suite {
                     opened += 1
                     // The request acts on what's in front: never on a real page left there.
                     guard Self.inFront(url) else {
-                        print("\(task.id) \(attempt)/\(runs): FAIL (\(page) never came to the front; nothing said)")
+                        let shown = SystemDialog.showing().map { "; nothing said; a system dialog is up (\($0))" }
+                            ?? "; nothing said"
+                        print("\(task.id) \(attempt)/\(runs): FAIL (\(page) never came to the front\(shown))")
                         results.append((task, false, Timings.Row()))
                         continue
                     }
@@ -250,7 +252,7 @@ struct Suite {
                     why.append("ended \(ending ?? "never"), not \(task.expect)")
                 }
                 if task.escape, !outcome.escaped { why.append("no countdown to stop") }
-                if let shown = SystemDialog.showing() { why.append("a system dialog came up: \"\(shown)\"") }
+
                 if let missing = Trace.missing(task.ran, in: outcome.trace) { why.append("no \(missing) ran") }
                 if let banned = Trace.found(task.never, in: outcome.trace) { why.append("\(banned) ran") }
                 let title = outcome.title ?? ""
@@ -264,6 +266,7 @@ struct Suite {
                             ? "the window says \"\(title)\"" : "the window's title holds none of \(task.title)")
                 }
                 opened += Trace.opened(outcome.trace)
+                if !why.isEmpty, let shown = SystemDialog.showing() { why.append("a system dialog is up (\(shown))") }
                 let ok = why.isEmpty
                 let verdict = ok ? "ok" : "FAIL (\(why.joined(separator: "; ")))"
                 print("\(task.id) \(attempt)/\(runs): \(verdict) · \(row.written)")
@@ -300,7 +303,7 @@ struct Suite {
             }
         }
         if let dialog {
-            print("\nStopped: a system dialog is up (\"\(dialog)\"). Answer it, then run the suite again.")
+            print("\nStopped: a system dialog is up (\(dialog)). Answer it, then run the suite again.")
         }
         return dialog == nil && results.allSatisfy { $0.ok }
     }
