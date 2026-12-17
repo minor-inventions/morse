@@ -29,6 +29,7 @@ struct ChatBubbles: View {
                 }
             }
             .frame(width: ChatCardGlass.textWidth)
+            .frame(width: ChatCardGlass.width)
             .padding(.vertical, Look.Space.x16)
             .frame(minHeight: CardInset.chatHeight, alignment: .bottom)
         }
@@ -201,29 +202,32 @@ private struct MessageRow: View {
     private var words: some View {
         let working = message.state == .working
         let ended: Bool = if case .ended = message.state { true } else { false }
-        // Measure at most two lines while running, then show the latest whole lines
-        // without a truncation mark. VoiceOver and the saved answer get all the words.
-        return Text(message.text)
-            .lineLimit(working ? 2 : nil)
-            .fixedSize(horizontal: false, vertical: true)
-            .hidden()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .bottomLeading) {
-                Text(message.text).fixedSize(horizontal: false, vertical: true)
-            }
-            .font(Look.reading)
-            .foregroundStyle(CardVoices.morseInk)
-            .clipped()
-            .overlay(alignment: .topLeading) {
-                mark.font(Look.detailLabel).offset(x: -Look.Space.x12, y: Look.Space.x6)
-            }
-            .contentShape(Rectangle())
-            .onTapGesture { if ended { model.click() } }
-            .allowsHitTesting(ended)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(working ? "Morse is working: \(message.text)" : message.text)
-            .accessibilityAddTraits(ended ? .isButton : [])
-            .accessibilityHint(ended ? "Opens the chat" : "")
+        return HStack(alignment: .top, spacing: Look.Space.x4) {
+            // Keep the mark inside the scroll view, outside the two-line text clip.
+            mark.font(Look.detailLabel)
+                .frame(width: Look.Space.x12, height: Look.Space.x20)
+            // Measure at most two lines while running. Keep the latest words in view and
+            // give VoiceOver and the saved answer the whole message.
+            Text(message.text)
+                .lineLimit(working ? 2 : nil)
+                .fixedSize(horizontal: false, vertical: true)
+                .hidden()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .bottomLeading) {
+                    Text(message.text).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(Look.reading)
+                .foregroundStyle(CardVoices.morseInk)
+                .clipped()
+        }
+        .padding(.leading, -Look.Space.x16)
+        .contentShape(Rectangle())
+        .onTapGesture { if ended { model.click() } }
+        .allowsHitTesting(ended)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(working ? "Morse is working: \(message.text)" : message.text)
+        .accessibilityAddTraits(ended ? .isButton : [])
+        .accessibilityHint(ended ? "Opens the chat" : "")
     }
 
     @ViewBuilder private var mark: some View {
@@ -231,7 +235,7 @@ private struct MessageRow: View {
         case .working: Beat()
         case .ended(.failed): Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Look.danger)
         case .ended(.stopped): Image(systemName: "stop.circle.fill").foregroundStyle(Look.capsuleInk)
-        default: EmptyView()
+        default: Color.clear
         }
     }
 }
