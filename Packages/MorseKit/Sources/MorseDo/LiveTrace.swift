@@ -36,8 +36,10 @@ public struct LiveTrace: Sendable {
         case .requested(let turn, let at): Line(step: "request", turn: turn, at: at)
         case .firstText(let turn, let at): Line(step: "first_text", turn: turn, at: at)
         case .ran(_, let text, let effect, let at): Line(step: "ran", at: at, line: text, result: effect)
-        case .refused(_, let text, let refusal, let at): Line(step: "refused", at: at, line: text, result: refusal.reason)
-        case .unreadable(let text, let error, let at): Line(step: "unreadable", at: at, line: text, result: error.reason)
+        case .refused(_, let text, let refusal, let at):
+            Line(step: "refused", at: at, line: text, result: refusal.reason)
+        case .unreadable(let text, let error, let at):
+            Line(step: "unreadable", at: at, line: text, result: error.reason)
         case .replyEnded(let turn, let at): Line(step: "reply_end", turn: turn, at: at)
         }
     }
