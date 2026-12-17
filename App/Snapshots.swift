@@ -96,6 +96,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             }
             Look.snapshotLook(contrast: false, dark: nil)
             await shootHome(main, into: folder)
+            await shootInsights(main, into: folder)
             await shootSetup(main, into: folder)
             await shootPopovers(into: folder)
 
@@ -380,7 +381,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             return (top?[kCGWindowNumber as String] as? Int) == window.windowNumber
         }
 
-        private func save(_ window: NSWindow, to url: URL) {
+        func save(_ window: NSWindow, to url: URL) {
             guard window.windowNumber > 0 else { return log.error("window has no number to capture") }
             if !Screen.capture(window: CGWindowID(window.windowNumber), to: url) { log.error("window capture failed") }
         }

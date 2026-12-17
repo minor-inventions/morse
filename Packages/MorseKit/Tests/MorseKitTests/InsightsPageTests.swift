@@ -1,0 +1,139 @@
+import Foundation
+import MorseCore
+import Testing
+
+@Suite("The Insights page's readout")
+struct InsightsPageTests {
+    // 2027-01-15 20:00 UTC, a Friday: noon in Los Angeles.
+    let now = Date(timeIntervalSince1970: 1_800_043_200)
+    let day: TimeInterval = 86400
+    let locale = Locale(identifier: "en_US")
+
+    var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        return calendar
+    }
+
+    private func said(_ words: Int, seconds: Double = 0, codeNames: Int = 0, app: String? = "com.mitchellh.ghostty")
+        -> DailyTotals.Dictation
+    {
+        DailyTotals.Dictation(
+            text: Array(repeating: "word", count: words).joined(separator: " "), seconds: seconds,
+            changes: (0..<codeNames).map { Change(source: "code-files", range: $0..<($0 + 1)) }, bundleID: app,
+            secureInput: false, passwordField: false)
+    }
+
+    private func page(_ totals: DailyTotals, taught: Int = 0) -> InsightsPage {
+        InsightsPage(totals, taught: taught, now: now, calendar: calendar, locale: locale)
+    }
+
+    @Test("This week's key lines: words against the week before, dictations, code names, taught, today")
+    func week() {
+        var totals = DailyTotals()
+        // This week, Sat 9 – Fri 15 Jan: 1,180 words in 4 dictations, 2 of them today.
+        totals.add(said(500, codeNames: 3), at: now - 60, calendar: calendar)
+        totals.add(said(80), at: now - 120, calendar: calendar)
+        totals.add(said(600, codeNames: 2), at: now - 6 * day, calendar: calendar)
+        totals.add(said(0), at: now - 3 * day, calendar: calendar)
+        // The week before: 1,000 words.
+        totals.add(said(1000), at: now - 7 * day, calendar: calendar)
+
+        let readout = page(totals, taught: 14)
+        #expect(readout.range == "Sat 9 – Fri 15 Jan")
+        #expect(readout.words == "1,180")
+        #expect(readout.comparison == "up 18% from 1,000")
+        #expect(readout.dictations == "4")
+        #expect(readout.dictationsToday == "2 of them today")
+        #expect(readout.codeNames == "5")
+        #expect(readout.taught == "14")
+        #expect(readout.taughtNoun == "words")
+        #expect(readout.todayWords == "580 words")
+        #expect(readout.today?.cells == 1)
+    }
+
+    @Test("Words a minute say what they were measured from; under 2 minutes of talking there's no number")
+    func speed() {
+        var totals = DailyTotals()
+        // 62 min 22 s and 9,480 words: 152 a minute.
+        totals.add(said(9480, seconds: 3742), at: now - 2 * day, calendar: calendar)
+        totals.add(said(10), at: now - 20 * day, calendar: calendar)
+        let readout = page(totals)
+        #expect(readout.wordsPerMinute == 152)
+        #expect(readout.measured == "Measured from 62 min 22 s\nof your speech this week.")
+
+        var short = DailyTotals()
+        short.add(said(212, seconds: 80), at: now, calendar: calendar)
+        #expect(page(short).wordsPerMinute == nil)
+    }
+
+    @Test("The first week counts from the first day and has nothing to compare against")
+    func firstWeek() {
+        var totals = DailyTotals()
+        totals.add(said(1240), at: now - 2 * day, calendar: calendar)
+        totals.add(said(410), at: now, calendar: calendar)
+        let readout = page(totals)
+        #expect(readout.range == "Wed 13 – Fri 15 Jan")
+        #expect(readout.comparison == "first week")
+        #expect(readout.since == "Since 13 Jan")
+        #expect(readout.totalWords == "1,650 words")
+        #expect(readout.talked == "talked on 2 of 3 days")
+    }
+
+    @Test("Each tape line prints its first day and its words, reads as one VoiceOver item, and names each day")
+    func lines() {
+        var totals = DailyTotals()
+        // Today is Friday 15 January: lines run Saturday to Friday.
+        totals.add(said(1200), at: now - 16 * day, calendar: calendar)  // Wed 30 Dec, the first day
+        totals.add(said(100), at: now - 14 * day, calendar: calendar)  // Fri 1 Jan
+        for _ in 0..<14 { totals.add(said(57), at: now - 3 * day, calendar: calendar) }  // Tue 12 Jan
+        totals.add(said(1), at: now, calendar: calendar)
+        let lines = page(totals).lines
+        #expect(lines.map(\.label) == ["30 Dec", "2 Jan", "This week"])
+        #expect(lines.map(\.words) == ["1,300", "0", "799"])
+        #expect(
+            lines.map(\.spoken) == [
+                "Week of 30 December, 1,300 words, talked on 2 days", "Week of 2 January, no words",
+                "This week, 799 words, talked on 2 days",
+            ])
+        #expect(
+            lines.last?.days.map(\.tip) == [
+                "Tue 12 Jan · 798 words · 14 dictations", "Fri 15 Jan · 1 word · 1 dictation",
+            ])
+        #expect(lines.last?.days.last?.mark.isToday == true)
+    }
+
+    @Test("Apps this week by dictations, most first, five at most")
+    func apps() {
+        var totals = DailyTotals()
+        for (app, count) in [("a", 1), ("b", 6), ("c", 3), ("d", 2), ("e", 4), ("f", 5)] {
+            for _ in 0..<count { totals.add(said(5, app: "com.example.\(app)"), at: now - day, calendar: calendar) }
+        }
+        totals.add(said(5, app: "com.example.a"), at: now - 9 * day, calendar: calendar)
+        totals.add(said(5, app: nil), at: now, calendar: calendar)
+        let apps = page(totals).apps
+        #expect(
+            apps.map(\.bundleID) == [
+                "com.example.b", "com.example.f", "com.example.e", "com.example.c", "com.example.d",
+            ])
+        #expect(apps.first?.dictations == "6")
+    }
+
+    @Test("Before the first word there's nothing to print, and the hint names the user's own key")
+    func nothingYet() {
+        #expect(page(DailyTotals()).isEmpty)
+        #expect(page(DailyTotals()).apps.isEmpty)
+        #expect(InsightsPage.nothingYet(key: "Left ⌥") == "Nothing yet. Hold Left ⌥ and talk; your days print here.")
+        #expect(InsightsPage.nothingYet(key: nil) == "Nothing yet. Your days print here.")
+    }
+
+    @Test("The page's wider line keeps a busy week's full dashes that Home's column shortens")
+    func widerLine() {
+        var totals = DailyTotals()
+        for back in 0..<7 { totals.add(said(3000 + 100 * back), at: now - Double(back) * day, calendar: calendar) }
+        // Seven 10-cell dashes and 6 cells between them: 76.
+        let wide = InsightsPage(totals, taught: 0, now: now, calendar: calendar, locale: locale, tapeWidest: 76)
+        #expect(wide.lines.last?.days.first?.mark.cells == 10)
+        #expect(page(totals).lines.last?.days.first?.mark.cells == 6)
+    }
+}

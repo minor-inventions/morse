@@ -1,0 +1,40 @@
+import SwiftUI
+
+#if DEBUG
+    import AppKit
+    import MorseCore
+
+    /// Debug only. The Insights page in board frames P1–P4 (spec #251): `insights-said`
+    /// (pointing at the day 8 days back, P1), `insights-said-dark` (P2), `insights-first-week`
+    /// (P3) and `insights-empty` (P4). The real counts are put back after.
+    extension SnapshotDriver {
+        func shootInsights(_ window: NSWindow, into folder: URL) async {
+            let real = (model.recent, model.totals)
+            defer {
+                model.showForSnapshot(recent: real.0, totals: real.1)
+                model.snapshotInsightsDay = nil
+                NSApp.appearance = nil
+            }
+            // History names the apps the made-up counts went to.
+            var made = Self.madeUp
+            for (app, id) in [("Claude", "com.anthropic.claudefordesktop"), ("Cursor", "com.todesktop.230313mxl3scf")] {
+                made.add("Sounds good.", app: app, bundleID: id, at: .now.addingTimeInterval(-3600))
+            }
+            let today = Calendar.current.startOfDay(for: .now)
+            let pointed = Calendar.current.date(byAdding: .day, value: -8, to: today)
+            for (state, appearance, totals, day) in [
+                ("said", NSAppearance(named: .aqua), Self.madeUpTotals, pointed),
+                ("said-dark", NSAppearance(named: .darkAqua), Self.madeUpTotals, nil),
+                ("first-week", NSAppearance(named: .aqua), Self.firstWeekTotals, nil),
+                ("empty", NSAppearance(named: .aqua), DailyTotals(), nil),
+            ] {
+                NSApp.appearance = appearance
+                model.showForSnapshot(recent: state == "empty" ? RecentDictations() : made, totals: totals)
+                model.snapshotInsightsDay = day
+                AppDefaults.shared.set(MainView.Page.insights.rawValue, forKey: MainWindow.pageKey)
+                try? await Task.sleep(for: .milliseconds(600))
+                save(window, to: folder.appendingPathComponent("insights-\(state).png"))
+            }
+        }
+    }
+#endif
