@@ -141,4 +141,4 @@ runs:
         BUILT: ${{ steps.stage.outputs.built }}
         MATCHED: ${{ steps.restore.outputs.cache-matched-key }}
         PINS: ${{ steps.stage.outputs.pins }}
-      run: scripts/ci-rebuild.sh "$STAGE" "$BUILT" "$RUNNER_TEMP/check-start" "$MATCHED" "$PINS"
+      run: scripts/ci-rebuild.sh "$STAGE" "$BUILT" "$RUNNER_TEMP/check-start" "$MATCHED" "$PINS" "${{ steps.check.outcome }}"
