@@ -84,6 +84,8 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
     case stopped
     /// Input was sent but Cua Driver never said it landed: sending it again could do it twice.
     case inputUnconfirmed
+    /// After steps ran, the planner's replies came back with no text at all.
+    case plannerStopped
 
     public var description: String {
         switch self {
@@ -97,6 +99,7 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
         case .inputUnconfirmed:
             "Cua Driver stopped answering after a step was sent, so Morse can't tell whether it happened, "
                 + "and stopped rather than send it again."
+        case .plannerStopped: "The planner stopped replying. Check whether the task finished before trying again."
         }
     }
 
@@ -109,6 +112,7 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
         case .noApp: "noApp"
         case .stopped: "stopped"
         case .inputUnconfirmed: "inputUnconfirmed"
+        case .plannerStopped: "plannerStopped"
         }
     }
 }
