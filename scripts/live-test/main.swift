@@ -340,6 +340,7 @@ for (group, mode, gain, groupClips) in plan {
         results.append(Result(group: group, kept: kept, ms: ms, clipboardRight: clipboardRight))
         let clipboardNote = isSecure ? ", clipboard not put back" : ", dictation not left on the clipboard"
         print("\(kept ? "✓" : "✗") \(ms.map { "\($0) ms" } ?? "nothing pasted")\(clipboardRight ? "" : clipboardNote)  \(landed)")
+        if ms == nil { print(missNote()) }
     }
 }
 let peakFootprint = megabytes(peak.value)
