@@ -72,9 +72,11 @@ public enum QuickCommand {
     /// and "google drive, find my tax returns" or a search with more to do after it is more than
     /// a search, so those go to the planner.
     static func search(_ text: String) -> OpenTarget? {
+        // The first word after "google", up to any space or mark: "Google Drive—find…" names Drive.
         if text.hasPrefix("google "),
-            let product = text.split(separator: " ").dropFirst().first?.trimmingCharacters(in: .punctuationCharacters),
-            googleProducts.contains(product)
+            let product = text.dropFirst("google ".count).split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+                .first,
+            googleProducts.contains(String(product))
         {
             return nil
         }

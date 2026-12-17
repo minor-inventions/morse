@@ -32,6 +32,7 @@ import Testing
             "search the web for pizza then text Ana the address", "google drive, find my tax returns",
             "google drive find my tax returns", "search the web for pizza, then call them",
             "google photos find my passport", "google keep add milk", "google meet with Ana at 3",
+            "Google Drive—find my tax returns", "google photos' best of 2025",
         ] {
             #expect(QuickCommand.target(request) == nil, "\(request)")
         }
