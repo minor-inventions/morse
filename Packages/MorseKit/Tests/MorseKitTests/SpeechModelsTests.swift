@@ -244,7 +244,8 @@ import Testing
     func stage(after steps: [LoadStep]) async -> SpeechModels.Loading? {
         await loader.report(steps)
         await loader.hold(.clean)
-        let models = SpeechModels(defaults: defaults, loader: loader.load)
+        // Its own clock, never moved: a slow test machine can't turn opening into preparing.
+        let models = SpeechModels(defaults: defaults, sleeper: ManualClock(), loader: loader.load)
         let start = Task { await models.start() }
         await loader.waitUntilStarted(.clean)
         let seen = models.loading

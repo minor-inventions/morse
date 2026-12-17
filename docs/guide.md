@@ -15,10 +15,10 @@ the menu bar. The dot beside it changes to sound bars while Morse listens, three
 while it works, and `!` when something goes wrong. A pill at the bottom of the screen
 shows what Morse is doing even in full-screen apps. On first launch Morse
 downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
-Then macOS prepares the model for your Mac's Neural Engine, which the pill shows as
-"Preparing the speech model": about a minute and a half on an M1 Pro. macOS does this
-again after a macOS update, or after it clears caches to free space on a nearly full
-disk. Updates to Morse don't repeat it. Quitting Morse while it prepares means it starts over.
+macOS then compiles the model for your Mac's Neural Engine: about a minute and a half
+on an M1 Pro. It compiles it again after a macOS update, or after it clears caches to free
+space on a nearly full disk, and the pill says "Preparing the speech model" until you can
+dictate. An update to Morse doesn't, unless it changes the speech model.
 Choose **Open Morse** from the menu bar. The sidebar has four tabs for
 Dictation, Dictionary, Insights and Settings.
 Can’t see Morse in the menu bar? If the notch hides the icon, open Morse

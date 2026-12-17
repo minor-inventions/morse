@@ -84,8 +84,9 @@ public final class SpeechModels {
     private var settled: [CheckedContinuation<Void, Never>] = []
     private let log = Log.make("speech")
 
-    /// How long opening a model already on the Mac takes before it shows as preparing.
-    /// A cached open takes about a second; macOS compiling the model again takes far longer.
+    /// How long opening a model already on the Mac takes before it shows as preparing,
+    /// counted from the load's first step that isn't a download. A cached open takes about a
+    /// second; macOS compiling the model again takes far longer.
     static let slowOpen: Duration = .seconds(5)
 
     public init(defaults: UserDefaults = .standard, sleeper: any Sleeper = .real, loader: @escaping Loader) {
@@ -132,17 +133,11 @@ public final class SpeechModels {
                         "\(model.id, privacy: .public): \(String(describing: loading.stage), privacy: .public)")
                 }
                 self.loading = loading
+                // Files on the Mac and being opened: time it. Never while waiting on a server.
+                if !step.downloading, loading.stage == .opening, self.slow == nil { self.timeOpening(model, mine) }
             }
         }
         self.task = task
-        slow = Task { [weak self, sleeper] in
-            try? await sleeper.sleep(for: Self.slowOpen)
-            guard !Task.isCancelled, let self, self.generation == mine, var loading = self.loading else { return }
-            loading.openingIsSlow()
-            guard loading != self.loading else { return }
-            self.loading = loading
-            self.log.info("\(model.id, privacy: .public): preparing, slow to open")
-        }
 
         do {
             let engine = try await task.value
@@ -166,6 +161,18 @@ public final class SpeechModels {
             log.error("couldn't load \(model.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
             if let active { save(active) }
             settle()
+        }
+    }
+
+    /// Shows an open that runs past `slowOpen` as preparing.
+    private func timeOpening(_ model: SpeechModel, _ mine: Int) {
+        slow = Task { [weak self, sleeper] in
+            try? await sleeper.sleep(for: Self.slowOpen)
+            guard !Task.isCancelled, let self, self.generation == mine, var loading = self.loading else { return }
+            loading.openingIsSlow()
+            guard loading != self.loading else { return }
+            self.loading = loading
+            self.log.info("\(model.id, privacy: .public): preparing, slow to open")
         }
     }
 
