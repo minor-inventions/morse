@@ -121,7 +121,7 @@ final class Events: Sendable {
         }
         let events = Events()
         let run = AgentRun(
-            task: "open gmail", planner: planner, observer: FixedObserver(),
+            task: "check my gmail", planner: planner, observer: FixedObserver(),
             executor: WatchedExecutor { _ in signal.yield() })
         let ending = try await run.run(events.add)
         #expect(ending == .done("Opened Gmail"))
