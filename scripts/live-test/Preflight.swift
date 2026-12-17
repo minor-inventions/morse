@@ -21,6 +21,23 @@ func secureInputHolder() -> String? {
     return name ?? pid.map { "process \($0)" } ?? "an unknown app"
 }
 
+/// Waits for Morse's "ready to dictate: 1840 ms after launch, model opened in 1200 ms" and returns
+/// both numbers. The first launch of a new build can spend minutes compiling the speech model for
+/// the Neural Engine (110 s on the MacBook Pro on 2026-12-17); every take before it ends would
+/// miss. If it hasn't ended in 4 minutes, quit Morse and stop rather than report misses.
+func waitUntilReady(since launched: Date, process: String) -> (coldStart: Int?, modelOpen: Int?) {
+    while Date().timeIntervalSince(launched) < 240 {
+        sleep(ms: 1000)
+        if let line = morseLog(containing: "ready to dictate", since: launched).last {
+            let opened = line.components(separatedBy: "opened in").last ?? ""
+            return (number(before: " ms after launch", in: line), number(before: " ms", in: opened))
+        }
+    }
+    print("Morse's model is still opening after 4 minutes, so it can't take a dictation yet. Stopping; run again.")
+    quit(process)
+    exit(1)
+}
+
 /// When nothing landed: whether keys went to the field, which modifiers the keyboard state holds
 /// (⌥⌘V is a different command and only beeps), and what Morse's ⌘V carried. On the MacBook Pro
 /// on 2026-12-17, TextEdit beeped at Morse's ⌘V for hours and the cause was gone before it could

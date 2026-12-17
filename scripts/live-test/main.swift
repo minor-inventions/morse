@@ -163,18 +163,7 @@ func number(before label: String, in line: String) -> Int? {
     return Int(line[..<end.lowerBound].split(separator: " ").last ?? "")
 }
 
-// Wait for the model (slower in Debug): "ready to dictate: 1840 ms after launch, model opened in 1200 ms".
-var coldStart: Int?
-var modelOpen: Int?
-for _ in 0..<60 {
-    sleep(ms: 1000)
-    if let line = morseLog(containing: "ready to dictate", since: launched).last {
-        coldStart = number(before: " ms after launch", in: line)
-        modelOpen = number(before: " ms", in: line.components(separatedBy: "opened in").last ?? "")
-        break
-    }
-}
-if coldStart == nil { print("Morse never logged \"ready to dictate\" (an older build?); going on.") }
+let (coldStart, modelOpen) = waitUntilReady(since: launched, process: AppUnderTest(app).process)
 sleep(ms: 2000)
 
 // Memory, CPU and energy, from the kernel's counters for Morse's process.
