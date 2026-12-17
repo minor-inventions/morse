@@ -123,7 +123,7 @@ enum Trace {
     /// Word by word, and each key of a chord: the grammar's aliases (KeyCodes.aliases) for the
     /// keys the suite checks.
     static func canonical(_ line: String) -> String {
-        let names = ["⌘": "cmd", "command": "cmd", "meta": "cmd", "esc": "escape", "key": "press"]
+        let names = ["⌘": "cmd", "command": "cmd", "meta": "cmd", "super": "cmd", "esc": "escape", "key": "press"]
         return line.lowercased().split(whereSeparator: \.isWhitespace).map { word in
             word.split(separator: "+", omittingEmptySubsequences: false).map { names[String($0)] ?? String($0) }
                 .joined(separator: "+")
