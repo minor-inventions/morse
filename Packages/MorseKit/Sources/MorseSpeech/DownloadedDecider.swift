@@ -66,6 +66,7 @@ public actor DownloadedDecider: LocalDecisionEngine {
     private var running = 0
     /// The pass running now, or the last one: passes run one at a time, in order.
     private var pass: Task<[[Double]], any Error>?
+    private var quitting = false
 
     /// Each picture's cap, in pixels: a 1280×800 window goes in at about 800×500. The checkpoint
     /// allows 1.6 MP, but at full size a check took 4.3–4.9 s on an M1 Pro, past the decision
@@ -132,9 +133,10 @@ public actor DownloadedDecider: LocalDecisionEngine {
         _ = try? await waitForSharedModelWork(load())
     }
 
-    /// Waits out a load or a pass under way, starting none: quitting while MLX works on the
-    /// GPU crashes it.
+    /// Waits out a load or a pass under way, and starts none after: quitting while MLX works
+    /// on the GPU crashes it.
     public func drain() async {
+        quitting = true
         _ = await loading?.task.result
         _ = await pass?.result
     }
@@ -177,6 +179,7 @@ public actor DownloadedDecider: LocalDecisionEngine {
     /// cancel it, and a failed one lets the next request try again.
     private func load() -> Task<any DecisionPasses, any Error> {
         if let loading { return loading.task }
+        if quitting { return Task { throw CancellationError() } }
         let id = UUID()
         began()
         let task = Task.detached { [weights] in
