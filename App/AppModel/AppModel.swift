@@ -157,8 +157,6 @@ final class AppModel {
     // Snapshots copy preferences, but must never resolve user account IDs to a real email or credential.
     let providers: ProviderSettings
     let library: LocalLibrary
-    /// The decision model On this Mac: one copy of its weights, loaded while it's used.
-    let localDecider = DownloadedDecider()
     var cleanup: CleanupSettings { providers.cleanup }
     var assistant: AssistantSettings { providers.assistant }
     let keyMonitor = KeyMonitor()
