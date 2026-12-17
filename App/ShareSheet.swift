@@ -107,7 +107,7 @@ struct ShareSheet: View {
                     .overlay {
                         if chosen {
                             RoundedRectangle(cornerRadius: Card.thumbRadius + Card.ringGap + Card.ring / 2)
-                                .strokeBorder(Color.accentColor, lineWidth: Card.ring)
+                                .strokeBorder(Look.accent, lineWidth: Card.ring)
                                 .padding(-Card.ring)
                         }
                     }

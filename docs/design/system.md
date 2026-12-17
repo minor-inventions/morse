@@ -17,6 +17,8 @@ is private to Savi.
   `Look.success`. On Control’s translucent bar, use `Look.controlHint` for secondary
   text. Reserve `Look.recording` for the voice strokes and microphone control.
   Never a hex value or `.red`.
+  For now the accent is neutral, near-black on light paper and white on dark, until the color
+  work; words on an accent fill are `Look.onAccent` (`AccentButtonStyle`).
 - **Type** uses the bundled Allo faces. Keep sizes relative to macOS text
   styles. Use Allo Variable with roundness 75 for the wordmark (21 pt,
   weight 500), navigation (14 pt, 450 or 530 when selected) and panel labels.
