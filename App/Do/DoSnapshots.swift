@@ -11,6 +11,13 @@
                 ("thinking", .thinking("open gmail and reply on my way to Sam"), nil),
                 ("acting", .acting("Typing “on my way”"), "Replying to Sam"),
                 ("countdown", .confirming(.init(target: "Send", remaining: 3)), nil),
+                (
+                    "countdown-long",
+                    .confirming(
+                        .init(target: "Delete all 214 conversations in the Archive folder permanently", remaining: 2)),
+                    nil
+                ),
+                ("failed-long", .failed(AgentError.privateScreen.description), nil),
                 ("done", .finished("Replied to Sam"), nil),
                 ("failed", .failed("Pick ChatGPT, OpenAI or Anthropic for the assistant in Settings."), nil),
                 ("stopped", .stopped("Stopped before Send"), nil),

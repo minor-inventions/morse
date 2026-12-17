@@ -67,6 +67,7 @@ public final class AgentSession {
     private let clock: any Sleeper
     private var work: Task<Void, Never>?
     private var ending: Task<Void, Never>?
+    private var disarm: Task<Void, Never>?
     private var escaped: ContinuousClock.Instant?
     /// Each run's id, so a late event from a stopped run changes nothing.
     private var current = UUID()
@@ -118,8 +119,10 @@ public final class AgentSession {
                     switch event {
                     case .observed(let seen, _, _, _): observation = seen
                     case .ran(let command, _, _, _):
-                        if firstAction == nil { firstAction = clock.now - released }
+                        if firstAction == nil, Self.acts(command) { firstAction = clock.now - released }
                         if case .done = command { continue }
+                        // A step that ran before the countdown, read late, never covers it.
+                        if case .confirming = phase { continue }
                         phase = .acting(StepWords.describe(command, observation))
                     default: break
                     }
@@ -153,8 +156,23 @@ public final class AgentSession {
         if let escaped, clock.now - escaped <= Self.escapeWindow {
             return stop("Stopped")
         }
-        escaped = clock.now
+        let armed = clock.now
+        escaped = armed
         escapeArmed = true
+        // Past the window the next Esc arms again, so the capsule stops saying it would stop.
+        disarm?.cancel()
+        disarm = Task { [weak self, clock] in
+            try? await clock.sleep(for: Self.escapeWindow)
+            guard !Task.isCancelled, let self, escaped == armed else { return }
+            escaped = nil
+            escapeArmed = false
+        }
+    }
+
+    /// What the user sees happen on screen: a step that acts, or an open. Not `say`, `wait` or `done`.
+    static func acts(_ command: AgentCommand) -> Bool {
+        if case .open = command { return true }
+        return command.acts
     }
 
     /// The user clicked or typed while Morse was acting: they have the Mac back.
@@ -190,6 +208,7 @@ public final class AgentSession {
         current = UUID()
         work?.cancel()
         work = nil
+        disarm?.cancel()
         escaped = nil
         escapeArmed = false
     }
@@ -226,6 +245,7 @@ public final class AgentSession {
     }
 
     private func end(_ last: Phase) {
+        disarm?.cancel()
         escaped = nil
         escapeArmed = false
         phase = last

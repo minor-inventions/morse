@@ -80,11 +80,10 @@ milliseconds, never text.
 - `App/`: the thin Mac app (menu bar, pill, Settings, hotkey). `App/AppModel/` is the
   app's state, one file per concern: keys, dictation, paste, history, setup, problems,
   the pill. `App/Do/` wires ⌃⇧Space to the agent: push-to-talk, its capsule and countdown,
-  Settings → Assistant → Computer use. `App/Control/` owns the glass bar, pointer companion
-  and microphone.
-- `Packages/MorseKit/Sources/MorseControl/` resolves commands, checks each step and
-  uses Cua for input and macOS Accessibility to verify the target and result.
-  `Tools/control-fixtures/` supplies isolated test windows.
+  Settings → Assistant → Computer use. `App/Control/` (the old glass bar and pointer
+  companion), `Packages/MorseKit/Sources/MorseControl/` and `Tools/control-fixtures/` still
+  build and test, but nothing in the app reaches them since Do it replaced Control;
+  #236 deletes them.
 - `Packages/MorseKit/Sources/MorseDo/` is the computer-use agent behind ⌃⇧Space: the line
   command grammar and its streaming parser, the planner's turn, the run, the dry run, the
   live executor (Background mode through Cua Driver, Drive mode with real input, `open`) and

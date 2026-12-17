@@ -6,26 +6,31 @@
 // real app: push-to-talk, the planner, the safety gate and the steps on screen.
 //
 // Prints key release → first step and how the request ended, from Morse's own log (names
-// and milliseconds only). `--escape` presses Esc once a countdown starts, to stop a send.
+// and milliseconds only), and fails unless Morse played the recording and the request ended
+// as expected: `--expect finished` (the default), `failed` or `stopped`. `--escape` presses
+// Esc once a countdown starts, to stop a send, and expects `stopped`.
 //
 // Needs: Accessibility for whatever runs this (to press the keys), Morse's Do it key left at
 // ⌃⇧Space, and Morse's own Microphone, Accessibility and Screen Recording grants.
 //
 // Usage: swiftc -o .build/live-do scripts/live-do.swift, then
-//        .build/live-do <Morse.app> "<request>" [--escape] [--wait SECONDS]
+//        .build/live-do <Morse.app> "<request>" [--escape] [--expect ENDING] [--wait SECONDS]
 import AVFoundation
 import AppKit
 
 var args = Array(CommandLine.arguments.dropFirst())
 let escape = args.contains("--escape")
 args.removeAll { $0 == "--escape" }
-var wait = 90
-if let at = args.firstIndex(of: "--wait"), at + 1 < args.count {
-    wait = Int(args[at + 1]) ?? wait
-    args.removeSubrange(at...(at + 1))
+/// The value after `flag`, taken out of the arguments.
+func option(_ flag: String) -> String? {
+    guard let at = args.firstIndex(of: flag), at + 1 < args.count else { return nil }
+    defer { args.removeSubrange(at...(at + 1)) }
+    return args[at + 1]
 }
-guard args.count == 2 else {
-    print("usage: live-do <Morse.app> \"<request>\" [--escape] [--wait SECONDS]")
+let wait = option("--wait").flatMap(Int.init) ?? 90
+let expected = option("--expect") ?? (escape ? "stopped" : "finished")
+guard args.count == 2, ["finished", "failed", "stopped"].contains(expected) else {
+    print("usage: live-do <Morse.app> \"<request>\" [--escape] [--expect finished|failed|stopped] [--wait SECONDS]")
     exit(2)
 }
 let (app, request) = (args[0], args[1])
@@ -153,4 +158,11 @@ for line in morseLog(containing: "key up: held", since: started) { print(line) }
 for line in morseLog(containing: "key release to first step", since: started) { print(line) }
 if escape, !escaped { print("No countdown started.") }
 print(ending ?? "The request didn't end within \(wait) s.")
-exit(ending == nil ? 1 : 0)
+guard !morseLog(containing: "live test: playing a recording", since: started).isEmpty else {
+    print("FAIL: Morse didn't play the recording (it listened to the mic).")
+    exit(1)
+}
+guard let ending, ending.hasSuffix(": \(expected)") else {
+    print("FAIL: expected the request to end \(expected).")
+    exit(1)
+}

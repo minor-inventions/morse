@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import MorseContext
+import MorseDecide
 
 /// Carries each command out on this Mac: pointer and keys through `input` (Background or
 /// Drive), `#N` through Accessibility on the very control the planner was told about, and
@@ -145,6 +146,7 @@ public struct MacExecutor: CommandExecutor {
     /// and in Drive mode, where keys go to the app in front, only while that's the app worked in.
     private func keys(_ observation: Sight) async throws -> Int32 {
         guard let pid = observation.pid else { throw StepRefusal("no app to send keys to") }
+        guard pid != getpid() else { throw StepRefusal("Morse never types into its own windows") }
         if !input.reachesBehind, await front() != pid {
             throw StepRefusal("in Drive mode keys go to the app in front, and \(observation.app ?? "this app") isn't")
         }
@@ -222,5 +224,17 @@ public struct AccessibilityControls: ControlActing {
     static func same(_ a: CGRect, _ b: CGRect) -> Bool {
         abs(a.minX - b.minX) <= 2 && abs(a.minY - b.minY) <= 2 && abs(a.width - b.width) <= 2
             && abs(a.height - b.height) <= 2
+    }
+}
+
+extension GatedExecutor {
+    /// Carries out steps on this Mac with `input`, behind the safety gate. Drive's real input,
+    /// which doesn't reach behind other windows, is checked against what's on top there.
+    public static func onMac(
+        input: any InputDriver, decider: (any Decider)?, confirm: @escaping @Sendable (Confirmation) async -> Bool,
+        say: @escaping @Sendable (String) -> Void
+    ) -> GatedExecutor {
+        let gate = SafetyGate(decisions: Decisions(model: decider), targets: MacTargets(topmost: !input.reachesBehind))
+        return GatedExecutor(MacExecutor(input: input, say: say), gate: gate, confirm: confirm)
     }
 }

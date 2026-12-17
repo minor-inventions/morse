@@ -35,6 +35,7 @@ struct DecisionModelSection: View {
 
             Text(note).settingsNote()
         }
+        .onChange(of: choice) { model.doing.settingsChanged() }
     }
 
     private var download: String {
@@ -48,9 +49,10 @@ struct DecisionModelSection: View {
             "While Morse does something for you, a step its own rules flag, or can’t judge without a model (keys, a typed return), waits on a countdown."
         case .openAI:
             "While Morse does something for you and its own rules can’t tell whether a step could send, delete or pay, the step, what it acts on and the screen’s picture go to OpenAI. It can add a countdown, never take one away."
+                + (model.providers.hasKey(.api(.openAI)) ? "" : " Until a key is saved, it works as None.")
         case .local:
             "While Morse does something for you and its own rules can’t tell whether a step could send, delete or pay, Perplexity’s open Decider Flash answers on this Mac, and nothing leaves it. It can add a countdown, never take one away."
-                + (model.ready(.decider) ? "" : " " + download)
+                + (model.ready(.decider) ? "" : " " + download + " Until then, it works as None.")
         }
     }
 }

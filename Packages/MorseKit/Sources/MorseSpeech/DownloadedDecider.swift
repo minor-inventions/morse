@@ -132,6 +132,13 @@ public actor DownloadedDecider: LocalDecisionEngine {
         _ = try? await waitForSharedModelWork(load())
     }
 
+    /// Waits out a load or a pass under way, starting none: quitting while MLX works on the
+    /// GPU crashes it.
+    public func drain() async {
+        _ = await loading?.task.result
+        _ = await pass?.result
+    }
+
     public func probabilities(_ request: LocalDecisionRequest) async throws -> [[Double]] {
         try Task.checkCancellation()
         // Counted as running from here, so the weights can't be released between the load and

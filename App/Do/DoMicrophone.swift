@@ -17,7 +17,7 @@ final class DoMicrophone {
     }
 
     static let partialEvery: Duration = .milliseconds(800)
-    /// A take stops being transcribed as it goes past this; the key's release still ends it.
+    /// A take that goes past this ends there, as if the key went up.
     static let longest = 30.0
 
     private var capture: (recorder: Recorder, queue: DispatchQueue)?
@@ -27,7 +27,6 @@ final class DoMicrophone {
     private var generation = UUID()
 
     var recording: Bool { capture != nil }
-    var level: Float { capture?.recorder.loudness(lastSeconds: 0.05) ?? 0 }
 
     func start(
         queue: DispatchQueue, engine: any SpeechToText, source: any AudioSource = Microphone(),
@@ -53,11 +52,14 @@ final class DoMicrophone {
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.partialEvery)
                 guard let self, !Task.isCancelled, generation == id else { return }
-                // Past `longest` a partial would miss the start of what was said: none then.
                 let samples = recorder.recent(seconds: Self.longest + 1)
-                guard samples.count <= Int(Double(Audio.sampleRate) * Self.longest),
-                    samples.count >= heard + Audio.shortest, Audio.loudness(samples) >= Audio.silence
-                else { continue }
+                if samples.count > Int(Double(Audio.sampleRate) * Self.longest) {
+                    finish()
+                    return
+                }
+                guard samples.count >= heard + Audio.shortest, Audio.loudness(samples) >= Audio.silence else {
+                    continue
+                }
                 heard = samples.count
                 guard let text = try? await engine.transcribe(samples), generation == id, !Task.isCancelled else {
                     continue
