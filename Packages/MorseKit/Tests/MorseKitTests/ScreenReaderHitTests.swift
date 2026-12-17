@@ -40,26 +40,34 @@ import Testing
         #expect(text.label == "Hi Sam" && text.own)
     }
 
-    /// A stand-in Accessibility tree: each element's role, frame and children.
+    /// A stand-in Accessibility tree: each element's role, name, frame and children.
     private final class Element {
         let role: String
-        let frame: CGRect
+        let name: String?
+        let frame: CGRect?
         let children: [Element]
+        init(_ role: String, _ name: String, _ frame: CGRect?, _ children: [Element] = []) {
+            (self.role, self.name, self.frame, self.children) = (role, name, frame, children)
+        }
+
+        /// An element with no name.
         init(_ role: String, _ frame: CGRect, _ children: [Element] = []) {
-            (self.role, self.frame, self.children) = (role, frame, children)
+            (self.role, self.name, self.frame, self.children) = (role, nil, frame, children)
         }
     }
 
     private func deepest(at point: CGPoint, from start: Element) -> Element {
-        ScreenReader.deepest(at: point, from: start, role: \.role, children: \.children, frame: \.frame)
+        ScreenReader.deepest(
+            at: point, from: start, role: \.role, name: \.name, children: \.children, frame: \.frame)
     }
 
     @Test("Chrome's stale answer (the page's main group) is walked down to the button under the point")
     func staleAnswer() {
-        let label = Element("AXStaticText", CGRect(x: 520, y: 500, width: 40, height: 16))
-        let send = Element("AXButton", CGRect(x: 507, y: 492, width: 65, height: 32), [label])
-        let body = Element("AXTextArea", CGRect(x: 507, y: 380, width: 900, height: 100))
-        let compose = Element("AXGroup", CGRect(x: 475, y: 370, width: 1000, height: 170), [body, send])
+        let label = Element("AXStaticText", "Send", CGRect(x: 520, y: 500, width: 40, height: 16))
+        let send = Element("AXButton", "Send", CGRect(x: 507, y: 492, width: 65, height: 32), [label])
+        let paragraph = Element("AXGroup", CGRect(x: 507, y: 492, width: 900, height: 32), [send])
+        let body = Element("AXTextArea", "Message body", CGRect(x: 507, y: 380, width: 900, height: 100))
+        let compose = Element("AXGroup", CGRect(x: 475, y: 370, width: 1000, height: 170), [body, paragraph])
         let main = Element("AXGroup", CGRect(x: 475, y: 114, width: 1037, height: 868), [compose])
         // The button, not its label: a button is never walked into.
         #expect(deepest(at: CGPoint(x: 539, y: 508), from: main) === send)
@@ -69,12 +77,42 @@ import Testing
         #expect(deepest(at: CGPoint(x: 539, y: 508), from: send) === send)
     }
 
+    @Test("Any doubt stops the walk at the container: two children under the point, an unreadable frame")
+    func doubt() {
+        let bold = Element("AXButton", "Bold", CGRect(x: 0, y: 0, width: 50, height: 50))
+        let send = Element("AXButton", "Send", CGRect(x: 10, y: 10, width: 50, height: 50))
+        let overlapping = Element("AXGroup", CGRect(x: 0, y: 0, width: 100, height: 100), [send, bold])
+        // Which is drawn on top isn't known: neither is taken.
+        #expect(deepest(at: CGPoint(x: 20, y: 20), from: overlapping) === overlapping)
+        let hidden = Element("AXButton", "Send", nil)
+        let unreadable = Element("AXGroup", CGRect(x: 0, y: 0, width: 100, height: 100), [bold, hidden])
+        #expect(deepest(at: CGPoint(x: 20, y: 20), from: unreadable) === unreadable)
+    }
+
+    @Test("A container with a name of its own is the target: \"Send\" on a group never gives way to its icon")
+    func namedContainer() {
+        let icon = Element("AXImage", "Paper plane", CGRect(x: 10, y: 10, width: 20, height: 20))
+        let send = Element("AXGroup", "Send", CGRect(x: 0, y: 0, width: 100, height: 40), [icon])
+        #expect(deepest(at: CGPoint(x: 15, y: 15), from: send) === send)
+        // Named that way, the rules read "Send", and the name isn't one that clears a click.
+        let named = ScreenReader.Naming(role: send.role, name: send.name, window: "Mail", pid: 42).hit
+        #expect(named.label == "Send" && !named.own)
+    }
+
+    @Test("A list's or a table's name is where a click is, not what it presses; a row's is its own")
+    func structural() {
+        #expect(!hit([("AXList", "Mail")]).own)
+        #expect(!hit([("AXTable", "Messages")]).own)
+        #expect(hit([("AXRow", "Lunch on Friday")]).own)
+    }
+
     @Test("A secure field or an element that doesn't answer is never walked into")
     func neverInto() {
-        let button = Element("AXButton", CGRect(x: 10, y: 10, width: 20, height: 20))
+        let button = Element("AXButton", "OK", CGRect(x: 10, y: 10, width: 20, height: 20))
         let field = Element("AXGroup", CGRect(x: 0, y: 0, width: 100, height: 100), [button])
         let found = ScreenReader.deepest(
-            at: CGPoint(x: 15, y: 15), from: field, role: { _ in nil }, children: \.children, frame: \.frame)
+            at: CGPoint(x: 15, y: 15), from: field, role: { _ in nil }, name: \.name, children: \.children,
+            frame: \.frame)
         #expect(found === field)
     }
 }

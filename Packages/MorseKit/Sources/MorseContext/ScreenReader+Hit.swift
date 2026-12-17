@@ -74,40 +74,51 @@ extension ScreenReader {
         }
 
         private static func own(_ role: String, _ name: String?) -> Bool {
-            name == nil || !ScreenReader.places.contains(role)
+            name == nil || !ScreenReader.surroundings.contains(role)
         }
     }
 
-    /// Roles whose name says where a click is, not what it presses: a page, a window, a group.
-    static let places: Set<String> = [
-        kAXApplicationRole, kAXWindowRole, kAXSheetRole, "AXWebArea", kAXScrollAreaRole, kAXSplitGroupRole,
-        kAXLayoutAreaRole, kAXGroupRole, kAXUnknownRole,
-    ]
+    /// Roles whose name says where a click is, not what it presses: a page, a window, a group,
+    /// a list. A row is what it is.
+    static let surroundings: Set<String> = containers.union([
+        kAXApplicationRole, kAXWindowRole, kAXSheetRole, kAXSplitGroupRole, kAXLayoutAreaRole,
+    ]).subtracting(["AXRow"])
 
-    /// The deepest element under `point`, from `element` down through containers. Chrome
+    /// The element under `point`, walked down from `element` past unnamed containers. Chrome
     /// answers a point with its last answer when the point lies inside it: after a query on a
-    /// page's main group, a query on its Send button gets the group back. A child drawn later
-    /// is on top, so the last child under the point wins.
+    /// page's main group, a query on its Send button gets the group back. Given 150 ms in all.
     static func deepest(at point: CGPoint, from element: AXUIElement) -> AXUIElement {
-        deepest(
+        let ends = ContinuousClock.now + .milliseconds(150)
+        return deepest(
             at: point, from: element,
             role: { kind(of: $0).flatMap { $0.secure ? nil : $0.role } },
+            name: { name(of: $0, role: "") },
             children: { children(of: $0) },
-            frame: { frame(of: quick($0)) })
+            frame: { ContinuousClock.now < ends ? frame(of: quick($0)) : nil })
     }
 
-    /// The walk itself, over any tree: `role` is nil for an element never walked into (a
-    /// secure field, or one that didn't answer).
+    /// The walk itself, over any tree. It goes into a container only when it has no name of its
+    /// own (a group named "Send" is the target, so its name reaches the rules) and exactly one
+    /// child is under the point: Accessibility's order of children isn't the order they're drawn
+    /// in. Any doubt (a frame that can't be read, too many children, two under the point) stops
+    /// it at the container, which nothing names: with no model, that click counts down. `role`
+    /// is nil for an element never walked into (a secure field, or one that didn't answer).
     static func deepest<Node>(
-        at point: CGPoint, from start: Node, role: (Node) -> String?, children: (Node) -> [Node],
-        frame: (Node) -> CGRect?
+        at point: CGPoint, from start: Node, role: (Node) -> String?, name: (Node) -> String?,
+        children: (Node) -> [Node], frame: (Node) -> CGRect?
     ) -> Node {
         var current = start
-        for _ in 0..<12 {
-            guard let role = role(current), containers.contains(role) || places.contains(role) else { break }
-            guard let under = children(current).prefix(200).last(where: { frame($0)?.contains(point) == true })
-            else { break }
-            current = under
+        walking: for _ in 0..<12 {
+            guard let role = role(current), surroundings.contains(role), name(current) == nil else { break }
+            let all = children(current)
+            guard all.count <= 100 else { break }
+            var under: [Node] = []
+            for child in all {
+                guard let box = frame(child) else { break walking }
+                if box.contains(point) { under.append(child) }
+            }
+            guard under.count == 1 else { break }
+            current = under[0]
         }
         return current
     }
