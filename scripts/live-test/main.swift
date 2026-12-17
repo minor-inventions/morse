@@ -28,9 +28,8 @@
 //   --speakers  plays the sentences out loud with `afplay` for the real mic to hear,
 //               instead of feeding them to Morse. Needs a quiet room: the mic hears
 //               anyone talking too.
-//   --cleanup   adds a held group of messy sentences (a repeat, a correction) that the
-//               cleanup gate sends to the model picked in Settings, for the cleanup path.
-//               Needs cleanup on in Settings; costs a fraction of a cent.
+//   --cleanup   adds a held group of messy sentences (a repeat, corrections) that the cleanup
+//               gate sends to the model picked in Settings. Needs cleanup on; costs under a cent.
 //   --idle N    after the runs, measures Morse sitting idle for N seconds: CPU, wakeups, energy.
 //   --pause N   waits N seconds before each cleanup run: past 90 s, a local cleanup model has
 //               let its weights go, so each run measures it loading again.
@@ -47,10 +46,13 @@ var sentences: [(say: String, ending: String)] = [
     ("I'll be there in five minutes, add a dash of salt", "salt"),
 ]
 let voices = ["Samantha", "Daniel"]
-// Each has something for the cleanup gate to send: a repeat, a correction.
+// Each has something for the cleanup gate to send. Parakeet often drops a repeat itself: most are corrections.
 let messy: [(say: String, ending: String)] = [
     ("I think we should we should ship the fix on Friday", "friday"),
     ("let's meet on Tuesday, no, on Wednesday at ten", "ten|10"),
+    ("send the draft to Priya, no, to Marcus before lunch", "lunch"),
+    ("the call moved to three, make that four thirty", "thirty|4:30"),
+    ("book the room for Monday, I meant Thursday morning", "morning"),
 ]
 
 var runs = 10

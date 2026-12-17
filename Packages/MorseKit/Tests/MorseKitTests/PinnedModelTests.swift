@@ -31,6 +31,30 @@ struct PinnedModelTests {
         try pinned.verify(folder, model: "Test")
     }
 
+    @Test("A reload trusts untouched files; one rewritten with its old size and date put back is hashed again")
+    func stamps() throws {
+        let (_, folder) = try setUp()
+        let path = "Encoder.mlmodelc/weights/weight.bin"
+        let weights = folder.appendingPathComponent(path).path
+        var original = stat()
+        #expect(lstat(weights, &original) == 0)
+        let first = FileStamp.files(in: folder)
+        #expect(Set(first.keys) == [path, "vocab.json"])
+        #expect(FileStamp.files(in: folder) == first)
+        // Same size, then the exact old dates back (to the nanosecond): only the change time moves.
+        let handle = try #require(FileHandle(forWritingAtPath: weights))
+        try handle.write(contentsOf: Data("weightz".utf8))
+        try handle.close()
+        let times = [original.st_atimespec, original.st_mtimespec]
+        #expect(utimensat(AT_FDCWD, weights, times, 0) == 0)
+        let rewritten = try #require(FileStamp.files(in: folder)[path])
+        let before = try #require(first[path])
+        #expect(
+            rewritten.size == before.size && rewritten.modified == before.modified && rewritten.inode == before.inode)
+        #expect(rewritten.changed != before.changed)
+        #expect(FileStamp.files(in: folder.appendingPathComponent("missing")).isEmpty)
+    }
+
     @Test("A changed file, a file of the wrong size, an unknown file or a link doesn't match")
     func mismatches() throws {
         let (pinned, folder) = try setUp()
