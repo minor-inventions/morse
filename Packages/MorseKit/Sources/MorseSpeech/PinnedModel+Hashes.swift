@@ -187,8 +187,8 @@ extension PinnedModel {
             "config.json": .init(6395, "6397cb6eca41b911d1dcab74e17941351057bd759284052a2331918ff6f9246c"),
             "generation_config.json": .init(208, "d4226bbe3117d2d253ba4609720ba82c6c4ce4627a9a6ae05387c78983ac03de"),
             "model.safetensors": .init(
-                3_550_670_554, "038e39a37a7667373d2c3991375446b10c96ae1d717a68674870343db376b76e"),
-            "tokenizer.json": .init(32_169_626, "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"),
+                3550670554, "038e39a37a7667373d2c3991375446b10c96ae1d717a68674870343db376b76e"),
+            "tokenizer.json": .init(32169626, "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"),
             "tokenizer_config.json": .init(2740, "080d9e1aff284e2f6043889cd05367966f7c7b80e025fbc0b06745e218158656"),
         ])
 
