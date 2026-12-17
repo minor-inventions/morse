@@ -31,7 +31,7 @@ is private to Savi.
   for aligned or changing digits and `DictationText` for read-only prose with
   fractions. Copy and paste always use the original characters. Source code and
   diffs keep a fixed pitch.
-- **Window**. Dictation, Assistant, Dictionary and Settings share one window.
+- **Window**. Dictation, Assistant, Dictionary, Insights and Settings share one window.
   `SidebarLayout` reserves 200 pt for its inset glass sidebar and 52 pt for the top row.
   `WindowGlass` lets the desktop's color through the page: popover material
   under a light layer of paper. Keep long text on this

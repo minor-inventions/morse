@@ -1,53 +1,94 @@
 import MorseCore
 import SwiftUI
 
+/// How big the tape is drawn: Home's column, or the Insights page's grid.
+struct TapeScale {
+    let cell: CGFloat
+    let line: CGFloat
+    let thickness: CGFloat
+    /// The companion after this week's line: this many cells on, this many wide.
+    let companionGap: Int
+    let companionCells: Int
+
+    static let home = TapeScale(
+        cell: Look.Print.Tape.cell, line: Look.Print.Tape.line, thickness: Look.Print.Tape.thickness,
+        companionGap: Look.Print.Tape.companionGap, companionCells: Look.Print.Tape.companionCells)
+    static let page = TapeScale(
+        cell: Look.Print.Page.cell, line: Look.Print.Page.row, thickness: Look.Print.Page.thickness,
+        companionGap: Look.Print.Tape.companionGap, companionCells: Look.Print.Page.companionCells)
+
+    /// Where the companion starts after a line `cells` long.
+    func companionStart(after cells: Int) -> CGFloat { CGFloat(cells + companionGap) * cell }
+}
+
 /// Your days as Morse tape, one line per 7 days, today's mark in `Look.now`, and the
 /// companion at the end of the last line looking back along it. `Tape` decides every mark;
 /// this only draws them. Nothing moves: Home is seen many times a day.
 struct InsightTape: View {
     let tape: Tape
 
-    private typealias Size = Look.Print.Tape
-    /// A mark's ends sit this far inside its cells, so a dot is round and centered.
-    private static let inset = (Size.cell - Size.thickness) / 2
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(tape.lines.enumerated()), id: \.offset) { row, line in
+                TapeLine(marks: line, scale: .home, companion: row == tape.lines.count - 1)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// One line of tape: its marks, the one under the pointer lit, and the companion after
+/// this week's.
+struct TapeLine: View {
+    let marks: [Tape.Mark]
+    let scale: TapeScale
+    var companion = false
+    /// The line's length when it has no marks yet (the empty page).
+    var blankCells = 0
+    var color = Look.tapeMark
+    var hovered: Int?
 
     var body: some View {
-        let lastCells = tape.lines.last?.last.map { $0.start + $0.cells } ?? 0
-        let companionStart = CGFloat(lastCells + Size.companionGap) * Size.cell
+        let cells = marks.last.map { $0.start + $0.cells } ?? blankCells
+        let inset = (scale.cell - scale.thickness) / 2
         ZStack(alignment: .topLeading) {
-            ForEach(Array(tape.lines.enumerated()), id: \.offset) { row, line in
-                ForEach(line, id: \.start) { mark in
-                    Capsule()
-                        .fill(mark.isToday ? Look.now : Look.tapeMark)
-                        .frame(
-                            width: CGFloat(mark.cells) * Size.cell - 2 * Self.inset, height: Size.thickness
-                        )
-                        .offset(
-                            x: CGFloat(mark.start) * Size.cell + Self.inset,
-                            y: (CGFloat(row) + 0.5) * Size.line - Size.thickness / 2)
+            ForEach(marks, id: \.start) { mark in
+                if mark.start == hovered {
+                    RoundedRectangle(cornerRadius: Look.Radius.xs)
+                        .fill(Look.hover)
+                        .frame(width: CGFloat(mark.cells) * scale.cell + Look.Space.x6, height: scale.line * 0.8)
+                        .offset(x: CGFloat(mark.start) * scale.cell - Look.Space.x6 / 2, y: scale.line * 0.1)
                 }
+                Capsule()
+                    .fill(mark.isToday ? Look.now : color)
+                    .frame(width: CGFloat(mark.cells) * scale.cell - 2 * inset, height: scale.thickness)
+                    .offset(
+                        x: CGFloat(mark.start) * scale.cell + inset, y: (scale.line - scale.thickness) / 2)
             }
-            TapeCompanion()
-                .offset(
-                    x: companionStart,
-                    y: (CGFloat(tape.lines.count) - 0.5) * Size.line - TapeCompanion.height / 2)
+            if companion {
+                TapeCompanion(scale: scale)
+                    .offset(x: scale.companionStart(after: cells), y: (scale.line - TapeCompanion.height(scale)) / 2)
+                    .accessibilityHidden(true)
+            }
         }
         .frame(
-            width: companionStart + CGFloat(Size.companionCells) * Size.cell,
-            height: CGFloat(tape.lines.count) * Size.line, alignment: .topLeading
-        )
-        .accessibilityHidden(true)
+            width: companion
+                ? scale.companionStart(after: cells) + CGFloat(scale.companionCells) * scale.cell
+                : CGFloat(cells) * scale.cell,
+            height: scale.line, alignment: .topLeading)
     }
 }
 
 /// The sidebar's dot and capsule at tape size, eyes turned back along the line.
 private struct TapeCompanion: View {
+    let scale: TapeScale
+
     /// The mark is drawn on a 34 × 18 grid, scaled to the tape's cells.
-    private static let scale = CGFloat(Look.Print.Tape.companionCells) * Look.Print.Tape.cell / 34
-    static let height = 18 * scale
+    private static func factor(_ scale: TapeScale) -> CGFloat { CGFloat(scale.companionCells) * scale.cell / 34 }
+    static func height(_ scale: TapeScale) -> CGFloat { 18 * factor(scale) }
 
     var body: some View {
-        let s = Self.scale
+        let s = Self.factor(scale)
         HStack(spacing: 2.5 * s) {
             Circle().frame(width: 6 * s, height: 6 * s)
             Capsule()
@@ -63,7 +104,7 @@ private struct TapeCompanion: View {
                 .compositingGroup()
         }
         .padding(.leading, 0.5 * s)
-        .frame(height: Self.height)
+        .frame(height: Self.height(scale))
         .foregroundStyle(Look.tapeMark)
     }
 }

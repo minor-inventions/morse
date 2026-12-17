@@ -335,6 +335,8 @@ final class AppModel {
         /// Sample dictations and the selected row for snapshots.
         @ObservationIgnored var snapshotHomeSelection: Int?
         @ObservationIgnored var snapshotHomeAppID: String?
+        /// Snapshots only: the Insights page's day under the pointer (board frame P1).
+        var snapshotInsightsDay: Date?
         /// Snapshots only: the popover row to start on, and whether it shows as copied
         /// or opens to fix a word.
         @ObservationIgnored var snapshotPopoverRow: (index: Int, copied: Bool, fixing: Bool)?

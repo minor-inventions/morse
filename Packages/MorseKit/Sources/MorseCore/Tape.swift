@@ -9,6 +9,8 @@ public struct Tape: Equatable, Sendable {
         public let cells: Int
         /// Drawn in the "now" color, today's only.
         public let isToday: Bool
+        /// The day it stands for: "2027-01-15".
+        let date: String
     }
 
     /// Oldest first; the last line ends today.
@@ -21,16 +23,17 @@ public struct Tape: Equatable, Sendable {
     /// Cells between two days, and the more for each day off between them.
     static let between = 1
     static let perDayOff = 2
-    /// The most cells a line takes: Home's 200-point column holds 55, less the companion's 7
+    /// The most cells a line takes on Home: its 200-point column holds 55, less the companion's 7
     /// after this week's line. A busy week shortens every dash until its line fits; 7 days of
-    /// the shortest dash take 27.
-    static let widest = 48
+    /// the shortest dash take 27. The Insights page passes its own.
+    public static let widest = 48
 
-    init(_ totals: DailyTotals, today: Date, calendar: Calendar) {
+    /// `widest`: the most cells a line may take.
+    public init(_ totals: DailyTotals, today: Date, calendar: Calendar, widest: Int = Tape.widest) {
         lines =
             stride(from: Self.dashCells.upperBound, through: Self.dashCells.lowerBound, by: -1)
             .lazy.map { Self.lines(totals, today: today, calendar: calendar, longest: $0) }
-            .first { $0.allSatisfy { ($0.last.map { $0.start + $0.cells } ?? 0) <= Self.widest } }
+            .first { $0.allSatisfy { ($0.last.map { $0.start + $0.cells } ?? 0) <= widest } }
             ?? Self.lines(totals, today: today, calendar: calendar, longest: Self.dashCells.lowerBound)
     }
 
@@ -59,7 +62,7 @@ public struct Tape: Equatable, Sendable {
                 cell += Self.perDayOff * daysOff
                 daysOff = 0
                 let cells = Self.cells(count, busiest: busiest, longest: longest)
-                line.append(Mark(start: cell, cells: cells, isToday: key == todayKey))
+                line.append(Mark(start: cell, cells: cells, isToday: key == todayKey, date: key))
                 cell += cells
             }
             return line
