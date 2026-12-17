@@ -64,6 +64,21 @@ public enum Audio {
         return Array(samples[..<min(samples.count, speechEnd + sampleRate)])
     }
 
+    /// How long the user spoke: the clip without the quiet before the first sound and after
+    /// the last, judged like `trimmingQuietEnd`, 100 ms at a time. 0 for a clip quiet throughout.
+    public static func speakingSeconds(_ samples: [Float]) -> Double {
+        let frame = sampleRate / 10
+        let levels = stride(from: 0, to: samples.count, by: frame).map { start in
+            loudness(Array(samples[start..<min(samples.count, start + frame)]))
+        }
+        guard let loudest = levels.max(), loudest >= silence else { return 0 }
+        let sound = min(quiet, max(silence, loudest * 0.05))
+        guard let first = levels.firstIndex(where: { $0 >= sound }), let last = levels.lastIndex(where: { $0 >= sound })
+        else { return 0 }
+        let end = min(samples.count, (last + 1) * frame)
+        return Double(end - first * frame) / Double(sampleRate)
+    }
+
     /// Pads with silence up to `seconds`. Models do badly on very short clips.
     public static func padded(_ samples: [Float], toSeconds seconds: Double = 1.1) -> [Float] {
         let minimum = Int(Double(sampleRate) * seconds)

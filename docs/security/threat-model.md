@@ -195,7 +195,9 @@ allowed only to this Mac (`CleanupSettings.swift:137`, `:203`).
 **How it works.** `~/Library/Application Support/Morse/history.json`, the last 7 days or 500
 dictations, written after the paste, never for password fields or secure input
 (`Packages/MorseKit/Sources/MorseCore/HistoryFile.swift`,
-`Packages/MorseKit/Sources/MorseCore/RecentDictations.swift`).
+`Packages/MorseKit/Sources/MorseCore/RecentDictations.swift`). Beside it, `totals.json` holds
+daily counts only (dates, numbers, app bundle IDs), written the same owner-only way and
+cleared with it (`TotalsFile.swift`, ADR 0089).
 
 **Threats.**
 - **Readable by others for a moment.** The file was written with the default mode
@@ -237,11 +239,7 @@ The Gemma 4 E2B download (on request, or by itself where cleanup or the assistan
 uses Qwen3) uses the same checks. Morse verifies the six files
 from `mlx-community/gemma-4-e2b-it-4bit`, a community MLX build of Google's release, at a
 pinned commit (`PinnedModel+Hashes.swift`) before loading them from disk, and checks Qwen3 1.7B,
-which it replaces, the same way until E2B has loaded and Qwen3 is deleted. The optional
-decision model (about 9.1 GB, only on request) is checked the same way: nine files of
-Perplexity's own release, `perplexity-ai/pplx-decider-flash-v1.3` at a pinned commit
-(`PinnedModel+Hashes.swift`), whose shard hashes also match the release's own manifest. It reads the screen's picture and text on
-the Mac and sends nothing anywhere. Apple Intelligence
+which it replaces, the same way until E2B has loaded and Qwen3 is deleted. Apple Intelligence
 uses the system model. Neither local text engine sends text to a remote server.
 Downloaded weights can be shared. Model context is new for each request.
 
@@ -577,13 +575,9 @@ picked, and speaks the streamed answer.
   and the input is never resent. Logs keep step names and milliseconds only.
 - *Decision model*. With Settings → Assistant → Decision model set to OpenAI, a do-it step
   the rules (`MorseDecide/RulesDecider.swift`) can't settle sends the step's text, what it
-  acts on (role, label, window title) and the screen's picture to
+  acts on (role, label, app name, window title) and the screen's picture to
   `api.openai.com/v1/decisions` with the user's OpenAI API key (the Keychain item cleanup and
-  the assistant share). Set to On this Mac, the same goes to Perplexity's Decider Flash running
-  on the Mac (`MorseSpeech/DownloadedDecider.swift`), and nothing leaves it; screen text can't
-  write the model's readout marker, its separator or the tokenizer's special tokens, which are
-  escaped as Perplexity's encoder does (other template words, like `<think>`, pass as written).
-  OpenAI's goes over the same no-redirect, no-cookie connection, made only in `MorseModels`
+  the assistant share). It goes over the same no-redirect, no-cookie connection, made only in `MorseModels`
   (`DecisionsTransport.swift`); bodies are never logged. A hostile screen can steer the model's
   answer, so the combinator (`MorseDecide/Decisions.swift`) never sends a question the rules
   answered, and the rules only ever flag a risk, never clear one: a flagged risk can't be

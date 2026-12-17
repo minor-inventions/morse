@@ -7,6 +7,7 @@ extension AppModel {
     /// Clear all Morse history: empties the list and deletes the file.
     func clearHistory() {
         recent = RecentDictations()
+        totals = DailyTotals()
         clearHistoryFile()
     }
 
@@ -19,6 +20,31 @@ extension AppModel {
         }
     }
 
+    /// The daily counts as they are now. Under a millisecond, after the paste.
+    func saveTotals() {
+        do {
+            try totalsFile.save(totals)
+        } catch {
+            log.error("couldn't save daily counts: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// The popover's summary again, on its first opening after midnight: a new day starts
+    /// a new week.
+    func refreshInsightsForToday() {
+        if !Calendar.current.isDate(insightsBuilt, inSameDayAs: .now) { rebuildInsights() }
+    }
+
+    /// At launch with history on: the counts on disk, or the first time, what history holds.
+    func loadTotals() {
+        if let saved = totalsFile.load() {
+            totals = saved
+        } else {
+            totals = DailyTotals(backfilling: recent.entries)
+            if !totals.days.isEmpty { saveTotals() }
+        }
+    }
+
     func clearHistoryFile() {
         do {
             // A retry may come after another dictation. Keep new entries on disk.
@@ -26,6 +52,11 @@ extension AppModel {
                 try history.save(recent)
             } else {
                 try history.clear()
+            }
+            if keepHistory && !totals.days.isEmpty {
+                try totalsFile.save(totals)
+            } else {
+                try totalsFile.clear()
             }
             try history.clearOldTimings()
             historyClearFailures = 0
