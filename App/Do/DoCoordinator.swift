@@ -52,7 +52,7 @@ final class DoCoordinator {
     @ObservationIgnored var drive = false
     /// Drive mode: the user's own input stops the task.
     @ObservationIgnored private lazy var takeover = DoTakeover { [weak self] in self?.session.takeOver() }
-    @ObservationIgnored private var loggedFirst = false
+    @ObservationIgnored var loggedFirst = false
     @ObservationIgnored let log = Log.make("do")
     /// Set once Morse has asked macOS for Screen Recording, so it never asks again.
     static let askedScreenKey = "doAskedScreenRecording"
@@ -348,7 +348,8 @@ final class DoCoordinator {
         case .finished(let summary):
             ending = phase
             if let summary, summary != lastSaid { speak(summary) }
-            remember(reply: summary ?? "Done")
+            // A bare `done` after `say`: what was said is the reply, once.
+            remember(reply: summary ?? lastSaid ?? "Done")
             if !session.choices.isEmpty, let entry = model?.recent.entries.first?.id {
                 choices = Chat.Choices(entry: entry, answers: session.choices)
             }
@@ -366,23 +367,7 @@ final class DoCoordinator {
         refresh()
         ring.show(phase)
         if phase.isRunning, drive { takeover.watch() } else { takeover.stop() }
-        // Milliseconds and outcomes only, never what was said or done; kept (notice), so a
-        // request can be read back after the fact.
-        switch phase {
-        case .acting:
-            if let first = session.firstAction, !loggedFirst {
-                loggedFirst = true
-                let ms = Int((first / .milliseconds(1)).rounded())
-                log.notice("key release to first step: \(ms, privacy: .public) ms")
-            }
-        case .confirming: log.notice("countdown")
-        case .finished: log.notice("request ended: finished")
-        case .failed:
-            log.notice("request ended: failed (\(self.session.failure ?? "before it ran", privacy: .public))")
-        case .stopped: log.notice("request ended: stopped")
-        case .listening: loggedFirst = false
-        case .idle, .thinking: break
-        }
+        logTimings(phase)
     }
 
     /// The request that just ended goes into history, with its steps and Morse's reply: the

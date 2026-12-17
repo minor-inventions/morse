@@ -50,7 +50,11 @@ public enum SharedPill {
         case .listening(let heard):
             return .listening(heard)
         case .thinking:
-            return .working(session.escapeArmed ? stopping : "Working on it…")
+            let working = "Working on it…"
+            if session.escapeArmed { return .working(stopping) }
+            // Words said before any step: they show while Morse still works.
+            guard let said = session.said, !said.isEmpty else { return .working(working) }
+            return .saying(step: working, words: said, speaking: session.speaking)
         case .acting(let step):
             if session.escapeArmed { return .working(stopping) }
             guard let said = session.said, !said.isEmpty else { return .working(step) }
@@ -58,7 +62,8 @@ public enum SharedPill {
         case .confirming(let countdown):
             return .confirming(target: countdown.target, remaining: countdown.remaining, action: countdown.action)
         case .finished(let summary):
-            return .ended(.done, summary ?? "Done", speaking: session.speaking)
+            // A request answered with `say` and a bare `done` ends on what was said.
+            return .ended(.done, summary ?? session.said ?? "Done", speaking: session.speaking)
         case .failed(let why):
             return .ended(.failed, why, speaking: session.speaking)
         case .stopped(let why):
