@@ -120,7 +120,8 @@ import Testing
         let settings = fixture.providers
         settings.cleanup.use(.onDevice, model: LocalTextModel.downloaded.rawValue)
         #expect(settings.problem(for: .cleanup) == "Download Gemma 4 E2B")
-        #expect(settings.problem(for: .assistant) != nil)
+        // The on-device assistant was cut: the saved choice reads as off, with nothing to fix.
+        #expect(settings.problem(for: .assistant) == nil)
         #expect(settings.problem(for: .voice) == nil)
         #expect(settings.problem(for: .speech) == nil)
         let auth = try ChatGPTFixture()
