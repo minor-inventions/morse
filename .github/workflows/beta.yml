@@ -110,7 +110,8 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .build/xcode-dist
-          key: beta-${{ steps.setup.outputs.xcode }}-${{ steps.setup.outputs.pins }}
+          # "build-": a Release build's folders, not an archive's, which nothing reuses.
+          key: beta-build-${{ steps.setup.outputs.xcode }}-${{ steps.setup.outputs.pins }}
 
       - name: Check beta routing and build unsigned
         env:
@@ -131,12 +132,11 @@ jobs:
 
       # What the cache keeps: third-party packages only. Everything of ours is named Morse*
       # (the app, MorseKit's modules and bundles), so a feature or resource we remove can't
-      # linger in a later beta. The scheme's own folder, also named Morse, holds them all.
+      # linger in a later beta: the app and its dSYM, MorseKit's folder and its modules' products.
       - name: Keep only the packages' build for the cache
         run: |
           rm -rf .build/xcode-dist/Morse.xcarchive .build/xcode-dist/Logs
-          find .build/xcode-dist/Build -mindepth 1 -name 'Morse*' -not -path '*/ArchiveIntermediates/Morse' \
-            -prune -exec rm -rf {} +
+          find .build/xcode-dist/Build -mindepth 1 -name 'Morse*' -prune -exec rm -rf {} +
           du -sh .build/xcode-dist
 
   # Signs what the archive job built, on a fresh machine with no cache and no build tools.
