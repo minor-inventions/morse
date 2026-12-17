@@ -76,6 +76,9 @@
                     ("chat", Pill.chat(.ready), false), ("chat-dictating", .chat(.listening), false),
                     ("chat-typing", .assistant(.saying(step: preview, words: "Opening Gmail", speaking: false)), true),
                     ("chat-typing-long", .assistant(.working(StepWords.describe(long, nil))), true),
+                    ("chat-typing-long-expanded", .assistant(.working(StepWords.describe(long, nil))), true),
+                    ("chat-typing-chip", .assistant(.ended(.done, "Drafted.", speaking: false)), false),
+                    ("chat-typing-chip-expanded", .assistant(.ended(.done, "Drafted.", speaking: false)), false),
                     ("chat-working", .assistant(.working("Typing “see you at 1”")), true),
                     ("chat-midrun", SharedPill.shown(dictation: .idle, session: midrun), true),
                     ("chat-countdown", .assistant(.confirming(target: "Send", remaining: 3)), true),
@@ -92,8 +95,9 @@
                     var request = name.hasPrefix("chat-two-lines") ? pair : live
                     if name.hasPrefix("chat-typing") {
                         let command = name == "chat-typing" ? typing : long
-                        request.steps = ["Opening mail.google.com", "Clicking", StepWords.describe(command, nil)]
-                        request.progress = .step(StepWords.describe(command, nil, preview: false))
+                        request.steps = running ? ["Opening mail.google.com", "Clicking"] : []
+                        request.progress = .typing(StepWords.describe(command, nil, preview: false))
+                        request.record(StepWords.describe(command, nil), progress: request.progress)
                     } else if case .assistant(.saying(_, let words, _)) = shown {
                         request.progress = .caption(words)
                     }
@@ -101,7 +105,7 @@
                         let sent = name == "chat-finished"
                         history.add(
                             request.request, app: sent ? "Mail" : "Calendar", answer: reply,
-                            steps: request.steps + (sent ? ["Going ahead: Send"] : []))
+                            steps: request.steps + (sent ? ["Going ahead: Send"] : []), fullTyping: request.fullTyping)
                     }
                     if name == "chat-asks" {
                         history.add("Email Priya the notes", app: "", at: .now, answer: "Which Priya?", steps: [])
@@ -110,6 +114,8 @@
                         }
                     }
                     pill.chat = Chat.turns(history: history.entries, live: running ? request : nil, choices: offered)
+                    let step = Chat.StepID(turn: String(request.id), index: request.steps.count - 1)
+                    pill.expandForSnapshot(name.hasSuffix("-expanded") ? step : nil)
                     let panel = snapshotPill(shown, level: 0.6)
                     try? await Task.sleep(for: .milliseconds(500))
                     save(panel, "pill-\(name)\(look)")

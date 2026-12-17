@@ -38,7 +38,9 @@ struct ChatBubbles: View {
         .environment(\.colorScheme, .dark)
         // Start each new request at the bottom, even after reading older history.
         .id(model.chat.last?.id)
-        .scrollDisabled(!composing)
+        .coordinateSpace(name: "chatViewport")
+        .onPreferenceChange(TypingAreas.self) { areas in model.typingAreas = areas }
+        .scrollDisabled(!composing && !(model.canExpand && model.expansion.open != nil))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Conversation with Morse")
     }
@@ -68,7 +70,7 @@ private struct TurnView: View {
             Request(text: turn.request)
                 .frame(maxWidth: .infinity, alignment: .trailing)
             steps.frame(maxWidth: .infinity, alignment: .leading)
-            if let message { MessageRow(message: message, model: model) }
+            if let message { MessageRow(turn: turn, message: message, model: model) }
             if !answers.isEmpty {
                 Answers(answers: answers, choose: model.answer)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -82,11 +84,22 @@ private struct TurnView: View {
         let chips = turn.chips(above: message)
         if !chips.isEmpty && (turn.live || unfolded || chips.count == 1) {
             VStack(alignment: .leading, spacing: Look.Space.x4) {
-                ForEach(Array(chips.enumerated()), id: \.offset) { _, step in
-                    Chip(text: step, risky: StepWords.isGoingAhead(step))
+                if unfolded && !turn.live && chips.count > 1 {
+                    Button(action: toggle) { Chip(text: Chat.folded(chips.count), risky: false) }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Hides the steps")
+                }
+                ForEach(Array(chips.enumerated()), id: \.offset) { index, step in
+                    if let full = turn.fullTyping[index] {
+                        ChatTypingStep(id: .init(turn: turn.id, index: index), full: full, live: false, model: model) {
+                            text, expanded in
+                            Chip(text: text, risky: false, expanded: expanded)
+                        }
+                    } else {
+                        Chip(text: step, risky: StepWords.isGoingAhead(step))
+                    }
                 }
             }
-            .onTapGesture { if !turn.live && turn.steps.count > 1 { toggle() } }
         } else if !chips.isEmpty {
             VStack(alignment: .leading, spacing: Look.Space.x4) {
                 Button(action: toggle) { Chip(text: Chat.folded(turn.steps.count), risky: false) }
@@ -103,20 +116,22 @@ private struct TurnView: View {
 private struct Chip: View {
     let text: String
     let risky: Bool
+    var expanded = false
 
     var body: some View {
-        Label {
-            Text(text)
-        } icon: {
+        HStack(alignment: .firstTextBaseline, spacing: Look.Space.x4) {
             Image(systemName: risky ? "exclamationmark.triangle.fill" : "checkmark")
                 .foregroundStyle(risky ? Look.warning : Look.success)
+                .frame(width: Look.Space.x16)
+            Text(text)
+                .lineLimit(expanded ? nil : 1)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .font(Look.detailLabel)
         .foregroundStyle(Look.capsuleInk.opacity(0.85))
-        .lineLimit(1)
         .padding(.horizontal, Look.Space.x8)
         .padding(.vertical, Look.Space.x4)
-        .chipFill()
+        .modifier(ChipFill(expanded: expanded))
     }
 }
 
@@ -176,6 +191,7 @@ private struct Request: View {
 
 /// Progress and the answer share a single reply row. Only the ink changes as work ends.
 private struct MessageRow: View {
+    let turn: Chat.Turn
     let message: Chat.Message
     let model: PillPanel.Model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -184,12 +200,19 @@ private struct MessageRow: View {
         Group {
             if message.state == .countdown {
                 Countdown(text: message.text, model: model, inChat: true)
+            } else if message.state == .working, let index = turn.steps.indices.last,
+                turn.fullTyping[index] == message.text
+            {
+                ChatTypingStep(id: .init(turn: turn.id, index: index), full: message.text, live: true, model: model) {
+                    text, expanded in
+                    words(text, expanded: expanded)
+                }
             } else {
-                words
+                words(message.text)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        // The panel passes clicks through everywhere except the countdown and the ending.
+        // The countdown and ending use the pill’s click area. Typing steps report their own.
         // Both sit immediately above the transcript's bottom inset.
         .onGeometryChange(for: CGSize?.self) { geometry in
             message.state == .saved ? nil : geometry.size
@@ -199,19 +222,19 @@ private struct MessageRow: View {
         }
     }
 
-    private var words: some View {
+    private func words(_ text: String, expanded: Bool = false) -> some View {
         let working = message.inProgress
         let ended = message.state == .ended
         // Keep the action verb or the newest words of a caption in the two visible lines.
         // VoiceOver always gets the whole message.
-        return Text(message.text)
-            .lineLimit(working ? 2 : nil)
+        return Text(text)
+            .lineLimit(working && !expanded ? 2 : nil)
             .fixedSize(horizontal: false, vertical: true)
             .hidden()
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: message.state == .saying ? .bottomLeading : .topLeading) {
                 TimelineView(.animation(minimumInterval: 1 / 30, paused: !working || reduceMotion)) { context in
-                    Text(message.text)
+                    Text(text)
                         .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(ink(at: context.date))
                 }
@@ -249,10 +272,16 @@ extension View {
 }
 
 private struct ChipFill: ViewModifier {
+    var expanded = false
     @Environment(\.solidAssistantControls) private var solid
 
     func body(content: Content) -> some View {
-        content.background(Color.white.opacity(solid ? 0.16 : 0.08), in: Capsule())
+        let fill = Color.white.opacity(solid ? 0.16 : 0.08)
+        if expanded {
+            content.background(fill, in: RoundedRectangle(cornerRadius: Look.Radius.md))
+        } else {
+            content.background(fill, in: Capsule())
+        }
     }
 }
 

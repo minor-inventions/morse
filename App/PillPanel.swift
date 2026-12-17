@@ -36,6 +36,14 @@ final class PillPanel {
         var opensChat = false
         /// The chat above the card, oldest first.
         var chat: [Chat.Turn] = []
+        var expansion = Chat.Expansion()
+        var canExpand: Bool {
+            if case .assistant(.confirming) = stage.pill { return false }
+            return chat.last?.driving != true
+        }
+        @ObservationIgnored var typingAreas: [CGRect] = [] {
+            didSet { drawnChanged() }
+        }
         /// The chat shows: the card is open, or a request sent from it runs.
         var showsChat = false
         /// What's written in the card.
@@ -138,11 +146,22 @@ final class PillPanel {
     /// The chat above the card.
     var chat: [Chat.Turn] {
         get { model.chat }
-        set { if model.chat != newValue { model.chat = newValue } }
+        set {
+            guard model.chat != newValue else { return }
+            if model.chat.last != newValue.last { model.expansion = Chat.Expansion() }
+            model.chat = newValue
+        }
     }
     var showsChat: Bool {
         get { model.showsChat }
-        set { if model.showsChat != newValue { model.showsChat = newValue } }
+        set {
+            guard model.showsChat != newValue else { return }
+            model.showsChat = newValue
+            if !newValue {
+                model.typingAreas = []
+                chat = []
+            }
+        }
     }
 
     /// The dictation key, for the mic's tooltip.
@@ -321,6 +340,7 @@ final class PillPanel {
     #if DEBUG
         /// For `MORSE_SNAPSHOTS`: the panel, to capture it.
         var window: NSPanel { panel }
+        func expandForSnapshot(_ step: Chat.StepID?) { model.expansion = Chat.Expansion(open: step) }
         /// For `MORSE_SNAPSHOTS`: draw the hover state, whatever the pointer does.
         func hover(_ on: Bool) {
             hoverOverride = on ? true : nil
@@ -360,7 +380,15 @@ final class PillPanel {
     private func pointerMoved() {
         guard !suspended else { return }
         let area = Pill.clickArea(model.stage.pill, panel: panel.frame, drawn: model.drawn)
-        let over = area?.contains(NSEvent.mouseLocation) ?? false
+        let mouse = NSEvent.mouseLocation
+        var over = area?.contains(mouse) ?? false
+        if model.showsChat, model.canExpand, case .assistant = model.stage.pill {
+            let point = CGPoint(
+                x: mouse.x - panel.frame.midX + ChatCardGlass.width / 2,
+                y: panel.frame.minY + Pill.shadowRoom + CardInset.chatHeight - mouse.y)
+            let viewport = CGRect(x: 0, y: 0, width: ChatCardGlass.width, height: CardInset.chatHeight)
+            if viewport.contains(point), model.typingAreas.contains(where: { $0.contains(point) }) { over = true }
+        }
         if panel.ignoresMouseEvents == over { panel.ignoresMouseEvents = !over }
         #if DEBUG
             if hoverOverride != nil { return }

@@ -296,6 +296,10 @@ with a message field at the bottom and, above it, your recent requests, the step
 (folded into one; click to see each) and its replies. A request sent from the card keeps the
 card in view while it runs. The last message shows what Morse is doing or saying in softer
 text. Its reply appears in the same place in white. Click it to write a follow-up.
+When a typing step ends in “…” and the pointer becomes a hand, click to read the full
+text. Click again to fold it. This works during a Background task and after a task in
+either mode. In Drive, clicking while Morse works still stops the task. Older steps
+saved with only a preview can't expand.
 Type a request and press Return, or dictate into the card (its mic, or ⌥Space), and Morse
 carries it out like a spoken one. While composing, Esc or a click elsewhere closes the card.
 Right-click it to clear the chat. In the pill a
@@ -362,8 +366,9 @@ voice is never kept. The dictation key always dictates: what you say with it is 
 sent to the assistant. Only the do-it key reaches the assistant.
 
 Morse keeps one local history of up to 500 entries from the last 7 days: your dictations, on
-the Dictation page, and your Do it requests, spoken or typed, with the steps Morse took and its
-reply, in the card's chat. It stays on this Mac.
+the Dictation page, and your spoken or typed Do it requests in the card's chat. The chat
+keeps Morse's reply and the steps it took, including the full text Morse typed. That step
+history stays on this Mac. Morse never logs it or includes it in follow-up requests.
 Open **History options** (•••, beside the page title) to turn off saving and keep only this
 session in memory. **Clear all Morse history…** clears it, the chat included, along with
 entries hidden by an app filter. These controls only affect Morse’s own history.

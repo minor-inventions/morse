@@ -13,6 +13,8 @@ public enum Chat {
         public let day: String?
         public let request: String
         public let steps: [String]
+        public let fullTyping: [Int: String]
+        public let driving: Bool
         /// Nil while it runs.
         public let reply: String?
         /// Under way: its steps show one by one as they happen. Once it ends they fold into
@@ -25,7 +27,8 @@ public enum Chat {
 
         public init(
             id: String, day: String? = nil, request: String, steps: [String], reply: String?, live: Bool = false,
-            progress: AgentSession.ChatProgress? = nil, choices: [String] = []
+            progress: AgentSession.ChatProgress? = nil, choices: [String] = [],
+            fullTyping: [Int: String] = [:], driving: Bool = false
         ) {
             self.id = id
             self.day = day
@@ -35,6 +38,8 @@ public enum Chat {
             self.live = live
             self.progress = progress
             self.choices = choices
+            self.fullTyping = fullTyping
+            self.driving = driving
         }
 
         /// Only the newest turn follows the pill. The saved answer can be fuller than its
@@ -49,7 +54,7 @@ public enum Chat {
             switch assist {
             case .working(let fallback), .saying(let fallback, _, _):
                 switch progress {
-                case .step(let step): return Message(text: step, state: .working)
+                case .typing(let step), .step(let step): return Message(text: step, state: .working)
                 case .caption(let words): return Message(text: words, state: .saying)
                 case nil: return Message(text: fallback, state: .working)
                 }
@@ -91,8 +96,19 @@ public enum Chat {
         public let id: Int
         public var request: String
         public var steps: [String]
-        /// The last step or caption. Only the preview of a step goes into history.
+        public private(set) var fullTyping: [Int: String] = [:]
+        public var driving = false
+        /// The last step or caption, in run order.
         public var progress: AgentSession.ChatProgress?
+
+        public mutating func record(_ preview: String, progress: AgentSession.ChatProgress?) {
+            if case .typing(let full) = progress {
+                fullTyping[steps.count] = full
+            } else if steps.last == preview {
+                return
+            }
+            steps.append(preview)
+        }
 
         public init(id: Int, request: String, steps: [String], progress: AgentSession.ChatProgress? = nil) {
             self.id = id
@@ -139,13 +155,14 @@ public enum Chat {
             turns.append(
                 Turn(
                     id: "\(entry.id)", day: label(for: entry.date), request: entry.text, steps: entry.steps ?? [],
-                    reply: entry.answer.flatMap { $0.isEmpty ? nil : $0 }, choices: offered ?? []))
+                    reply: entry.answer.flatMap { $0.isEmpty ? nil : $0 }, choices: offered ?? [],
+                    fullTyping: entry.fullTyping ?? [:]))
         }
         if let live {
             turns.append(
                 Turn(
                     id: "\(live.id)", day: label(for: now), request: live.request, steps: live.steps, reply: nil,
-                    live: true, progress: live.progress)
+                    live: true, progress: live.progress, fullTyping: live.fullTyping, driving: live.driving)
             )
         }
         return turns

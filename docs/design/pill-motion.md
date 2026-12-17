@@ -133,7 +133,10 @@ fade. The card has no accent color. Reduce Transparency and Increase Contrast ma
 A request sent from the card keeps it up. The last row shows the step or what Morse says
 in the same type and position as a reply, 8 pt below the steps. The softer text shimmers
 gently while Morse works and stays still with Reduce Motion. It wraps to two lines and
-keeps the start of a step or the latest words of a caption in view. The countdown and its
+keeps the start of a step or the latest words of a caption in view. A cut typing step
+ends with an ellipsis inside the quote. Click it to expand it within the chat, then
+click again to fold it. The same applies to a completed typing chip. During Drive,
+the user's own input still stops the task. The countdown and its
 Cancel and Now buttons appear in that row. The full reply appears in white in the same
 place. Click it to bring back the composer.
 What Morse says never becomes a step chip. Its closing words, or the last thing it said,
@@ -143,8 +146,8 @@ become the reply. A request from the shortcut still uses the pill on its own.
 
 - The panel is a fixed 520 × 500 pt and never resizes; only the capsule drawn in it does.
   The pill has the bottom 112 pt; the chat floats in the room above it. The panel takes
-  clicks only where the pill is (`Pill.clickArea`), so the rest passes through, except
-  while the card is open, when a click beside it closes it.
+  clicks on the pill (`Pill.clickArea`) and on visible expandable steps in a Background
+  run. While composing, a click beside the card closes it.
   That avoids resizing a window in step with its content, which AppKit does badly.
 - The panel moves to the screen with keyboard focus at once, without animating. Its origin
   is rounded to whole points.

@@ -63,8 +63,8 @@ public final class AgentSession {
     }
     /// The planner's latest `say`, shown under the step.
     public private(set) var said: String?
-    /// The latest readable event in run order. Only the live chat uses the full step.
-    public enum ChatProgress: Equatable, Sendable { case step(String), caption(String) }
+    /// The latest readable event in run order. Only typing keeps full words in local history.
+    public enum ChatProgress: Equatable, Sendable { case step(String), caption(String), typing(String) }
     public private(set) var chatProgress: ChatProgress?
     /// When the run ended on `ask`: the answers to offer as buttons (none for an open
     /// question). The question itself is `.finished`'s text.
@@ -157,13 +157,19 @@ public final class AgentSession {
                         if !words.allSatisfy(\.isWhitespace) { chatProgress = .caption(words) }
                     case .ran(let command, _, _, _):
                         if firstAction == nil, Self.acts(command) { firstAction = clock.now - released }
-                        // The chat follows actions and captions in event order. The pill keeps both.
                         if case .done = command { continue }
                         if case .ask = command { continue }
                         // A step that ran before the countdown, read late, never covers it.
                         if case .confirming = phase { continue }
-                        chatProgress = .step(StepWords.describe(command, observation, preview: false))
-                        phase = .acting(StepWords.describe(command, observation))
+                        let full = StepWords.describe(command, observation, preview: false)
+                        let next = Phase.acting(StepWords.describe(command, observation))
+                        switch command {
+                        case .type, .typeInto:
+                            chatProgress = .typing(full)
+                            if phase == next { onChange?(next) }  // Distinct texts can share a preview.
+                        default: chatProgress = .step(full)
+                        }
+                        phase = next
                     default: break
                     }
                 }
@@ -362,38 +368,5 @@ public final class AgentSession {
             if case .listening = phase { return }
             phase = .idle
         }
-    }
-}
-
-/// The pill and history use short previews. Only the live chat shows the full step.
-public enum StepWords {
-    /// The step a countdown let through: kept in sight in the chat after the run.
-    public static func goingAhead(_ target: String) -> String { "Going ahead: \(target)" }
-    public static func isGoingAhead(_ step: String) -> Bool { step.hasPrefix("Going ahead: ") }
-
-    public static func describe(_ command: AgentCommand, _ observation: Sight?, preview: Bool = true) -> String {
-        switch command {
-        case .open(.web(let url)): "Opening \(url.host ?? "the page")"
-        case .open(.mail): "Starting an email"
-        case .open(.app(let name)): "Opening \(name)"
-        case .click, .double: "Clicking"
-        case .move: "Pointing"
-        case .drag: "Dragging"
-        case .scroll: "Scrolling"
-        case .type(let text), .typeInto(_, let text): "Typing “\(line(text, preview))”"
-        case .press(let chord): "Pressing \(chord.written)"
-        case .pressControl(let number):
-            observation?.control(number)?.label.map { "Pressing “\(line($0, preview))”" } ?? "Pressing a button"
-        case .focus: "Choosing a field"
-        case .wait: "Waiting for the screen"
-        case .say(let text), .ask(let text, _): text
-        case .show(let mark): mark.described(observation, preview: preview)
-        case .done: "Done"
-        }
-    }
-
-    static func line(_ text: String, _ preview: Bool) -> String {
-        let line = text.replacingOccurrences(of: "\n", with: " ")
-        return !preview || line.count <= 32 ? line : String(line.prefix(31)) + "…"
     }
 }

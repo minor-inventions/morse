@@ -18,6 +18,29 @@ struct HistoryFileTests {
         #expect(file.load(now: nine + 120) == recent)
     }
 
+    @Test("Complete typing text is removed with the chat, with all history, and at both retention limits")
+    func typingRetention() throws {
+        var recent = RecentDictations()
+        let full = "Typing “A draft with a private tail”"
+        recent.add("Reply", app: "Mail", at: nine, steps: ["Typing “A draft…”"], fullTyping: [0: full])
+        recent.add("Keep this", app: "Notes", at: nine + 1)
+        try file.save(recent)
+        #expect(file.load(now: nine + 2).entries.last?.fullTyping == [0: full])
+        #expect(file.load(now: nine + RecentDictations.maxAge + 1).entries.allSatisfy { $0.fullTyping == nil })
+        var cleared = recent
+        cleared.removeAssistant()
+        try file.save(cleared)
+        #expect(file.load(now: nine + 2).entries.map(\.text) == ["Keep this"])
+        #expect(try !String(contentsOf: file.url, encoding: .utf8).contains("private tail"))
+        try file.save(recent)
+        try file.clear()
+        #expect(file.load(now: nine + 2).entries.isEmpty)
+        for _ in 0..<RecentDictations.limit { recent.add("Hello", app: "Notes", at: nine + 2) }
+        #expect(recent.entries.allSatisfy { $0.fullTyping == nil })
+        recent.removeAll()
+        #expect(recent.entries.isEmpty)
+    }
+
     @Test("Clearing takes the old turn timings beside history; none there is fine, a failure says so")
     func oldTimings() throws {
         try file.clearOldTimings()

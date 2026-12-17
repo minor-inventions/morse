@@ -35,7 +35,7 @@ final class DoCoordinator {
     private(set) var choices: Chat.Choices?
     /// The request under way, the steps shown for it, and the app in front when it began:
     /// for the chat's history once it ends.
-    @ObservationIgnored private var record: (request: String, steps: [String], front: FrontApp?)?
+    @ObservationIgnored private var record: (turn: Chat.Live, front: FrontApp?)?
     /// The countdown's ring on screen, at what it's about to act on.
     @ObservationIgnored private let ring = CountdownRing()
     /// Guide mode's marks on screen, where a how-to answer shows the way.
@@ -84,10 +84,10 @@ final class DoCoordinator {
 
     /// The request under way and its steps so far, for the chat.
     var live: Chat.Live? {
-        guard let model, let record else { return nil }
-        return Chat.Live(
-            id: model.recent.nextID, request: record.request, steps: record.steps,
-            progress: session.escapeArmed ? nil : session.chatProgress)
+        guard var turn = record?.turn else { return nil }
+        turn.progress = session.escapeArmed ? nil : session.chatProgress
+        turn.driving = drive
+        return turn
     }
 
     /// In the pill: listening, working, or the ending.
@@ -246,7 +246,7 @@ final class DoCoordinator {
         clearForRequest(model)
         if let refused = ready(model) {
             // Typed, it's a request the chat keeps, with the whole reason.
-            record = (text, [], FrontApp.current())
+            record = (Chat.Live(id: model.recent.nextID, request: text, steps: []), FrontApp.current())
             session.couldNotStart(refused.line, detail: refused.detail)
             return refresh()
         }
@@ -309,7 +309,7 @@ final class DoCoordinator {
         lastSaid = nil
         guide.end()
         choices = nil
-        record = (task, [], FrontApp.current())
+        record = (Chat.Live(id: model.recent.nextID, request: task, steps: []), FrontApp.current())
         // A follow-up carries the conversation so far; the pill and history show only the
         // request. One Morse opens by itself ("open gmail") needs no conversation; an answer to
         // its question always does, even one that reads like "open gmail".
@@ -350,7 +350,7 @@ final class DoCoordinator {
     private func changed(_ phase: AgentSession.Phase) {
         switch phase {
         case .acting(let step):
-            if record?.steps.last != step { record?.steps.append(step) }
+            record?.turn.record(step, progress: session.chatProgress)
         case .finished(let summary):
             ending = phase
             if let summary, summary != lastSaid { speak(summary) }
@@ -383,8 +383,8 @@ final class DoCoordinator {
         guard let model, let record else { return }
         self.record = nil
         model.recent.add(
-            record.request, app: record.front?.name ?? "", bundleID: record.front?.bundleID, answer: reply,
-            steps: record.steps)
+            record.turn.request, app: record.front?.name ?? "", bundleID: record.front?.bundleID, answer: reply,
+            steps: record.turn.steps, fullTyping: record.turn.fullTyping)
         if model.keepHistory { model.saveHistory() }
     }
 }

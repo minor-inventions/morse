@@ -7,6 +7,7 @@ extension AppModel {
     /// Clear all Morse history: empties the list and deletes the file.
     func clearHistory() {
         recent.removeAll()
+        if pill.showsChat { showPill() }
         totals = DailyTotals()
         clearHistoryFile()
     }

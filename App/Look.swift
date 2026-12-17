@@ -333,7 +333,7 @@ enum Look {
 
 /// Font.custom cannot specify Allo's OpenType features. Scale the Core Text
 /// font against the matching text style before passing it to SwiftUI.
-private struct ScaledType: DynamicProperty {
+struct ScaledType: DynamicProperty {
     @Environment(\.legibilityWeight) private var legibility
     @ScaledMetric private var size: CGFloat
     private let face: Look.TypeStyle.Face
@@ -343,12 +343,14 @@ private struct ScaledType: DynamicProperty {
         _size = ScaledMetric(wrappedValue: style.size, relativeTo: style.relativeTo)
     }
 
-    func font(_ figures: MorseTypeface.Figures = .proportional) -> Font {
+    func font(_ figures: MorseTypeface.Figures = .proportional) -> Font { Font(native(figures)) }
+
+    func native(_ figures: MorseTypeface.Figures = .proportional) -> NSFont {
         switch face {
         case .standard(let weight):
-            Font(MorseTypeface.font(size: size, weight: legibility == .bold ? .bold : weight, figures: figures))
+            MorseTypeface.font(size: size, weight: legibility == .bold ? .bold : weight, figures: figures)
         case .rounded(let weight):
-            Font(MorseTypeface.font(size: size, roundedWeight: legibility == .bold ? 700 : weight, figures: figures))
+            MorseTypeface.font(size: size, roundedWeight: legibility == .bold ? 700 : weight, figures: figures)
         }
     }
 }
