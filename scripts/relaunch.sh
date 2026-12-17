@@ -7,7 +7,15 @@ app=${1%/}
 shift
 name=$(basename "$app" .app)
 pkill -x "$name" || true
-for _ in $(seq 1 50); do pgrep -x "$name" >/dev/null || break; sleep 0.1; done
+for _ in $(seq 1 100); do pgrep -x "$name" >/dev/null || break; sleep 0.1; done
 env_args=()
 for pair in "$@"; do env_args+=(--env "$pair"); done
-open ${env_args[@]+"${env_args[@]}"} "$app"
+# LaunchServices can still count the old copy as running a moment after it has gone, and
+# then `open` fails with -600 (procNotFound). That one is tried again; any other error isn't.
+for attempt in 1 2 3; do
+    if err=$(open ${env_args[@]+"${env_args[@]}"} "$app" 2>&1); then exit 0; fi
+    [[ $err == *"-600"* && $attempt -lt 3 ]] || break
+    sleep 0.5
+done
+echo "$err" >&2
+exit 1
