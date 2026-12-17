@@ -52,6 +52,7 @@ extension AppModel {
             trace.finish()
             showResult(status: summary)
             dictated()
+            let seconds = Double(samples.count) / Double(Audio.sampleRate)
             log.info(
                 "\(seconds, format: .fixed(precision: 1))s of speech into the chat; \(trace.summary, privacy: .public)")
             return
