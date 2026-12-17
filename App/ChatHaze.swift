@@ -5,8 +5,9 @@ import SwiftUI
 /// the newest exchange and less and less above it (`HazeRamp`), gone at the chat's top.
 /// Three behind-window blurs that WindowServer draws, stacked: a light one reaching highest,
 /// a stronger one lower, the strongest under the card and the newest turns. Each has its own
-/// mask, drawn once for its size, so nothing in Morse redraws while the bubbles move, and
-/// together they blur more toward the bottom rather than only showing more of one blur. They
+/// mask, drawn small and only when the newest exchange moves the ramp, so nothing in Morse
+/// redraws while the bubbles move, and together they blur more toward the bottom rather than
+/// only showing more of one blur. They
 /// take the Mac's own appearance, so a white page stays white rather than going grey.
 /// Feathered at the sides, so there's no edge. Reduce Transparency and Increase Contrast leave
 /// it out.
@@ -16,11 +17,13 @@ struct ChatHaze: View {
     let ramp: HazeRamp
 
     var body: some View {
+        // To whole steps of a few points: a ramp that moves by less redraws no mask.
+        let height = (ramp.height / HazeMask.step).rounded() * HazeMask.step
         ZStack {
             ForEach(Array(HazeLayer.stack.enumerated()), id: \.offset) { _, layer in
                 HazeBlur(
                     material: layer.material,
-                    shape: HazeMask(size: size, start: layer.start * ramp.height, full: layer.full * ramp.height))
+                    shape: HazeMask(size: size, start: layer.start * height, full: layer.full * height))
             }
         }
         .frame(width: size.width, height: size.height)
@@ -165,6 +168,11 @@ struct HazeMask: Equatable {
     /// card's own edges and never shows a side.
     static let side: CGFloat = 120
     static let bottom: CGFloat = 16
+    /// How far the ramp moves before a mask is drawn again.
+    static let step: CGFloat = 4
+    /// The mask is drawn this many times smaller and stretched over the blur: it's only smooth
+    /// gradients, so it looks the same, and it's quick to draw.
+    static let shrink: CGFloat = 4
 
     /// How much shows `y` points down from the top: 0 above `start`, 1 from `full` on.
     func vertical(_ y: CGFloat) -> CGFloat {
@@ -179,21 +187,24 @@ struct HazeMask: Equatable {
 
     /// The mask as an image the blur takes: opaque where it shows, clear where it doesn't. Two
     /// gradients, the rise and fall down it times the feather across it, sampled finely
-    /// enough that the easing has no steps.
+    /// enough that the easing has no steps; drawn small, then stretched to the blur's size.
     func image() -> NSImage {
-        NSImage(size: size, flipped: true) { rect in
+        let drawn = CGSize(width: max(size.width / Self.shrink, 1), height: max(size.height / Self.shrink, 1))
+        let image = NSImage(size: drawn, flipped: true) { rect in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
             let stops = 48
             let down = (0...stops).map { CGFloat($0) / CGFloat(stops) }
             context.drawLinearGradient(
-                gradient(down.map { vertical($0 * rect.height) }, at: down), start: .zero,
+                gradient(down.map { vertical($0 * size.height) }, at: down), start: .zero,
                 end: CGPoint(x: 0, y: rect.height), options: [])
             context.setBlendMode(.destinationIn)
             context.drawLinearGradient(
-                gradient(down.map { horizontal($0 * rect.width) }, at: down), start: .zero,
+                gradient(down.map { horizontal($0 * size.width) }, at: down), start: .zero,
                 end: CGPoint(x: rect.width, y: 0), options: [])
             return true
         }
+        image.resizingMode = .stretch
+        return image
     }
 
     private func gradient(_ alphas: [CGFloat], at locations: [CGFloat]) -> CGGradient {
