@@ -19,7 +19,8 @@ import Testing
         case lost
     }
 
-    /// The stand-in driver in a fresh folder, and the file it creates once it's running.
+    /// The stand-in driver in a fresh folder, and the file it creates once it's running. It
+    /// writes each tool it's called with, one per line, to `calls` in that folder, across launches.
     static func driver(_ mode: Mode) throws -> (CuaHelper, URL, URL) {
         let folder = FileManager.default.temporaryDirectory.appending(path: "cua-wire-\(UUID())")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -45,6 +46,8 @@ import Testing
                     result = {"serverInfo": {"name": "cua-driver", "version": version}}
                 else:
                     name = message["params"]["name"]
+                    with open("\(folder.appending(path: "calls").path)", "a") as calls:
+                        calls.write(name + "\\n")
                     if mode == "lost" and name == "press_key":
                         sys.exit(0)
                     if name == "type_text":
@@ -57,6 +60,12 @@ import Testing
         try Data(source.utf8).write(to: script)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
         return (CuaHelper(testing: script), started, folder)
+    }
+
+    /// The tools the stand-in was called with, in order.
+    static func calls(in folder: URL) -> [String] {
+        let text = (try? String(contentsOf: folder.appending(path: "calls"), encoding: .utf8)) ?? ""
+        return text.split(separator: "\n").map(String.init)
     }
 
     @Test("A driver that answers well takes keys and text")
@@ -87,7 +96,12 @@ import Testing
         let input = CuaInput(helper: helper)
         let pressing = Task { try await input.press(KeyChord([], "escape"), pid: 42) }
         // Waits on the stand-in, not the clock: its file says it's running.
-        while !FileManager.default.fileExists(atPath: started.path) { await Task.yield() }
+        let deadline = ContinuousClock.now + .seconds(30)
+        while !FileManager.default.fileExists(atPath: started.path) {
+            try #require(ContinuousClock.now < deadline, "the stand-in driver never started")
+            // timing-ok: a capped poll on a file; the deadline above fails it, never the pace.
+            try await Task.sleep(for: .milliseconds(10))
+        }
         await input.stop()
         await #expect(throws: CancellationError.self) { try await pressing.value }
         await #expect(throws: CancellationError.self) { try await input.press(KeyChord([], "escape"), pid: 42) }
@@ -104,6 +118,8 @@ import Testing
             (error as? StepRefusal)?.reason.hasPrefix(CuaInput.partly) == true
         }
         await input.stop()
+        // Hello, the return, then "there" in part: nothing after, nothing again.
+        #expect(Self.calls(in: folder) == ["type_text", "press_key", "type_text"])
     }
 
     @Test("A key press the driver never answers ends the run: it may have landed")
@@ -113,5 +129,7 @@ import Testing
         let input = CuaInput(helper: helper)
         await #expect(throws: AgentError.inputUnconfirmed) { try await input.press(KeyChord([], "return"), pid: 42) }
         await input.stop()
+        // Sent once, never again on a new driver.
+        #expect(Self.calls(in: folder) == ["press_key"])
     }
 }

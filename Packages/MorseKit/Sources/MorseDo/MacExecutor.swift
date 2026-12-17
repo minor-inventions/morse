@@ -218,6 +218,10 @@ public struct AccessibilityControls: ControlActing {
         guard let frame = ScreenReader.frame(of: element), Self.same(frame, control.frame) else {
             throw StepRefusal("#\(number) moved or closed since the picture: look again")
         }
+        // The gate judged the name it was read with: a "Continue" that became "Pay" is refused.
+        guard control.secure || AppControls.label(of: element) == control.label else {
+            throw StepRefusal("#\(number) changed since the picture: look again")
+        }
         return element
     }
 

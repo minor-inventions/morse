@@ -61,11 +61,14 @@ public protocol Observer: Sendable {
     func follow(_ target: OpenTarget) async
     /// After steps ran on what `seen` showed: waits for the screen to settle before the next look.
     func settle(after seen: Sight) async
+    /// Throws `AgentError.privateScreen` when a password shows now. Reads nothing else.
+    func check() async throws
 }
 
 extension Observer {
     public func follow(_ target: OpenTarget) async {}
     public func settle(after seen: Sight) async {}
+    public func check() async throws {}
 }
 
 public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {

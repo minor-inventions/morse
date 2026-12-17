@@ -553,7 +553,14 @@ picked, and speaks the streamed answer.
   windows left out; Morse's capsule has `sharingType = .none`) and reads the controls of the
   app it works in (the front app, or the app its last `open` opened), never a secure field's
   name or value, and sends both with the request and steps to the assistant's model; nothing
-  is captured between requests or while a password is in front. The planner's lines are
+  is captured between requests or while a password is in front. The first look starts at key
+  down (`LookAhead.swift`), with the same checks, which run again at release before anything
+  is sent; a take that ends without a request drops it, and a dropped look stops reading. Key
+  down also sends one `HEAD` to the planner's provider root, for a ChatGPT plan as for a key,
+  with no key, request, screen or cookie. A numbered control whose name changed since the look
+  is refused, since the gate judged it by the name it was read with. After steps, the next
+  look waits for the screen to settle (`Settle.swift`) by comparing glances: 64-pixel-wide grey
+  copies of the display, kept in memory for that wait only, none taken while a password shows. The planner's lines are
   untrusted: a hostile page can inject instructions. The grammar (`Grammar.swift`) is strict
   and refuses anything it can't read exactly; `open` takes only an installed app's name, an
   http(s) address or a `mailto:` draft, never a path or another scheme (`Opener.swift`); a

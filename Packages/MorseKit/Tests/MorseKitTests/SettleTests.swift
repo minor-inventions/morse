@@ -55,6 +55,18 @@ private final class Glances: Sendable {
         #expect(clock.elapsed.withLock { $0 } == Settle.longest)
     }
 
+    @Test("Slow glances don't stretch the longest wait by more than the one under way")
+    func slowGlances() async {
+        let clock = SkippingClock()
+        let flicker = Glances((0..<40).map { glance($0 % 2 == 0 ? 0 : 200) })
+        await Settle.wait(from: glance(100), clock: clock) {
+            // Each glance takes 70 ms.
+            clock.elapsed.withLock { $0 += .milliseconds(70) }
+            return flicker.next()
+        }
+        #expect(clock.elapsed.withLock { $0 } == Settle.longest + .milliseconds(70))
+    }
+
     @Test("A caret blinking is not a change")
     func speck() {
         var levels = [UInt8](repeating: 0, count: 64 * 40)
