@@ -28,6 +28,8 @@
 //        .build/live-do <Morse.app> --suite <file> [--runs N] [--only IDS] [--decider NAME] [--json FILE]
 import AppKit
 
+// Each line as it's printed, even into a file or a pipe: a suite takes minutes.
+setvbuf(stdout, nil, _IOLBF, 0)
 var args = Array(CommandLine.arguments.dropFirst())
 let escape = args.contains("--escape")
 let drive = args.contains("--drive")
