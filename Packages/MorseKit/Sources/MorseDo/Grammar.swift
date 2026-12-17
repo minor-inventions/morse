@@ -74,11 +74,32 @@ extension AgentCommand {
             let summary = arguments.optionalQuoted()
             arguments = Arguments(ArraySlice<Token>())
             command = .done(summary)
-        default: throw LineError("unknown command")
+        default:
+            // `#39` alone: a control with its command left out. Never guessed.
+            if Self.control(first) { throw LineError("a line starts with its command, as in click #N") }
+            throw LineError("unknown command")
         }
         guard arguments.isEmpty else { throw LineError("too many arguments") }
         return command
     }
+
+    /// Whether a line that couldn't be read was meant as a step: it starts with a command's name
+    /// (`click#39` too) or a control's number (`#39`, its command left out), not with prose or
+    /// a Markdown heading.
+    static func meant(_ line: String) -> Bool {
+        guard let first = line.split(whereSeparator: \.isWhitespace).first?.lowercased() else { return false }
+        return control(first) || names.contains { first == $0 || first.hasPrefix($0 + "#") }
+    }
+
+    /// `#` and a digit: a control's number.
+    static func control(_ word: some StringProtocol) -> Bool {
+        word.hasPrefix("#") && word.dropFirst().first.map { $0.isASCII && $0.isNumber } == true
+    }
+
+    /// Every command `parse` reads.
+    static let names: Set<String> = [
+        "move", "click", "double", "drag", "scroll", "type", "press", "key", "focus", "open", "wait", "say", "done",
+    ]
 }
 
 extension OpenTarget {
