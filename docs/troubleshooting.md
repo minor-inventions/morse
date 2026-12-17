@@ -50,7 +50,8 @@ was given to.
 ## The text didn't paste
 
 - **Morse copied the text.** Check Accessibility above. Morse also copies ordinary
-  dictation if you switched apps or it couldn't verify the starting app. Click
+  dictation if you switched apps or it couldn't verify the starting app, including when
+  no app is active, as just after unlocking the Mac. Click
   where you want the words and press ⌘V. If another dictation replaced the copy,
   open History and copy the earlier one.
 - **It landed in the wrong window, or nothing appeared.** Morse can't tell two fields,
