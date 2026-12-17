@@ -283,7 +283,7 @@ func evaluationCleanup(local: LocalTextModel?, candidate: TextWeights?) async th
         return (await ModelProviders.preparedCandidateCleanup(name: candidate.name, engine: text), candidate.name)
     }
     // Plan renewals must reach the real Keychain. API-key overrides cannot fund a plan request.
-    let providers = ModelProviders(localText: DownloadedText(store: store ?? CohereSpeech.store))
+    let providers = ModelProviders(localText: DownloadedText(store: store ?? CohereSpeech.store, replacing: .qwen3))
     if let local {
         do { return (try await providers.preparedLocalCleanup(local), local.name) } catch CleanupError.localUnavailable
         { throw Failure(description: "\(local.name) is unavailable on this Mac.") }

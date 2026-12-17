@@ -233,7 +233,8 @@ SHA-256 (LFS) or Git blob hash that listing gives (`ModelCache.hasMatchingConten
 FluidAudio). Morse also pins each repo to one commit and checks every file
 against hashes it ships itself (`PinnedModel.swift`, `PinnedModel+Hashes.swift`, and
 the voice's in `PinnedModel+VoiceHashes.swift`: Kokoro).
-The optional Gemma 4 E2B download uses the same checks. Morse verifies the six files
+The Gemma 4 E2B download (on request, or by itself where cleanup or the assistant still
+uses Qwen3) uses the same checks. Morse verifies the six files
 from `mlx-community/gemma-4-e2b-it-4bit`, a community MLX build of Google's release, at a
 pinned commit (`TextWeights.swift`) before loading them from disk, and checks Qwen3 1.7B,
 which it replaces, the same way until E2B has loaded and Qwen3 is deleted. The optional

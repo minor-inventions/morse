@@ -3,6 +3,7 @@ import MLX
 import MLXLLM
 import MLXLMCommon
 import MorseModels
+import Synchronization
 import Tokenizers
 
 /// One set of verified weights. Each request prepares its own context. No Hub downloads
@@ -13,6 +14,9 @@ public actor DownloadedText: LocalTextEngine {
     /// Weights these replace: used until `weights` are downloaded, and removed once those load,
     /// so cleanup keeps working while the new ones download.
     private nonisolated let replacing: TextWeights?
+    /// Files reach their full size before the download has checked them: until it has, a
+    /// request uses the old weights.
+    private nonisolated let downloading = Mutex(false)
     private var loading: (id: UUID, task: Task<ModelContainer, any Error>)?
     private var unload: Task<Void, Never>?
     private var active = 0
@@ -31,13 +35,16 @@ public actor DownloadedText: LocalTextEngine {
     }
 
     /// What a request loads: the weights once they're here, else the ones they replace.
-    private nonisolated var current: TextWeights? {
-        [weights, replacing].compactMap { $0 }.first { $0.pinned.isPresent(in: folder($0)) }
+    private nonisolated var current: TextWeights? { choices.first.map(\.0) }
+
+    private nonisolated var choices: [(TextWeights, URL)] {
+        let wanted = downloading.withLock { $0 } && replacing != nil ? [replacing] : [weights, replacing]
+        return wanted.compactMap { $0 }.map { ($0, folder($0)) }.filter { $0.0.pinned.isPresent(in: $0.1) }
     }
 
     public nonisolated var isInstalled: Bool { current != nil }
 
-    /// Only the replaced weights are here: download the new ones once.
+    /// Only the replaced weights are here: the new ones still need downloading.
     public nonisolated var needsReplacing: Bool { replacing != nil && current == replacing }
 
     public func prewarm() async {
@@ -50,16 +57,12 @@ public actor DownloadedText: LocalTextEngine {
 
     public nonisolated func download(progress: @escaping @Sendable (Double) -> Void) async throws {
         let directory = folder(weights)
+        downloading.withLock { $0 = true }
+        defer { downloading.withLock { $0 = false } }
+        // Weights already loaded stay until idle; the next load opens the new ones.
         try await CohereSpeech.prepare(weights.pinned, in: directory, model: weights.name) { download in
             try await download.run(into: directory, progress: progress)
         }
-        await replaced()
-    }
-
-    /// The new weights are verified: the next request loads them, and the old ones go once
-    /// they have.
-    private func replaced() {
-        if replacing != nil { loading = nil }
     }
 
     private func container() async throws -> ModelContainer {
@@ -72,12 +75,13 @@ public actor DownloadedText: LocalTextEngine {
         if let loading { return loading.task }
         let id = UUID()
         let preferred = weights
-        let choices = [weights, replacing].compactMap { $0 }.map { ($0, folder($0)) }
+        let choices = choices
         let retired = replacing.map { folder($0) }
         let task = Task.detached { [weak self] in
             // The new weights first, the old ones if the new won't open: weights that check
-            // out but don't load never leave the Mac without cleanup.
-            for (weights, directory) in choices where weights.pinned.isPresent(in: directory) {
+            // out but don't load never leave the Mac without cleanup. Once the new ones open,
+            // the old ones go; nothing else is loading them, as there's one load at a time.
+            for (weights, directory) in choices {
                 do {
                     try weights.pinned.verify(directory, model: weights.name)
                     MLX.Memory.cacheLimit = CohereSpeech.cacheLimit
