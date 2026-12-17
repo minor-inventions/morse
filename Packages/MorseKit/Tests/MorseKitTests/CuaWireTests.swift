@@ -62,6 +62,10 @@ import Testing
         return (CuaHelper(testing: script), started, folder)
     }
 
+    /// Input through the stand-in. It gets 60 s to start, not the bundled driver's 4: Python
+    /// starting on a busy test runner is slow. A stand-in that never starts still fails the test.
+    static func input(_ helper: CuaHelper) -> CuaInput { CuaInput(helper: helper, startTimeout: 60) }
+
     /// The tools the stand-in was called with, in order.
     static func calls(in folder: URL) -> [String] {
         let text = (try? String(contentsOf: folder.appending(path: "calls"), encoding: .utf8)) ?? ""
@@ -72,7 +76,7 @@ import Testing
     func fine() async throws {
         let (helper, _, folder) = try Self.driver(.fine)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let input = CuaInput(helper: helper)
+        let input = Self.input(helper)
         try await input.press(KeyChord([.command], "l"), pid: 42)
         try await input.type("hello\nthere", pid: 42)
         await input.stop()
@@ -82,7 +86,7 @@ import Testing
     func otherVersion() async throws {
         let (helper, _, folder) = try Self.driver(.old)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let input = CuaInput(helper: helper)
+        let input = Self.input(helper)
         await #expect(throws: StepRefusal("Cua Driver isn't the version Morse checked")) {
             try await input.press(KeyChord([], "escape"), pid: 42)
         }
@@ -93,7 +97,7 @@ import Testing
     func stopWhileStarting() async throws {
         let (helper, started, folder) = try Self.driver(.slow)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let input = CuaInput(helper: helper)
+        let input = Self.input(helper)
         let pressing = Task { try await input.press(KeyChord([], "escape"), pid: 42) }
         // Waits on the stand-in, not the clock: its file says it's running.
         let deadline = ContinuousClock.now + .seconds(30)
@@ -111,7 +115,7 @@ import Testing
     func partlyTyped() async throws {
         let (helper, _, folder) = try Self.driver(.partly)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let input = CuaInput(helper: helper)
+        let input = Self.input(helper)
         await #expect {
             try await input.type("hello\nthere", pid: 42)
         } throws: { error in
@@ -126,7 +130,7 @@ import Testing
     func lostReply() async throws {
         let (helper, _, folder) = try Self.driver(.lost)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let input = CuaInput(helper: helper)
+        let input = Self.input(helper)
         await #expect(throws: AgentError.inputUnconfirmed) { try await input.press(KeyChord([], "return"), pid: 42) }
         await input.stop()
         // Sent once, never again on a new driver.
