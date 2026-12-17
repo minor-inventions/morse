@@ -29,13 +29,15 @@ let folder: URL = {
 }()
 let traceURL = folder.appendingPathComponent("trace.jsonl")
 
-/// Morse's log lines since `since` that contain `text`: names and milliseconds only.
+/// Morse's log lines from `since` (to the second) that contain `text`: names and milliseconds
+/// only. Never earlier: the last request's ending is a few seconds before the next one starts.
 func morseLog(containing text: String, since: Date) -> [String] {
-    let seconds = Int(Date().timeIntervalSince(since)) + 5
+    let start = DateFormatter()
+    start.dateFormat = "yyyy-MM-dd HH:mm:ss"
     let log = shell(
         "/usr/bin/log",
         [
-            "show", "--info", "--style", "compact", "--last", "\(seconds)s", "--predicate",
+            "show", "--info", "--style", "compact", "--start", start.string(from: since), "--predicate",
             "subsystem == \"fyi.savi.morse\" && eventMessage CONTAINS \"\(text)\"",
         ])
     return log.split(separator: "\n").compactMap { line in
@@ -61,14 +63,22 @@ func record(_ request: String) throws -> (URL, Double) {
     return (clip, Double(end) / file.processingFormat.sampleRate)
 }
 
+/// The Morse process live-do launched, quit by `finish()`.
+nonisolated(unsafe) var launchedProcess: String?
+
 /// Morse, relaunched in live-test mode with the trace on, once its speech model is ready.
-/// Builds made here are Morse Dev (ADR 0088): the process is named from the bundle.
-func launch(_ app: String) {
+/// Builds made here are Morse Dev (ADR 0088): the process is named from the bundle. `settings`
+/// ("-decisionModel", "openAI") hold for this launch only, as arguments: nothing is saved.
+func launch(_ app: String, settings: [String] = []) {
     let process = Bundle(path: app)?.object(forInfoDictionaryKey: "CFBundleExecutable") as? String ?? "Morse Dev"
     shell("/usr/bin/pkill", ["-x", process])
     sleep(ms: 1000)
+    launchedProcess = process
     let launched = Date()
-    shell("/usr/bin/open", ["--env", "MORSE_LIVE_TEST=1", "--env", "MORSE_LIVE_TRACE=\(traceURL.path)", app])
+    shell(
+        "/usr/bin/open",
+        ["--env", "MORSE_LIVE_TEST=1", "--env", "MORSE_LIVE_TRACE=\(traceURL.path)", app]
+            + (settings.isEmpty ? [] : ["--args"] + settings))
     var ready = false
     for _ in 0..<60 where !ready {
         sleep(ms: 1000)
@@ -76,6 +86,15 @@ func launch(_ app: String) {
     }
     if !ready { print("Morse never logged \"ready to dictate\"; going on.") }
     sleep(ms: 2000)
+}
+
+/// Quits the Morse live-do launched, which would trace every request after, and deletes the
+/// recordings and the trace. At the end, and on ⌃C.
+func finish() {
+    browserWindow?.close()
+    browserWindow = nil
+    if let launchedProcess { shell("/usr/bin/pkill", ["-x", launchedProcess]) }
+    try? FileManager.default.removeItem(at: folder)
 }
 
 /// ⌃⇧Space down or up, posted the way a keyboard sends it: the modifiers as keys of their own
@@ -151,6 +170,13 @@ func say(_ request: String, escape: Bool, wait: Int, quiet: Bool = false) throws
             if !quiet { print("A countdown started: pressed Esc.") }
         }
         ending = morseLog(containing: "request ended", since: started).last
+    }
+    if ending == nil {
+        // Still at work: Esc twice stops it, so it can't act after the run counts as failed.
+        press(53)
+        press(53)
+        if !quiet { print("No ending in \(wait) s: pressed Esc twice.") }
+        for _ in 0..<20 where morseLog(containing: "request ended", since: started).isEmpty { sleep(ms: 500) }
     }
     let played = !morseLog(containing: "live test: playing a recording", since: started).isEmpty
     let trace = readTrace()
