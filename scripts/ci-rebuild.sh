@@ -19,7 +19,7 @@ level=$(find "$built" \( -name checkouts -o -name repositories -o -name artifact
 echo "$stage rebuild: **$level**" | tee -a "$GITHUB_STEP_SUMMARY"
 if [[ $level == everything ]]; then
     if [[ -z $matched ]]; then
-        echo "::warning::$stage rebuilt everything. No cache restored for this Xcode. Check the Warm caches workflow."
+        echo "::warning::$stage rebuilt everything. No cache restored for this Xcode. After an Xcode update the first build is cold. Check Warm caches if this persists."
     elif [[ $matched == "$pins"* ]]; then
         echo "::warning::$stage rebuilt everything despite restoring a build of the same packages. Check the restored build and file timestamps."
     else
@@ -27,7 +27,7 @@ if [[ $level == everything ]]; then
         if ! previous=$("$(dirname "$0")/package-pins.sh" HEAD^ | cut -c1-16); then
             echo "::warning::$stage rebuilt everything. Could not check the previous package pins."
         elif [[ $pins == *-"$previous"- ]]; then
-            echo "::warning::$stage rebuilt everything. The cached packages differ but the pins didn't change. Check the Warm caches workflow."
+            echo "::warning::$stage rebuilt everything. This change kept the same pins, but the cache has different packages. Check Warm caches if a new build isn't already in progress."
         fi
     fi
 fi
