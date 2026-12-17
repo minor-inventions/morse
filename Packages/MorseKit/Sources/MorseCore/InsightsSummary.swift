@@ -1,7 +1,8 @@
 import Foundation
 
 /// Home's numbers, from the daily counts: how fast you talk, this week against the one
-/// before, and code names spelled right. A week is today and the 6 days before it.
+/// before, code names spelled right, and every day since the first as Morse tape. A week is
+/// today and the 6 days before it.
 public struct InsightsSummary: Equatable, Sendable {
     /// Words this week.
     public let thisWeek: Int
@@ -13,6 +14,13 @@ public struct InsightsSummary: Equatable, Sendable {
     public let codeNames: Int
     /// The first day counted is today.
     public let startedToday: Bool
+    /// Every day since counting began.
+    public let tape: Tape
+    /// The first day with words: where the tape starts.
+    public let since: Date
+    /// Every word since then, and the days they were said on.
+    public let totalWords: Int
+    public let talkedDays: Int
 
     /// The least recording time the speed is worked out from: less says little.
     public static let timedAtLeast: Double = 120
@@ -30,6 +38,10 @@ public struct InsightsSummary: Equatable, Sendable {
         codeNames = week.reduce(0) { $0 + $1.codeNames }
         startedToday = totals.days.first?.date == DailyTotals.key(today, calendar: calendar)
         lastWeek = totals.days(from: back(13), through: back(7), calendar: calendar).reduce(0) { $0 + $1.words }
+        tape = Tape(totals, today: today, calendar: calendar)
+        since = totals.firstTalked.flatMap { DailyTotals.date($0.date, calendar: calendar) } ?? today
+        totalWords = totals.days.reduce(0) { $0 + $1.words }
+        talkedDays = totals.days.count { $0.words > 0 }
     }
 
     /// Under this week's words: "words this week, up 18%".
