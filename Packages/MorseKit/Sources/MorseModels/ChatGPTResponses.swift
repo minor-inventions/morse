@@ -69,7 +69,8 @@ extension ChatGPTError {
             throw AssistantError.notSetUp("This request isn’t supported by the selected ChatGPT model.")
         default: break
         }
-        guard let status else { throw AssistantError.cutOff }
+        // In the middle of a reply: classified as a key's would be (a limit is busy, not cut off).
+        guard let status else { throw ResponsesPlanner.streamFailure(body) }
         let failure: AssistantError =
             switch status {
             case 401: .notSetUp("Check your ChatGPT sign-in in Settings.")

@@ -1,7 +1,7 @@
 import Foundation
 
-/// What the share card shows (spec #251, board P7): numbers, dates and tape marks, nothing
-/// else. It holds no string, so it can't be given what you said, an app's name or a file's;
+/// What the share cards show (spec #251, boards P7 Terminal and P8 Paper): numbers, dates and
+/// tape marks, nothing else. It holds no string, so it can't be given what you said, an app's name or a file's;
 /// the words on it are printed from these numbers and the fixed copy below.
 public struct ShareCard: Equatable, Sendable {
     /// One day on the card's tape, in cells from its line's start.
@@ -22,8 +22,17 @@ public struct ShareCard: Equatable, Sendable {
         }
     }
 
+    /// The two looks the sheet offers, Terminal first.
+    public enum Style: CaseIterable, Sendable {
+        case terminal, paper
+
+        public var name: String { self == .terminal ? "Terminal" : "Paper" }
+    }
+
     /// The card's words, ready to draw.
     public struct Printout: Equatable, Sendable {
+        /// Top left: "% morse stats", or Paper's "How fast I talk to my Mac".
+        public let title: String
         /// "Sat 9 – Fri 15 Jan 2027".
         public let range: String
         /// The speed, or this week's words under 2 minutes of talking.
@@ -33,7 +42,7 @@ public struct ShareCard: Equatable, Sendable {
         /// Under the speed; nil without one.
         public let measured: String?
         public let facts: [Fact]
-        /// "Since 1 Sep", "100,214 words", "on 74 days".
+        /// "Since 1 Sep", "100,214 words", "on 74 days"; Paper's since is "since 1 September,".
         public let since: String
         public let total: String
         public let talked: String
@@ -51,6 +60,8 @@ public struct ShareCard: Equatable, Sendable {
     public let from: Date
     public let through: Date
     public let wordsPerMinute: Int?
+    /// This week's recording time the speed comes from, in whole seconds.
+    public let seconds: Int
     public let weekWords: Int
     /// Words in the 7 days before this week.
     public let lastWeekWords: Int
@@ -68,6 +79,8 @@ public struct ShareCard: Equatable, Sendable {
         through = today
         from = max(calendar.date(byAdding: .day, value: -6, to: today) ?? today, summary.since)
         wordsPerMinute = summary.wordsPerMinute
+        seconds = Int(
+            totals.days(from: from, through: today, calendar: calendar).reduce(0) { $0 + $1.seconds }.rounded())
         weekWords = summary.thisWeek
         lastWeekWords = summary.lastWeek
         codeNames = summary.codeNames
@@ -79,7 +92,16 @@ public struct ShareCard: Equatable, Sendable {
             .map { $0.map { Mark(start: $0.start, cells: $0.cells, isToday: $0.isToday) } }
     }
 
-    public func printout(calendar: Calendar = .current, locale: Locale = .current) -> Printout {
+    /// Paper's line under the speed: "Measured from 62 min 22 s of my speech."
+    public static func measured(seconds: Double) -> String {
+        let whole = Int(seconds.rounded())
+        let time = whole < 60 ? "\(whole) s" : "\(whole / 60) min \(whole % 60) s"
+        return "Measured from \(time) of my speech."
+    }
+
+    public func printout(
+        _ style: Style = .terminal, calendar: Calendar = .current, locale: Locale = .current
+    ) -> Printout {
         func number(_ value: Int) -> String { value.formatted(.number.locale(locale)) }
         func words(_ count: Int) -> String { count == 1 ? "word" : "words" }
         var week = "\(words(weekWords)) this week"
@@ -99,13 +121,23 @@ public struct ShareCard: Equatable, Sendable {
             : "\(InsightsPage.day(from, calendar: calendar, locale: locale, weekday: true)) \(from.formatted(year)) – "
                 + "\(InsightsPage.day(through, calendar: calendar, locale: locale, weekday: true)) \(through.formatted(year))"
         let facts = [Fact(number: number(weekWords), text: week), codes]
+        let paper = style == .paper
+        let start = Date.VerbatimFormatStyle(
+            format: "\(day: .defaultDigits) \(month: .wide)", locale: locale, timeZone: calendar.timeZone,
+            calendar: calendar)
+        let title =
+            paper ? (wordsPerMinute == nil ? "What I said to my Mac" : "How fast I talk to my Mac") : "% \(Self.prompt)"
         return Printout(
+            title: title,
             range: range,
             hero: number(wordsPerMinute ?? weekWords),
             heroLabel: wordsPerMinute == nil ? "\(words(weekWords)) this week" : "words a minute",
-            measured: wordsPerMinute == nil ? nil : "measured from my own speech",
+            measured: wordsPerMinute == nil
+                ? nil : paper ? Self.measured(seconds: Double(seconds)) : "measured from my own speech",
             facts: wordsPerMinute == nil ? [codes] : facts,
-            since: "Since \(InsightsPage.day(since, calendar: calendar, locale: locale, weekday: false))",
+            since: paper
+                ? "since \(since.formatted(start)),"
+                : "Since \(InsightsPage.day(since, calendar: calendar, locale: locale, weekday: false))",
             total: "\(number(totalWords)) \(words(totalWords))",
             talked: "on \(number(talkedDays)) \(talkedDays == 1 ? "day" : "days")")
     }

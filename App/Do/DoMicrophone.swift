@@ -22,6 +22,8 @@ final class DoMicrophone {
 
     private var capture: (recorder: Recorder, queue: DispatchQueue)?
     private var partials: Task<Void, Never>?
+    /// The whole take's transcription, after the key went up: cancelled with the take.
+    private var final: Task<Void, Never>?
     private var engine: (any SpeechToText)?
     private var report: (@MainActor (Event) -> Void)?
     private var generation = UUID()
@@ -80,25 +82,37 @@ final class DoMicrophone {
             let audio = recorder.stopRecording()
             Task { @MainActor [weak self] in
                 guard let self, generation == id else { return }
-                let result: Result<String, any Error>
-                do {
-                    result = .success(
-                        try await SpokenTask.text(audio.samples, interrupted: audio.interrupted) {
-                            try await engine.transcribe($0)
-                        })
-                } catch {
-                    result = .failure(error)
-                }
-                guard generation == id else { return }
-                report(.finished(result))
+                final = Task { [weak self] in await self?.transcribe(audio, engine: engine, report: report, id: id) }
             }
         }
+    }
+
+    private func transcribe(
+        _ audio: (samples: [Float], interrupted: Bool), engine: any SpeechToText,
+        report: @MainActor (Event) -> Void, id: UUID
+    ) async {
+        let result: Result<String, any Error>
+        do {
+            result = .success(
+                try await SpokenTask.text(audio.samples, interrupted: audio.interrupted) {
+                    try await engine.transcribe($0)
+                })
+        } catch {
+            result = .failure(error)
+        }
+        guard generation == id, !Task.isCancelled else { return }
+        final = nil
+        report(.finished(result))
     }
 
     func cancel() {
         generation = UUID()
         partials?.cancel()
         partials = nil
+        // An earlier take's transcription is cancelled too, so its words are dropped; the
+        // speech model may still finish the work it started.
+        final?.cancel()
+        final = nil
         if let (recorder, queue) = capture {
             queue.async { _ = recorder.stop() }
         }

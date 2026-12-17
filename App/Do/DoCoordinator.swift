@@ -11,7 +11,8 @@ import Observation
 import os
 
 /// ⌃⇧Space: hold it, say what you want done, let go, and Morse does it on screen. The mic
-/// is on only while the key is held, and the screen is looked at only while the task runs.
+/// is on only while the key is held. The screen is looked at from the key going down (that
+/// first look is dropped if no request comes of the take) until the task ends.
 @MainActor
 @Observable
 final class DoCoordinator {
@@ -24,6 +25,8 @@ final class DoCoordinator {
     @ObservationIgnored private var cua: CuaInput?
     /// The request's planner and mode, settled when the key goes down.
     @ObservationIgnored private var planner: (any Planner)?
+    /// The first look, taken while the user talks.
+    @ObservationIgnored private var lookAhead: LookAhead?
     @ObservationIgnored private var drive = false
     @ObservationIgnored private var takeover: [Any] = []
     @ObservationIgnored private var loggedFirst = false
@@ -104,11 +107,12 @@ final class DoCoordinator {
         case .listen:
             log.info("key down")
             let refused = listen()
-            guard !mic.recording else { return }
+            guard !mic.recording else { return getReady() }
             // Nothing to listen with, or nothing it may do: the take ends with the press, and
             // an earlier take still being transcribed goes with it.
             _ = take.drop()
             mic.cancel()
+            dropLook()
             if let refused {
                 session.couldNotStart(refused)
                 model?.keyMonitor.catchEscape(holdsEscape)
@@ -116,15 +120,42 @@ final class DoCoordinator {
         case .finish(let held):
             log.notice("key up: held \(Int((held / .milliseconds(1)).rounded()), privacy: .public) ms")
             mic.finish()
+            // A look from a long hold may be stale: taken again, still while the speech model works.
+            if let early = lookAhead, early.started.duration(to: .now) > LookAhead.freshest {
+                early.cancel()
+                lookAhead = LookAhead(MacObserver())
+            }
         case .drop:
             mic.cancel()
+            dropLook()
             session.cancelListening()
         case .run(let task, let released):
             start(task, released: released)
         case .fail(let why):
             mic.cancel()
+            dropLook()
             session.couldNotStart(why)
         }
+    }
+
+    /// While the user talks: the planner's connection opens and the first look starts, so
+    /// neither waits until they let go.
+    private func getReady() {
+        lookAhead?.cancel()
+        lookAhead = LookAhead(MacObserver())
+        guard let planner else { return }
+        let log = log
+        Task.detached {
+            // A time only.
+            if let took = await planner.warm() {
+                log.info("do: planner connection open in \(Int(took / .milliseconds(1)), privacy: .public) ms")
+            }
+        }
+    }
+
+    private func dropLook() {
+        lookAhead?.cancel()
+        lookAhead = nil
     }
 
     /// Turns the mic on for a new take, or says why it can't (nil and no mic: dictation or
@@ -192,9 +223,11 @@ final class DoCoordinator {
         }
         let decider = DecisionModel.saved(in: AppDefaults.shared).decider(keys: AppDefaults.providerKeys)
         let trace = liveTrace()
+        let observer: any Observer = lookAhead ?? MacObserver()
+        lookAhead = nil
         session.start(task, released: released) { hooks in
             AgentRun(
-                task: task, planner: planner, observer: MacObserver(),
+                task: task, planner: planner, observer: observer,
                 executor: GatedExecutor.onMac(input: input, decider: decider, confirm: hooks.confirm, say: hooks.say),
                 turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace)
         }
