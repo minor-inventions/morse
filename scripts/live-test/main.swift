@@ -41,6 +41,8 @@ import AppKit
 import ApplicationServices
 import Foundation
 
+LiveClipboard.runHelperIfNeeded()
+
 var sentences: [(say: String, ending: String)] = [
     ("start it on port eighty eighty and open localhost five thousand", "5000|five thousand"),
     ("I'll be there in five minutes, add a dash of salt", "salt"),
@@ -252,8 +254,8 @@ struct Result {
     /// The clipboard after: the dictation, or for a password field, what was there before.
     let clipboardRight: Bool
 }
-let clipboardMark = "morse live test: the clipboard before dictating"
-let savedClipboard = SavedClipboard()
+let clipboardMark = LiveClipboard.marker
+let savedClipboard = try LiveClipboard()
 var results: [Result] = []
 var groups: [String] = []
 let plain = clips.filter { $0.sentence < sentences.count }
@@ -276,8 +278,7 @@ for (group, mode, gain, groupClips) in plan {
         }
         clearPage()
         // Something of "the user's" on the clipboard: a dictation replaces it; a password, never.
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(clipboardMark, forType: .string)
+        try savedClipboard.mark()
         feed(clip, gain: gain)
         let clipMs = Int(clip.seconds * 1000)
         if mode == "hold" {
@@ -370,7 +371,7 @@ print("\(clipboardExpected) after \(clipboardCount)")
 let sorted = Set(morseLog(containing: "front: ", since: runsStarted))
 sorted.sorted().forEach { print("Morse saw \($0)") }
 
-savedClipboard.putBack()
+try savedClipboard.restore()
 closeOwnPage(target)
 
 // Morse's own trace for these runs: names and milliseconds, never text.
