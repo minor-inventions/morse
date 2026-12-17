@@ -29,6 +29,12 @@ extension AppModel {
         }
     }
 
+    /// The popover's summary again, on its first opening after midnight: a new day starts
+    /// a new week.
+    func refreshInsightsForToday() {
+        if !Calendar.current.isDate(insightsBuilt, inSameDayAs: .now) { rebuildInsights() }
+    }
+
     /// At launch with history on: the counts on disk, or the first time, what history holds.
     func loadTotals() {
         if let saved = totalsFile.load() {

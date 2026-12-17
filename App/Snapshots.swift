@@ -241,9 +241,9 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
         /// The menu bar popover with the made-up dictations, the newest a minute old,
         /// in light and dark. The real list is put back after.
         private func shootPopovers(into folder: URL) async {
-            let real = model.recent
+            let real = (model.recent, model.totals)
             defer {
-                model.showForSnapshot(recent: real)
+                model.showForSnapshot(recent: real.0, totals: real.1)
                 NSApp.appearance = nil
             }
             var made = Self.madeUp
@@ -260,7 +260,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                     ("copied", (index: 0, copied: true, fixing: false)),
                     ("fix", (index: 0, copied: false, fixing: true)),
                 ] as [(String, (index: Int, copied: Bool, fixing: Bool)?)] {
-                    model.showForSnapshot(recent: made)
+                    model.showForSnapshot(recent: made, totals: Self.madeUpTotals)
                     model.snapshotPopoverRow = row
                     await shootPopover(folder.appendingPathComponent("popover-\(state)\(name).png"))
                 }

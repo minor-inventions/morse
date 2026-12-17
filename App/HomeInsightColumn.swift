@@ -59,6 +59,32 @@ struct HomeInsightColumn<Tip: View>: View {
         if insights.codeNames > 0 {
             number(insights.codeNames, insights.codeNames == 1 ? "code name spelled right" : "code names spelled right")
         }
+        days(insights)
+    }
+
+    /// Every day since the first, as Morse tape.
+    private func days(_ insights: InsightsSummary) -> some View {
+        let since = insights.startedToday ? "Since today" : "Since \(insights.since.formatted(Self.sinceFormat))"
+        let words = insights.totalWords == 1 ? "word" : "words"
+        let days = insights.talkedDays == 1 ? "day" : "days"
+        let total = "\(insights.totalWords.formatted()) \(words) on \(insights.talkedDays.formatted()) \(days)"
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(since).font(Look.Print.labelStrong).frame(height: Look.Print.row)
+            InsightTape(tape: insights.tape)
+            if !insights.startedToday {
+                Text(total).font(Look.Print.label).foregroundStyle(Look.windowHint)
+                    .frame(height: Look.Print.row).padding(.top, Look.Print.row)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(insights.startedToday ? since : "\(since), \(total)")
+    }
+
+    /// "1 Sep" in any language: the tape's printout voice puts the day first (spec #251).
+    private static var sinceFormat: Date.VerbatimFormatStyle {
+        Date.VerbatimFormatStyle(
+            format: "\(day: .defaultDigits) \(month: .abbreviated)", locale: .current, timeZone: .current,
+            calendar: .current)
     }
 
     private func number(_ value: Int, _ label: String) -> some View {

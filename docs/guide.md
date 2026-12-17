@@ -161,6 +161,12 @@ the filter icon. Choose **All apps** again to include dictations with no
 app identifier. Widen the window to see how you're doing beside the list: your words a
 minute (after 2 minutes of talking in the last 7 days), this week's words against the 7 days
 before, code names Morse spelled right, and the apps you dictated into most this week.
+Under the numbers, every day since you started is written as Morse code, one line per
+7 days ending today: a light day (under 600 words) is a dot, a heavier day a longer dash,
+a day off a gap. Today's mark is red. Nothing in the column moves.
+The menu bar popover shows this week's line too, beside your words a minute (or, before 2
+minutes of talking, today's words). Click it to open Dictation. It isn't there until you've
+dictated this week.
 
 Select a row, press ↑ or ↓ to move, then press ⌘C or Return to copy.
 In **Assistant**, this copies the answer if available. Right-click for **Copy question**.
