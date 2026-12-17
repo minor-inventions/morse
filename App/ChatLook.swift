@@ -1,4 +1,5 @@
 import AppKit
+import MorseCore
 import SwiftUI
 
 /// How the chat sits over what's behind it, while Sree picks one. Debug runs choose with
@@ -158,4 +159,26 @@ struct ComposeRow<Field: View, Mic: View, Send: View>: View {
 
     private static var fieldHeight: CGFloat { 36 }
     static var height: CGFloat { 60 }
+}
+
+@MainActor extension AnyTransition {
+    /// `ChatLook.card` coming and going, as Siri's answer card does: fading in while it grows a
+    /// little from the edge it's anchored to, here the bottom, where the pill is. Reduce
+    /// Motion: a fade only.
+    static func cardRise(_ motion: Pill.Motion) -> AnyTransition {
+        let hidden = CardRise(opacity: 0, scale: motion.scale)
+        let shown = CardRise(opacity: 1, scale: 1)
+        return .asymmetric(
+            insertion: .modifier(active: hidden, identity: shown).animation(motion.content.animation),
+            removal: .modifier(active: hidden, identity: shown).animation(motion.leave.animation))
+    }
+}
+
+private struct CardRise: ViewModifier {
+    let opacity: Double
+    let scale: Double
+
+    func body(content: Content) -> some View {
+        content.opacity(opacity).scaleEffect(scale, anchor: .bottom)
+    }
 }

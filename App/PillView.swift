@@ -22,7 +22,9 @@ struct PillView: View {
                     // turns fading out at the top.
                     ChatBubbles(turns: model.chat, interactive: card)
                         .padding(.bottom, Look.Space.x4)
-                        .transition(.opacity.animation(model.motion.content.animation))
+                        .transition(
+                            ChatLook.current == .card
+                                ? .cardRise(model.motion) : .opacity.animation(model.motion.content.animation))
                 }
                 // On the glass card, a run's own pill sits inside the card, off its bottom edge.
                 capsule.padding(.bottom, onCard && !card ? Look.Space.x12 : 0)
@@ -30,7 +32,7 @@ struct PillView: View {
             .background(alignment: .bottom) {
                 // `ChatLook.card`: one glass card holds the conversation and the composer.
                 if onCard {
-                    ChatCardGlass().transition(.opacity.animation(model.motion.content.animation))
+                    ChatCardGlass().transition(.cardRise(model.motion))
                 }
             }
             .padding(.bottom, Pill.shadowRoom)
