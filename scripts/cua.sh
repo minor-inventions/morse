@@ -76,10 +76,21 @@ embed)
     # changed here, or a signing that failed, would leave an earlier build's seal broken and
     # macOS no longer knowing the app (its Keychain items and grants follow the signature).
     # A sealed app whose seal doesn't hold is signed again, as Xcode would. A clean build's
-    # app has no seal yet: Xcode signs it next.
+    # app has no seal yet: Xcode signs it next. So does a build that just linked new code:
+    # this step runs between Xcode's link and its signing, and the linker leaves its output
+    # unsigned, which codesign can't seal over ("code object is not signed at all").
     app="$TARGET_BUILD_DIR/${WRAPPER_NAME:-}"
+    linked_unsigned() {
+        local code
+        for code in "$app"/Contents/MacOS/* "$app"/Contents/Frameworks/*; do
+            [[ -e "$code" ]] || continue
+            codesign --display "$code" >/dev/null 2>&1 || return 0
+        done
+        return 1
+    }
     if [[ ${CODE_SIGNING_ALLOWED:-NO} == YES && -n ${EXPANDED_CODE_SIGN_IDENTITY:-} && -n ${WRAPPER_NAME:-} &&
-        -f "$app/Contents/_CodeSignature/CodeResources" ]] && ! codesign --verify --strict "$app" 2>/dev/null; then
+        -f "$app/Contents/_CodeSignature/CodeResources" ]] && ! codesign --verify --strict "$app" 2>/dev/null &&
+        ! linked_unsigned; then
         codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --timestamp=none \
             --preserve-metadata=identifier,entitlements,requirements,flags,runtime "$app"
     fi

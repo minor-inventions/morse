@@ -76,4 +76,19 @@ expect 1 "Driver added"
 printf '\n' >>"$app/Contents/Info.plist"
 embed
 expect 1 "Seal broken"
-echo "Signed again when the driver was added or taken away, or the seal broke; never when nothing changed."
+# Xcode runs this step between its link and its signing, and the linker leaves what it
+# just linked unsigned (a Debug build's .debug.dylib). Xcode signs that and the app next;
+# signing the app here would fail with "code object is not signed at all".
+debug_dylib="$app/Contents/MacOS/Fixture.debug.dylib"
+cp /usr/bin/true "$debug_dylib"
+codesign --force --sign - "$debug_dylib"
+codesign --force --sign - "$app"
+embed
+expect 0 "Signed nested code"
+cp /usr/bin/true "$debug_dylib"
+codesign --remove-signature "$debug_dylib"
+embed || { echo "Relinked code: the embed step failed"; exit 1; }
+codesign --force --sign - "$debug_dylib"
+codesign --force --sign - "$app"
+expect 0 "Relinked code, then signed as Xcode does"
+echo "Signed again when the driver was added or taken away, or the seal broke; never when nothing changed or Xcode had just linked and signs next."
