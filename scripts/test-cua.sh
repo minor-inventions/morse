@@ -44,11 +44,23 @@ printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>
 export CODE_SIGNING_ALLOWED=YES EXPANDED_CODE_SIGN_IDENTITY=- WRAPPER_NAME=Fixture.app
 scripts/cua.sh embed
 codesign --force --sign - "$app"
+cdhash() { codesign -dvvv "$app" 2>&1 | grep '^CDHash='; }
+signed=$(cdhash)
+scripts/cua.sh embed
+[[ $(cdhash) == "$signed" ]] || { echo "Signed again with nothing changed"; exit 1; }
 rm "$notice"
 scripts/cua.sh embed
 codesign --verify --deep --strict "$app" || { echo "Changed driver left the seal broken"; exit 1; }
+mv .build/cua "$scratch/cua-aside"
+trap 'mv "$scratch/cua-aside" .build/cua; rm -rf "$scratch"' EXIT
+scripts/cua.sh embed
+[[ ! -e "$helper" ]] || { echo "Driver left in after it was taken away"; exit 1; }
+codesign --verify --deep --strict "$app" || { echo "Removed driver left the seal broken"; exit 1; }
+mv "$scratch/cua-aside" .build/cua
+trap 'rm -rf "$scratch"' EXIT
+scripts/cua.sh embed
 printf '\n' >>"$app/Contents/Info.plist"
 scripts/cua.sh embed
 codesign --verify --deep --strict "$app" || { echo "A broken seal was left broken"; exit 1; }
-echo "Signed again when the driver changed and when the seal was broken."
+echo "Signed again when the driver changed, went away or the seal was broken; not when nothing changed."
 

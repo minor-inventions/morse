@@ -80,12 +80,14 @@ embed)
             fi
         done
     fi
-    # The app already signed (an earlier build) and the driver changed, or its seal is broken
+    # An app an earlier build signed (it has a resource seal; a clean build's is only linker
+    # signed, and Xcode signs it after this step) whose driver changed, or whose seal is broken
     # (an earlier build changed it, or signing failed): sign it again, as Xcode would, so macOS
     # keeps knowing it (its Keychain items and grants follow the signature).
     app="$TARGET_BUILD_DIR/${WRAPPER_NAME:-}"
-    if [[ ${CODE_SIGNING_ALLOWED:-NO} == YES && -n ${EXPANDED_CODE_SIGN_IDENTITY:-} && -n ${WRAPPER_NAME:-} ]] &&
-        codesign -d "$app" 2>/dev/null && { ((changed)) || ! codesign --verify --strict "$app" 2>/dev/null; }; then
+    if [[ ${CODE_SIGNING_ALLOWED:-NO} == YES && -n ${EXPANDED_CODE_SIGN_IDENTITY:-} && -n ${WRAPPER_NAME:-} &&
+        -f "$app/Contents/_CodeSignature/CodeResources" ]] &&
+        { ((changed)) || ! codesign --verify --strict "$app" 2>/dev/null; }; then
         codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --timestamp=none \
             --preserve-metadata=identifier,entitlements,requirements,flags,runtime "$app"
     fi
