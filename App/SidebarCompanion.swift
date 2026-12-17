@@ -88,6 +88,7 @@ struct SidebarCompanion: View {
         case .home: return CGSize(width: -0.5, height: 0.5)
         case .questions: return CGSize(width: -0.9, height: 1)
         case .words: return CGSize(width: -1.15, height: 1.35)
+        case .insights: return CGSize(width: -1.25, height: 1.55)
         case .settings: return CGSize(width: -1.35, height: 1.8)
         }
     }

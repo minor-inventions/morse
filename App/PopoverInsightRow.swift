@@ -9,18 +9,15 @@ struct PopoverInsightRow: View {
     let open: () -> Void
     @State private var hovering = false
 
-    /// Where a click goes. Home until the Insights page lands (#255).
-    static let page: MainView.Page = .home
+    /// Where a click goes.
+    static let page: MainView.Page = .insights
 
     var body: some View {
         let glance = insights.glance()
         Button(action: open) {
             HStack(spacing: Look.Space.x12) {
-                TapeLine(
-                    marks: insights.tape.lines.last ?? [], cell: Look.Print.Tape.stripCell,
-                    height: Look.Print.Tape.stripLine
-                )
-                .accessibilityHidden(true)
+                TapeLine(marks: insights.tape.lines.last ?? [], scale: .strip)
+                    .accessibilityHidden(true)
                 Text(glance).foregroundStyle(Look.ink).lineLimit(1)
                 Spacer(minLength: 0)
             }
