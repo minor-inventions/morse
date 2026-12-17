@@ -23,7 +23,7 @@ extension Pill {
         case strip
         /// The assistant's step with what it said under it.
         case caption
-        /// The assistant's countdown, with Cancel and Now.
+        /// The assistant's countdown, with a filling action button and a round cancel button.
         case countdown
         /// The card to write a request in.
         case compose

@@ -1,3 +1,4 @@
+import Foundation
 import MorseCore
 import MorseDo
 
@@ -41,6 +42,20 @@ public enum SharedPill {
         }
     }
 
+    /// Only the action can be delayed. The button is in SwiftUI coordinates, the pointer in AppKit's.
+    public static func countdownDelay(
+        inChat: Bool, replacingTyping: Bool, action: CGRect, pointer: CGPoint, panelHeight: CGFloat
+    ) -> Duration {
+        let overButton = action.contains(CGPoint(x: pointer.x, y: panelHeight - pointer.y))
+        return (inChat ? replacingTyping : overButton) ? .milliseconds(350) : .zero
+    }
+
+    /// Interpolate only the current second. The session alone advances the countdown.
+    @MainActor public static func countdownFill(remaining: Int, elapsed: Double) -> Double {
+        let total = AgentSession.countdown
+        return (Double(total - remaining) + min(1, max(0, elapsed))) / Double(total)
+    }
+
     /// Nil while the session is idle.
     public static func assist(_ session: Session) -> Pill.Assist? {
         let stopping = "Esc again to stop"
@@ -60,7 +75,22 @@ public enum SharedPill {
             guard let said = session.said, !said.isEmpty else { return .working(step) }
             return .saying(step: step, words: said, speaking: session.speaking)
         case .confirming(let countdown):
-            return .confirming(target: countdown.target, remaining: countdown.remaining, action: countdown.action)
+            // Use only what the gate identified, never the planner's caption.
+            let target = countdown.target
+            let label: String
+            switch countdown.action {
+            case .named: label = target
+            case .press: label = "Press \(target)"
+            case .click: label = "Click marked point"
+            case .type(.plain): label = "Type keys"
+            case .typeInto(.plain): label = "Type into “\(target)”"
+            case .replace(.plain): label = "Replace the text in “\(target)”"
+            case .type(let keys): label = "Type with \(keys.names)"
+            case .typeInto(let keys): label = "Type with \(keys.names) in “\(target)”"
+            case .replace(let keys): label = "Replace text (includes \(keys.names)) in “\(target)”"
+            }
+            let app = countdown.app.isEmpty ? "" : " in \(countdown.app)"
+            return .confirming(label: label + app, remaining: countdown.remaining)
         case .finished(let summary):
             // A request answered with `say` and a bare `done` ends on what was said.
             return .ended(.done, summary ?? session.said ?? "Done", speaking: session.speaking)
@@ -68,6 +98,17 @@ public enum SharedPill {
             return .ended(.failed, why, speaking: session.speaking)
         case .stopped(let why):
             return .ended(.stopped, why, speaking: false)
+        }
+    }
+}
+
+private extension Confirmation.Keys {
+    var names: String {
+        switch self {
+        case .plain: ""
+        case .returnKey: "Return"
+        case .tabSpace: "Tab and Space"
+        case .tabReturn: "Tab and Return"
         }
     }
 }

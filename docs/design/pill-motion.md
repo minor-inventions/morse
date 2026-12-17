@@ -113,9 +113,17 @@ fade (150 ms in, 100 ms out, plain ease). No scale, no blur, no gliding bars.
 Do it (the do-it key) draws in the same pill, on the same dark capsule, with its own faces
 (`App/AssistFace.swift`; `SharedPill` in MorseShell decides which): one line while it
 listens, works or ends, led by white bars, a beating white dot, or a check, warning or stop
-mark; the step with what Morse said under it; and the countdown with Cancel and Now (Now white
-with dark words). Moving between them changes shape like any active state. A new step in the
-same line swaps its words in place.
+mark, the step with what Morse said under it, and the countdown. Moving between them
+changes shape like any active state. A new step in the same line swaps its words in place.
+
+The action button names the target and its app when known. It fills from left to right
+over 3 seconds, with dark text across the white fill and the gray track. With Reduce Motion
+on, it stays white and shows the seconds left. In Background mode, click it to act
+early. If the pill's action appears under the pointer, it ignores clicks for the first
+350 ms so a click meant for the app underneath can't confirm the action. In Drive, a
+click stops the task. An outlined round × beside the action
+cancels it, as does Esc. The session controls the timing and
+the circle on the target stays in place.
 
 Clicked with an assistant picked, the pill opens into one card, after the answer card of
 macOS's Siri (`App/ChatCardGlass.swift`): dark Liquid Glass whatever the Mac's appearance,
@@ -136,10 +144,10 @@ gently while Morse works and stays still with Reduce Motion. It wraps to two lin
 keeps the start of a step or the latest words of a caption in view. A cut typing step
 ends with an ellipsis inside the quote. Click it to expand it within the chat, then
 click again to fold it. The same applies to a completed typing chip. During Drive,
-the user's own input still stops the task. The countdown and its
-Cancel and Now buttons appear in that row. If the pointer was over an expandable
-step when the countdown appeared, Now waits 350 ms before accepting a click intended
-for that step. Cancel and Esc work immediately. The full reply appears in white in the same
+the user's own input still stops the task. The same countdown buttons appear in that
+row. If the pointer was over an expandable step when the countdown appeared, the action
+button waits 350 ms before accepting a click intended for that step. The × and Esc work
+immediately. The full reply appears in white in the same
 place. Click it to bring back the composer.
 What Morse says never becomes a step chip. Its closing words, or the last thing it said,
 become the reply. A request from the shortcut still uses the pill on its own.

@@ -43,20 +43,12 @@ public enum Pill: Equatable, Sendable {
         /// It said something while working: the step, and its words, read aloud while
         /// `speaking`.
         case saying(step: String, words: String, speaking: Bool)
-        /// About to act on `target` in `remaining` seconds, unless stopped: `action` is
-        /// "press", or "replace the text in".
-        case confirming(target: String, remaining: Int, action: String = "press")
+        /// The action button counts down in the pill or the chat.
+        case confirming(label: String, remaining: Int)
         /// It ended: how, and the words for it, read aloud while `speaking`.
         case ended(Ending, String, speaking: Bool)
 
         public enum Ending: Sendable { case done, failed, stopped }
-
-        /// What the countdown says: "“Send” in 3", or for anything but a press, what it'll do:
-        /// "Replace the text in “Notes” in 3".
-        public static func countdown(target: String, remaining: Int, action: String = "press") -> String {
-            guard action != "press" else { return "“\(target)” in \(remaining)" }
-            return "\(action.prefix(1).uppercased())\(action.dropFirst()) “\(target)” in \(remaining)"
-        }
     }
 
     public enum Download: Equatable, Sendable {
@@ -126,7 +118,7 @@ public enum Pill: Equatable, Sendable {
 
     /// Where the pill takes clicks inside its panel: the pill as drawn, and only in states
     /// with something to click (the idle line and the hint start talking, hands-free
-    /// finishes, a problem has its fix and ✕, a countdown its Cancel and Now, the card is
+    /// finishes, a problem has its fix and ✕, a countdown its two buttons, the card is
     /// typed in). The faint idle line counts as at least 100 by 30, so it's easy to hit.
     /// Everywhere else, clicks reach what's underneath.
     public static func clickArea(_ pill: Pill, panel: CGRect, drawn: CGSize) -> CGRect? {

@@ -209,7 +209,8 @@ private struct NoPosting: InputDriver {
         session.start("send it", released: clock.now) { run(["press #3\n", "done\n"], executor: ran, hooks: $0) }
         for remaining in [3, 2, 1] {
             try await until(
-                { session.phase == .confirming(.init(target: "Send", remaining: remaining)) }, "\(remaining)")
+                { session.phase == .confirming(.init(target: "Send", remaining: remaining, app: "Mail")) },
+                "\(remaining)")
             #expect(ran.lines.withLock { $0 }.isEmpty)
             try await clock.waitForTimers()
             clock.advance(by: .seconds(1))
@@ -218,13 +219,13 @@ private struct NoPosting: InputDriver {
         #expect(ran.lines.withLock { $0 } == ["press", "done"])
     }
 
-    @Test("Now during the countdown runs the step at once, and the countdown says where it is")
+    @Test("The action button during the countdown runs the step at once, and the countdown says where it is")
     func now() async throws {
         let clock = ManualClock()
         let session = AgentSession(clock: clock)
         let ran = Ran()
         session.start("send it", released: clock.now) { run(["press #3\n", "done\n"], executor: ran, hooks: $0) }
-        try await until({ session.phase == .confirming(.init(target: "Send", remaining: 3)) }, "countdown")
+        try await until({ session.phase == .confirming(.init(target: "Send", remaining: 3, app: "Mail")) }, "countdown")
         if case .confirming(let countdown) = session.phase { #expect(countdown.place == send.frame) }
         try await clock.waitForTimers()
         session.goNow()
@@ -238,7 +239,7 @@ private struct NoPosting: InputDriver {
         let session = AgentSession(clock: clock)
         let ran = Ran()
         session.start("send it", released: clock.now) { run(["press #3\n", "done\n"], executor: ran, hooks: $0) }
-        try await until({ session.phase == .confirming(.init(target: "Send", remaining: 3)) }, "countdown")
+        try await until({ session.phase == .confirming(.init(target: "Send", remaining: 3, app: "Mail")) }, "countdown")
         session.escape()
         #expect(session.phase == .stopped("Stopped before Send"))
         clock.advance(by: .seconds(5))
