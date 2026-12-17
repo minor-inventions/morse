@@ -1,9 +1,9 @@
 import Foundation
-import MorseModels
 import Synchronization
 import Testing
 
 @testable import MorseDo
+@testable import MorseModels
 
 /// A reply with nothing to run is asked again once, as the Skydive clones do, instead of
 /// failing the request.
@@ -56,5 +56,18 @@ import Testing
         await #expect(throws: AssistantError.offline) { _ = try await run.run { _ in } }
         // Asked once: the input may have gone, so it's never planned again.
         #expect(planner.asked.withLock { $0.count } == 1)
+    }
+
+    @Test("A quota, rate limit or refusal in the middle of a reply is never asked again as a cut-off")
+    func streamErrors() {
+        func failure(_ code: String?) -> AssistantError {
+            let error: [String: Any] = code.map { ["code": $0] } ?? [:]
+            let event: [String: Any] = ["type": "response.failed", "response": ["error": error]]
+            return ResponsesPlanner.streamFailure((try? JSONSerialization.data(withJSONObject: event)) ?? Data())
+        }
+        #expect(failure("rate_limit_exceeded") == .busy && failure("insufficient_quota") == .busy)
+        #expect(failure("invalid_prompt") == .refused)
+        #expect(failure("server_error") == .cutOff && failure(nil) == .cutOff)
+        #expect(!AgentRun.cutOff(failure("rate_limit_exceeded")) && AgentRun.cutOff(failure(nil)))
     }
 }

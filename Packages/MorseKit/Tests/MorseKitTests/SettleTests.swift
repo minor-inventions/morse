@@ -1,9 +1,10 @@
+import CoreGraphics
 import Foundation
-import MorseContext
 import MorseCore
 import Synchronization
 import Testing
 
+@testable import MorseContext
 @testable import MorseDo
 
 /// A clock whose sleeps pass at once, moving its time on.
@@ -65,6 +66,26 @@ private final class Glances: Sendable {
             return flicker.next()
         }
         #expect(clock.elapsed.withLock { $0 } == Settle.longest + .milliseconds(70))
+    }
+
+    @Test("The turn's 1280-pixel picture and a 256-pixel capture of the same screen match, at any shape")
+    func sizes() throws {
+        /// The left half white: one screen, drawn at `width` × `height`.
+        func screen(_ width: Int, _ height: Int) throws -> CGImage {
+            let context = try #require(
+                CGContext(
+                    data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+            context.setFillColor(gray: 1, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: width / 2, height: height))
+            return try #require(context.makeImage())
+        }
+        // A 15-inch MacBook Air's 1440×932, and 1920×1243: their heights once rounded part ways.
+        for (big, small) in [((1280, 828), (256, 166)), ((1280, 829), (256, 166))] {
+            let turn = try #require(Glance(try screen(big.0, big.1)))
+            let now = try #require(Glance(try screen(small.0, small.1)))
+            #expect(!now.differs(from: turn), "\(big) and \(small)")
+        }
     }
 
     @Test("A caret blinking is not a change")

@@ -66,9 +66,12 @@ public struct ScreenFrame: Sendable {
 /// never kept or sent anywhere. The Skydive clones all wait this way, by comparing frames,
 /// rather than for a fixed time.
 public struct Glance: Sendable, Equatable {
-    /// Grey levels, `width` across.
+    /// Grey levels, `width` across and `height` down: one fixed grid, whatever the picture's
+    /// size, since every glance shows the same display (a 1280-pixel turn picture and a
+    /// 256-pixel capture round to different heights).
     public let levels: [UInt8]
     public static let width = 64
+    public static let height = 40
 
     public init(levels: [UInt8]) {
         self.levels = levels
@@ -89,8 +92,7 @@ public struct Glance: Sendable, Equatable {
     }
 
     init?(_ image: CGImage) {
-        let width = Self.width
-        let height = max(1, Int((Double(image.height) * Double(width) / Double(max(1, image.width))).rounded()))
+        let (width, height) = (Self.width, Self.height)
         var levels = [UInt8](repeating: 0, count: width * height)
         let drawn = levels.withUnsafeMutableBytes { bytes -> Bool in
             guard
