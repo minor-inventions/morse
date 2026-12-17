@@ -40,7 +40,7 @@ struct WordsSettings: View {
                     .padding(.horizontal, Look.Space.x6)
                     .frame(minHeight: Look.Row.regular)
                     .modifier(EditingSurface(focused: false))
-                    Button("Add", action: add)
+                    Button("Add", action: add).morseButton()
                         .frame(width: Look.titleRow)
                         .disabled(blank(newSaid) || blank(newWritten))
                 }
@@ -114,7 +114,7 @@ struct WordsSettings: View {
                 HStack {
                     Text("Removed “\(removed.entry.said)”").lineLimit(1)
                     Spacer()
-                    Button("Undo") { undo(removed.entry, in: removed.file) }
+                    Button("Undo") { undo(removed.entry, in: removed.file) }.morseButton()
                     Button("Dismiss", systemImage: "xmark") { self.removed = nil }
                         .labelStyle(.iconOnly).help("Dismiss")
                 }
@@ -239,7 +239,7 @@ private struct WordRow: View {
             if let error {
                 HStack {
                     Text(error).foregroundStyle(Look.danger)
-                    Button("Revert", action: revert)
+                    Button("Revert", action: revert).morseButton()
                 }
             }
         }

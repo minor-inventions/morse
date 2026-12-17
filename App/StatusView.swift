@@ -92,7 +92,7 @@ struct StatusView: View {
             }
             .foregroundStyle(Look.ink)
             if let fix = model.currentProblem?.fix {
-                Button(fix.label) { model.fixProblem() }
+                Button(fix.label) { model.fixProblem() }.morseButton(primary: true)
             }
             if let loading = model.speechModels.loading {
                 ModelProgress(loading: loading)

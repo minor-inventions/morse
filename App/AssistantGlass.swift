@@ -8,13 +8,6 @@ extension EnvironmentValues {
         #endif
         return accessibilityReduceTransparency || colorSchemeContrast == .increased
     }
-
-    /// A charcoal action on light glass, a pale one on dark glass.
-    var assistantAction: Color {
-        (colorScheme == .dark ? Color.white : .black).opacity(solidAssistantControls ? 1 : 0.84)
-    }
-
-    var assistantActionLabel: Color { colorScheme == .dark ? .black : .white }
 }
 
 /// Group neighboring controls into one sampling pass. Keep a gap between
@@ -34,10 +27,6 @@ struct AssistantGlassGroup<Content: View>: View {
 extension View {
     func assistantGlass<S: InsettableShape>(in shape: S, tint: Color? = nil, interactive: Bool = false) -> some View {
         modifier(AssistantSurface(shape: shape, tint: tint, interactive: interactive))
-    }
-
-    func reviewButton(prominent: Bool = false) -> some View {
-        buttonStyle(ReviewGlassButton(prominent: prominent))
     }
 }
 
@@ -67,28 +56,5 @@ private struct AssistantSurface<S: InsettableShape>: ViewModifier {
                 .background(.regularMaterial, in: shape)
                 .overlay { shape.strokeBorder(Look.rule, lineWidth: 0.5).clipShape(shape).allowsHitTesting(false) }
         }
-    }
-}
-
-/// Keep the label and its contrasting fill together in inactive windows and
-/// with Reduce Transparency. Only the backing material changes.
-private struct ReviewGlassButton: ButtonStyle {
-    let prominent: Bool
-    @Environment(\.isEnabled) private var enabled
-    @Environment(\.controlSize) private var size
-    @Environment(\.assistantAction) private var action
-    @Environment(\.assistantActionLabel) private var label
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(prominent ? Look.bodyStrong : Look.bodyMedium)
-            .foregroundStyle(prominent ? label : Color.primary)
-            .padding(.horizontal, size == .large ? 16 : 12)
-            .frame(minHeight: size == .large ? 32 : 26)
-            .contentShape(Capsule())
-            .background(prominent ? action : .clear, in: Capsule().inset(by: 1))
-            .assistantGlass(in: Capsule(), interactive: enabled)
-            .brightness(configuration.isPressed ? -0.08 : 0)
-            .opacity(enabled ? 1 : 0.5)
     }
 }

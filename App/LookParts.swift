@@ -319,19 +319,31 @@ struct KeySurface: ViewModifier {
     }
 }
 
-/// The one action that moves you forward: filled with `Look.accent`, its words in
-/// `Look.onAccent`, so they stay dark on the white fill in dark mode.
-struct AccentButtonStyle: ButtonStyle {
+/// Morse's text buttons, one shape and size. `primary` is the one action on a screen that moves
+/// you forward: a `Look.accent` fill with `Look.onAccent` words. The rest are neutral: a faint
+/// fill inside a hairline, which turns solid with Increase Contrast.
+struct MorseButtonStyle: ButtonStyle {
+    let primary: Bool
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.pixelLength) private var pixel
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Look.bodyStrong)
-            .foregroundStyle(Look.onAccent)
-            .padding(.horizontal, Look.Space.x16)
+            .font(Look.bodyMedium)
+            .foregroundStyle(primary ? Look.onAccent : Look.ink)
+            .padding(.horizontal, Look.Space.x12)
             .padding(.vertical, Look.Space.x6)
-            .background(Look.accent, in: Capsule())
-            .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
+            .background(primary ? Look.accent : Look.hover, in: Capsule())
+            .overlay {
+                if !primary { Capsule().strokeBorder(Look.rule, lineWidth: pixel).allowsHitTesting(false) }
+            }
+            .opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
             .contentShape(Capsule())
+    }
+}
+
+extension View {
+    func morseButton(primary: Bool = false) -> some View {
+        buttonStyle(MorseButtonStyle(primary: primary))
     }
 }

@@ -45,9 +45,9 @@ struct DefaultsReview: View {
                         Hairline()
                         HStack(spacing: Look.Space.x12) {
                             Spacer(minLength: 0)
-                            Button("Cancel") { navigation.back() }.reviewButton().keyboardShortcut(.cancelAction)
+                            Button("Cancel") { navigation.back() }.morseButton().keyboardShortcut(.cancelAction)
                             Button(single.map { "Use for " + $0.task.rawValue } ?? "Apply defaults") { apply() }
-                                .reviewButton(prominent: true)
+                                .morseButton(primary: true)
                                 .disabled(plan.selected.isEmpty || !plan.downloads.isEmpty)
                         }
                         .padding(.vertical, Look.Space.x16)
@@ -72,11 +72,11 @@ struct DefaultsReview: View {
             Text(issue).settingsNote()
             Button("Review again") {
                 self.issue = nil; reload += 1
-            }.reviewButton()
+            }.morseButton()
         } else if let proposals {
             if proposals.isEmpty {
                 Text("All supported tasks already use these defaults.").settingsNote()
-                Button("Back to Settings") { navigation.show() }.reviewButton()
+                Button("Back to Settings") { navigation.show() }.morseButton()
             } else {
                 changes(proposals)
                 ForEach(plan.downloads, id: \.self) { asset in

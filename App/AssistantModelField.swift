@@ -34,7 +34,7 @@ struct AssistantModelField: View {
             TextField("Model ID", text: $model)
             if let source, task == .assistant {
                 HStack {
-                    Button("Load models") { loading = true }.reviewButton().disabled(loading)
+                    Button("Load models") { loading = true }.morseButton().disabled(loading)
                     if loading { ProgressView().controlSize(.small) }
                     if let models = settings.catalogs[source], !models.isEmpty {
                         PaperPicker(
@@ -69,9 +69,9 @@ struct AssistantModelField: View {
             if let message { Text(message).settingsNote() }
             HStack {
                 Spacer()
-                Button("Cancel") { MainWindow.settings.back() }.reviewButton().keyboardShortcut(.cancelAction)
+                Button("Cancel") { MainWindow.settings.back() }.morseButton().keyboardShortcut(.cancelAction)
                 Button("Continue") { if let draft { submit(draft) } }
-                    .reviewButton(prominent: true).keyboardShortcut(.defaultAction).disabled(draft == nil)
+                    .morseButton(primary: true).keyboardShortcut(.defaultAction).disabled(draft == nil)
             }
         }
         .onAppear {

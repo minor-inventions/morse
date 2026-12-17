@@ -19,8 +19,13 @@ is private to Savi.
   text. Reserve `Look.recording` for the voice strokes and microphone control.
   Never a hex value or `.red`.
   For now the accent is neutral, near-black on light paper and white on dark, until the color
-  work; words on an accent fill are `Look.onAccent` (`AccentButtonStyle`). Links are ink
-  too (`Look.windowLink`), underlined.
+  work; words on an accent fill are `Look.onAccent`. Links are ink too (`Look.windowLink`),
+  underlined.
+- **Buttons**: every text button in the window is a `morseButton()` capsule, one shape,
+  size and weight. At most one per screen is `morseButton(primary: true)`, the accent fill
+  for the action that moves you forward; the rest are neutral, a `Look.hover` fill inside a
+  `Look.rule` hairline. Icon buttons, links (`settingsLink()`), rows, alerts and menus keep
+  their own looks, and so do the pill and the assistant's card.
 - **Type** uses the bundled Allo faces. Keep sizes relative to macOS text
   styles. Use Allo Variable with roundness 75 for the wordmark (21 pt,
   weight 500), navigation (14 pt, 450 or 530 when selected) and panel labels.
