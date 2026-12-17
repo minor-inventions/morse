@@ -28,6 +28,29 @@ import Testing
         #expect(expansion.open == nil)
     }
 
+    @Test("An expanded draft remains open as a chip until its turn ends or leaves the chat")
+    func expansionFollowsStep() {
+        let id = Chat.StepID(turn: "1", index: 0)
+        let full = "Typing “\(text)”"
+        var live = Chat.Live(id: 1, request: "Draft", steps: [], progress: .typing(full))
+        live.record("Typing “Send…”", progress: live.progress)
+        let initial = Chat.turns(history: [], live: live)
+        var expansion = Chat.Expansion(open: id)
+        live.progress = .caption("Reading")
+        live.record("Clicking", progress: .step("Clicking"))
+        let later = Chat.turns(history: [], live: live)
+        expansion.update(from: initial, to: later)
+        #expect(expansion.open == id)
+        var recent = RecentDictations()
+        recent.add("Draft", app: "Mail", answer: "Done", steps: live.steps, fullTyping: live.fullTyping)
+        let finished = Chat.turns(history: recent.entries)
+        expansion.update(from: later, to: finished)
+        #expect(expansion.open == nil)
+        expansion.toggle(id)
+        expansion.update(from: finished, to: [])
+        #expect(expansion.open == nil)
+    }
+
     @Test("Two different typing steps can share a preview and keep their own paragraphs")
     func samePreview() {
         var live = Chat.Live(id: 4, request: "Draft", steps: [])

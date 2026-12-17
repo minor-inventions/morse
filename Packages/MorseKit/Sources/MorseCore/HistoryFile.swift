@@ -21,15 +21,17 @@ public struct HistoryFile: Sendable {
         let recent = RecentDictations(entries: entries, now: now)
         // Remove expired words from disk even if there is never another dictation.
         if recent.entries.count < entries.count {
-            do { try save(recent) } catch { onPruneFailure() }
+            do { try save(recent, now: now) } catch { onPruneFailure() }
         }
         return recent
     }
 
-    /// Replaces the file with `recent`, already pruned by `add`.
+    /// Recheck age on every write. Saving may have been off for a week, or a retry delayed.
     /// The new file is owner-only from the moment it exists, then takes the old one's
     /// place in one step: never readable by others, never half written.
-    public func save(_ recent: RecentDictations) throws {
+    public func save(_ recent: RecentDictations, now: Date = .now) throws {
+        var recent = recent
+        recent.prune(now: now)
         try PrivateFile.write(JSONEncoder().encode(recent.entries), to: url)
     }
 

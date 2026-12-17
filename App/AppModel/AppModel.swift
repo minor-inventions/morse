@@ -58,7 +58,10 @@ final class AppModel {
     var status = "Getting ready…"
     /// Dictation and the popover share a week of history, read back at launch.
     var historyClearFailures = 0
-    var recent = RecentDictations()
+    @ObservationIgnored var historyExpiry: Task<Void, Never>?
+    var recent = RecentDictations() {
+        didSet { scheduleHistoryExpiry() }
+    }
     /// Where history is kept. A snapshot run gets a throwaway file, never the real one.
     let history: HistoryFile =
         AppDefaults.snapshotting
@@ -212,6 +215,7 @@ final class AppModel {
             recent = history.load { historyClearFailures += 1 }
             loadTotals()
         }
+        scheduleHistoryExpiry()
         keyMonitor.onEvent = { [weak self] event, action in self?.handle(event, for: action) }
         doing.model = self
         keyMonitor.onControl = { [weak self] down in self?.doing.key(down: down) }

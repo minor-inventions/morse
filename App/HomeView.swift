@@ -121,7 +121,7 @@ struct HomeView: View {
             state.copied = nil
         }
         .onDisappear { state.copied = nil }
-        .onChange(of: model.historyClearFailures) { _, failures in
+        .onChange(of: model.historyClearFailures, initial: true) { _, failures in
             showingClearFailure = failures > 0
         }
         .alert("Morse couldn’t clear the history files", isPresented: $showingClearFailure) {

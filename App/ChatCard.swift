@@ -88,21 +88,24 @@ private struct TurnView: View {
         let chips = turn.chips(above: message)
         if !chips.isEmpty && (turn.live || unfolded || chips.count == 1) {
             VStack(alignment: .leading, spacing: Look.Space.x4) {
-                if unfolded && !turn.live && chips.count > 1 {
-                    Button(action: toggle) { Chip(text: Chat.folded(chips.count), risky: false) }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Hides the steps")
-                }
                 ForEach(Array(chips.enumerated()), id: \.offset) { index, step in
                     if let full = turn.fullTyping[index] {
                         ChatTypingStep(id: .init(turn: turn.id, index: index), full: full, live: false, model: model) {
                             text, expanded in
                             Chip(text: text, risky: false, expanded: expanded)
                         }
+                    } else if unfolded {
+                        Button(action: toggle) { Chip(text: step, risky: StepWords.isGoingAhead(step)) }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Hides the steps")
                     } else {
                         Chip(text: step, risky: StepWords.isGoingAhead(step))
                     }
                 }
+            }
+            .background {
+                // The gaps between chips can also fold a group made entirely of typing steps.
+                if unfolded { Color.clear.contentShape(Rectangle()).onTapGesture(perform: toggle) }
             }
         } else if !chips.isEmpty {
             VStack(alignment: .leading, spacing: Look.Space.x4) {
@@ -289,7 +292,7 @@ private struct ChipFill: ViewModifier {
 
 /// The card's own sizes: the chat 360 pt tall above the composer, your pills at most 70% of
 /// the card's width.
-enum CardInset {
+@MainActor enum CardInset {
     static let chipPadding = Look.Space.x8
     static let chipIcon = Look.Space.x16
     static let chipGap = Look.Space.x4

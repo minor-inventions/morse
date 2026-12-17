@@ -17,6 +17,19 @@ extension Chat {
 
         public init(open: StepID? = nil) { self.open = open }
 
+        /// A caption or another action can move the open step into a chip. Keep it
+        /// open until its turn finishes, leaves the transcript, or the user folds it.
+        public mutating func update(from old: [Turn], to turns: [Turn]) {
+            guard let id = open else { return }
+            let wasLive = old.last?.id == id.turn && old.last?.live == true
+            guard let turn = turns.first(where: { $0.id == id.turn }),
+                turn.fullTyping[id.index] != nil, !wasLive || turn.live
+            else {
+                open = nil
+                return
+            }
+        }
+
         public mutating func toggle(_ id: StepID) {
             open = open == id ? nil : id
         }

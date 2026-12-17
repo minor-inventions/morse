@@ -189,7 +189,7 @@ private struct NoPosting: InputDriver {
         #expect(session.chatProgress == nil)
     }
 
-    @Test("Yielding to dictation ends a typing turn before a failed voice take")
+    @Test("Dismissal clears typing progress and reports idle before a later voice failure")
     func dismissTyping() {
         let session = AgentSession(clock: ManualClock())
         var phases: [AgentSession.Phase] = []

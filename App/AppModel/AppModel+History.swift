@@ -4,6 +4,29 @@ import MorseCore
 /// The last week of what you said, on this Mac, and
 /// click-to-fix.
 extension AppModel {
+    /// The app can stay open for weeks without another request. Only the oldest entry
+    /// needs a wake-up. Pruning changes recent and schedules the next one.
+    func scheduleHistoryExpiry() {
+        historyExpiry?.cancel()
+        guard !AppDefaults.snapshotting, let expiry = recent.nextExpiry else { return }
+        historyExpiry = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(max(0, expiry.timeIntervalSinceNow))) } catch { return }
+            guard let self else { return }
+            pruneHistory()
+            if pill.showsChat { showPill() }
+        }
+    }
+
+    func pruneHistory() {
+        let count = recent.entries.count
+        recent.prune(now: .now)
+        if historyClearFailures > 0 {
+            clearHistoryFile()  // Retry from the current list, preserving newer entries.
+        } else if keepHistory && recent.entries.count < count {
+            saveHistory(removing: true)
+        }
+    }
+
     /// Clear all Morse history: empties the list and deletes the file.
     func clearHistory() {
         recent.removeAll()
@@ -14,10 +37,11 @@ extension AppModel {
     }
 
     /// Writes the list as it is now. A few milliseconds, after the paste.
-    func saveHistory() {
+    func saveHistory(removing: Bool = false) {
         do {
             try history.save(recent)
         } catch {
+            if removing { historyClearFailures += 1 }
             log.error("couldn't save history: \(error.localizedDescription, privacy: .public)")
         }
     }

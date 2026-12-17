@@ -124,6 +124,7 @@ struct Countdown: View {
     let text: String
     let model: PillPanel.Model
     var inChat = false
+    @State private var settled = false
 
     var body: some View {
         HStack(spacing: AssistInset.countdownGap) {
@@ -134,7 +135,16 @@ struct Countdown: View {
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: Look.Space.x6) {
                 Button("Cancel", action: model.cancel).buttonStyle(PillButton(prominent: false))
-                Button("Now", action: model.now).buttonStyle(PillButton(prominent: true))
+                Button("Now", action: model.now)
+                    .buttonStyle(PillButton(prominent: true))
+                    // A click already aimed at a draft must not confirm the action that
+                    // replaced it. Cancel, Esc and the countdown itself never wait.
+                    .disabled(inChat && model.replacingTyping && !settled)
+                    .task {
+                        guard inChat, model.replacingTyping else { return }
+                        do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+                        settled = true
+                    }
             }
             .fixedSize()
         }

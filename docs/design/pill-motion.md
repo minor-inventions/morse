@@ -137,7 +137,9 @@ keeps the start of a step or the latest words of a caption in view. A cut typing
 ends with an ellipsis inside the quote. Click it to expand it within the chat, then
 click again to fold it. The same applies to a completed typing chip. During Drive,
 the user's own input still stops the task. The countdown and its
-Cancel and Now buttons appear in that row. The full reply appears in white in the same
+Cancel and Now buttons appear in that row. If the pointer was over an expandable
+step when the countdown appeared, Now waits 350 ms before accepting a click intended
+for that step. Cancel and Esc work immediately. The full reply appears in white in the same
 place. Click it to bring back the composer.
 What Morse says never becomes a step chip. Its closing words, or the last thing it said,
 become the reply. A request from the shortcut still uses the pill on its own.

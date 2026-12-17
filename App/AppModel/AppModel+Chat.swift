@@ -16,9 +16,7 @@ extension AppModel {
     }
 
     func openChat() {
-        let count = recent.entries.count
-        recent.prune(now: .now)
-        if keepHistory && recent.entries.count < count { saveHistory() }
+        pruneHistory()
         chatOpen = true
         showPill()
     }
@@ -33,8 +31,7 @@ extension AppModel {
     /// The card's Clear: the chat goes, from memory and from the history file; dictations stay.
     func clearChat() {
         recent.removeAssistant()
-        if keepHistory { saveHistory() }
-        log.info("chat cleared")
+        if keepHistory { saveHistory(removing: true) }
         showPill()
     }
 

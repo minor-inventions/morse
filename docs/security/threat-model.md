@@ -194,8 +194,11 @@ allowed only to this Mac (`CleanupSettings.swift:137`, `:203`).
 
 ## 4. `history.json`
 
-**How it works.** `~/Library/Application Support/Morse/history.json`, the last 7 days or 500
-dictations, written after the paste, never for password fields or secure input
+**How it works.** `~/Library/Application Support/Morse/history.json` holds up to 500 entries
+from the last 7 days. Dictations are saved after the paste, never for password fields or
+secure input. Do it saves the request, reply, step previews and the complete text of typing
+steps. With saving off, history stays in memory. Clearing chat removes assistant entries,
+and clearing all history removes dictations too. Morse schedules expiry while running and checks it on load, chat open and save
 (`Packages/MorseKit/Sources/MorseCore/HistoryFile.swift`,
 `Packages/MorseKit/Sources/MorseCore/RecentDictations.swift`). Beside it, `totals.json` holds
 daily counts only (dates, numbers, app bundle IDs), written the same owner-only way and
@@ -213,8 +216,8 @@ cleared with it (`TotalsFile.swift`, ADR 0089).
   Support. macOS doesn't protect it, and neither can Morse without encrypting the file with
   a key in the Keychain, which another app can also ask for. Likelihood low, impact medium.
   Accepted: it's the same as notes or mail.
-- **Backups.** Time Machine copies it, and an unencrypted backup disk holds a week of
-  dictations. Accepted.
+- **Backups.** Time Machine can copy dictations and assistant history, including typed
+  drafts. Clearing Morse's file does not erase copies in existing backups.
 - **A crafted file.** A file Morse didn't write is decoded as JSON and pruned; a bad one is
   an empty history (`HistoryFile.load`). Nothing in it is run or opened.
 - **Not covered by the 7 days.** `learned.txt` (click-to-fix: the word Morse heard and what
@@ -549,7 +552,8 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   typing outside a text field or ending in a return), the safety gate (`SafetyGate.swift`)
   reads what's under the point in the window that gets it, or focused, through Accessibility
   and asks the risk rules, then the decision model; a step either flags waits on a 3 s
-  countdown in the capsule that Esc stops, which ends the request. The model can only add a
+  countdown in the pill or, with the card open, the last chat row. Esc cancels the action
+  and ends the request. The model can only add a
   countdown: one that doesn't answer adds it too, and with no decision model a step the rules
   can't clear (keys, a typed return, a point they can't read) counts down. Esc twice stops any
   request, and in Drive mode any input of the user's own (told apart by `morseInputTag`) takes
@@ -567,8 +571,11 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   answered, and the rules only ever flag a risk, never clear one: a flagged risk can't be
   cleared, and a refusal, a timeout (3 s), or a reply that doesn't fit the question (checked
   for every backend) leaves the check unanswered, which asks the user.
-- *Logs and history.* Logs keep timings and counts, never the request, the screen or the
-  reply. Do it writes no history.
+- *Logs and history.* Production logs keep timings and counts, never the request, the
+  screen, the typed text or the reply. Local history follows section 4. Follow-ups can
+  include earlier requests and replies, never saved steps or typing details. During the
+  current run the planner can see its own earlier commands, including text it asked
+  Morse to type.
 
 ## The privacy promise, checked against the code
 

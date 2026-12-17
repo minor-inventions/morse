@@ -371,7 +371,9 @@ keeps Morse's reply and the steps it took, including the full text Morse typed. 
 history stays on this Mac. Morse never logs it or includes it in follow-up requests.
 Open **History options** (•••, beside the page title) to turn off saving and keep only this
 session in memory. **Clear all Morse history…** clears it, the chat included, along with
-entries hidden by an app filter. These controls only affect Morse’s own history.
+entries hidden by an app filter. Clearing history leaves a running task alone. Its request,
+steps and reply become a new entry when the task ends. These controls only affect Morse’s
+own history.
 For the numbers beside Dictation and on Insights, Morse also keeps a small file of daily counts
 (`totals.json`): dates and numbers only, never what you said. It follows the same switch:
 clearing history deletes it, and with saving off the numbers last only until Morse quits.

@@ -32,6 +32,7 @@ final class PillPanel {
         /// The assistant's countdown: Cancel, and Now.
         @ObservationIgnored var cancel: () -> Void = {}
         @ObservationIgnored var now: () -> Void = {}
+        @ObservationIgnored var replacingTyping = false
         /// Clicking the idle pill opens the chat, rather than starting dictation.
         var opensChat = false
         /// The chat above the card, oldest first.
@@ -148,7 +149,7 @@ final class PillPanel {
         get { model.chat }
         set {
             guard model.chat != newValue else { return }
-            if model.chat.last != newValue.last { model.expansion = Chat.Expansion() }
+            model.expansion.update(from: model.chat, to: newValue)
             model.chat = newValue
         }
     }
@@ -192,8 +193,6 @@ final class PillPanel {
         get { model.key }
         set { if model.key != newValue { model.key = newValue } }
     }
-
-    /// The listening action for VoiceOver.
 
     init() {
         panel = PillWindow(
@@ -270,6 +269,9 @@ final class PillPanel {
         let landed = landNext && pill == .idle
         landNext = false
         guard pill != model.stage.pill else { return }
+        if model.canExpand, case .assistant(.confirming) = pill {
+            model.replacingTyping = model.showsChat && !model.typingAreas.isEmpty && !panel.ignoresMouseEvents
+        }
         let wasListening = model.stage.face == .voice
         if !wasListening && pill.face(hovering: false) == .voice {
             model.levels = model.levels.map { _ in 0 }
@@ -374,9 +376,7 @@ final class PillPanel {
         if panel.frame != frame { panel.setFrame(frame, display: true) }
     }
 
-    /// The pill takes the mouse only where it can be clicked: the idle line (to start
-    /// talking), hands-free (to finish), a problem, and the assistant's countdown.
-    /// Everywhere else, clicks pass through.
+    /// Take clicks only on the active pill or the visible part of a cut typing step.
     private func pointerMoved() {
         guard !suspended else { return }
         let area = Pill.clickArea(model.stage.pill, panel: panel.frame, drawn: model.drawn)

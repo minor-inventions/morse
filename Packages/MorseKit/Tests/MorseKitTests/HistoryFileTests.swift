@@ -14,7 +14,7 @@ struct HistoryFileTests {
         var recent = RecentDictations()
         recent.add("Thanks Sam, that works for me.", app: "Mail", bundleID: "com.apple.mail", at: nine)
         recent.add("Ship it.", app: "Slack", at: nine + 60)
-        try file.save(recent)
+        try file.save(recent, now: nine + 60)
         #expect(file.load(now: nine + 120) == recent)
     }
 
@@ -24,27 +24,65 @@ struct HistoryFileTests {
         let full = "Typing “A draft with a private tail”"
         recent.add("Reply", app: "Mail", at: nine, steps: ["Typing “A draft…”"], fullTyping: [0: full])
         recent.add("Keep this", app: "Notes", at: nine + 1)
-        try file.save(recent)
+        try file.save(recent, now: nine + 60)
         #expect(file.load(now: nine + 2).entries.last?.fullTyping == [0: full])
         #expect(file.load(now: nine + RecentDictations.maxAge + 1).entries.allSatisfy { $0.fullTyping == nil })
         let onDisk = try JSONDecoder().decode([RecentDictations.Entry].self, from: Data(contentsOf: file.url))
         #expect(onDisk.map(\.text) == ["Keep this"])
         #expect(try !String(contentsOf: file.url, encoding: .utf8).contains("private tail"))
-        try file.save(recent)
+        try file.save(recent, now: nine + 60)
         var cleared = recent
         cleared.removeAssistant()
-        try file.save(cleared)
+        try file.save(cleared, now: nine + 60)
         #expect(file.load(now: nine + 2).entries.map(\.text) == ["Keep this"])
         #expect(try !String(contentsOf: file.url, encoding: .utf8).contains("private tail"))
-        try file.save(recent)
+        try file.save(recent, now: nine + 60)
         try file.clear()
         #expect(file.load(now: nine + 2).entries.isEmpty)
         for _ in 0..<RecentDictations.limit { recent.add("Hello", app: "Notes", at: nine + 2) }
         #expect(recent.entries.allSatisfy { $0.fullTyping == nil })
-        try file.save(recent)
+        try file.save(recent, now: nine + 60)
         #expect(try !String(contentsOf: file.url, encoding: .utf8).contains("private tail"))
         recent.removeAll()
         #expect(recent.entries.isEmpty)
+    }
+
+    @Test("Re-enabling saving after a week skips expired drafts even before opening the chat")
+    func resumeSaving() throws {
+        var memory = RecentDictations()
+        memory.add("Reply", app: "Mail", at: nine, steps: ["Typing “A…”"], fullTyping: [0: "Typing “A private tail”"])
+        memory.add("Keep this", app: "Notes", at: nine + 60)
+        #expect(!FileManager.default.fileExists(atPath: file.url.path))
+        let wake = try #require(memory.nextExpiry)
+        #expect(wake == nine + RecentDictations.maxAge + 1)
+        try file.save(memory, now: wake)
+        memory.prune(now: wake)
+        #expect(memory.entries.map(\.text) == ["Keep this"])
+        #expect(memory.nextExpiry == wake + 60)
+        let onDisk = try JSONDecoder().decode([RecentDictations.Entry].self, from: Data(contentsOf: file.url))
+        #expect(onDisk.map(\.text) == ["Keep this"])
+        #expect(try !String(contentsOf: file.url, encoding: .utf8).contains("private tail"))
+    }
+
+    @Test("A failed expiry rewrite is reported and retry keeps only the newer dictation")
+    func retryExpiry() throws {
+        var recent = RecentDictations()
+        recent.add("Reply", app: "Mail", at: nine, steps: ["Typing “A…”"], fullTyping: [0: "Typing “A private tail”"])
+        recent.add("Keep this", app: "Notes", at: nine + 60)
+        try file.save(recent, now: nine + 60)
+        let folder = file.url.deletingLastPathComponent().path
+        let manager = FileManager.default
+        try manager.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
+        defer { try? manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder) }
+        var failed = false
+        let pruned = file.load(now: nine + RecentDictations.maxAge + 1) { failed = true }
+        #expect(failed)
+        #expect(pruned.entries.map(\.text) == ["Keep this"])
+        #expect(try String(contentsOf: file.url, encoding: .utf8).contains("private tail"))
+        try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder)
+        try file.save(pruned, now: nine + RecentDictations.maxAge + 1)
+        #expect(try !String(contentsOf: file.url, encoding: .utf8).contains("private tail"))
+        #expect(file.load(now: nine + RecentDictations.maxAge + 1).entries.map(\.text) == ["Keep this"])
     }
 
     @Test("Clearing takes the old turn timings beside history; none there is fine, a failure says so")
@@ -75,14 +113,14 @@ struct HistoryFileTests {
     func ownerOnly() throws {
         var recent = RecentDictations()
         recent.add("hello", app: "Notes", at: nine)
-        try file.save(recent)
+        try file.save(recent, now: nine + 60)
         #expect(try FileManager.default.attributesOfItem(atPath: file.url.path)[.posixPermissions] as? Int == 0o600)
         let folder = file.url.deletingLastPathComponent().path
         #expect(try FileManager.default.attributesOfItem(atPath: folder)[.posixPermissions] as? Int == 0o700)
 
         try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.url.path)
         recent.add("again", app: "Notes", at: nine + 1)
-        try file.save(recent)
+        try file.save(recent, now: nine + 60)
         #expect(try FileManager.default.attributesOfItem(atPath: file.url.path)[.posixPermissions] as? Int == 0o600)
         // Nothing left behind from the write.
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder) == ["history.json"])
@@ -92,7 +130,7 @@ struct HistoryFileTests {
     func prunedOnLoad() throws {
         var recent = RecentDictations()
         recent.add("hello", app: "Notes", at: nine)
-        try file.save(recent)
+        try file.save(recent, now: nine + 60)
         #expect(file.load(now: nine + 8 * 86400).entries.isEmpty)
     }
 
@@ -100,7 +138,7 @@ struct HistoryFileTests {
     func clear() throws {
         var recent = RecentDictations()
         recent.add("hello", app: "Notes", at: nine)
-        try file.save(recent)
+        try file.save(recent, now: nine + 60)
         try file.clear()
         #expect(!FileManager.default.fileExists(atPath: file.url.path))
         try file.clear()

@@ -35,7 +35,7 @@ final class DoCoordinator {
     private(set) var choices: Chat.Choices?
     /// The request under way, the steps shown for it, and the app in front when it began:
     /// for the chat's history once it ends.
-    @ObservationIgnored private var record: (turn: Chat.Live, front: FrontApp?)?
+    private var record: (turn: Chat.Live, front: FrontApp?)?
     /// The countdown's ring on screen, at what it's about to act on.
     @ObservationIgnored private let ring = CountdownRing()
     /// Guide mode's marks on screen, where a how-to answer shows the way.
@@ -111,6 +111,8 @@ final class DoCoordinator {
         withObservationTracking {
             _ = session.said
             _ = session.chatProgress
+            // Consecutive typing commands can have identical words but distinct chips.
+            _ = record?.turn.steps.count
             _ = session.escapeArmed
             _ = speaking
         } onChange: { [weak self] in

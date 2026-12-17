@@ -78,6 +78,8 @@ public struct RecentDictations: Sendable, Equatable {
     public static let maxAge: TimeInterval = 7 * 24 * 3600
 
     public private(set) var entries: [Entry] = []
+    /// Wake just past the oldest entry's last permitted instant, even on an idle Mac.
+    public var nextExpiry: Date? { entries.last?.date.addingTimeInterval(Self.maxAge + 1) }
     private var count = 0
     /// The live chat turn has this identity before its answer goes into history.
     public var nextID: Int { count + 1 }
