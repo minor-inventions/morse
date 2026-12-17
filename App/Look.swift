@@ -30,7 +30,8 @@ enum Look {
     static let now = color(Tone(0xD63F26), Tone(0xFF5A3D))
     /// The tape's other days: ink, dimmed in dark so the numbers stay crisper than the marks.
     static let tapeMark = color(Tone(0x21201E), Tone(0xD6D2CA), Tone(0x0E0D0B), Tone(0xFFFFFF))
-    static let windowLink = color(Tone(0x233F7B), Tone(0xBDCEFF), Tone(0x223A70), Tone(0xB4C6EE))
+    /// Links in the window: ink, underlined where used, until Morse's color work.
+    static let windowLink = color(Tone(0x21201E), Tone(0xF2F1EE), Tone(0x0E0D0B), Tone(0xFFFFFF))
     /// Hairlines and edges. Solid with Increase Contrast.
     static let rule = color(Tone(0x21201E, 0.10), Tone(0xF2F1EE, 0.10), Tone(0x4A4742), Tone(0xD8D5CF))
     /// A row or plain button under the pointer.
