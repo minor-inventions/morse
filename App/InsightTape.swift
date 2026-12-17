@@ -51,6 +51,8 @@ struct TapeLine: View {
     var blankCells = 0
     var color = Look.tapeMark
     var hovered: Int?
+    /// The companion looks up at a milestone line above it (board P5) instead of back.
+    var looksUp = false
 
     var body: some View {
         let cells = marks.last.map { $0.start + $0.cells } ?? blankCells
@@ -70,7 +72,7 @@ struct TapeLine: View {
                         x: CGFloat(mark.start) * scale.cell + inset, y: (scale.line - scale.thickness) / 2)
             }
             if companion {
-                TapeCompanion(scale: scale)
+                TapeCompanion(scale: scale, looksUp: looksUp)
                     .offset(x: scale.companionStart(after: cells), y: (scale.line - TapeCompanion.height(scale)) / 2)
                     .accessibilityHidden(true)
             }
@@ -83,9 +85,13 @@ struct TapeLine: View {
     }
 }
 
-/// The sidebar's dot and capsule at tape size, eyes turned back along the line.
+/// The sidebar's dot and capsule at tape size, eyes turned back along the line. Under a
+/// milestone they turn up to it once as it appears: 200 ms ease-out, none with Reduce Motion.
 private struct TapeCompanion: View {
     let scale: TapeScale
+    let looksUp: Bool
+    @State private var turned = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The mark is drawn on a 34 × 18 grid, scaled to the tape's cells.
     private static func factor(_ scale: TapeScale) -> CGFloat { CGFloat(scale.companionCells) * scale.cell / 34 }
@@ -102,7 +108,9 @@ private struct TapeCompanion: View {
                         Capsule().frame(width: 3 * s, height: 8 * s)
                         Capsule().frame(width: 3 * s, height: 8 * s)
                     }
-                    .offset(x: -2.2 * s)
+                    // Back along the line, or up and a little ahead at the milestone.
+                    .offset(x: (turned ? 1 : -2.2) * s, y: (turned ? -2.2 : 0) * s)
+                    .animation(reduceMotion ? nil : .easeOut(duration: Look.Motion.enter), value: turned)
                     .blendMode(.destinationOut)
                 }
                 .compositingGroup()
@@ -110,5 +118,8 @@ private struct TapeCompanion: View {
         .padding(.leading, 0.5 * s)
         .frame(height: Self.height(scale))
         .foregroundStyle(Look.tapeMark)
+        // The page drops animations; the eyes' own `.animation` above sits inside that and wins.
+        .onAppear { turned = looksUp }
+        .onChange(of: looksUp) { _, up in turned = up }
     }
 }

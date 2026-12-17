@@ -80,6 +80,9 @@ public struct InsightsPage: Equatable, Sendable {
     public let since: String
     public let totalWords: String
     public let talked: String
+    /// "100,000" on the day the running total passes a milestone (board P5), else nil: the
+    /// page lifts "crossed 100,000 today" beside the companion that day only.
+    public let milestone: String?
 
     public init(
         _ totals: DailyTotals, taught: Int, now: Date = .now, calendar: Calendar = .current,
@@ -172,9 +175,21 @@ public struct InsightsPage: Equatable, Sendable {
         since = "Since \(Self.day(first, calendar: calendar, locale: locale, weekday: false))"
         let total = totals.days.reduce(0) { $0 + $1.words }
         totalWords = "\(number(total)) \(total == 1 ? "word" : "words")"
+        let before = totals.days.filter { (DailyTotals.date($0.date, calendar: calendar) ?? today) < today }
+            .reduce(0) { $0 + $1.words }
+        milestone = Self.milestone(before: before, after: total).map(number)
         let talkedDays = totals.days.count { $0.words > 0 }
         let span = (calendar.dateComponents([.day], from: first, to: today).day ?? 0) + 1
         talked = "talked on \(number(talkedDays)) of \(number(span)) \(span == 1 ? "day" : "days")"
+    }
+
+    /// The biggest milestone a day took the running total past, `before` < it ≤ `after`:
+    /// 100,000, 250,000, 500,000, then each million.
+    public static func milestone(before: Int, after: Int) -> Int? {
+        let million = 1_000_000
+        let marks =
+            [100_000, 250_000, 500_000] + (after >= million ? Array(1...(after / million)).map { $0 * million } : [])
+        return marks.last { before < $0 && $0 <= after }
     }
 
     /// The empty page's line, with the user's dictation key: "Hold Left ⌥ and talk".
