@@ -57,12 +57,15 @@ _build-unsigned-check: gen
 
 # Build, then (re)launch the app: on the check host when one answers (docs/check-host.md),
 # else here. `--here` always here. Waits if another worktree holds the app lock
-# (scripts/app-lock.sh); `--no-wait` fails instead.
+# (scripts/app-lock.sh); `--no-wait` fails instead. NAME=VALUE pairs go to the app's environment.
+[positional-arguments]
 run *args:
-    scripts/on-host.sh run {{args}}
+    scripts/on-host.sh run "$@"
 
+# app-lock.sh takes `--no-wait` from anywhere; relaunch.sh gets the NAME=VALUE pairs.
+[positional-arguments]
 _run-here *args: build
-    scripts/app-lock.sh {{args}} scripts/relaunch.sh "{{app}}"
+    scripts/app-lock.sh scripts/relaunch.sh "{{app}}" "$@"
 
 # Debug build, then the popover and every Settings section saved as PNGs into <folder>,
 # for PR evidence. Extra NAME=VALUE pairs go to the app (App/Snapshots.swift lists them).
@@ -90,8 +93,9 @@ _live-test-here *args: build
 
 # Do it, live: `just live-do "open gmail"` says the request to the Debug app in place of the
 # mic and holds ⌃⇧Space, then prints key release → first step and how it ended, failing unless
-# it ended as `--expect`ed (finished by default). `--escape` stops a countdown with Esc. Runs
-# here, on what's on screen. Header of scripts/live-do/main.swift.
+# it ended as `--expect`ed (finished by default). `--escape` stops a countdown with Esc, and
+# `--drive` runs it in Drive mode, for this launch only. Runs here, on what's on screen. Header
+# of scripts/live-do/main.swift.
 live-do request *flags: build _live-do
     scripts/app-lock.sh .build/live-do "{{app}}" "{{request}}" {{flags}}
 
@@ -143,9 +147,10 @@ release-dry-run version="0.4.0-beta.1":
 brand:
     swift scripts/brand.swift .
 
-# Unit tests for MorseKit. `just test --filter <Name>` runs one suite.
+# Unit tests for MorseKit. `just test --filter <Name>` runs one suite; `--filter 'A|B'` several.
+[positional-arguments]
 test *args:
-    cd Packages/MorseKit && swift test {{spm}} {{args}}
+    cd Packages/MorseKit && swift test {{spm}} "$@"
 
 # Prepare Cua Driver for this worktree. Install and archive do this automatically.
 prepare-cua:
