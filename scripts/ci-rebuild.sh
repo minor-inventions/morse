@@ -11,10 +11,14 @@ fi
 # Both SwiftPM and Xcode put object files under <target>.build. Only our own targets
 # start with Morse (scripts/guards.sh). Ignore prebuilt files in package downloads.
 level=$(find "$built" \( -name checkouts -o -name repositories -o -name artifacts \) -prune -o \
-    -type f -name '*.o' ! -newer "$start" -print | awk '
-    /\/[^/]+\.build\// {
-        if (tolower($0) ~ /\/morse[^/]*\.build\//) ours = 1
-        else packages = 1
+    -type f -name '*.o' ! -newer "$start" -print | awk -F/ '
+    {
+        for (i = NF - 1; i > 0; i--) {
+            if ($i !~ /.+\.build$/) continue
+            if (tolower($i) ~ /^morse/) ours = 1
+            else packages = 1
+            break
+        }
     }
     END { print (!packages ? "everything" : ours ? "warm" : "our code only") }')
 
