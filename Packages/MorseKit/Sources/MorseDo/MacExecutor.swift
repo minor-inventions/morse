@@ -104,10 +104,17 @@ public struct MacExecutor: CommandExecutor {
                 return "set #\(number) to \(text.count) characters"
             }
             try await controls.focus(number, in: observation)
-            let pid = try await keys(observation)
+            var selected = true
             if let value = control.value, !value.isEmpty {
-                try await input.press(KeyChord([.command], "a"), pid: pid)
+                // A set taken late leaves the text in place, and typing it again blanks the field.
+                if try await controls.holds(number, text, in: observation) {
+                    return "set #\(number) to \(text.count) characters"
+                }
+                // Cua's ⌘A selects nothing in a window behind others: the text would be added on.
+                selected = try await controls.selectAll(number, in: observation)
             }
+            let pid = try await keys(observation)
+            if !selected { try await input.press(KeyChord([.command], "a"), pid: pid) }
             try await input.type(text, pid: pid)
             return "typed \(text.count) characters into #\(number)"
         case .open(let target):
@@ -179,6 +186,10 @@ public protocol ControlActing: Sendable {
     func focus(_ number: Int, in observation: Sight) async throws
     /// False when the field doesn't take a value, or didn't keep it.
     func set(_ number: Int, to text: String, in observation: Sight) async throws -> Bool
+    /// Selects all of the field's text; false when it can't.
+    func selectAll(_ number: Int, in observation: Sight) async throws -> Bool
+    /// Whether the field reads as `text` now.
+    func holds(_ number: Int, _ text: String, in observation: Sight) async throws -> Bool
 }
 
 /// Through Accessibility, on the handle read with the controls: never a control found again
@@ -200,12 +211,42 @@ public struct AccessibilityControls: ControlActing {
         else { throw StepRefusal("#\(number) can't take focus") }
     }
 
+    /// Chrome takes a new value a few milliseconds after saying it did (6–30 ms measured), so
+    /// the read waits up to 300 ms. Read too soon, the typed fallback ran on text already in
+    /// place, and Cua Driver, seeing it there, sent only a space and a delete: a blank field.
     public func set(_ number: Int, to text: String, in observation: Sight) async throws -> Bool {
         let element = try handle(number, observation)
         guard AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, text as CFString) == .success
         else { return false }
-        return (ScreenReader.string(element, kAXValueAttribute) ?? "")
-            == text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return try await Self.settles(Self.trimmed(text)) { ScreenReader.string(element, kAXValueAttribute) }
+    }
+
+    public func holds(_ number: Int, _ text: String, in observation: Sight) async throws -> Bool {
+        (ScreenReader.string(try handle(number, observation), kAXValueAttribute) ?? "") == Self.trimmed(text)
+    }
+
+    /// Reads until `read` gives `wanted`, `tries` times `every` apart: false if it never does.
+    static func settles(
+        _ wanted: String, tries: Int = 30, every: Duration = .milliseconds(10), read: () -> String?
+    ) async throws -> Bool {
+        for attempt in 1...tries {
+            if (read() ?? "") == wanted { return true }
+            if attempt < tries { try await Task.sleep(for: every) }
+        }
+        return false
+    }
+
+    private static func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    public func selectAll(_ number: Int, in observation: Sight) async throws -> Bool {
+        let element = try handle(number, observation)
+        var count: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXNumberOfCharactersAttribute as CFString, &count) == .success,
+            let length = (count as? NSNumber)?.intValue, length > 0
+        else { return false }
+        var range = CFRange(location: 0, length: length)
+        guard let value = AXValueCreate(.cfRange, &range) else { return false }
+        return AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, value) == .success
     }
 
     private func handle(_ number: Int, _ observation: Sight) throws -> AXUIElement {

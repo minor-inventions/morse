@@ -125,13 +125,26 @@ func shell(_ path: String, _ args: [String]) -> String {
 
 func sleep(ms: Int) { usleep(useconds_t(max(0, ms) * 1000)) }
 
+/// Quits `process` and waits until it has exited: `open` would otherwise bring back the copy
+/// still quitting, with its own build and settings. Gives up after 10 s.
+func quit(_ process: String) {
+    shell("/usr/bin/pkill", ["-x", process])
+    let by = Date().addingTimeInterval(10)
+    while !shell("/usr/bin/pgrep", ["-x", process]).isEmpty {
+        guard Date() < by else {
+            print("\(process) didn't quit within 10 s. Quit it and run again.")
+            exit(1)
+        }
+        sleep(ms: 100)
+    }
+}
+
 // Morse, in live-test mode. Secure input stops cleanup, so check that first.
 if cleanup, let holder = secureInputHolder() {
     print("\(holder) has secure input on (a password field?), so Morse won't clean anything up. Close it and run again.")
     exit(1)
 }
-shell("/usr/bin/pkill", ["-x", AppUnderTest(app).process])
-sleep(ms: 1000)
+quit(AppUnderTest(app).process)
 let launched = Date()
 shell("/usr/bin/open", ["--env", "MORSE_LIVE_TEST=1", app])
 

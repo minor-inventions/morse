@@ -141,7 +141,9 @@ public final class ProviderSettings {
         if let key = account(item), rejected.contains(key) { return "Key rejected" }
         if case .chatGPT(let id?) = item {
             switch profile(.chatGPT(id))?.status {
-            case nil, .signedOut, .denied: return "Sign in again"
+            // With its Keychain item gone, the account can't sign in again: another one can take over.
+            case nil: return "Choose a model"
+            case .signedOut, .denied: return "Sign in again"
             case .limited: return "Plan limit reached"
             case .needsPermission: return "Enable plan access"
             case .ready: break

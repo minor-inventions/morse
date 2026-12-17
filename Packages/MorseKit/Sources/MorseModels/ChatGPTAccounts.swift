@@ -54,8 +54,11 @@ public actor ChatGPTAccounts {
         oauth = ChatGPTOAuth(http: http)
     }
 
+    /// The Keychain item holding an account's sign-in.
+    static func account(_ id: UUID) -> String { "chatgpt.\(id.uuidString)" }
+
     private static func load(_ id: UUID, keys: any KeyStore) throws -> Record {
-        guard let value = keys.key(for: "chatgpt.\(id.uuidString)") else { throw ChatGPTError.signIn }
+        guard let value = keys.key(for: account(id)) else { throw ChatGPTError.signIn }
         guard let record = try? JSONDecoder().decode(Record.self, from: Data(value.utf8)) else {
             throw ChatGPTError.storage
         }
@@ -73,7 +76,7 @@ public actor ChatGPTAccounts {
     private func save(_ record: Record, id: UUID) throws {
         do {
             let data = try JSONEncoder().encode(record)
-            try keys.setKey(String(decoding: data, as: UTF8.self), for: "chatgpt.\(id.uuidString)")
+            try keys.setKey(String(decoding: data, as: UTF8.self), for: Self.account(id))
         } catch {
             throw ChatGPTError.storage
         }

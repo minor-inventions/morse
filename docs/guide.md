@@ -266,7 +266,9 @@ plan or credits and never falls back to a paid API key. If Morse pauses at a
 limit, Settings says **Usage limit reached**: check **Manage usage** and choose
 **Resume** once you have usage available.
 You can add another workspace with **Add provider…**. Signing out clears that
-account’s tokens from Morse and leaves the ChatGPT app and Codex signed in.
+account’s tokens from Morse and leaves the ChatGPT app and Codex signed in. An account
+whose sign-in is gone from your Keychain drops off the list, and a task that used it asks
+you to choose a model; continue with ChatGPT again or pick another account.
 
 ## Do it
 
@@ -299,7 +301,9 @@ stop it. Morse's own rules decide which steps count (a Send, Delete or Buy butto
 field, Return in a payment window); with a decision model picked (below), a step the rules
 aren't sure of can get a countdown too, never lose one. Esc twice stops anything. Morse refuses to
 type into a password field, and tells the planner never to type a password, a card number or a
-one-time code but to ask you.
+one-time code but to ask you. After typing, Morse checks the field that has focus when
+Accessibility can read it (never a password field): if what it typed is missing, it stops and
+looks again before its next step.
 
 **Background or Drive.** By default Morse works in the background through the bundled
 [Cua Driver](https://cua.ai/docs/cua-driver): clicks and keys go to the app under the step
