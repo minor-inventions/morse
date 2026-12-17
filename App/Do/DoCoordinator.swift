@@ -33,8 +33,7 @@ final class DoCoordinator {
     /// for the chat's history once it ends.
     @ObservationIgnored private var record: (request: String, steps: [String], front: FrontApp?)?
     /// The countdown's ring on screen, at what it's about to act on.
-    @ObservationIgnored private let marks = OverlayCanvas()
-    @ObservationIgnored private var marked: CGRect?
+    @ObservationIgnored private let ring = CountdownRing()
     @ObservationIgnored private let mic = DoMicrophone()
     @ObservationIgnored private var take = PushToTalk()
     /// Background mode's driver, kept across requests (and stopped at quit) once made.
@@ -361,7 +360,7 @@ final class DoCoordinator {
         default: break
         }
         refresh()
-        mark(phase)
+        ring.show(phase)
         if phase.isRunning, drive { takeover.watch() } else { takeover.stop() }
         // Milliseconds and outcomes only, never what was said or done; kept (notice), so a
         // request can be read back after the fact.
@@ -392,14 +391,5 @@ final class DoCoordinator {
             record.request, app: record.front?.name ?? "", bundleID: record.front?.bundleID, answer: reply,
             steps: record.steps)
         if model.keepHistory { model.saveHistory() }
-    }
-
-    /// The countdown on screen too: a ring at what it's about to act on, while it counts.
-    private func mark(_ phase: AgentSession.Phase) {
-        var place: CGRect?
-        if case .confirming(let countdown) = phase { place = countdown.place }
-        guard place != marked else { return }
-        marked = place
-        if let place { marks.draw([Placed(.circle, place)]) } else { marks.fade() }
     }
 }
