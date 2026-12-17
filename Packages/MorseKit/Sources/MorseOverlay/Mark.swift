@@ -1,13 +1,11 @@
 import CoreGraphics
 import Foundation
-import MorseLocator
 
 /// One thing Morse draws while it talks, as the model wrote it inline in its answer:
 /// `[[circle "Export button"]]`,
 /// `[[circle 12 "Export button"]]`, `[[arrow "Export button" "then Export"]]`, `[[clear]]`.
-/// The brain names things the way they show on screen and the `Locator` finds them;
-/// v2's `[[circle 21]]` and
-/// `[[point @640,212]]` still parse.
+/// Things are named the way they show on screen; `[[circle 21]]` and `[[point @640,212]]`
+/// also parse.
 public struct Mark: Sendable, Equatable {
     public enum Kind: String, Sendable, CaseIterable {
         case point, circle, highlight, underline, arrow, label, clear
@@ -23,15 +21,6 @@ public struct Mark: Sendable, Equatable {
         /// A thing named the way it shows on screen ("Export button"), with the element
         /// number the brain saw it under when it gave one.
         case described(String, element: Int?)
-
-        /// What the `Locator` is asked to find.
-        public var reference: Reference {
-            switch self {
-            case .element(let id): Reference(element: id)
-            case .pixel(let x, let y): Reference(pixel: CGPoint(x: x, y: y))
-            case .described(let description, let id): Reference(description, element: id)
-            }
-        }
     }
 
     public var kind: Kind

@@ -24,8 +24,8 @@ is private to Savi.
   stays below the title at body size, or reading size on an empty page.
   Weekly totals use `weeklyTotal` (20 pt). Use `section` for form groups,
   `rowTitle` for task and model names, `groupLabel` for providers and `detailLabel`
-  for field labels and app names. Dictations and answers use `reading`
-  (15 pt, regular). Questions use `readingMedium` at the same size.
+  for field labels and app names. Dictations use `reading`
+  (15 pt, regular); `readingMedium` is the same size, medium.
   SwiftUI and AppKit share the same letterforms. All five files use the same
   `MorseTypeface` alternates and typed arrows. Use `.font(Look.callout, tabular: true)`
   for aligned or changing digits and `DictationText` for read-only prose with
@@ -90,8 +90,7 @@ is private to Savi.
 
 ## Feedback and overlays
 
-- Rows name their copy action. Assistant prefers an available answer and offers
-  Copy question separately. Keep failed edits and their error together in Dictionary.
+- Rows name their copy action. Keep failed edits and their error together in Dictionary.
 - The sidebar companion looks at the selected page until the pointer enters
   the active window. Only the eyes move. Use the 150 ms hover timing and stop
   tracking when the pointer leaves or the window becomes inactive. Reduce
@@ -113,7 +112,6 @@ voice pill. Keep all other surfaces quiet, including other glass overlays.
 | At rest | Faint companion with a dot. Hover shows the shortcut. | Off |
 | You hold the key | Seven live bars to the left of the companion. Release to finish. | Off |
 | You tap or start hands-free | Same bars. Hover reveals Finish. Tap again or click the pill. | Off |
-| You ask a question | The Ask shortcut and dictation share the same meter. | Off |
 | Morse waits for text or audio | Three dots beside the companion. A slow cleanup may name its provider. | Off |
 | Morse speaks | Three bars inside a chat bubble follow the reply. Esc stops the answer. | On |
 | Text lands | Briefly brighten the mark inside the capsule. | Off |

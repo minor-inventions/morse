@@ -25,13 +25,13 @@ struct MainSidebar: View {
 extension MainView {
     enum Page: String, CaseIterable, Identifiable {
         // Preserve saved selections, including "home" for Dictation and "words" for Dictionary.
-        case home, questions, words, settings
+        // A saved "questions" (the old Assistant page) opens Dictation.
+        case home, words, settings
         var id: Self { self }
 
         var title: String {
             switch self {
             case .home: "Dictation"
-            case .questions: "Assistant"
             case .words: "Dictionary"
             case .settings: "Settings"
             }
@@ -40,7 +40,6 @@ extension MainView {
         var symbol: String {
             switch self {
             case .home: "waveform"
-            case .questions: "bubble.left.and.bubble.right"
             case .words: "book"
             case .settings: "gearshape"
             }

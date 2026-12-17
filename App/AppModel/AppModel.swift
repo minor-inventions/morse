@@ -1,18 +1,15 @@
 import AVFoundation
 import AppKit
 import Carbon
-import MorseAgent
 import MorseAudio
 import MorseContext
 import MorseCore
 import MorseInsert
 import MorseKeys
 import MorseModels
-import MorseOverlay
 import MorsePipeline
 import MorseShell
 import MorseSpeech
-import MorseTurnTaking
 import MorseVoice
 import Observation
 
@@ -26,14 +23,10 @@ import Observation
 @MainActor
 @Observable
 final class AppModel {
-    /// `looking`: the assistant has a question and waits for the model's first words;
-    /// `answering`: it's speaking (`AppModel+Assistant.swift`).
-    enum Phase { case loading, idle, listening, working, problem, looking, answering }
+    enum Phase { case loading, idle, listening, working, problem }
 
     var phase = Phase.loading {
         didSet {
-            if oldValue == .listening, phase != .listening { askPointer.cancel() }
-            if phase == .idle || phase == .problem { discardLook() }
             if phase != .problem { currentProblem = nil }
             if phase != .working {
                 slowCleanup?.cancel()
@@ -62,8 +55,6 @@ final class AppModel {
     @ObservationIgnored var openMain: () -> Void = {}
     /// The leftovers of cut features are being removed in this run (`removeLeftovers`).
     @ObservationIgnored var removingLeftovers = false
-    /// Clears the marks when the user scrolls or clicks: the window under them moved.
-    @ObservationIgnored let scrollWatch = ScrollWatch()
     var status = "Getting ready…"
     /// Dictation and the popover share a week of history, read back at launch.
     var historyClearFailures = 0
@@ -96,7 +87,7 @@ final class AppModel {
             }
         }
     }
-    /// At key-down and through the last effect, even after a switch to Ask.
+    /// At key-down and through the last effect.
     var privacy = TakePrivacy(front: nil)
     /// The app in front when the key went down: where the text is going.
     var frontName = ""
@@ -114,7 +105,7 @@ final class AppModel {
         return switch phase {
         case .idle: .idle
         case .listening: .listening
-        case .loading, .working, .looking, .answering: .working
+        case .loading, .working: .working
         case .problem: .problem
         }
     }
@@ -136,20 +127,7 @@ final class AppModel {
         didSet {
             guard keys != oldValue else { return }
             keys.save(to: AppDefaults.shared, key: Self.keysKey)
-            keysChanged(from: oldValue, to: keys, for: .dictate)
-        }
-    }
-
-    /// Preferences key for the assistant's keys.
-    static let askKeysKey = "askKeys"
-
-    /// The assistant's keys: ⌥⇧Space unless changed. Saved, and used straight away when
-    /// changed; heard only while an assistant model is picked.
-    var askKeys: KeyBindings {
-        didSet {
-            guard askKeys != oldValue else { return }
-            askKeys.save(to: AppDefaults.shared, key: Self.askKeysKey)
-            keysChanged(from: oldValue, to: askKeys, for: .ask)
+            keysChanged(from: oldValue, to: keys)
         }
     }
 
@@ -166,18 +144,10 @@ final class AppModel {
     let pill = PillPanel()
     /// The panel beside System Settings while a permission is asked for.
     let privacyHelper = PrivacyHelper()
-    /// Feeds the pill's voice level while listening or speaking.
+    /// Feeds the pill's voice level while listening.
     var levels: Task<Void, Never>?
-    /// Each action's own hold-and-tap state machine. The keys of one never reach the other's.
-    var dictateTrigger: Trigger
-    var askTrigger: Trigger
-    /// Whose trigger runs the take under way (or the last one).
-    var taking = Action.dictate
-    /// The trigger of the take under way.
-    var trigger: Trigger {
-        get { taking == .ask ? askTrigger : dictateTrigger }
-        set { if taking == .ask { askTrigger = newValue } else { dictateTrigger = newValue } }
-    }
+    /// The dictation keys' hold-and-tap state machine.
+    var trigger = Trigger(.oneKey(lone: false))
     var timer: Task<Void, Never>?
     let recorder = Recorder()
     /// Starting the mic can take a few hundred ms. Doing it here, in order,
@@ -186,12 +156,11 @@ final class AppModel {
     /// Register a released take before closing the mic.
     @ObservationIgnored var takes = TakeQueue<Recording>()
     var take: Int { takes.lastID }
-    var switched = false
     #if DEBUG || LIVE_TEST
         /// `just live-test` only: a recording to play in place of the mic on the next listen.
         var liveTestFeed: (url: URL, gain: Float)?
     #endif
-    /// Context preparation and assistant lookups use no cleanup provider.
+    /// Context preparation uses no cleanup provider.
     func pipeline() -> Pipeline? {
         speechModels.engine.map { pipeline(speech: $0) }
     }
@@ -213,52 +182,19 @@ final class AppModel {
     /// How long key release → paste may wait for the project's words.
     static let longestContextWait: Duration = .milliseconds(100)
 
-    /// How this request started, which decides dictation or a question.
-    var start = Route.Start.dictationKey
-    /// When the last request's recording ended: where "end of question → first audio" starts.
-    var released = ContinuousClock.now
-    /// The look at the front window for this question, started at key-down for
-    /// the assistant key.
-    let askPointer = AskPointer()
-    var screen: Task<ScreenReader.Observation?, Never>?
-    /// `screen`'s scroll watch, until an answer takes the look.
-    var lookWatch: ScrollWatch.Token?
-    /// The active answer or local notice. Its speaker identifies callbacks from this playback.
-    var activeAnswer: (speaker: Speaker, task: Task<Void, Never>)?
-    var speaker: Speaker? { activeAnswer?.speaker }
-    /// Where the assistant's marks are drawn: no window until the first mark,
-    /// and the marks of the answer being spoken.
-    let overlay = OverlayCanvas()
-    var marks: MarkStage?
     /// The voice on this Mac the user picked (Kokoro) once it's
     /// loaded, and which one it is; Apple's voice until then.
     var localVoice: (voice: any TextToSpeech, pick: LocalVoice)?
     var loadingVoice: Task<Void, Never>?
     let appleVoice = AppleVoice()
 
-    /// When a hands-free question is over (`DictationEnd`), and the loop feeding it.
-    var dictationEnd: DictationEnd?
-    var ending: Task<Void, Never>?
-    /// The look at the screen and the brain's connection were started early for this turn.
-    var preparedToAnswer = false
-    /// The assistant's conversation:
-    /// earlier questions and what was heard of their answers, in memory only, never logged.
-    var conversation: Conversation?
-    /// The follow-up window after an answer: the assistant's key in it continues the
-    /// conversation.
-    var followUp: Task<Void, Never>?
-
     init() {
         let testing = AppDefaults.snapshotting || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"
         let text = DownloadedText.app(removesReplaced: !testing)
         library = LocalLibrary(text: text)
         providers = ProviderSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys, localText: text)
-        let dictation = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
-        keys = dictation
-        askKeys = Self.loadAskKeys(dictation: dictation)
+        keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
         keepHistory = AppDefaults.shared.object(forKey: Self.historyKey) as? Bool ?? true
-        dictateTrigger = Trigger(.oneKey(lone: false))
-        askTrigger = Trigger(.oneKey(lone: false))
         if keepHistory {
             recent = history.load()
             loadTotals()
@@ -267,10 +203,9 @@ final class AppModel {
         doing.model = self
         keyMonitor.onControl = { [weak self] down in self?.doing.key(down: down) }
         keyMonitor.keepsEscape = { [weak self] in self?.doing.holdsEscape ?? false }
-        assistant.onSelectionChange = { [weak self] activationChanged in
+        assistant.onSelectionChange = { [weak self] _ in
             self?.doing.settingsChanged()
-            self?.assistantSelectionChanged()
-            if activationChanged { self?.useAssistant() }
+            self?.loadVoice()
         }
         useKeys()
         Task { await prepare() }
@@ -307,7 +242,7 @@ final class AppModel {
             phase = .idle
             status = "Ready. \(howTo)"
             checkKeyAccess()
-            useAssistant()
+            loadVoice()
             // Snapshot and live-test runs leave the Mac's models as they found them.
             if !AppDefaults.snapshotting, ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] != "1" {
                 library.replaceDownloadedText(inUse: providers.usesDownloadedText, defaults: AppDefaults.shared)

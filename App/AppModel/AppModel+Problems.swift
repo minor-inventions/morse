@@ -7,7 +7,6 @@ extension AppModel {
     /// Something stopped a dictation: say so in the pill and the popover. `detail`
     /// (an error's own words) goes to the log only.
     func fail(_ problem: Problem, detail: String? = nil) {
-        endConversation(.failed)
         currentProblem = problem
         phase = .problem
         status = problem.message

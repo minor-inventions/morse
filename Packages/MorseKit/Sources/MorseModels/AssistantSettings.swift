@@ -4,15 +4,14 @@ import MorseVoice
 import Observation
 
 /// What the user picked for the assistant in Settings: off, a cloud model, or a server on
-/// this Mac, and whether it may see a picture of the window. Off
-/// out of the box.
+/// this Mac, and the voice. Off out of the box.
 /// Preferences hold choices and opaque account IDs. Keys and ChatGPT credentials live in Keychain.
 @MainActor
 @Observable
 public final class AssistantSettings {
-    /// Where the answers come from.
+    /// Which model the assistant uses.
     public enum Brain: String, CaseIterable, Sendable {
-        /// No assistant: ⌥⇧Space isn't taken.
+        /// No assistant: Do it is off.
         case off
         /// A cloud provider, with window context only when supported.
         case cloud
@@ -75,10 +74,7 @@ public final class AssistantSettings {
         didSet { saveChoice(localServer?.absoluteString ?? "", for: Keys.address) }
     }
     public var localModel: String { didSet { saveChoice(localModel, for: Keys.localModel) } }
-    /// "Let the assistant see a picture of the window": off by default, and Screen
-    /// Recording is asked for only when it's turned on.
-    public var seesPictures: Bool { didSet { defaults.set(seesPictures, forKey: Keys.pictures) } }
-    /// Which voice speaks the answers, on this Mac: Kokoro.
+    /// Which voice speaks the assistant's replies, on this Mac: Kokoro.
     public var localVoice: LocalVoice { didSet { defaults.set(localVoice.rawValue, forKey: Keys.localVoice) } }
     /// Bumped when a key is saved, so views asking `hasKey` update.
     var keysChanged = 0
@@ -98,7 +94,6 @@ public final class AssistantSettings {
         static let hostID = "chatGPTHostID"
         static let address = "assistantLocalAddress"
         static let localModel = "assistantLocalModel"
-        static let pictures = "assistantPictures"
         static let localVoice = "assistantLocalVoice"
     }
 
@@ -151,7 +146,6 @@ public final class AssistantSettings {
         cloudModels = defaults.dictionary(forKey: Keys.models) as? [String: String] ?? [:]
         localAddress = defaults.string(forKey: Keys.address) ?? Self.localAddress
         localModel = defaults.string(forKey: Keys.localModel) ?? Self.localModel
-        seesPictures = defaults.bool(forKey: Keys.pictures)
         localVoice = defaults.string(forKey: Keys.localVoice).flatMap(LocalVoice.init(rawValue:)) ?? .kokoro
         updateSelection()
     }
@@ -175,9 +169,6 @@ public final class AssistantSettings {
         updateSelection()
     }
 
-    /// The model on this Mac gets only finished questions and spoken follow-ups.
-    public var spokenQuestionsOnly: Bool { brain == .onDevice }
-
     public var chatGPTHostID: UUID {
         if let saved = defaults.string(forKey: Keys.hostID).flatMap(UUID.init(uuidString:)) { return saved }
         let id = UUID()
@@ -187,18 +178,6 @@ public final class AssistantSettings {
 
     private func remember(_ account: ChatGPTAccount) {
         if !chatGPTIDs.contains(account.id) { chatGPTIDs.append(account.id) }
-    }
-
-    /// A credential failure can stop the current answer before the stream reports
-    /// its error. Keep the reason available to the speaker even with Settings closed.
-    public var accountIssue: ChatGPTError? {
-        guard brain == .cloud, cloud == .chatGPT else { return nil }
-        return switch chatGPTAccount?.status {
-        case .signedOut: .signIn
-        case .limited: .usageLimit
-        case .needsPermission, .denied: .permission
-        case .ready, nil: nil
-        }
     }
 
     private var modelSlot: String? {
@@ -257,7 +236,7 @@ public final class AssistantSettings {
 
     public private(set) var selection: ModelSelection?
     public private(set) var isOn = false
-    /// Capture this at release. Even changing away and back ends the old question.
+    /// Bumped on every change of model or credential.
     public private(set) var selectionRevision = 0
     @ObservationIgnored public var onSelectionChange: ((_ activationChanged: Bool) -> Void)?
 
@@ -306,36 +285,5 @@ public final class AssistantSettings {
         isOn = enabled
         selectionRevision += 1
         onSelectionChange?(activationChanged)
-    }
-
-    /// Who the question goes to, for Settings and the voice's errors.
-    public var destination: String {
-        switch brain {
-        case .off: "nobody"
-        case .cloud: cloud.name
-        case .local: "the server on this Mac"
-        case .onDevice: "this Mac"
-        }
-    }
-
-    /// Where the next question goes, for `Warmup`: the cloud provider's address, nil for
-    /// a server on this Mac (nothing to warm) or none picked. Reads no key.
-    public var warmupURL: URL? {
-        guard brain == .cloud else { return nil }
-        switch cloud {
-        case .anthropic: return AnthropicCleanup.endpoint
-        case .openAI: return OpenAICompatibleCleanup.openAI
-        case .chatGPT: return nil
-        }
-    }
-
-    /// The assistant for the current choices, reading the key from the Keychain. Throws
-    /// `AssistantError.notSetUp` saying what's missing.
-    public func makeAssistant() throws -> any Assistant {
-        guard let selection else {
-            if brain == .local { throw AssistantError.notSetUp("The assistant's server must be on this Mac.") }
-            throw AssistantError.notSetUp("Pick a model for the assistant in Settings.")
-        }
-        return try providers.assistant(for: selection)
     }
 }

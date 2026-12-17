@@ -132,9 +132,6 @@ final class DoCoordinator {
     private func listen() -> String? {
         guard let model, model.phase != .listening, model.phase != .working else { return nil }
         if session.phase.isRunning { session.stop("Stopped for a new request") }
-        if model.activeAnswer != nil || model.phase == .answering || model.phase == .looking {
-            model.stopAnswer(ending: true)
-        }
         guard let engine = model.speechModels.engine else {
             return "The speech model isn't ready yet."
         }
@@ -159,7 +156,7 @@ final class DoCoordinator {
         }
         // Asked once, before the first request, so no run overlaps System Settings. Without
         // it the planner works from the app's controls. Morse reopens once it's switched on.
-        if !ScreenPicture.isAllowed, !AppDefaults.shared.bool(forKey: Self.askedScreenKey) {
+        if !ScreenFrame.isAllowed, !AppDefaults.shared.bool(forKey: Self.askedScreenKey) {
             AppDefaults.shared.set(true, forKey: Self.askedScreenKey)
             model.openScreenRecording()
             return "Allow Screen Recording so Morse can see the screen, then try again."
@@ -270,13 +267,12 @@ final class DoCoordinator {
     }
 }
 
-/// The key: never one dictation, the assistant or macOS already uses.
+/// The key: never one dictation or macOS already uses.
 extension DoCoordinator {
     func refused(_ key: Shortcut) -> String? {
         guard let model else { return nil }
         if key.isLone { return "Use a combination with ⌃, ⌥ or ⌘." }
         if model.keys.active.values.contains(key) { return "That’s the dictation key." }
-        if model.askKeys.active.values.contains(key) { return "That’s the assistant key." }
         if SystemShortcuts.enabled().contains(key) { return "macOS already uses \(key.label)." }
         return nil
     }

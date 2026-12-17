@@ -1,16 +1,13 @@
 /// Each tip disappears when the user tries it or dismisses it.
 public enum HomeTip: String, CaseIterable, Sendable {
-    /// Ask about what's on your screen.
-    case askScreen
     /// Morse spells your project's names; add others in Dictionary.
     case projectNames
 }
 
 /// Dictation shows at most one tip, based on what the user has tried.
 public struct HomeTips: Equatable, Sendable {
-    /// Preferences keys: the closed tips' ids, and whether the user has ever asked.
+    /// Preferences key: the closed tips' ids.
     public static let closedKey = "closedTips"
-    public static let askedKey = "askedOnce"
 
     /// Where the tip sits: never above the history.
     public enum Place: Equatable, Sendable {
@@ -27,13 +24,10 @@ public struct HomeTips: Equatable, Sendable {
     /// - Parameters:
     ///   - closed: ids of tips the user closed.
     ///   - hasOwnWords: Dictionary has a word the user added.
-    ///   - hasAsked: the user has asked the assistant something.
-    ///   - canAsk: the assistant is on, has an Ask key and supports screen questions.
-    public init(closed: Set<String>, hasOwnWords: Bool, hasAsked: Bool, canAsk: Bool) {
+    public init(closed: Set<String>, hasOwnWords: Bool) {
         let open = HomeTip.allCases.filter { !closed.contains($0.rawValue) }
         tip = open.first { tip in
             switch tip {
-            case .askScreen: canAsk && !hasAsked
             case .projectNames: !hasOwnWords
             }
         }

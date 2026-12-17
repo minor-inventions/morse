@@ -11,20 +11,18 @@ import SwiftUI
     var offset: CGFloat = 0
 }
 
-/// Two views of one local history. Retention and clearing apply to both.
+/// The dictation history, kept on this Mac for a week.
 struct HomeView: View {
     @Bindable var model: AppModel
-    let scope: HistorySearch.Scope
     @Bindable var state: HistoryPage
     @State private var position = ScrollPosition()
-    var openAssistantSettings: (() -> Void)?
+    private let scope = HistorySearch.Scope.dictations
     @State private var copyRevision = 0
     @State private var showingClearFailure = false
     @State private var confirmingClear = false
     @State private var confirmingStopKeeping = false
     @State private var hasOwnWords = true
     @AppStorage(HomeTips.closedKey, store: AppDefaults.shared) private var closedTips = ""
-    @AppStorage(HomeTips.askedKey, store: AppDefaults.shared) private var askedOnce = false
     @FocusState private var focus: Focus?
     @Environment(\.calendar) private var calendar
 
@@ -32,9 +30,9 @@ struct HomeView: View {
 
     var body: some View {
         let hasEntries = model.recent.entries.contains(where: scope.includes)
-        let apps = scope == .dictations ? HistorySearch.apps(in: model.recent) : []
+        let apps = HistorySearch.apps(in: model.recent)
         let app = apps.first { $0.id == state.filteredAppID }
-        let page: MainView.Page = scope == .dictations ? .home : .questions
+        let page = MainView.Page.home
         return ScrollViewReader { scroll in
             GeometryReader { space in
                 let inset = Look.inset(for: space.size.width)
@@ -42,8 +40,7 @@ struct HomeView: View {
                     model.recent, query: "", scope: scope, bundleID: app?.id, calendar: calendar)
                 // History's own numbers beside it, when the page is wide enough for both.
                 let wide =
-                    hasEntries && scope == .dictations
-                    && space.size.width - 2 * inset - Look.panelWidth >= HomeColumn.minPageWidth
+                    hasEntries && space.size.width - 2 * inset - Look.panelWidth >= HomeColumn.minPageWidth
                 let week = wide ? WeekSummary(model.recent.entries, calendar: calendar) : nil
                 let insights = wide ? InsightsSummary(model.totals, calendar: calendar) : nil
                 let tip = tips.tip
@@ -54,14 +51,10 @@ struct HomeView: View {
                         let compact = inset == Look.formMargin
                         VStack(alignment: .leading, spacing: 0) {
                             PageBar(title: page.title, compact: compact) {
-                                FeatureSwitch(model: model, page: page, openAssistant: openAssistantSettings)
+                                FeatureSwitch(model: model, page: page)
                                 Spacer(minLength: 0)
                                 HStack(spacing: Look.Space.x8) {
                                     if !apps.isEmpty { appFilter(apps, selected: app, compact: compact) }
-                                    if let openAssistantSettings {
-                                        AssistantModelButton(
-                                            model: model, compact: compact, open: openAssistantSettings)
-                                    }
                                     historyControls
                                 }
                                 .buttonStyle(.borderless)
@@ -123,12 +116,6 @@ struct HomeView: View {
         .foregroundStyle(Look.ink)
         // Dictionary is a page of this window: coming back here reads the file again.
         .task { hasOwnWords = !AppDefaults.dictionary.words.load().entries.isEmpty }
-        .task(id: model.assistant.pausedSelection) {
-            guard scope == .questions, !AppDefaults.snapshotting, model.assistant.pausedSelection != nil else {
-                return
-            }
-            await model.library.refresh()
-        }
         .task(id: copyRevision) {
             guard state.copied != nil else { return }
             do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
@@ -146,7 +133,7 @@ struct HomeView: View {
         }
         #if DEBUG
             .task {
-                if scope == .dictations, let id = model.snapshotHomeAppID {
+                if let id = model.snapshotHomeAppID {
                     state.filteredAppID = id
                     return
                 }
@@ -158,8 +145,8 @@ struct HomeView: View {
         #endif
     }
 
-    private func copy(_ entry: RecentDictations.Entry, question: Bool = false) {
-        let written = Inserter.copy(question ? entry.text : entry.historyCopyText)
+    private func copy(_ entry: RecentDictations.Entry) {
+        let written = Inserter.copy(entry.historyCopyText)
         state.copied = written ? entry.id : nil
         copyRevision += 1
     }
@@ -172,14 +159,10 @@ struct HomeView: View {
 
     /// Do not teach dictation while the feature is turned off.
     private var tips: HomeTips {
-        guard scope == .dictations, model.dictationEnabled else {
-            return HomeTips(
-                closed: Set(HomeTip.allCases.map(\.rawValue)), hasOwnWords: true, hasAsked: true, canAsk: false)
+        guard model.dictationEnabled else {
+            return HomeTips(closed: Set(HomeTip.allCases.map(\.rawValue)), hasOwnWords: true)
         }
-        let asked = askedOnce || model.recent.entries.contains { $0.answer != nil }
-        return HomeTips(
-            closed: HomeTips.closed(from: closedTips), hasOwnWords: hasOwnWords, hasAsked: asked,
-            canAsk: !model.heardAskKeys.active.isEmpty && !model.assistant.spokenQuestionsOnly)
+        return HomeTips(closed: HomeTips.closed(from: closedTips), hasOwnWords: hasOwnWords)
     }
 
     private func appFilter(_ apps: [HistorySearch.App], selected: HistorySearch.App?, compact: Bool) -> some View {
@@ -215,7 +198,7 @@ struct HomeView: View {
     private var historyControls: some View {
         let canClear = !model.recent.entries.isEmpty || model.historyClearFailures > 0
         let rows =
-            [PickList.Row.choice(id: "keep", name: "Keep both histories for 7 days")]
+            [PickList.Row.choice(id: "keep", name: "Keep history for 7 days")]
             + (canClear ? [.action(id: "clear", name: "Clear all Morse history…")] : [])
         return PaperPicker(
             title: "History options", rows: rows, current: model.keepHistory ? "keep" : nil, edge: .trailing
@@ -242,7 +225,7 @@ struct HomeView: View {
         }
         .help("History options")
         .confirmationDialog(
-            "Clear Dictation and Assistant history?", isPresented: $confirmingClear, titleVisibility: .visible
+            "Clear Morse history?", isPresented: $confirmingClear, titleVisibility: .visible
         ) {
             Button("Clear all history", role: .destructive) {
                 state.selected = nil
@@ -252,21 +235,14 @@ struct HomeView: View {
             }
         } message: {
             Text(
-                "This permanently deletes all dictations, questions and answers in Morse, including hidden entries. Your provider’s own history stays separate."
+                "This permanently deletes all dictations in Morse, including hidden entries. Your provider’s own history stays separate."
             )
         }
     }
 
     private var empty: some View {
         VStack(alignment: .leading, spacing: Look.Space.x8) {
-            if scope == .dictations {
-                Text("Your dictations from every app will appear here.")
-            } else if !model.assistant.isOn, model.assistant.pausedSelection == nil, let openAssistantSettings {
-                Text("Choose a model to turn on Assistant.")
-                Button("Choose a model…", action: openAssistantSettings).settingsLink()
-            } else {
-                Text("Your questions and answers will appear here.")
-            }
+            Text("Your dictations from every app will appear here.")
         }
         .font(Look.body)
         .foregroundStyle(Look.windowHint)
@@ -284,8 +260,7 @@ struct HomeView: View {
                 ForEach(day.entries) { entry in
                     HistoryRow(
                         entry: entry, selected: entry.id == state.selected, keyboardFocus: focus == .results,
-                        copied: state.copied == entry.id, copy: { copy(entry) },
-                        copyQuestion: { copy(entry, question: true) }
+                        copied: state.copied == entry.id, copy: { copy(entry) }
                     )
                     .id(entry.id)
                     .onTapGesture {
@@ -294,10 +269,7 @@ struct HomeView: View {
                         focus = .results
                     }
                     .contextMenu {
-                        Button(entry.copyLabel) { copy(entry) }
-                        if entry.hasCopyableAnswer {
-                            Button("Copy question") { copy(entry, question: true) }
-                        }
+                        Button("Copy dictation") { copy(entry) }
                     }
                 }
                 // Without the side column, the tip waits after the first day, never above it.

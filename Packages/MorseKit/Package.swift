@@ -16,22 +16,18 @@ let services = [
     "MorseModels",  // Model providers, keys and ChatGPT sign-in; each feature keeps its own model choice.
     "MorseKeys",  // Hotkeys.
     "MorseContext",  // What's on screen and in front: Accessibility, the screen picture, privacy.
-    "MorseTurnTaking",  // The end of a spoken turn.
     "MorseOverlay",  // Drawing over the screen.
-    "MorseLocator",  // Finding what a mark names on screen.
 ]
 // Features use shared services, never another feature or the shell.
 let features = [
     "dictation": ["MorsePipeline", "MorseCodeWords", "MorseInsert"],
-    // MorseAgent is the old Ask, which the rebuilt assistant replaces.
-    "assistant": ["MorseAgent", "MorseDo", "MorseDecide"],
+    "assistant": ["MorseDo", "MorseDecide"],
 ]
-// The app's own logic: which feature a take goes to. May use any feature.
+// The app's own logic: takes and their privacy. May use any feature.
 let shell = ["MorseShell"]
 // Tools and tests outside the app may use anything.
 let tools = [
-    "MorseEval", "morse-eval", "morse-record", "morse-marks", "morse-locate",
-    "morse-do", "morse-decide", "MorseKitTests",
+    "MorseEval", "morse-eval", "morse-record", "morse-do", "morse-decide", "MorseKitTests",
 ]
 // A feature-to-feature dependency allowed for now, as "From -> To", each with the change
 // that removes it. The check fails on one that no longer exists, so the list only shrinks.
@@ -74,26 +70,17 @@ let package = Package(
         .target(name: "MorseContext", dependencies: ["MorseCore"]),
         .target(name: "MorseInsert", dependencies: ["MorseCore"]),
         .target(name: "MorseKeys"),
-        .target(name: "MorseModels", dependencies: ["MorseCore", "MorseContext", "MorseVoice"]),
+        .target(name: "MorseModels", dependencies: ["MorseCore", "MorseContext"]),
         .target(name: "MorseCodeWords", dependencies: ["MorseCore"]),
         .target(
             name: "MorsePipeline",
             dependencies: ["MorseCore", "MorseSpeech", "MorseContext", "MorseModels", "MorseCodeWords"]),
-        // Routes each take to dictation or the assistant, by how it started.
-        .target(name: "MorseShell", dependencies: ["MorseCore", "MorseContext", "MorsePipeline"]),
-        // The end of a spoken turn.
-        .target(name: "MorseTurnTaking", dependencies: ["MorseCore"]),
-        // The assistant's voice and glue.
+        // One take at a time, and its privacy from key-down to paste.
+        .target(name: "MorseShell", dependencies: ["MorseContext"]),
+        // The assistant's voice.
         .target(name: "MorseVoice", dependencies: ["MorseCore"]),
-        .target(
-            name: "MorseAgent",
-            dependencies: [
-                "MorseCore", "MorseContext", "MorseModels", "MorseVoice", "MorseOverlay", "MorseLocator",
-            ]),
-        // Marks on the screen while Morse answers.
-        .target(name: "MorseOverlay", dependencies: ["MorseCore", "MorseContext", "MorseLocator"]),
-        // Finds what a mark names on screen: Accessibility, then text read off the picture.
-        .target(name: "MorseLocator", dependencies: ["MorseCore", "MorseContext"]),
+        // Marks drawn over the screen: circles, arrows, labels.
+        .target(name: "MorseOverlay", dependencies: ["MorseCore"]),
         // The computer-use agent: the command grammar, the planner's turn, the run, the dry
         // run, the live executor and its safety gate. Shared services only, no other feature.
         .target(name: "MorseDo", dependencies: ["MorseContext", "MorseCore", "MorseDecide", "MorseModels"]),
@@ -108,12 +95,6 @@ let package = Package(
                 "MorseEval",
             ]),
         .executableTarget(name: "morse-record", dependencies: ["MorseCore", "MorseAudio", "MorseEval"]),
-        // Films marks over a mock window offscreen, for PRs (`just marks-film`).
-        .executableTarget(
-            name: "morse-marks",
-            dependencies: ["MorseCore", "MorseContext", "MorseOverlay", "MorseAgent", "MorseLocator"]),
-        // The locator benchmark's runner (research/assistant/locator/).
-        .executableTarget(name: "morse-locate", dependencies: ["MorseCore", "MorseContext", "MorseLocator"]),
         // The agent from the command line (`just do`).
         .executableTarget(name: "morse-do", dependencies: ["MorseCore", "MorseDecide", "MorseDo", "MorseModels"]),
         // The decision judgment set's runner (`just decide-eval`).

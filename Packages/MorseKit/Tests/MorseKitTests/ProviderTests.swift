@@ -27,8 +27,8 @@ import Testing
                     return (
                         200,
                         """
-                        data: {"choices":[{"delta":{"content":"Draft."},"finish_reason":null}]}
-                        data: {"choices":[{"delta":{},"finish_reason":"stop"}]}
+                        data: {"type":"response.output_text.delta","delta":"Draft."}
+                        data: {"type":"response.completed"}
                         """
                     )
                 case "api.anthropic.com":
@@ -45,10 +45,10 @@ import Testing
                 default: throw URLError(.badURL)
                 }
             })
-        let draft = try providers.assistant(for: ModelSelection(connection: .openAI, modelID: "writer"))
-        let review = try providers.assistant(for: ModelSelection(connection: .anthropic, modelID: "critic"))
-        async let first = draft.answer(Question(text: "draft-only")).reduce("", +)
-        async let second = review.answer(Question(text: "review-only")).reduce("", +)
+        let draft = try providers.planner(for: ModelSelection(connection: .openAI, modelID: "writer"))
+        let review = try providers.planner(for: ModelSelection(connection: .anthropic, modelID: "critic"))
+        async let first = draft.plan(PlannerTurn(instructions: "", text: "draft-only", frame: nil)).reduce("", +)
+        async let second = review.plan(PlannerTurn(instructions: "", text: "review-only", frame: nil)).reduce("", +)
         let replies = try await [first, second]
         #expect(replies == ["Draft.", "Review."])
     }
@@ -67,17 +67,17 @@ import Testing
         settings.cloudModel = "critic"
         try test.providers.saveKey("critic-key", for: .api(.anthropic))
         let review = try #require(settings.selection)
-        let first = try settings.providers.assistant(for: draft)
-        let second = try settings.providers.assistant(for: review)
-        #expect((first as? OpenAICompatibleAssistant)?.model == "writer")
-        #expect((first as? OpenAICompatibleAssistant)?.key == "writer-key")
-        #expect((second as? AnthropicAssistant)?.model == "critic")
+        let first = try settings.providers.planner(for: draft)
+        let second = try settings.providers.planner(for: review)
+        #expect((first as? ResponsesPlanner)?.model == "writer")
+        #expect((first as? ResponsesPlanner)?.key == "writer-key")
+        #expect((second as? AnthropicPlanner)?.model == "critic")
         #expect(settings.selection == review)
     }
 }
 
 extension ProviderTests {
-    @Test("Changing the destination invalidates a pending question even after switching back")
+    @Test("Changing the destination bumps the revision even after switching back")
     @MainActor func pendingQuestion() {
         let settings = test.providers.assistant
         settings.brain = .local
@@ -119,8 +119,8 @@ extension ProviderTests {
         settings.cloud = .anthropic
         try test.providers.saveKey("openai-only", for: .api(.openAI))
         #expect(!test.providers.hasKey(.api(.anthropic)))
-        #expect(throws: AssistantError.self) { try settings.makeAssistant() }
+        #expect(throws: AssistantError.self) { try settings.makePlanner() }
         settings.cloud = .openAI
-        #expect((try settings.makeAssistant() as? OpenAICompatibleAssistant)?.key == "openai-only")
+        #expect((try settings.makePlanner() as? ResponsesPlanner)?.key == "openai-only")
     }
 }

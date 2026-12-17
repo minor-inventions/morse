@@ -29,9 +29,9 @@ public protocol Planner: Sendable {
 
 /// The planners Morse has, each a thin client of one provider's streaming API.
 public enum Planners {
-    /// A picture of the whole screen takes longer to read than a window's: as long as the
-    /// assistant waits for a local model's first word.
-    static let timeout = OpenAICompatibleAssistant.timeout
+    /// How long to wait for the first byte: a picture of the whole screen takes a few seconds
+    /// to read.
+    static let timeout: TimeInterval = 30
 
     /// OpenAI's Responses API, with the user's API key.
     public static func openAI(model: String, key: String, http: any HTTP = URLSession.cleanup) -> any Planner {
@@ -172,21 +172,33 @@ struct AnthropicPlanner: Planner {
             body: body(turn), timeout: Planners.timeout, event: Self.event, whole: Self.whole)
     }
 
-    /// The assistant's reading of each event, except that a reply stopped by the token
-    /// limit is cut off (its last line may be half written, and would still read as a
-    /// command), and each text block after the first starts on a new line (a preamble block
-    /// would otherwise run into the first command).
+    /// Each streamed event's text. A reply stopped by the token limit is cut off (its last
+    /// line may be half written, and would still read as a command), and each text block
+    /// after the first starts on a new line (a preamble block would otherwise run into the
+    /// first command).
     @Sendable static func event(_ json: [String: Any]) throws -> StreamEvent? {
         let delta = json["delta"] as? [String: Any]
-        if json["type"] as? String == "message_delta", delta?["stop_reason"] as? String == "max_tokens" {
-            throw AssistantError.cutOff
+        switch json["type"] as? String {
+        case "content_block_start":
+            let text = (json["content_block"] as? [String: Any])?["type"] as? String == "text"
+            return text && (json["index"] as? Int ?? 0) > 0 ? StreamEvent(text: "\n") : nil
+        case "content_block_delta":
+            guard delta?["type"] as? String == "text_delta" else { return nil }
+            return StreamEvent(text: delta?["text"] as? String ?? "")
+        case "message_delta":
+            switch delta?["stop_reason"] as? String {
+            case "max_tokens": throw AssistantError.cutOff
+            case "refusal": throw AssistantError.refused
+            default: return nil
+            }
+        case "message_stop":
+            return StreamEvent(ended: true)
+        case "error":
+            let kind = (json["error"] as? [String: Any])?["type"] as? String
+            throw kind == "overloaded_error" || kind == "rate_limit_error" ? AssistantError.busy : .cutOff
+        default:
+            return nil
         }
-        if json["type"] as? String == "content_block_start",
-            (json["content_block"] as? [String: Any])?["type"] as? String == "text", (json["index"] as? Int ?? 0) > 0
-        {
-            return StreamEvent(text: "\n")
-        }
-        return try AnthropicAssistant.event(json)
     }
 
     @Sendable static func whole(_ reply: [String: Any]) throws -> String {
@@ -211,7 +223,7 @@ struct AnthropicPlanner: Planner {
             // A turn is a handful of command lines; this only stops a runaway reply.
             "max_tokens": 1024,
             // The instructions never change between turns: cached.
-            "system": [["type": "text", "text": turn.instructions, "cache_control": AnthropicAssistant.cache]],
+            "system": [["type": "text", "text": turn.instructions, "cache_control": ["type": "ephemeral"]]],
             "messages": [["role": "user", "content": content]],
             "stream": true,
         ]

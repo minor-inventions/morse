@@ -86,9 +86,8 @@ struct SidebarCompanion: View {
         guard !reduceMotion else { return .zero }
         switch selection {
         case .home: return CGSize(width: -0.5, height: 0.5)
-        case .questions: return CGSize(width: -0.9, height: 1)
-        case .words: return CGSize(width: -1.15, height: 1.35)
-        case .settings: return CGSize(width: -1.35, height: 1.8)
+        case .words: return CGSize(width: -0.9, height: 1)
+        case .settings: return CGSize(width: -1.15, height: 1.35)
         }
     }
 }

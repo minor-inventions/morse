@@ -3,6 +3,9 @@
 Measures how well each way of pointing lands on the right thing, how often it marks the
 wrong thing, and how long it takes. Results and what they decided:
 [`docs/research/assistant-locator.md`](../../../docs/research/assistant-locator.md).
+
+History: `MorseLocator` and `morse-locate` were removed with Ask, so running this needs a
+commit from before that change (`git log -- Packages/MorseKit/Sources/MorseLocator`).
 Nothing here opens the mic, captures the screen or asks for a permission.
 
 ## The cases

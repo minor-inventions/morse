@@ -1,11 +1,10 @@
 import SwiftUI
 
-/// The main window: Dictation, Assistant, Dictionary and Settings, or setup on the first launch.
+/// The main window: Dictation, Dictionary and Settings, or setup on the first launch.
 struct MainView: View {
     let model: AppModel
     let updates: Updates
     @State private var home = HistoryPage()
-    @State private var questions = HistoryPage()
     @AppStorage(MainWindow.pageKey, store: AppDefaults.shared) private var page = Page.home
 
     var body: some View {
@@ -35,17 +34,11 @@ struct MainView: View {
     }
 
     private var pages: some View {
-        let copied = page == .home ? home.copied != nil : page == .questions && questions.copied != nil
-        return SidebarLayout(selection: page, copied: copied) {
+        SidebarLayout(selection: page, copied: page == .home && home.copied != nil) {
             MainSidebar(page: timedPage)
         } page: {
             switch page {
-            case .home: HomeView(model: model, scope: .dictations, state: home)
-            case .questions:
-                HomeView(model: model, scope: .questions, state: questions) {
-                    MainWindow.settings.show(.assistant, returningTo: .questions)
-                    timedPage.wrappedValue = .settings
-                }
+            case .home: HomeView(model: model, state: home)
             case .settings: SettingsView(model: model, updates: updates)
             case .words:
                 GeometryReader { space in

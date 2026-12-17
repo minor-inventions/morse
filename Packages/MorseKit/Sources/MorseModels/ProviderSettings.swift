@@ -200,22 +200,6 @@ public final class ProviderSettings {
         assistant.credentialChanged(key)
     }
 
-    public func answerFailed(_ error: AssistantError, for revision: Int) {
-        guard assistant.selectionRevision == revision else { return }
-        guard let item = assistant.selectedItem else { return }
-        if error == .badKey { rejectKey(item) }
-        if error == .badModel {
-            requests[item] = nil
-            if let selected = assistant.selection, selected.connection.requiresCatalog {
-                catalogs[selected.connection]?.removeAll { $0.id == selected.modelID }
-            }
-            issues[item] = "Model unavailable"
-        }
-        if item == .local && (error == .unreachable || error == .offline) {
-            issues[item] = "Server unavailable"
-        }
-    }
-
     public func rejectKey(_ item: ProviderItem) {
         if let key = account(item) { rejected.insert(key) }
     }

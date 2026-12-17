@@ -61,7 +61,21 @@ public enum Leftovers {
         removeOnce(deciderFolder, key: removedDeciderKey, defaults: defaults, store: store, files: files)
     }
 
-    /// One model folder in `store`, until `key` says it's gone.
+    /// Set once the old Ask assistant's debug snapshots are gone or were never here: screen
+    /// pictures and what was sent, kept only behind a hidden switch. Do it replaced Ask.
+    public static let removedAskDebugKey = "askDebugRemoved"
+    /// `~/Library/Application Support/Morse`, where Ask kept `Debug/`.
+    public static var askFolder: URL {
+        URL.applicationSupportDirectory.appending(path: "Morse", directoryHint: .isDirectory)
+    }
+
+    public static func removeAskDebug(
+        defaults: UserDefaults, folder: URL = askFolder, files: FileManager = .default
+    ) -> Outcome {
+        removeOnce("Debug", key: removedAskDebugKey, defaults: defaults, store: folder, files: files)
+    }
+
+    /// One folder in `store`, until `key` says it's gone.
     private static func removeOnce(
         _ folder: String, key: String, defaults: UserDefaults, store: URL, files: FileManager
     ) -> Outcome {

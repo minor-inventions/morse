@@ -30,7 +30,7 @@ import Testing
         #expect(fixture.reopen().configured == [.api(.ollama)])
     }
 
-    @Test("Adding and browsing leave the conversation alone. A switch publishes one complete destination.")
+    @Test("Adding and browsing change nothing. A switch publishes one complete destination.")
     func independentChoices() throws {
         let settings = test.reopen(
             http: ProviderTestHTTP { _ in
@@ -80,11 +80,11 @@ extension ProviderSettingsTests {
         #expect(!settings.canUse(choice) && !settings.canUse(.openAI))
         try settings.saveKey("new", for: api)
         #expect(settings.problem(api) == nil && settings.hasKey(api))
-        #expect((try assistant.makeAssistant() as? OpenAICompatibleAssistant)?.key == "new")
+        #expect((try assistant.makePlanner() as? ResponsesPlanner)?.key == "new")
         #expect((cleanup.makeCleanup() as? OpenAICompatibleCleanup)?.key == "new")
         try settings.saveKey(nil, for: api)
         #expect(!settings.hasKey(api))
-        #expect(throws: AssistantError.self) { try assistant.makeAssistant() }
+        #expect(throws: AssistantError.self) { try assistant.makePlanner() }
         #expect((cleanup.makeCleanup() as? Unavailable)?.reason == .noKey)
         #expect(!settings.select(choice))
         #expect(assistant.selection == choice && cleanup.provider == .openAI)
@@ -163,12 +163,12 @@ extension ProviderSettingsTests {
         #expect(test.reopen().assistant.selection == second)
         _ = try await accounts.signOut(b.id)
         #expect(!settings.select(second))  // The cached menu item must not reactivate the plan.
-        #expect(!assistant.isOn && assistant.selectedItem == nil && assistant.accountIssue == .signIn)
-        #expect(throws: AssistantError.self) { try assistant.makeAssistant() }
+        #expect(!assistant.isOn && assistant.selectedItem == nil && assistant.chatGPTAccount?.status == .signedOut)
+        #expect(throws: AssistantError.self) { try assistant.makePlanner() }
         #expect(settings.problem(.chatGPT(b.id)) == "Sign in again")
         #expect(test.reopen().assistant.selectedItem == nil)
         _ = try await accounts.complete(fixture.attempt, callback: fixture.callback, returning: b.id)
-        #expect(assistant.accountIssue == nil && !assistant.isOn)
+        #expect(assistant.chatGPTAccount?.status != .signedOut && !assistant.isOn)
         #expect(settings.status(.chatGPT(b.id)) == "Signed in")
         #expect(settings.select(second) && assistant.isOn)
         await #expect(throws: ChatGPTError.usageLimit) {
@@ -179,7 +179,7 @@ extension ProviderSettingsTests {
         try await accounts.resume(b.id)
         #expect(assistant.selection == second && assistant.isOn)
         #expect(settings.select(ModelSelection(connection: .openAI, modelID: "paid")))
-        #expect((try assistant.makeAssistant() as? OpenAICompatibleAssistant)?.key == "paid-key")
+        #expect((try assistant.makePlanner() as? ResponsesPlanner)?.key == "paid-key")
     }
 }
 

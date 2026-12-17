@@ -6,7 +6,8 @@ import Testing
 
 @testable import MorseModels
 
-@Suite struct ChatGPTAssistantTests {
+/// A ChatGPT plan behind Do it's planner: its models, its stream, and what its failures do to the account.
+@Suite struct ChatGPTPlanTests {
     @Test("A plan lists only visible models in account order and streams the selected one without API billing")
     func answers() async throws {
         let fixture = try ChatGPTFixture()
@@ -32,12 +33,10 @@ import Testing
                 #expect(body["store"] as? Bool == false && body["stream"] as? Bool == true)
                 #expect(body["model"] as? String == "z")
                 #expect(body["tools"] == nil && body["previous_response_id"] == nil)
-                #expect((body["instructions"] as? String)?.contains("You are Morse") == true)
+                #expect(body["instructions"] as? String == "Plan.")
                 let input = try #require(body["input"] as? [[String: Any]])
-                #expect(input.map { $0["role"] as? String } == ["user", "assistant", "user"])
-                let text = String(decoding: data, as: UTF8.self)
-                #expect(text.contains("old question") && text.contains("old reply"))
-                #expect(text.contains("Export") && text.contains("Where?"))
+                #expect(input.map { $0["role"] as? String } == ["user"])
+                #expect(String(decoding: data, as: UTF8.self).contains("Where?"))
                 let content = try #require(input.last?["content"] as? [[String: String]])
                 #expect(content.last?["image_url"] == "data:image/jpeg;base64,AQID")
                 return (
@@ -59,16 +58,17 @@ import Testing
         let models = try await providers.models(for: connection)
         #expect(models.map(\.id) == ["z", "a"])
         #expect(models.map(\.name) == ["Zoom", "Apple"])
-        let assistant = try providers.assistant(for: ModelSelection(connection: connection, modelID: "z"))
-        var question = Question(text: "Where?", screen: Screen(app: "Export", picture: Data([1, 2, 3])))
-        question.history = [Exchange(question: "old question", answer: "old reply")]
+        let planner = try providers.planner(for: ModelSelection(connection: connection, modelID: "z"))
         var pieces: [String] = []
-        for try await piece in assistant.answer(question) { pieces.append(piece) }
+        for try await piece in planner.plan(PlannerTurn(instructions: "Plan.", text: "Where?", frame: Data([1, 2, 3])))
+        {
+            pieces.append(piece)
+        }
         #expect(pieces == ["Top ", "right."])
     }
 }
 
-extension ChatGPTAssistantTests {
+extension ChatGPTPlanTests {
     @Test(
         "Signing out cancels requests before the headers arrive and between streamed lines", arguments: [true, false])
     func cancelOnSignOut(betweenLines: Bool) async throws {
@@ -79,10 +79,10 @@ extension ChatGPTAssistantTests {
         let pending = PendingRequest(betweenLines: betweenLines)
         let providers = ModelProviders(keys: keys, http: pending)
         let selection = ModelSelection(connection: .chatGPT(profile.id), modelID: "draft")
-        let assistant = try providers.assistant(for: selection)
+        let planner = try providers.planner(for: selection)
         let job = Task {
             defer { pending.started.continuation.finish() }
-            for try await _ in assistant.answer(Question(text: "Draft a reply")) {
+            for try await _ in planner.plan(Self.turn) {
                 pending.started.continuation.finish()
             }
         }
@@ -117,7 +117,9 @@ extension ChatGPTAssistantTests {
         }
     }
 
-    @Test("Ordinary throttling, transient failures and incomplete answers leave the account usable")
+    static let turn = PlannerTurn(instructions: "Plan.", text: "Open Mail", frame: nil)
+
+    @Test("Ordinary throttling, transient failures and incomplete replies leave the account usable")
     func interrupted() async throws {
         let fixture = try ChatGPTFixture()
         let keys = ProviderTestKeys()
@@ -138,9 +140,9 @@ extension ChatGPTAssistantTests {
         for (status, reply, expected) in failures {
             let providers = ModelProviders(keys: keys, http: ProviderTestHTTP { _ in (status, reply) })
             let selection = ModelSelection(connection: .chatGPT(profile.id), modelID: "writer")
-            let assistant = try providers.assistant(for: selection)
+            let planner = try providers.planner(for: selection)
             await #expect(throws: expected) {
-                for try await _ in assistant.answer(Question(text: "Ask")) {}
+                for try await _ in planner.plan(Self.turn) {}
             }
             #expect(try await providers.chatGPT.accessToken(for: profile.id) == "access")
         }
@@ -162,10 +164,10 @@ extension ChatGPTAssistantTests {
         let accounts = providers.chatGPT
         let profile = try await accounts.complete(fixture.attempt, callback: fixture.callback, returning: nil)
         let selection = ModelSelection(connection: .chatGPT(profile.id), modelID: "writer")
-        let assistant = try providers.assistant(for: selection)
+        let planner = try providers.planner(for: selection)
         for _ in 0..<2 {
             await #expect(throws: AssistantError.notSetUp(ChatGPTError.usageLimit.localizedDescription)) {
-                for try await _ in assistant.answer(Question(text: "Ask")) {}
+                for try await _ in planner.plan(Self.turn) {}
             }
         }
         #expect(requests.withLock { $0 } == 1)

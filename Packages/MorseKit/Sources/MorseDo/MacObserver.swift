@@ -63,7 +63,7 @@ public struct MacObserver: Observer {
         _ = try await privacyCheck(target)
         let frame = await ScreenFrame.capture(showing: middle)
         let (front, _) = try await privacyCheck(target)
-        if frame == nil { gaps.append(ScreenPicture.isAllowed ? "the screen capture failed" : "no Screen Recording") }
+        if frame == nil { gaps.append(ScreenFrame.isAllowed ? "the screen capture failed" : "no Screen Recording") }
         return Sight(
             app: app?.name, pid: app?.pid, window: window, front: Self.elsewhere(app: app, front: front),
             picture: frame.map {
