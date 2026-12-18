@@ -26,6 +26,14 @@ import Testing
             words: UserWords(folder: folder.url))
     }
 
+    private func release(_ session: DictationSession) throws -> DictationSession.ReleasedTake {
+        let id = try #require(session.takes.begin())
+        let take = DictationSession.ReleasedTake(session)
+        session.takes.release(id)
+        session.takes.supply(.init(take: take, samples: [], interrupted: false, levels: nil), for: id)
+        return try #require(session.takes.next()).take
+    }
+
     @Test("Replacing a credential after release withholds the transcript even at the same destination")
     func credential() throws {
         let session = session()
@@ -61,11 +69,7 @@ import Testing
     func sendCheck() async throws {
         let session = session()
         try session.providers.saveKey("original", for: .api(.anthropic))
-        let id = try #require(session.takes.begin())
-        let take = DictationSession.ReleasedTake(session)
-        session.takes.release(id)
-        session.takes.supply(.init(take: take, samples: [], interrupted: false, levels: nil), for: id)
-        _ = try #require(session.takes.next())
+        let take = try release(session)
         let spy = CleanupSpy()
         let guarded = TakeCleanup(provider: spy) {
             session.isCurrent(take) && take.maySend(session.cleanup)
@@ -96,13 +100,9 @@ import Testing
         let host = DraftHost()
         session.host = host
         let run = UUID()
-        let id = try #require(session.takes.begin())
         session.chatTake = Chat.Draft().recording(during: run)
-        let job = DictationSession.ReleasedTake(session)
-        session.takes.release(id)
+        let job = try release(session)
         session.chatTake = nil
-        session.takes.supply(.init(take: job, samples: [], interrupted: false, levels: nil), for: id)
-        _ = try #require(session.takes.next())
         _ = try #require(job.chat)
         session.paste(
             "keep going", samples: [], changes: [], job: job, cleanup: nil, by: nil, backupSent: false, signals: [])
