@@ -98,7 +98,7 @@ final class DoCoordinator {
     var holdsEscape: Bool { take.state != .idle || session.phase.isRunning || speaking }
 
     init() {
-        let standard = KeyBindings(one: .combo(key: 49, modifiers: [.control, .shift]))
+        let standard = KeyBindings(one: .assistantDefault)
         shortcut = KeyBindings.load(from: AppDefaults.shared, key: Self.keyPreference, default: standard).one
         session.onChange = { [weak self] phase in self?.changed(phase) }
         session.onStep = { [weak self] step, progress in self?.record?.turn.record(step, progress: progress) }

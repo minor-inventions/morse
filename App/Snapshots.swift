@@ -91,7 +91,9 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 for page in MainView.Page.allCases where page != .settings {
                     AppDefaults.shared.set(page.rawValue, forKey: MainWindow.pageKey)
                     try? await Task.sleep(for: .milliseconds(600))
-                    save(main, to: folder.appendingPathComponent("settings-\(page.rawValue)\(name).png"))
+                    let file = page == .assistant ? "assistant-on" : "settings-\(page.rawValue)"
+                    save(main, to: folder.appendingPathComponent("\(file)\(name).png"))
+                    if page == .assistant { await shootAssistantOff(main, into: folder, look: name) }
                 }
             }
             Look.snapshotLook(contrast: false, dark: nil)

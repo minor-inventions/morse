@@ -81,6 +81,7 @@ public final class AssistantSettings {
         static let brain = "assistantBrain"
         static let cloud = "assistantCloud"
         static let models = "assistantModels"
+        static let efforts = "assistantThinkingEfforts"
         static let chatGPTID = "assistantChatGPTID"
         static let chatGPTIDs = "assistantChatGPTIDs"
         static let hostID = "chatGPTHostID"
@@ -133,6 +134,7 @@ public final class AssistantSettings {
         {
             chatGPTAccount = account
         }
+        efforts = defaults.dictionary(forKey: Keys.efforts) as? [String: String] ?? [:]
         cloudModels = defaults.dictionary(forKey: Keys.models) as? [String: String] ?? [:]
         localVoice = defaults.string(forKey: Keys.localVoice).flatMap(LocalVoice.init(rawValue:)) ?? .kokoro
         updateSelection()
@@ -211,6 +213,22 @@ public final class AssistantSettings {
             }
             return cloud.apiConnection
         }
+    }
+
+    private var efforts: [String: String] {
+        didSet { defaults.set(efforts, forKey: Keys.efforts) }
+    }
+
+    public func effort(for choice: ModelSelection) -> ThinkingEffort? {
+        guard let value = efforts[choice.effortKey].flatMap(ThinkingEffort.init(rawValue:)),
+            choice.supportedEfforts.contains(value)
+        else { return nil }
+        return value
+    }
+
+    public func setEffort(_ value: ThinkingEffort?, for choice: ModelSelection) {
+        guard value.map(choice.supportedEfforts.contains) ?? true else { return }
+        efforts[choice.effortKey] = value?.rawValue
     }
 
     public private(set) var selection: ModelSelection?

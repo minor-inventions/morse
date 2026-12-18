@@ -14,6 +14,7 @@ struct DefaultsReview: View {
     private var settings: ProviderSettings { model.providers }
     private var navigation: SettingsNavigation { MainWindow.settings }
     @State private var proposals: [SelectionReview]?
+    @State private var effort: ThinkingEffort?
     @State private var excluded: Set<ProviderTask> = []
     @State private var issue: String?
     @State private var reload = 0
@@ -79,6 +80,9 @@ struct DefaultsReview: View {
                 Button("Back to Settings") { navigation.show() }.morseButton()
             } else {
                 changes(proposals)
+                if let choice = proposedAssistant, !excluded.contains(.assistant) {
+                    EffortPicker(choice: choice, effort: $effort)
+                }
                 ForEach(plan.downloads, id: \.self) { asset in
                     ModelLine(title: asset.name, detail: model.detail(for: asset)) {
                         DownloadControl(model: model, asset: asset)
@@ -139,6 +143,13 @@ struct DefaultsReview: View {
         }
     }
 
+    private var proposedAssistant: ModelSelection? {
+        for proposal in proposals ?? [] {
+            if case .assistant(let choice) = proposal.choice { return choice }
+        }
+        return nil
+    }
+
     private func load() async {
         proposals = nil
         excluded = []
@@ -158,6 +169,7 @@ struct DefaultsReview: View {
         let options = offered
         guard !options.isEmpty else { issue = "There are no compatible models for this account."; return }
         proposals = options.filter { model.current($0.task) != $0 }.map { SelectionReview($0, model: model) }
+        effort = proposedAssistant.flatMap { settings.assistant.effort(for: $0) }
     }
 
     private var offered: [ProviderChoice] {
@@ -176,6 +188,9 @@ struct DefaultsReview: View {
             guard model.apply(choice) else {
                 issue = "Couldn’t apply \(choice.task.rawValue). Check the provider in Settings."
                 return
+            }
+            if case .assistant(let selection) = choice {
+                settings.assistant.setEffort(effort, for: selection)
             }
         }
         AccessibilityNotification.Announcement("Updated " + changes.map(\.task.rawValue).joined(separator: ", "))

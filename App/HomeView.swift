@@ -32,7 +32,6 @@ struct HomeView: View {
         let hasEntries = model.recent.entries.contains(where: scope.includes)
         let apps = HistorySearch.apps(in: model.recent)
         let app = apps.first { $0.id == state.filteredAppID }
-        let page = MainView.Page.home
         return ScrollViewReader { scroll in
             GeometryReader { space in
                 let inset = Look.inset(for: space.size.width)
@@ -48,22 +47,17 @@ struct HomeView: View {
                 HStack(alignment: .top, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
                         let compact = inset == Look.formMargin
-                        VStack(alignment: .leading, spacing: 0) {
-                            PageBar(title: page.title, compact: compact) {
-                                FeatureSwitch(model: model, page: page)
-                                Spacer(minLength: 0)
-                                HStack(spacing: Look.Space.x8) {
-                                    if !apps.isEmpty { appFilter(apps, selected: app, compact: compact) }
-                                    historyControls
-                                }
-                                .buttonStyle(.borderless)
-                                .menuStyle(.button)
+                        FeatureHeader(
+                            model: model, page: .home, enabled: $model.dictationEnabled, inset: inset,
+                            empty: !hasEntries
+                        ) {
+                            HStack(spacing: Look.Space.x8) {
+                                if !apps.isEmpty { appFilter(apps, selected: app, compact: compact) }
+                                historyControls
                             }
-                            HomeHeader(model: model, page: page, empty: !hasEntries)
-                                .padding(.bottom, Look.Space.x16)
+                            .buttonStyle(.borderless)
+                            .menuStyle(.button)
                         }
-                        .frame(maxWidth: Look.pageWidth, alignment: .leading)
-                        .padding(.horizontal, inset)
 
                         // The scroll area spans the page, so its bar rides the window's edge (or
                         // the week column's hairline) instead of the rows; the column sits inside.
