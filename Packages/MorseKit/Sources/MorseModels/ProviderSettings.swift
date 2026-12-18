@@ -77,6 +77,8 @@ public final class ProviderSettings {
     public let cleanup: CleanupSettings
     public var credentialRevision: Int { assistant.keysChanged + assistant.profileRevision }
     public internal(set) var catalogs: [ProviderConnection: [ProviderModel]] = [:]
+    private var judgments: [ProviderConnection: [ProviderModel]] = [:]
+    private var judgmentRequests: [ProviderConnection: UUID] = [:]
     /// A problem to show beside a provider: "Model unavailable", "Can’t check right now".
     var issues: [ProviderItem: String] = [:]
     let defaults: UserDefaults
@@ -193,7 +195,11 @@ public final class ProviderSettings {
         for affected in all where account(affected) == key {
             requests[affected] = nil
             issues[affected] = nil
-            if let source = connection(affected) { catalogs[source] = nil }
+            if let source = connection(affected) {
+                catalogs[source] = nil
+                judgments[source] = nil
+                judgmentRequests[source] = nil
+            }
         }
         if case .api = item { cleanup.credentialChanged(key) }
         assistant.credentialChanged(key)
@@ -213,9 +219,14 @@ public final class ProviderSettings {
         return !cleanup.needsKey(for: provider) || hasKey(item)
     }
 
+    public func hasCatalog(_ source: ProviderConnection, for operation: ProviderModel.Operation) -> Bool {
+        operation == .decisions ? judgments[source] != nil : catalogs[source] != nil
+    }
+
     public func models(_ source: ProviderConnection, for operation: ProviderModel.Operation) -> [ProviderModel] {
         guard source.item.supportsModel(operation) else { return [] }
-        return catalogs[source]?.filter { $0.supports(operation) } ?? []
+        let list = operation == .decisions ? judgments[source] : catalogs[source]
+        return list?.filter { $0.supports(operation) } ?? []
     }
 
     /// Resolve credentials once per menu group. Catalogs can contain hundreds of models.
@@ -285,7 +296,18 @@ public final class ProviderSettings {
     }
 
     /// Discovery is explicit. A stale request cannot overwrite a newer catalog or a replaced credential.
-    public func load(_ source: ProviderConnection) async throws {
+    public func load(_ source: ProviderConnection, for operation: ProviderModel.Operation = .assistant) async throws {
+        if operation == .decisions {
+            guard source.usesPublicCatalog, source.item.supportsModel(operation),
+                case .api(let preset) = source, canUse(preset)
+            else { throw AssistantError.badModel }
+            let token = UUID()
+            judgmentRequests[source] = token
+            let list = try await assistant.providers.router.models(for: operation, refresh: true)
+            guard judgmentRequests[source] == token, canUse(preset) else { throw CancellationError() }
+            judgments[source] = list
+            return
+        }
         try await load(source) { try await assistant.providers.models(for: source) }
     }
 

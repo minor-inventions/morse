@@ -168,6 +168,7 @@ extension OpenRouterTests {
         try await settings.load(.openRouter)
         let vision = try #require(settings.assistantOptions(item).first)
         #expect(vision.supportedEfforts == [.low, .high])
+        try await settings.load(.openRouter, for: .decisions)
         #expect(settings.models(.openRouter, for: .decisions).map(\.id) == ["judge"])
         #expect(settings.recommended(from: item).map(\.task) == [.cleanup, .assistant])
         #expect(settings.selectCleanup(.openRouter, model: "text", address: address))
@@ -245,5 +246,55 @@ extension OpenRouterTests {
             for try await _ in planner.plan(.init(instructions: "test", text: "sample", frame: Data([1]))) {}
             Issue.record("Expected a missing route")
         } catch is AssistantError {}
+    }
+}
+
+private actor CatalogRequests: HTTP {
+    var counts: [String: Int] = [:]
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let resource = request.url?.query ?? "routes"
+        counts[resource, default: 0] += 1
+        if resource == "output_modalities=decisions" { throw URLError(.timedOut) }
+        return try await ProviderTestHTTP { RouterFixture.catalog($0) }.send(request)
+    }
+}
+
+extension OpenRouterTests {
+    @Test func independentCatalogs() async throws {
+        let http = CatalogRequests()
+        let catalog = OpenRouterCatalog(http: http)
+        async let cleanup = catalog.resolve("text", for: .cleanup)
+        async let planner = catalog.resolve("vision", for: .assistant)
+        let pair = try await (cleanup, planner)
+        #expect(pair.0.id == "text" && pair.1.id == "vision")
+        #expect(await http.counts == ["routes": 1, "output_modalities=text": 1])
+        await #expect(throws: CleanupError.timeout) { try await catalog.resolve("judge", for: .decisions) }
+        _ = try await catalog.resolve("text", for: .cleanup)
+        #expect(await http.counts == ["routes": 1, "output_modalities=text": 1, "output_modalities=decisions": 1])
+    }
+}
+
+extension OpenRouterTests {
+    @Test func cancelledLookupReleasesTheCaller() async throws {
+        struct Delayed: HTTP {
+            let started = AsyncStream<Void>.makeStream()
+            let gate = AsyncStream<Void>.makeStream()
+
+            func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+                if request.url?.lastPathComponent == "zdr" {
+                    started.continuation.finish()
+                    for await _ in gate.stream {}
+                }
+                return try await ProviderTestHTTP { RouterFixture.catalog($0) }.send(request)
+            }
+        }
+        let http = Delayed()
+        let catalog = OpenRouterCatalog(http: http)
+        let cancelled = Task { try await catalog.resolve("text", for: .cleanup) }
+        for await _ in http.started.stream {}
+        cancelled.cancel()
+        await #expect(throws: CancellationError.self) { try await cancelled.value }
+        http.gate.continuation.finish()
+        #expect(try await catalog.resolve("vision", for: .assistant).id == "vision")
     }
 }

@@ -99,9 +99,9 @@ struct CatalogPicker: View {
             if source.usesPublicCatalog, !model.isEmpty { Text(model).settingsNote() }
             if let message {
                 Text(message).settingsNote()
-            } else if settings.catalogs[source] != nil && rows.isEmpty {
+            } else if settings.hasCatalog(source, for: operation) && rows.isEmpty {
                 Text("No compatible models available.").settingsNote()
-            } else if !model.isEmpty, source.usesPublicCatalog, settings.catalogs[source] != nil,
+            } else if !model.isEmpty, source.usesPublicCatalog, settings.hasCatalog(source, for: operation),
                 !rows.contains(where: { $0.id == model })
             {
                 Text("Model unavailable. Choose another model.").settingsNote()
@@ -111,7 +111,7 @@ struct CatalogPicker: View {
             guard loading, !AppDefaults.snapshotting else { return }
             defer { loading = false }
             do {
-                try await settings.load(source)
+                try await settings.load(source, for: operation)
                 message = nil
             } catch {
                 if !Task.isCancelled { message = modelLoadFailure(error) }
