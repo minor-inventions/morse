@@ -92,6 +92,29 @@ import Testing
         #expect(mic.stops.withLock { $0 } == 1)
     }
 
+    @Test("An error during recording stops the mic without replacing the error", arguments: [true, false])
+    func recordingError(handsFree: Bool) async throws {
+        let session = session()
+        let host = DraftHost()
+        session.host = host
+        let mic = SilentSource()
+        let started = session.takes.begin()
+        let take = try #require(started)
+        host.phase = .listening
+        try session.recorder.start(from: mic)
+
+        host.phase = .problem
+        if handsFree {
+            await session.watchForMicStall(take: take)
+        } else {
+            session.finish(trimQuiet: false)
+        }
+        session.audio.sync {}
+        #expect(mic.stops.withLock { $0 } == 1)
+        #expect(!session.busy)
+        #expect(host.phase == .problem)
+    }
+
     @Test("A released reply reaches the original draft without touching history")
     func draftDelivery() throws {
         let session = session()
