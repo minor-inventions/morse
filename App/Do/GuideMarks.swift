@@ -11,7 +11,9 @@ import MorseOverlay
 @MainActor
 final class GuideMarks {
     private let cursor = DriveCursor()
-    private var feedback: Task<Void, Never>?
+    private var feedback: Task<Void, Never>? {
+        willSet { feedback?.cancel() }
+    }
     private var cleared = ContinuousClock.now
     private let canvas = OverlayCanvas()
     private var stage: MarkStage?
@@ -68,21 +70,17 @@ final class GuideMarks {
         switch phase {
         case .failed, .stopped, .listening: end()
         case .confirming: clear()
-        case .idle: stopFeedback()
+        case .idle:
+            // A Guide mark may still be lingering after its answer.
+            feedback = nil
+            cursor.clear()
         default: break
         }
     }
 
-    private func stopFeedback() {
-        feedback?.cancel()
-        feedback = nil
-        cursor.clear()
-    }
-
-    /// End the listener only when its request actually ends.
     func end() {
-        stopFeedback()
-        clearMark()
+        feedback = nil
+        clear()
     }
 
     /// The first Esc can lapse. Clear the drawing and any sample still awaiting
@@ -90,10 +88,6 @@ final class GuideMarks {
     func clear() {
         cleared = .now
         cursor.clear()
-        clearMark()
-    }
-
-    private func clearMark() {
         stage?.end()
         stage = nil
         finishing = false
