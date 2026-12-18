@@ -46,13 +46,18 @@ struct CursorPlan: Equatable {
                 var plan = ArrowGeometry.make(vector, to: target, length: reach, capsule: nil)
                 if tool == .laser {
                     // Keep the barrel back, but check the entire beam up to its spot.
+                    var obstacles = avoid
                     if case .indicate = intent {
                         plan.tip = CGPoint(x: target.midX, y: target.midY)
+                        // A short, wide control can contain the named pixel without
+                        // containing the whole 32 pt placement box.
+                        obstacles.removeAll { $0.contains(plan.tip) }
                     } else {
                         let inset = ArrowGeometry.gap + min(2, min(target.width, target.height) / 2)
                         plan.tip.x -= vector.dx * inset
                         plan.tip.y -= vector.dy * inset
                     }
+                    guard ArrowGeometry.covered(plan, avoid: obstacles) == 0 else { continue }
                 }
                 let hand =
                     tool == .lens
@@ -66,8 +71,7 @@ struct CursorPlan: Equatable {
                 let area = head.union(grip)
                 let room = area.union(area.offsetBy(dx: 5 * vector.dx, dy: 5 * vector.dy)).insetBy(dx: -2, dy: -2)
                 guard bounds.insetBy(dx: 2, dy: 2).contains(room), !room.intersects(target),
-                    !avoid.contains(where: { room.intersects($0) }),
-                    tool != .laser || ArrowGeometry.covered(plan, avoid: avoid) == 0
+                    !avoid.contains(where: { room.intersects($0) })
                 else { continue }
                 return Self(tool: tool, tip: plan.tip, hand: hand, face: face, out: vector)
             }

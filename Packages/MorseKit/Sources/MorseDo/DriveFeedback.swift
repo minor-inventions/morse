@@ -4,7 +4,7 @@ import MorseContext
 /// Feedback describes a mouse event after Drive has posted it. No observer
 /// of the user's input is needed. A release knows whether it ended a drag.
 public struct DriveFeedback: Sendable {
-    private let posted = ContinuousClock.now
+    public let posted = ContinuousClock.now
     public enum Kind: Equatable, Sendable { case tap, drag, drop }
     public let kind: Kind
     public let point: CGPoint
@@ -24,13 +24,14 @@ public struct DriveFeedback: Sendable {
     @MainActor
     static func consume(
         _ stream: AsyncStream<Self>, session: AgentSession,
+        now: () -> ContinuousClock.Instant = { .now },
         allowed: @MainActor () async -> Bool, draw: @MainActor (Self?) -> Void
     ) async {
         for await sample in stream {
             guard !Task.isCancelled else { return }
             let safe = await allowed()
             guard !Task.isCancelled else { return }
-            guard safe, !session.escapeArmed, sample.posted.duration(to: .now) < .milliseconds(200) else {
+            guard safe, !session.escapeArmed, sample.posted.duration(to: now()) < .milliseconds(200) else {
                 draw(nil)
                 continue
             }

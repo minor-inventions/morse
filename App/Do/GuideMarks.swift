@@ -12,13 +12,13 @@ import MorseOverlay
 final class GuideMarks {
     private let cursor = DriveCursor()
     private var feedback: Task<Void, Never>?
+    private var cleared = ContinuousClock.now
     private let canvas = OverlayCanvas()
     private var stage: MarkStage?
     private var finishing = false
 
     func show(_ pointing: Pointing) {
-        clearMark()
-        cursor.clear()
+        clear()
         guard let kind = MorseOverlay.Mark.Kind(rawValue: pointing.kind.rawValue) else { return }
         let placement = Placement(window: pointing.window, secrets: pointing.secrets, others: pointing.others)
         let mark = MorseOverlay.Mark(kind, text: pointing.text)
@@ -51,7 +51,9 @@ final class GuideMarks {
             guard let session else { return }
             await DriveFeedback.listen(stream, session: session) { [weak self] sample in
                 guard let self else { return }
-                guard let sample, self.stage == nil else { return self.cursor.clear() }
+                guard let sample, sample.posted > self.cleared, self.stage?.shown.isEmpty != false else {
+                    return self.cursor.clear()
+                }
                 switch sample.kind {
                 case .tap: self.cursor.show(at: sample.point, gesture: .tap)
                 case .drag: self.cursor.show(at: sample.point, gesture: .drag)
@@ -65,7 +67,7 @@ final class GuideMarks {
     func update(_ phase: AgentSession.Phase) {
         switch phase {
         case .failed, .stopped, .listening: end()
-        case .confirming: clearMark(); cursor.clear()
+        case .confirming: clear()
         case .idle: stopFeedback()
         default: break
         }
@@ -77,9 +79,17 @@ final class GuideMarks {
         cursor.clear()
     }
 
-    /// Everything goes now.
+    /// End the listener only when its request actually ends.
     func end() {
         stopFeedback()
+        clearMark()
+    }
+
+    /// The first Esc can lapse. Clear the drawing and any sample still awaiting
+    /// its privacy check, keeping the same listener for subsequent gestures.
+    func clear() {
+        cleared = .now
+        cursor.clear()
         clearMark()
     }
 

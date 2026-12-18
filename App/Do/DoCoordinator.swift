@@ -146,7 +146,7 @@ final class DoCoordinator {
     /// Esc: twice stops a task, once stops a countdown; over an ending (if Esc reaches Morse
     /// then), it clears it. While listening, or transcribing after the release, it drops the take.
     func escape() {
-        guide.end()
+        guide.clear()
         if let drop = take.drop() { return follow(drop) }
         if session.phase.isRunning { return session.escape() }
         quiet()

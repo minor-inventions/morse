@@ -38,6 +38,16 @@ import Testing
         #expect(CursorPlan.choose(for: target, in: target, avoiding: [], intent: .carry) == nil)
     }
 
+    @Test("A short control beneath a picture coordinate does not block its own beam")
+    func pixel() throws {
+        let rect = CGRect(x: 255, y: 130, width: 32, height: 32)
+        let bar = CGRect(x: 120, y: 138, width: 300, height: 16)
+        let plan = try #require(CursorPlan.choose(for: rect, in: screen, avoiding: [bar], intent: .indicate))
+        #expect(plan.tool == .laser)
+        #expect(plan.tip == CGPoint(x: 271, y: 146))
+        #expect(!bar.contains(plan.hand))
+    }
+
     @Test("A magnet stays on the same side over the midline and flips at the edge")
     func magnet() throws {
         let right = CGVector(dx: 1, dy: 0)
@@ -103,7 +113,7 @@ import Testing
             }
             var kinds: [DriveFeedback.Kind] = []
             await DriveFeedback.consume(
-                stream, session: session,
+                stream, session: session, now: { click.posted },
                 allowed: {
                     await Task.yield()
                     session.preview(phase)
@@ -117,13 +127,39 @@ import Testing
                 $0.yield(click); $0.finish()
             }
             await DriveFeedback.consume(
-                stream, session: session,
+                stream, session: session, now: { click.posted },
                 allowed: {
                     withUnsafeCurrentTask { $0?.cancel() }
                     return true
                 }, draw: { _ in Issue.record("Stale feedback after cancellation") })
         }
         await cancelled.value
+    }
+
+    @Test("A single Esc suppresses feedback while armed, then the same listener accepts a fresh drag")
+    func resume() async throws {
+        let event = try #require(
+            CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged, mouseCursorPosition: .zero, mouseButton: .left)
+        )
+        event.setIntegerValueField(.eventSourceUserData, value: morseInputTag)
+        let drag = try #require(DriveFeedback(event, dropping: false))
+        let session = AgentSession()
+        session.preview(.acting("Drag"))
+        session.escape()
+        let stream = AsyncStream<DriveFeedback> { sink in
+            for _ in 0..<3 { sink.yield(drag) }
+            sink.finish()
+        }
+        var drawn: [DriveFeedback.Kind?] = []
+        await DriveFeedback.consume(
+            stream, session: session,
+            now: { drag.posted.advanced(by: drawn.count == 2 ? .milliseconds(200) : .zero) },
+            allowed: { true },
+            draw: {
+                drawn.append($0?.kind)
+                if drawn.count == 1 { session.preview(.acting("Drag"), escapeArmed: false) }
+            })
+        #expect(drawn == [nil, .drag, nil])
     }
 
     @Test("The confirmation ring stays plain. Guide adds one companion when there is room.")
