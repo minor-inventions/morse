@@ -1,7 +1,7 @@
 import CoreGraphics
 import Testing
 
-@testable import MorseInsert
+@testable import MorseDictation
 
 @Suite struct PasteKeyTests {
     /// Key 9 and the key that types "v" on each layout, with ⌘ held.

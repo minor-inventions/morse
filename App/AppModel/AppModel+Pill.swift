@@ -1,6 +1,6 @@
 import AppKit
 import MorseCore
-import MorsePipeline
+import MorseDictation
 import MorseShell
 import MorseSpeech
 

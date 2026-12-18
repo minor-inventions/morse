@@ -2,8 +2,8 @@ import Foundation
 import Testing
 
 @testable import MorseCore
+@testable import MorseDictation
 @testable import MorseModels
-@testable import MorsePipeline
 
 @Suite struct MeaningGuardTests {
     @Test(

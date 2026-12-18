@@ -1,7 +1,7 @@
 import AppKit
 import MorseContext
 import MorseCore
-import MorseInsert
+import MorseDictation
 import MorseKeys
 
 /// Dictation's keys: what they do, and whether they can be heard.

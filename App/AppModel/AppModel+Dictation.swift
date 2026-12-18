@@ -4,7 +4,7 @@ import Carbon
 import MorseAudio
 import MorseContext
 import MorseCore
-import MorsePipeline
+import MorseDictation
 import MorseShell
 
 /// One dictation: open the mic, look up what's in front, close the mic, transcribe.

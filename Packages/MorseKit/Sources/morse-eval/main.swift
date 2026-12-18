@@ -1,10 +1,9 @@
 import Foundation
-import MorseCodeWords
 import MorseContext
 import MorseCore
+import MorseDictation
 import MorseEval
 import MorseModels
-import MorsePipeline
 import MorseSpeech
 import Synchronization
 

@@ -7,8 +7,7 @@ import PackageDescription
 //
 // Shared services know nothing about any feature: they use only other shared services.
 let services = [
-    // Basics every layer uses: logs, traces, clocks, audio sizes. Some feature parts still
-    // live here until they move out: dictation's words and text rules.
+    // Logs, traces, clocks, audio sizes and speech model text types.
     "MorseCore",
     "MorseAudio",  // The mic, recording and playing audio.
     "MorseSpeech",  // Speech engines and downloaded local models: one copy, shared.
@@ -20,7 +19,7 @@ let services = [
 ]
 // Features use shared services, never another feature or the shell.
 let features = [
-    "dictation": ["MorsePipeline", "MorseCodeWords", "MorseInsert"],
+    "dictation": ["MorseDictation"],
     "assistant": ["MorseDo", "MorseDecide"],
 ]
 // The app's own logic: takes and their privacy. May use any feature.
@@ -56,7 +55,7 @@ let package = Package(
         .package(url: "https://github.com/huggingface/swift-transformers.git", exact: "1.4.0"),
     ],
     targets: [
-        .target(name: "MorseCore", resources: [.copy("Resources/starter-words.txt")]),
+        .target(name: "MorseCore"),
         .target(name: "MorseAudio", dependencies: ["MorseCore"]),
         .target(
             name: "MorseSpeech",
@@ -68,13 +67,12 @@ let package = Package(
                 .product(name: "Tokenizers", package: "swift-transformers"),
             ]),
         .target(name: "MorseContext", dependencies: ["MorseCore"]),
-        .target(name: "MorseInsert", dependencies: ["MorseCore"]),
         .target(name: "MorseKeys"),
         .target(name: "MorseModels", dependencies: ["MorseCore", "MorseContext", "MorseVoice"]),
-        .target(name: "MorseCodeWords", dependencies: ["MorseCore"]),
         .target(
-            name: "MorsePipeline",
-            dependencies: ["MorseCore", "MorseSpeech", "MorseContext", "MorseModels", "MorseCodeWords"]),
+            name: "MorseDictation",
+            dependencies: ["MorseCore", "MorseSpeech", "MorseContext", "MorseModels"],
+            resources: [.copy("Resources/starter-words.txt")]),
         // One take at a time, and its privacy from key-down to paste; and what the one pill
         // dictation and the assistant share shows.
         .target(name: "MorseShell", dependencies: ["MorseContext", "MorseCore", "MorseDo"]),
@@ -92,8 +90,7 @@ let package = Package(
         .executableTarget(
             name: "morse-eval",
             dependencies: [
-                "MorseCore", "MorseSpeech", "MorseContext", "MorseModels", "MorseCodeWords", "MorsePipeline",
-                "MorseEval",
+                "MorseCore", "MorseSpeech", "MorseContext", "MorseModels", "MorseDictation", "MorseEval",
             ]),
         .executableTarget(name: "morse-record", dependencies: ["MorseCore", "MorseAudio", "MorseEval"]),
         // The agent from the command line (`just do`).

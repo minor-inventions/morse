@@ -2,8 +2,8 @@ import Foundation
 import Synchronization
 import Testing
 
+@testable import MorseDictation
 @testable import MorseModels
-@testable import MorsePipeline
 
 /// A cleanup model whose requests each follow a script, timed on the test's clock: start
 /// writing after `writes` (never, if nil), then finish with `result` after `ends`.

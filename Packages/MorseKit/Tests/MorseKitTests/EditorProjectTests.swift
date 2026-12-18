@@ -4,7 +4,7 @@ import Testing
 
 @testable import MorseContext
 @testable import MorseCore
-@testable import MorsePipeline
+@testable import MorseDictation
 
 private let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
 private let cursor = FrontApp(name: "Cursor", bundleID: "com.todesktop.230313mzl4w4u92", pid: 300)

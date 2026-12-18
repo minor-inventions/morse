@@ -3,7 +3,7 @@ import Testing
 
 @testable import MorseContext
 @testable import MorseCore
-@testable import MorsePipeline
+@testable import MorseDictation
 @testable import MorseSpeech
 
 // MARK: - Spoken forms

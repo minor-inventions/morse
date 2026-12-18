@@ -1,7 +1,6 @@
 import MorseContext
 import MorseCore
-import MorseInsert
-import MorsePipeline
+import MorseDictation
 import MorseShell
 import MorseSpeech
 

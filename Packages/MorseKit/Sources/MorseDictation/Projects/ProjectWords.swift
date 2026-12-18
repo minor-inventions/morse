@@ -1,4 +1,5 @@
 import Foundation
+import MorseContext
 import MorseCore
 
 /// Each project's words, scanned once and kept until they go stale. Only

@@ -4,6 +4,7 @@ import Testing
 
 @testable import MorseContext
 @testable import MorseCore
+@testable import MorseDictation
 
 /// `FakeProcesses` with CPU times that can move between lookups.
 private final class Busy: ProcessTable {

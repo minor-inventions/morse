@@ -3,8 +3,8 @@ import MorseCore
 import Synchronization
 import Testing
 
+@testable import MorseDictation
 @testable import MorseModels
-@testable import MorsePipeline
 @testable import MorseSpeech
 
 /// Spoken corrections through the models on this Mac, printing each raw reply and which

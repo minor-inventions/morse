@@ -1,8 +1,8 @@
 import Foundation
 import Testing
 
+@testable import MorseDictation
 @testable import MorseModels
-@testable import MorsePipeline
 
 /// Sends a few made-up prompts to a real provider and prints how long each
 /// took. Costs a fraction of a cent, so it only runs with MORSE_LIVE_CLEANUP=1:

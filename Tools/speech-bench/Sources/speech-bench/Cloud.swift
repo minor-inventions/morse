@@ -1,6 +1,7 @@
 import CloudBench
 import Foundation
 import MorseCore
+import MorseDictation
 import MorseEval
 
 // `just speech-bench --cloud`: the shortlisted cloud speech providers and voices,

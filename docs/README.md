@@ -9,7 +9,7 @@ that adds a doc.
 |---|---|---|
 | [README.md](../README.md) | What Morse is, how to install it, what it does, privacy in short, how to build it | First |
 | [guide.md](guide.md) | For users: every feature and setting, the assistant, Do it, and the full privacy list | When you want to know how something works |
-| [development.md](development.md) | Building from source, where the `just` recipes are, how a dictation moves through the code, where things live | Before your first build |
+| [development.md](development.md) | Building from source, where the `just` recipes are, how MorseDictation turns speech into a paste, where things live | Before your first build |
 | [AGENTS.md](../AGENTS.md) | The judgment calls no check makes, and where things are. `CLAUDE.md` links to it. The checked rules are in `scripts/guards.sh` and the other checks `scripts/check.sh` runs | Before changing any code |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | How outside contributors can help | Before opening an issue or PR |
 | [SCOPE.md](../SCOPE.md) | What's being built now, next, and not at all | Before proposing a feature |

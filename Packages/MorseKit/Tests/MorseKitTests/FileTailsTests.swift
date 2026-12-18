@@ -2,7 +2,7 @@ import MorseContext
 import MorseCore
 import Testing
 
-@testable import MorseCodeWords
+@testable import MorseDictation
 
 private func files(_ files: String...) -> WordList { SpokenForms.words(files: files) }
 

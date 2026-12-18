@@ -3,6 +3,7 @@ import Testing
 
 @testable import MorseContext
 @testable import MorseCore
+@testable import MorseDictation
 
 // MARK: - Finding Claude Code in the finderTerminal
 

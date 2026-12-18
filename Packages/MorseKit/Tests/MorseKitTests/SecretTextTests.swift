@@ -1,9 +1,8 @@
 import AppKit
 import Testing
 
-@testable import MorseInsert
+@testable import MorseDictation
 @testable import MorseModels
-@testable import MorsePipeline
 
 /// What Morse does with text going into a password field, or said while macOS had
 /// secure input on (docs/security/threat-model.md).

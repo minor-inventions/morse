@@ -2,7 +2,7 @@ import AVFoundation
 import AppKit
 import MorseContext
 import MorseCore
-import MorseInsert
+import MorseDictation
 import MorseSpeech
 
 /// Setup and permissions: the setup screen, the microphone and Accessibility, and the

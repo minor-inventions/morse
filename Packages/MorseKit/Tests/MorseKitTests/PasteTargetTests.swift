@@ -1,6 +1,7 @@
 import MorseCore
-import MorseInsert
 import Testing
+
+@testable import MorseDictation
 
 @Suite("Paste into the app that started the take")
 struct PasteTargetTests {

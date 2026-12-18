@@ -3,7 +3,7 @@ import Testing
 
 @testable import MorseContext
 @testable import MorseCore
-@testable import MorsePipeline
+@testable import MorseDictation
 @testable import MorseSpeech
 
 /// Stands in for the speech model. Records whether it was asked, so a test

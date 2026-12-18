@@ -19,6 +19,7 @@ let package = Package(
         .executableTarget(
             name: "speech-bench",
             dependencies: [
+                // Includes MorseDictation so scoring runs the same spelling and rules as the app.
                 .product(name: "MorseKit", package: "MorseKit"),
                 .product(name: "MorseEval", package: "MorseKit"),
                 .product(name: "WhisperKit", package: "WhisperKit"),
