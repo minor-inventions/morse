@@ -20,7 +20,7 @@ extension AppModel {
         // Choosing a lone modifier: it's only heard with Accessibility. macOS
         // shows nothing if it's already allowed. Never asked at launch, nor for
         // the snapshot run's made-up keys.
-        if dictationEnabled, new.needsAccessibility, !old.needsAccessibility, !AppDefaults.snapshotting {
+        if dictationEnabled, new.needsAccessibility, !old.needsAccessibility, AppDefaults.launch.acceptsInput {
             if !Inserter.isAllowed(prompt: false) { openAccessibility() }
         }
         refreshKeyFeedback()
@@ -39,7 +39,7 @@ extension AppModel {
         if case .keyNeedsAccessibility = currentProblem { dismissProblem() }
         keyAccess.reset()
         checkKeyAccess()
-        if phase == .idle { status = "Ready. \(howTo)" }
+        if phase == .idle, AppDefaults.launch != .companion { status = "Ready. \(howTo)" }
         showPill()
     }
 
@@ -74,6 +74,7 @@ extension AppModel {
     /// pause or the clock, which go to the take under way). The trigger decides; then Morse
     /// does what it says.
     func handle(_ event: Trigger.Event, for action: Action? = nil) {
+        guard AppDefaults.launch.acceptsInput else { return }
         if case .down = event, action != nil, !dictationEnabled { return }
         // A reply uses the mic without dismissing the task. Esc still belongs to the assistant.
         if event == .escape, doing.holdsEscape {
@@ -144,6 +145,7 @@ extension AppModel {
     /// page). Checked at launch, when the keys
     /// change and once a second; it only speaks when the answer changes, so ✕ sticks.
     func checkKeyAccess() {
+        guard AppDefaults.launch.acceptsInput else { return }
         guard phase == .idle || phase == .problem else { return }
         let lone = activeKeys.loneKey
         let allowed = lone == nil || Inserter.isAllowed(prompt: false)

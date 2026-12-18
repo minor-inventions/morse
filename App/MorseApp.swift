@@ -6,21 +6,22 @@ import SwiftUI
 struct MorseApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var model: AppModel
-    @State private var updates = Updates()
+    @State private var updates: Updates
 
     init() {
         // Before anything reads preferences.
+        guard AppDefaults.launch != .refused else { exit(EXIT_FAILURE) }
         Self.settleCopies()
+        _updates = State(initialValue: Updates())
         _model = State(initialValue: AppModel())
     }
 
     /// Morse and Morse Dev can both be installed (ADR 0088). Morse Dev starts from a copy of
-    /// Morse's settings, history and words, once. Opening one quits the other, so only one
-    /// answers the shortcuts.
+    /// Morse's settings, history and words, once. Only installed Morse may retire Dev.
     private static func settleCopies() {
         let me = AppIdentity.current
         let log = Log.make("launch")
-        if !AppDefaults.snapshotting,
+        if Bundle.main.bundleIdentifier == AppIdentity.dev.bundleID, !AppDefaults.snapshotting,
             let adopted = me.adoptRelease(
                 UserDefaults.standard.persistentDomain(forName: AppIdentity.release.bundleID),
                 into: .standard, skipping: [AppModel.askedForAccessibilityKey])
@@ -30,10 +31,11 @@ struct MorseApp: App {
                 "launch: copied \(adopted.settings, privacy: .public) settings and [\(files, privacy: .public)] from Morse"
             )
         }
-        for other in NSRunningApplication.runningApplications(withBundleIdentifier: me.other.bundleID) {
+        guard AppDefaults.launch == .installed else { return }
+        for other in NSRunningApplication.runningApplications(withBundleIdentifier: AppIdentity.dev.bundleID) {
             other.terminate()
             log.notice(
-                "launch: asked \(me.other.name, privacy: .public) (\(other.processIdentifier, privacy: .public)) to quit"
+                "launch: asked Morse Dev (\(other.processIdentifier, privacy: .public)) to quit"
             )
         }
     }

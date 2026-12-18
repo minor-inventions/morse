@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import MorseCore
 import MorseDictation
 import MorseModels
@@ -8,30 +8,43 @@ import MorseModels
 /// pictures never reach the real preferences, even if the run is stopped halfway.
 @MainActor
 enum AppDefaults {
-    #if DEBUG
-        static let snapshotting = ProcessInfo.processInfo.environment["MORSE_SNAPSHOTS"] != nil
-    #else
-        static let snapshotting = false
-    #endif
+    /// Fixed for this process. Changing a fixture, shortcut or grant cannot turn input on.
+    static let launch: AppLaunch = {
+        #if DEBUG || LIVE_TEST
+            let testingBuild = true
+        #else
+            let testingBuild = false
+        #endif
+        let environment = ProcessInfo.processInfo.environment
+        let capture =
+            environment["MORSE_SNAPSHOTS"] != nil || environment["MORSE_SNAPSHOT_FILM"] != nil
+            || environment["MORSE_PILL_STAGE"] == "1"
+        return AppLaunch(
+            bundleID: Bundle.main.bundleIdentifier, testingBuild: testingBuild, snapshot: capture,
+            releaseRunning: !NSRunningApplication.runningApplications(
+                withBundleIdentifier: AppIdentity.release.bundleID
+            ).isEmpty)
+    }()
+
+    static let snapshotting = launch == .snapshot
 
     /// Settings, Fix a Word and dictation must all use the same files. A snapshot
     /// can supply fixtures, otherwise it gets a fresh folder for this run.
     static let dictionary: UserWords = {
         #if DEBUG
-            if let path = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_WORDS"], !path.isEmpty {
+            if snapshotting, let path = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_WORDS"], !path.isEmpty {
                 return UserWords(folder: URL(fileURLWithPath: path))
             }
-            if snapshotting {
-                return UserWords(
-                    folder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
-            }
         #endif
+        if snapshotting {
+            return UserWords(folder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        }
         return .standard
     }()
 
     static let shared: UserDefaults = {
         guard snapshotting, let copy = UserDefaults(suiteName: "fyi.savi.morse.snapshots") else { return .standard }
-        let mine = Bundle.main.bundleIdentifier ?? "fyi.savi.morse"
+        let mine = Bundle.main.bundleIdentifier ?? AppIdentity.dev.bundleID
         // Only fixture names may appear in provider screenshots.
         var fixture = UserDefaults.standard.persistentDomain(forName: mine) ?? [:]
         fixture = fixture.filter { !$0.key.hasPrefix("assistant") && !$0.key.hasPrefix("cleanup") }

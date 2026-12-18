@@ -69,7 +69,7 @@ _run-here *args: build
 
 # Debug build, then the popover and every Settings section saved as PNGs into <folder>,
 # for PR evidence. Extra NAME=VALUE pairs go to the app (App/Snapshots.swift lists them).
-# Quits Morse when done. Holds the app lock. On the check host when one answers, with the
+# Quits only Dev when done. Holds the app lock. On the check host when one answers, with the
 # PNGs copied back into <folder>; `--here` always here.
 snapshots folder *args:
     scripts/on-host.sh snapshots "{{folder}}" {{args}}
@@ -79,7 +79,7 @@ _snapshots-here folder *args: build
 
 # Live test without a voice: Morse plays `say` recordings in place of the mic while
 # this presses Left ⌥ and reads what lands in TextEdit (or `--app <name>`'s focused field). Prints endings kept and key
-# release → paste. Restarts Morse in test mode (quit it after). `--runs N`,
+# release → paste. Restarts Dev only if installed Morse is closed. `--runs N`,
 # `--mode hold|tap|both`, `--quiet` (also at 8% volume, like a mic far away). On the check
 # host when one answers (`--json` is copied back); `--here` always here.
 [positional-arguments]
@@ -94,7 +94,7 @@ _live-test-here *args: build
 # Do it, live: `just live-do "open gmail"` says the request to the Debug app in place of the
 # mic and holds ⌃⇧Space, then prints key release → first step and how it ended, failing unless
 # it ended as `--expect`ed (finished by default). `--escape` stops a countdown with Esc, and
-# `--drive` runs it in Drive mode, for this launch only. Runs here, on what's on screen. Header
+# `--drive` runs it in Drive mode, for this launch only. Needs installed Morse closed. Runs here, on what's on screen. Header
 # of scripts/live-do/main.swift.
 live-do request *flags: build _live-do
     scripts/app-lock.sh .build/live-do "{{app}}" "{{request}}" {{flags}}
@@ -107,7 +107,7 @@ do-suite *flags: build _live-do
     scripts/app-lock.sh .build/live-do "{{app}}" --suite evals/do/suite.json {{flags}}
 
 _live-do:
-    swiftc -o .build/live-do scripts/live-do/*.swift
+    swiftc -o .build/live-do scripts/live-test/AppUnderTest.swift scripts/live-do/*.swift
 
 # The live test against an optimized build, like the one `just install` puts in
 # Applications (with the test hook, which installed builds don't have).
@@ -119,7 +119,7 @@ live-test-release *args: gen
     scripts/app-lock.sh .build/live-test ".build/xcode-live/Build/Products/Release/{{app_name}}.app" "$@"
 
 # Build an optimized (Release) Morse Dev and put it in /Applications as "Morse Dev.app",
-# replacing the one there. A downloaded Morse.app beside it is left alone (opening one quits the other).
+# replacing the one there. A downloaded Morse.app beside it is left alone and keeps the shortcuts.
 # Debug builds transcribe 2-4x slower: what you use every day should come from here.
 # With a check host: built there once, installed there and on this Mac (the same build);
 # a Mac that doesn't answer is skipped. `--here` builds and installs on this Mac only.

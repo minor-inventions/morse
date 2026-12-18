@@ -14,6 +14,7 @@ final class DoTakeover {
     }
 
     func watch() {
+        guard AppDefaults.launch.acceptsInput else { return }
         guard monitors.isEmpty else { return }
         let mask: NSEvent.EventTypeMask = [
             .mouseMoved, .leftMouseDown, .rightMouseDown, .otherMouseDown, .leftMouseDragged, .rightMouseDragged,

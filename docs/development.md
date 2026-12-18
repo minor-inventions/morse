@@ -62,7 +62,12 @@ process `Morse Dev`), a separate app from the downloaded Morse (`fyi.savi.morse`
 keeps its own privacy switches (ADR 0088). It has its own preferences, Keychain items and
 `~/Library/Application Support/Morse Dev` folder. On its first start it copies Morse's
 settings, history and words, once; API keys and ChatGPT sign-ins don't come over, so enter
-them again in Settings. Both can be installed, and opening one quits the other. Only
+them again in Settings. When Morse is running, Dev opens without global shortcuts,
+a key listener or a pill. To use Dev’s shortcuts again, start it with Morse closed.
+Opening Morse still quits Dev. Snapshots and films draw the pill and key labels with
+input and the mic off, including the hands-free example. The live runners
+(`live-test`, `live-test-release`, `live-do`, `do-suite`) need exclusive shortcuts
+and stop if Morse is running on the test Mac. Only
 `scripts/release.sh` builds Morse, and it refuses to ship Morse Dev. Tools run from the repo
 (`just eval --cleanup`, `just do`) read Morse Dev's settings and keys once it has run on this
 Mac, Morse's before that. If a switch is on but Morse still says no, Allow… clears its own

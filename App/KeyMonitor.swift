@@ -39,9 +39,12 @@ final class KeyMonitor {
     /// Esc stays caught while this says so, whatever else lets go of it: Do it on screen.
     var keepsEscape: () -> Bool = { false }
 
+    private let enabled = AppDefaults.launch.acceptsInput
+
     /// Ignore every key, while Settings records a new shortcut.
     var paused = false {
         didSet {
+            guard enabled else { return }
             let names = KeyboardShortcuts.Name.actionKeys + [.cancelListening, .controlMac]
             paused ? KeyboardShortcuts.disable(names) : KeyboardShortcuts.enable(names)
         }
@@ -58,6 +61,7 @@ final class KeyMonitor {
     private var monitors: [Any] = []
 
     init() {
+        guard enabled else { return }
         KeyboardShortcuts.onKeyDown(for: .controlMac) { [weak self] in
             self?.otherInput()
             self?.onControl(true)
@@ -73,6 +77,7 @@ final class KeyMonitor {
     }
 
     func useControl(_ shortcut: Shortcut?) {
+        guard enabled else { return }
         KeyboardShortcuts.setShortcut(shortcut?.hotkey, for: .controlMac)
     }
 
@@ -109,6 +114,7 @@ final class KeyMonitor {
     /// Start listening for `action`'s `keys`, replacing what it had before. Empty keys
     /// (`KeyBindings(one: nil)`) turn the action's keys off.
     func use(_ keys: KeyBindings, for action: Action) {
+        guard enabled else { return }
         lone = lone.filter { $0.key.action != action }
         combos = combos.filter { $0.value.action != action }
         var unused: Set<KeyboardShortcuts.Name> = [.of(action, .main), .of(action, .tap)]
@@ -131,12 +137,14 @@ final class KeyMonitor {
     /// Accessibility was just allowed: put the monitors in again, so the lone key is
     /// heard without restarting Morse.
     func rewatch() {
+        guard enabled else { return }
         watch(false)
         watch(!lone.isEmpty)
     }
 
     /// While listening, Esc belongs to Morse.
     func catchEscape(_ on: Bool) {
+        guard enabled else { return }
         let on = on || keepsEscape()
         let escape = KeyboardShortcuts.Shortcut(.escape)
         guard (KeyboardShortcuts.getShortcut(for: .cancelListening) != nil) != on else { return }

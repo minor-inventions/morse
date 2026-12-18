@@ -144,17 +144,21 @@ final class PillPanel {
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
+        guard AppDefaults.launch.showsPill else { return }
         // Clicks go to whatever is under the panel, except while the pointer is over the pill.
         panel.ignoresMouseEvents = true
         let host = PillHost(rootView: PillView(model: model))
         // The host tracks moves over the pill while the panel takes clicks.
-        host.onPointer = { [weak self] in self?.pointerMoved() }
-        model.pointerInWindow = { [weak panel] in panel?.mouseLocationOutsideOfEventStream ?? .zero }
-        model.drawnChanged = { [weak self] in self?.pointerMoved() }
+        if AppDefaults.launch.acceptsInput {
+            host.onPointer = { [weak self] in self?.pointerMoved() }
+            model.pointerInWindow = { [weak panel] in panel?.mouseLocationOutsideOfEventStream ?? .zero }
+            model.drawnChanged = { [weak self] in self?.pointerMoved() }
+        }
         panel.contentView = host
         place()
         panel.orderFrontRegardless()
 
+        guard AppDefaults.launch.acceptsInput else { return }
         // Follow the screen you're working on, and the Dock as it moves or hides.
         let center = NotificationCenter.default
         let workspace = NSWorkspace.shared.notificationCenter
@@ -206,7 +210,7 @@ final class PillPanel {
     func show(_ pill: Pill, progress: Pill? = nil, replyTo: UUID? = nil) {
         let landed = landNext && pill == .idle
         landNext = false
-        if model.canExpand, case .assistant(.confirming) = progress ?? pill {
+        if AppDefaults.launch.acceptsInput, model.canExpand, case .assistant(.confirming) = progress ?? pill {
             model.replacingTyping = overTypingStep(NSEvent.mouseLocation)
         }
         if model.progress != progress { model.progress = progress }
@@ -222,6 +226,7 @@ final class PillPanel {
         if stage.landed { settleLater() }
         place()
         let composing: Bool = if case .chat = pill { true } else { false }
+        guard AppDefaults.launch.acceptsInput else { return }
         takeKeys(composing)
         pointerMoved()
     }
@@ -338,7 +343,7 @@ final class PillPanel {
 
     /// Take clicks only on the active pill or the visible part of a cut typing step.
     private func pointerMoved() {
-        guard !suspended else { return }
+        guard AppDefaults.launch.acceptsInput, !suspended else { return }
         let area = Pill.clickArea(
             model.stage.pill, panel: panel.frame, drawn: model.drawn, canReply: model.replyTo != nil)
         let mouse = NSEvent.mouseLocation

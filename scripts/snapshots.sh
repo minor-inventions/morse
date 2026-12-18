@@ -5,7 +5,9 @@
 # App/Snapshots.swift says what gets captured. Run it through app-lock.sh.
 set -euo pipefail
 app=${1%/}
-name=$(basename "$app" .app)
+. "$(dirname "$0")/dev-app.sh"
+require_dev_app "$app"
+name="Morse Dev"
 folder=$2
 shift 2
 mkdir -p "$folder"

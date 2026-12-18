@@ -157,7 +157,7 @@ final class AppModel {
     let appleVoice = AppleVoice()
 
     init() {
-        let testing = AppDefaults.snapshotting || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"
+        let testing = !AppDefaults.launch.acceptsInput || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"
         let text = DownloadedText.app(removesReplaced: !testing)
         library = LocalLibrary(text: text)
         providers = ProviderSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys, localText: text)
@@ -183,7 +183,12 @@ final class AppModel {
             self?.loadVoice()
         }
         useKeys()
-        Task { await prepare() }
+        if AppDefaults.launch != .companion {
+            Task { await prepare() }
+        } else {
+            phase = .idle
+            status = "Shortcuts are off in this copy."
+        }
         pill.onClick = { [weak self] in self?.pillClicked() }
         pill.onSend = { [weak self] text in self?.sendChat(text) }
         pill.onAnswer = { [weak self] text in self?.answerChat(text) }
@@ -194,10 +199,10 @@ final class AppModel {
         pill.onDismiss = { [weak self] in self?.dismissProblem() }
         pill.onCancel = { [weak self] in self?.doing.cancelCountdown() }
         pill.onNow = { [weak self] in self?.doing.goNow() }
-        watchSecureInput()
+        if AppDefaults.launch.acceptsInput { watchSecureInput() }
         watchDownload()
         #if DEBUG || LIVE_TEST
-            watchLiveTest()
+            if AppDefaults.launch.acceptsInput { watchLiveTest() }
         #endif
         #if DEBUG
             testReopen()

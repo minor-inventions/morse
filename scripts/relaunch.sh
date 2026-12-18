@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# relaunch.sh <Morse Dev.app> [NAME=VALUE...]: quit any running copy of that app (by its
-# name, so a downloaded Morse is left to the app, which quits it on start), wait for it to
-# go, then open this one with the given environment. Run it through app-lock.sh.
+# relaunch.sh <Morse Dev.app> [NAME=VALUE...]: restart only Dev, under app-lock.sh.
 set -euo pipefail
 app=${1%/}
 shift
-name=$(basename "$app" .app)
+. "$(dirname "$0")/dev-app.sh"
+require_dev_app "$app"
+name="Morse Dev"
 pkill -x "$name" || true
 for _ in $(seq 1 100); do pgrep -x "$name" >/dev/null || break; sleep 0.1; done
 # LaunchServices learns the old copy died 8–70 ms after it's gone (measured on the MacBook
 # Pro). Until then `open` sends the dead copy a reopen event and fails with -600, so wait for
 # LaunchServices to stop listing the app, up to 1 s.
-id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist" 2>/dev/null || true)
-if [[ -n $id ]]; then
-    for _ in $(seq 1 20); do [[ -z $(lsappinfo find bundleid="$id" 2>/dev/null) ]] && break; sleep 0.05; done
-fi
+for _ in $(seq 1 20); do
+    [[ -z $(lsappinfo find bundleid=fyi.savi.morse.dev 2>/dev/null) ]] && break
+    sleep 0.05
+done
 env_args=()
 for pair in "$@"; do env_args+=(--env "$pair"); done
 # If it still raced (-600, procNotFound), try again; any other error isn't.

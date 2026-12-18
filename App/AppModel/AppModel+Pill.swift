@@ -9,6 +9,7 @@ extension AppModel {
     /// Shows the phase in the pill, and reads the voice level 20 times a second while
     /// listening. Each state reads only its own audio source.
     func showPill() {
+        guard AppDefaults.launch.showsPill else { return }
         // An idle click always means Dictation. Do not give it another meaning
         // when only Assistant is on. The assistant's session shows in the same pill (`SharedPill`).
         pill.suspended = !doing.visible && !chatOpen && !dictationEnabled && phase == .idle
@@ -36,7 +37,7 @@ extension AppModel {
         pill.show(
             SharedPill.shown(dictation: snapshotQuestion ? .idle : dictationPill, session: session, chatOpen: chatOpen),
             progress: progress, replyTo: doing.drive ? nil : doing.session.runningID)
-        if phase == .listening {
+        if phase == .listening, AppDefaults.launch.acceptsInput {
             guard levels == nil else { return }
             levels = Task { [weak self] in
                 while !Task.isCancelled {

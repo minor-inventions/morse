@@ -11,9 +11,8 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
 
     /// Debug only. MORSE_SNAPSHOTS captures windows, the popover and the pill.
     /// `MORSE_SNAPSHOT_SWITCH=<model id>` also switches model to show a download
-    /// (a real one, if it isn't on disk yet). `MORSE_SNAPSHOT_LISTEN=1` also taps
-    /// the dictation key to show hands-free listening, then cancels it (the mic is
-    /// on for a few seconds; the audio is thrown away). The section, keys and model
+    /// (a real one, if it isn't on disk yet). `MORSE_SNAPSHOT_LISTEN=1` shows
+    /// hands-free listening and cancellation with the mic off. The section, keys and model
     /// are put back after. It all happens in a copy of the preferences (`AppDefaults`),
     /// so a run stopped halfway leaves the user's own untouched. `MORSE_SNAPSHOT_WINDOWS=1`
     /// instead writes `window-trace.txt` (`WindowTrace`): every Settings route, and the
@@ -302,19 +301,19 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             }
         }
 
-        /// Taps the key as a person would (press, let go 0.1s later), shows the
-        /// popover while hands-free, then presses Esc. The mark is logged: the
-        /// menu bar can't be captured without Screen Recording permission.
+        /// Only drive the display. Never dispatch a trigger command to the recorder.
         private func shootHandsFree(into folder: URL) async {
             while model.phase == .loading { try? await Task.sleep(for: .milliseconds(200)) }
-            model.simulate(.down(.main))
-            try? await Task.sleep(for: .milliseconds(100))
-            model.simulate(.up(.main))
+            let previous = (model.phase, model.status, model.currentProblem)
+            _ = model.trigger.handle(.click, at: 0)
+            model.phase = .listening
+            model.status = "Listening hands-free. Tap again to finish, Esc to cancel."
             try? await Task.sleep(for: .seconds(1.5))
             let mark = model.mark.rawValue
             log.notice("hands-free: mark \(mark, privacy: .public), status \(model.status, privacy: .public)")
             await shootPopover(folder.appendingPathComponent("popover-hands-free.png"))
-            model.simulate(.escape)
+            _ = model.trigger.handle(.escape, at: 2)
+            (model.phase, model.status, model.currentProblem) = previous
             try? await Task.sleep(for: .milliseconds(300))
             log.notice("after Esc: mark \(model.mark.rawValue, privacy: .public)")
             await shootPopover(folder.appendingPathComponent("popover-after-esc.png"))

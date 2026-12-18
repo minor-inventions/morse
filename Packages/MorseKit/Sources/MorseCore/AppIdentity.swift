@@ -15,21 +15,20 @@ public struct AppIdentity: Equatable, Sendable {
 
     /// The app's own bundle id decides. Tools run from the repo (`morse-eval`, `morse-do`,
     /// tests) have none: they read Morse Dev's settings and keys once it has run on this Mac.
-    public static func of(bundleID: String?, devHasRun: Bool) -> AppIdentity {
+    public static func of(bundleID: String?, devHasRun: Bool, appBundle: Bool = false) -> AppIdentity {
         switch bundleID {
         case release.bundleID: release
         case dev.bundleID: dev
-        default: devHasRun ? dev : release
+        default: appBundle || devHasRun ? dev : release
         }
     }
 
     public static let current = of(
         bundleID: Bundle.main.bundleIdentifier,
-        devHasRun: UserDefaults.standard.persistentDomain(forName: dev.bundleID) != nil)
+        devHasRun: UserDefaults.standard.persistentDomain(forName: dev.bundleID) != nil,
+        appBundle: Bundle.main.bundleURL.pathExtension == "app")
 
     public var isDev: Bool { self == .dev }
-    /// The copy this one quits when it starts, so only one answers the shortcuts.
-    public var other: AppIdentity { isDev ? .release : .dev }
     /// `~/Library/Application Support/Morse` or `…/Morse Dev`: history, words, logs.
     public var folder: URL { URL.applicationSupportDirectory.appending(path: name, directoryHint: .isDirectory) }
     /// API keys and ChatGPT sign-ins. Never shared: macOS would ask to let the other
@@ -85,4 +84,25 @@ extension AppIdentity {
         defaults.set(true, forKey: Self.adoptedKey)
         return Adopted(settings: settings, files: files)
     }
+}
+
+/// Shortcut ownership is decided before creating the app model. A tool's storage fallback
+/// must never give a scratch build authority to quit another app or register keys.
+public enum AppLaunch: Sendable {
+    case installed, standalone, companion, snapshot, refused
+
+    public init(bundleID: String?, testingBuild: Bool, snapshot: Bool, releaseRunning: Bool) {
+        if bundleID == AppIdentity.release.bundleID {
+            self = testingBuild ? .refused : .installed
+        } else if snapshot {
+            self = .snapshot
+        } else if bundleID == AppIdentity.dev.bundleID && !releaseRunning {
+            self = .standalone
+        } else {
+            self = .companion
+        }
+    }
+
+    public var acceptsInput: Bool { self == .installed || self == .standalone }
+    public var showsPill: Bool { acceptsInput || self == .snapshot }
 }

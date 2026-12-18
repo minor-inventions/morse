@@ -1,14 +1,25 @@
-import Foundation
+import AppKit
 
-/// The app under test's bundle id and process name, read from its bundle: builds made here
-/// are Morse Dev, `fyi.savi.morse.dev` (ADR 0088), not the downloaded Morse.
-struct AppUnderTest {
-    let id: String
-    let process: String
+/// Both live runners drive global keys. Refuse before even checking grants or
+/// preferences, and check again after long waits before driving the next take.
+enum AppUnderTest {
+    static let id = "fyi.savi.morse.dev"
+    static let process = "Morse Dev"
 
-    init(_ path: String) {
-        let bundle = Bundle(path: path)
-        id = bundle?.bundleIdentifier ?? "fyi.savi.morse.dev"
-        process = bundle?.object(forInfoDictionaryKey: "CFBundleExecutable") as? String ?? "Morse Dev"
+    static func requireDev(_ path: String) {
+        guard let bundle = Bundle(path: path), bundle.bundleIdentifier == id,
+            bundle.object(forInfoDictionaryKey: "CFBundleExecutable") as? String == process
+        else {
+            print("Live tests require a Morse Dev app (\(id)).")
+            exit(1)
+        }
+    }
+
+    static func requireExclusive(onConflict: () -> Void = {}) {
+        guard NSRunningApplication.runningApplications(withBundleIdentifier: "fyi.savi.morse").isEmpty else {
+            print("Installed Morse is running. Live tests need exclusive shortcuts. Run again when Morse is closed.")
+            onConflict()
+            exit(1)
+        }
     }
 }

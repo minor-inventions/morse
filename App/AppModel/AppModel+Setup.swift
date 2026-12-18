@@ -21,9 +21,9 @@ extension AppModel {
 
     /// At launch: someone who has never dictated, and never seen setup, gets it once.
     func startSetupAtLaunch() -> Bool {
+        guard AppDefaults.launch.acceptsInput else { return false }
         logGrants()
         removeLeftovers()
-        guard !AppDefaults.snapshotting else { return false }
         let shown = AppDefaults.shared.bool(forKey: Self.setupShownKey)
         guard Setup.opensAtLaunch(hasDictated: hasDictated, shown: shown) else { return false }
         AppDefaults.shared.set(true, forKey: Self.setupShownKey)
@@ -88,6 +88,7 @@ extension AppModel {
 
     /// Setup's Allow: macOS's microphone dialog, only from this button.
     func askForMic() async {
+        guard AppDefaults.launch.acceptsInput else { return }
         _ = await AVCaptureDevice.requestAccess(for: .audio)
     }
 
@@ -186,6 +187,7 @@ extension AppModel {
     /// Whether the mic may record. The first time, macOS asks: that press doesn't
     /// record, and the pill says to try again once it's allowed.
     func micAllowed() -> Bool {
+        guard AppDefaults.launch.acceptsInput else { return false }
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized:
             return true

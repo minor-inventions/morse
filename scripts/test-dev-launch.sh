@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Launch helpers must reject the wrong bundle BEFORE signalling any process or replacing an app.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+temp=$(mktemp -d)
+trap 'rm -rf "$temp"' EXIT
+export calls="$temp/calls"
+for command in pkill pgrep open cp rm; do
+    printf '#!/bin/bash\necho "$0 $*" >>"$calls"\nexit 1\n' >"$temp/$command"
+done
+cat >"$temp/plutil" <<'PLIST'
+#!/bin/bash
+case $2 in
+    CFBundleIdentifier) echo "$bundle" ;;
+    CFBundleExecutable) echo "$executable" ;;
+    *) exit 1 ;;
+esac
+PLIST
+chmod +x "$temp"/*
+export bundle executable
+refuse() {
+    local helper=$1 name=$2
+    bundle=$3 executable=$4
+    if PATH="$temp:$PATH" "scripts/$helper.sh" "$temp/$name.app" "$temp" >"$temp/log" 2>&1 ||
+        [[ -f $calls ]] || ! grep -q 'expected Morse Dev' "$temp/log"; then
+        echo "$helper did not safely refuse $name ($bundle, $executable)"
+        exit 1
+    fi
+}
+for helper in relaunch snapshots install-app; do
+    refuse "$helper" Morse fyi.savi.morse Morse
+    refuse "$helper" "Morse Dev" fyi.savi.morse Morse
+    refuse "$helper" "Morse Dev" fyi.savi.morse.dev Morse
+    refuse "$helper" Morse fyi.savi.morse.dev "Morse Dev"
+done
+
+# A valid Dev still relaunches, with capture arguments intact. All process tools are stubs.
+printf '#!/bin/bash\nexit 0\n' >"$temp/lsappinfo"
+chmod +x "$temp/lsappinfo"
+sed 's/exit 1/exit 0/' "$temp/pkill" >"$temp/open"
+bundle=fyi.savi.morse.dev executable="Morse Dev"
+PATH="$temp:$PATH" scripts/relaunch.sh "$temp/Morse Dev.app" MORSE_SNAPSHOTS=shots MORSE_SNAPSHOT_FILM=only
+grep -Fx "$temp/pkill -x Morse Dev" "$calls"
+grep -Fx "$temp/open --env MORSE_SNAPSHOTS=shots --env MORSE_SNAPSHOT_FILM=only $temp/Morse Dev.app" "$calls"
+
+# Exercise each runner's first action with a synthetic running release. Compile
+# only the preflight so a regression cannot reach the clipboard or post a key.
+cat >"$temp/Running.swift" <<'SWIFT'
+enum NSRunningApplication {
+    static func runningApplications(withBundleIdentifier id: String) -> [Int] {
+        id == "fyi.savi.morse" ? [1] : []
+    }
+}
+SWIFT
+sed 's/^import AppKit$/import Foundation/' scripts/live-test/AppUnderTest.swift >"$temp/AppUnderTest.swift"
+for runner in live-test live-do; do
+    first=$(grep -Ev '^(//|import |[[:space:]]*$)' "scripts/$runner/main.swift" | sed -n '1p')
+    echo "$first" >"$temp/main.swift"
+    swiftc "$temp/Running.swift" "$temp/AppUnderTest.swift" "$temp/main.swift" -o "$temp/$runner"
+    if "$temp/$runner" >"$temp/out" || ! grep -q 'Installed Morse is running' "$temp/out"; then
+        echo "$runner did not stop before setup"
+        exit 1
+    fi
+done
