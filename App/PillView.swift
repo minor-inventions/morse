@@ -12,6 +12,8 @@ struct PillView: View {
     let model: PillPanel.Model
     /// The capsule's size as drawn; animates to fit each new face.
     @State private var size = CGSize.zero
+    @State private var chat = ChatLayout(
+        size: CGSize(width: ChatCardGlass.width, height: CardInset.chatHeight), hasComposer: false)
 
     var body: some View {
         let card: Bool = if case .chat = model.stage.pill { true } else { false }
@@ -20,9 +22,10 @@ struct PillView: View {
         // not over words written in the field, which a click would throw away.
         let waiting: Bool = if case .chat(.ready) = model.stage.pill { true } else { false }
         let ready = waiting && model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let reveal = ChatMotion(motion: model.motion)
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            Group {
+            ZStack(alignment: .bottom) {
                 if model.showsChat {
                     VStack(spacing: 0) {
                         ChatBubbles(model: model, turns: model.chat, composing: card, answering: ready)
@@ -39,12 +42,27 @@ struct PillView: View {
                             .onTapGesture {}
                             .accessibilityHidden(true)
                     }
+                    .onGeometryChange(for: ChatLayout.self) { proxy in
+                        ChatLayout(size: proxy.size, hasComposer: card)
+                    } action: { layout in
+                        if model.showsChat { chat = layout }
+                    }
                     .zIndex(1)
-                    .transition(chatTransition(hasComposer: card))
+                    .transition(reveal.contents(pill: false))
                 } else {
                     capsule(inset: false)
-                        .transition(model.stage.pill == .idle ? .idleToChat : .identity)
+                        .transition(reveal.contents(pill: true))
                 }
+            }
+            .background(alignment: .bottom) {
+                let base = size == .zero ? Look.Voice.resting : size
+                let stage = model.chatOrigin ?? model.stage
+                PillBackdrop(
+                    stage: stage, chat: chat, reduced: reveal.reduced, progress: model.showsChat ? 1 : 0
+                )
+                .animation(model.showsChat ? reveal.open : reveal.close, value: model.showsChat)
+                .animation(model.motion.shape?.animation, value: stage)
+                .frame(width: base.width, height: base.height)
             }
             .padding(.bottom, Pill.shadowRoom)
         }
@@ -55,15 +73,6 @@ struct PillView: View {
             // conversation closes it, as a click in another app does.
             if card { Color.clear.contentShape(Rectangle()).onTapGesture(perform: model.close) }
         }
-    }
-
-    private func chatTransition(hasComposer: Bool) -> AnyTransition {
-        let reduced = model.motion.shape == nil
-        let animation =
-            reduced
-            ? model.motion.content.animation
-            : Animation.spring(duration: 0.52 * PillPanel.slowdown, bounce: 0.18)
-        return .chatReveal(hasComposer: hasComposer, reduced: reduced).animation(animation)
     }
 
     @ViewBuilder private func capsule(inset: Bool) -> some View {
@@ -87,7 +96,7 @@ struct PillView: View {
                         .frame(width: room, height: PillPanel.room, alignment: .bottom)
                 }
                 .clipShape(PillShape())
-                .background(PillSurface(stage: stage))
+                .background { if inset { PillSurface(stage: stage) } }
                 // Only the capsule changes shape. Animating the card here too would
                 // cross-fade two transcripts when a Drive question unlocks scrolling.
                 .animation(model.motion.shape?.animation, value: stage)
@@ -321,13 +330,6 @@ private struct DownloadFace: View {
 }
 
 @MainActor extension AnyTransition {
-    /// Keep the idle mark under the first frames of glass. On close it returns
-    /// immediately beneath the shrinking card.
-    static var idleToChat: AnyTransition {
-        let fade = Animation.easeInOut(duration: MotionDuration.exit * PillPanel.slowdown)
-        return .asymmetric(insertion: .identity, removal: .opacity.animation(fade))
-    }
-
     /// A face arriving fades in from a touch smaller and blurred, with the capsule's
     /// timing; one leaving fades out the same way, quicker. Reduce Motion: a fade only.
     static func pillFace(_ motion: Pill.Motion) -> AnyTransition {

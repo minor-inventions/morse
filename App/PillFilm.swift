@@ -18,7 +18,8 @@
 
         enum Step {
             case show(Pill)
-            case chat(Bool)
+            case openChat
+            case closeChat(Pill)
             /// Hold identical levels for a pixel comparison across input routes.
             case sample(Pill)
             /// The paste landed: the next idle keeps the bright mark a moment.
@@ -39,13 +40,19 @@
             Scene(
                 name: "chat",
                 steps: [
-                    .wait(0.2), .chat(true), .wait(0.95), .chat(false), .wait(0.7),
-                    .chat(true), .wait(0.12), .chat(false), .wait(0.1), .chat(true), .wait(0.5),
-                    .chat(false), .wait(0.7),
+                    .wait(0.2), .openChat, .wait(0.95), .closeChat(.idle), .wait(0.7),
+                    .hover(true), .wait(0.3), .openChat, .hover(false), .wait(0.7), .closeChat(.idle), .wait(0.65),
+                    .hover(true), .wait(0.07), .openChat, .hover(false), .wait(0.12),
+                    .closeChat(.idle), .wait(0.1), .openChat, .wait(0.6),
+                    .closeChat(.assistant(.working("Finding notes"))), .wait(0.7),
+                    .openChat, .wait(0.7), .closeChat(.idle), .wait(0.7),
                 ]),
             Scene(
                 name: "chat-reduced",
-                steps: [.wait(0.2), .chat(true), .wait(0.6), .chat(false), .wait(0.35)], reduceMotion: true),
+                steps: [
+                    .wait(0.2), .hover(true), .wait(0.3), .openChat, .hover(false),
+                    .wait(0.6), .closeChat(.idle), .wait(0.35),
+                ], reduceMotion: true),
             Scene(
                 name: "copied",
                 steps: [
@@ -169,10 +176,13 @@
             for step in steps {
                 switch step {
                 case .show(let shown): pill.show(shown)
-                case .chat(let open):
-                    pill.showsChat = open
-                    if open { pill.chat = Chat.turns(history: AppModel.stageChat.entries, live: nil) }
-                    pill.show(open ? .chat(.ready) : .idle)
+                case .openChat:
+                    pill.showsChat = true
+                    pill.chat = Chat.turns(history: AppModel.stageChat.entries, live: nil)
+                    pill.show(.chat(.ready))
+                case .closeChat(let destination):
+                    pill.showsChat = false
+                    pill.show(destination)
                 case .sample(let shown):
                     _ = model.snapshotPill(shown, level: 0.9)
                     try? await Task.sleep(for: .milliseconds(800))
