@@ -61,6 +61,9 @@ stands; update it in the PR that changes it.
   every step that could commit asks Morse's rules, then the decision model, and a send,
   delete or payment (or, with no decision model, a step the rules can't judge) waits on a
   3-second countdown. Esc twice stops. It replaced Control's fixed command parser.
+- **Live Mode:** optional Assistant conversations over WebRTC with OpenAI or Google.
+  The Assistant shortcut starts or ends a session on press. Releasing it leaves sharing on.
+  Delegated tasks still use the selected Assistant planner and safety gate.
 - **In progress on other branches:** skipping cleanup when there's nothing to clean, and research on speech providers and local models.
 - **Not built from "How Morse is built" and "Repo layout":** `registry/models.json` (models
   are Swift data for now: `SpeechModel` and `CleanupProvider.all`), per-package `AGENTS.md`

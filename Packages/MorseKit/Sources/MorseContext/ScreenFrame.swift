@@ -41,7 +41,7 @@ public struct ScreenFrame: Sendable {
 
     /// The display (as `capture` picks it) as a picture `longestSide` pixels across, and its
     /// place in global points.
-    static func shot(showing point: CGPoint?, longestSide: Int, cursor: Bool) async -> (CGImage, CGRect)? {
+    package static func shot(showing point: CGPoint?, longestSide: Int, cursor: Bool) async -> (CGImage, CGRect)? {
         guard isAllowed, !Task.isCancelled,
             let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         else { return nil }

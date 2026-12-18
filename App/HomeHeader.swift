@@ -45,10 +45,17 @@ struct FeatureHeader<Controls: View>: View {
                 let key = assistant ? $doing.shortcut : keys.one
                 let conflict = assistant && enabled && key.wrappedValue != nil && doing.keyLabel.isEmpty
                 let hint = enabled && key.wrappedValue != nil && !conflict
-                if hint { Text("Hold") }
+                let live = assistant && model.assistant.liveEnabled
+                if hint { Text(live ? "Press" : "Hold") }
                 cap(key)
                 if conflict { Text("Shortcut unavailable") }
-                if hint { Text(assistant ? "to talk to Morse" : "to dictate") }
+                if hint {
+                    if live {
+                        Text(doing.call == nil ? "to start Live" : "to end Live")
+                    } else {
+                        Text(assistant ? "to talk to Morse" : "to dictate")
+                    }
+                }
             }
         }
         .font(empty ? Look.reading : Look.body)

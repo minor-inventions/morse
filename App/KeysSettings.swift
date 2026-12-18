@@ -6,6 +6,10 @@ extension AppModel {
         if AppDefaults.launch == .companion { return AppDefaults.companionStatus }
         guard assistant.isOn else { return "Turn on Assistant to use its shortcut." }
         guard !doing.keyLabel.isEmpty else { return "Choose an available shortcut for Assistant." }
+        if assistant.liveEnabled {
+            return
+                "Press \(doing.keyLabel) to start Live. Your mic and screen stay shared after release. Press again to end."
+        }
         return "Hold \(doing.keyLabel), say what to do, then let go. Press Esc twice to stop."
     }
 }

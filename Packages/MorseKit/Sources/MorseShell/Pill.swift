@@ -43,13 +43,14 @@ public enum Pill: Equatable, Sendable {
     public enum Assist: Equatable, Sendable {
         /// The key is held: what's been heard so far, "" before the first words.
         case listening(String)
+        case live(started: Date?, step: String?)
         /// What it's doing now, as one line: "Opening mail.google.com".
         case working(String)
         /// It said something while working: the step, and its words, read aloud while
         /// `speaking`.
         case saying(step: String, words: String, speaking: Bool)
         /// The action button counts down in the pill or the chat.
-        case confirming(label: String, remaining: Int)
+        case confirming(label: String, remaining: Int, live: Bool = false)
         /// It ended: how, and the words for it, read aloud while `speaking`.
         case ended(Ending, String, speaking: Bool)
 
@@ -135,7 +136,7 @@ public enum Pill: Equatable, Sendable {
         switch pill {
         case .idle, .locked: size = CGSize(width: max(drawn.width, 100), height: max(drawn.height, 30))
         // A request's ending opens the chat on click.
-        case .handsFree, .problem, .hint, .assistant(.confirming), .assistant(.ended): break
+        case .handsFree, .problem, .hint, .assistant(.confirming), .assistant(.live), .assistant(.ended): break
         // The card open: the whole panel, so a click beside it closes it.
         case .chat: return panel
         case .assistant(.working), .assistant(.saying):

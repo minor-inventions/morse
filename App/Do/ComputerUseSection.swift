@@ -14,7 +14,7 @@ struct ComputerUseSection: View {
             SwitchRow("Drive mode: use my pointer and keyboard", isOn: $drive)
             Text(note).settingsNote()
             SwitchRow("Speak replies", isOn: $speak)
-            Text("What Morse says while it works is always written in the pill; this reads it aloud too, on this Mac.")
+            Text("Read single Assistant replies aloud on this Mac. Live sessions always use the provider’s voice.")
                 .settingsNote()
             DecisionModelSection(model: model) { MainWindow.settings.push(.connection($0)) }
         }

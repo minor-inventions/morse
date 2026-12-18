@@ -102,13 +102,13 @@ You can also [use your ChatGPT plan](docs/guide.md#providers-and-cleanup)
 without an API key. If the reply is slow or changes a number, a "without" or a
 file name, Morse pastes what you said instead.
 
-**Do it.** Hold ⌃⇧Space and say "open gmail" or "reply on my way to this message". Morse
+**Do it.** By default, hold ⌃⇧Space and say "open gmail" or "reply on my way to this message". Morse
 looks at the screen, asks your assistant's model for the steps and carries each out as it
 arrives, in the background through the bundled
 [Cua Driver](https://cua.ai/docs/cua-driver) or, in Drive mode, with your pointer and
 keyboard. Each step shows in the same pill as dictation, and what Morse says is read aloud
 unless you turn that off. Sending, deleting and paying wait on a 3-second countdown you can
-stop with Esc.
+stop with **×** or, outside a Live session, Esc.
 New on `main`.
 
 The full guide, with every setting, is in [docs/guide.md](docs/guide.md).
@@ -137,8 +137,9 @@ has the map.
 
 ## Privacy
 
-Speech is turned into text on your Mac. The mic is on only while you hold the key, from a
-tap until the next tap, or while you hold ⌃⇧Space. Your voice is never kept
+Dictation and single Assistant requests are transcribed on your Mac. The mic is on only
+while you hold a key or have explicitly started a recording or Live session.
+Morse never saves your voice
 ([details](docs/guide.md#privacy)). History
 (up to 500 entries from the last 7 days) stays on the Mac, and you can turn it off or clear
 it. What you say never goes into logs.
@@ -147,6 +148,10 @@ Morse goes online for these, and nothing else:
 
 - Downloading models, each pinned to a fixed version on Hugging Face and checked against
   hashes built into the app.
+- Optional **Live Mode** in Assistant settings streams your microphone and main display to
+  OpenAI or Google during a session. Computer requests use the regular Assistant and the
+  Live provider receives the result. Press the Assistant shortcut to start. Sharing continues
+  after release. Press again or choose **End Live** to stop. Esc stays with the app in front.
 - A daily update check.
 - Provider sign-in and fetching the models available to your account.
 - Features you turn on, sent only to the provider you picked: cleanup (the text) and, while
@@ -217,6 +222,7 @@ Morse runs on other people's models and code:
   (Apache-2.0), run through [MLX Swift](https://github.com/ml-explore/mlx-swift) and
   [mlx-audio-swift](https://github.com/Neywa-Labs/mlx-audio-swift) (MIT).
 - The voice [Kokoro](https://huggingface.co/FluidInference/kokoro-82m-coreml) (Apache-2.0).
+- [WebRTC](https://github.com/stasel/WebRTC) for Live voice and screen sharing.
 - [Cua Driver](https://cua.ai/docs/cua-driver) for Do it, shipped with its licence.
 - [Sparkle](https://github.com/sparkle-project/Sparkle) for updates,
   and [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) for the key picker.

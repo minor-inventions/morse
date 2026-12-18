@@ -179,6 +179,7 @@ final class AppModel {
         doing.model = self
         keyMonitor.onControl = { [weak self] down in self?.doing.key(down: down) }
         keyMonitor.keepsEscape = { [weak self] in self?.doing.holdsEscape ?? false }
+        assistant.onLiveChange = { [weak self] in self?.doing.liveSettingsChanged() }
         assistant.onSelectionChange = { [weak self] activationChanged in
             self?.doing.settingsChanged()
             if activationChanged {

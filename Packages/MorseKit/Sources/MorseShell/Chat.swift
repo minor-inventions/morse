@@ -61,9 +61,9 @@ public enum Chat {
                 case .caption(let words): return Message(text: words, state: .saying)
                 case nil: return Message(text: fallback, state: .working)
                 }
-            case .confirming(let label, let remaining):
+            case .confirming(let label, let remaining, _):
                 return Message(text: label, state: .countdown(remaining: remaining))
-            case .listening, .ended: return nil
+            case .listening, .live, .ended: return nil
             }
         }
 

@@ -69,7 +69,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.productivity
-        NSMicrophoneUsageDescription: Morse listens while you hold its key or have tapped it on, and turns your speech into text on this Mac.
+        NSMicrophoneUsageDescription: Morse transcribes dictation and single requests on this Mac. Starting an optional Live session shares microphone audio with your chosen provider until the session ends.
         # Plain http only to servers on this Mac (Ollama at http://localhost:11434). Everything else stays https.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

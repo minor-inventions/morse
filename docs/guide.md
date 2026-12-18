@@ -73,7 +73,7 @@ at the top right to open **Assistant settings**.
 
 On either page, click the key below the title and press a shortcut, even while the
 feature is off. Press Esc to keep the old shortcut. The arrow offers suggestions.
-Use ⌃, ⌥ or ⌘ with a key. Assistant uses a single hold shortcut. Dictation also accepts
+Use ⌃, ⌥ or ⌘ with a key. Assistant uses one shortcut. By default, hold it for one request. With Live Mode enabled, press it to start or end a conversation. Dictation also accepts
 a modifier on its own. In Dictation’s shortcut menu, choose **Hold and tap settings…**
 to use the same key for both gestures or a different one for each. When switching
 Dictation layouts, Morse leaves a taken key’s field empty. If your saved Assistant
@@ -345,13 +345,35 @@ you to choose a model; continue with ChatGPT again or pick another account.
 
 ## Do it
 
-Hold **⌃⇧Space**, say what you want done, and let go: Morse does it on your Mac. "Open
+By default, hold **⌃⇧Space**, say what you want done, and let go. Morse does it on your Mac. "Open
 gmail" opens Gmail in your browser; "reply on my way to this message" clicks, types and sends.
 The words show in the pill at the bottom of the screen, the one dictation uses, as you say
 them, then each step as Morse takes it. What Morse says about the request is written there and
 read aloud with the voice on this Mac; turn off **Speak replies** (Settings → Assistant) to
 only read it. Esc stops it reading. A request over 30 seconds is dropped, never carried out
 cut short.
+
+**Live Mode (optional).** In **Settings → Assistant**, turn on **Live Mode**, choose
+GPT Live 1.2 or Gemini Live Duplex 1, and add that provider’s API key. The regular
+Assistant model still handles computer requests. Live requires a separate API key
+even if you use a ChatGPT plan for Assistant. With screen sharing,
+[OpenAI](https://developers.openai.com/api/docs/guides/voice-latency-cost) charges
+$0.07/minute, with the first 15 seconds of voice billed at setup and credited toward usage.
+[Google](https://aistudio.google.com/docs/pricing#gemini-live-duplex-1) lists $0.105/minute
+on the paid tier. Reasoning, tools and your regular Assistant usage can cost extra.
+
+Press your Assistant shortcut or click **Start Live** beside **Open Chat**. Both a tap
+and a hold start Live as soon as you press. **Releasing the keys keeps your microphone
+and main display shared.** Wait for the Live timer, then talk. You can interrupt spoken replies. When Morse hears more speech during
+a computer request it stops that request, including any pending countdown. An action
+already taken cannot be undone this way. Live uses the provider’s voice regardless of
+**Speak replies**.
+
+Press the shortcut again, click the stop button in the pill, or choose **End Live** to
+disconnect and stop any task. Esc stays with the app in front throughout Live. During a
+countdown, click **×** to cancel just the pending action. After one minute without detected speech from you,
+Live disconnects even if a task is running. Choose 30 seconds, 1 minute or 2 minutes in
+Assistant settings. The provider can bill during silence. Close sensitive windows before starting.
 
 **Asking how.** Ask how to do something ("how do I share this?", "where's the export
 button?") and Morse shows you instead of doing it: it circles, points at, highlights or draws
@@ -371,8 +393,8 @@ text. Its reply appears in the same place in white.
 
 **Reply while Morse works.** In Background mode the message field stays open. While
 the card is open, Morse asks apps it opens along the way to stay in the background.
-A direct command like “Open Gmail” still brings the app forward. For a task
-started with the do-it key, click the working pill to open the card. If you click away,
+A direct command like “Open Gmail” still brings the app forward. For a single request
+started with Live Mode off, click the working pill to open the card. If you click away,
 Morse keeps working in the pill. Click it to reopen the card. During a countdown
 the pill shows the action button and **×**. Press Esc or click **×** to stop
 the pending action if the card is closed. With the card open, type or dictate a
@@ -424,14 +446,14 @@ row of the chat. The button names the action and, when known, the app (for examp
 Mail**). It fills from left to right over 3 seconds. With Reduce Motion on, it shows the
 seconds left instead. Morse also circles what it's about to press on screen.
 
-Press Esc or click **×** to cancel. In Background mode, click the action button to go
+Click **×** to cancel. Outside a Live session, Esc also cancels. In Background mode, click the action button to go
 ahead early. If the button appears under your pointer in the pill or replaces a draft
 you were pointing at in chat, it ignores clicks for the first 350 ms to prevent an
 accidental send. You can still cancel immediately. In Drive mode, wait for the countdown
 to finish. Moving the mouse or clicking stops the task.
 Morse's own rules decide which steps count (a Send, Delete or Buy button, a password
 field, Return in a payment window); with a decision model picked (below), a step the rules
-aren't sure of can get a countdown too, never lose one. Esc twice stops anything. Morse refuses to
+aren't sure of can get a countdown too, never lose one. Outside a Live session, Esc twice stops the task. Morse refuses to
 type into a password field, and tells the planner never to type a password, a card number or a
 one-time code but to ask you. After typing, Morse checks the field that has focus when
 Accessibility can read it (never a password field): if what it typed is missing, it stops and
@@ -439,8 +461,8 @@ looks again before its next step.
 
 **Background or Drive.** By default Morse works in the background through the bundled
 [Cua Driver](https://cua.ai/docs/cua-driver): clicks and keys go to the app under the step
-without moving your pointer or taking your keyboard, except Esc, which stops Morse while it
-works. **Drive mode** (Settings → Assistant)
+without moving your pointer or taking your keyboard. Outside a Live session, Morse
+reserves Esc while it works. **Drive mode** (Settings → Assistant)
 moves your pointer and types as you would, for apps that ignore background input; touching
 the mouse or keyboard takes over and stops it. Both need Accessibility; the picture needs
 Screen Recording, which Morse opens in System Settings the first time you hold the key; that
@@ -462,9 +484,11 @@ group's, list's or row's around it) counts down.
 
 ## Privacy
 
-Morse transcribes audio on your Mac. You choose whether to send text to
-cleanup or the assistant. Morse listens while you hold the key, or tap to record, and your
-voice is never kept. Outside the chat, the dictation key never sends text to the assistant.
+Morse transcribes dictation and single Assistant requests on your Mac. You choose whether to send text to
+cleanup or the assistant. Morse listens during a hold, a hands-free recording or a Live session.
+With Live Mode enabled, releasing the Assistant shortcut leaves the mic and main display
+shared until the session ends. Morse never saves your voice. Outside the chat, the
+dictation key never sends text to the assistant.
 Inside the card, dictation writes a draft. Closing the card stops its mic and keeps
 the draft. Dictating a correction to a running task skips cleanup. Morse sends the
 draft to your chosen assistant only when you send it.
@@ -504,6 +528,17 @@ It goes online for these, and nothing else:
   still uses Qwen3, which it replaces) and the Kokoro voice, each from a fixed version on
   Hugging Face, checked against hashes built into Morse.
 - Cleanup sends text only to the provider you picked. Local cleanup stays on your Mac.
+- Live Mode starts off. Enabling it alone sends nothing. During a session, Morse connects
+  directly to the Live provider over WebRTC and shares microphone audio and your main
+  display (about one picture per second, excluding Morse and known password managers).
+  Other apps and notifications can be visible. The provider receives connection details
+  including network addresses. Its data policies apply. Google may use free-tier input to
+  improve its products. A detected password screen ends the session. Live conversations
+  stay out of Morse’s saved history. A delegated request sends your transcribed words
+  and the previous Live request and outcome, if any, to the regular Assistant planner
+  with the same computer context and safety checks as Do it. The result goes back to the
+  Live provider. Turning off Live or Assistant, starting dictation, or sleeping the display
+  ends the session.
 - While a [Do it](#do-it) request runs, the assistant's model gets your request, any
   corrections you send, a picture of the whole display (password managers and Morse's own
   windows left out), the names of the app it works in and the app in front, that app's
@@ -540,7 +575,7 @@ It goes online for these, and nothing else:
   next two, if the list didn’t load). Morse also contacts OpenAI to sign in to ChatGPT, renew that sign-in
   and sign out.
   The browser returns to a temporary address on this Mac. Credentials stay in Keychain.
-- Once Morse knows a request is coming (the do-it key with any planner, your ChatGPT plan
+- For single requests, once Morse knows a request is coming (the do-it key with any planner, your ChatGPT plan
   included, except OpenRouter which loads public lists as above), one empty request to that provider's address opens the connection early. It
   carries no key, request, screen or cookie, and goes even if you then don't ask.
 - `just do`, the developer command for the same agent, sends the same to the planner you
