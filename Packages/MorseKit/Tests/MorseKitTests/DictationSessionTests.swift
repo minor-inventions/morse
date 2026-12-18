@@ -92,8 +92,12 @@ import Testing
         #expect(mic.stops.withLock { $0 } == 1)
     }
 
-    @Test("An error during recording stops the mic without replacing the error", arguments: [true, false])
-    func recordingError(handsFree: Bool) async throws {
+    enum StopEvent: CaseIterable {
+        case phaseChange, keyRelease, handsFreeWatch
+    }
+
+    @Test("An error during recording stops the mic without replacing the error", arguments: StopEvent.allCases)
+    func recordingError(event: StopEvent) async throws {
         let session = session()
         let host = DraftHost()
         session.host = host
@@ -104,15 +108,17 @@ import Testing
         try session.recorder.start(from: mic)
 
         host.phase = .problem
-        if handsFree {
-            await session.watchForMicStall(take: take)
-        } else {
-            session.finish(trimQuiet: false)
+        switch event {
+        case .phaseChange: session.phaseChanged(to: host.phase)
+        case .keyRelease: session.finish(trimQuiet: false)
+        case .handsFreeWatch: await session.watchForMicStall(take: take)
         }
         session.audio.sync {}
         #expect(mic.stops.withLock { $0 } == 1)
         #expect(!session.busy)
         #expect(host.phase == .problem)
+        session.finish(trimQuiet: false)
+        #expect(host.keyResets == 1)
     }
 
     @Test("A released reply reaches the original draft without touching history")
@@ -142,7 +148,8 @@ private final class DraftHost: DictationHost {
     func micAllowed() -> Bool { false }
     func beginDictation() -> Chat.Draft.Recording? { nil }
     func dictationSource() -> (any AudioSource)? { nil }
-    func resetDictationKeys() {}
+    var keyResets = 0
+    func resetDictationKeys() { keyResets += 1 }
     func showPill() {}
     func fail(_ problem: Problem, detail: String?) { Issue.record("Unexpected failure") }
     func showResult(problem: Problem?, status: String, landed: Bool) {

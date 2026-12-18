@@ -64,7 +64,13 @@ public final class DictationSession {
         recorder.loudness(lastSeconds: lastSeconds)
     }
 
-    public func clearCleanupNotice() {
+    public func phaseChanged(to phase: Pill.Phase) {
+        if phase != .working { clearCleanupNotice() }
+        // Normal release hands the take to transcription before leaving listening.
+        if phase != .listening { cancel() }
+    }
+
+    func clearCleanupNotice() {
         slowCleanup?.cancel()
         slowCleanup = nil
         cleaningWith = nil
@@ -159,15 +165,14 @@ public final class DictationSession {
         let recorder = recorder
         audio.async { _ = recorder.stop() }
         host?.resetDictationKeys()
-        showResult(status: "Cancelled. \(howTo)")
+        if host?.phase == .listening { showResult(status: "Cancelled. \(howTo)") }
     }
 
     /// Close the mic and transcribe. After hands-free, quiet at the end (up to
     /// the two minutes that stopped it) is cut first: silence never reaches a model.
     public func finish(trimQuiet: Bool, stalled: Bool = false) {
         guard let take = takes.recording else { return }
-        guard let host else { return cancel() }
-        guard host.phase == .listening else { return }
+        guard let host, host.phase == .listening else { return cancel() }
         let job = ReleasedTake(self)
         let trace = job.trace
         takes.release(take)
