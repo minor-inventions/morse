@@ -106,10 +106,13 @@ is private to Savi.
 
 - Rows name their copy action. Keep failed edits and their error together in Dictionary.
 - The sidebar companion looks at the selected page until the pointer enters
-  the active window. Only the eyes move. Use the 150 ms hover timing and stop
-  tracking when the pointer leaves or the window becomes inactive. Reduce
-  Motion keeps the eyes centered. A successful copy replaces the eyes with
-  a smile while the history row says “Copied”. Navigation stays instant.
+  the active window. Follow with the eyes over 150 ms and stop tracking when
+  the pointer leaves or the window becomes inactive. Blink every 5–10 seconds
+  while active. Clicking the mark starts a 740 ms greeting. The dot hops first,
+  then the head tilts and winks. Three clicks during that greeting trigger
+  spiral eyes and a 1.25 s wobble. Reduce Motion keeps the eyes centered,
+  skips blinking and shows a still wink or still spirals. The copy smile takes priority
+  while the history row says “Copied”. Navigation stays instant.
 - Use one physical pixel of `Look.rule` for section separators. Disable
   implicit animation on that fill. Increase Contrast uses the stronger token pair.
 

@@ -26,9 +26,9 @@ again from Applications or Spotlight and the same window comes up.
 Press **⌘,** or choose **Settings…** in the menu bar to open Settings in the same
 window. Use the sidebar to return to your place. Inside Settings, click the back
 arrow or press **⌘[** to return to the previous page.
-Morse glances at your pointer while it’s in the window. Copy a dictation
-and you’ll see a smile beside the name. Turn on Reduce
-Motion in macOS to keep the eyes still as you move the pointer.
+Morse glances at your pointer while it’s in the window. Click the face beside
+the name for a wink. Try three quick clicks to make Morse dizzy. Copy a dictation
+to see a smile. With Reduce Motion on in macOS, Morse shows still expressions.
 The window picks up a soft tint from the desktop. Reduce Transparency or Increase
 Contrast in macOS gives you a solid background.
 
