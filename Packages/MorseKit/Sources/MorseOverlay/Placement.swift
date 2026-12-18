@@ -77,11 +77,14 @@ public struct Placement: Sendable {
     func avoid(_ rect: CGRect) -> [CGRect] {
         let area = rect.insetBy(dx: -Self.nearby, dy: -Self.nearby)
         // A tool can reach beyond the target's initial 48 pt clearance.
-        let protected = secrets.map { $0.insetBy(dx: -Self.keepAway, dy: -Self.keepAway) }.filter { area.intersects($0) }
-        return protected + others.map(\.standardized).filter { frame in
-            frame.width >= 1 && frame.height >= 1 && area.intersects(frame) && !frame.contains(rect)
-                && !rect.contains(frame) && !Self.samePlace(frame, rect)
+        let protected = secrets.map { $0.insetBy(dx: -Self.keepAway, dy: -Self.keepAway) }.filter {
+            area.intersects($0)
         }
+        return protected
+            + others.map(\.standardized).filter { frame in
+                frame.width >= 1 && frame.height >= 1 && area.intersects(frame) && !frame.contains(rect)
+                    && !rect.contains(frame) && !Self.samePlace(frame, rect)
+            }
     }
 
     static func samePlace(_ a: CGRect, _ b: CGRect) -> Bool {

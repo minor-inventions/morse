@@ -51,7 +51,7 @@ final class DoCoordinator {
     /// Drive mode, for the request under way.
     @ObservationIgnored var drive = false
     /// Drive mode: the user's own input stops the task.
-    @ObservationIgnored private lazy var takeover = DoTakeover { [weak self] in self?.session.takeOver() }
+    @ObservationIgnored private lazy var takeover = DoTakeover(session: session, guide: guide)
     @ObservationIgnored var loggedFirst = false
     @ObservationIgnored let log = Log.make("do")
     /// Set once Morse has asked macOS for Screen Recording, so it never asks again.
@@ -146,10 +146,10 @@ final class DoCoordinator {
     /// Esc: twice stops a task, once stops a countdown; over an ending (if Esc reaches Morse
     /// then), it clears it. While listening, or transcribing after the release, it drops the take.
     func escape() {
+        guide.end()
         if let drop = take.drop() { return follow(drop) }
         if session.phase.isRunning { return session.escape() }
         quiet()
-        guide.end()
         session.dismiss()
     }
 
@@ -384,7 +384,7 @@ final class DoCoordinator {
         }
         refresh()
         ring.show(phase)
-        if phase.isRunning, drive { takeover.watch() } else { takeover.stop() }
+        takeover.update(phase, drive: drive)
         logTimings(phase)
     }
 

@@ -33,8 +33,11 @@ public final class DriveCursor {
         let rect = ScreenGeometry.local(target, on: display, displays: displays)
         let bounds = CGRect(origin: .zero, size: display.frame.size)
         let magnet = dragging || moving
-        guard let plan = CursorPlan.choose(for: rect, in: bounds, avoiding: [], intent: magnet ? .carry : .tap,
-            preferred: direction) else { return clear() }
+        guard
+            let plan = CursorPlan.choose(
+                for: rect, in: bounds, avoiding: [], intent: magnet ? .carry : .tap,
+                preferred: direction)
+        else { return clear() }
 
         let panel = canvas.panel(for: display)
         guard let host = panel.contentView?.layer else { return clear() }
@@ -71,8 +74,7 @@ public final class DriveCursor {
         expiry?.cancel()
         expiry = Task { [weak self] in
             // A lost mouse-up must never leave a magnet behind.
-            do { try await Task.sleep(for: moving ? .milliseconds(400) : .milliseconds(160)) }
-            catch { return }
+            do { try await Task.sleep(for: moving ? .milliseconds(400) : .milliseconds(160)) } catch { return }
             self?.fade()
         }
     }

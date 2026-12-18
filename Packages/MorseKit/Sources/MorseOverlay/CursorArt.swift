@@ -7,7 +7,9 @@ struct CursorArt {
     let style: MarkStyle
     let scale: CGFloat
 
-    private func shape(_ path: CGPath, fill: CGColor? = nil, stroke: CGColor? = nil, width: CGFloat = 1.4) -> CAShapeLayer {
+    private func shape(_ path: CGPath, fill: CGColor? = nil, stroke: CGColor? = nil, width: CGFloat = 1.4)
+        -> CAShapeLayer
+    {
         let layer = CAShapeLayer()
         layer.path = path
         layer.fillColor = fill
@@ -24,7 +26,8 @@ struct CursorArt {
     }
 
     func face() -> CALayer {
-        let face = shape(capsule(CGRect(x: -13.5, y: -10, width: 27, height: 20)), fill: style.capsule, stroke: style.words)
+        let face = shape(
+            capsule(CGRect(x: -13.5, y: -10, width: 27, height: 20)), fill: style.capsule, stroke: style.words)
         face.position = plan.face
         face.setAffineTransform(CGAffineTransform(rotationAngle: -0.13 * plan.out.dx))
         for x: CGFloat in [-3.83, 3.83] {
@@ -44,12 +47,16 @@ struct CursorArt {
             path.addArc(center: .zero, radius: 4, startAngle: .pi * 2 / 3, endAngle: .pi * 1.12, clockwise: true)
             path.addQuadCurve(to: CGPoint(x: -5, y: -0.18), control: CGPoint(x: -4, y: -0.18))
             path.addLine(to: CGPoint(x: -6.2, y: -0.18))
-            path.addArc(center: CGPoint(x: -6.2, y: 1.49), radius: 1.67, startAngle: -.pi / 2, endAngle: .pi / 2, clockwise: true)
+            path.addArc(
+                center: CGPoint(x: -6.2, y: 1.49), radius: 1.67, startAngle: -.pi / 2, endAngle: .pi / 2,
+                clockwise: true)
             path.addQuadCurve(to: CGPoint(x: -2, y: 3.46), control: CGPoint(x: -2.5, y: 3.16))
             path.closeSubpath()
             layer = shape(path, fill: style.capsule, stroke: style.words, width: 1.1)
         case .laser:
-            layer = shape(capsule(CGRect(x: -6, y: -2.6, width: 12, height: 5.2)), fill: style.capsule, stroke: style.words, width: 1)
+            layer = shape(
+                capsule(CGRect(x: -6, y: -2.6, width: 12, height: 5.2)), fill: style.capsule, stroke: style.words,
+                width: 1)
         case .magnet:
             let bow = CGMutablePath()
             bow.move(to: CGPoint(x: -7, y: 5))
@@ -80,12 +87,14 @@ struct CursorArt {
         path.move(to: CGPoint(x: plan.hand.x - 6 * plan.out.dx, y: plan.hand.y - 6 * plan.out.dy))
         path.addLine(to: plan.tip)
         let line = shape(path, stroke: style.ink, width: 0.9)
-        let spot = shape(CGPath(ellipseIn: CGRect(x: -2,y: -2,width: 4,height: 4), transform: nil), fill: style.ink, stroke: style.words, width: 0.7)
+        let spot = shape(
+            CGPath(ellipseIn: CGRect(x: -2, y: -2, width: 4, height: 4), transform: nil), fill: style.ink,
+            stroke: style.words, width: 0.7)
         spot.position = plan.tip
         spot.shadowColor = style.ink
         spot.shadowOpacity = 0.34
         spot.shadowOffset = .zero
         spot.shadowRadius = 2
-        return (line,spot)
+        return (line, spot)
     }
 }

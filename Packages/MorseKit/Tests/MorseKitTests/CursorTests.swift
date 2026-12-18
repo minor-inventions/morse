@@ -1,0 +1,120 @@
+import AppKit
+import MorseContext
+import QuartzCore
+import Testing
+
+@testable import MorseDo
+@testable import MorseOverlay
+
+@Suite struct CursorTests {
+    private let screen = CGRect(x: 0, y: 0, width: 800, height: 600)
+    private let target = CGRect(x: 150, y: 260, width: 80, height: 24)
+
+    @Test("Guide can point up close or from afar. Only a drag carries a magnet.")
+    func tools() throws {
+        for (intent, tool): (CursorPlan.Intent, CursorPlan.Tool) in [
+            (.point, .hand), (.indicate, .laser), (.tap, .hand), (.carry, .magnet),
+            (.read(CGSize(width: 120, height: 36)), .lens),
+        ] {
+            let plan = try #require(CursorPlan.choose(for: target, in: screen, avoiding: [], intent: intent))
+            #expect(plan.tool == tool)
+            #expect(!target.contains(plan.hand) && !target.contains(plan.face))
+            #expect(screen.contains(plan.tip) && screen.contains(plan.face))
+        }
+    }
+
+    @Test("The beam can cross a narrow gap the face won't fit through")
+    func crowded() throws {
+        let busy = [
+            CGRect(x: 0, y: 0, width: 800, height: 265), CGRect(x: 0, y: 279, width: 800, height: 321),
+            CGRect(x: 0, y: 265, width: 150, height: 14),
+        ]
+        let opening = busy.map { $0.intersection(CGRect(x: 0, y: 0, width: 265, height: 600)) }
+        let plan = try #require(CursorPlan.choose(for: target, in: screen, avoiding: opening, intent: .point))
+        #expect(plan.tool == .laser)
+        #expect(plan.out == CGVector(dx: 1, dy: 0))
+        #expect(CursorPlan.choose(for: target, in: screen, avoiding: [screen], intent: .point) == nil)
+        #expect(CursorPlan.choose(for: target, in: target, avoiding: [], intent: .carry) == nil)
+    }
+
+    @Test("A magnet stays on the same side over the midline and flips at the edge")
+    func magnet() throws {
+        let right = CGVector(dx: 1, dy: 0)
+        let plan = try #require(
+            CursorPlan.choose(
+                for: target.offsetBy(dx: 400, dy: 0), in: screen, avoiding: [], intent: .carry, preferred: right))
+        #expect(plan.out == right)
+        let edge = try #require(
+            CursorPlan.choose(
+                for: target.offsetBy(dx: 570, dy: 0), in: screen, avoiding: [], intent: .carry, preferred: right))
+        #expect(edge.out != right)
+    }
+
+    @Test("A lens shows only a short control label, never field contents")
+    func reading() throws {
+        func found(_ role: String, label: String, secure: Bool = false) throws -> Pointing {
+            let control = AppControl(number: 1, role: role, label: label, value: "typed", frame: target, secure: secure)
+            return try Pointing.find(GuideMark(.highlight, .control(1)), on: Sight(app: "Test", controls: [control]))
+        }
+        #expect(try found("button", label: "Export").readingLabel == "Export")
+        #expect(try found("text field", label: "Address").readingLabel == nil)
+        #expect(try found("link", label: String(repeating: "A", count: 19)).readingLabel == nil)
+        #expect(throws: StepRefusal.self) { try found("button", label: "Secret", secure: true) }
+    }
+
+    @Test("Only our tagged Drive events can draw")
+    func ownEvents() {
+        let pid = Int64(getpid())
+        for type: CGEventType in [.leftMouseUp, .leftMouseDragged] {
+            #expect(DriveFeedback(tag: 0, source: pid, type: type) == nil)
+            #expect(DriveFeedback(tag: morseInputTag, source: pid + 1, type: type) == nil)
+        }
+        #expect(DriveFeedback(tag: morseInputTag, source: pid, type: .keyDown) == nil)
+        #expect(DriveFeedback(tag: morseInputTag, source: pid, type: .leftMouseUp) == .tap)
+        #expect(DriveFeedback(tag: morseInputTag, source: pid, type: .leftMouseDragged) == .drag)
+    }
+}
+
+@Suite @MainActor struct CursorLayerTests {
+    let screen = CGRect(x: 0, y: 0, width: 800, height: 600)
+    let target = CGRect(x: 150, y: 260, width: 80, height: 24)
+
+    @Test("The confirmation ring stays plain. Guide adds one companion when there is room.")
+    func ring() {
+        var circle = Placed(.circle, target)
+        let countdown = DrawnMark(circle, at: target, in: screen, style: .morse, scale: 2)
+        circle.assisted = true
+        let guide = DrawnMark(circle, at: target, in: screen, style: .morse, scale: 2)
+        #expect(countdown.parts.count == 2)
+        #expect(guide.parts.count == 4)
+        let tight = DrawnMark(circle, at: target, in: screen, avoid: [screen], style: .morse, scale: 2)
+        #expect(tight.parts.count == 2)
+    }
+
+    @Test("A laser has a single spot. Reduced motion fades the finished mark in place.")
+    func spot() {
+        let arrow = DrawnMark(Placed(.arrow, target), at: target, in: screen, style: .morse, scale: 2)
+        #expect(arrow.parts.count == 4)
+        arrow.pose(at: 0, reduceMotion: true)
+        #expect(arrow.root.opacity < 0.01)
+        for case .slide(let part, _, _) in arrow.parts {
+            #expect(CATransform3DIsIdentity(part.transform))
+        }
+        arrow.pose(at: 1, reduceMotion: true)
+        #expect(arrow.root.opacity > 0.99)
+        #expect(arrow.root.sublayers?.filter { $0.shadowOpacity > 0 }.count == 1)
+    }
+
+    @Test("A password beyond initial target clearance still blocks a beam")
+    func beyondTarget() throws {
+        let field = CGRect(x: 307, y: 260, width: 60, height: 25)
+        let placement = Placement(window: screen, secrets: [field])
+        guard case .draw(let point) = placement.place(MorseOverlay.Mark(.point), on: target) else {
+            Issue.record("target should be clear")
+            return
+        }
+        let plan = try #require(CursorPlan.choose(for: target, in: screen, avoiding: point.avoid, intent: .indicate))
+        #expect(!field.insetBy(dx: -Placement.keepAway, dy: -Placement.keepAway).contains(plan.hand))
+        #expect(plan.out != CGVector(dx: 1, dy: 0))
+    }
+}

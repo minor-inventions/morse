@@ -9,6 +9,7 @@ import MorseOverlay
 /// Esc clears it at once.
 @MainActor
 final class GuideMarks {
+    let cursor = DriveCursor()
     private let canvas = OverlayCanvas()
     private var stage: MarkStage?
     private var finishing = false
@@ -40,6 +41,11 @@ final class GuideMarks {
 
     /// Everything goes now.
     func end() {
+        cursor.clear()
+        clearMark()
+    }
+
+    func clearMark() {
         stage?.end()
         stage = nil
         finishing = false

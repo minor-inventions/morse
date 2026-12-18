@@ -75,7 +75,8 @@ public struct Pointing: Sendable, Equatable {
         }
         let text = mark.text.map { $0.count > longestText ? String($0.prefix(longestText - 1)) + "…" : $0 }
         return Pointing(
-            kind: mark.kind, rect: rect, text: text, readingLabel: readingLabel, window: observation.windowFrame, pid: observation.pid,
+            kind: mark.kind, rect: rect, text: text, readingLabel: readingLabel, window: observation.windowFrame,
+            pid: observation.pid,
             secrets: observation.controls.filter(\.secure).map(\.frame),
             others: observation.controls.filter { !$0.secure }.map(\.frame))
     }

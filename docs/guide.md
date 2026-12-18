@@ -301,6 +301,11 @@ pill and the chat. It clicks, types and presses nothing. The mark follows its wi
 when you switch apps, a password comes up, the window changes size, or 3 seconds after the
 answer leaves the pill; Esc or a new request clears it at once.
 
+Morse points with a little hand or shines a fine laser when space is tight. A
+highlight can show a small control’s label in larger type. The drawings let your
+clicks through. In Drive mode a hand marks a click and a magnet follows a drag.
+Background actions leave your pointer alone.
+
 **Typing instead.** With an assistant picked, click the pill: it opens into a glass card
 with a message field at the bottom and, above it, your recent requests, the steps Morse took
 (folded between messages, click to see each) and its replies. A request sent from the card
