@@ -30,7 +30,7 @@ the pill that's talking. The companion uses the same dark fill, two white eyes a
 
 | Mark | Drawn as |
 |---|---|
-| `point` | Morse points with one rounded finger. A laser reaches small or crowded targets. A short arrow fits where the face cannot |
+| `point` | Morse points with one rounded finger. A laser reaches small or crowded targets. In a tight grid his dot grows a pointing tip |
 | `circle` | In Guide, a hand beside a rounded ring 6 pt outside the element. In a countdown, just the ring. The shape is a capsule round a button, a soft rectangle (16 pt corners) round anything bigger |
 | `highlight` | A reading lens for small controls with short labels, otherwise a 16% wash |
 | `underline` | A ruled line 4 pt under the element |
@@ -44,7 +44,8 @@ A picture point gets a laser aimed at the exact pixel. On a control up to 16 pt 
 a laser lands just inside the edge to leave the label clear. For a larger
 control the hand gets first try. The face stays clear
 of nearby controls and the destination. Only the spot at the end of the beam glows.
-If neither tool fits, the original mark remains.
+If neither tool fits, Morse keeps his eyes in a small dot and the dot grows a tip.
+The tip stops just short of the target. Guide leaves the Mac pointer alone.
 
 For a highlight on a small button, link, tab, menu item, checkbox, radio button or switch,
 a pale lens shows its existing Accessibility label in larger dark type. The control must
@@ -79,7 +80,7 @@ came.
 |---|---|---|
 | A ring, underline or arrow shaft | draws on like a pen (`strokeEnd`), fully opaque within its first quarter | 250 ms, ease-out |
 | An arrowhead | draws on after its shaft starts | 160 ms later, 250 ms |
-| The short pointer when the companion cannot fit | slides 10 pt toward the target | 200 ms, ease-out |
+| The compact cursor | the dot grows a tip after 100 ms and folds back as it leaves | 200 ms in, 150 ms out |
 | The Guide hand | the dot extends one finger after 100 ms | 200 ms, ease-out |
 | The laser | the beam draws after 100 ms, the spot fades in after 220 ms | 250 ms beam, 200 ms spot |
 | The Guide companion | slides 5 pt toward the target, with the tool following 35 ms later | 200 ms, ease-out |

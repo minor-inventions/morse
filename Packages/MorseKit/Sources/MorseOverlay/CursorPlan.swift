@@ -2,7 +2,7 @@ import CoreGraphics
 
 /// Choose from the space around a mark. No extra planner turn or cursor movement.
 struct CursorPlan: Equatable {
-    enum Tool: Equatable { case hand, laser, magnet, lens }
+    enum Tool: Equatable { case hand, laser, magnet, lens, compact }
 
     enum Intent {
         case point, precise, indicate, tap, carry, read(CGSize)
@@ -23,6 +23,17 @@ struct CursorPlan: Equatable {
     let hand: CGPoint
     let face: CGPoint
     let out: CGVector
+
+    /// The dot itself points when there is no clear approach for a separate
+    /// hand or laser. Keep the tip just off the target, even in a keypad.
+    static let compactReach: CGFloat = 8.75
+
+    static func compact(for target: CGRect, in bounds: CGRect, avoiding avoid: [CGRect]) -> Self {
+        let arrow = ArrowGeometry.plan(
+            to: target, length: compactReach + 1.5 - ArrowGeometry.gap, avoid: avoid, bounds: bounds)
+        let tip = CGPoint(x: arrow.tail.x - compactReach * arrow.out.dx, y: arrow.tail.y - compactReach * arrow.out.dy)
+        return Self(tool: .compact, tip: tip, hand: arrow.tail, face: arrow.tail, out: arrow.out)
+    }
 
     /// Leave the target visible, with room for the face, tool and entrance.
     static func choose(

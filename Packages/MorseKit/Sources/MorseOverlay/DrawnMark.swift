@@ -21,7 +21,6 @@ public final class DrawnMark {
     public let root = CALayer()
     private(set) var parts: [Part] = []
     public let placed: Placed
-    private(set) var finger: CAShapeLayer?
     private(set) var companion: CursorMotion?
 
     /// `rect`: the target in this display's view coordinates (bottom-left origin).
@@ -60,9 +59,7 @@ public final class DrawnMark {
                 case .precise: .precise
                 case .control: max(rect.width, rect.height) <= 16 ? .precise : .point
                 }
-            if !cursor(intent, at: rect, avoid: avoid, style: style) {
-                pointer(at: rect, in: bounds, avoid: avoid, style: style)
-            }
+            cursor(intent, at: rect, avoid: avoid, style: style)
         case .arrow:
             arrow(to: rect, text: placed.text, in: bounds, avoid: avoid, style: style, scale: scale)
         case .label:
@@ -79,21 +76,26 @@ public final class DrawnMark {
     private func cursor(
         _ intent: CursorPlan.Intent, at rect: CGRect, avoid: [CGRect], style: MarkStyle, lens: CALayer? = nil
     ) -> Bool {
-        guard let plan = CursorPlan.choose(for: rect, in: root.bounds, avoiding: avoid, intent: intent) else {
+        let plan: CursorPlan
+        if let full = CursorPlan.choose(for: rect, in: root.bounds, avoiding: avoid, intent: intent) {
+            plan = full
+        } else if placed.kind == .point {
+            plan = .compact(for: rect, in: root.bounds, avoiding: avoid)
+        } else {
             return false
         }
         let art = CursorArt(plan: plan, style: style, scale: root.contentsScale)
         let arrival = CGVector(dx: 5 * plan.out.dx, dy: 5 * plan.out.dy)
         let tool = art.tool(lens: lens)
-        if plan.tool == .hand { finger = tool as? CAShapeLayer }
-        let face = art.face()
+        let face = plan.tool == .compact ? tool : art.face()
         companion = CursorMotion(face: face, tool: tool, plan: plan)
-        for (piece, delay) in [(face, 0.0), (tool, 0.035)] {
+        let pieces = plan.tool == .compact ? [(face, 0.0)] : [(face, 0.0), (tool, 0.035)]
+        for (piece, delay) in pieces {
             let wrapper = CALayer()
             wrapper.frame = root.bounds
             wrapper.addSublayer(piece)
             root.addSublayer(wrapper)
-            parts.append(.slide(wrapper, by: arrival, delay: delay))
+            parts.append(.slide(wrapper, by: plan.tool == .compact ? .zero : arrival, delay: delay))
         }
         if plan.tool == .laser {
             let (line, spot) = art.beam()
@@ -153,25 +155,6 @@ public final class DrawnMark {
         layer.contentsScale = root.contentsScale
         root.addSublayer(layer)
         parts.append(.grow(layer, delay: 0))
-    }
-
-    /// A short ruled pointer, coming in from clear space and stopping just short of the
-    /// target (`ArrowGeometry`). Not the dot-and-dash: stood on end, that's Morse's "!".
-    private func pointer(at rect: CGRect, in bounds: CGRect, avoid: [CGRect], style: MarkStyle) {
-        let plan = ArrowGeometry.plan(to: rect, length: 30, avoid: avoid, bounds: bounds)
-        let (tip, tail, out) = (plan.tip, plan.tail, plan.out)
-        let path = CGMutablePath()
-        path.move(to: tail)
-        path.addLine(to: tip)
-        path.addPath(Self.head(at: tip, out: out, length: 10))
-        let container = CALayer()
-        container.frame = root.bounds
-        for layer in outline(path, style: style, width: style.line + 1) {
-            container.addSublayer(layer)
-        }
-        root.addSublayer(container)
-        let slide = CGVector(dx: out.dx * MarkMotion.slide, dy: out.dy * MarkMotion.slide)
-        parts.append(.slide(container, by: slide, delay: 0))
     }
 
     /// A chevron at `tip`, opening back along `out`.

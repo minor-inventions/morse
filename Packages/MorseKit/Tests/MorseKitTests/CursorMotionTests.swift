@@ -10,7 +10,7 @@ import Testing
         let mark = DrawnMark(
             Placed(.point, rect), at: rect,
             in: CGRect(x: 0, y: 0, width: 320, height: 180), style: .morse, scale: 2)
-        let finger = try #require(mark.finger)
+        let finger = try #require(mark.companion?.tool as? CAShapeLayer)
         func contour(_ time: Double, reduced: Bool = false) throws -> CGPath {
             mark.pose(at: time, reduceMotion: reduced)
             return try #require(finger.path)
@@ -61,6 +61,67 @@ import Testing
         #expect(still.face.animationKeys() == nil)
         #expect(still.tool.animationKeys() == nil)
         #expect(still.face.sublayers?.allSatisfy { $0.animationKeys() == nil } == true)
+    }
+
+    @Test("Morse travels with the dot through a full keypad and leaves the key labels readable")
+    func keypad() throws {
+        let screen = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        for width: CGFloat in [36, 48, 60, 72] {
+            for gap: CGFloat in [4, 8, 12] {
+                let keys = (0..<12).map { i in
+                    CGRect(
+                        x: 780 + CGFloat(i % 4) * (width + gap), y: 630 - CGFloat(i / 4) * (width + gap),
+                        width: width, height: width)
+                }
+                var previous: CGPoint?
+                for index in [5, 3, 6] {
+                    let target = keys[index]
+                    let others = keys.filter { $0 != target }
+                    let mark = DrawnMark(
+                        Placed(.point, target), at: target, in: screen, avoid: others, style: .morse, scale: 2)
+                    let motion = try #require(mark.companion)
+                    #expect(motion.plan.tool == (index == 3 ? .hand : .compact))
+                    mark.animateIn(reduceMotion: false, from: previous)
+                    if let previous {
+                        let trip = try #require(motion.face.animation(forKey: "position") as? CAKeyframeAnimation)
+                        #expect((trip.values?.first as? NSValue)?.pointValue == previous)
+                        #expect((trip.values?.last as? NSValue)?.pointValue == motion.plan.face)
+                    }
+                    previous = motion.plan.face
+                    guard motion.plan.tool == .compact else { continue }
+                    #expect(motion.tool === motion.face)
+                    #expect(motion.face.sublayers?.count == 2)
+                    #expect(motion.face.superlayer?.sublayers?.count == 1)
+                    let face = motion.plan.face
+                    let body = CGRect(x: face.x - 5.6, y: face.y - 5.6, width: 11.2, height: 11.2)
+                    #expect(!body.intersects(target))
+                    #expect(!others.contains { $0.insetBy(dx: width / 4, dy: width / 4).intersects(body) })
+                    #expect(!target.contains(motion.plan.tip))
+                }
+            }
+        }
+    }
+
+    @Test("The compact dot points, folds back, and stays still with Reduce Motion")
+    func compact() throws {
+        let target = CGRect(x: 2, y: 2, width: 38, height: 38)
+        let screen = CGRect(x: 0, y: 0, width: 200, height: 160)
+        let mark = DrawnMark(Placed(.point, target), at: target, in: screen, avoid: [screen], style: .morse, scale: 2)
+        let motion = try #require(mark.companion)
+        let face = try #require(motion.face as? CAShapeLayer)
+        func bounds(_ t: Double, leaving: Bool = false, reduced: Bool = false) throws -> CGRect {
+            mark.pose(at: t, leaving: leaving, reduceMotion: reduced)
+            return try #require(face.path).boundingBoxOfPath.offsetBy(dx: face.position.x, dy: face.position.y)
+        }
+        let dot = try bounds(0)
+        let end = try bounds(1)
+        #expect(screen.contains(end))
+        #expect(end != dot)
+        #expect(try bounds(1, leaving: true) == dot)
+        #expect(try bounds(0, reduced: true) == end)
+        mark.animateIn(reduceMotion: true, from: CGPoint(x: 100, y: 100))
+        #expect(face.animationKeys() == nil)
+        #expect(mark.root.animation(forKey: "in") != nil)
     }
 
     @Test("Drag samples move one magnet and a drop settles it without moving its anchor")

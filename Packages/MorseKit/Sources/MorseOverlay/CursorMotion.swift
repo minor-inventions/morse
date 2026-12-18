@@ -8,6 +8,15 @@ struct CursorMotion {
     let tool: CALayer
     let plan: CursorPlan
 
+    /// Only the hand and compact pointer grow out of the dot.
+    func contour(_ progress: CGFloat) -> CGPath? {
+        switch plan.tool {
+        case .hand: CursorArt.finger(progress)
+        case .compact: CursorArt.compact(progress, out: plan.out)
+        default: nil
+        }
+    }
+
     var center: CGPoint {
         let position = face.presentation()?.position ?? face.position
         let shift = face.superlayer?.presentation()?.transform ?? CATransform3DIdentity
@@ -29,24 +38,27 @@ struct CursorMotion {
             let middle = CGPoint(x: start.x + dx * 0.55, y: start.y + dy * 0.55 + bow)
             let path = [start, start, middle, end]
             frames(face, "position", path, [0, 0.12, 0.56, 1], flight, now)
-            // Carry a dot until the destination tool unfolds. No second face.
-            let dot = CAShapeLayer()
-            dot.path = CursorArt.finger(0)
-            dot.fillColor = (face as? CAShapeLayer)?.fillColor
-            dot.strokeColor = (face as? CAShapeLayer)?.strokeColor
-            dot.opacity = 0
-            dot.contentsScale = face.contentsScale
-            face.superlayer?.addSublayer(dot)
-            let trail = path.map { CGPoint(x: $0.x - 24 * plan.out.dx, y: $0.y - 22 * plan.out.dy) }
-            frames(dot, "position", trail, [0, 0.12, 0.56, 1], flight, now)
-            dot.position = trail[3]
-            frames(
-                dot, "opacity", [0, 1, 1, 0], [0, 0.13, 0.74, 1], flight + (plan.tool == .lens ? 0.035 : 0.10), now)
+            if plan.tool != .compact {
+                // Carry a dot until the destination tool unfolds. No second face.
+                let dot = CAShapeLayer()
+                dot.path = CursorArt.finger(0)
+                dot.fillColor = (face as? CAShapeLayer)?.fillColor
+                dot.strokeColor = (face as? CAShapeLayer)?.strokeColor
+                dot.opacity = 0
+                dot.contentsScale = face.contentsScale
+                face.superlayer?.addSublayer(dot)
+                let trail = path.map { CGPoint(x: $0.x - 24 * plan.out.dx, y: $0.y - 22 * plan.out.dy) }
+                frames(dot, "position", trail, [0, 0.12, 0.56, 1], flight, now)
+                dot.position = trail[3]
+                frames(
+                    dot, "opacity", [0, 1, 1, 0], [0, 0.13, 0.74, 1], flight + (plan.tool == .lens ? 0.035 : 0.10), now)
+            }
         }
         let gaze = flying ? CGVector(dx: dx / distance, dy: dy / distance) : .zero
+        let look: CGFloat = plan.tool == .compact ? 0.75 : 2
         for eye in face.sublayers ?? [] {
-            let neutral = CGPoint(x: eye.position.x + 2 * plan.out.dx, y: 0)
-            let lead = CGPoint(x: neutral.x + gaze.dx * 2, y: gaze.dy * 1.5)
+            let neutral = CGPoint(x: eye.position.x + look * plan.out.dx, y: 0)
+            let lead = CGPoint(x: neutral.x + gaze.dx * look, y: gaze.dy * look * 0.75)
             frames(eye, "position", [neutral, lead, eye.position], [0, 0.28, 1], flight + 0.12, now)
         }
         settle(at: now, depth: 0.065, flight: flight, horizontal: abs(dx) > abs(dy))

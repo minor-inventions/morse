@@ -360,8 +360,9 @@ pill and the chat. It clicks, types and presses nothing. The mark follows its wi
 when you switch apps, a password comes up, the window changes size, or 3 seconds after the
 answer leaves the pill; Esc or a new request clears it at once.
 
-Morse points with a little hand or shines a fine laser when space is tight. A
-highlight can show a small control’s label in larger type. The drawings let your
+Morse points with a little hand or a fine laser. In a crowded row of buttons, his dot
+can turn into a tiny pointer. Your mouse stays put. A highlight can show a small
+control’s label in larger type. The drawings let your
 clicks through. In Drive mode a hand marks left clicks sent through the mouse and a magnet
 follows a drag. When Morse points to nearby controls in sequence, his eyes lead the
 move. With Reduce Motion, the marks fade in and the magnet appears only at the drop.

@@ -9,9 +9,13 @@ extension DrawnMark {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
-        if let finger {
-            let t = (time - Self.reachDelay) / MarkMotion.appear.duration
-            finger.path = CursorArt.finger(leaving || reduceMotion ? 1 : MarkMotion.appear.curve.value(at: t))
+        let t = (time - Self.reachDelay) / MarkMotion.appear.duration
+        var progress = leaving || reduceMotion ? 1 : MarkMotion.appear.curve.value(at: t)
+        if leaving, !reduceMotion, companion?.plan.tool == .compact {
+            progress = 1 - MarkMotion.leave.curve.value(at: time / MarkMotion.leave.duration)
+        }
+        if let path = companion?.contour(progress) {
+            (companion?.tool as? CAShapeLayer)?.path = path
         }
         if reduceMotion {
             let timing = leaving ? MarkMotion.reducedOut : MarkMotion.reducedIn
@@ -85,7 +89,11 @@ extension DrawnMark {
             return
         }
         let travel = companion?.arrive(from: origin, at: now) ?? 0
-        if let finger { Self.reach(finger, at: now + travel + Self.reachDelay) }
+        if let companion, let dot = companion.contour(0), let end = companion.contour(1) {
+            let begin = now + travel + Self.reachDelay
+            companion.tool.add(
+                Self.animation("path", from: dot, to: end, MarkMotion.appear, at: begin), forKey: "reach")
+        }
         for part in parts {
             let timing = Self.timing(of: part)
             let begin = now + travel + Self.delay(of: part)
@@ -131,6 +139,13 @@ extension DrawnMark {
             root.opacity = 0
             root.add(Self.animation("opacity", from: 1, to: 0, timing, at: 0), forKey: "out")
         } else {
+            if let companion, companion.plan.tool == .compact, let body = companion.face as? CAShapeLayer,
+                let shown = body.presentation()?.path ?? body.path, let dot = companion.contour(0)
+            {
+                body.removeAnimation(forKey: "reach")
+                body.path = dot
+                body.add(Self.animation("path", from: shown, to: dot, timing, at: 0), forKey: "fold")
+            }
             for part in parts {
                 switch part {
                 // From wherever the entrance had got to, so a quick replacement never jumps.

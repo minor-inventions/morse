@@ -38,6 +38,24 @@ struct CursorArt {
         return face
     }
 
+    /// A round face with a soft point. Turn the contour towards the target
+    /// while the eyes stay upright. Both poses use the same four cubics.
+    static func compact(_ progress: CGFloat, out: CGVector) -> CGPath {
+        let path = CGMutablePath()
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: x * out.dx - y * out.dy, y: x * out.dy + y * out.dx)
+        }
+        let tip = -5 - (CursorPlan.compactReach - 5) * progress
+        let roundness = 2.761 - 2 * progress
+        path.move(to: point(0, 5))
+        path.addCurve(to: point(tip, 0), control1: point(-2.761, 5), control2: point(tip, roundness))
+        path.addCurve(to: point(0, -5), control1: point(tip, -roundness), control2: point(-2.761, -5))
+        path.addCurve(to: point(5, 0), control1: point(2.761, -5), control2: point(5, -2.761))
+        path.addCurve(to: point(0, 5), control1: point(5, 2.761), control2: point(2.761, 5))
+        path.closeSubpath()
+        return path
+    }
+
     /// The same contour at both ends lets Core Animation extend the dot
     /// without a cross-fade. The palm stays still as the finger reaches.
     static func finger(_ t: CGFloat) -> CGPath {
@@ -68,6 +86,13 @@ struct CursorArt {
     func tool(lens: CALayer?) -> CALayer {
         let layer: CALayer
         switch plan.tool {
+        case .compact:
+            layer = shape(Self.compact(1, out: plan.out), fill: style.capsule, stroke: style.words, width: 1.2)
+            for x: CGFloat in [-1.75, 1.75] {
+                let eye = shape(capsule(CGRect(x: -0.75, y: -1.5, width: 1.5, height: 3)), fill: style.words)
+                eye.position = CGPoint(x: x - 0.75 * plan.out.dx, y: -0.75 * plan.out.dy)
+                layer.addSublayer(eye)
+            }
         case .hand:
             layer = shape(Self.finger(1), fill: style.capsule, stroke: style.words, width: 1.1)
         case .laser:
@@ -103,7 +128,7 @@ struct CursorArt {
             layer.insertSublayer(shine, at: 1)
         }
         layer.position = plan.hand
-        if plan.tool != .lens {
+        if plan.tool != .lens && plan.tool != .compact {
             layer.setAffineTransform(CGAffineTransform(rotationAngle: atan2(plan.out.dy, plan.out.dx)))
         }
         return layer
