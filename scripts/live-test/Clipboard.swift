@@ -108,7 +108,7 @@ private struct SavedClipboard {
         items = copies
     }
 
-    /// Leave anything copied by the person using the Mac alone. MorseInsert marks
+    /// Leave anything copied by the person using the Mac alone. Inserter marks
     /// its own pastes transient and auto-generated, including concealed ones.
     var ownsTestContents: Bool {
         let types = board.types ?? []
