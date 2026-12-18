@@ -252,7 +252,8 @@ public final class DictationSession {
             let pipeline = pipeline(speech: speech, job: job)
             let mode = Mode.next(cleanupOn: pipeline.cleanup != nil, secret: secret)
             let result = try await pipeline.run(
-                samples, prepared: prepared, mode: mode, trace: trace, followUp: previous != nil,
+                samples, prepared: prepared, mode: mode, trace: trace,
+                followUp: !secret && previous?.take == job.id - 1,
                 cleaningStarted: { [weak self] in Task { @MainActor in self?.cleaningStarted(job) } })
             guard isCurrent(job) else { return }
             switch result.outcome {
@@ -262,12 +263,20 @@ public final class DictationSession {
                 logUnanswered(recording, silence: why == .silence)
                 showResult(status: why == .silence ? "Didn't hear anything. \(howTo)" : "Didn't catch any words.")
             case .paste(let text):
+                var intent = result.intent
+                if let request = revisionRequest(intent, spoken: text) {
+                    guard let revised = await revise(request, job: job) else {
+                        if isCurrent(job) { showResult(problem: .editFailed) }
+                        return
+                    }
+                    intent = .revision(revised)
+                }
                 paste(
                     text, samples: samples, changes: result.changes, job: job,
                     cleanup: !job.withheldCleanup && job.sameDestination(cleanup) ? result.cleanup : nil,
                     by: pipeline.cleanup?.name,
                     backupSent: result.cleanupBackupSent,
-                    signals: result.cleanupSignals, intent: result.intent)
+                    signals: result.cleanupSignals, intent: intent)
             }
         } catch {
             guard isCurrent(job) else { return }

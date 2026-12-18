@@ -108,11 +108,24 @@ adds a space between takes where needed. Try these English follow-ups:
 - Say “Morse, replace Sara with Sarah” to replace a unique word or phrase in
   the last take. After a short replacement, open the menu bar and choose Save
   to remember that spelling in Dictionary. Dismiss it or dictate again to skip it.
+- Try “Make that sound more professional”, “Turn that into bullet points” or
+  “Actually, move that meeting to Friday”. For a free-form edit, address Morse
+  directly, for example “Morse, give the opening a warmer tone”. The transcript
+  needs a pause marked by a comma, period or colon after Morse for free-form edits.
+- “Remove the last sentence” works locally without a model if another sentence remains.
+
+For a likely rewrite, Morse uses your selected local cleanup model if available,
+otherwise Apple Intelligence or an installed Gemma model. This works even with
+cleanup off. The previous take stays on-device. Ordinary dictation still follows
+your cleanup settings. Rewrites are limited to the previous 2,000 UTF-16 units
+(a longer take is skipped entirely). An unavailable model or a rejected rewrite
+leaves the text alone. Review edits before sending, since models can change meaning.
 
 Morse checks the field, cursor position and previous text before editing.
 If it recognizes a correction to a tracked take but can’t verify or edit the
-text, it can copy the revised sentence instead. In terminals, private fields,
-and editors that never report a cursor, dictation works as usual and you may
+text, it can copy the revised sentence instead. This includes T3 Code when it
+reports only a web view. In terminals, private fields,
+and other editors that never report a cursor, dictation works as usual and you may
 get the literal words. A follow-up edits text only. It doesn't change a calendar.
 
 **Permissions.** Setup asks for Microphone to hear you and Accessibility to press ⌘V,

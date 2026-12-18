@@ -249,7 +249,9 @@ public struct Pipeline: Sendable {
         }
         guard !text.isEmpty else { return done(.skip(.noWords)) }
         // A cleanup model could erase the cue or manufacture an edit.
-        if followUp, let intent = FollowUp.Intent.parse(heard) {
+        if followUp,
+            let intent = FollowUp.Intent.parse(heard) ?? LocalRevision.request(heard).map(FollowUp.Intent.request)
+        {
             var result = done(.paste(text))
             result.intent = intent
             return result

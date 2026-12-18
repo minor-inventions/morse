@@ -68,7 +68,7 @@ public enum MeaningGuard {
 
     /// A correction elsewhere in the sentence mustn't excuse a lost flag. Allow
     /// just the name taken back in "Old.swift, no, New.swift" to disappear.
-    private static func keptCode(from said: String, to cleaned: String, corrected: Bool) -> Bool {
+    static func keptCode(from said: String, to cleaned: String, corrected: Bool) -> Bool {
         let (before, forbidden) = codeTokens(in: said)
         let (after, stillForbidden) = codeTokens(in: cleaned)
         guard forbidden == stillForbidden else { return false }

@@ -40,6 +40,8 @@ public struct FollowUp: Equatable, Sendable {
         case replace(String, with: String)
         case reschedule(String)
         case paragraph(String)
+        case request(String)
+        case revision(String)
 
         public static func parse(_ spoken: String) -> Self? {
             guard spoken.utf16.count <= 180, !spoken.contains(where: \.isNewline) else { return nil }
@@ -74,6 +76,7 @@ public struct FollowUp: Equatable, Sendable {
     }
 
     public static func correction(previous: String, intent: Intent) -> Self? {
+        if case .revision(let text) = intent { return Self(text: text, spelling: nil) }
         let trim = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ".!?"))
         let prefix = previous.prefix(while: { $0.isWhitespace })
         let base = previous.trimmingCharacters(in: trim)
@@ -82,7 +85,7 @@ public struct FollowUp: Equatable, Sendable {
         guard previous.dropFirst(prefix.count).hasPrefix(base) else { return nil }
         let end = String(previous.dropFirst(prefix.count + base.count))
         switch intent {
-        case .paragraph: return nil
+        case .paragraph, .revision, .request: return nil
         case .replace(let old, let new):
             guard !old.isEmpty, !new.isEmpty,
                 let range = base.range(of: old, options: .caseInsensitive),
