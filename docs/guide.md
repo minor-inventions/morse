@@ -98,6 +98,43 @@ two windows, tabs or fields in the same app process apart. If the microphone sto
 delivering audio, Morse tries to recover what it heard locally. It tells you whether
 it copied partial text. It never pastes the fragment, sends it to cleanup or adds it to History.
 
+**Format as you speak.** Finish a dictation with a separate sentence such as
+“Can you turn that into bullet points?” or “Make that shorter.” Morse uses a
+local model to edit the words in that recording before pasting. It needs a
+sentence break in the transcript. If the model can’t produce a usable edit,
+Morse keeps the full dictation. This skips terminals, private fields and Morse’s
+own assistant draft.
+
+**Continue or correct a thought.** In a supported text field, leave the cursor
+at the end of your last dictation and dictate again within 45 seconds. Morse
+adds a space between takes where needed. Try these English follow-ups:
+
+- Say “Morse, new paragraph. Here’s the next point.” to start a paragraph.
+- After “Let’s meet Thursday at three”, say “Actually, make that Friday at four.”
+  This works for a day, a time after “at”, or both at the end of a sentence.
+- Say “Morse, replace Sara with Sarah” to replace a unique word or phrase in
+  the last take. After a short replacement, open the menu bar and choose Save
+  to remember that spelling in Dictionary. Dismiss it or dictate again to skip it.
+- Try “Make that sound more professional”, “Turn that into bullet points” or
+  “Actually, move that meeting to Friday”. For a free-form edit, address Morse
+  directly, for example “Morse, give the opening a warmer tone”. The transcript
+  needs a pause marked by a comma, period or colon after Morse for free-form edits.
+- “Remove the last sentence” works locally without a model if another sentence remains.
+
+For a likely rewrite, Morse uses your selected local cleanup model if available,
+otherwise Apple Intelligence or an installed Gemma model. This works even with
+cleanup off. The previous take stays on-device. Ordinary dictation still follows
+your cleanup settings. Rewrites are limited to the previous 2,000 UTF-16 units
+(a longer take is skipped entirely). An unavailable model or a rejected rewrite
+leaves the text alone. Review edits before sending, since models can change meaning.
+
+Morse checks the field, cursor position and previous text before editing.
+If it recognizes a correction to a tracked take but can’t verify or edit the
+text, it can copy the revised sentence instead. This includes T3 Code when it
+reports only a web view. In terminals, private fields,
+and other editors that never report a cursor, dictation works as usual and you may
+get the literal words. A follow-up edits text only. It doesn't change a calendar.
+
 **Permissions.** Setup asks for Microphone to hear you and Accessibility to press ⌘V,
 detect a modifier used alone and work with controls you request. Without Accessibility, paste ordinary dictation
 yourself. Morse treats a password field or secure input detected in the starting
@@ -451,7 +488,12 @@ Nothing typed into a password field is
 kept, and what you said never goes into logs.
 In terminals, code editors and AI chat apps Morse reads the text around your cursor when you
 press the key, for code names; never in a password field, and nothing of it is kept. In a
-code editor it also reads which file or workspace the front window shows, to find the project.
+code editor (including T3 Code) it also reads which file or workspace the front window shows, to find the project.
+For up to 45 seconds, Morse can keep a local reference to the last nonprivate
+insertion point and up to 4,096 UTF-16 units of dictated text for follow-ups.
+Only during the next dictation, it can compare that range of the same field
+with the previous text, including in prose apps. The comparison stays on your Mac.
+Morse never monitors typing. Saving a suggested spelling writes it to Dictionary.
 What it pastes stays on the clipboard, so ⌘V pastes it again, marked so clipboard managers
 like Raycast, Maccy and Paste don't keep it, and never sent to your other devices through
 Universal Clipboard. After a private paste Morse restores the previous clipboard

@@ -26,11 +26,23 @@ public enum FocusedField {
         case missing, unknown, password, role(String)
     }
 
-    @MainActor public static func pasteFocus() -> Focus {
+    @MainActor public static func destination() -> (focus: Focus, cursor: DictationCursor?) {
         let (field, error) = focusedElement()
-        guard let field else { return error == .noValue ? .missing : .unknown }
-        guard let kind = ScreenReader.kind(of: field) else { return .unknown }
-        return kind.secure ? .password : .role(kind.role)
+        guard let field else { return (error == .noValue ? .missing : .unknown, nil) }
+        guard
+            let values = ScreenReader.Attributes(
+                field, [kAXRoleAttribute, kAXSubroleAttribute, kAXSelectedTextRangeAttribute]),
+            let kind = ScreenReader.kind(in: values)
+        else {
+            // A nonstandard editor may reject the range query. Still check the password independently.
+            guard let kind = ScreenReader.kind(of: field) else { return (.unknown, nil) }
+            return (kind.secure ? .password : .role(kind.role), nil)
+        }
+        if kind.secure { return (.password, nil) }
+        guard [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(kind.role),
+            let caret = values.caret
+        else { return (.role(kind.role), nil) }
+        return (.role(kind.role), DictationCursor(field: field, offset: caret))
     }
 
     static func current() -> AXUIElement? { focusedElement().0 }

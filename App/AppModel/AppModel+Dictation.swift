@@ -55,6 +55,10 @@ extension AppModel: DictationHost {
         saveTotals()
     }
 
+    func suggestSpelling(_ spelling: FollowUp.Spelling?) {
+        suggestedSpelling = spelling
+    }
+
     func showCopied(_ text: String) {
         clearCopyPreview()
         copyPreview = text

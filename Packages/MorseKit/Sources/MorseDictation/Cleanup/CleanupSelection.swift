@@ -2,7 +2,7 @@ import Foundation
 import MorseModels
 
 extension CleanupSettings {
-    private func engine(for model: LocalTextModel) -> (any LocalTextEngine)? {
+    package func engine(for model: LocalTextModel) -> (any LocalTextEngine)? {
         switch model {
         case .apple:
             if let appleText { return appleText.isInstalled ? appleText : nil }

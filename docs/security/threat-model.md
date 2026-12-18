@@ -59,8 +59,19 @@ UI: Morse reads the front app and the kind of the focused field
 (`Packages/MorseKit/Sources/MorseContext/FocusedField.swift`). In terminals, code editors
 and AI chat apps it also reads up to 6,000 characters around the cursor at key-down, keeps
 only the code names in it for that one dictation, and never does in a password field or
-under the app's secure input (`NearbyText.swift`). Everywhere else it never reads
-the field's contents. Without Accessibility, when a terminal is in front, it also scans the
+under the app's secure input (`NearbyText.swift`). On the next take within 45 seconds, even in a prose app, Morse can also
+read the exact range of a prior nonprivate insertion (at most 4,096 UTF-16 units).
+It checks process, field identity, cursor position and secure input before using that text locally.
+A spoken correction selects the expected range, verifies selection and text, then sets
+the selected text directly. Accessibility offers no atomic compare-and-replace, so an
+edit racing the final check remains possible. No background keyboard observation is involved.
+For recognized rewrite requests an installed local model can receive the previous
+take and the new request, even with cleanup disabled. No remote provider receives
+the earlier take through this path. A model can suggest text only. Its output
+is checked for hidden characters, negation changes, numeric changes and code tokens
+before the normal focus and selection checks. These checks cannot guarantee that
+every fact or name survives a rewrite. Without a known insertion point in T3 Code,
+a proposed correction can only go to the clipboard. Without Accessibility, when a terminal is in front, it also scans the
 project that terminal is in (Claude Code's folder, or a shell prompt's git repository), and when the Claude app is in front, the projects of its two most recently active
 Code sessions (found from the process table), for file and declaration names, in
 memory, capped, never the files' other contents. Input monitoring comes from
@@ -104,7 +115,7 @@ question is what stops Morse, or code inside Morse, from being one.
 
 **Gaps.** No test checks that `KeyMonitor` never reads `characters` or `keyCode` from a
 global event. Checking a process ID cannot prove which field receives a paste or when
-the app reads it. There is no post-paste read of the field.
+the app reads it. The initial paste is not read back immediately. A later follow-up checks its range.
 
 ## 2. Clipboard
 

@@ -43,6 +43,10 @@ struct StatusView: View {
                     Hairline().padding(.vertical, 6)
                 }
             } else {
+                if let fix = model.suggestedSpelling {
+                    SpellingOffer(model: model, fix: fix).id(fix.heard + fix.written)
+                    Hairline().padding(.vertical, Look.Space.x4)
+                }
                 list
                 Hairline().padding(.vertical, 6)
             }

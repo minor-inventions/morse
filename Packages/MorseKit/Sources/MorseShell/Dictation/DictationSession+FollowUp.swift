@@ -1,0 +1,114 @@
+import MorseContext
+import MorseDictation
+import MorseSpeech
+
+extension DictationSession {
+    struct Previous {
+        let app: FrontApp
+        let start: DictationCursor?
+        let text: String
+        let take: Int
+        let expires = ContinuousClock.now.advanced(by: .seconds(45))
+    }
+
+    public func forgetPrevious() {
+        previous = nil
+        expiry?.cancel()
+        expiry = nil
+    }
+
+    private func remember(_ text: String, at start: DictationCursor?, app: FrontApp, take: Int) {
+        guard text.utf16.count <= 4096 else { return }
+        previous = Previous(app: app, start: start, text: text, take: take)
+        expiry = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(45)) } catch { return }
+            self?.forgetPrevious()
+        }
+    }
+
+    func revisionRequest(_ intent: FollowUp.Intent?, spoken: String) -> String? {
+        switch intent {
+        case .request(let request): return request
+        case .reschedule:
+            guard let intent, let previous, FollowUp.correction(previous: previous.text, intent: intent) == nil else {
+                return nil
+            }
+            return LocalRevision.request(spoken)
+        default: return nil
+        }
+    }
+
+    func revise(_ request: String, job: ReleasedTake) async -> String? {
+        guard let last = previous, last.app == job.front, last.take + 1 == job.id,
+            last.expires > .now, FrontApp.current()?.pid == last.app.pid, !job.privacy.refresh()
+        else { return nil }
+        let result = try? await LocalRevision.revise(
+            last.text, request: request, in: Place(last.app), engine: cleanup.revisionEngine)
+        guard isCurrent(job), previous?.take == last.take, last.expires > .now,
+            FrontApp.current()?.pid == last.app.pid, !job.privacy.refresh()
+        else { return nil }
+        return result
+    }
+
+    struct Delivery {
+        let result: PasteTarget.Decision
+        let text: String
+        var spelling: FollowUp.Spelling?
+    }
+
+    func deliver(
+        _ text: String, job: ReleasedTake, target: PasteTarget, cursor: DictationCursor?, intent: FollowUp.Intent?
+    )
+        -> Delivery
+    {
+        let last = previous
+        forgetPrevious()
+        let frontPID = FrontApp.current()?.pid
+        if case .revision(let revised) = intent {
+            guard !job.privacy.secret, let last, last.app == job.front, last.take + 1 == job.id,
+                last.expires > .now, frontPID == last.app.pid
+            else {
+                return Delivery(result: .discard(.editFailed), text: text)
+            }
+            guard case .paste(_, false) = target.decision(frontPID: last.app.pid, allowed: true) else {
+                return copyRevision(revised)
+            }
+        }
+        guard !job.privacy.secret, let app = job.front, let pid = app.pid,
+            Place(app) != .terminal,
+            case .paste(_, false) = target.decision(frontPID: frontPID, allowed: true)
+        else { return Delivery(result: Inserter.paste(text, target: target), text: text) }
+
+        var action = FollowUp.Action.insert(prefix: "", body: text)
+        if case .revision(let revised) = intent { action = .copy(revised) }
+        if let last, last.app == app, last.take + 1 == job.id, last.expires > .now {
+            let verified = last.start.map { cursor?.follows($0, text: last.text, app: app) == true } ?? false
+            action = FollowUp.plan(previous: last.text, spoken: text, intent: intent, verified: verified)
+            guard !job.privacy.refresh() else { return Delivery(result: .discard(.privatePasteStopped), text: text) }
+        }
+
+        switch action {
+        case .insert(let prefix, let body):
+            let result = Inserter.paste(prefix + body, target: target)
+            // T3 can expose only a web area. Keep the last take for clipboard-only edits.
+            if case .paste(_, false) = result, cursor != nil || app.bundleID == "com.t3tools.t3code" {
+                remember(prefix + body, at: cursor, app: app, take: job.id)
+            }
+            return Delivery(result: result, text: body)
+        case .copy(let revised):
+            return copyRevision(revised)
+        case .replace(let edit):
+            guard let cursor, let last, Inserter.isAllowed(prompt: false) else { return copyRevision(edit.text) }
+            let replaced = cursor.replace(last.text, with: edit.text, app: app)
+            guard !job.privacy.refresh() else { return Delivery(result: .discard(.privatePasteStopped), text: text) }
+            guard replaced else { return copyRevision(edit.text) }
+            Inserter.copy(edit.text)
+            remember(edit.text, at: last.start, app: app, take: job.id)
+            return Delivery(result: .paste(pid, concealed: false), text: edit.text, spelling: edit.spelling)
+        }
+    }
+
+    private func copyRevision(_ text: String) -> Delivery {
+        Delivery(result: Inserter.copy(text) ? .copyForLater : .copyFailed, text: text)
+    }
+}

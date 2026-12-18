@@ -31,7 +31,7 @@ extension Place {
         "com.todesktop.230313mzl4w4u92",  // Cursor
         "com.exafunction.windsurf", "dev.zed.Zed", "dev.zed.Zed-Preview", "com.apple.dt.Xcode",
         "com.google.android.studio", "com.sublimetext.4", "com.sublimetext.3", "com.panic.Nova",
-        "com.barebones.bbedit",
+        "com.barebones.bbedit", "com.t3tools.t3code",
     ]
 
     /// IntelliJ, PyCharm, WebStorm, GoLand and the rest.
