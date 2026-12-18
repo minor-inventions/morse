@@ -35,7 +35,7 @@ public final class DrawnMark {
         case .circle:
             ring(around: rect, style: style)
             if placed.assisted {
-                cursor(.point, at: rect.insetBy(dx: -8, dy: -8), avoid: avoid, style: style)
+                cursor(.tap, at: rect.insetBy(dx: -8, dy: -8), avoid: avoid, style: style)
             }
         case .underline: underline(rect, style: style)
         case .highlight:
@@ -49,14 +49,12 @@ public final class DrawnMark {
                 }
             }
         case .point:
-            let intent: CursorPlan.Intent = max(rect.width, rect.height) <= 16 ? .indicate : .point
+            let intent: CursorPlan.Intent = placed.isSpot || max(rect.width, rect.height) <= 16 ? .indicate : .point
             if !cursor(intent, at: rect, avoid: avoid, style: style) {
                 pointer(at: rect, in: bounds, avoid: avoid, style: style)
             }
         case .arrow:
-            if placed.text != nil || !cursor(.indicate, at: rect, avoid: avoid, style: style) {
-                arrow(to: rect, text: placed.text, in: bounds, avoid: avoid, style: style, scale: scale)
-            }
+            arrow(to: rect, text: placed.text, in: bounds, avoid: avoid, style: style, scale: scale)
         case .label:
             if let text = placed.text {
                 label(text, beside: rect, in: bounds, avoid: avoid, style: style, scale: scale)
@@ -76,16 +74,13 @@ public final class DrawnMark {
         }
         let art = CursorArt(plan: plan, style: style, scale: root.contentsScale)
         let arrival = CGVector(dx: 5 * plan.out.dx, dy: 5 * plan.out.dy)
-        let face = CALayer()
-        face.frame = root.bounds
-        face.addSublayer(art.face())
-        root.addSublayer(face)
-        parts.append(.slide(face, by: arrival, delay: 0))
-        let tool = CALayer()
-        tool.frame = root.bounds
-        tool.addSublayer(art.tool(lens: lens))
-        root.addSublayer(tool)
-        parts.append(.slide(tool, by: arrival, delay: 0.035))
+        for (piece, delay) in [(art.face(), 0.0), (art.tool(lens: lens), 0.035)] {
+            let wrapper = CALayer()
+            wrapper.frame = root.bounds
+            wrapper.addSublayer(piece)
+            root.addSublayer(wrapper)
+            parts.append(.slide(wrapper, by: arrival, delay: delay))
+        }
         if plan.tool == .laser {
             let (line, spot) = art.beam()
             root.addSublayer(line)

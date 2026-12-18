@@ -31,17 +31,17 @@ the pill that's talking. The companion uses the same dark fill, two white eyes a
 | Mark | Drawn as |
 |---|---|
 | `point` | Morse points with one rounded finger. A laser reaches small or crowded targets. A short arrow fits where the face cannot |
-| `circle` | In Guide, a hand or laser beside a rounded ring 6 pt outside the element. In a countdown, just the ring. The shape is a capsule round a button, a soft rectangle (16 pt corners) round anything bigger |
+| `circle` | In Guide, a hand beside a rounded ring 6 pt outside the element. In a countdown, just the ring. The shape is a capsule round a button, a soft rectangle (16 pt corners) round anything bigger |
 | `highlight` | A wash at 16% with a reading lens for small controls that have short labels |
 | `underline` | A ruled line 4 pt under the element |
-| `arrow` | With words, a 96 pt arrow from a capsule. Without words, Morse prefers the laser |
+| `arrow` | A 96 pt arrow, from a capsule when there are words |
 | `label` | The capsule with the words, 10 pt beside the element: right, else left, below or above, whichever covers least |
 
 ## How Morse chooses a tool
 
 The planner already chooses a Guide mark. `CursorPlan` tries ways to draw it locally.
-A point on a control up to 16 pt across favors the laser. For a larger target the hand
-gets first try. An unlabeled arrow favors the laser at any size. The face stays clear
+A point in a picture or on a control up to 16 pt across favors the laser. For a larger
+control the hand gets first try. The face stays clear
 of nearby controls and the destination. Only the spot at the end of the beam glows.
 If neither tool fits, the original mark remains.
 
@@ -50,9 +50,9 @@ the reading lens shows its existing Accessibility label in larger type. The cont
 be at most 24 pt tall with a one-line label of at most 18 characters. Fields and values
 are excluded. The lens needs room above or below the control. It takes no picture.
 
-In Drive, the existing input monitor recognizes left-button events from Morse by process
-and tag. A click gets the hand. A drag gets a dark magnet with red and blue ends that
-follows the actual drag. With Reduce Motion the moving magnet stays hidden.
+In Drive, Morse shows the hand when it posts a tagged left click. Accessibility presses
+and other buttons stay unadorned. A drag gets a dark magnet with red and blue ends that
+follows the actual drag. With Reduce Motion the magnet appears only at the drop.
 Typing, waiting and background actions have no extra cursor. The drawings take no input,
 and Morse excludes its own app from planner captures. A countdown keeps its plain ring.
 
@@ -77,6 +77,8 @@ came.
 |---|---|---|
 | A ring, underline or arrow shaft | draws on like a pen (`strokeEnd`), fully opaque within its first quarter | 250 ms, ease-out |
 | An arrowhead | draws on after its shaft starts | 160 ms later, 250 ms |
+| The short pointer when the companion cannot fit | slides 10 pt toward the target | 200 ms, ease-out |
+| The laser | the beam draws after 100 ms, the spot fades in after 220 ms | 250 ms beam, 200 ms spot |
 | The Guide companion | slides 5 pt toward the target, with the tool following 35 ms later | 200 ms, ease-out |
 | A capsule or wash | fades in from 96% | 200 ms, ease-out |
 | Leaving | strokes pull back from where they started; capsules and washes shrink to 96% as they fade | 150 ms, ease-out |

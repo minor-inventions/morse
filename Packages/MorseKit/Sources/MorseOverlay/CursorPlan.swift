@@ -31,17 +31,29 @@ struct CursorPlan: Equatable {
     ) -> Self? {
         let size: CGSize
         if case .read(let measured) = intent { size = measured } else { size = CGSize(width: 16, height: 16) }
+        var directions = ArrowGeometry.directions.sorted {
+            ArrowGeometry.facing($0, target: target, bounds: bounds)
+                < ArrowGeometry.facing($1, target: target, bounds: bounds)
+        }
+        if let preferred, let index = directions.firstIndex(of: preferred) {
+            directions.insert(directions.remove(at: index), at: 0)
+        }
         for tool in intent.tools {
             let reach: CGFloat = tool == .laser ? 56 : size.width / 2
-            for vector in ArrowGeometry.directions.sorted(by: {
-                if $0 == preferred { return $1 != preferred }
-                if $1 == preferred { return false }
-                return ArrowGeometry.facing($0, target: target, bounds: bounds)
-                    < ArrowGeometry.facing($1, target: target, bounds: bounds)
-            }) {
+            for vector in directions {
                 // Keep the face upright and the magnified label horizontal.
                 if tool == .lens && vector.dx != 0 { continue }
-                let plan = ArrowGeometry.make(vector, to: target, length: reach, capsule: nil)
+                var plan = ArrowGeometry.make(vector, to: target, length: reach, capsule: nil)
+                if tool == .laser {
+                    // Keep the barrel back, but check the entire beam up to its spot.
+                    if case .indicate = intent {
+                        plan.tip = CGPoint(x: target.midX, y: target.midY)
+                    } else {
+                        let inset = ArrowGeometry.gap + min(2, min(target.width, target.height) / 2)
+                        plan.tip.x -= vector.dx * inset
+                        plan.tip.y -= vector.dy * inset
+                    }
+                }
                 let hand =
                     tool == .lens
                     ? CGPoint(x: target.midX, y: plan.tip.y + vector.dy * size.height / 2) : plan.tail

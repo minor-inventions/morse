@@ -6,6 +6,7 @@ public final class DriveCursor {
     private let canvas = OverlayCanvas()
     private var drawing: CALayer?
     private var expiry: Task<Void, Never>?
+    public enum Gesture { case tap, drag, drop }
     private var dragging = false
     private var direction: CGVector?
 
@@ -23,7 +24,8 @@ public final class DriveCursor {
 
     /// Called only for Morse's tagged left-button events. A drag is one continuous
     /// movement, even when the pointer crosses the middle of the screen.
-    public func show(at point: CGPoint, dragging moving: Bool) {
+    public func show(at point: CGPoint, gesture: Gesture) {
+        let moving = gesture == .drag
         let reduced = canvas.reduceMotion()
         if reduced && moving { return }
         let displays = NSScreen.screens.map { Display(frame: $0.frame, scale: $0.backingScaleFactor) }
@@ -32,7 +34,7 @@ public final class DriveCursor {
         let display = displays[i]
         let rect = ScreenGeometry.local(target, on: display, displays: displays)
         let bounds = CGRect(origin: .zero, size: display.frame.size)
-        let magnet = dragging || moving
+        let magnet = gesture != .tap
         guard
             let plan = CursorPlan.choose(
                 for: rect, in: bounds, avoiding: [], intent: magnet ? .carry : .tap,
@@ -44,7 +46,7 @@ public final class DriveCursor {
         // MacWindows.topmost skips only our non-sharing panels. Never intercept
         // the next Drive action or obscure its safety check.
         panel.sharingType = .none
-        let continuing = dragging && drawing?.superlayer === host && direction == plan.out
+        let continuing = dragging && magnet && drawing?.superlayer === host && direction == plan.out
         if continuing, let drawing {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
@@ -80,6 +82,7 @@ public final class DriveCursor {
     }
 
     private func fade() {
+        dragging = false
         let duration = MarkMotion.reducedOut.duration
         let leave = CABasicAnimation(keyPath: "opacity")
         leave.fromValue = drawing?.presentation()?.opacity ?? 1

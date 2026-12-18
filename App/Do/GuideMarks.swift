@@ -1,3 +1,4 @@
+import Foundation
 import MorseContext
 import MorseDo
 import MorseOverlay
@@ -9,16 +10,18 @@ import MorseOverlay
 /// Esc clears it at once.
 @MainActor
 final class GuideMarks {
-    let cursor = DriveCursor()
+    private let cursor = DriveCursor()
+    private var feedback: Task<Void, Never>?
     private let canvas = OverlayCanvas()
     private var stage: MarkStage?
     private var finishing = false
 
     func show(_ pointing: Pointing) {
-        end()
+        clearMark()
+        cursor.clear()
         guard let kind = MorseOverlay.Mark.Kind(rawValue: pointing.kind.rawValue) else { return }
         let placement = Placement(window: pointing.window, secrets: pointing.secrets, others: pointing.others)
-        let mark = MorseOverlay.Mark(kind, text: pointing.readingLabel ?? pointing.text)
+        let mark = MorseOverlay.Mark(kind, text: pointing.text)
         guard case .draw(var placed) = placement.place(mark, on: pointing.rect) else {
             return
         }
@@ -29,6 +32,7 @@ final class GuideMarks {
             allowed: { Self.allowed(over: pid) })
         self.stage = stage
         placed.assisted = true
+        placed.isSpot = pointing.isSpot
         stage.show([.draw(placed)])
     }
 
@@ -39,13 +43,47 @@ final class GuideMarks {
         stage.finish()
     }
 
+    /// Keep at most the newest drag sample while checking the front app.
+    /// The takeover monitor and event posting never wait for Accessibility.
+    func input(for session: AgentSession) -> DriveInput {
+        let (stream, sink) = AsyncStream<DriveFeedback>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        feedback = Task { [weak self, weak session] in
+            guard let session else { return }
+            await DriveFeedback.listen(stream, session: session) { [weak self] sample in
+                guard let self else { return }
+                guard let sample, self.stage == nil else { return self.cursor.clear() }
+                switch sample.kind {
+                case .tap: self.cursor.show(at: sample.point, gesture: .tap)
+                case .drag: self.cursor.show(at: sample.point, gesture: .drag)
+                case .drop: self.cursor.show(at: sample.point, gesture: .drop)
+                }
+            }
+        }
+        return DriveInput { sink.yield($0) }
+    }
+
+    func update(_ phase: AgentSession.Phase) {
+        switch phase {
+        case .failed, .stopped, .listening: end()
+        case .confirming: clearMark(); cursor.clear()
+        case .idle: stopFeedback()
+        default: break
+        }
+    }
+
+    private func stopFeedback() {
+        feedback?.cancel()
+        feedback = nil
+        cursor.clear()
+    }
+
     /// Everything goes now.
     func end() {
-        cursor.clear()
+        stopFeedback()
         clearMark()
     }
 
-    func clearMark() {
+    private func clearMark() {
         stage?.end()
         stage = nil
         finishing = false

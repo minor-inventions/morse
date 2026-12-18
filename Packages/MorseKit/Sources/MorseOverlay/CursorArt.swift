@@ -22,7 +22,7 @@ struct CursorArt {
 
     private func capsule(_ rect: CGRect) -> CGPath {
         let r = min(rect.width, rect.height) / 2
-        return CGPath(roundedRect: rect, cornerWidth: r, cornerHeight: r, transform: nil)
+        return DrawnMark.roundedRect(rect, radius: r)
     }
 
     func face() -> CALayer {

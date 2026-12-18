@@ -303,7 +303,8 @@ answer leaves the pill; Esc or a new request clears it at once.
 
 Morse points with a little hand or shines a fine laser when space is tight. A
 highlight can show a small control’s label in larger type. The drawings let your
-clicks through. In Drive mode a hand marks a click and a magnet follows a drag.
+clicks through. In Drive mode a hand marks left clicks sent through the mouse and a magnet
+follows a drag.
 Background actions leave your pointer alone.
 
 **Typing instead.** With an assistant picked, click the pill: it opens into a glass card

@@ -51,7 +51,7 @@ final class DoCoordinator {
     /// Drive mode, for the request under way.
     @ObservationIgnored var drive = false
     /// Drive mode: the user's own input stops the task.
-    @ObservationIgnored private lazy var takeover = DoTakeover(session: session, guide: guide)
+    @ObservationIgnored private lazy var takeover = DoTakeover { [weak self] in self?.session.takeOver() }
     @ObservationIgnored var loggedFirst = false
     @ObservationIgnored let log = Log.make("do")
     /// Set once Morse has asked macOS for Screen Recording, so it never asks again.
@@ -306,9 +306,10 @@ final class DoCoordinator {
 
     private func start(_ task: String, released: ContinuousClock.Instant, answering: Bool = false) {
         guard let model, let planner else { return }
+        guide.end()
         let input: any InputDriver
         if drive {
-            input = DriveInput()
+            input = guide.input(for: session)
         } else {
             let background = cua ?? CuaInput()
             cua = background
@@ -316,7 +317,6 @@ final class DoCoordinator {
         }
         let decider = DecisionModel.saved(in: AppDefaults.shared).decider(keys: AppDefaults.providerKeys)
         lastSaid = nil
-        guide.end()
         choices = nil
         record = (Chat.Live(id: model.recent.nextID, request: task, steps: []), FrontApp.current())
         // Answers to questions always carry the conversation, even "open gmail".
@@ -378,13 +378,13 @@ final class DoCoordinator {
         case .stopped(let why):
             ending = phase
             quiet()
-            guide.end()
             remember(reply: why)
         default: break
         }
         refresh()
+        guide.update(phase)
         ring.show(phase)
-        takeover.update(phase, drive: drive)
+        if phase.isRunning, drive { takeover.watch() } else { takeover.stop() }
         logTimings(phase)
     }
 

@@ -6,47 +6,24 @@ import MorseDo
 /// the Mac is theirs again.
 @MainActor
 final class DoTakeover {
-    private let session: AgentSession
-    private let guide: GuideMarks
+    private let tookOver: @MainActor () -> Void
     private var monitors: [Any] = []
 
-    init(session: AgentSession, guide: GuideMarks) {
-        self.session = session
-        self.guide = guide
+    init(_ tookOver: @escaping @MainActor () -> Void) {
+        self.tookOver = tookOver
     }
 
-    func update(_ phase: AgentSession.Phase, drive: Bool) {
-        switch phase {
-        case .confirming, .failed: guide.end()
-        default: break
-        }
-        if phase.isRunning, drive { watch() } else { stop() }
-    }
-
-    private func watch() {
+    func watch() {
         guard monitors.isEmpty else { return }
         let mask: NSEvent.EventTypeMask = [
             .mouseMoved, .leftMouseDown, .rightMouseDown, .otherMouseDown, .leftMouseDragged, .rightMouseDragged,
-            .keyDown, .scrollWheel, .leftMouseUp,
+            .keyDown, .scrollWheel,
         ]
-        let own: @MainActor (NSEvent) -> Void = { [weak self] event in
-            guard let self, !self.monitors.isEmpty else { return }
-            if let cg = event.cgEvent, cg.getIntegerValueField(.eventSourceUserData) == morseInputTag {
-                guard
-                    let feedback = DriveFeedback(
-                        tag: morseInputTag, source: cg.getIntegerValueField(.eventSourceUnixProcessID), type: cg.type)
-                else { return }
-                guard self.session.phase.isRunning, !self.session.escapeArmed else { return }
-                if case .confirming = self.session.phase { return }
-                self.guide.clearMark()
-                guard !MacObserver.passwordInFront() else { return self.guide.cursor.clear() }
-                self.guide.cursor.show(at: cg.location, dragging: feedback == .drag)
-                return
-            }
-            // Button-up was added for the animation only. Keep the takeover mask unchanged.
-            guard event.type != .leftMouseUp, !(event.type == .keyDown && event.keyCode == 53) else { return }
-            self.guide.cursor.clear()
-            self.session.takeOver()
+        let own: @MainActor (NSEvent) -> Void = { [tookOver] event in
+            guard event.cgEvent?.getIntegerValueField(.eventSourceUserData) != morseInputTag,
+                !(event.type == .keyDown && event.keyCode == 53)
+            else { return }
+            tookOver()
         }
         if let global = NSEvent.addGlobalMonitorForEvents(
             matching: mask,
@@ -67,8 +44,7 @@ final class DoTakeover {
         }
     }
 
-    private func stop() {
-        guide.cursor.clear()
+    func stop() {
         for monitor in monitors { NSEvent.removeMonitor(monitor) }
         monitors = []
     }

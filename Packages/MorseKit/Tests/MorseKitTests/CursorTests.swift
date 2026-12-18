@@ -32,6 +32,7 @@ import Testing
         let opening = busy.map { $0.intersection(CGRect(x: 0, y: 0, width: 265, height: 600)) }
         let plan = try #require(CursorPlan.choose(for: target, in: screen, avoiding: opening, intent: .point))
         #expect(plan.tool == .laser)
+        #expect(target.contains(plan.tip))
         #expect(plan.out == CGVector(dx: 1, dy: 0))
         #expect(CursorPlan.choose(for: target, in: screen, avoiding: [screen], intent: .point) == nil)
         #expect(CursorPlan.choose(for: target, in: target, avoiding: [], intent: .carry) == nil)
@@ -54,30 +55,76 @@ import Testing
     func reading() throws {
         func found(_ role: String, label: String, secure: Bool = false) throws -> Pointing {
             let control = AppControl(number: 1, role: role, label: label, value: "typed", frame: target, secure: secure)
-            return try Pointing.find(GuideMark(.highlight, .control(1)), on: Sight(app: "Test", controls: [control]))
+            return try Pointing.find(
+                GuideMark(.highlight, .control(1), text: "injected"), on: Sight(app: "Test", controls: [control]))
         }
-        #expect(try found("button", label: "Export").readingLabel == "Export")
-        #expect(try found("text field", label: "Address").readingLabel == nil)
-        #expect(try found("link", label: String(repeating: "A", count: 19)).readingLabel == nil)
+        #expect(try found("button", label: "Export").text == "Export")
+        #expect(try found("text field", label: "Address").text == nil)
+        #expect(try found("link", label: String(repeating: "A", count: 19)).text == nil)
         #expect(throws: StepRefusal.self) { try found("button", label: "Secret", secure: true) }
     }
 
-    @Test("Only our tagged Drive events can draw")
-    func ownEvents() {
-        let pid = Int64(getpid())
-        for type: CGEventType in [.leftMouseUp, .leftMouseDragged] {
-            #expect(DriveFeedback(tag: 0, source: pid, type: type) == nil)
-            #expect(DriveFeedback(tag: morseInputTag, source: pid + 1, type: type) == nil)
+    @Test("Only tagged events draw, and a drop stays distinct from a click even if no drag was drawn")
+    func ownEvents() throws {
+        for type: CGEventType in [.leftMouseUp, .leftMouseDragged, .rightMouseUp, .mouseMoved] {
+            let event = try #require(
+                CGEvent(
+                    mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: 35, y: 47),
+                    mouseButton: .left))
+            #expect(DriveFeedback(event, dropping: false) == nil)
+            event.setIntegerValueField(.eventSourceUserData, value: morseInputTag)
+            if type == .leftMouseUp {
+                #expect(DriveFeedback(event, dropping: false)?.kind == .tap)
+                #expect(DriveFeedback(event, dropping: true)?.kind == .drop)
+            } else if type == .leftMouseDragged {
+                #expect(DriveFeedback(event, dropping: false)?.kind == .drag)
+            } else {
+                #expect(DriveFeedback(event, dropping: false) == nil)
+            }
         }
-        #expect(DriveFeedback(tag: morseInputTag, source: pid, type: .keyDown) == nil)
-        #expect(DriveFeedback(tag: morseInputTag, source: pid, type: .leftMouseUp) == .tap)
-        #expect(DriveFeedback(tag: morseInputTag, source: pid, type: .leftMouseDragged) == .drag)
     }
 }
 
 @Suite @MainActor struct CursorLayerTests {
     let screen = CGRect(x: 0, y: 0, width: 800, height: 600)
     let target = CGRect(x: 150, y: 260, width: 80, height: 24)
+
+    @Test("Allow a final click but discard a result if takeover or cancellation wins the privacy check")
+    func lifecycle() async throws {
+        let event = try #require(
+            CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: .zero, mouseButton: .left))
+        event.setIntegerValueField(.eventSourceUserData, value: morseInputTag)
+        let click = try #require(DriveFeedback(event, dropping: false))
+        let session = AgentSession()
+        for phase: AgentSession.Phase in [.finished(nil), .stopped("Takeover"), .failed("Error"), .idle] {
+            session.preview(.acting("Click"))
+            let stream = AsyncStream<DriveFeedback> {
+                $0.yield(click); $0.finish()
+            }
+            var kinds: [DriveFeedback.Kind] = []
+            await DriveFeedback.consume(
+                stream, session: session,
+                allowed: {
+                    await Task.yield()
+                    session.preview(phase)
+                    return true
+                }, draw: { if let kind = $0?.kind { kinds.append(kind) } })
+            #expect(kinds == (phase == .finished(nil) ? [.tap] : []))
+        }
+        session.preview(.acting("Click"))
+        let cancelled = Task {
+            let stream = AsyncStream<DriveFeedback> {
+                $0.yield(click); $0.finish()
+            }
+            await DriveFeedback.consume(
+                stream, session: session,
+                allowed: {
+                    withUnsafeCurrentTask { $0?.cancel() }
+                    return true
+                }, draw: { _ in Issue.record("Stale feedback after cancellation") })
+        }
+        await cancelled.value
+    }
 
     @Test("The confirmation ring stays plain. Guide adds one companion when there is room.")
     func ring() {
@@ -93,7 +140,10 @@ import Testing
 
     @Test("A laser has a single spot. Reduced motion fades the finished mark in place.")
     func spot() {
-        let arrow = DrawnMark(Placed(.arrow, target), at: target, in: screen, style: .morse, scale: 2)
+        var point = Placed(.point, target)
+        point.isSpot = true
+        let arrow = DrawnMark(point, at: target, in: screen, style: .morse, scale: 2)
+        #expect(arrow.root.sublayers?.last?.position == CGPoint(x: target.midX, y: target.midY))
         #expect(arrow.parts.count == 4)
         arrow.pose(at: 0, reduceMotion: true)
         #expect(arrow.root.opacity < 0.01)
