@@ -1,6 +1,14 @@
 import MorseKeys
 import SwiftUI
 
+extension AppModel {
+    var assistantKeyHint: String {
+        guard assistant.isOn else { return "Turn on Assistant to use its shortcut." }
+        guard !doing.keyLabel.isEmpty else { return "Choose an available shortcut for Assistant." }
+        return "Hold \(doing.keyLabel), say what to do, then let go. Press Esc twice to stop."
+    }
+}
+
 /// Settings → Shortcuts: how to start each thing. Dictation's keys, then the assistant's keys.
 struct ShortcutsSettings: View {
     @Bindable var model: AppModel
@@ -42,10 +50,7 @@ struct ShortcutsSettings: View {
             } header: {
                 Text("Do it")
             } footer: {
-                Text(
-                    "Hold it, say what to do, and let go: Morse does it on your Mac. Esc twice stops it."
-                )
-                .settingsNote()
+                Text(model.assistantKeyHint).settingsNote()
             }
         }
         .formStyle(.hairline)

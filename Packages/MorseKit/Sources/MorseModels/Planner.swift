@@ -265,8 +265,8 @@ struct AnthropicPlanner: Planner {
         content.append(["type": "text", "text": turn.text])
         var body: [String: Any] = [
             "model": model,
-            // A turn is a handful of command lines; this only stops a runaway reply.
-            "max_tokens": 1024,
+            // Claude counts adaptive thinking and the command lines against the same limit.
+            "max_tokens": effort == nil ? 1024 : 8192,
             // The instructions never change between turns: cached.
             "system": [["type": "text", "text": turn.instructions, "cache_control": ["type": "ephemeral"]]],
             "messages": turn.messages(content, textType: "text"),

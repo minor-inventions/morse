@@ -63,10 +63,18 @@ import Testing
         let account = UUID()
         let sol = ModelSelection(connection: .chatGPT(account), modelID: "gpt-6.1-sol")
         let terra = ModelSelection(connection: .chatGPT(account), modelID: CleanupModel.gptTerra.id)
-        #expect(terra.supportedEfforts.contains(ThinkingEffort.none))
-        #expect(!sol.supportedEfforts.contains(ThinkingEffort.none))
-        #expect(!claude.supportedEfforts.contains(ThinkingEffort.none))
-        #expect(sol.supportedEfforts.contains(.high))
+        let levels: [ThinkingEffort] = [.low, .medium, .high, .xhigh, .max]
+        for source in [ProviderConnection.openAI, .chatGPT(account)] {
+            for id in ["gpt-6-luna", "gpt-6.1-terra"] {
+                #expect(ModelSelection(connection: source, modelID: id).supportedEfforts == [.none] + levels)
+            }
+            for id in ["gpt-6.1-sol", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.3-astra"] {
+                #expect(ModelSelection(connection: source, modelID: id).supportedEfforts == levels)
+            }
+        }
+        for id in ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"] {
+            #expect(ModelSelection(connection: .anthropic, modelID: id).supportedEfforts == levels)
+        }
         let providers = fixture.providers.assistant.providers
         let plan = try #require(try providers.planner(for: sol, effort: ThinkingEffort.none) as? ResponsesPlanner)
         #expect(plan.effort == nil)
@@ -86,6 +94,7 @@ import Testing
         let planner = try #require(try settings.makePlanner() as? AnthropicPlanner)
         let body = planner.body(PlannerTurn(instructions: "Test", text: "Example", frame: nil))
         #expect((body["output_config"] as? [String: String])?["effort"] == "high")
+        #expect(body["max_tokens"] as? Int == 8192)
         #expect(body["thinking"] == nil)
         #expect(body["reasoning"] == nil)
     }
