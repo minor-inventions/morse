@@ -143,10 +143,10 @@ final class DoCoordinator {
     /// Esc: twice stops a task, once stops a countdown; over an ending (if Esc reaches Morse
     /// then), it clears it. While listening, or transcribing after the release, it drops the take.
     func escape() {
+        guide.clear()
         if let drop = take.drop() { return follow(drop) }
         if session.phase.isRunning { return session.escape() }
         quiet()
-        guide.end()
         session.dismiss()
     }
 
@@ -304,9 +304,10 @@ final class DoCoordinator {
 
     private func start(_ task: String, released: ContinuousClock.Instant, answering: Bool = false) {
         guard let model, let planner else { return }
+        guide.end()
         let input: any InputDriver
         if drive {
-            input = DriveInput()
+            input = guide.input(for: session)
         } else {
             let background = cua ?? CuaInput()
             cua = background
@@ -314,7 +315,6 @@ final class DoCoordinator {
         }
         let decider = DecisionModel.savedDecider(in: AppDefaults.shared, providers: model.providers)
         lastSaid = nil
-        guide.end()
         choices = nil
         record = (Chat.Live(id: model.recent.nextID, request: task, steps: []), FrontApp.current())
         // Answers to questions always carry the conversation, even "open gmail".
@@ -376,11 +376,11 @@ final class DoCoordinator {
         case .stopped(let why):
             ending = phase
             quiet()
-            guide.end()
             remember(reply: why)
         default: break
         }
         refresh()
+        guide.update(phase)
         ring.show(phase)
         if phase.isRunning, drive { takeover.watch() } else { takeover.stop() }
         logTimings(phase)

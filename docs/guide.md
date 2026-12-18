@@ -360,6 +360,14 @@ pill and the chat. It clicks, types and presses nothing. The mark follows its wi
 when you switch apps, a password comes up, the window changes size, or 3 seconds after the
 answer leaves the pill; Esc or a new request clears it at once.
 
+Morse points with a little hand or a fine laser. In a crowded row of buttons, his dot
+can turn into a tiny pointer. Your mouse stays put. A highlight can show a small
+control’s label in larger type. The drawings let your
+clicks through. In Drive mode a hand marks left clicks sent through the mouse and a magnet
+follows a drag. When Morse points to nearby controls in sequence, his eyes lead the
+move. With Reduce Motion, the marks fade in and the magnet appears only at the drop.
+Background actions leave your pointer alone.
+
 **Typing instead.** Once you’ve picked a model, choose **Assistant → Open Chat** in Morse
 or click the pill at the bottom of the screen. Both open the same floating chat. To ask
 about a particular window, bring it forward and click the pill or hold the Assistant

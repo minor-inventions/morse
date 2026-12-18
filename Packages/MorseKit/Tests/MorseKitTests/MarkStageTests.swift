@@ -57,6 +57,25 @@ final class FakeCanvas: Canvas {
         #expect(stage.shown == [Self.b])
     }
 
+    @Test("A Guide handoff is continuous only while its window stays in place")
+    func stationary() {
+        let canvas = FakeCanvas()
+        let world = World()
+        let stage = stage(canvas, world)
+        defer { stage.end() }
+        var first = Self.a
+        var second = Self.b
+        first.assisted = true
+        second.assisted = true
+        stage.show([.draw(first)])
+        stage.show([.draw(second)])
+        world.window = Self.window.offsetBy(dx: 50, dy: 0)
+        stage.show([.draw(first)])
+        var moved = first
+        moved.rect = first.rect.offsetBy(dx: 50, dy: 0)
+        #expect(canvas.calls == [.draw([first]), .draw([second]), .clear, .draw([moved])])
+    }
+
     @Test("All marks leave 3 s after speaking ends, not before")
     func lingerThenFade() async throws {
         #expect(MarkMotion.linger == .seconds(3))

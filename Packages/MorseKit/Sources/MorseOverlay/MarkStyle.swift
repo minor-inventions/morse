@@ -43,7 +43,7 @@ public struct MarkStyle: Sendable {
 public enum MarkMotion {
     /// A stroke draws on like a pen.
     public static let draw = MotionTiming(.easeOut, MotionDuration.move)
-    /// A capsule or wash fades in from 96% size; the pointer slides in its last 10 pt.
+    /// A capsule or wash fades in from 96% size.
     public static let appear = MotionTiming(.easeOut, MotionDuration.enter)
     /// An arrow's head follows its shaft by this much.
     public static let headDelay = 0.16
@@ -53,7 +53,6 @@ public enum MarkMotion {
     public static let reducedIn = MotionTiming(.ease, MotionDuration.reducedIn)
     public static let reducedOut = MotionTiming(.ease, MotionDuration.reducedOut)
     public static let startScale: CGFloat = 0.96
-    public static let slide: CGFloat = 10
     /// How long marks stay after Morse stops speaking.
     public static let linger: Duration = .seconds(3)
 }

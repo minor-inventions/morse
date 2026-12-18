@@ -35,6 +35,8 @@ public struct GuideMark: Sendable, Equatable {
 public struct Pointing: Sendable, Equatable {
     public var kind: GuideMark.Kind
     public var rect: CGRect
+    /// A picture coordinate has an exact centre, unlike a control with edges.
+    public var isSpot = false
     public var text: String?
     /// The window the mark belongs to, as Morse saw it: the mark follows it, and goes when it
     /// changes size or closes.
@@ -53,20 +55,33 @@ public struct Pointing: Sendable, Equatable {
     /// control that isn't listed, or a spot outside the picture.
     public static func find(_ mark: GuideMark, on observation: Sight) throws(StepRefusal) -> Pointing {
         let rect: CGRect
+        var isSpot = false
+        var readingLabel: String?
         switch mark.target {
         case .control(let number):
             guard let control = observation.control(number) else { throw StepRefusal("there's no control #\(number)") }
             guard !control.secure else { throw StepRefusal("#\(number) is a password field: Morse never marks those") }
             rect = control.frame
+            if mark.kind == .highlight, rect.height <= 24,
+                ["button", "link", "tab", "menu item", "checkbox", "radio button", "switch"].contains(control.role),
+                let label = control.label, (1...18).contains(label.count), !label.contains(where: \.isNewline)
+            {
+                readingLabel = label
+            }
         case .pixel(let pixel):
             guard mark.kind != .highlight else { throw StepRefusal("highlight takes #N") }
             guard let geometry = observation.geometry else { throw StepRefusal("no picture this turn, so no pixels") }
             guard let point = geometry.point(pixel) else { throw StepRefusal("that point is outside the picture") }
             rect = SafetyGate.spot(point)
+            isSpot = true
         }
-        let text = mark.text.map { $0.count > longestText ? String($0.prefix(longestText - 1)) + "…" : $0 }
+        let text =
+            mark.kind == .arrow
+            ? mark.text.map { $0.count > longestText ? String($0.prefix(longestText - 1)) + "…" : $0 }
+            : readingLabel
         return Pointing(
-            kind: mark.kind, rect: rect, text: text, window: observation.windowFrame, pid: observation.pid,
+            kind: mark.kind, rect: rect, isSpot: isSpot, text: text, window: observation.windowFrame,
+            pid: observation.pid,
             secrets: observation.controls.filter(\.secure).map(\.frame),
             others: observation.controls.filter { !$0.secure }.map(\.frame))
     }

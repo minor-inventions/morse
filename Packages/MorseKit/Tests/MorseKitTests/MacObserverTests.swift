@@ -5,6 +5,7 @@ import Testing
 
 #if canImport(AppKit)
     import MorseContext
+    import MorseCore
 
     @Suite struct MacObserverTests {
         @Test("Keys go to the app last seen in front: the controls' owner only on a confirmed match")
@@ -23,6 +24,16 @@ import Testing
             #expect(ScreenPrivacy.isMorse("fyi.savi.morse") && ScreenPrivacy.isMorse("fyi.savi.morse.live-test"))
             #expect(ScreenPrivacy.isMorse("fyi.savi.morse.dev"))
             #expect(!ScreenPrivacy.isMorse("fyi.savi.morsel") && !ScreenPrivacy.isMorse(nil))
+        }
+
+        @Test("Planner captures omit the apps that host the Guide and Drive overlays")
+        func overlayOwners() {
+            for owner in [AppIdentity.dev, .release] {
+                #expect(ScreenFrame.excludesFromCapture(owner.bundleID))
+            }
+            #expect(ScreenFrame.excludesFromCapture("fyi.savi.morse.live-test"))
+            #expect(ScreenFrame.excludesFromCapture("com.apple.Passwords"))
+            #expect(!ScreenFrame.excludesFromCapture("fyi.savi.morsel"))
         }
 
         @Test("The privacy check fails closed: with no app in front, secure input alone stops the look")
