@@ -83,9 +83,12 @@ After a second of holding that modifier, a mouse click
 keeps the recording going. Esc still cancels.
 
 **Where the text goes.** For a modifier alone, Morse checks that the same app is
-still in front before recording. If you switch apps during ordinary dictation or
-Morse can’t verify the original app at paste time, it copies the text and tells
-you why. Press ⌘V where you want it. The check can’t tell
+still in front before recording. When Morse detects there’s no text field to paste
+into, it copies the full dictation and shows a preview at the bottom of the screen
+for five seconds. Click a text field and press ⌘V to paste. Morse also copies
+ordinary dictation if you switch apps or it can’t verify the original app.
+In T3 Code and some other editors and terminals, Morse still tries to paste when
+focus is unclear because these apps can accept text without reporting a field. The check can’t tell
 two windows, tabs or fields in the same app process apart. If the microphone stops
 delivering audio, Morse tries to recover what it heard locally. It tells you whether
 it copied partial text. It never pastes the fragment, sends it to cleanup or adds it to History.
@@ -184,7 +187,10 @@ week on the left (the speed, the week's numbers, its apps) and every week's tape
 words sit above its marks, and a line too long goes on to the next row. It reads the daily counts file; it never goes back through your history.
 On the day your total passes 100,000 words (then 250,000, 500,000 and each million), the
 page prints "crossed 100,000 today" on its own line above the companion, which looks up at
-it once (in the narrowest window, the line goes under this week's marks). The next day it's gone. Morse never sends a notification about it.
+it once (in the narrowest window, the line goes under this week's marks). The next day it's gone.
+The companion also celebrates once when you see it on the day you cross 10,000 words
+or one of those larger milestones. Reduce Motion skips the celebration. Morse remembers
+the highest milestone celebrated on this Mac and never sends a notification about it.
 
 **Share…** at the top of Insights, or beside "Insights ›" on Dictation, shows the card
 you'd post: your words a minute, this week's words and code names (once there are some), and your tape since you

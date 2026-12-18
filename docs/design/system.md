@@ -122,6 +122,13 @@ is private to Savi.
   skips idle and gesture motion and shows a still wink or still spirals. The copy smile takes priority
   while the history row says “Copied”. After a new Dictionary entry saves,
   glance toward the form and nod once. Navigation stays instant.
+- Option-click the sidebar companion to signal HI, OK and M in turn. Every
+  seventh greeting winks with the other eye. The Updates icon follows the
+  pointer. Five clicks on the icon open the dot playground.
+  Reduce Motion skips the signals, tracking and automatic bouncing.
+- The Insights tape celebrates a crossing once when visible that day. At
+  10,000 words the head hops. From 100,000 the dot perches on the head,
+  circling it at each million. Keep the shared card and snapshots still.
 - Use one physical pixel of `Look.rule` for section separators. Disable
   implicit animation on that fill. Increase Contrast uses the stronger token pair.
 
@@ -137,6 +144,7 @@ what Morse is doing, even with the sound off.
 | You tap or start hands-free | Same bars. Hover reveals Finish. Tap again or click the pill. |
 | Morse waits for text or audio | Three dots beside the companion. A slow cleanup may name its provider. |
 | Do it listens, works, speaks or ends | Its own faces: one line, the step with what Morse said, or the countdown (`pill-motion.md`). |
+| No text destination | Center up to two lines of ordinary text above a checkmark and “Copied · ⌘V to paste” for five seconds. Fit the capsule to the text up to 400 pt wide. |
 | Text lands | The mark brightens and nods once inside the capsule. |
 | Access is blocked, a download starts or something fails | Show the lock, progress or recovery action. |
 

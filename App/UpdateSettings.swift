@@ -6,12 +6,32 @@ import SwiftUI
 /// the stable download.
 struct UpdateSettings: View {
     let updates: Updates
+    @State private var playing = false
+    @State private var taps = 0
+    @State private var previousTap = ContinuousClock.now
 
     var body: some View {
         let status = updates.status
         VStack(alignment: .leading, spacing: Look.Space.x16) {
-            (Text("You’re on ").foregroundStyle(Look.windowHint) + Text(status.version))
-                .font(Look.body, tabular: true).textSelection(.enabled)
+            HStack(spacing: Look.Space.x12) {
+                Button {
+                    let now = ContinuousClock.now
+                    taps = now - previousTap < .milliseconds(600) ? taps + 1 : 1
+                    previousTap = now
+                    if taps == 5 {
+                        taps = 0
+                        playing = true
+                    }
+                } label: {
+                    LivingIcon()
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Play with Morse")
+                .accessibilityAction { playing = true }
+                .popover(isPresented: $playing) { CompanionPlayground() }
+                (Text("You’re on ").foregroundStyle(Look.windowHint) + Text(status.version))
+                    .font(Look.body, tabular: true).textSelection(.enabled)
+            }
             if let channel = status.channel {
                 VStack(spacing: 0) {
                     Hairline()

@@ -88,6 +88,9 @@ question is what stops Morse, or code inside Morse, from being one.
   foreground process against the process at key-down before preparing the clipboard
   and again before sending both events directly to that process. A missing or different
   process ID prevents the keystroke. Ordinary text is copied with an explanation.
+  The final password check also identifies absent focus and known non-text controls.
+  In those cases Morse can skip the keystroke and show a brief clipboard preview
+  for ordinary text only. The preview never goes into the status log.
   Once Morse observes a different or unknown process during a private take,
   returning to the starting process cannot authorize a paste. A blocked private
   paste is discarded. If the switch happened while offering the

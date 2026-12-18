@@ -18,6 +18,7 @@ public protocol DictationHost: AnyObject {
     func resetDictationKeys()
     func showPill()
     func fail(_ problem: Problem, detail: String?)
+    func showCopied(_ text: String)
     func showResult(problem: Problem?, status: String, landed: Bool)
     func askForAccessibilityOnce()
     func writeDraft(_ text: String, from recording: Chat.Draft.Recording)

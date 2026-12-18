@@ -7,6 +7,16 @@ import Testing
 
 @Suite("The pill at the bottom of the screen")
 struct PillTests {
+    @Test func copiedPreview() {
+        let preview = Pill(.idle, handsFree: false, hint: "Fn", copied: "A sentence.")
+        #expect(preview == .copied("A sentence."))
+        #expect(preview.face(hovering: true) == .copied)
+        #expect(Pill.clickArea(preview, panel: .zero, drawn: .zero) == nil)
+        #expect(Pill(.idle, handsFree: false, blockedBy: "Mail", copied: "A") == .locked("Mail"))
+        #expect(Pill(.listening, handsFree: false, copied: "A") == .listening)
+        #expect(Pill(.working, handsFree: false, copied: "A") == .working)
+    }
+
     @Test(
         "Shows what Morse is doing",
         arguments: [

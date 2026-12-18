@@ -7,7 +7,7 @@ import SwiftUI
 /// `InsightsLayout` says how it fits: from `spread` columns a spread (this week on the left page,
 /// every week's tape on the right), narrower one column, never wider than `measure`. At the
 /// narrowest a week's label sits above its marks, and a line too long wraps; none is cut short.
-/// Nothing moves but the companion's eyes on a milestone day (`TapeLine`'s `looksUp`).
+/// Only the tape companion celebrates a milestone.
 struct InsightsView: View {
     let model: AppModel
     @State private var taught = 0
