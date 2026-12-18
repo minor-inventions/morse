@@ -176,13 +176,14 @@ SF Mono. Before there's a speed, the big number is this week's words, with when 
 the week's words aren't repeated in a Words line, and its "first week" (or change against the
 week before) follows the dates.
 A line with nothing in it (no code names, no words taught) is left out rather than printed as
-0, and in your first 7 days the week reads "first week". The privacy line and **Share…** follow
-the printout. It reads the daily counts file; it never goes back through your history.
+0, and in your first 7 days the week reads "first week". **Share…** sits at the top right, and
+the privacy line is the printout's last line. In a wide window the page opens into two: this
+week on the left (the speed, the week's numbers, its apps) and every week's tape on the right. It reads the daily counts file; it never goes back through your history.
 On the day your total passes 100,000 words (then 250,000, 500,000 and each million), the
 page prints "crossed 100,000 today" on its own line above the companion, which looks up at
 it once. The next day it's gone. Morse never sends a notification about it.
 
-**Share…** at the bottom of Insights, or beside "Insights ›" on Dictation, shows the card
+**Share…** at the top of Insights, or beside "Insights ›" on Dictation, shows the card
 you'd post: your words a minute, this week's words and code names (once there are some), and your tape since you
 started, with what Morse is and where to get it. Pick **Terminal** or **Paper** at the top
 (← and → switch). **Copy Image** (or Return) puts it on the clipboard as a 1200 × 630

@@ -2,12 +2,15 @@ import MorseShell
 import SwiftUI
 
 /// The Insights page's tape: one line per week with its first day and its words, the apps
-/// this week beside it when there's room, and the key. Pointing at a day shows its words
-/// and dictations right under it.
+/// this week beside it, under it or (in the spread) on the other page, and the key. Pointing
+/// at a day shows its words and dictations right under it.
 struct InsightsTapeBlock: View {
+    /// Where this week's apps go: beside the tape, under it, or not here (the spread's left page).
+    enum Apps { case beside, below, elsewhere }
+
     let readout: InsightsPage
-    let roomy: Bool
-    /// The page's width in cells.
+    let apps: Apps
+    /// The width this block gets, in cells.
     let columns: Int
     @Binding var hovered: Date?
     let appName: (String) -> String
@@ -21,23 +24,27 @@ struct InsightsTapeBlock: View {
         let below = readout.apps.isEmpty || readout.lines.count >= readout.apps.count + 1
         let beside = InsightsPage.key(room: under - (readout.apps.isEmpty ? 0 : Page.apps + 2))
         VStack(alignment: .leading, spacing: 0) {
-            if roomy {
+            switch apps {
+            case .beside:
                 HStack(alignment: .top, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
                         lines
                         if !below { key(beside) }
                     }
                     Spacer(minLength: cells(2))
-                    if !readout.apps.isEmpty { apps }
+                    if !readout.apps.isEmpty { InsightsApps(readout: readout, appName: appName) }
                 }
                 if below { key(InsightsPage.key(room: under)) }
-            } else {
+            case .elsewhere:
+                lines
+                key(InsightsPage.key(room: under))
+            case .below:
                 // Too narrow to indent the key under the marks: it starts at the margin.
                 lines
                 key(InsightsPage.key(room: columns), indent: false)
                 if !readout.apps.isEmpty {
                     gap
-                    apps
+                    InsightsApps(readout: readout, appName: appName)
                 }
             }
         }
@@ -112,27 +119,6 @@ struct InsightsTapeBlock: View {
         }
     }
 
-    private var apps: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if !readout.apps.isEmpty {
-                Text("Dictations by app").font(Page.strong)
-                    .frame(height: Page.row)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(readout.apps, id: \.bundleID) { app in
-                    HStack(spacing: 0) {
-                        Text(appName(app.bundleID)).foregroundStyle(Page.quiet).lineLimit(1)
-                            .truncationMode(.middle)
-                            .frame(width: cells(Page.appName), alignment: .leading)
-                        Text(app.dictations).frame(width: cells(Page.apps - Page.appName), alignment: .trailing)
-                    }
-                    .frame(height: Page.row)
-                    .accessibilityElement(children: .combine)
-                }
-            }
-        }
-        .frame(width: cells(Page.apps), alignment: .leading)
-    }
-
     /// What a dot, a dash and a gap mean: one line where it fits, else one item a line.
     @ViewBuilder private func key(_ key: InsightsPage.Key, indent: Bool = true) -> some View {
         let stacked = !key.oneRow
@@ -158,6 +144,38 @@ struct InsightsTapeBlock: View {
     }
 
     private var gap: some View { Color.clear.frame(height: Page.row) }
+
+    private func cells(_ count: Int) -> CGFloat { CGFloat(count) * Page.cell }
+}
+
+/// "Dictations by app": this week's apps, most first. Beside or under the tape, or on the
+/// spread's left page.
+struct InsightsApps: View {
+    let readout: InsightsPage
+    let appName: (String) -> String
+
+    private typealias Page = Look.Print.Page
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !readout.apps.isEmpty {
+                Text("Dictations by app").font(Page.strong)
+                    .frame(height: Page.row)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(readout.apps, id: \.bundleID) { app in
+                    HStack(spacing: 0) {
+                        Text(appName(app.bundleID)).foregroundStyle(Page.quiet).lineLimit(1)
+                            .truncationMode(.middle)
+                            .frame(width: cells(Page.appName), alignment: .leading)
+                        Text(app.dictations).frame(width: cells(Page.apps - Page.appName), alignment: .trailing)
+                    }
+                    .frame(height: Page.row)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .frame(width: cells(Page.apps), alignment: .leading)
+    }
 
     private func cells(_ count: Int) -> CGFloat { CGFloat(count) * Page.cell }
 }

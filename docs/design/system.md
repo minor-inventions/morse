@@ -43,7 +43,9 @@ is private to Savi.
   diffs keep a fixed pitch.
 - **Window**. Dictation, Dictionary, Insights and Settings share one window.
   Insights has no ground of its own: its SF Mono printout sits on the same background as
-  every other page, in `Look.ink` and `Look.quiet`. Only the share cards keep a fixed look.
+  every other page, in `Look.ink` and `Look.quiet`. From `Look.Print.Page.spread` columns
+  it's a spread (this week left, the tape right, a `VerticalHairline` between) and it stops
+  growing at `measure`; narrower, it's one column. Only the share cards keep a fixed look.
   `SidebarLayout` reserves 200 pt for its inset glass sidebar and 52 pt for the top row.
   `WindowGlass` lets the desktop's color through the page: popover material
   under a light layer of paper. Keep long text on this

@@ -202,6 +202,8 @@ enum Look {
             static let tip = Font.system(size: 11)
             /// Narrower than this many columns, the key: value block and the apps go below.
             static let roomy = 84
+            /// A spread from `spread` columns (left page `side`, hairline `gutter` each side), up to `measure`.
+            static let spread = 120, side = 46, gutter = 3, measure = 152
             /// The tooltip hangs under a mark, its right edge this far inside the mark's.
             static let tipInset: CGFloat = 7
         }
