@@ -55,11 +55,12 @@ import SwiftUI
             return totals
         }
 
-        /// Board frame P3: three days in, 2,630 words and too little talking for a speed.
+        /// Board frame P3: three days in, 2,630 words and too little talking for a speed. The
+        /// first day is light, a dot at the very start of the line, so its tip has the least room.
         static var firstWeekTotals: DailyTotals {
             var totals = DailyTotals()
             let today = Calendar.current.startOfDay(for: .now).addingTimeInterval(9 * 3600)
-            for (daysAgo, words, count) in [(2, 1240, 13), (1, 980, 10), (0, 410, 4)] {
+            for (daysAgo, words, count) in [(2, 240, 3), (1, 1980, 20), (0, 410, 4)] {
                 let date = Calendar.current.date(byAdding: .day, value: -daysAgo, to: today) ?? today
                 var apps = madeUpApps.makeIterator()
                 for part in 0..<count {
