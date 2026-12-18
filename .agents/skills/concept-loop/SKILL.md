@@ -68,7 +68,7 @@ Write `ground.md` in the working folder, three parts:
 - **The real app.** Build it (`just build`) and capture every surface in scope with the
   debug snapshot driver (`just snapshots <dir>`, options in `App/Snapshots.swift`). List each element with
   its real values: window and popover sizes, fonts, the copy word for word, every state the
-  code can reach (`AppModel.Phase`, `status` strings, errors). Look at the PNGs; reading the
+  code can reach (`Pill.Phase`, `status` strings, errors). Look at the PNGs; reading the
   SwiftUI isn't looking.
 - **Hard facts**, each with its source: the macOS limits in
   [references/macos-facts.md](references/macos-facts.md) that touch the scope, plus our rules

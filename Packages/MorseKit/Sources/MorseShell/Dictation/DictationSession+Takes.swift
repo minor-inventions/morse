@@ -87,7 +87,7 @@ extension DictationSession {
 
 /// Check again at the provider boundary. Local recognition can take time,
 /// and a slow cleanup can start a backup request after the first one.
-private struct TakeCleanup: Cleanup {
+struct TakeCleanup: Cleanup {
     let provider: any Cleanup
     let allowed: @MainActor @Sendable () -> Bool
 

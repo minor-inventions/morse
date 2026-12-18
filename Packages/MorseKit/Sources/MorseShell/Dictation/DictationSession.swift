@@ -58,7 +58,7 @@ public final class DictationSession {
     }
 
     public var busy: Bool { !takes.isEmpty }
-    public var recordingDraft: Bool { chatTake != nil }
+    public var recordingDraft: Bool { takes.recording != nil && chatTake != nil }
 
     public func loudness(lastSeconds: Double) -> Float {
         recorder.loudness(lastSeconds: lastSeconds)
@@ -81,6 +81,7 @@ public final class DictationSession {
             return false
         }
         chatTake = host.beginDictation()
+        host.phase = .listening
         lookUpContext(front)
         if !privacy.secret && cleanup.enabled && cleanup.source == .onDevice {
             Task { await cleanup.prewarmLocal() }
@@ -164,7 +165,8 @@ public final class DictationSession {
     /// Close the mic and transcribe. After hands-free, quiet at the end (up to
     /// the two minutes that stopped it) is cut first: silence never reaches a model.
     public func finish(trimQuiet: Bool, stalled: Bool = false) {
-        guard let host, host.phase == .listening, let take = takes.recording else { return }
+        guard let take = takes.recording else { return }
+        guard let host else { return cancel() }
         let job = ReleasedTake(self)
         let trace = job.trace
         takes.release(take)
