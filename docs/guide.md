@@ -19,8 +19,8 @@ macOS then compiles the model for your Mac's Neural Engine: up to two minutes
 on an M1 Pro. It compiles it again after a macOS update, or after it clears caches to free
 space on a nearly full disk, and the pill says "Preparing the speech model" until you can
 dictate. Updating Morse usually doesn't repeat this step.
-Choose **Open Morse** from the menu bar. The sidebar has four tabs for
-Dictation, Dictionary, Insights and Settings.
+Choose **Open Morse** from the menu bar. The sidebar has five tabs for
+Dictation, Assistant, Dictionary, Insights and Settings.
 Can’t see Morse in the menu bar? If the notch hides the icon, open Morse
 again from Applications or Spotlight and the same window comes up.
 Press **⌘,** or choose **Settings…** in the menu bar to open Settings in the same
@@ -62,17 +62,21 @@ build older than your beta keeps your words, keys and permissions, but:
 
 ## Switches and shortcuts
 
-The switch beside **Dictation** turns dictation on and off. Turn it off to free its shortcut
-for other apps. Morse keeps the keys, model choices and history. Turning Dictation off also
-hides the idle recording pill. The assistant is on while it has a model: pick **Off** in
-**Settings → Assistant** to turn it off.
+**Dictation** and **Assistant** each have a switch beside the title. Turning one off
+frees its shortcut for other apps and keeps your shortcut, model and history. Turning
+Dictation off hides the idle pill. **Assistant → Open Chat** still works.
 
-Click the keys below the title and press the shortcut you want. Press Esc
-to keep the old shortcut. Use ⌃, ⌥ or ⌘ with a key, or press a modifier on
-its own. You can do this while dictation is off. The arrow on the key opens
-suggested shortcuts. Choose **Hold and tap settings…** to use the same key
-for both gestures or a different one for each. If a saved key is now taken,
-Morse leaves that field empty so you can choose a replacement.
+Turn on **Assistant** to choose a model, review what Morse will send and click
+**Use for Assistant**. The switch resumes a saved model when it’s available. If Morse
+needs to download the voice again, you’ll see a review first. Click the model or gear
+at the top right to open **Assistant settings**.
+
+On either page, click the key below the title and press a shortcut, even while the
+feature is off. Press Esc to keep the old shortcut. The arrow offers suggestions.
+Use ⌃, ⌥ or ⌘ with a key. Assistant uses a single hold shortcut. Dictation also accepts
+a modifier on its own. In Dictation’s shortcut menu, choose **Hold and tap settings…**
+to use the same key for both gestures or a different one for each. If a saved key is now
+taken, Morse leaves that field empty so you can choose a replacement.
 **Settings → Shortcuts** has the dictation and do-it shortcuts.
 
 ## Dictating
@@ -269,6 +273,17 @@ your ChatGPT plan, or OpenAI or Anthropic with an API key (the same keys as clea
 downloaded model can't plan, and an assistant an earlier Morse had set to either is off until
 you pick one. Voice and dictation cleanup keep their own settings.
 
+**Thinking effort.** For supported Assistant models, choose an effort when reviewing the
+model or change it under the selected model in **Settings → Assistant**. Higher effort can
+take longer and use more credits. Morse remembers the choice separately for each model
+and connection, including each ChatGPT account. A change takes effect on your next request.
+It leaves dictation cleanup and the decision model alone.
+
+**Default** keeps Morse’s original behavior. For the built-in OpenAI API models it uses
+**None**, for the built-in Claude models it uses low effort with their existing thinking
+settings, and for ChatGPT plans it lets the provider decide. If Morse doesn’t recognize
+a model’s effort levels, it leaves the control out and sends no effort override.
+
 **Use your ChatGPT plan without an API key.** Open **Settings → Cleanup**, click
 **Continue with ChatGPT** and approve plan access in your browser. Choose one of
 your account’s models. To use the plan for the assistant too, choose
@@ -301,9 +316,10 @@ pill and the chat. It clicks, types and presses nothing. The mark follows its wi
 when you switch apps, a password comes up, the window changes size, or 3 seconds after the
 answer leaves the pill; Esc or a new request clears it at once.
 
-**Typing instead.** With an assistant picked, click the pill: it opens into a glass card
-with a message field at the bottom and, above it, your recent requests, the steps Morse took
-(folded between messages, click to see each) and its replies. A request sent from the card
+**Typing instead.** Once you’ve picked a model, choose **Assistant → Open Chat** in Morse
+or click the pill at the bottom of the screen. Both open the same floating chat. Above the
+message field you’ll see your recent requests, the steps Morse took (click to expand them)
+and its replies. A request sent from the card
 keeps the card in view until you click away or another app takes focus. The last message shows what Morse is doing or saying in softer
 text. Its reply appears in the same place in white.
 
@@ -438,7 +454,9 @@ It goes online for these, and nothing else:
   corrections you send, a picture of the whole display (password managers and Morse's own
   windows left out), the names of the app it works in and the app in front, that app's
   controls (their names, values and places; a password field's place only, never its name or
-  contents) and the steps taken so far, once per look, only while the request runs. A request
+  contents) and the steps taken so far, once per look, only while the request runs.
+  If you choose a thinking effort, Morse sends that level with each planning request to
+  your selected provider. Changing the level itself sends nothing. A request
   within 10 minutes of the one before also carries the earlier requests of that conversation
   (up to 3), your corrections and Morse's replies as text. Steps and screens stay out of
   follow-ups. Morse starts its first look when you press the key and sends it once
@@ -451,7 +469,7 @@ It goes online for these, and nothing else:
   whatever search engine your browser uses: Google when Morse handles the request itself, or
   the search page the planner picks otherwise (its instructions point it to Google).
 - Loading cloud models sends your credential to the chosen provider, with no request or screen.
-  Opening Cleanup, Assistant or the defaults review can load the signed-in ChatGPT
+  Opening Cleanup or Assistant in Settings or reviewing defaults can load the signed-in ChatGPT
   account’s model list, as can the launch that moves a Codex assistant to ChatGPT (and the
   next two, if the list didn’t load). Morse also contacts OpenAI to sign in to ChatGPT, renew that sign-in
   and sign out.

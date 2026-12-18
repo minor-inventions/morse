@@ -60,7 +60,7 @@ final class SettingsNavigation {
         visit += 1
     }
 
-    /// A change made from Assistant returns to that same history and scroll position.
+    /// Back and a confirmed choice both return to the page that opened setup.
     func finish() {
         if let origin { AppDefaults.shared.set(origin.rawValue, forKey: MainWindow.pageKey) }
         show()

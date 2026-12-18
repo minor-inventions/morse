@@ -18,6 +18,6 @@ extension DoCoordinator {
             return
         }
         keyLabel = heard?.label ?? ""
-        model?.keyMonitor.useControl(heard)
+        if let model { model.keyMonitor.useControl(model.assistant.isOn ? heard : nil) }
     }
 }

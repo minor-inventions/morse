@@ -1,60 +1,73 @@
 import MorseKeys
 import SwiftUI
 
-/// Turning Dictation off never erases its shortcut.
-struct FeatureSwitch: View {
+/// Both features keep their shortcut when off. The title row and key stay in place
+/// while the content below them scrolls.
+struct FeatureHeader<Controls: View>: View {
     @Bindable var model: AppModel
     let page: MainView.Page
-
-    var body: some View {
-        NativeSwitch(title: "Enable " + page.title, isOn: $model.dictationEnabled)
-            .fixedSize()
-            .help((model.dictationEnabled ? "Turn off " : "Turn on ") + page.title)
-    }
-}
-
-/// Only the keycap is interactive. Its face records a shortcut, and its
-/// chevron offers suggestions or the full editor for separate keys.
-struct HomeHeader: View {
-    @Bindable var model: AppModel
-    let page: MainView.Page
+    @Binding var enabled: Bool
+    let inset: CGFloat
     let empty: Bool
+    @ViewBuilder let controls: Controls
     @State private var editing = false
 
-    private let action = Action.dictate
-
     var body: some View {
-        let active = model.dictationEnabled
+        VStack(alignment: .leading, spacing: 0) {
+            PageBar(title: page.title, compact: inset == Look.formMargin) {
+                NativeSwitch(title: "Enable " + page.title, isOn: $enabled)
+                    .fixedSize()
+                    .help((enabled ? "Turn off " : "Turn on ") + page.title)
+                Spacer(minLength: 0)
+                controls
+            }
+            shortcut.padding(.bottom, Look.Space.x16)
+        }
+        .frame(maxWidth: Look.pageWidth, alignment: .leading)
+        .padding(.horizontal, inset)
+    }
+
+    private var shortcut: some View {
+        @Bindable var doing = model.doing
         let keys = $model.keys
-        HStack(alignment: .firstTextBaseline, spacing: Look.Space.x6) {
-            if !active { Text("Off ·") }
-            if keys.wrappedValue.separate {
+        let assistant = page == .assistant
+        return HStack(alignment: .firstTextBaseline, spacing: Look.Space.x6) {
+            if !enabled { Text("Off ·") }
+            if !assistant && keys.wrappedValue.separate {
                 Text("Hold")
                 cap(keys.hold, role: "hold")
                 Text("Tap")
                 cap(keys.tap, role: "tap")
             } else {
-                let hint = active && keys.wrappedValue.one != nil
+                let key = assistant ? $doing.shortcut : keys.one
+                let hint = enabled && key.wrappedValue != nil
                 if hint { Text("Hold") }
-                cap(keys.one)
-                if hint { Text("to dictate") }
+                cap(key)
+                if hint { Text(assistant ? "to talk to Morse" : "to dictate") }
             }
         }
         .font(empty ? Look.reading : Look.body)
-        .foregroundStyle(empty && active ? Look.ink : Look.windowHint)
+        .foregroundStyle(empty && enabled ? Look.ink : Look.windowHint)
         .overlayPreferenceValue(ShortcutNote.self, alignment: .topLeading) { note in
             note?.label.fixedSize().offset(y: Look.Space.x24 + Look.Space.x4).allowsHitTesting(false)
         }
         .popover(isPresented: $editing, arrowEdge: .bottom) {
-            ShortcutEditor(model: model, action: action, title: page.title)
+            ShortcutEditor(model: model, action: .dictate, title: page.title)
         }
     }
 
     private func cap(_ key: Binding<Shortcut?>, role: String? = nil) -> some View {
         let title = [page.title, role, "shortcut"].compactMap { $0 }.joined(separator: " ")
+        let assistant = page == .assistant
+        let refuse: (Shortcut) -> String? = assistant ? model.doing.refused : model.refusal(for: .dictate)
+        let current = key.wrappedValue
+        let choices =
+            assistant
+            ? Shortcut.assistantSuggestions(except: current) { refuse($0) == nil }
+            : Action.dictate.suggestions(except: current) { refuse($0) == nil }
         return ShortcutField(
-            shortcut: key, monitor: model.keyMonitor, refuse: model.refusal(for: action),
-            quick: .init(action: action, title: title, options: { editing = true })
+            shortcut: key, monitor: model.keyMonitor, refuse: refuse,
+            quick: .init(title: title, presets: choices, options: assistant ? nil : { editing = true })
         )
         .font(empty ? Look.rowTitle : Look.label)
         .foregroundStyle(Look.ink)

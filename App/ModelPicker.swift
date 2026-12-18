@@ -84,6 +84,15 @@ struct ModelPicker: View {
                         .accessibilityLabel("Retry loading " + title)
                 }
             }
+            if selected, case .assistant(let selection) = choice {
+                EffortPicker(
+                    choice: selection,
+                    effort: Binding(
+                        get: { model.assistant.effort(for: selection) },
+                        set: { model.assistant.setEffort($0, for: selection) })
+                )
+                .padding(.bottom, Look.Space.x8)
+            }
             Hairline()
         }
     }

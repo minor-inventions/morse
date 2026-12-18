@@ -74,14 +74,19 @@ extension ModelProviders {
 extension ModelProviders {
     /// The computer-use planner for the assistant's model: a ChatGPT plan, or OpenAI or
     /// Anthropic with the user's key.
-    public func planner(for selection: ModelSelection) throws -> any Planner {
+    public func planner(for selection: ModelSelection, effort: ThinkingEffort? = nil) throws -> any Planner {
         let model = selection.modelID
         guard !model.isEmpty else { throw AssistantError(CleanupError.noModel) }
+        let override = effort.flatMap { selection.supportedEfforts.contains($0) ? $0 : nil }
         switch selection.connection {
-        case .chatGPT(let id): return planner(chatGPT: id, model: model)
-        case .openAI: return Planners.openAI(model: model, key: try apiKey(for: selection.connection), http: http)
+        case .chatGPT(let id):
+            return ResponsesPlanner(model: model, access: .plan(id, chatGPT, renew: true), http: http, effort: override)
+        case .openAI:
+            return ResponsesPlanner(
+                model: model, access: .key(try apiKey(for: selection.connection)), http: http, effort: override)
         case .anthropic:
-            return Planners.anthropic(model: model, key: try apiKey(for: selection.connection), http: http)
+            return AnthropicPlanner(
+                model: model, key: try apiKey(for: selection.connection), http: http, effort: override)
         }
     }
 }
@@ -90,7 +95,7 @@ extension AssistantSettings {
     /// The computer-use planner for the assistant's current model.
     public func makePlanner() throws -> any Planner {
         guard let selection else { throw AssistantError.notSetUp("Pick a model for the assistant in Settings.") }
-        return try providers.planner(for: selection)
+        return try providers.planner(for: selection, effort: effort(for: selection))
     }
 }
 
@@ -103,6 +108,7 @@ struct ResponsesPlanner: Planner {
     let model: String
     let access: Access
     let http: any HTTP
+    var effort: ThinkingEffort?
 
     var provider: String {
         if case .plan = access { return "ChatGPT" }
@@ -120,13 +126,13 @@ struct ResponsesPlanner: Planner {
                 do {
                     switch access {
                     case .key(let key):
-                        let request = try request(turn, token: key, reasoning: true)
+                        let request = try request(turn, token: key)
                         try await http.planResponse(request, reject: Self.rejectKeyed, separateParts: true) {
                             output.yield($0)
                         }
                     case .plan(let id, let accounts, let renew):
                         try await accounts.withAccess(to: id, renew: renew) { token in
-                            let request = try request(turn, token: token, reasoning: false)
+                            let request = try request(turn, token: token)
                             try await http.planResponse(request, separateParts: true) { output.yield($0) }
                         }
                     }
@@ -146,9 +152,8 @@ struct ResponsesPlanner: Planner {
         }
     }
 
-    /// `reasoning`: send the listed model's lowest effort. Only with an API key: the plan's
-    /// request keeps the shape the assistant already uses.
-    func request(_ turn: PlannerTurn, token: String, reasoning: Bool) throws -> URLRequest {
+    /// With no override only API keys use the listed low-latency default.
+    func request(_ turn: PlannerTurn, token: String) throws -> URLRequest {
         var content: [[String: Any]] = [["type": "input_text", "text": turn.text]]
         if let frame = turn.frame {
             content.append([
@@ -159,8 +164,10 @@ struct ResponsesPlanner: Planner {
             "model": model, "instructions": turn.instructions,
             "input": turn.messages(content, textType: "input_text"), "store": false, "stream": true,
         ]
-        if reasoning, let effort = CleanupProvider.openAI.model(model)?.reasoningEffort {
-            body["reasoning"] = ["effort": effort]
+        if let effort {
+            body["reasoning"] = ["effort": effort.rawValue]
+        } else if case .key = access, let standard = CleanupProvider.openAI.model(model)?.reasoningEffort {
+            body["reasoning"] = ["effort": standard]
         }
         return try URLSession.request(
             OpenAICompatibleCleanup.openAI.appending(path: "responses"),
@@ -196,6 +203,7 @@ struct AnthropicPlanner: Planner {
     let model: String
     let key: String
     let http: any HTTP
+    var effort: ThinkingEffort?
 
     var provider: String { "Anthropic" }
 
@@ -264,7 +272,10 @@ struct AnthropicPlanner: Planner {
             "messages": turn.messages(content, textType: "text"),
             "stream": true,
         ]
-        if let listed = CleanupProvider.anthropic.model(model) {
+        if let effort {
+            // Let Claude allocate thinking adaptively instead of forcing cleanup's disabled mode.
+            body["output_config"] = ["effort": effort.rawValue]
+        } else if let listed = CleanupProvider.anthropic.model(model) {
             if let effort = listed.effort { body["output_config"] = ["effort": effort] }
             if let thinking = listed.thinking { body["thinking"] = ["type": thinking] }
         }
