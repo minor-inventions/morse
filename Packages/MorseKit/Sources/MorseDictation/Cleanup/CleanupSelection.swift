@@ -5,8 +5,9 @@ extension CleanupSettings {
     private func engine(for model: LocalTextModel) -> (any LocalTextEngine)? {
         switch model {
         case .apple:
-            if appleText == nil { appleText = LocalTextModel.makeAppleEngine() }
-            return appleText?.isInstalled == true ? appleText : nil
+            if let appleText { return appleText.isInstalled ? appleText : nil }
+            appleText = LocalTextModel.makeAppleEngine()
+            return appleText
         case .downloaded: return providers.downloadedEngine
         }
     }
