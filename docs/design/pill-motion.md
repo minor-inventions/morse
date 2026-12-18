@@ -128,10 +128,10 @@ the circle on the target stays in place.
 Clicked with an assistant picked, the pill opens into one card, after the answer card of
 macOS's Siri (`App/ChatCardGlass.swift`): dark Liquid Glass whatever the Mac's appearance,
 400 pt wide with 26 pt corners. A dark top keeps the transcript legible. The tint clears
-toward the bottom edge when the composer is visible. On macOS 26 and 27 the card tries
+toward the bottom edge when the composer is visible. On macOS 27 the card tries
 stronger refraction using undocumented filter inputs on its own glass view. If the filter
 is missing or rejects a setting, a fresh native glass surface keeps the same tint.
-Newer systems use native glass directly, and systems before 26 use a material.
+macOS 26 and versions after 27 use native glass directly. Older systems use a material.
 
 The glass expands from the pill's bottom edge. Its sides lead the top as it opens,
 then follow it back on close. The conversation and field lay out at full size immediately

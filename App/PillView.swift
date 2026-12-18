@@ -21,21 +21,29 @@ struct PillView: View {
         let ready = waiting && model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            VStack(spacing: 0) {
+            Group {
                 if model.showsChat {
-                    ChatBubbles(model: model, composing: card, answering: ready)
-                        .padding(.bottom, runInChat ? 0 : Look.Space.x4)
-                }
-                if !runInChat {
-                    let inset = model.showsChat && !card
-                    capsule(inset: inset).padding(.bottom, inset ? Look.Space.x12 : 0)
+                    VStack(spacing: 0) {
+                        ChatBubbles(model: model, composing: card, answering: ready)
+                            .padding(.bottom, runInChat ? 0 : Look.Space.x4)
+                        if !runInChat {
+                            capsule(inset: !card).padding(.bottom, card ? 0 : Look.Space.x12)
+                        }
+                    }
+                    .background {
+                        // The panel closes on an outside click. Keep the gaps around
+                        // the field and microphone inside the card's hit area.
+                        Color.clear
+                            .contentShape(RoundedRectangle(cornerRadius: PillShape.cardRadius, style: .continuous))
+                            .onTapGesture {}
+                            .accessibilityHidden(true)
+                    }
+                    .zIndex(1)
+                    .transition(chatTransition(hasComposer: card))
+                } else {
+                    capsule(inset: false)
                 }
             }
-            .modifier(
-                ChatReveal(
-                    open: model.showsChat, hasComposer: card, reduced: model.motion.shape == nil,
-                    animation: chatAnimation)
-            )
             .padding(.bottom, Pill.shadowRoom)
         }
         .font(Look.body)
@@ -47,14 +55,10 @@ struct PillView: View {
         }
     }
 
-    private var chatAnimation: Animation {
-        if model.motion.shape == nil {
-            return model.showsChat ? model.motion.content.animation : model.motion.leave.animation
-        }
-        let slowdown = PillPanel.slowdown
-        return model.showsChat
-            ? .spring(duration: 0.36 * slowdown, bounce: 0.08)
-            : .timingCurve(0.24, 0.64, 0.32, 1, duration: 0.22 * slowdown)
+    private func chatTransition(hasComposer: Bool) -> AnyTransition {
+        let reduced = model.motion.shape == nil
+        let animation = reduced ? model.motion.content.animation : Animation.smooth(duration: 0.32 * PillPanel.slowdown)
+        return .chatReveal(hasComposer: hasComposer, reduced: reduced).animation(animation)
     }
 
     @ViewBuilder private func capsule(inset: Bool) -> some View {
@@ -90,7 +94,7 @@ struct PillView: View {
     private func fit(_ new: CGSize, face: Pill.Face) {
         guard face == model.stage.face else { return }
         model.drawn = new
-        guard size != new else { return }
+        guard face != .compose, size != new else { return }
         // The very first size has nothing to grow from.
         withAnimation(size == .zero ? nil : model.motion.shape?.animation) { size = new }
     }

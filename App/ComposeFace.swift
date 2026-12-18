@@ -61,7 +61,7 @@ struct ComposeFace: View {
             .tint(Look.capsuleInk)
             .focused($focused)
             .onSubmit(send)
-            .accessibilityLabel("Message Morse")
+            .accessibilityLabel(model.replyTo == nil ? "Message Morse" : "Reply to Morse")
     }
 
     private var sendButton: some View {

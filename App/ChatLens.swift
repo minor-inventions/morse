@@ -9,7 +9,7 @@ struct ChatLens: View {
     @State private var nativeOnly = false
 
     var body: some View {
-        if nativeOnly || ProcessInfo.processInfo.operatingSystemVersion.majorVersion > 27 {
+        if nativeOnly || ProcessInfo.processInfo.operatingSystemVersion.majorVersion != 27 {
             Color.clear.glassEffect(.clear, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
         } else {
             LensBackdrop(radius: radius) { nativeOnly = true }
