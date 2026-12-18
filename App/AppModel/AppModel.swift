@@ -42,6 +42,7 @@ final class AppModel {
     /// Dictation and the popover share a week of history, read back at launch.
     var historyUpdateFailures = 0
     @ObservationIgnored var historyExpiry: Task<Void, Never>?
+    var suggestedSpelling: FollowUp.Spelling?
     var recent = RecentDictations() {
         didSet { scheduleHistoryExpiry() }
     }

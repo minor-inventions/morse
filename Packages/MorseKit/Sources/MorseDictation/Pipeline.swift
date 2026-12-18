@@ -80,6 +80,8 @@ public enum Skip: Sendable, Equatable {
 
 public struct Dictation: Sendable, Equatable {
     public let outcome: Outcome
+    /// Only set before cleanup. Generated prose can never become an editing command.
+    public var intent: FollowUp.Intent? = nil
     /// Time from reading the word list to the text being ready, or nil if the clip never reached the model.
     public let took: Duration?
     /// How cleanup went, in `.clean` mode once there were words to clean.
@@ -204,6 +206,7 @@ public struct Pipeline: Sendable {
     /// `cleaningStarted` is called once, as the text goes to the cleanup model.
     public func run(
         _ samples: [Float], prepared: PreparedContext, mode: Mode, trace: Trace? = nil,
+        followUp: Bool = false,
         cleaningStarted: @escaping @Sendable () -> Void = {}
     ) async throws -> Dictation {
         let trace = trace ?? Trace()
@@ -245,6 +248,12 @@ public struct Pipeline: Sendable {
             Dictation(outcome: outcome, took: took, cleanup: cleanup, changes: revision.changes, rulesTook: rulesTook)
         }
         guard !text.isEmpty else { return done(.skip(.noWords)) }
+        // A cleanup model could erase the cue or manufacture an edit.
+        if followUp, let intent = FollowUp.Intent.parse(heard) {
+            var result = done(.paste(text))
+            result.intent = intent
+            return result
+        }
         guard mode == .clean else { return done(.paste(text)) }
 
         guard cleanup != nil else { return done(.paste(text), cleanup: .failed(.noKey)) }

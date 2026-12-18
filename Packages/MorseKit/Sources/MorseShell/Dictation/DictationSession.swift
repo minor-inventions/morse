@@ -18,6 +18,7 @@ public protocol DictationHost: AnyObject {
     func resetDictationKeys()
     func showPill()
     func fail(_ problem: Problem, detail: String?)
+    func suggestSpelling(_ spelling: FollowUp.Spelling?)
     func showCopied(_ text: String)
     func showResult(problem: Problem?, status: String, landed: Bool)
     func askForAccessibilityOnce()
@@ -44,6 +45,8 @@ public final class DictationSession {
     let projectLookup = ProjectLookup()
     var takes = TakeQueue<Recording>()
     var privacy = TakePrivacy(front: nil)
+    var previous: Previous?
+    var expiry: Task<Void, Never>?
     var chatTake: Chat.Draft.Recording?
     var preparedContext: Task<PreparedContext, Never>?
     static let longestContextWait: Duration = .milliseconds(100)
@@ -114,6 +117,7 @@ public final class DictationSession {
         privacy = TakePrivacy(front: front)
         let secureInputOn = IsSecureEventInputEnabled()
         privacy.refresh()
+        if privacy.secret || chatTake != nil || previous?.app != front { forgetPrevious() }
         // Kinds and flags only, for `just live-test --app` and bug reports: never the text.
         log.info(
             "front: \(front?.bundleID ?? "none", privacy: .public) as \(place.rawValue, privacy: .public), password field \(self.privacy.passwordField, privacy: .public), secure input \(secureInputOn, privacy: .public), held by this app \(self.privacy.secureInput, privacy: .public)"
@@ -248,7 +252,7 @@ public final class DictationSession {
             let pipeline = pipeline(speech: speech, job: job)
             let mode = Mode.next(cleanupOn: pipeline.cleanup != nil, secret: secret)
             let result = try await pipeline.run(
-                samples, prepared: prepared, mode: mode, trace: trace,
+                samples, prepared: prepared, mode: mode, trace: trace, followUp: previous != nil,
                 cleaningStarted: { [weak self] in Task { @MainActor in self?.cleaningStarted(job) } })
             guard isCurrent(job) else { return }
             switch result.outcome {
@@ -263,7 +267,7 @@ public final class DictationSession {
                     cleanup: !job.withheldCleanup && job.sameDestination(cleanup) ? result.cleanup : nil,
                     by: pipeline.cleanup?.name,
                     backupSent: result.cleanupBackupSent,
-                    signals: result.cleanupSignals)
+                    signals: result.cleanupSignals, intent: result.intent)
             }
         } catch {
             guard isCurrent(job) else { return }

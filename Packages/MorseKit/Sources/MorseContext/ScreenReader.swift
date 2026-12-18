@@ -33,6 +33,10 @@ public enum ScreenReader {
     /// both in one round trip, including on the dictation shortcut path.
     package static func kind(of element: AXUIElement) -> (role: String, secure: Bool)? {
         guard let values = Attributes(element, [kAXRoleAttribute, kAXSubroleAttribute]) else { return nil }
+        return kind(in: values)
+    }
+
+    static func kind(in values: Attributes) -> (role: String, secure: Bool)? {
         let role = values.string(kAXRoleAttribute)
         let secure =
             role == kAXSecureTextFieldSubrole || values.string(kAXSubroleAttribute) == kAXSecureTextFieldSubrole
@@ -64,6 +68,17 @@ public enum ScreenReader {
                 }
             }
             values = found
+        }
+
+        var caret: Int? {
+            guard let value = values[kAXSelectedTextRangeAttribute], CFGetTypeID(value) == AXValueGetTypeID() else {
+                return nil
+            }
+            var range = CFRange()
+            guard AXValueGetValue(value as! AXValue, .cfRange, &range), range.length == 0, range.location >= 0 else {
+                return nil
+            }
+            return range.location
         }
 
         package var focused: Bool { values[kAXFocusedAttribute] as? Bool == true }

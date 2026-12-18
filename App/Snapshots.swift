@@ -44,6 +44,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 await PillFilm(model: model, folder: folder.appendingPathComponent("film")).run()
                 if film == "only" { return log.notice("snapshots done") }
             }
+            if snapshotSpelling(into: folder) { return log.notice("snapshots done") }
             if await model.snapshotPrivacy(into: folder, save: save) { return }
             await shootPopover(folder.appendingPathComponent("popover.png"))
 
