@@ -24,7 +24,7 @@ private struct ChatExpansion: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         let amount = min(1, max(0, progress))
-        // The sheet and its text share a spring. Let only the rim overshoot.
+        // Let the conversation follow the glass through the small overshoot.
         let expansion = reduced ? 1 : min(1.02, max(0, progress))
         let stretch = expansion * (1 - expansion)
         let rounding = max(0, 4 * stretch)
@@ -37,7 +37,7 @@ private struct ChatExpansion: ViewModifier, Animatable {
                 LinearGradient(
                     colors: [.black.opacity(near), .black.opacity(far)], startPoint: .bottom, endPoint: .top)
             }
-            .scaleEffect(reduced ? 1 : max(0.65, amount), anchor: .bottom)
+            .scaleEffect(max(0.65, expansion), anchor: .bottom)
             .background(alignment: .bottom) {
                 GeometryReader { proxy in
                     let start = Look.Voice.resting

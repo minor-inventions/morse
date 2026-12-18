@@ -139,8 +139,9 @@ is missing or rejects a setting, a fresh native glass surface keeps the same tin
 macOS 26 and versions after 27 use native glass directly. Older systems use a material.
 
 The glass expands from the pill's bottom edge on a 520 ms spring. The sides lead
-slightly and the corners soften as the pill grows. The glass stretches just past its
-resting height and the sides draw back in. The text stops at its final size.
+slightly and the corners soften as the pill grows. The glass, messages and composer
+stretch just past their resting size together. The text scales uniformly as the
+sides of the glass draw back in.
 The conversation and field lay out at full size immediately so the field can take
 focus. The text nearest the pill comes into view first. The rest follows as the
 card settles. Closing follows the same path back. Reduce Motion keeps the card
