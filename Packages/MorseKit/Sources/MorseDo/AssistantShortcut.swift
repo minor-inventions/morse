@@ -12,6 +12,8 @@ public struct AssistantShortcut: Sendable {
             defer { pressed = nil }
             return pressed == .press ? .release : nil
         }
+        // PushToTalk handles its own repeats and can recover after a lost key-up.
+        if pressed == .press, !liveEnabled, !liveActive { return .press }
         guard pressed == nil else { return nil }
         if liveActive {
             pressed = .endLive

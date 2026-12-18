@@ -27,6 +27,7 @@ final class PillPanel {
         }
         @ObservationIgnored var drawnChanged: () -> Void = {}
         @ObservationIgnored var click: () -> Void = {}
+        @ObservationIgnored var endLive: () -> Void = {}
         @ObservationIgnored var fix: () -> Void = {}
         @ObservationIgnored var dismiss: () -> Void = {}
         @ObservationIgnored var cancel: () -> Void = {}
@@ -114,6 +115,11 @@ final class PillPanel {
     var onClick: () -> Void {
         get { model.click }
         set { model.click = newValue }
+    }
+
+    var onEndLive: () -> Void {
+        get { model.endLive }
+        set { model.endLive = newValue }
     }
 
     /// A problem's fix button, and its ✕.

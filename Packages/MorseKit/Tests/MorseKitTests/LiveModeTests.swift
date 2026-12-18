@@ -30,6 +30,15 @@ import Testing
         #expect(!fixture.reopen().assistant.liveEnabled)
     }
 
+    @MainActor @Test func dormantLiveKeyDoesNotInterruptSingleRequests() throws {
+        let fixture = ProviderFixture()
+        let settings = fixture.providers.assistant
+        var changed = false
+        settings.onLiveChange = { changed = true }
+        settings.credentialChanged(try #require(settings.liveModel.provider.keyAccount))
+        #expect(!changed)
+    }
+
     @Test func liveStartsOnPressAndEndsOnNextPress() {
         var key = AssistantShortcut()
         #expect(key.handle(down: true, liveEnabled: true, liveActive: false) == .startLive)
@@ -58,6 +67,16 @@ import Testing
         #expect(key.handle(down: true, liveEnabled: true, liveActive: false) == nil)
         #expect(key.handle(down: false, liveEnabled: true, liveActive: false) == .release)
         #expect(key.handle(down: false, liveEnabled: true, liveActive: false) == nil)
+    }
+
+    @Test func lostReleaseDoesNotBlockNextSingleRequest() {
+        var key = AssistantShortcut()
+        var take = PushToTalk()
+        #expect(key.handle(down: true, liveEnabled: false, liveActive: false) == .press)
+        #expect(take.keyDown(at: .now) == .listen)
+        _ = take.tooLong()
+        #expect(key.handle(down: true, liveEnabled: false, liveActive: false) == .press)
+        #expect(take.keyDown(at: .now) == .listen)
     }
 
     @Test func escapeStaysWithFrontAppThroughoutLive() {
@@ -106,15 +125,43 @@ import Testing
         _ = try message(#"{"event_type":"output.transcript.start","source":"model","transcript_id":"m"}"#)
         _ = try message(#"{"event_type":"output.transcript.delta","transcript_id":"m","text":"Send"}"#)
         _ = try message(#"{"event_type":"output.transcript.start","source":"user","transcript_id":"u"}"#)
-        _ = try message(
+        let correction = try message(
             #"{"event_type":"output.transcript.delta","transcript_id":"u","transcription_type":"interim","text":"Delete"}"#
         )
+        #expect(correction == .speech)
         _ = try message(
             #"{"event_type":"output.transcript.delta","transcript_id":"u","transcription_type":"final","text":"Draft"}"#
         )
         let ask = #"{"event_type":"function_call","name":"computer","call_id":"1","arguments":{"task":"Send"}}"#
         #expect(try message(ask) == .request(id: "1", text: "Draft"))
         #expect(try message(ask) == nil)
+    }
+
+    @Test func googleDoesNotMixTurnsOrLoseNegationAcrossAPause() throws {
+        var dialogue = LiveDialogue(.google)
+        let now = ContinuousClock.now
+        func message(_ event: String, after delay: Int = 0) throws -> LiveDialogue.Event? {
+            try dialogue.receive(Data(event.utf8), now: now + .seconds(delay))
+        }
+        _ = try message(#"{"event_type":"output.transcript.start","source":"user","transcript_id":"a"}"#)
+        let delta = #"{"event_type":"output.transcript.delta","transcription_type":"final","#
+        _ = try message(delta + #""transcript_id":"a","text":"Private question"}"#)
+        _ = try message(#"{"event_type":"output.transcript.start","source":"user","transcript_id":"b"}"#)
+        _ = try message(delta + #""transcript_id":"b","text":"Do not "}"#)
+        _ = try message(delta + #""transcript_id":"a","text":"late"}"#)
+        _ = try message(delta + #""transcript_id":"b","text":"send"}"#, after: 4)
+        let ask = #"{"event_type":"function_call","name":"computer","call_id":"1"}"#
+        #expect(try message(ask, after: 4) == .request(id: "1", text: "Do not send"))
+    }
+
+    @Test func openAIAmbiguousPauseAsksForClarification() throws {
+        var dialogue = LiveDialogue(.openAI)
+        let now = ContinuousClock.now
+        let later = now + .seconds(4)
+        _ = try dialogue.receive(Data(#"{"type":"session.input_transcript.delta","delta":"Do not "}"#.utf8), now: now)
+        _ = try dialogue.receive(Data(#"{"type":"session.input_transcript.delta","delta":"send"}"#.utf8), now: later)
+        let ask = #"{"type":"session.delegation.created","delegation":{"target":"client","id":"a"}}"#
+        #expect(try dialogue.receive(Data(ask.utf8), now: later) == .clarify("a"))
     }
 
     @Test func openAISignaling() async throws {
@@ -178,7 +225,11 @@ private final class FakeLivePeer: LiveMedia {
     var sent: [Data] = []
     var answer: (() -> Void)?
 
-    func offer() async throws -> String { "offer" }
+    var offering: (() async -> Void)?
+    func offer() async throws -> String {
+        await offering?()
+        return "offer"
+    }
     func accept(_ sdp: String) async throws { answer?() }
     func unmute() { unmuted = true }
     func share(_ image: CGImage) throws { Issue.record("Unexpected screen share") }
@@ -192,6 +243,29 @@ private final class FakeLivePeer: LiveMedia {
 }
 
 extension LiveModeTests {
+    @MainActor @Test func stopWhileConnecting() async {
+        let peer = FakeLivePeer()
+        let call = LiveCall(model: .openAI, idle: .seconds(60), permitted: { true })
+        let (started, signal) = AsyncStream<Void>.makeStream()
+        let (resume, gate) = AsyncStream<Void>.makeStream()
+        let (finished, done) = AsyncStream<Void>.makeStream()
+        peer.offering = {
+            signal.finish()
+            for await _ in resume {}
+            done.finish()
+        }
+        let http = ProviderTestHTTP { _ in
+            Issue.record("Cancelled setup must not contact a provider")
+            return (500, "")
+        }
+        call.start(key: "fake", http: http, makePeer: { _ in peer }) { _ in Issue.record("Late call event") }
+        for await _ in started {}
+        call.stop()
+        gate.finish()
+        for await _ in finished {}
+        #expect(peer.closed && !peer.unmuted && call.connectedAt == nil)
+    }
+
     @MainActor @Test func stopsMediaAndCancelsLateRequests() async throws {
         let peer = FakeLivePeer()
         let call = LiveCall(model: .openAI, idle: .seconds(60), permitted: { true })
@@ -250,5 +324,19 @@ extension LiveModeTests {
         var iterator = failures.makeAsyncIterator()
         let reason = await iterator.next()
         #expect(reason == .privacy)
+    }
+}
+
+extension AgentSessionTests {
+    @Test("A Live correction interrupts the Send countdown before its final transcript")
+    func liveCorrection() async throws {
+        try await cancelCountdown("Stopped for your correction") { session in
+            var dialogue = LiveDialogue(.google)
+            let start = #"{"event_type":"output.transcript.start","source":"user","transcript_id":"a"}"#
+            let wait =
+                #"{"event_type":"output.transcript.delta","transcript_id":"a","transcription_type":"interim","text":"Wait"}"#
+            _ = try dialogue.receive(Data(start.utf8))
+            if try dialogue.receive(Data(wait.utf8)) == .speech { session.stop("Stopped for your correction") }
+        }
     }
 }

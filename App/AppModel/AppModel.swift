@@ -195,6 +195,7 @@ final class AppModel {
             phase = .idle
             status = AppDefaults.companionStatus
         }
+        pill.onEndLive = { [weak self] in self?.doing.endLive() }
         pill.onClick = { [weak self] in self?.pillClicked() }
         pill.onSend = { [weak self] text in self?.sendChat(text) }
         pill.onAnswer = { [weak self] text in self?.answerChat(text) }

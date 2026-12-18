@@ -82,6 +82,8 @@ extension AppModel {
     func handle(_ event: Trigger.Event, for action: Action? = nil) {
         guard AppDefaults.launch.acceptsInput else { return }
         if case .down = event, action != nil, !dictationEnabled { return }
+        // A queued Esc from a previous take must never reach a new Live session.
+        if event == .escape, doing.call != nil { return }
         // A reply uses the mic without dismissing the task. Esc still belongs to the assistant.
         if event == .escape, doing.holdsEscape {
             doing.escape()

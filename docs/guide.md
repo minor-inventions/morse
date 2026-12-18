@@ -371,7 +371,7 @@ already taken cannot be undone this way. Live uses the provider’s voice regard
 
 Press the shortcut again, click the stop button in the pill, or choose **End Live** to
 disconnect and stop any task. Esc stays with the app in front throughout Live. During a
-countdown, click **×** to cancel just the pending action. After one minute without detected speech from you,
+countdown, click **×** to cancel the computer request and stay connected. After one minute without detected speech from you,
 Live disconnects even if a task is running. Choose 30 seconds, 1 minute or 2 minutes in
 Assistant settings. The provider can bill during silence. Close sensitive windows before starting.
 
@@ -436,7 +436,7 @@ asked again, once per request.
 After steps ran, an empty reply once that retry is used ends the request as failed ("The planner
 stopped replying"), never as done, since the task may or may not have finished. The planner is
 the assistant's model (Settings → Assistant): your ChatGPT plan or OpenAI, Anthropic or OpenRouter with your
-key. A local model can't plan these yet. A request that only opens something ("open Gmail",
+key. A local model can't plan these yet. Outside Live, a request that only opens something ("open Gmail",
 "go to example.com", "open Safari", "search the web for …") opens it at once: the look Morse
 started when you pressed the key is dropped unused, and nothing goes to the planner. A web search said this way opens Google
 in your browser; with a password showing, nothing opens.
@@ -537,7 +537,7 @@ It goes online for these, and nothing else:
   stay out of Morse’s saved history. A delegated request sends your transcribed words
   and the previous Live request and outcome, if any, to the regular Assistant planner
   with the same computer context and safety checks as Do it. The result goes back to the
-  Live provider. Turning off Live or Assistant, starting dictation, or sleeping the display
+  Live provider. Changing Drive mode, turning off Live or Assistant, starting dictation, or sleeping the display
   ends the session.
 - While a [Do it](#do-it) request runs, the assistant's model gets your request, any
   corrections you send, a picture of the whole display (password managers and Morse's own
@@ -545,14 +545,14 @@ It goes online for these, and nothing else:
   controls (their names, values and places; a password field's place only, never its name or
   contents) and the steps taken so far, once per look, only while the request runs.
   If you choose a thinking effort, Morse sends that level with each planning request to
-  your selected provider. Changing the level itself sends nothing. A request
+  your selected provider. Changing the level itself sends nothing. Outside Live, a request
   within 10 minutes of the one before also carries the earlier requests of that conversation
   (up to 3), your corrections and Morse's replies as text. Steps and screens stay out of
-  follow-ups. Morse starts its first look when you press the key and sends it once
+  follow-ups. For a single spoken request, Morse starts its first look when you press the key and sends it once
   you let go. If no request comes of it, Morse drops the look. A typed
-  request is looked at once you send it. It never looks between requests, and sends nothing
+  request is looked at once you send it. Outside Live, it never looks between requests. It sends nothing
   while a password field is focused, secure typing is on or a password manager is in front.
-- A Do it request that only opens something ("open Gmail", "go to example.com") sends nothing
+- Outside Live, a Do it request that only opens something ("open Gmail", "go to example.com") sends nothing
   from Morse: it hands the address to your default browser, which loads it as if you'd typed
   it. A web search you ask Do it for opens a search site with your words in the address,
   whatever search engine your browser uses: Google when Morse handles the request itself, or

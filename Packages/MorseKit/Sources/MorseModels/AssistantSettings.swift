@@ -266,7 +266,7 @@ public final class AssistantSettings {
 
     func credentialChanged(_ account: String) {
         keysChanged += 1
-        if liveModel.provider.keyAccount == account { onLiveChange?() }
+        if liveEnabled, liveModel.provider.keyAccount == account { onLiveChange?() }
         if selection?.connection.keyAccount == account {
             selectionRevision += 1
             onSelectionChange?(false)

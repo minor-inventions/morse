@@ -12,7 +12,9 @@ struct LiveDialogue {
     let model: LiveModel
     private var words = ""
     private var seen: Set<String> = []
-    private var sources: [String: String] = [:]
+    private var userTranscript: String?
+    private var answered = false
+    private var incomplete = false
     private var lastWord: ContinuousClock.Instant?
 
     init(_ model: LiveModel) { self.model = model }
@@ -27,19 +29,33 @@ struct LiveDialogue {
         case (_, "error"), (.openAI, "session.closed"), (.google, "interaction.completed"),
             (.google, "interaction.cancelled"), (.google, "interaction.requires_reconnection"):
             return .closed
+        case (.openAI, "session.output_transcript.delta"):
+            answered = true
+            return nil
         case (.openAI, "session.input_transcript.delta"):
-            return hear(json["delta"] as? String, now: now)
+            guard let text = json["delta"] as? String, !text.isEmpty else { return nil }
+            if answered {
+                resetWords()
+            } else if let lastWord, now - lastWord > .seconds(3) {
+                // OpenAI deltas have no turn ID. Never run just the suffix after a pause.
+                incomplete = true
+            }
+            return hear(text, now: now)
         case (.google, "output.transcript.start"):
-            guard let id = json["transcript_id"] as? String else { return nil }
-            sources[id] = json["source"] as? String
+            guard json["source"] as? String == "user", let id = json["transcript_id"] as? String else { return nil }
+            resetWords()
+            userTranscript = id
             return nil
         case (.google, "output.transcript.stop"):
-            if let id = json["transcript_id"] as? String { sources[id] = nil }
+            if json["transcript_id"] as? String == userTranscript { userTranscript = nil }
             return nil
         case (.google, "output.transcript.delta"):
-            let source = json["source"] as? String ?? sources[json["transcript_id"] as? String ?? ""]
-            guard source == "user", json["transcription_type"] as? String != "interim" else { return nil }
-            return hear(json["text"] as? String, now: now)
+            guard let userTranscript, json["transcript_id"] as? String == userTranscript,
+                let text = json["text"] as? String, !text.isEmpty
+            else { return nil }
+            // Interrupt on the first words, but never execute an interim transcript.
+            incomplete = json["transcription_type"] as? String != "final"
+            return incomplete ? .speech : hear(text, now: now)
         case (.openAI, "session.delegation.created"):
             guard let delegation = json["delegation"] as? [String: Any], delegation["target"] as? String == "client"
             else { return nil }
@@ -51,9 +67,14 @@ struct LiveDialogue {
         }
     }
 
-    private mutating func hear(_ text: String?, now: ContinuousClock.Instant) -> Event? {
-        guard let text, !text.isEmpty else { return nil }
-        if let lastWord, now - lastWord > .seconds(3) { words = "" }
+    private mutating func resetWords() {
+        words = ""
+        lastWord = nil
+        answered = false
+        incomplete = false
+    }
+
+    private mutating func hear(_ text: String, now: ContinuousClock.Instant) -> Event {
         lastWord = now
         words += text
         return .speech
@@ -62,8 +83,8 @@ struct LiveDialogue {
     private mutating func request(_ id: String?, now: ContinuousClock.Instant) -> Event? {
         guard let id, !id.isEmpty, seen.insert(id).inserted else { return nil }
         let task = words.trimmingCharacters(in: .whitespacesAndNewlines)
-        words = ""
-        guard let lastWord, now - lastWord <= .seconds(10), !task.isEmpty, task.count <= 4096 else {
+        defer { resetWords() }
+        guard !incomplete, let lastWord, now - lastWord <= .seconds(10), !task.isEmpty, task.count <= 4096 else {
             return .clarify(id)
         }
         return .request(id: id, text: task)

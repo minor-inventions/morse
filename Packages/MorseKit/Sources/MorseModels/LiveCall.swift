@@ -58,6 +58,7 @@ public final class LiveCall {
                 peer = link
                 link.receive = { [weak self] data in self?.receive(data) }
                 let offer = try await link.offer()
+                try Task.checkCancellation()
                 guard permitted() else { return fail(.privacy) }
                 let answer = try await model.answer(offer: offer, key: key, http: http)
                 try await link.accept(answer)
@@ -111,7 +112,7 @@ public final class LiveCall {
             fail(.privacy)
             return false
         }
-        let shot = await ScreenFrame.shot(showing: nil, longestSide: ScreenFrame.longestSide, cursor: true)
+        let shot = await ScreenFrame.mainDisplayShot()
         guard !Task.isCancelled, let peer else { return false }
         guard permitted() else {
             fail(.privacy)
@@ -119,7 +120,7 @@ public final class LiveCall {
         }
         do {
             guard let shot else { throw LiveFailure.capture }
-            try peer.share(shot.0)
+            try peer.share(shot)
             return true
         } catch {
             fail(.capture)

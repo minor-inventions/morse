@@ -158,7 +158,6 @@ final class DoCoordinator {
     /// Esc: twice stops a task, once stops a countdown; over an ending (if Esc reaches Morse
     /// then), it clears it. While listening, or transcribing after the release, it drops the take.
     func escape() {
-        guard call == nil else { return }
         if let drop = take.drop() { return follow(drop) }
         if session.phase.isRunning { return session.escape() }
         quiet()
@@ -271,7 +270,7 @@ final class DoCoordinator {
             ? (quick ? task : Chat.task(task, history: model.recent.entries))
             : liveContext.request(task)
         let opener = model.opener()
-        let trace = liveTrace()
+        let trace = call == nil ? liveTrace() : nil
         let observer: any Observer = lookAhead ?? MacObserver()
         lookAhead = nil
         session.start(task, released: released) { hooks in

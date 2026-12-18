@@ -27,15 +27,8 @@ public enum LiveModel: String, CaseIterable, Sendable {
         func post(_ address: String, _ body: Object) async throws -> Object {
             try Task.checkCancellation()
             guard let url = URL(string: address) else { throw LiveFailure.connection }
-            var request = URLRequest(url: url, timeoutInterval: 12)
-            request.httpMethod = "POST"
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            if self == .openAI {
-                request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
-            } else {
-                request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
-            }
-            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            let headers = self == .openAI ? ["Authorization": "Bearer " + key] : ["x-goog-api-key": key]
+            let request = try URLSession.request(url, headers: headers, body: body, timeout: 12)
             let (data, response) = try await http.send(request)
             try Task.checkCancellation()
             switch response.statusCode {

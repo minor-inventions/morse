@@ -7,7 +7,7 @@ import MorseShell
 extension AppModel {
     /// Only a pill click can fall back to hands-free dictation.
     func pillClicked() {
-        if doing.call != nil { return doing.endLive() }
+        guard doing.call == nil else { return }
         guard !chatOpen else { return }
         if canOpenChat { return openChat() }
         if doing.showsEnding { doing.dismissEnding() }

@@ -22,13 +22,7 @@ struct AssistFace: View {
                         Text("Connecting to Live…")
                     }
                     if let step { Text(step).lineLimit(1).truncationMode(.tail) }
-                    Button(action: model.click) {
-                        Image(systemName: "stop.circle.fill").imageScale(.large)
-                            .padding(Look.Space.x4).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("End Live")
-                    .help("End Live and stop sharing")
+                    endLive
                 }
                 .font(Look.bodyMedium)
                 .padding(.horizontal, Look.Space.x12)
@@ -40,7 +34,12 @@ struct AssistFace: View {
             case .saying(let step, let words, let speaking):
                 Caption(step: step, words: words, speaking: speaking)
             case .confirming(let label, let remaining, let live):
-                Countdown(text: label, remaining: remaining, model: model, live: live)
+                HStack(spacing: Look.Space.x4) {
+                    if live { Text("Live · Mic & screen").font(Look.bodyMedium).fixedSize() }
+                    Countdown(text: label, remaining: remaining, model: model, live: live)
+                    if live { endLive }
+                }
+                .padding(.horizontal, live ? Look.Space.x8 : 0)
             case .ended(let ending, let text, let speaking):
                 Strip(lead: Strip.Lead(ending), text: text, speaking: speaking)
                     // Clicked, it opens the chat, where the request and its reply are kept.
@@ -52,6 +51,16 @@ struct AssistFace: View {
         }
         .foregroundStyle(Look.capsuleInk)
         .environment(\.colorScheme, .dark)
+    }
+
+    private var endLive: some View {
+        Button(action: model.endLive) {
+            Image(systemName: "stop.circle.fill").imageScale(.large)
+                .padding(Look.Space.x4).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("End Live")
+        .help("End Live and stop sharing")
     }
 }
 
@@ -157,7 +166,6 @@ struct Countdown: View {
     var body: some View {
         let showSeconds = model.reduceOverride ?? reduceMotion
         HStack(spacing: Look.Space.x6) {
-            if live { Text("Live").font(Look.bodyMedium) }
             Button(action: model.cancel) {
                 Image(systemName: "xmark")
                     .font(Look.label)

@@ -12,6 +12,7 @@ struct ComputerUseSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x8) {
             SwitchRow("Drive mode: use my pointer and keyboard", isOn: $drive)
+                .onChange(of: drive) { model.doing.endLive() }
             Text(note).settingsNote()
             SwitchRow("Speak replies", isOn: $speak)
             Text("Read single Assistant replies aloud on this Mac. Live sessions always use the provider’s voice.")

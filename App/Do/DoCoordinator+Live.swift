@@ -32,7 +32,10 @@ extension DoCoordinator {
                 NSWorkspace.sessionDidResignActiveNotification,
             ].map { name in
                 center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                    MainActor.assumeIsolated { self?.endLive() }
+                    MainActor.assumeIsolated {
+                        self?.assistantShortcut = .init()
+                        self?.endLive()
+                    }
                 }
             }
             refresh()
@@ -63,6 +66,7 @@ extension DoCoordinator {
         case .speech:
             session.stop("Stopped for your correction")
         case .request(let words):
+            guard drive == AppDefaults.shared.bool(forKey: Self.driveKey) else { return endLive() }
             start(words, released: .now)
         case .ended(let error):
             endLive()
