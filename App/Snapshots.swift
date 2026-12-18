@@ -379,8 +379,9 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
         }
 
         func save(_ window: NSWindow, to url: URL) {
-            guard window.windowNumber > 0 else { return log.error("window has no number to capture") }
-            if !Screen.capture(window: CGWindowID(window.windowNumber), to: url) { log.error("window capture failed") }
+            let captured = window.windowNumber > 0 && Screen.capture(window: CGWindowID(window.windowNumber), to: url)
+            if !captured { log.error("window capture failed") }
+            SnapshotAnswers.check(url, captured: captured)
         }
     }
 
