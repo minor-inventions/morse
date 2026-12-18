@@ -78,7 +78,7 @@ came.
 | A ring, underline or arrow shaft | draws on like a pen (`strokeEnd`), fully opaque within its first quarter | 250 ms, ease-out |
 | An arrowhead | draws on after its shaft starts | 160 ms later, 250 ms |
 | The short pointer when the companion cannot fit | slides 10 pt toward the target | 200 ms, ease-out |
-| The hand | the dot extends one finger after 100 ms | 200 ms, ease-out |
+| The Guide hand | the dot extends one finger after 100 ms | 200 ms, ease-out |
 | The laser | the beam draws after 100 ms, the spot fades in after 220 ms | 250 ms beam, 200 ms spot |
 | The Guide companion | slides 5 pt toward the target, with the tool following 35 ms later | 200 ms, ease-out |
 | A capsule or wash | fades in from 96% | 200 ms, ease-out |
