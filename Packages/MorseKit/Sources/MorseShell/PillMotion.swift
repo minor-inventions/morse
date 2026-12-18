@@ -19,7 +19,7 @@ extension Pill {
         case voice
         /// The three dots: transcribing, and a slow cleanup with its model's name.
         case dots
-        case problem, hint, download
+        case problem, hint, download, copied
         /// The assistant's one line: listening, working, or how it ended.
         case strip
         /// The assistant's step with what it said under it.
@@ -55,6 +55,7 @@ extension Pill {
         case .listening, .handsFree: .voice
         case .working, .cleaning: .dots
         case .problem: .problem
+        case .copied: .copied
         case .hint: .hint
         case .download: .download
         case .chat: .compose

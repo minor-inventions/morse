@@ -20,12 +20,32 @@ public enum FocusedField {
         return ScreenReader.kind(of: field)?.secure == true
     }
 
-    static func current() -> AXUIElement? {
+    /// Distinguish "nothing focused" from an app that didn't answer. Use the
+    /// same role/subrole read that checks passwords, without reading field text.
+    public enum Focus: Equatable, Sendable {
+        case missing, unknown, password, role(String)
+    }
+
+    @MainActor public static func pasteFocus() -> Focus {
+        let (field, error) = focusedElement()
+        guard let field else { return error == .noValue ? .missing : .unknown }
+        guard let kind = ScreenReader.kind(of: field) else { return .unknown }
+        return kind.secure ? .password : .role(kind.role)
+    }
+
+    static func current() -> AXUIElement? { focusedElement().0 }
+
+    private static func focusedElement() -> (AXUIElement?, AXError) {
         // At key-down neither the system nor the focused app may hold up listening.
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, 0.05)
-        guard let field = ScreenReader.element(system, kAXFocusedUIElementAttribute) else { return nil }
+        var value: CFTypeRef?
+        let error = AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &value)
+        guard error == .success, let value, CFGetTypeID(value) == AXUIElementGetTypeID() else {
+            return (nil, error)
+        }
+        let field = value as! AXUIElement
         AXUIElementSetMessagingTimeout(field, 0.05)
-        return field
+        return (field, error)
     }
 }

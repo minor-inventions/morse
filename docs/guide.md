@@ -83,9 +83,12 @@ After a second of holding that modifier, a mouse click
 keeps the recording going. Esc still cancels.
 
 **Where the text goes.** For a modifier alone, Morse checks that the same app is
-still in front before recording. If you switch apps during ordinary dictation or
-Morse can’t verify the original app at paste time, it copies the text and tells
-you why. Press ⌘V where you want it. The check can’t tell
+still in front before recording. When Morse detects there’s no text field to paste
+into, it copies the full dictation and shows a preview at the bottom of the screen
+for five seconds. Click a text field and press ⌘V to paste. Morse also copies
+ordinary dictation if you switch apps or it can’t verify the original app.
+In T3 Code and some other editors and terminals, Morse still tries to paste when
+focus is unclear because these apps can accept text without reporting a field. The check can’t tell
 two windows, tabs or fields in the same app process apart. If the microphone stops
 delivering audio, Morse tries to recover what it heard locally. It tells you whether
 it copied partial text. It never pastes the fragment, sends it to cleanup or adds it to History.

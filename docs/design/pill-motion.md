@@ -83,6 +83,7 @@ ease-out at 150 ms. The old face always leaves in 100 ms. These are `MotionDurat
 | listening or hands-free → working (let go, or finish) | the bars fade to the companion with three dots as the capsule narrows | change shape |
 | working → cleaning (cleanup slower than 1.5 s) | the dots stay; the capsule widens for the model's name | change shape |
 | working → idle, pasted | the dots fade to the bright mark as the capsule narrows to the mark's size, still dark; after 450 ms the capsule and mark dim to idle over 300 ms | change shape, then ease |
+| working → copied | show a clipboard confirmation and preview for five seconds without taking focus, then return to idle | change shape, then shrink |
 | working → idle, nothing heard | shrinks straight to the faint mark | shrink |
 | listening or hands-free → idle (Esc) | shrinks straight to the faint mark | shrink |
 | anything → problem | grows (from idle) or changes shape (mid-dictation) into the message, its fix button and ✕ | grow or change shape |

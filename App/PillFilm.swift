@@ -36,6 +36,18 @@
 
         static let scenes: [Scene] = [
             Scene(
+                name: "copied",
+                steps: [
+                    .show(.working), .wait(0.45), .show(.copied("Let’s meet at ten tomorrow.")), .wait(1.5),
+                    .show(
+                        .copied(
+                            "I’ll send the revised draft after lunch. Can you check the numbers "
+                                + "before we send it to the rest of the team?")),
+                    .wait(1.5), .show(.copied("Yes.")), .wait(1),
+                    .show(.copied(String(repeating: "Please send the notes after lunch. ", count: 9))),
+                    .wait(1), .show(.idle), .wait(0.5),
+                ]),
+            Scene(
                 name: "companion",
                 steps: [
                     .wait(0.4), .show(.listening), .wait(1), .show(.working), .wait(1.2),
