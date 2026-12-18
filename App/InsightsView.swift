@@ -1,5 +1,5 @@
 import AppKit
-import MorseCore
+import MorseShell
 import SwiftUI
 
 /// The Insights page (spec #251, board P1–P4): a printout of `% morse stats` on a monospaced

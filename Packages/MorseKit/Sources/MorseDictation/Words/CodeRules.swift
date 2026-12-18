@@ -1,7 +1,15 @@
 import Foundation
-import MorseCore
+import MorseSpeech
 
 extension TextRules {
+    public static let nearMiss = "code-near-miss"
+    public static let protected: Set<String> = [spelling, nearMiss]
+
+    /// Keep spelling and project matches intact through both dictation rule passes.
+    public func apply(to revision: Revision, in place: Place) -> Revision {
+        apply(to: revision, in: place, protecting: Self.protected)
+    }
+
     /// Morse's rules, in the order they run.
     public static let standard = TextRules([
         // Numbers first: "localhost five thousand" → "localhost 5000" → localhost:5000.

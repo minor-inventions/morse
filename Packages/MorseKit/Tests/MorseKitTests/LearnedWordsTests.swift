@@ -3,6 +3,7 @@ import Testing
 
 @testable import MorseCore
 @testable import MorseDictation
+@testable import MorseSpeech
 
 @Suite struct LearnedWordsTests {
     private let scratch = TestFolder()

@@ -1,4 +1,5 @@
 import Foundation
+import MorseAudio
 import MorseContext
 import MorseCore
 import MorseModels

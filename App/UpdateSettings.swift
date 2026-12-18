@@ -1,4 +1,4 @@
-import MorseCore
+import MorseShell
 import SwiftUI
 
 /// Settings → Updates: the build you're on, Stable or Beta, and the last check. Picking

@@ -1,5 +1,3 @@
-import MorseCore
-
 /// The process at key-down and the privacy checks for this take. A matching
 /// process cannot establish that the same window or field still has focus.
 public struct PasteTarget: Sendable {

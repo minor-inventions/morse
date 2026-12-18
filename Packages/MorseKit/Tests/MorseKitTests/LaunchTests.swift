@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import MorseCore
+@testable import MorseShell
 
 @Suite("Launch time")
 struct LaunchTests {

@@ -1,7 +1,6 @@
 import ApplicationServices
 import Foundation
 import MorseContext
-import MorseCore
 
 /// What the front window of a code editor says about where it is: the file it shows
 /// (Accessibility's `AXDocument`, which VS Code, Cursor and Xcode set) and its title.

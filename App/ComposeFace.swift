@@ -1,4 +1,4 @@
-import MorseCore
+import MorseShell
 import SwiftUI
 
 /// The pill, clicked open: the bottom of the chat's card, a field to write a request in, after

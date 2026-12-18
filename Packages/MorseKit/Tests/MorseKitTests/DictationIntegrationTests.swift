@@ -5,6 +5,7 @@ import Testing
 
 @testable import MorseDictation
 @testable import MorseModels
+@testable import MorseShell
 
 @Suite struct DictationIntegrationTests {
     private struct Speech: SpeechToText {

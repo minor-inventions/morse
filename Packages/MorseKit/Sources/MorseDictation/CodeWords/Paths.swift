@@ -1,5 +1,5 @@
 import Foundation
-import MorseCore
+import MorseSpeech
 
 /// Paths said out loud: "dot slash scripts slash build dot sh" →
 /// `./scripts/build.sh`, "go test dot slash dot dot dot" → `go test ./...`,

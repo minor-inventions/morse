@@ -1,4 +1,4 @@
-import MorseCore
+import MorseShell
 import SwiftUI
 
 /// One dictation: when, what you said, and where it went.

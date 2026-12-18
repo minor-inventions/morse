@@ -1,4 +1,5 @@
-import MorseCore
+import MorseDictation
+import MorseShell
 import SwiftUI
 
 /// Draws the pill, bottom-centered in its panel: one capsule whose size and fill change,

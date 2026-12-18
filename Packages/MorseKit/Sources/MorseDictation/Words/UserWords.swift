@@ -1,5 +1,6 @@
 import Foundation
 import MorseCore
+import MorseSpeech
 
 /// Fix a Word, Settings and dictation always use the same two files. Read
 /// both on each take so a correction or an outside edit takes effect at once.

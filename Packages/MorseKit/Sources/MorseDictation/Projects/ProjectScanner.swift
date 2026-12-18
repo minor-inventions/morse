@@ -1,5 +1,6 @@
 import Foundation
 import MorseCore
+import MorseSpeech
 
 /// The names in a project: what its files and folders are called, and the
 /// types and functions declared near the top of its source files. Names only:

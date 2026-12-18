@@ -3,6 +3,7 @@ import AppKit
 import MorseContext
 import MorseCore
 import MorseDictation
+import MorseShell
 import MorseSpeech
 
 /// Setup and permissions: the setup screen, the microphone and Accessibility, and the

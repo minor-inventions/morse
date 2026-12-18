@@ -1,5 +1,4 @@
 import Foundation
-import MorseCore
 import MorseDo
 
 /// The chat with the assistant: what floats above the card when the pill is clicked, and the

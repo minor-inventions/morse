@@ -1,5 +1,6 @@
-import MorseCore
 import Testing
+
+@testable import MorseShell
 
 @Suite("How the pill moves between states")
 struct PillMotionTests {

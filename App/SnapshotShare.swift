@@ -3,6 +3,7 @@ import SwiftUI
 #if DEBUG
     import AppKit
     import MorseCore
+    import MorseShell
 
     /// Debug only. The share sheet over the Insights page (board P6) as `share-sheet.png`,
     /// `share-sheet-dark.png` and, with Paper chosen, `share-sheet-paper.png`; and the cards

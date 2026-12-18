@@ -1,5 +1,5 @@
-import MorseCore
 import MorseKeys
+import MorseShell
 import SwiftUI
 
 /// The two hold and tap keycaps share one feedback line below the instruction.

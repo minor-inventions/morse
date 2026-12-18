@@ -1,6 +1,7 @@
 import Foundation
-import MorseCore
 import Testing
+
+@testable import MorseShell
 
 /// A Morse signed differently from the one macOS remembers (a `just install` build, then
 /// the downloaded one) finds its Accessibility switch on but not its own: macOS keeps

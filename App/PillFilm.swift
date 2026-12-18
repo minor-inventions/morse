@@ -1,6 +1,7 @@
 #if DEBUG
     import AppKit
     import MorseCore
+    import MorseShell
     import os
 
     /// Debug builds only: `MORSE_SNAPSHOT_FILM=1` (or `=only`, to skip the stills) plays

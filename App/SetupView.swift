@@ -1,5 +1,5 @@
-import MorseCore
 import MorseDictation
+import MorseShell
 import SwiftUI
 
 /// The first launch: two permissions on the left, and a page to try your key on

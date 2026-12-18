@@ -1,5 +1,5 @@
 import Foundation
-import MorseCore
+import MorseSpeech
 
 extension WordList {
     /// Some starter phrases double as everyday English. Filter before the

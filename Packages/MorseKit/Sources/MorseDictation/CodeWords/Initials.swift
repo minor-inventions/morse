@@ -1,5 +1,5 @@
 import Foundation
-import MorseCore
+import MorseSpeech
 
 /// A short list of initials, only as separate words. Leave lowercase names
 /// like "cicd" alone. Consume quoted spans first so nothing inside matches.

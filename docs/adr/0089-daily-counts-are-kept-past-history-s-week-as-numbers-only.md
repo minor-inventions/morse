@@ -1,5 +1,5 @@
 ---
-code: [Packages/MorseKit/Sources/MorseCore/DailyTotals.swift, Packages/MorseKit/Sources/MorseCore/TotalsFile.swift, Packages/MorseKit/Sources/MorseCore/InsightsSummary.swift, App/AppModel/AppModel+History.swift]
+code: [Packages/MorseKit/Sources/MorseShell/Insights/DailyTotals.swift, Packages/MorseKit/Sources/MorseShell/Insights/TotalsFile.swift, Packages/MorseKit/Sources/MorseShell/Insights/InsightsSummary.swift, App/AppModel/AppModel+History.swift]
 ---
 
 # 89. Daily counts are kept past history's week, as numbers only, and cleared with history

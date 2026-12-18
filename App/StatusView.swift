@@ -1,5 +1,5 @@
-import MorseCore
 import MorseDictation
+import MorseShell
 import SwiftUI
 import UniformTypeIdentifiers
 

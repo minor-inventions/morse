@@ -3,6 +3,7 @@ import SwiftUI
 #if DEBUG
     import AppKit
     import MorseCore
+    import MorseShell
 
     /// Debug only. Insights with little data (#278), every new user's first week: the page, Home,
     /// the menu bar popover and both share cards, light and dark, as `sparse-<state>[-<surface>][-dark].png`.

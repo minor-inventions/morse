@@ -199,8 +199,8 @@ from the last 7 days. Dictations are saved after the paste, never for password f
 secure input. Do it saves the request, reply, step previews and the complete text of typing
 steps. With saving off, history stays in memory. Clearing chat removes assistant entries,
 and clearing all history removes dictations too. Morse schedules expiry while running and checks it on load, chat open and save
-(`Packages/MorseKit/Sources/MorseCore/HistoryFile.swift`,
-`Packages/MorseKit/Sources/MorseCore/RecentDictations.swift`). Beside it, `totals.json` holds
+(`Packages/MorseKit/Sources/MorseShell/History/HistoryFile.swift`,
+`Packages/MorseKit/Sources/MorseShell/History/RecentDictations.swift`). Beside it, `totals.json` holds
 daily counts only (dates, numbers, app bundle IDs), written the same owner-only way and
 cleared with it (`TotalsFile.swift`, ADR 0089).
 
@@ -210,7 +210,7 @@ cleared with it (`TotalsFile.swift`, ADR 0089).
   same Mac could have read it if they could reach the folder. Likelihood low (home folders
   are closed to other users by default), impact medium. **Fixed:** the new file is created
   with `open(2)` at mode 600, then renamed over the old one in one step; a new `Morse`
-  folder is created 700 (`HistoryFile.swift:28`). Test: "A new Morse folder is owner-only,
+  folder is created 700 (`PrivateFile.write(_:to:)`). Test: "A new Morse folder is owner-only,
   and an old file made readable is fixed on the next save".
 - **Read by another app as the same user.** Any unsandboxed app can read Application
   Support. macOS doesn't protect it, and neither can Morse without encrypting the file with

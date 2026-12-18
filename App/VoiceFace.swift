@@ -1,4 +1,4 @@
-import MorseCore
+import MorseShell
 import SwiftUI
 
 /// The companion stays on the right. Its dot opens into a listening meter.

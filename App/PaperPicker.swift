@@ -1,4 +1,4 @@
-import MorseCore
+import MorseShell
 import SwiftUI
 
 /// How a row looks: an app with its icon (nil keeps the icon's space empty), or a key cap.

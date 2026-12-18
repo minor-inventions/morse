@@ -1,5 +1,6 @@
-import MorseCore
 import Testing
+
+@testable import MorseShell
 
 @Suite("Pick list: the paper sheet's choices, search and keyboard")
 struct PickListTests {

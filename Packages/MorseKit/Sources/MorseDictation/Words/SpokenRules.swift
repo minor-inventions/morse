@@ -1,5 +1,5 @@
 import Foundation
-import MorseCore
+import MorseSpeech
 
 /// Flags and numbers said out loud: "dash dash release" → `--release`,
 /// "port eighty eighty" → `port 8080`. Each needs a trigger plain English

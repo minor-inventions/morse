@@ -1,4 +1,4 @@
-import MorseCore
+import MorseShell
 import SwiftUI
 
 /// The Paper card (spec #251, board P8), 1200 × 630 points: the Terminal card's numbers and

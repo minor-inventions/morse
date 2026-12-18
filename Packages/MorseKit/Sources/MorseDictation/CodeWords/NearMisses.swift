@@ -1,5 +1,6 @@
 import Foundation
 import MorseCore
+import MorseSpeech
 
 /// Names the speech model almost heard: "app modal dot switch" → `AppModel.swift`, when
 /// `AppModel.swift` is a real name in the project or on screen. Only the names it's given

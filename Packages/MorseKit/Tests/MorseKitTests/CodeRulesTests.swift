@@ -1,8 +1,8 @@
 import Foundation
 import Testing
 
-@testable import MorseCore
 @testable import MorseDictation
+@testable import MorseSpeech
 
 /// What the rules make of `text` in a terminal.
 func ruled(_ text: String) -> String {

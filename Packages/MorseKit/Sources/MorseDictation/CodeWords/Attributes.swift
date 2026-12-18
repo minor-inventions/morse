@@ -1,5 +1,5 @@
 import Foundation
-import MorseCore
+import MorseSpeech
 
 /// Attributes and decorators said with "at", where the name isn't an English
 /// word after "at": "mark it at published" → `@Published`, "at dataclass" →

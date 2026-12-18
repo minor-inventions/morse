@@ -1,6 +1,7 @@
 import Foundation
-import MorseCore
 import Testing
+
+@testable import MorseShell
 
 @Suite("Your days as Morse tape")
 struct TapeTests {

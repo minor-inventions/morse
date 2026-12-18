@@ -2,6 +2,9 @@ import CoreGraphics
 import MorseCore
 import Testing
 
+@testable import MorseDictation
+@testable import MorseShell
+
 @Suite("The pill at the bottom of the screen")
 struct PillTests {
     @Test(

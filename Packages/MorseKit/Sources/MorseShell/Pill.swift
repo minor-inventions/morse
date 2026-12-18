@@ -1,5 +1,8 @@
 import CoreGraphics
 import Foundation
+import MorseCore
+import MorseDictation
+import MorseSpeech
 
 /// The pill at the bottom center of the screen: what it shows and where it sits.
 /// Plain values, so the app's panel only draws what this decides.
@@ -144,5 +147,17 @@ public enum Pill: Equatable, Sendable {
         let low = log10(Double(Audio.silence))
         let high = log10(0.1)
         return min(1, max(0, (log10(Double(loudness)) - low) / (high - low)))
+    }
+}
+
+extension Pill.Download {
+    /// The speech model downloading or being made ready, as the pill shows it: nil while a
+    /// model already on the Mac opens as usual.
+    public init?(loading: SpeechModels.Loading?) {
+        switch loading?.stage {
+        case .downloading: self = .downloading(loading?.progress ?? 0)
+        case .preparing: self = .preparing
+        case .opening, nil: return nil
+        }
     }
 }

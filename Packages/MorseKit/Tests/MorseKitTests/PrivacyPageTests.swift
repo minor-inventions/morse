@@ -1,8 +1,10 @@
 import CoreGraphics
 import Foundation
 import MorseContext
-import MorseCore
 import Testing
+
+@testable import MorseDictation
+@testable import MorseShell
 
 /// The panel beside System Settings that Morse's icon is dragged from.
 @Suite("Privacy page helper")

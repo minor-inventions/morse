@@ -6,6 +6,7 @@ import MorseContext
 import MorseCore
 import MorseDictation
 import MorseShell
+import MorseSpeech
 
 /// One dictation: open the mic, look up what's in front, close the mic, transcribe.
 extension AppModel {

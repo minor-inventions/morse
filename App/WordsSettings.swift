@@ -1,6 +1,6 @@
 import AppKit
-import MorseCore
 import MorseDictation
+import MorseSpeech
 import SwiftUI
 
 /// The word list: what you say, and how it should be written. `words.txt`

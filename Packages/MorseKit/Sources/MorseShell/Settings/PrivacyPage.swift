@@ -1,4 +1,6 @@
 import Foundation
+import MorseCore
+import MorseDictation
 
 /// A Privacy & Security page Morse opens for the user, with the one line the panel beside
 /// System Settings says there.

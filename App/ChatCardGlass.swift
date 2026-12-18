@@ -1,4 +1,4 @@
-import MorseCore
+import MorseShell
 import SwiftUI
 
 /// The one card behind the conversation and the composer, after Siri's answer card: dark

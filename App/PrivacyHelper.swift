@@ -1,6 +1,7 @@
 import AppKit
 import MorseContext
 import MorseCore
+import MorseShell
 import Observation
 import SwiftUI
 

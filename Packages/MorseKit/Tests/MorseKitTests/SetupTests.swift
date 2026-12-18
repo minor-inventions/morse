@@ -1,5 +1,6 @@
-import MorseCore
 import Testing
+
+@testable import MorseShell
 
 @Suite("First launch: the setup screen")
 struct SetupTests {

@@ -1,6 +1,8 @@
 import Foundation
-import MorseCore
 import Testing
+
+@testable import MorseShell
+@testable import MorseSpeech
 
 @Suite("Daily counts on disk")
 struct TotalsFileTests {

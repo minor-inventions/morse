@@ -1,5 +1,6 @@
-import MorseCore
 import Testing
+
+@testable import MorseShell
 
 @Suite("Home teaches one thing at a time")
 struct HomeTipsTests {

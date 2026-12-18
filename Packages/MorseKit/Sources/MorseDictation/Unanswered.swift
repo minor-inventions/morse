@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 
 /// Why a take ended with nothing pasted, for the log: a reason and
 /// levels, never what was said.

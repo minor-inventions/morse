@@ -1,7 +1,7 @@
 # How the pill moves
 
 The pill is the one thing Morse shows while you work. This is how it
-gets from one state to the next. Code: `Packages/MorseKit/Sources/MorseCore/PillMotion.swift`
+gets from one state to the next. Code: `Packages/MorseKit/Sources/MorseShell/PillMotion.swift`
 (the rules, tested), `App/PillView.swift` (the drawing), `App/PillPanel.swift` (the window).
 
 ## The idea: one shape

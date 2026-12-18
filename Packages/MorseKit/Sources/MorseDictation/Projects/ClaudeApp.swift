@@ -1,6 +1,5 @@
 import Foundation
 import MorseContext
-import MorseCore
 
 /// The Claude desktop app's Code tab runs each session as a `claude` process under the app,
 /// working in the session's folder: the project, or a worktree of it. Which window shows
