@@ -50,12 +50,9 @@
         /// made-up conversation, in light and dark, each handed to `save` with its name.
         func snapshotAssistant(_ save: (NSWindow, String) -> Void) async {
             let real = recent
-            let original = (drive: doing.drive, phase: phase, problem: currentProblem)
-            phase = .idle
+            let originalDrive = doing.drive
             defer {
-                doing.drive = original.drive
-                currentProblem = original.problem
-                phase = original.phase
+                doing.drive = originalDrive
                 pill.reduceOverride = nil
                 showForSnapshot(recent: real)
                 NSApp.appearance = nil

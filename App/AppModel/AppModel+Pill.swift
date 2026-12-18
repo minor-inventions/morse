@@ -30,8 +30,10 @@ extension AppModel {
         }
         let session = doing.shown
         let progress = chatOpen && session.phase.isRunning ? SharedPill.assist(session).map(Pill.assistant) : nil
+        // The question fixture needs idle dictation even if a model finishes loading during capture.
+        let snapshotQuestion = AppDefaults.snapshotting && chatFollowsRun && doing.session.choices != nil
         pill.show(
-            SharedPill.shown(dictation: dictationPill, session: session, chatOpen: chatOpen),
+            SharedPill.shown(dictation: snapshotQuestion ? .idle : dictationPill, session: session, chatOpen: chatOpen),
             progress: progress, replyTo: doing.drive ? nil : doing.session.runningID)
         if phase == .listening {
             guard levels == nil else { return }
