@@ -17,6 +17,16 @@ for scene in "$film"/*/; do
     if [[ $name == chat || $name == chat-reduced ]]; then
         height=1000
         crop=null
+        # Check every original frame before compositing or changing frame rate.
+        # An all-zero alpha plane means both the pill and the card disappeared.
+        gaps=$(ffmpeg -v error -xerror -f concat -safe 0 -i "$scene/frames.txt" \
+            -vf "setpts=N,alphaextract,blackframe=amount=100:threshold=1,metadata=print:key=lavfi.blackframe.pblack:file=-" \
+            -f null -)
+        if [[ -n $gaps ]]; then
+            echo "pill-film: $name has fully transparent frames" >&2
+            echo "$gaps" >&2
+            exit 1
+        fi
     fi
     backdrop="color=c=0x6b7785:s=1040x${height}:r=60"
     ffmpeg -loglevel error -y -f concat -safe 0 -i "$scene/frames.txt" -f lavfi -i "$backdrop" \

@@ -1,3 +1,4 @@
+import MorseCore
 import MorseDictation
 import MorseShell
 import SwiftUI
@@ -42,6 +43,7 @@ struct PillView: View {
                     .transition(chatTransition(hasComposer: card))
                 } else {
                     capsule(inset: false)
+                        .transition(model.stage.pill == .idle ? .idleToChat : .identity)
                 }
             }
             .padding(.bottom, Pill.shadowRoom)
@@ -319,6 +321,13 @@ private struct DownloadFace: View {
 }
 
 @MainActor extension AnyTransition {
+    /// Keep the idle mark under the first frames of glass. On close it returns
+    /// immediately beneath the shrinking card.
+    static var idleToChat: AnyTransition {
+        let fade = Animation.easeInOut(duration: MotionDuration.exit * PillPanel.slowdown)
+        return .asymmetric(insertion: .identity, removal: .opacity.animation(fade))
+    }
+
     /// A face arriving fades in from a touch smaller and blurred, with the capsule's
     /// timing; one leaving fades out the same way, quicker. Reduce Motion: a fade only.
     static func pillFace(_ motion: Pill.Motion) -> AnyTransition {

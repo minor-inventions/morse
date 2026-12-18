@@ -139,8 +139,9 @@ stronger refraction using undocumented filter inputs on its own glass view. If t
 is missing or rejects a setting, a fresh native glass surface keeps the same tint.
 macOS 26 and versions after 27 use native glass directly. Older systems use a material.
 
-The glass expands from the pill's bottom edge on a 520 ms spring. The sides lead
-slightly and the corners soften as the pill grows. The glass, messages and composer
+The idle mark fades out over the first 150 ms as the glass expands from the pill's
+bottom edge on a 520 ms spring. On close the mark returns immediately under the card.
+The sides lead slightly and the corners soften as the pill grows. The glass, messages and composer
 stretch just past their resting size together. The text scales uniformly as the
 sides of the glass draw back in.
 The conversation and field lay out at full size immediately so the field can take
@@ -210,6 +211,7 @@ levels (the mic stays off) and grabs 60 frames a second; the scenes worth a clos
 are filmed again four times slower. The second stitches them into an MP4 and a GIF each.
 `MORSE_SNAPSHOT_FILM=1` films them before the usual stills. Add `MORSE_SNAPSHOT_SCENE=chat`
 for the card opening, closing and reversing partway through, or `chat-reduced` for the fade.
+The stitching script rejects either chat film if an entire frame is transparent.
 
 To judge the feel, watch the slow versions, then the real-speed ones, then dictate
 for a day. Things a film can't show: whether 200 ms feels instant under your own finger,
