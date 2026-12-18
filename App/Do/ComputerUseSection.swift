@@ -21,7 +21,6 @@ struct ComputerUseSection: View {
     }
 
     private var note: String {
-        if AppDefaults.launch == .companion { return AppDefaults.companionStatus }
         let key =
             model.doing.keyLabel.isEmpty
             ? "Set a do-it key under Shortcuts." : "Hold \(model.doing.keyLabel), say what to do, let go."
@@ -29,7 +28,7 @@ struct ComputerUseSection: View {
             drive
             ? " Morse moves your pointer and types as you would; touch the mouse or keyboard to take over."
             : " Morse works in the background, without moving your pointer."
-        return key + how
+        return (AppDefaults.launch == .companion ? AppDefaults.companionStatus : key) + how
             + " While it works, the planner you picked for the assistant gets a picture of your screen."
             + " Sending, deleting or paying waits on a 3-second countdown. Esc twice stops."
     }

@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 export calls="$temp/calls"
-for command in pkill pgrep open cp rm; do
+for command in pkill pgrep open cp rm just mv; do
     printf '#!/bin/bash\necho "$0 $*" >>"$calls"\nexit 1\n' >"$temp/$command"
 done
 cat >"$temp/plutil" <<'PLIST'
@@ -44,6 +44,24 @@ bundle=fyi.savi.morse.dev executable="Morse Dev"
 if PATH="$temp:$PATH" bash "$temp/install.sh" "$temp/Morse Dev.app" >"$temp/log" 2>&1 ||
     [[ -f $calls ]] || ! grep -q 'expected Morse Dev' "$temp/log"; then
     echo "install would replace a renamed release"
+    exit 1
+fi
+
+# An interrupted copy must leave the previous Dev intact and running.
+mkdir -p "$temp/retry/Morse Dev.app"
+sed "s|/Applications|$temp/retry|g" scripts/install-app.sh >"$temp/install.sh"
+if PATH="$temp:$PATH" bash "$temp/install.sh" "$temp/Morse Dev.app" >"$temp/log" 2>&1 ||
+    ! grep -q "^$temp/cp " "$calls" || grep -Eq "/(pkill|mv|open) |rm -rf $temp/retry/Morse Dev.app" "$calls"; then
+    echo "install touched the old Dev before the new copy was ready"
+    exit 1
+fi
+
+# Refuse before scoreboard can run paid evaluations or build a live app.
+: >"$calls"
+printf '#!/bin/bash\n[[ $* == "-x Morse" ]]\n' >"$temp/pgrep"
+if PATH="$temp:$PATH" bash scripts/scoreboard.sh --live --cleanup --out "$temp/results" >"$temp/log" 2>&1 ||
+    [[ -s $calls || -d $temp/results ]] || ! grep -q 'Installed Morse is running' "$temp/log"; then
+    echo "live scoreboard did not refuse before setup"
     exit 1
 fi
 

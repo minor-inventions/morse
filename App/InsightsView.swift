@@ -66,7 +66,7 @@ struct InsightsView: View {
     /// Board frame P4: the hint with the user's own key, and an empty line.
     private func nothingYet(_ layout: InsightsLayout) -> some View {
         let keys = model.keys
-        let key = keys.separate ? keys.hold : keys.one
+        let key = AppDefaults.launch == .companion ? nil : (keys.separate ? keys.hold : keys.one)
         let label = HStack(spacing: 0) {
             Text("This week").font(Page.strong).frame(width: cells(Page.total), alignment: .leading)
             Text(0, format: .number).foregroundStyle(Page.quiet)

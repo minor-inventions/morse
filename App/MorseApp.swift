@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import MorseCore
 import SwiftUI
 
@@ -45,13 +46,11 @@ struct MorseApp: App {
         // Dev still held it, even though KeyboardShortcuts cached it as registered.
         for dev in retiring {
             Task {
-                let exits = NSWorkspace.shared.notificationCenter.notifications(
-                    named: NSWorkspace.didTerminateApplicationNotification
-                ).map { _ in () }
-                if !dev.isTerminated {
-                    for await _ in exits where dev.isTerminated { break }
+                let exited = dev.publisher(for: \.isTerminated, options: [.initial, .new])
+                for await terminated in exited.values where terminated {
+                    model.keyMonitor.reclaimShortcuts()
+                    break
                 }
-                model.keyMonitor.reclaimShortcuts()
             }
         }
     }

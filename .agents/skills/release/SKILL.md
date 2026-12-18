@@ -20,7 +20,7 @@ newest beta
 - No `v<version>` tag exists yet for the beta's version (`git tag -l 'v*'`).
 - The `qa` skill's checklist has run on the beta's commit (`docs/qa/compat-matrix.md`): no
   new ❌ in paste or password handling.
-- If a Mac can take over its keyboard for six minutes, score it: `just scoreboard --live
+- If a Mac is free for six minutes with downloaded Morse already closed, run `just scoreboard --live
   --cleanup --version <version>` on the beta's commit. If it says **OVER BUDGET**, stop and
   say which number, by how much, against the last release's row. Add the rows in a small
   PR (`Scoreboard: <version>`).

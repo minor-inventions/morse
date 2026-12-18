@@ -13,6 +13,8 @@ it in and what to report. Run on the commit being released.
 
 `just live-test` takes over the keyboard of the Mac it runs on: the check host when this
 Mac has one and it answers (`docs/check-host.md`), else this one; `--here` keeps it here.
+The downloaded Morse must already be closed on the test host. If it's running, leave it
+alone and wait for a free host through the coordinator.
 The matrix is about apps on that Mac, so say which one you tested. Check nobody is using it
 first (on the host: `ssh <host> "ioreg -c IOHIDSystem"` and the same awk):
 
@@ -33,7 +35,7 @@ script stops by itself if the target app loses the front.
    - the `Morse saw front: …` line: the place, and `password field true` on the password
      page.
 3. `just live-test-release --runs 4` for speed numbers like an installed Morse's.
-4. Put the installed Morse back: `just install`, or Savi reopens it.
+4. If needed, restore Morse Dev with `just install`. Leave downloaded Morse untouched.
 
 Agents don't drive terminals, IDEs, Messages or the Claude app (a paste there can run a
 command, reach a real person, or land in the agent's own box). Those are hand tests.
