@@ -129,8 +129,8 @@ Clicked with an assistant picked, the pill opens into one card, after the answer
 macOS's Siri (`App/ChatCardGlass.swift`): dark Liquid Glass whatever the Mac's appearance,
 400 pt wide with 26 pt corners, lightest at the top and darkest at the bottom. It fades in
 while growing from 96% from its bottom edge, with the face's timing (200 ms in, 100 ms out;
-Reduce Motion: a fade). The capsule draws no glass of its own while the card is open. The
-card's bottom is the composer (`App/ComposeFace.swift`): one capsule field and, while it's
+Reduce Motion: a fade). The composer (`App/ComposeFace.swift`) takes its own height at the
+bottom of the card and shares its glass. It has one capsule field and, while it's
 empty, a round mic beside it; once there are words, a white send arrow takes the mic's place
 inside the field. Above it, the conversation (`App/ChatCard.swift`), 360 pt tall, one turn per
 request, 24 pt apart: your words as light pills with dark text on the right, Morse's as plain
@@ -151,8 +151,9 @@ click again to fold it. The same applies to a completed typing chip. During Driv
 the user's own input still stops the task. The same countdown buttons appear in that
 row. If the pointer was over an expandable step when the countdown appeared, the action
 button waits 350 ms before accepting a click intended for that step. The × and Esc work
-immediately. The full reply appears in white in the same place. In Drive mode, click the
-reply to bring back the composer.
+immediately. The full reply appears in white in the same place. In Drive mode, a question
+brings back the composer and any answer buttons. For other replies, click the reply
+to bring back the composer.
 What Morse says never becomes a step chip. Its closing words, or the last thing it said,
 become the reply. A request from the shortcut starts with the pill on its own.
 Click the working pill in Background mode to open the card and reply.

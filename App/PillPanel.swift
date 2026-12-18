@@ -256,9 +256,10 @@ final class PillPanel {
 
     /// Puts `stage` on screen the way `move` says (docs/design/pill-motion.md).
     private func apply(_ move: Pill.Move, _ stage: PillStage) {
-        let motion = Pill.Motion.of(move, reduceMotion: reduceMotion)
-        model.motion = motion
-        withAnimation(motion.shape?.animation) { model.stage = stage }
+        // PillView animates the change. A separate animation transaction here can render
+        // the new chat turns with the preceding stage and leave the composer hidden.
+        model.motion = Pill.Motion.of(move, reduceMotion: reduceMotion)
+        model.stage = stage
     }
 
     private func settleLater() {
