@@ -7,7 +7,7 @@ import SwiftUI
 
     /// Debug only. The Insights page in board frames P1–P5 (spec #251): `insights-said`
     /// (pointing at the day 8 days back, P1), `insights-said-dark` (P2), `insights-first-week`
-    /// (P3), `insights-empty` (P4) and `insights-milestone` (P5, the day the total passes
+    /// (P3, pointing at its first day, whose tip must stay clear of the sidebar), `insights-empty` (P4) and `insights-milestone` (P5, the day the total passes
     /// 100,000), the spread in a 1500-point window (`insights-wide-*`), the narrowest window
     /// (`insights-narrow-*`), then the sparse states
     /// (`SnapshotSparse.swift`). The real counts are put back after.
@@ -26,10 +26,11 @@ import SwiftUI
             }
             let today = Calendar.current.startOfDay(for: .now)
             let pointed = Calendar.current.date(byAdding: .day, value: -8, to: today)
+            let firstDay = Calendar.current.date(byAdding: .day, value: -2, to: today)
             for (state, appearance, totals, day) in [
                 ("said", NSAppearance(named: .aqua), Self.madeUpTotals, pointed),
                 ("said-dark", NSAppearance(named: .darkAqua), Self.madeUpTotals, nil),
-                ("first-week", NSAppearance(named: .aqua), Self.firstWeekTotals, nil),
+                ("first-week", NSAppearance(named: .aqua), Self.firstWeekTotals, firstDay),
                 ("empty", NSAppearance(named: .aqua), DailyTotals(), nil),
                 ("milestone", NSAppearance(named: .aqua), Self.milestoneTotals, nil),
             ] {
