@@ -5,7 +5,7 @@ import Synchronization
 
 extension LocalTextModel {
     static func makeAppleEngine() -> (any LocalTextEngine)? {
-        guard #available(macOS 26, *) else { return nil }
+        guard #available(macOS 26, *), appleAvailable else { return nil }
         return AppleText()
     }
 }
@@ -17,7 +17,7 @@ extension ModelProviders {
         _ model: LocalTextModel, refused: (@Sendable (String) -> Void)? = nil
     ) async throws -> any Cleanup {
         let engine = model == .apple ? LocalTextModel.makeAppleEngine() : downloadedEngine
-        guard let engine, engine.isInstalled else { throw CleanupError.localUnavailable }
+        guard let engine else { throw CleanupError.localUnavailable }
         await engine.prewarm()
         var cleanup = LocalCleanup(model: model, engine: engine)
         cleanup.refused = refused

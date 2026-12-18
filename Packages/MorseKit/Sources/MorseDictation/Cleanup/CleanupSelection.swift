@@ -50,9 +50,9 @@ extension CleanupSettings {
             guard let connection = anthropic(model) else { return Unavailable(.noKey) }
             return connection
         case .openAIChat:
-            guard let server else { return Unavailable(.badAddress) }
+            guard server != nil else { return Unavailable(.badAddress) }
             guard !model.isEmpty else { return Unavailable(.noModel) }
-            guard let connection = chatCompletions(provider, server: server, model: model) else {
+            guard let connection = chatCompletions(model: model) else {
                 return Unavailable(.noKey)
             }
             return connection
