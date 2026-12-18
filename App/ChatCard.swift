@@ -16,13 +16,15 @@ struct ChatBubbles: View {
     @State private var unfolded: Set<String> = []
 
     var body: some View {
+        let currentPill = model.chatPill
         let locked = !model.canExpand || (!composing && model.expansion.open == nil)
         ScrollView {
             VStack(spacing: Look.Space.x24) {
                 ForEach(model.chat) { turn in
+                    let current = turn.id == model.chat.last?.id ? currentPill : nil
                     TurnView(
                         turn: turn, unfolded: unfolded.contains(turn.id), answers: answering ? turn.choices : [],
-                        latest: turn.id == model.chat.last?.id, model: model
+                        message: turn.message(during: current), model: model
                     ) {
                         if unfolded.contains(turn.id) { unfolded.remove(turn.id) } else { unfolded.insert(turn.id) }
                     }
@@ -55,13 +57,11 @@ private struct TurnView: View {
     let turn: Chat.Turn
     let unfolded: Bool
     let answers: [String]
-    let latest: Bool
+    let message: Chat.Message?
     let model: PillPanel.Model
     let toggle: () -> Void
 
     var body: some View {
-        // The countdown ticks without changing the transcript. Observe it in the row that draws it.
-        let message = turn.message(during: latest ? model.chatPill : nil)
         VStack(spacing: Look.Space.x8) {
             if let day = turn.day {
                 Text(day)

@@ -100,6 +100,11 @@
                         "chat-countdown-long",
                         SharedPill.shown(dictation: .idle, session: DoCoordinator.deleteCountdown), true
                     ),
+                    // Switch motion on the same action before sending the next gate through the live row.
+                    (
+                        "chat-countdown-long-reduced",
+                        SharedPill.shown(dictation: .idle, session: DoCoordinator.deleteCountdown), true
+                    ),
                     (
                         "chat-countdown-reduced",
                         SharedPill.shown(dictation: .idle, session: DoCoordinator.reducedCountdown), true
