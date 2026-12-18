@@ -19,7 +19,7 @@ final class AppModel {
     var phase = Pill.Phase.loading {
         didSet {
             if phase != .problem { currentProblem = nil }
-            if phase != .working { dictation.clearCleanupNotice() }
+            dictation.phaseChanged(to: phase)
             showPill()
         }
     }

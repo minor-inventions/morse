@@ -8,8 +8,7 @@ extension DictationSession {
     /// Watch only this recording. Its release or Esc ends the watch too.
     func watchForMicStall(take: Int) async {
         while takes.recording == take, !Task.isCancelled {
-            guard host != nil else { return cancel() }
-            guard host?.phase == .listening else { return }
+            guard host?.phase == .listening else { return cancel() }
             if recorder.isStalled {
                 host?.resetDictationKeys()
                 // Even if a chunk arrives while stop drains the tail, we ended

@@ -92,6 +92,57 @@ import Testing
         #expect(mic.stops.withLock { $0 } == 1)
     }
 
+    enum StopEvent: CaseIterable {
+        case phaseChange, keyRelease, handsFreeWatch
+    }
+
+    @Test("An error during recording stops the mic without replacing the error", arguments: StopEvent.allCases)
+    func recordingError(event: StopEvent) async throws {
+        let session = session()
+        let host = DraftHost()
+        session.host = host
+        let mic = SilentSource()
+        let started = session.takes.begin()
+        let take = try #require(started)
+        host.phase = .listening
+        try session.recorder.start(from: mic)
+
+        // Exercise the two fallback paths without forwarding the phase change.
+        if event == .phaseChange { host.session = session }
+        host.phase = .problem
+        switch event {
+        case .phaseChange: break
+        case .keyRelease: session.finish(trimQuiet: false)
+        case .handsFreeWatch: await session.watchForMicStall(take: take)
+        }
+        session.audio.sync {}
+        #expect(mic.stops.withLock { $0 } == 1)
+        #expect(!session.busy)
+        #expect(host.phase == .problem)
+        session.finish(trimQuiet: false)
+        #expect(host.keyResets == 1)
+    }
+
+    @Test("A normal release keeps the take for transcription when the host switches to working")
+    func normalRelease() throws {
+        let session = session()
+        let host = DraftHost()
+        session.host = host
+        host.session = session
+        let mic = SilentSource()
+        let started = session.takes.begin()
+        let take = try #require(started)
+        host.phase = .listening
+        try session.recorder.start(from: mic)
+
+        session.finish(trimQuiet: false)
+        #expect(host.phase == .working)
+        #expect(session.takes.awaitingAudio(take))
+        #expect(host.keyResets == 0)
+        session.audio.sync {}
+        #expect(mic.stops.withLock { $0 } == 1)
+    }
+
     @Test("A released reply reaches the original draft without touching history")
     func draftDelivery() throws {
         let session = session()
@@ -113,13 +164,17 @@ import Testing
 @MainActor
 private final class DraftHost: DictationHost {
     var draft = Chat.Draft()
-    var phase = Pill.Phase.working
+    weak var session: DictationSession?
+    var phase = Pill.Phase.working {
+        didSet { session?.phaseChanged(to: phase) }
+    }
     let howTo = ""
     let keepHistory = true
     func micAllowed() -> Bool { false }
     func beginDictation() -> Chat.Draft.Recording? { nil }
     func dictationSource() -> (any AudioSource)? { nil }
-    func resetDictationKeys() {}
+    var keyResets = 0
+    func resetDictationKeys() { keyResets += 1 }
     func showPill() {}
     func fail(_ problem: Problem, detail: String?) { Issue.record("Unexpected failure") }
     func showResult(problem: Problem?, status: String, landed: Bool) {
