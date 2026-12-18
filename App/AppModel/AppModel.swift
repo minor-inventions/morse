@@ -188,6 +188,14 @@ final class AppModel {
             }
             self?.loadVoice()
         }
+        #if DEBUG
+            // A film without an output folder only checks signed startup. It needs no pill or speech models.
+            if AppDefaults.snapshotting, WindowTrace.snapshotsFolder == nil,
+                ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_FILM"] == "only"
+            {
+                return
+            }
+        #endif
         useKeys()
         if AppDefaults.launch != .companion {
             Task { await prepare() }

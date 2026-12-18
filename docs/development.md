@@ -73,6 +73,10 @@ For unattended pill frames use `just snapshots <folder> MORSE_SNAPSHOT_FILM=only
 The helper opens Dev in the background. Full stills, popovers, sheets and window
 traces use native windows and can change focus. Run those only on a free desktop.
 
+For a signed startup check, `just run --here MORSE_SNAPSHOT_FILM=only` without a
+snapshot folder opens Debug in the background with input off and skips the pill,
+recording and speech model preparation. Quit Morse Dev after the check.
+
 Only `scripts/release.sh` builds Morse, and it refuses to ship Morse Dev. Tools run from the repo
 (`just eval --cleanup`, `just do`) read Morse Dev's settings and keys once it has run on this
 Mac, Morse's before that. If a switch is on but Morse still says no, Allow… clears its own
