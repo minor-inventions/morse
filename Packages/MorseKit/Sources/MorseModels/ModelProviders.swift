@@ -6,6 +6,7 @@ import Synchronization
 public enum ProviderConnection: Hashable, Sendable {
     case api(CleanupProvider)
     case chatGPT(UUID)
+    case claudeCLI
 
     public static let openAI = Self.api(.openAI)
     public static let anthropic = Self.api(.anthropic)
@@ -15,6 +16,7 @@ public enum ProviderConnection: Hashable, Sendable {
         switch self {
         case .api(let provider): provider.name
         case .chatGPT: "ChatGPT"
+        case .claudeCLI: "Claude Code CLI"
         }
     }
 
@@ -30,7 +32,7 @@ public enum ProviderConnection: Hashable, Sendable {
 
     package var requiresCatalog: Bool {
         switch self {
-        case .chatGPT: true
+        case .chatGPT, .claudeCLI: true
         case .api: usesPublicCatalog
         }
     }
@@ -87,6 +89,7 @@ public struct ModelProviders: Sendable {
     let http: any HTTP
     let router: OpenRouterCatalog
     public let chatGPT: ChatGPTAccounts
+    var claudeCLI: ClaudeCLI?
 
     public init(
         keys: any KeyStore = Keychain(), http: any HTTP = URLSession.cleanup,

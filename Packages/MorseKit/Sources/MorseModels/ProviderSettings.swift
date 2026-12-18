@@ -3,7 +3,7 @@ import Observation
 
 /// A settings row. Fixed APIs have exactly one credential each.
 public enum ProviderItem: Hashable, Sendable {
-    case api(CleanupProvider), chatGPT(UUID?), onDevice
+    case api(CleanupProvider), chatGPT(UUID?), claudeCLI, onDevice
 
     public var name: String {
         switch self {
@@ -11,6 +11,7 @@ public enum ProviderItem: Hashable, Sendable {
             if provider == .openAI || provider == .anthropic { return provider.name + " API" }
             return provider.name
         case .chatGPT: return "ChatGPT"
+        case .claudeCLI: return ProviderConnection.claudeCLI.name
         case .onDevice: return "Local"
         }
     }
@@ -24,6 +25,7 @@ public enum ProviderItem: Hashable, Sendable {
             case .decisions: provider.decisions != nil
             }
         case .chatGPT: operation != .decisions
+        case .claudeCLI: operation == .assistant
         case .onDevice: operation == .cleanup
         }
     }
@@ -32,6 +34,7 @@ public enum ProviderItem: Hashable, Sendable {
         switch self {
         case .api(let provider): provider.assistant
         case .chatGPT: .chatGPT
+        case .claudeCLI: .claudeCLI
         default: nil
         }
     }
@@ -42,6 +45,7 @@ extension ProviderConnection {
         switch self {
         case .api(let provider): .api(provider)
         case .chatGPT(let id): .chatGPT(id)
+        case .claudeCLI: .claudeCLI
         }
     }
 
@@ -100,7 +104,8 @@ public final class ProviderSettings {
 
     public var all: [ProviderItem] {
         let plans: [ProviderItem] = assistant.chatGPTIDs.map { .chatGPT($0) } + [.chatGPT(nil)]
-        return plans + CleanupProvider.all.map(ProviderItem.api)
+        let cli: [ProviderItem] = assistant.providers.claudeCLI == nil ? [] : [.claudeCLI]
+        return plans + CleanupProvider.all.map(ProviderItem.api) + cli
     }
 
     public func profile(_ item: ProviderItem) -> ChatGPTAccount? {
@@ -112,6 +117,7 @@ public final class ProviderSettings {
     public func connection(_ item: ProviderItem) -> ProviderConnection? {
         switch item {
         case .chatGPT(let id?): return .chatGPT(id)
+        case .claudeCLI: return assistant.providers.claudeCLI == nil ? nil : .claudeCLI
         default: return item.cloud?.apiConnection
         }
     }
@@ -179,6 +185,7 @@ public final class ProviderSettings {
     public func status(_ item: ProviderItem) -> String {
         if let problem = problem(item) { return problem }
         if item == .onDevice { return "On this Mac" }
+        if item == .claudeCLI && catalogs[.claudeCLI] != nil { return "Models loaded" }
         if case .chatGPT(let id?) = item, profile(.chatGPT(id))?.status == .ready { return "Signed in" }
         if hasKey(item) { return "Key saved" }
         if case .api(let provider) = item, !cleanup.needsKey(for: provider) { return "On this Mac" }
@@ -282,6 +289,8 @@ public final class ProviderSettings {
         let source = choice.connection
         guard source.item.supportsModel(.assistant), !choice.modelID.isEmpty else { return false }
         switch source {
+        case .claudeCLI:
+            guard assistant.providers.claudeCLI != nil, catalogs[source] != nil else { return false }
         case .api(let provider):
             guard canUse(provider) else { return false }
         case .chatGPT:
@@ -315,6 +324,7 @@ public final class ProviderSettings {
 
     /// Discovery is explicit. A stale request cannot overwrite a newer catalog or a replaced credential.
     public func load(_ source: ProviderConnection, for operation: ProviderModel.Operation = .assistant) async throws {
+        guard source != .claudeCLI || source.item.supportsModel(operation) else { throw AssistantError.badModel }
         if operation == .decisions {
             guard source.usesPublicCatalog, source.item.supportsModel(operation),
                 case .api(let preset) = source, canUse(preset)
@@ -371,20 +381,5 @@ public final class ProviderSettings {
         issues[source.item] = nil
         cleanup.credentialChanged(source.slot)
         if profile.status == .signedOut, cleanup.source == source.item { cleanup.enabled = false }
-    }
-}
-
-extension ProviderSettings {
-    public var configured: [ProviderItem] {
-        all.filter { item in
-            if item == .onDevice || item == .chatGPT(nil) { return false }
-            if case .chatGPT = item { return true }
-            if case .api(let provider) = item, provider.editableAddress {
-                // Keys are scoped to a host. An optional localhost key doesn't
-                // mean every suggested port on that host is configured.
-                return cleanup.hasServer(provider)
-            }
-            return hasKey(item) || !usedFor(item).isEmpty
-        }
     }
 }

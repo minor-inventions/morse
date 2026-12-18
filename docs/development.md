@@ -141,6 +141,22 @@ milliseconds, never text.
 
 ## Tests and evals
 
+`just test --filter ClaudeCLI` exercises an offline Assistant prototype. Tests inject a
+fake executable and temporary home. Each planner turn uses a fresh working directory and
+JSON pipes. The fake receives synthetic task text, corrections and an optional JPEG. Morse
+reads the streamed commands and retains control of permissions and execution. The CLI
+connection has no Cleanup or Decisions adapter. Neither path has a measured CLI latency
+budget or verified eligibility for automatic calls.
+
+The app has no path to launch an installed CLI. [Anthropic’s terms for running Claude
+Code](https://code.claude.com/docs/en/legal-and-compliance) distinguish running an unmodified
+binary from offering account access in another product. Anthropic describes
+[`claude -p`](https://code.claude.com/docs/en/headless) as an Agent SDK interface.
+[SDK guidance](https://code.claude.com/docs/en/agent-sdk/overview) restricts offering
+Claude login or plan limits without prior approval. A task started in Morse does not
+establish permission to route it through a subscription. The fake cannot verify actual
+billing, managed settings, logs, history, remote sharing or sidebar visibility.
+
 `just test` runs the unit tests in a few seconds and needs no permissions. While working on
 one area, run one suite: `just test --filter <Name>`.
 

@@ -5,7 +5,7 @@ extension ProviderItem {
     private var asset: String? {
         switch self {
         case .api(.openAI): "platform"
-        case .api(.other), .onDevice: nil
+        case .api(.other), .onDevice, .claudeCLI: nil
         case .api(let provider): provider.id
         case .chatGPT: "chatgpt"
         }

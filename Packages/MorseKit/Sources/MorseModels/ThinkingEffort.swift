@@ -31,7 +31,7 @@ extension ModelSelection {
             default: return []
             }
         case .openRouter: return catalogEfforts
-        case nil: return []
+        case .claudeCLI, nil: return []
         case .anthropic:
             switch modelID {
             case CleanupModel.claudeHaiku.id, CleanupModel.claudeSonnet.id, CleanupModel.claudeOpus.id:

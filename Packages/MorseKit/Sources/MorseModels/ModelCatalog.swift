@@ -15,6 +15,9 @@ extension ModelProviders {
     public func models(for connection: ProviderConnection) async throws -> [ProviderModel] {
         var request: URLRequest
         switch connection {
+        case .claudeCLI:
+            guard let claudeCLI else { throw AssistantError.notSetUp("Claude Code CLI is unavailable.") }
+            return try await claudeCLI.models()
         case .chatGPT(let id):
             return try await chatGPT.withAccess(to: id) { token in
                 var request = URLRequest(url: OpenAICompatibleCleanup.openAI.appending(path: "models"))

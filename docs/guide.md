@@ -457,6 +457,10 @@ like Raycast, Maccy and Paste don't keep it, and never sent to your other device
 Universal Clipboard. After a private paste Morse restores the previous clipboard
 on this Mac only, or clears it if it was marked as a password too. A newer copy wins.
 
+The Anthropic API connection uses the key you choose in Morse. Morse does not launch
+Claude Code or use its sign-in for Assistant, Cleanup or safety checks. The CLI adapter
+is an offline test prototype.
+
 It goes online for these, and nothing else:
 - Downloading models: the speech models, Gemma 4 E2B (by itself if cleanup
   still uses Qwen3, which it replaces) and the Kokoro voice, each from a fixed version on

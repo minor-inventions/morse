@@ -33,7 +33,7 @@ struct AssistantModelField: View {
             } icon: {
                 ProviderMark(item: item)
             }
-            if source?.usesPublicCatalog != true { TextField("Model ID", text: $model) }
+            if source?.usesPublicCatalog != true && source != .claudeCLI { TextField("Model ID", text: $model) }
             if let source, task == .assistant || source.usesPublicCatalog {
                 CatalogPicker(
                     settings: settings, source: source, operation: task == .cleanup ? .cleanup : .assistant,

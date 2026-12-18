@@ -20,10 +20,10 @@ public final class AssistantSettings {
 
     /// The cloud providers with an assistant adapter.
     public enum Cloud: String, CaseIterable, Sendable {
-        case openAI, anthropic, chatGPT, openRouter
+        case openAI, anthropic, chatGPT, openRouter, claudeCLI
 
         package var preset: CleanupProvider? { CleanupProvider.all.first { $0.assistant == self } }
-        public var name: String { preset?.name ?? "ChatGPT" }
+        public var name: String { self == .claudeCLI ? ProviderConnection.claudeCLI.name : preset?.name ?? "ChatGPT" }
         var apiConnection: ProviderConnection? { preset.map(ProviderConnection.api) }
         public var suggestedModel: String { preset?.models.first?.id ?? "" }
 
@@ -108,7 +108,9 @@ public final class AssistantSettings {
         let savedBrain =
             savedCloud.distinctMode && mode == savedCloud.rawValue
             ? Brain.cloud : mode.flatMap(Brain.init(rawValue:)) ?? .off
-        brain = stored.map { Cloud(rawValue: $0) == nil } == true ? .off : savedBrain
+        // A CLI account can change outside Morse. Never resume one from preferences.
+        let unavailable = savedCloud == .claudeCLI || stored.map { Cloud(rawValue: $0) == nil } == true
+        brain = unavailable ? .off : savedBrain
         cloud = savedCloud
         let paused = mode?.hasPrefix("paused.") == true
         let cut = mode.flatMap { AssistantSettings.cutBrains[paused ? String($0.dropFirst("paused.".count)) : $0] }
@@ -124,6 +126,12 @@ public final class AssistantSettings {
         cloudModels = defaults.dictionary(forKey: Keys.models) as? [String: String] ?? [:]
         localVoice = defaults.string(forKey: Keys.localVoice).flatMap(LocalVoice.init(rawValue:)) ?? .kokoro
         updateSelection()
+    }
+
+    /// Internal injection only. No app path connects the installed CLI.
+    func attach(_ cli: ClaudeCLI) {
+        guard providers.claudeCLI == nil else { return }
+        providers.claudeCLI = cli
     }
 
     private func saveDestination() {
@@ -197,6 +205,7 @@ public final class AssistantSettings {
                 guard let chatGPTAccount, chatGPTAccount.status == .ready else { return nil }
                 return .chatGPT(chatGPTAccount.id)
             }
+            if cloud == .claudeCLI { return providers.claudeCLI == nil ? nil : .claudeCLI }
             return cloud.apiConnection
         }
     }

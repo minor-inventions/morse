@@ -10,10 +10,49 @@ private final class AgentJob: Sendable {
     }
 }
 
-/// A long-lived local helper's pipes (Control's Cua Driver): newline-framed JSON in and out,
+/// A helper or planner's pipes: newline-framed JSON in and out,
 /// with a deadline per request. All blocking I/O runs on its owner's serial queue. Neither a
 /// line of its output nor its command line should ever appear in the app log.
 package final class AgentProcess {
+    static func run<Result: Sendable>(
+        on queue: DispatchQueue, timeout: TimeInterval,
+        launch: @escaping @Sendable (URL) throws -> Process,
+        _ action: @escaping @Sendable (AgentProcess) throws -> Result
+    ) async throws -> Result {
+        let job = AgentJob()
+        let result: Result = try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                queue.async {
+                    continuation.resume(
+                        with: Swift.Result {
+                            try job.check()
+                            let manager = FileManager.default
+                            let workspace = manager.temporaryDirectory.appending(path: UUID().uuidString)
+                            do {
+                                try manager.createDirectory(
+                                    at: workspace, withIntermediateDirectories: false,
+                                    attributes: [.posixPermissions: 0o700])
+                                defer { try? manager.removeItem(at: workspace) }
+                                let process = try launch(workspace)
+                                let pipe = try AgentProcess(process, job: job, timeout: timeout)
+                                defer { pipe.close() }
+                                return try action(pipe)
+                            } catch {
+                                if error is AssistantError || error is CancellationError {
+                                    throw error
+                                }
+                                throw AssistantError.unreachable
+                            }
+                        })
+                }
+            }
+        } onCancel: {
+            job.cancel()
+        }
+        try job.check()
+        return result
+    }
+
     private let child: Process
     private let input = Pipe()
     private let output = Pipe()
@@ -22,9 +61,13 @@ package final class AgentProcess {
     private var pending = Data()
 
     /// One serial owner, and a separate deadline per transaction (`beginRequest`).
-    package init(helper child: Process, timeout: TimeInterval) throws {
+    package convenience init(helper child: Process, timeout: TimeInterval) throws {
+        try self.init(child, job: AgentJob(), timeout: timeout)
+    }
+
+    private init(_ child: Process, job: AgentJob, timeout: TimeInterval) throws {
         self.child = child
-        job = AgentJob()
+        self.job = job
         deadline = .now + .seconds(timeout)
         child.standardInput = input
         child.standardOutput = output
@@ -53,6 +96,17 @@ package final class AgentProcess {
             Thread.sleep(forTimeInterval: 0.01)
         }
         if child.isRunning { kill(child.processIdentifier, SIGKILL) }
+    }
+
+    /// The request deadline may have passed. Give the agent one nonblocking
+    /// cancellation notification, then close its input even if it stopped reading.
+    func cancel(_ message: [String: Any]) {
+        guard var frame = try? JSONSerialization.data(withJSONObject: message) else { return }
+        frame.append(10)
+        let file = input.fileHandleForWriting.fileDescriptor
+        var item = pollfd(fd: file, events: Int16(POLLOUT), revents: 0)
+        guard poll(&item, 1, 0) == 1, item.revents == item.events else { return }
+        _ = frame.withUnsafeBytes { write(file, $0.baseAddress, $0.count) }
     }
 
     private func wait(_ file: Int32, for events: Int32) throws {

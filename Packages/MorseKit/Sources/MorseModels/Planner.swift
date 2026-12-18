@@ -82,6 +82,9 @@ extension ModelProviders {
         guard !model.isEmpty else { throw AssistantError(CleanupError.noModel) }
         let override = effort.flatMap { selection.supportedEfforts.contains($0) ? $0 : nil }
         switch selection.connection {
+        case .claudeCLI:
+            guard let claudeCLI else { throw AssistantError.notSetUp("Claude Code CLI is unavailable.") }
+            return ClaudeCLIPlanner(client: claudeCLI, model: model)
         case .chatGPT(let id):
             return ResponsesPlanner(model: model, access: .plan(id, chatGPT, renew: true), http: http, effort: override)
         case .api(let provider):
@@ -90,7 +93,7 @@ extension ModelProviders {
             switch provider.assistant {
             case .openRouter:
                 return OpenRouterPlanner(model: model, key: key, http: http, catalog: router, effort: override)
-            case .chatGPT, nil: throw AssistantError.badModel
+            case .chatGPT, .claudeCLI, nil: throw AssistantError.badModel
             case .openAI:
                 return ResponsesPlanner(
                     model: model, access: .key(key), http: http, effort: override)
