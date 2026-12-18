@@ -171,13 +171,16 @@ struct InsightsPageTests {
         #expect(page(totals).totalWords == "1,384 words")
     }
 
-    @Test("The key is one row where it fits, a shorter row beside a short tape, else one item a line")
+    @Test("The key is one row where it fits, a shorter row beside a short tape, else one item a line, never cut")
     func keyFits() {
-        #expect(InsightsPage.key.cells == 79)
+        #expect(InsightsPage.key.cells == 73)
         #expect(InsightsPage.compactKey.cells <= 56)
-        #expect(InsightsPage.key(room: 79) == InsightsPage.key)
+        #expect(InsightsPage.key(room: 73) == InsightsPage.key)
         #expect(InsightsPage.key(room: 60) == InsightsPage.compactKey)
         #expect(InsightsPage.key(room: 40) == .init(items: InsightsPage.key.items, oneRow: false))
+        // The narrowest window's 34 columns: "a wider gap is a day off" doesn't fit beside its marks.
+        #expect(InsightsPage.key(room: 34) == .init(items: InsightsPage.compactKey.items, oneRow: false))
+        #expect(InsightsPage.key(room: 34).cells <= 34)
     }
 
     @Test("Each tape line prints its first day and its words, reads as one VoiceOver item, and names each day")

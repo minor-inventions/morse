@@ -22,6 +22,18 @@
             try? await Task.sleep(for: .milliseconds(250))
         }
 
+        /// For snapshots: scrolls each scroll view to its end, or back to its top.
+        func snapshotScroll(toEnd end: Bool) async {
+            for scroll in snapshotScrollViews {
+                guard let document = scroll.documentView else { continue }
+                let bottom = max(0, document.bounds.height - scroll.contentView.bounds.height)
+                let y = document.isFlipped == end ? bottom : 0
+                scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
+                scroll.reflectScrolledClipView(scroll.contentView)
+            }
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+
         private var snapshotScrollViews: [NSScrollView] {
             func scrollViews(in view: NSView) -> [NSScrollView] {
                 let own = (view as? NSScrollView).map { [$0] } ?? []

@@ -27,6 +27,9 @@ public struct Tape: Equatable, Sendable {
     /// after this week's line. A busy week shortens every dash until its line fits; 7 days of
     /// the shortest dash take 27. The Insights page passes its own.
     public static let widest = 48
+    /// The longest a line can be at the shortest dash: 7 days of 3 cells, a cell between each.
+    /// Any week fits in this many cells.
+    public static let shortest = 7 * dashCells.lowerBound + 6 * between
 
     /// `widest`: the most cells a line may take.
     public init(_ totals: DailyTotals, today: Date, calendar: Calendar, widest: Int = Tape.widest) {

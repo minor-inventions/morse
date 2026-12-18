@@ -2,13 +2,18 @@ import MorseShell
 import SwiftUI
 
 /// The Insights page's tape: one line per week with its first day and its words, the apps
-/// this week beside it when there's room, and the key. Pointing at a day shows its words
-/// and dictations right under it.
+/// this week beside it, under it or (in the spread) on the other page, and the key. Pointing
+/// at a day shows its words and dictations right under it.
 struct InsightsTapeBlock: View {
+    /// Where this week's apps go: beside the tape, under it, or not here (the spread's left page).
+    enum Apps { case beside, below, elsewhere }
+
     let readout: InsightsPage
-    let roomy: Bool
-    /// The page's width in cells.
+    let apps: Apps
+    /// The width this block gets, in cells.
     let columns: Int
+    /// Each week's label and total on a row above its marks (`InsightsLayout.stacksTape`).
+    let stacked: Bool
     @Binding var hovered: Date?
     let appName: (String) -> String
 
@@ -21,23 +26,27 @@ struct InsightsTapeBlock: View {
         let below = readout.apps.isEmpty || readout.lines.count >= readout.apps.count + 1
         let beside = InsightsPage.key(room: under - (readout.apps.isEmpty ? 0 : Page.apps + 2))
         VStack(alignment: .leading, spacing: 0) {
-            if roomy {
+            switch apps {
+            case .beside:
                 HStack(alignment: .top, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
                         lines
                         if !below { key(beside) }
                     }
                     Spacer(minLength: cells(2))
-                    if !readout.apps.isEmpty { apps }
+                    if !readout.apps.isEmpty { InsightsApps(readout: readout, appName: appName) }
                 }
                 if below { key(InsightsPage.key(room: under)) }
-            } else {
+            case .elsewhere:
+                lines
+                key(InsightsPage.key(room: under))
+            case .below:
                 // Too narrow to indent the key under the marks: it starts at the margin.
                 lines
                 key(InsightsPage.key(room: columns), indent: false)
                 if !readout.apps.isEmpty {
                     gap
-                    apps
+                    InsightsApps(readout: readout, appName: appName)
                 }
             }
         }
@@ -46,30 +55,54 @@ struct InsightsTapeBlock: View {
     private var lines: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(readout.lines.enumerated()), id: \.offset) { _, line in
-                HStack(spacing: 0) {
-                    Group {
-                        Text(line.label).frame(width: cells(Page.total), alignment: .leading)
-                        Text(line.words).fixedSize().frame(width: cells(Page.totalWidth), alignment: .trailing)
+                Group {
+                    if stacked {
+                        // Too narrow for both on a row: the label and total, then the marks from the margin.
+                        VStack(alignment: .leading, spacing: 0) {
+                            label(line).frame(height: Page.row)
+                            marks(line).frame(height: Page.row)
+                            if line.isThisWeek, let number = readout.milestone {
+                                crossed(number).frame(height: Page.row)
+                            }
+                        }
+                    } else {
+                        HStack(spacing: 0) {
+                            label(line)
+                            Color.clear.frame(width: cells(Page.tape - Page.total - Page.totalWidth))
+                            marks(line)
+                        }
+                        .frame(height: Page.row)
                     }
-                    .font(line.isThisWeek ? Page.strong : Page.text)
-                    .foregroundStyle(line.isThisWeek ? Page.ink : Page.quiet)
-                    .accessibilityHidden(true)
-                    Color.clear.frame(width: cells(Page.tape - Page.total - Page.totalWidth))
-                    let crossed = line.isThisWeek ? readout.milestone : nil
-                    TapeLine(
-                        marks: line.days.map(\.mark), scale: .page, companion: line.isThisWeek,
-                        hovered: line.days.first { $0.date == hovered }?.mark.start, looksUp: crossed != nil
-                    )
-                    .overlay(alignment: .topLeading) { pointers(line) }
-                    .overlay(alignment: .topLeading) { crossed.map { milestone($0, after: line) } }
-                    .zIndex(1)
                 }
-                .frame(height: Page.row)
                 .zIndex(line.days.contains { $0.date == hovered } ? 1 : 0)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(line.spoken)
             }
         }
+    }
+
+    /// "3 Dec   8,034", or "This week" in bold.
+    private func label(_ line: InsightsPage.Line) -> some View {
+        HStack(spacing: 0) {
+            Text(line.label).frame(width: cells(Page.total), alignment: .leading)
+            Text(line.words).fixedSize().frame(width: cells(Page.totalWidth), alignment: .trailing)
+        }
+        .font(line.isThisWeek ? Page.strong : Page.text)
+        .foregroundStyle(line.isThisWeek ? Page.ink : Page.quiet)
+        .accessibilityHidden(true)
+    }
+
+    /// A week's marks and their hover targets; this week's with the companion, and the
+    /// milestone above it on its day (under it when the tape is stacked).
+    private func marks(_ line: InsightsPage.Line) -> some View {
+        let number = line.isThisWeek && !stacked ? readout.milestone : nil
+        return TapeLine(
+            marks: line.days.map(\.mark), scale: .page, companion: line.isThisWeek,
+            hovered: line.days.first { $0.date == hovered }?.mark.start, looksUp: number != nil
+        )
+        .overlay(alignment: .topLeading) { pointers(line) }
+        .overlay(alignment: .topLeading) { number.map { milestone($0, after: line) } }
+        .zIndex(1)
     }
 
     /// Board frame P5: "crossed 100,000 today" on the row above the companion, starting where
@@ -79,11 +112,16 @@ struct InsightsTapeBlock: View {
         func end(_ line: InsightsPage.Line?) -> Int { line?.days.last.map { $0.mark.start + $0.mark.cells } ?? 0 }
         let above = readout.lines.dropLast().last
         let cells = max(end(line), end(above))
-        return (Text("crossed ") + Text(number).font(Page.strong) + Text(" today"))
-            .fixedSize()
+        return crossed(number)
             .frame(height: Page.row)
             .offset(x: TapeScale.page.companionStart(after: cells), y: -Page.row)
             .allowsHitTesting(false)
+    }
+
+    /// "crossed 100,000 today".
+    private func crossed(_ number: String) -> some View {
+        (Text("crossed ") + Text(number).font(Page.strong) + Text(" today"))
+            .fixedSize()
             .accessibilityLabel("Crossed \(number) words today")
     }
 
@@ -112,27 +150,6 @@ struct InsightsTapeBlock: View {
         }
     }
 
-    private var apps: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if !readout.apps.isEmpty {
-                Text("Dictations by app").font(Page.strong)
-                    .frame(height: Page.row)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(readout.apps, id: \.bundleID) { app in
-                    HStack(spacing: 0) {
-                        Text(appName(app.bundleID)).foregroundStyle(Page.quiet).lineLimit(1)
-                            .truncationMode(.middle)
-                            .frame(width: cells(Page.appName), alignment: .leading)
-                        Text(app.dictations).frame(width: cells(Page.apps - Page.appName), alignment: .trailing)
-                    }
-                    .frame(height: Page.row)
-                    .accessibilityElement(children: .combine)
-                }
-            }
-        }
-        .frame(width: cells(Page.apps), alignment: .leading)
-    }
-
     /// What a dot, a dash and a gap mean: one line where it fits, else one item a line.
     @ViewBuilder private func key(_ key: InsightsPage.Key, indent: Bool = true) -> some View {
         let stacked = !key.oneRow
@@ -158,6 +175,38 @@ struct InsightsTapeBlock: View {
     }
 
     private var gap: some View { Color.clear.frame(height: Page.row) }
+
+    private func cells(_ count: Int) -> CGFloat { CGFloat(count) * Page.cell }
+}
+
+/// "Dictations by app": this week's apps, most first. Beside or under the tape, or on the
+/// spread's left page.
+struct InsightsApps: View {
+    let readout: InsightsPage
+    let appName: (String) -> String
+
+    private typealias Page = Look.Print.Page
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !readout.apps.isEmpty {
+                Text("Dictations by app").font(Page.strong)
+                    .frame(height: Page.row)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(readout.apps, id: \.bundleID) { app in
+                    HStack(spacing: 0) {
+                        Text(appName(app.bundleID)).foregroundStyle(Page.quiet).lineLimit(1)
+                            .truncationMode(.middle)
+                            .frame(width: cells(Page.appName), alignment: .leading)
+                        Text(app.dictations).frame(width: cells(Page.apps - Page.appName), alignment: .trailing)
+                    }
+                    .frame(height: Page.row)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .frame(width: cells(Page.apps), alignment: .leading)
+    }
 
     private func cells(_ count: Int) -> CGFloat { CGFloat(count) * Page.cell }
 }
