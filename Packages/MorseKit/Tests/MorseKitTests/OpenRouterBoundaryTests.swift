@@ -6,22 +6,11 @@ import Testing
 @testable import MorseModels
 @testable import MorseSpeech
 
-private actor PolicyRefresh: HTTP {
-    private var fetched = false
-
-    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        #expect(request.httpMethod == "GET")
-        if request.url?.lastPathComponent == "zdr" {
-            if fetched { throw URLError(.timedOut) }
-            fetched = true
-        }
-        return try await ProviderTestHTTP { RouterFixture.catalog($0) }.send(request)
-    }
-}
-
 extension OpenRouterTests {
     @Test func failedPolicyRefreshInvalidatesEveryOperation() async throws {
-        let catalog = OpenRouterCatalog(http: PolicyRefresh())
+        let http = SuspendedCatalog("decisions", failRefresh: true)
+        http.resume.continuation.finish()
+        let catalog = OpenRouterCatalog(http: http)
         _ = try await catalog.resolve("vision", for: .assistant)
         await #expect(throws: CleanupError.timeout) { try await catalog.models(for: .decisions, refresh: true) }
         await #expect(throws: CleanupError.timeout) { try await catalog.resolve("text", for: .cleanup) }
@@ -38,8 +27,6 @@ extension OpenRouterTests {
         let result = await Decisions(model: model).decide([.risk], in: context)
         #expect(!result[0].isAnswered)
     }
-}
-extension OpenRouterTests {
 
     @Test func publicFailureDoesNotRejectTheKey() async {
         let http = ProviderTestHTTP { _ in (403, "Blocked") }
@@ -73,8 +60,9 @@ extension OpenRouterTests {
             var reply = ""
             for try await part in planner.plan(.init(instructions: "sample", text: "test", frame: nil)) {
                 reply += part
+                #expect(reply == "cli")
             }
-            if reply == "click 1" { Issue.record("Joined command") }
+            Issue.record("The stream finished instead of rejecting the malformed event")
         }
     }
     @Test @MainActor func fixedAdaptersBelongToOneDestination() throws {
@@ -192,9 +180,7 @@ extension OpenRouterTests {
         #expect(next.first?.value == .unanswered(.failed))
         #expect(await http.posts == 0)
     }
-}
 
-extension OpenRouterTests {
     @Test func discoveryDoesNotStartTheBackupClock() async throws {
         let http = SuspendedCatalog("text")
         let clock = ManualClock()
