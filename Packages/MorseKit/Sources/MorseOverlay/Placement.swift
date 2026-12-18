@@ -3,6 +3,8 @@ import CoreGraphics
 /// A mark checked against what Morse saw and turned into a place on screen. Never an element
 /// with no size, outside its window, or anywhere near a password field.
 public struct Placed: Sendable, Equatable {
+    /// Only Guide adds a face to a circle. Confirmation rings remain unadorned.
+    public var assisted = false
     public var kind: Mark.Kind
     /// What the mark is drawn around: global points, top-left origin of the main display,
     /// as Accessibility gives them.
@@ -74,7 +76,9 @@ public struct Placement: Sendable {
     /// what holds it or what it holds.
     func avoid(_ rect: CGRect) -> [CGRect] {
         let area = rect.insetBy(dx: -Self.nearby, dy: -Self.nearby)
-        return others.map(\.standardized).filter { frame in
+        // A tool can reach beyond the target's initial 48 pt clearance.
+        let protected = secrets.map { $0.insetBy(dx: -Self.keepAway, dy: -Self.keepAway) }.filter { area.intersects($0) }
+        return protected + others.map(\.standardized).filter { frame in
             frame.width >= 1 && frame.height >= 1 && area.intersects(frame) && !frame.contains(rect)
                 && !rect.contains(frame) && !Self.samePlace(frame, rect)
         }

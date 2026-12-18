@@ -17,7 +17,8 @@ final class GuideMarks {
         end()
         guard let kind = MorseOverlay.Mark.Kind(rawValue: pointing.kind.rawValue) else { return }
         let placement = Placement(window: pointing.window, secrets: pointing.secrets, others: pointing.others)
-        guard let placed = placement.place(MorseOverlay.Mark(kind, text: pointing.text), on: pointing.rect) else {
+        let mark = MorseOverlay.Mark(kind, text: pointing.readingLabel ?? pointing.text)
+        guard case .draw(var placed) = placement.place(mark, on: pointing.rect) else {
             return
         }
         let pid = pointing.pid
@@ -26,7 +27,8 @@ final class GuideMarks {
             windowNow: { pid.flatMap(ScreenReader.windowFrame(pid:)) },
             allowed: { Self.allowed(over: pid) })
         self.stage = stage
-        stage.show([placed])
+        placed.assisted = true
+        stage.show([.draw(placed)])
     }
 
     /// The answer has left the pill: the mark lingers, then leaves.

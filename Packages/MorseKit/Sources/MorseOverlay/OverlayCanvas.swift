@@ -72,7 +72,7 @@ public final class OverlayCanvas: Canvas {
         }
     }
 
-    private func panel(for display: Display) -> NSPanel {
+    func panel(for display: Display) -> NSPanel {
         if let panel = panels[display.frame] {
             // macOS may have moved it while its display was away.
             if panel.frame != display.frame { panel.setFrame(display.frame, display: false) }

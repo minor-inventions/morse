@@ -32,11 +32,31 @@ public final class DrawnMark {
         root.frame = bounds
         root.contentsScale = scale
         switch placed.kind {
-        case .circle: ring(around: rect, style: style)
+        case .circle:
+            ring(around: rect, style: style)
+            if placed.assisted {
+                cursor(.point, at: rect.insetBy(dx: -8, dy: -8), avoid: avoid, style: style)
+            }
         case .underline: underline(rect, style: style)
-        case .highlight: wash(rect, style: style)
-        case .point: pointer(at: rect, in: bounds, avoid: avoid, style: style)
-        case .arrow: arrow(to: rect, text: placed.text, in: bounds, avoid: avoid, style: style, scale: scale)
+        case .highlight:
+            wash(rect, style: style)
+            if let text = placed.text {
+                var reading = style
+                reading.fontSize = 20
+                let lens = Self.capsule(text, style: reading, scale: scale)
+                if lens.bounds.width <= 190 {
+                    cursor(.read(lens.bounds.size), at: rect, avoid: avoid, style: style, lens: lens)
+                }
+            }
+        case .point:
+            let intent: CursorPlan.Intent = max(rect.width, rect.height) <= 16 ? .indicate : .point
+            if !cursor(intent, at: rect, avoid: avoid, style: style) {
+                pointer(at: rect, in: bounds, avoid: avoid, style: style)
+            }
+        case .arrow:
+            if placed.text != nil || !cursor(.indicate, at: rect, avoid: avoid, style: style) {
+                arrow(to: rect, text: placed.text, in: bounds, avoid: avoid, style: style, scale: scale)
+            }
         case .label:
             if let text = placed.text {
                 label(text, beside: rect, in: bounds, avoid: avoid, style: style, scale: scale)
@@ -46,6 +66,32 @@ public final class DrawnMark {
     }
 
     // MARK: - Shapes
+
+    @discardableResult
+    private func cursor(_ intent: CursorPlan.Intent, at rect: CGRect, avoid: [CGRect], style: MarkStyle, lens: CALayer? = nil) -> Bool {
+        guard let plan = CursorPlan.choose(for: rect, in: root.bounds, avoiding: avoid, intent: intent) else { return false }
+        let art = CursorArt(plan: plan, style: style, scale: root.contentsScale)
+        let arrival = CGVector(dx: 5 * plan.out.dx, dy: 5 * plan.out.dy)
+        let face = CALayer()
+        face.frame = root.bounds
+        face.addSublayer(art.face())
+        root.addSublayer(face)
+        parts.append(.slide(face, by: arrival, delay: 0))
+        let tool = CALayer()
+        tool.frame = root.bounds
+        tool.addSublayer(art.tool(lens: lens))
+        root.addSublayer(tool)
+        parts.append(.slide(tool, by: arrival, delay: 0.035))
+        if plan.tool == .laser {
+            let (line, spot) = art.beam()
+            root.addSublayer(line)
+            root.addSublayer(spot)
+            parts.append(.stroke(line, delay: 0.10))
+            parts.append(.grow(spot, delay: 0.22))
+        }
+        return true
+    }
+
 
     private func outline(_ path: CGPath, style: MarkStyle, width: CGFloat) -> [CAShapeLayer] {
         [(style.halo, width + style.haloWidth * 2), (style.ink, width)].map { color, lineWidth in
