@@ -32,7 +32,7 @@ the pill that's talking. The companion uses the same dark fill, two white eyes a
 |---|---|
 | `point` | Morse points with one rounded finger. A laser reaches small or crowded targets. A short arrow fits where the face cannot |
 | `circle` | In Guide, a hand beside a rounded ring 6 pt outside the element. In a countdown, just the ring. The shape is a capsule round a button, a soft rectangle (16 pt corners) round anything bigger |
-| `highlight` | A wash at 16% with a reading lens for small controls that have short labels |
+| `highlight` | A reading lens for small controls with short labels, otherwise a 16% wash |
 | `underline` | A ruled line 4 pt under the element |
 | `arrow` | A 96 pt arrow, from a capsule when there are words |
 | `label` | The capsule with the words, 10 pt beside the element: right, else left, below or above, whichever covers least |
@@ -46,9 +46,10 @@ of nearby controls and the destination. Only the spot at the end of the beam glo
 If neither tool fits, the original mark remains.
 
 For a highlight on a small button, link, tab, menu item, checkbox, radio button or switch,
-the reading lens shows its existing Accessibility label in larger type. The control must
+a pale lens shows its existing Accessibility label in larger dark type. The control must
 be at most 24 pt tall with a one-line label of at most 18 characters. Fields and values
-are excluded. The lens needs room above or below the control. It takes no picture.
+are excluded. The lens leaves the original control untinted and takes no picture.
+If there is no room above or below, Morse highlights the control with the usual wash.
 
 In Drive, Morse shows the hand when it posts a tagged left click. Accessibility presses
 and other buttons stay unadorned. A drag gets a dark magnet with red and blue ends that

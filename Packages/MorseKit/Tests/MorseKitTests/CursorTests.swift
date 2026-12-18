@@ -174,6 +174,19 @@ import Testing
         #expect(tight.parts.count == 2)
     }
 
+    @Test("A reading lens leaves the control untinted. The wash still marks it when the lens cannot fit.")
+    func readingLens() {
+        let mark = Placed(.highlight, target, text: "Export")
+        let clear = DrawnMark(mark, at: target, in: screen, style: .morse, scale: 2)
+        #expect(clear.parts.count == 2)
+        #expect(clear.root.sublayers?.contains { ($0 as? CAShapeLayer)?.fillColor == MarkStyle.morse.wash } == false)
+
+        let tight = DrawnMark(mark, at: target, in: screen, avoid: [screen], style: .morse, scale: 2)
+        #expect(tight.parts.count == 1)
+        let wash = tight.root.sublayers?.first as? CAShapeLayer
+        #expect(wash?.fillColor == MarkStyle.morse.wash)
+    }
+
     @Test("A laser has a single spot. Reduced motion fades the finished mark in place.")
     func spot() {
         var point = Placed(.point, target)

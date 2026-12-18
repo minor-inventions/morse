@@ -81,8 +81,19 @@ struct CursorArt {
             }
         case .lens:
             layer = lens ?? CALayer()
-            layer.borderWidth = 1
-            layer.borderColor = style.halo
+            let glass = CAGradientLayer()
+            glass.frame = layer.bounds
+            glass.cornerRadius = layer.cornerRadius
+            glass.colors = [style.words, CGColor(srgbRed: 0.84, green: 0.91, blue: 0.95, alpha: 1)]
+            glass.borderColor = style.capsule
+            glass.borderWidth = 1.5
+            layer.insertSublayer(glass, at: 0)
+            let glint = CGMutablePath()
+            let r = layer.cornerRadius
+            glint.addArc(center: CGPoint(x: r, y: r), radius: r - 4, startAngle: 1.7, endAngle: 2.48, clockwise: false)
+            let shine = shape(glint, stroke: style.words, width: 1.8)
+            shine.lineCap = .round
+            layer.insertSublayer(shine, at: 1)
         }
         layer.position = plan.hand
         if plan.tool != .lens {

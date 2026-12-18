@@ -40,15 +40,18 @@ public final class DrawnMark {
             }
         case .underline: underline(rect, style: style)
         case .highlight:
-            wash(rect, style: style)
             if let text = placed.text {
                 var reading = style
                 reading.fontSize = 20
+                reading.words = style.capsule
                 let lens = Self.capsule(text, style: reading, scale: scale)
-                if lens.bounds.width <= 190 {
+                if lens.bounds.width <= 190,
                     cursor(.read(lens.bounds.size), at: rect, avoid: avoid, style: style, lens: lens)
+                {
+                    break
                 }
             }
+            wash(rect, style: style)
         case .point:
             let intent: CursorPlan.Intent = placed.isSpot || max(rect.width, rect.height) <= 16 ? .indicate : .point
             if !cursor(intent, at: rect, avoid: avoid, style: style) {
