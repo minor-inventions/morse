@@ -57,7 +57,10 @@ struct PillView: View {
 
     private func chatTransition(hasComposer: Bool) -> AnyTransition {
         let reduced = model.motion.shape == nil
-        let animation = reduced ? model.motion.content.animation : Animation.smooth(duration: 0.32 * PillPanel.slowdown)
+        let animation =
+            reduced
+            ? model.motion.content.animation
+            : Animation.spring(duration: 0.48 * PillPanel.slowdown, bounce: 0.08)
         return .chatReveal(hasComposer: hasComposer, reduced: reduced).animation(animation)
     }
 

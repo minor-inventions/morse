@@ -133,17 +133,17 @@ stronger refraction using undocumented filter inputs on its own glass view. If t
 is missing or rejects a setting, a fresh native glass surface keeps the same tint.
 macOS 26 and versions after 27 use native glass directly. Older systems use a material.
 
-The glass expands from the pill's bottom edge on a 320 ms smooth spring with no bounce.
-Its sides lead the top as it opens, then follow it back on close. The conversation and
-field lay out at full size immediately so the field can take focus. Their text fades in
-over the last 30% of the expansion and follows the same path back on close. Reduce Motion
-keeps the card at full size and fades it in or out over 150 ms. The composer shares the glass.
+The glass expands from the pill's bottom edge on a 480 ms spring. The sides lead
+slightly and the corners soften as the pill grows. Only the glass can overshoot.
+The conversation and field lay out at full size immediately so the field can take
+focus. The text nearest the pill comes into view first. The rest follows as the
+card settles. Closing follows the same path back. Reduce Motion keeps the card
+at full size and fades it in or out over 150 ms.
 
 Once open, the transcript updates in place even when a Drive question brings the field back.
 The composer (`App/ComposeFace.swift`) takes its own height at the bottom. A round mic sits
 beside the empty field. Once there are words, a white send arrow appears inside the field.
-The field and mic have their own dark fill so the lower edge can stay clear over a bright
-window. Above them, the conversation (`App/ChatCard.swift`), 360 pt tall, one turn per
+Above them, the conversation (`App/ChatCard.swift`), 360 pt tall, one turn per
 request, 24 pt apart: your words as light pills with dark text on the right, Morse's as plain
 white text on the left, steps as small chips that fold by message when a run ends. The
 newest turn sits by the composer; older ones scroll away under the card's top edge, with no

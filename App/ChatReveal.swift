@@ -11,7 +11,7 @@ import SwiftUI
 }
 
 /// Lay out the scroll view and field at their final size throughout the transition.
-/// The sides lead the top on opening and follow it on the way back.
+/// The composer stays at the origin of the motion as the conversation opens above it.
 private struct ChatExpansion: ViewModifier, Animatable {
     let hasComposer: Bool
     let reduced: Bool
@@ -24,18 +24,27 @@ private struct ChatExpansion: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         let amount = min(1, max(0, progress))
-        let expansion = reduced ? 1 : amount
-        let ink = reduced ? amount : max(0, (amount - 0.70) / 0.30)
+        // The sheet and its text share a spring. Let only the rim overshoot.
+        let expansion = reduced ? 1 : min(1.02, max(0, progress))
+        let stretch = expansion * (1 - expansion)
+        let rounding = max(0, 4 * stretch)
+        // Reveal from the pill outward. The nearest words resolve first.
+        let near = reduced ? amount : min(1, max(0, (amount - 0.65) / 0.30))
+        let far = reduced ? amount : max(0, (amount - 0.85) / 0.15)
         content
             .geometryGroup()
-            .opacity(ink)
-            .scaleEffect(max(0.70, expansion), anchor: .bottom)
+            .mask {
+                LinearGradient(
+                    colors: [.black.opacity(near), .black.opacity(far)], startPoint: .bottom, endPoint: .top)
+            }
+            .scaleEffect(reduced ? 1 : max(0.65, amount), anchor: .bottom)
             .background(alignment: .bottom) {
                 GeometryReader { proxy in
                     let start = Look.Voice.resting
-                    let width = expansion * (2 - expansion)
+                    let width = expansion + 0.28 * stretch
                     let height = start.height + (proxy.size.height - start.height) * expansion
-                    ChatCardGlass(hasComposer: hasComposer)
+                    let radius = min(height / 2, PillShape.cardRadius + 32 * rounding * rounding)
+                    ChatCardGlass(hasComposer: hasComposer, radius: radius, tintOpacity: 1 - 0.12 * rounding * rounding)
                         .frame(
                             width: start.width + (ChatCardGlass.width - start.width) * width,
                             height: height
