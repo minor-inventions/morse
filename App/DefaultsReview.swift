@@ -189,9 +189,9 @@ struct DefaultsReview: View {
                 issue = "Couldn’t apply \(choice.task.rawValue). Check the provider in Settings."
                 return
             }
-        }
-        if let choice = proposedAssistant, changes.contains(.assistant(choice)) {
-            settings.assistant.setEffort(effort, for: choice)
+            if case .assistant(let selection) = choice {
+                settings.assistant.setEffort(effort, for: selection)
+            }
         }
         AccessibilityNotification.Announcement("Updated " + changes.map(\.task.rawValue).joined(separator: ", "))
             .post()

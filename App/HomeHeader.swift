@@ -40,9 +40,11 @@ struct FeatureHeader<Controls: View>: View {
                 cap(keys.tap, role: "tap")
             } else {
                 let key = assistant ? $doing.shortcut : keys.one
-                let hint = enabled && key.wrappedValue != nil
+                let conflict = assistant && enabled && key.wrappedValue != nil && doing.keyLabel.isEmpty
+                let hint = enabled && key.wrappedValue != nil && !conflict
                 if hint { Text("Hold") }
                 cap(key)
+                if conflict { Text("Shortcut unavailable") }
                 if hint { Text(assistant ? "to talk to Morse" : "to dictate") }
             }
         }

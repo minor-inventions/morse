@@ -75,8 +75,9 @@ On either page, click the key below the title and press a shortcut, even while t
 feature is off. Press Esc to keep the old shortcut. The arrow offers suggestions.
 Use ⌃, ⌥ or ⌘ with a key. Assistant uses a single hold shortcut. Dictation also accepts
 a modifier on its own. In Dictation’s shortcut menu, choose **Hold and tap settings…**
-to use the same key for both gestures or a different one for each. If a saved key is now
-taken, Morse leaves that field empty so you can choose a replacement.
+to use the same key for both gestures or a different one for each. When switching
+Dictation layouts, Morse leaves a taken key’s field empty. If your saved Assistant
+shortcut becomes unavailable, click it to choose a replacement.
 **Settings → Shortcuts** has the dictation and do-it shortcuts.
 
 ## Dictating

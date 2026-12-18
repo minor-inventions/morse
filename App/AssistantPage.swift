@@ -6,6 +6,7 @@ import SwiftUI
 struct AssistantPage: View {
     let model: AppModel
     let settings: () -> Void
+    @State private var resuming: ModelSelection?
 
     var body: some View {
         GeometryReader { space in
@@ -31,16 +32,32 @@ struct AssistantPage: View {
             .foregroundStyle(Look.ink)
         }
         .toolbar { ToolbarSteady() }
+        .task(id: resuming) {
+            guard let saved = resuming else { return }
+            // On a cold launch the installed voice isn't in the library's cache yet.
+            await model.library.refresh()
+            guard !Task.isCancelled, resuming == saved else { return }
+            resuming = nil
+            guard model.assistant.pausedSelection == saved else { return }
+            resume(saved)
+        }
     }
 
     private var enabled: Binding<Bool> {
         Binding(get: { model.assistant.isOn }) { on in
-            if on { turnOn() } else { model.assistant.pause() }
+            if !on {
+                resuming = nil
+                model.assistant.pause()
+            } else if let saved = model.assistant.pausedSelection {
+                resuming = saved
+            } else {
+                settings()
+            }
         }
     }
 
-    private func turnOn() {
-        guard let saved = model.assistant.pausedSelection, model.providers.canUse(saved) else { return settings() }
+    private func resume(_ saved: ModelSelection) {
+        guard model.providers.canUse(saved) else { return settings() }
         // A voice download still needs the review used for a new model.
         if !model.ready(.voice(model.assistant.localVoice)) {
             settings()

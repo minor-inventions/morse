@@ -21,9 +21,14 @@ struct ComputerUseSection: View {
     }
 
     private var note: String {
-        let key =
-            model.doing.keyLabel.isEmpty
-            ? "Set a do-it key under Shortcuts." : "Hold \(model.doing.keyLabel), say what to do, let go."
+        let key: String
+        if !model.assistant.isOn {
+            key = "Turn on Assistant to use its shortcut."
+        } else if model.doing.keyLabel.isEmpty {
+            key = "Choose a shortcut on the Assistant page."
+        } else {
+            key = "Hold \(model.doing.keyLabel), say what to do, let go."
+        }
         let how =
             drive
             ? " Morse moves your pointer and types as you would; touch the mouse or keyboard to take over."
