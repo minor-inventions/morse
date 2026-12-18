@@ -40,7 +40,9 @@
                 name: "chat",
                 steps: [
                     .wait(0.2), .chat(true), .wait(0.95), .chat(false), .wait(0.7),
-                    .chat(true), .wait(0.12), .chat(false), .wait(0.1), .chat(true), .wait(0.5),
+                    .hover(true), .wait(0.3), .chat(true), .hover(false), .wait(0.7), .chat(false), .wait(0.65),
+                    .hover(true), .wait(0.07), .chat(true), .hover(false), .wait(0.12),
+                    .chat(false), .wait(0.1), .chat(true), .wait(0.6),
                     .chat(false), .wait(0.7),
                 ]),
             Scene(

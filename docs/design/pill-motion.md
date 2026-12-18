@@ -12,9 +12,11 @@ the key and that same capsule darkens and grows into the voice bars. Let go and 
 to the companion with three dots. When the text lands it shrinks back to the mark, stays bright for a
 moment, then dims.
 
-The capsule has one backing view (`App/PillSurface.swift`). On macOS 26 and later
-it uses Liquid Glass. Its tint changes with the state. The white voice bars stay
-on dark glass, even over a light window. Earlier systems use a tinted material.
+The idle pill and chat share one clear glass surface (`App/ChatCardGlass.swift`).
+The idle tint is faint and darkens on hover so the label stays readable. Recording
+and other active states use regular glass (`App/PillSurface.swift`) so the white
+voice bars stay on dark glass, even over a light window. Both use Liquid Glass on
+macOS 26 and later and a tinted material on earlier systems.
 Reduce Transparency or Increase Contrast gives the mark a solid background.
 The voice levels move inside the capsule without resizing its glass.
 
@@ -139,11 +141,11 @@ stronger refraction using undocumented filter inputs on its own glass view. If t
 is missing or rejects a setting, a fresh native glass surface keeps the same tint.
 macOS 26 and versions after 27 use native glass directly. Older systems use a material.
 
-The idle mark fades out over the first 150 ms as the glass expands from the pill's
-bottom edge on a 520 ms spring. On close the mark returns immediately under the card.
-The sides lead slightly and the corners soften as the pill grows. The glass, messages and composer
-stretch just past their resting size together. The text scales uniformly as the
-sides of the glass draw back in.
+The glass grows from the pill's current size, even halfway through a hover.
+Its bottom edge stays put. The mark or hover label fades as the sides spread,
+then the top rises and the corners soften. The tint and shadow deepen as the
+card opens. The spring opens over 520 ms and closes over 440 ms. The mark or
+label returns as the glass reaches the pill again.
 The conversation and field lay out at full size immediately so the field can take
 focus. The text nearest the pill comes into view first. The rest follows as the
 card settles. Closing follows the same path back. Reduce Motion keeps the card
@@ -180,7 +182,8 @@ Click the working pill in Background mode to open the card and reply.
 
 ## Inside the window
 
-- The panel is a fixed 520 × 500 pt and never resizes; only the capsule drawn in it does.
+- The fixed panel has a 520 × 500 pt content area and a 64 pt click-through strip below
+  it for the chat's shadow. The shadow follows the rounded glass as it opens and closes.
   The pill has the bottom 112 pt; the chat floats in the room above it. The panel takes
   clicks on the pill (`Pill.clickArea`) and on visible expandable steps in a Background
   run. While composing, a click beside the card closes it.
@@ -210,7 +213,8 @@ The first plays every transition above on the real panel with made-up states and
 levels (the mic stays off) and grabs 60 frames a second; the scenes worth a close look
 are filmed again four times slower. The second stitches them into an MP4 and a GIF each.
 `MORSE_SNAPSHOT_FILM=1` films them before the usual stills. Add `MORSE_SNAPSHOT_SCENE=chat`
-for the card opening, closing and reversing partway through, or `chat-reduced` for the fade.
+to see the card open from rest, after hover and during hover, then reverse mid-spring.
+Use `chat-reduced` for the fade.
 The stitching script rejects either chat film if an entire frame is transparent.
 
 To judge the feel, watch the slow versions, then the real-speed ones, then dictate
