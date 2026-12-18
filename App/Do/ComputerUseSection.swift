@@ -21,6 +21,7 @@ struct ComputerUseSection: View {
     }
 
     private var note: String {
+        if AppDefaults.launch == .companion { return AppDefaults.companionStatus }
         let key =
             model.doing.keyLabel.isEmpty
             ? "Set a do-it key under Shortcuts." : "Hold \(model.doing.keyLabel), say what to do, let go."

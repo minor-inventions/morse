@@ -16,6 +16,9 @@ for _ in $(seq 1 20); do
     sleep 0.05
 done
 env_args=()
+for pair in "$@"; do
+    case "$pair" in MORSE_SNAPSHOTS=*|MORSE_SNAPSHOT_FILM=*|MORSE_PILL_STAGE=1) env_args=(-g); break ;; esac
+done
 for pair in "$@"; do env_args+=(--env "$pair"); done
 # If it still raced (-600, procNotFound), try again; any other error isn't.
 for attempt in 1 2 3; do

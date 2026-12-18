@@ -307,7 +307,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             let previous = (model.phase, model.status, model.currentProblem)
             _ = model.trigger.handle(.click, at: 0)
             model.phase = .listening
-            model.status = "Listening hands-free. Tap again to finish, Esc to cancel."
+            model.status = model.listeningStatus
             try? await Task.sleep(for: .seconds(1.5))
             let mark = model.mark.rawValue
             log.notice("hands-free: mark \(mark, privacy: .public), status \(model.status, privacy: .public)")

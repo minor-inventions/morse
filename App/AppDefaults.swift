@@ -21,12 +21,14 @@ enum AppDefaults {
             || environment["MORSE_PILL_STAGE"] == "1"
         return AppLaunch(
             bundleID: Bundle.main.bundleIdentifier, testingBuild: testingBuild, snapshot: capture,
-            releaseRunning: !NSRunningApplication.runningApplications(
-                withBundleIdentifier: AppIdentity.release.bundleID
-            ).isEmpty)
+            releaseRunning: !capture
+                && !NSRunningApplication.runningApplications(
+                    withBundleIdentifier: AppIdentity.release.bundleID
+                ).isEmpty)
     }()
 
     static let snapshotting = launch == .snapshot
+    static let companionStatus = "Shortcuts are off in this copy."
 
     /// Settings, Fix a Word and dictation must all use the same files. A snapshot
     /// can supply fixtures, otherwise it gets a fresh folder for this run.

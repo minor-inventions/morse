@@ -27,13 +27,16 @@ struct HomeHeader: View {
         let active = model.dictationEnabled
         let keys = $model.keys
         HStack(alignment: .firstTextBaseline, spacing: Look.Space.x6) {
-            if !active { Text("Off ·") }
-            if keys.wrappedValue.separate {
+            if AppDefaults.launch == .companion {
+                Text(AppDefaults.companionStatus)
+            } else if keys.wrappedValue.separate {
+                if !active { Text("Off ·") }
                 Text("Hold")
                 cap(keys.hold, role: "hold")
                 Text("Tap")
                 cap(keys.tap, role: "tap")
             } else {
+                if !active { Text("Off ·") }
                 let hint = active && keys.wrappedValue.one != nil
                 if hint { Text("Hold") }
                 cap(keys.one)

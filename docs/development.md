@@ -67,8 +67,13 @@ a key listener or a pill. To use Dev’s shortcuts again, start it with Morse cl
 Opening Morse still quits Dev. Snapshots and films draw the pill and key labels with
 input and the mic off, including the hands-free example. The live runners
 (`live-test`, `live-test-release`, `live-do`, `do-suite`) need exclusive shortcuts
-and stop if Morse is running on the test Mac. Only
-`scripts/release.sh` builds Morse, and it refuses to ship Morse Dev. Tools run from the repo
+and stop if Morse is running on the test Mac.
+
+For unattended pill frames use `just snapshots <folder> MORSE_SNAPSHOT_FILM=only`.
+The helper opens Dev in the background. Full stills, popovers, sheets and window
+traces use native windows and can change focus. Run those only on a free desktop.
+
+Only `scripts/release.sh` builds Morse, and it refuses to ship Morse Dev. Tools run from the repo
 (`just eval --cleanup`, `just do`) read Morse Dev's settings and keys once it has run on this
 Mac, Morse's before that. If a switch is on but Morse still says no, Allow… clears its own
 entry and opens the page with the drag panel (`PrivacyEntry`, `PrivacyHelper`).

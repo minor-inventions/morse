@@ -13,7 +13,9 @@ extension AppModel {
 
     /// Recording a shortcut temporarily disables global keys, including Escape.
     /// Keep the original key available until it finishes the current take.
-    var shortcutEditorBusy: Bool { doing.visible || (phase != .loading && switchingBusy) || trigger.isListening }
+    var shortcutEditorBusy: Bool {
+        AppDefaults.launch == .companion || doing.visible || (phase != .loading && switchingBusy) || trigger.isListening
+    }
 
     func keysChanged(from old: KeyBindings, to new: KeyBindings) {
         useDictationKeys()
@@ -70,6 +72,10 @@ extension AppModel {
     /// The active hold shortcut for setup and menu hints.
     var holdKey: String? { activeKeys.holdKey?.label }
 
+    var listeningStatus: String {
+        trigger.isHandsFree ? "Listening hands-free. Tap again to finish, Esc to cancel." : "Listening…"
+    }
+
     /// A key event or time passing, and whether it was a dictation key (nil: Esc, the pill, a
     /// pause or the clock, which go to the take under way). The trigger decides; then Morse
     /// does what it says.
@@ -117,7 +123,7 @@ extension AppModel {
             }
         }
         if phase == .listening {
-            status = trigger.isHandsFree ? "Listening hands-free. Tap again to finish, Esc to cancel." : "Listening…"
+            status = listeningStatus
         }
         keyMonitor.catchEscape(trigger.isListening)
         schedule()

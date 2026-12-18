@@ -193,7 +193,7 @@ Thread.detachNewThread {
 
 // Left ⌥: key code 58, with the device bit for the left side (NX_DEVICELALTKEYMASK).
 func leftOption(down: Bool) {
-    if down { AppUnderTest.requireExclusive() }
+    if down { AppUnderTest.requireExclusive { closeOwnPage(target) } }
     let event = CGEvent(keyboardEventSource: CGEventSource(stateID: .hidSystemState), virtualKey: 58, keyDown: down)
     event?.type = .flagsChanged
     event?.flags = CGEventFlags(rawValue: down ? CGEventFlags.maskAlternate.rawValue | 0x20 | 0x100 : 0x100)
@@ -275,7 +275,7 @@ for (group, mode, gain, groupClips) in plan {
             print("(waiting \(pauseSeconds) s)")
             sleep(ms: pauseSeconds * 1000)
         }
-        AppUnderTest.requireExclusive()
+        AppUnderTest.requireExclusive { closeOwnPage(target) }
         clearPage()
         // Something of "the user's" on the clipboard: a dictation replaces it; a password, never.
         guard (try? savedClipboard.mark()) != nil else {
@@ -325,6 +325,7 @@ for (group, mode, gain, groupClips) in plan {
         // A password field hides what landed: anything at all counts.
         let kept = isSecure ? !landed.isEmpty : endings.contains { landed.lowercased().trimmingCharacters(in: .punctuationCharacters.union(.whitespacesAndNewlines)).hasSuffix($0) }
         sleep(ms: isSecure ? 1200 : 300)  // past putting the clipboard back after a password
+        AppUnderTest.requireExclusive { closeOwnPage(target) }
         let clipboard = NSPasteboard.general.string(forType: .string) ?? ""
         let clipboardRight =
             isSecure

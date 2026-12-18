@@ -5,6 +5,9 @@ app=${1%/}
 . "$(dirname "$0")/dev-app.sh"
 require_dev_app "$app"
 name="Morse Dev"
+if [[ -e "/Applications/$name.app" || -L "/Applications/$name.app" ]]; then
+    require_dev_app "/Applications/$name.app"
+fi
 pkill -x "$name" || true
 for _ in $(seq 1 50); do pgrep -x "$name" >/dev/null || break; sleep 0.1; done
 rm -rf "/Applications/$name.app"

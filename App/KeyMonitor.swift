@@ -50,6 +50,13 @@ final class KeyMonitor {
         }
     }
 
+    /// Re-register after Dev exits. A shortcut editor already does this when it closes.
+    func reclaimShortcuts() {
+        guard enabled, !paused else { return }
+        paused = true
+        paused = false
+    }
+
     /// One lone key per action and role.
     private struct Role: Hashable {
         let action: Action

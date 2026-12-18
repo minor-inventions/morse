@@ -157,8 +157,8 @@ final class AppModel {
     let appleVoice = AppleVoice()
 
     init() {
-        let testing = !AppDefaults.launch.acceptsInput || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"
-        let text = DownloadedText.app(removesReplaced: !testing)
+        let testing = AppDefaults.snapshotting || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"
+        let text = DownloadedText.app(removesReplaced: !testing && AppDefaults.launch.acceptsInput)
         library = LocalLibrary(text: text)
         providers = ProviderSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys, localText: text)
         dictation = DictationSession(
@@ -187,7 +187,7 @@ final class AppModel {
             Task { await prepare() }
         } else {
             phase = .idle
-            status = "Shortcuts are off in this copy."
+            status = AppDefaults.companionStatus
         }
         pill.onClick = { [weak self] in self?.pillClicked() }
         pill.onSend = { [weak self] text in self?.sendChat(text) }
