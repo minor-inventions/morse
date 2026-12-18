@@ -9,14 +9,6 @@ extension AppModel {
     /// Shows the phase in the pill, and reads the voice level 20 times a second while
     /// listening. Each state reads only its own audio source.
     func showPill() {
-        let shown: Pill.Phase =
-            switch phase {
-            case .loading: .loading
-            case .idle: .idle
-            case .listening: .listening
-            case .working: .working
-            case .problem: .problem
-            }
         // An idle click always means Dictation. Do not give it another meaning
         // when only Assistant is on. The assistant's session shows in the same pill (`SharedPill`).
         pill.suspended = !doing.visible && !chatOpen && !dictationEnabled && phase == .idle
@@ -25,9 +17,9 @@ extension AppModel {
         pill.key = dictationKey
         // With the assistant on, a click opens the chat: hovering says so.
         pill.opensChat = assistant.isOn
-        let dictation = Pill(
-            shown, handsFree: trigger.isHandsFree, problem: currentProblem, download: download, hint: hint,
-            blockedBy: blockedBy, cleaningWith: cleaningWith)
+        let dictationPill = Pill(
+            phase, handsFree: trigger.isHandsFree, problem: currentProblem, download: download, hint: hint,
+            blockedBy: blockedBy, cleaningWith: dictation.cleaningWith)
         // A request sent from the card keeps the chat up while it runs and ends.
         if chatFollowsRun, !doing.visible { chatFollowsRun = false }
         pill.showsChat = chatOpen || chatFollowsRun
@@ -39,7 +31,7 @@ extension AppModel {
         let session = doing.shown
         let progress = chatOpen && session.phase.isRunning ? SharedPill.assist(session).map(Pill.assistant) : nil
         pill.show(
-            SharedPill.shown(dictation: dictation, session: session, chatOpen: chatOpen),
+            SharedPill.shown(dictation: dictationPill, session: session, chatOpen: chatOpen),
             progress: progress, replyTo: doing.drive ? nil : doing.session.runningID)
         if phase == .listening {
             guard levels == nil else { return }
@@ -48,7 +40,7 @@ extension AppModel {
                     guard let self else { return }
                     let loudness: Float
                     switch phase {
-                    case .listening: loudness = recorder.loudness(lastSeconds: 0.05)
+                    case .listening: loudness = self.dictation.loudness(lastSeconds: 0.05)
                     default: return
                     }
                     pill.level(Pill.level(loudness))

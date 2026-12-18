@@ -98,9 +98,10 @@ milliseconds, never text.
 
 ## Where things live
 
-- `App/`: the thin Mac app (menu bar, pill, Settings, hotkey). `App/AppModel/` is the
-  app's state, one file per concern: keys, dictation, paste, history, setup, problems,
-  the pill. `App/Do/` wires ⌃⇧Space to the agent: push-to-talk, its capsule and countdown,
+- `App/`: the thin Mac app (menu bar, pill, Settings, hotkey). `App/AppModel/` hosts
+  dictation and connects the keys, permissions, pill and history to
+  `MorseShell/Dictation/DictationSession.swift`. The session runs each take, checks
+  privacy and routes the result to the chat draft or the original app. `App/Do/` wires ⌃⇧Space to the agent: push-to-talk, its capsule and countdown,
   Settings → Assistant → Computer use.
 - `Packages/MorseKit/Sources/MorseDo/` is the computer-use agent behind ⌃⇧Space: the line
   command grammar and its streaming parser, the planner's turn, the run, the dry run, the

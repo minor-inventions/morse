@@ -1,0 +1,274 @@
+import Carbon
+import Foundation
+import MorseAudio
+import MorseContext
+import MorseCore
+import MorseDictation
+import MorseModels
+import MorseSpeech
+
+/// Effects owned by the app. No view, key monitor or app defaults in a take.
+@MainActor
+public protocol DictationHost: AnyObject {
+    var phase: Pill.Phase { get set }
+    var howTo: String { get }
+    func micAllowed() -> Bool
+    func beginDictation() -> Chat.Draft.Recording?
+    func dictationSource() -> (any AudioSource)?
+    func resetDictationKeys()
+    func showPill()
+    func fail(_ problem: Problem, detail: String?)
+    func showResult(problem: Problem?, status: String, landed: Bool)
+    func askForAccessibilityOnce()
+    func writeDraft(_ text: String, from recording: Chat.Draft.Recording)
+    func dictated()
+    func listDictation(_ text: String, front: FrontApp?)
+    func countDictation(_ count: DailyTotals.Dictation)
+    var keepHistory: Bool { get }
+    func saveDictation()
+}
+
+/// One dictation at a time. Capture the chat destination on press and freeze the
+/// cleanup choice on release. The assistant uses only the shared audio queue and models.
+@MainActor
+public final class DictationSession {
+    public weak var host: (any DictationHost)?
+    let audio: DispatchQueue
+    let recorder = Recorder()
+    let speechModels: SpeechModels
+    let providers: ProviderSettings
+    let words: UserWords
+    var cleanup: CleanupSettings { providers.cleanup }
+    let log = Log.make("app")
+    let projectLookup = ProjectLookup()
+    var takes = TakeQueue<Recording>()
+    var privacy = TakePrivacy(front: nil)
+    var chatTake: Chat.Draft.Recording?
+    var preparedContext: Task<PreparedContext, Never>?
+    static let longestContextWait: Duration = .milliseconds(100)
+    static let slowCleanupAfter: Duration = .milliseconds(1500)
+    var slowCleanup: Task<Void, Never>?
+    public internal(set) var cleaningWith: String?
+
+    public init(audio: DispatchQueue, speechModels: SpeechModels, providers: ProviderSettings, words: UserWords) {
+        self.audio = audio
+        self.speechModels = speechModels
+        self.providers = providers
+        self.words = words
+    }
+
+    public var busy: Bool { !takes.isEmpty }
+    public var recordingDraft: Bool { chatTake != nil }
+
+    public func loudness(lastSeconds: Double) -> Float {
+        recorder.loudness(lastSeconds: lastSeconds)
+    }
+
+    public func clearCleanupNotice() {
+        slowCleanup?.cancel()
+        slowCleanup = nil
+        cleaningWith = nil
+    }
+
+    func pipeline(speech: any SpeechToText, job: ReleasedTake? = nil) -> Pipeline {
+        Pipeline(speech: speech, starter: .starter, words: words, cleanup: job.flatMap(cleanupForTake))
+    }
+
+    public func listen(front: FrontApp?) -> Bool {
+        guard let host, let take = takes.begin() else { return false }
+        guard host.micAllowed() else {
+            takes.remove(take)
+            return false
+        }
+        chatTake = host.beginDictation()
+        lookUpContext(front)
+        if !privacy.secret && cleanup.enabled && cleanup.source == .onDevice {
+            Task { await cleanup.prewarmLocal() }
+        }
+        let recorder = recorder
+        let played = host.dictationSource()
+        audio.async { [weak self] in
+            do {
+                try recorder.start(from: played)
+                Task { @MainActor in await self?.watchForMicStall(take: take) }
+            } catch {
+                let message = error.localizedDescription
+                DispatchQueue.main.async { self?.micFailed(message, take: take) }
+            }
+        }
+        return true
+    }
+
+    /// Reads the app in front now, then finds and indexes its project's words
+    /// and warms the speech model while the user talks.
+    func lookUpContext(_ front: FrontApp?) {
+        let place = Place(front)
+        privacy = TakePrivacy(front: front)
+        let secureInputOn = IsSecureEventInputEnabled()
+        privacy.refresh()
+        // Kinds and flags only, for `just live-test --app` and bug reports: never the text.
+        log.info(
+            "front: \(front?.bundleID ?? "none", privacy: .public) as \(place.rawValue, privacy: .public), password field \(self.privacy.passwordField, privacy: .public), secure input \(secureInputOn, privacy: .public), held by this app \(self.privacy.secureInput, privacy: .public)"
+        )
+        prepareWords(front)
+    }
+
+    func prepareWords(_ front: FrontApp?) {
+        let pipeline = speechModels.engine.map { self.pipeline(speech: $0) }
+        let lookup = projectLookup
+        let log = log
+        // Code names near the cursor, never from a password field or under secure input.
+        let nearby: (@Sendable () -> String?)? = privacy.secret ? nil : { @Sendable in NearbyText.read(in: front?.pid) }
+        preparedContext = Task.detached {
+            let started = ContinuousClock.now
+            let context = await Context.lookUp(front, with: lookup, nearby: nearby)
+            guard !Task.isCancelled else { return PreparedContext(context) }
+            // Also when there's no project: switching back from a terminal changes the list.
+            let prepared = await pipeline?.prepare(context) ?? PreparedContext(context)
+            if !context.words.entries.isEmpty {
+                // Counts and times only: never which project or which names.
+                log.info(
+                    "context words: \(context.words.entries.count, privacy: .public) ready in \(started.duration(to: .now).milliseconds, privacy: .public) ms"
+                )
+            }
+            return prepared
+        }
+    }
+
+    func micFailed(_ message: String, take: Int) {
+        if takes.recording == take {
+            preparedContext?.cancel()
+            preparedContext = nil
+            host?.resetDictationKeys()
+        } else {
+            // The key already came up. This arrives on the same serial queue
+            // as the stop callback, before an empty clip could reach speech.
+            guard takes.awaitingAudio(take) else { return }
+        }
+        takes.remove(take)
+        host?.fail(.micWontStart, detail: message)
+    }
+
+    /// Esc, or the dictation key used for a shortcut like ⌥e: throw the audio away.
+    public func cancel() {
+        guard let id = takes.recording else { return }
+        takes.remove(id)
+        preparedContext?.cancel()
+        preparedContext = nil
+        let recorder = recorder
+        audio.async { _ = recorder.stop() }
+        host?.resetDictationKeys()
+        showResult(status: "Cancelled. \(howTo)")
+    }
+
+    /// Close the mic and transcribe. After hands-free, quiet at the end (up to
+    /// the two minutes that stopped it) is cut first: silence never reaches a model.
+    public func finish(trimQuiet: Bool, stalled: Bool = false) {
+        guard let host, host.phase == .listening, let take = takes.recording else { return }
+        let job = ReleasedTake(self)
+        let trace = job.trace
+        takes.release(take)
+        preparedContext = nil
+        host.phase = .working
+        let recorder = recorder
+        audio.async { [weak self] in
+            let (heard, interrupted) = recorder.stopRecording(trace: trace)
+            let recording: Recording
+            if stalled || interrupted {
+                recording = Recording(
+                    take: job, samples: Audio.trimmingQuietEnd(heard), interrupted: true, levels: nil)
+            } else {
+                let samples = trimQuiet ? trace.measure("trim") { Audio.trimmingQuietEnd(heard) } : heard
+                recording = Recording(
+                    take: job, samples: samples, interrupted: false, levels: TakeLevels(heard))
+            }
+            let hop = ContinuousClock.now
+            DispatchQueue.main.async {
+                trace.add("to main", from: hop)
+                self?.takes.supply(recording, for: take)
+                self?.processNext()
+            }
+        }
+        // Stop on the audio queue before waiting on Accessibility. The recording
+        // can only return through the main queue after this privacy check.
+        job.privacy.refresh()
+    }
+
+    /// Cleanup has started: if it's still going after `slowCleanupAfter`, the pill names
+    /// who it's waiting on. A backup request (#55) changes nothing here.
+    func cleaningStarted(_ job: ReleasedTake) {
+        guard isCurrent(job), host?.phase == .working, job.matchesCleanup(cleanup) else { return }
+        let name = cleanup.shownName
+        slowCleanup?.cancel()
+        slowCleanup = Task { [weak self] in
+            try? await Task.sleep(for: Self.slowCleanupAfter)
+            guard let self, isCurrent(job), host?.phase == .working, job.matchesCleanup(cleanup), let name else {
+                return
+            }
+            cleaningWith = name
+            host?.showPill()
+        }
+    }
+
+    var howTo: String { host?.howTo ?? "" }
+
+    func showResult(problem: Problem? = nil, status: String = "", landed: Bool = false) {
+        host?.showResult(problem: problem, status: status, landed: landed)
+    }
+
+    func transcribe(_ recording: Recording) async {
+        let job = recording.take
+        let trace = job.trace
+        let lookup = job.lookup
+        guard isCurrent(job) else { return }
+        do {
+            // Usually ready long before the key comes up. After a quick tap it
+            // may not be: paste on time without the project's words.
+            var prepared = PreparedContext(Context(frontApp: job.front))
+            if let lookup {
+                let ready = await trace.measure("context") {
+                    await Context.ready(lookup, within: Self.longestContextWait)
+                }
+                if let ready { prepared = ready } else { log.info("context words weren't ready; pasted without them") }
+            }
+            // A password, or anything said under the front app's secure input, never goes to a provider.
+            guard isCurrent(job) else { return }
+            guard let speech = speechModels.engine else { return showResult(problem: .modelFailed) }
+            let secret = job.privacy.refresh(field: false)
+            let samples = recording.samples
+            let pipeline = pipeline(speech: speech, job: job)
+            let mode = Mode.next(cleanupOn: pipeline.cleanup != nil, secret: secret)
+            let result = try await pipeline.run(
+                samples, prepared: prepared, mode: mode, trace: trace,
+                cleaningStarted: { [weak self] in Task { @MainActor in self?.cleaningStarted(job) } })
+            guard isCurrent(job) else { return }
+            switch result.outcome {
+            case .skip(.micBlocked):
+                showResult(problem: .noSound)
+            case .skip(let why):
+                logUnanswered(recording, silence: why == .silence)
+                showResult(status: why == .silence ? "Didn't hear anything. \(howTo)" : "Didn't catch any words.")
+            case .paste(let text):
+                paste(
+                    text, samples: samples, changes: result.changes, job: job,
+                    cleanup: !job.withheldCleanup && job.sameDestination(cleanup) ? result.cleanup : nil,
+                    by: pipeline.cleanup?.name,
+                    backupSent: result.cleanupBackupSent,
+                    signals: result.cleanupSignals)
+            }
+        } catch {
+            guard isCurrent(job) else { return }
+            showResult(problem: .transcribeFailed)
+        }
+    }
+
+    /// A take that ended with nothing pasted: why, and how loud the recording was. A reason
+    /// and levels only.
+    func logUnanswered(_ recording: Recording, silence: Bool) {
+        let why = Unanswered.reason(silence: silence, levels: recording.levels)
+        let levels = recording.levels?.summary ?? "no levels"
+        log.info(
+            "dictation: nothing came of it (\(why.rawValue, privacy: .public)); \(levels, privacy: .public)"
+        )
+    }
+}

@@ -3,16 +3,16 @@ import MorseContext
 import MorseCore
 import MorseDictation
 import MorseModels
-import MorseShell
 import MorseSpeech
 
 /// The text lands: pasted (or copied), listed in Dictation, and maybe kept.
-extension AppModel {
+extension DictationSession {
     func paste(
         _ text: String, samples: [Float], changes: [Change], job: ReleasedTake, cleanup report: CleanupReport?,
         by model: String?,
         backupSent: Bool, signals: Set<CleanupGate.Signal>
     ) {
+        guard let host else { return }
         // What the popover says after: nothing new, unless cleanup failed. The timings
         // are in the log line below.
         var summary = "Ready. \(howTo)"
@@ -47,10 +47,10 @@ extension AppModel {
         let trace = job.trace
         // A card recording always stays in the draft, even if the panel lost focus.
         if let recording = job.chat {
-            pill.write(text, from: recording)
+            host.writeDraft(text, from: recording)
             trace.finish()
             showResult(status: summary)
-            dictated()
+            host.dictated()
             let seconds = Double(samples.count) / Double(Audio.sampleRate)
             log.info(
                 "\(seconds, format: .fixed(precision: 1))s of speech into the chat; \(trace.summary, privacy: .public)")
@@ -74,23 +74,22 @@ extension AppModel {
                 showResult(status: summary, landed: true)
             }
         case .copy(let reason), .discard(let reason):
-            if reason.fix?.action == .accessibility { askForAccessibilityOnce() }
+            if reason.fix?.action == .accessibility { host.askForAccessibilityOnce() }
             showResult(problem: reason)
         }
         if case .discard = result { return }
         guard isCurrent(job) else { return }
         let secure = job.privacy.refresh(field: false)
-        dictated()  // After the paste, so it adds nothing before it.
+        host.dictated()  // After the paste, so it adds nothing before it.
         if HistoryRule.mayList(secureInput: secure, passwordField: passwordField) {
-            recent.add(text, app: frontApp?.name ?? "", bundleID: frontApp?.bundleID)
+            host.listDictation(text, front: frontApp)
         }
         let counted = DailyTotals.Dictation(
             text: text, seconds: Audio.speakingSeconds(samples), changes: changes, bundleID: frontApp?.bundleID,
             secureInput: secure, passwordField: passwordField)
-        totals.add(counted)
-        if HistoryRule.mayKeep(historyOn: keepHistory, secureInput: secure, passwordField: passwordField) {
-            saveHistory()
-            saveTotals()
+        host.countDictation(counted)
+        if HistoryRule.mayKeep(historyOn: host.keepHistory, secureInput: secure, passwordField: passwordField) {
+            host.saveDictation()
         }
         let seconds = Double(samples.count) / Double(Audio.sampleRate)
         // Names and milliseconds only. "release→paste" ends when ⌘V is sent.

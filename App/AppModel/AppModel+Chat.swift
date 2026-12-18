@@ -40,12 +40,12 @@ extension AppModel {
         chatOpen = false
         chatFollowsRun = false
         // Never leave an invisible mic recording behind the running assistant.
-        if phase == .listening, chatTake != nil {
+        if phase == .listening, dictation.recordingDraft {
             let handsFree = trigger.isHandsFree
             trigger.reset()
             schedule()
             keyMonitor.catchEscape(false)
-            finish(trimQuiet: handsFree)
+            dictation.finish(trimQuiet: handsFree)
         }
         showPill()
     }
