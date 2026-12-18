@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import MorseCore
 import MorseDictation
 import MorseSpeech
 
