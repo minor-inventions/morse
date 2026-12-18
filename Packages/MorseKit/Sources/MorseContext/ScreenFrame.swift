@@ -39,6 +39,11 @@ public struct ScreenFrame: Sendable {
         return ScreenFrame(jpeg: jpeg, pixels: CGSize(width: image.width, height: image.height), display: display)
     }
 
+    /// Exclude the whole app, including click-through overlays and the pill.
+    public static func excludesFromCapture(_ bundleID: String) -> Bool {
+        ScreenPrivacy.passwordManagers.contains(bundleID) || ScreenPrivacy.isMorse(bundleID)
+    }
+
     /// The display (as `capture` picks it) as a picture `longestSide` pixels across, and its
     /// place in global points.
     static func shot(showing point: CGPoint?, longestSide: Int, cursor: Bool) async -> (CGImage, CGRect)? {
@@ -50,7 +55,7 @@ public struct ScreenFrame: Sendable {
         guard let display = showing ?? displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? displays.first
         else { return nil }
         let hidden = content.applications.filter {
-            ScreenPrivacy.passwordManagers.contains($0.bundleIdentifier) || ScreenPrivacy.isMorse($0.bundleIdentifier)
+            Self.excludesFromCapture($0.bundleIdentifier)
         }
         let filter = SCContentFilter(display: display, excludingApplications: hidden, exceptingWindows: [])
         let scale = min(1, Double(longestSide) / max(display.frame.width, display.frame.height))
