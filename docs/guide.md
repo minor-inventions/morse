@@ -184,7 +184,10 @@ week on the left (the speed, the week's numbers, its apps) and every week's tape
 words sit above its marks, and a line too long goes on to the next row. It reads the daily counts file; it never goes back through your history.
 On the day your total passes 100,000 words (then 250,000, 500,000 and each million), the
 page prints "crossed 100,000 today" on its own line above the companion, which looks up at
-it once (in the narrowest window, the line goes under this week's marks). The next day it's gone. Morse never sends a notification about it.
+it once (in the narrowest window, the line goes under this week's marks). The next day it's gone.
+The companion also celebrates once when you see it on the day you cross 10,000 words
+or one of those larger milestones. Reduce Motion skips the celebration. Morse remembers
+the highest milestone celebrated on this Mac and never sends a notification about it.
 
 **Share…** at the top of Insights, or beside "Insights ›" on Dictation, shows the card
 you'd post: your words a minute, this week's words and code names (once there are some), and your tape since you

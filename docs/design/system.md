@@ -122,6 +122,13 @@ is private to Savi.
   skips idle and gesture motion and shows a still wink or still spirals. The copy smile takes priority
   while the history row says “Copied”. After a new Dictionary entry saves,
   glance toward the form and nod once. Navigation stays instant.
+- Option-click the sidebar companion to signal HI, OK and M in turn. Every
+  seventh greeting winks with the other eye. The Updates icon follows the
+  pointer. Five clicks on the icon open the dot playground.
+  Reduce Motion skips the signals, tracking and automatic bouncing.
+- The Insights tape celebrates a crossing once when visible that day. At
+  10,000 words the head hops. From 100,000 the dot perches on the head,
+  circling it at each million. Keep the shared card and snapshots still.
 - Use one physical pixel of `Look.rule` for section separators. Disable
   implicit animation on that fill. Increase Contrast uses the stronger token pair.
 

@@ -140,6 +140,8 @@ public struct InsightsPage: Equatable, Sendable {
     /// "100,000" on the day the running total passes a milestone (board P5), else nil: the
     /// page lifts "crossed 100,000 today" beside the companion that day only.
     public let milestone: String?
+    /// The first, smaller hop has no printed milestone.
+    public let celebration: Int?
 
     public init(
         _ totals: DailyTotals, taught: Int, now: Date = .now, calendar: Calendar = .current,
@@ -255,7 +257,9 @@ public struct InsightsPage: Equatable, Sendable {
         totalWords = firstWeek ? nil : "\(number(total)) \(total == 1 ? "word" : "words")"
         let before = totals.days.filter { (DailyTotals.date($0.date, calendar: calendar) ?? today) < today }
             .reduce(0) { $0 + $1.words }
-        milestone = Self.milestone(before: before, after: total).map(number)
+        let crossed = Self.milestone(before: before, after: total)
+        milestone = crossed.map(number)
+        celebration = crossed ?? (before < 10_000 && total >= 10_000 ? 10_000 : nil)
         let talkedDays = totals.days.count { $0.words > 0 }
         let span = (calendar.dateComponents([.day], from: first, to: today).day ?? 0) + 1
         talked = "talked on \(number(talkedDays)) of \(number(span)) \(span == 1 ? "day" : "days")"
