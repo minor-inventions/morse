@@ -165,6 +165,11 @@ struct Countdown: View {
             .accessibilityLabel(text)
             .accessibilityValue(remaining == 1 ? "1 second left" : "\(remaining) seconds left")
             .accessibilityHint("Act now")
+            #if DEBUG
+                .onChange(of: Pill.Assist.confirming(label: text, remaining: remaining), initial: true) { _, action in
+                    if inChat && AppDefaults.snapshotting { Countdown.snapshotAction = action }
+                }
+            #endif
             // Measure once when the action appears. Later pointer moves and ticks don't rearm it.
             .disabled(!settled)
             .background {

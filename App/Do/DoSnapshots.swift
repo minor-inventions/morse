@@ -38,6 +38,12 @@
 #if DEBUG
     import AppKit
     import MorseCore
+    import os
+
+    extension Countdown {
+        /// What reached the chat button, independent of the fixture passed to the panel.
+        static var snapshotAction: Pill.Assist?
+    }
 
     extension AppModel {
         /// For `MORSE_SNAPSHOTS`: each assistant state in the pill, then the chat open over a
@@ -87,14 +93,29 @@
                     ("chat-typing-chip-expanded", .assistant(.ended(.done, "Drafted.", speaking: false)), false),
                     ("chat-working", .assistant(.working("Typing “see you at 1”")), true),
                     ("chat-midrun", SharedPill.shown(dictation: .idle, session: midrun), true),
+                    // An unchanged turn must follow both a tick and a new action at the same second.
                     ("chat-countdown", SharedPill.shown(dictation: .idle, session: DoCoordinator.sendCountdown), true),
+                    ("chat-countdown-tick", .assistant(.confirming(label: "Send in Gmail", remaining: 1)), true),
                     (
                         "chat-countdown-long",
+                        SharedPill.shown(dictation: .idle, session: DoCoordinator.deleteCountdown), true
+                    ),
+                    // Switch motion on the same action before sending the next gate through the live row.
+                    (
+                        "chat-countdown-long-reduced",
                         SharedPill.shown(dictation: .idle, session: DoCoordinator.deleteCountdown), true
                     ),
                     (
                         "chat-countdown-reduced",
                         SharedPill.shown(dictation: .idle, session: DoCoordinator.reducedCountdown), true
+                    ),
+                    (
+                        "chat-countdown-tick-reduced", .assistant(.confirming(label: "Send in Gmail", remaining: 2)),
+                        true
+                    ),
+                    (
+                        "chat-countdown-next-reduced", .assistant(.confirming(label: "Archive in Mail", remaining: 2)),
+                        true
                     ),
                     ("chat-finished", .assistant(.ended(.done, "Sent to Priya.", speaking: false)), false),
                     (
@@ -134,6 +155,13 @@
                     let panel = snapshotPill(shown, level: 0.6)
                     try? await Task.sleep(for: .milliseconds(500))
                     save(panel, "pill-\(name)\(look)")
+                    if case .assistant(let action) = shown, case .confirming = action,
+                        Countdown.snapshotAction != action
+                    {
+                        // Report only the fixture name. Finish the remaining captures so both modes are checked.
+                        Log.make("snapshots").error(
+                            "snapshot failed for \(name + look, privacy: .public) (stale chat countdown)")
+                    }
                     if name == "chat-two-lines" {
                         try? await Task.sleep(for: .milliseconds(600))
                         save(panel, "pill-chat-two-lines-later\(look)")
