@@ -14,7 +14,7 @@ extension AppModel {
     }
 
     var canOpenChat: Bool {
-        guard !chatOpen, assistant.isOn else { return false }
+        guard AppDefaults.launch.showsPill, !chatOpen, assistant.isOn else { return false }
         if doing.session.phase.isRunning { return !doing.drive }
         return phase == .idle && (!doing.visible || doing.showsEnding)
     }

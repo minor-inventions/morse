@@ -12,18 +12,52 @@ struct AppIdentityTests {
         #expect(AppIdentity.of(bundleID: "fyi.savi.morse", devHasRun: true) == .release)
         #expect(AppIdentity.of(bundleID: "fyi.savi.morse.dev", devHasRun: false) == .dev)
         #expect(AppIdentity.of(bundleID: nil, devHasRun: false) == .release)
+        #expect(AppIdentity.of(bundleID: "scratch.morse", devHasRun: false, appBundle: true) == .dev)
         #expect(AppIdentity.of(bundleID: nil, devHasRun: true) == .dev)
         #expect(AppIdentity.of(bundleID: "com.apple.dt.xctest.tool", devHasRun: true) == .dev)
     }
 
-    @Test("Each keeps its own Keychain service and folder; each quits only the other")
+    @Test("Each keeps its own Keychain service and folder")
     func separate() {
         #expect(AppIdentity.release.keychainService == "fyi.savi.morse.cleanup")
         #expect(AppIdentity.dev.keychainService == "fyi.savi.morse.dev.cleanup")
         #expect(AppIdentity.release.folder.lastPathComponent == "Morse")
         #expect(AppIdentity.dev.folder.lastPathComponent == "Morse Dev")
-        #expect(AppIdentity.dev.other == .release && AppIdentity.release.other == .dev)
         #expect(AppIdentity.dev.name == "Morse Dev" && AppIdentity.release.name == "Morse")
+    }
+
+    @Test("Only the downloaded app can retire Dev. Dev only takes keys on its own.")
+    func priority() {
+        let release = AppIdentity.release.bundleID
+        let dev = AppIdentity.dev.bundleID
+        #expect(AppLaunch(bundleID: release, testingBuild: false, snapshot: false, releaseRunning: true) == .installed)
+        #expect(AppLaunch(bundleID: release, testingBuild: true, snapshot: false, releaseRunning: false) == .refused)
+        for testing in [true, false] {
+            #expect(
+                AppLaunch(bundleID: dev, testingBuild: testing, snapshot: false, releaseRunning: false) == .standalone)
+            #expect(
+                AppLaunch(bundleID: dev, testingBuild: testing, snapshot: false, releaseRunning: true) == .companion)
+            for id in ["scratch.morse", nil] {
+                #expect(
+                    AppLaunch(bundleID: id, testingBuild: testing, snapshot: false, releaseRunning: false) == .companion
+                )
+            }
+        }
+        #expect(AppLaunch.installed.acceptsInput)
+        #expect(AppLaunch.standalone.acceptsInput)
+        #expect(!AppLaunch.companion.acceptsInput)
+        #expect(!AppLaunch.companion.showsPill)
+    }
+
+    @Test("Capture draws the pill but never takes input, even alone or in a scratch build")
+    func snapshots() {
+        for id in [AppIdentity.dev.bundleID, "scratch.morse", nil] {
+            for running in [false, true] {
+                let mode = AppLaunch(bundleID: id, testingBuild: true, snapshot: true, releaseRunning: running)
+                #expect(mode.showsPill)
+                #expect(!mode.acceptsInput)
+            }
+        }
     }
 
     @Test("Morse Dev's first start copies Morse's settings, history and words, once")

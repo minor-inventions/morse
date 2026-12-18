@@ -26,10 +26,12 @@
 // Needs: Accessibility for whatever runs this (to press the keys), Morse's Do it key left at
 // ⌃⇧Space, and Morse's own Microphone, Accessibility and Screen Recording grants.
 //
-// Usage: swiftc -o .build/live-do scripts/live-do/*.swift, then
+// Usage: swiftc -o .build/live-do scripts/live-test/AppUnderTest.swift scripts/live-do/*.swift, then
 //        .build/live-do <Morse.app> "<request>" [--escape] [--expect ENDING] [--wait SECONDS] [--drive]
 //        .build/live-do <Morse.app> --suite <file> [--runs N] [--only IDS] [--decider NAME] [--json FILE]
 import AppKit
+
+AppUnderTest.requireExclusive()
 
 // Each line as it's printed, even into a file or a pipe: a suite takes minutes.
 setvbuf(stdout, nil, _IOLBF, 0)
@@ -62,6 +64,7 @@ let decider = option("--decider")
 let jsonPath = option("--json")
 let expected = option("--expect") ?? (escape ? "stopped" : "finished")
 
+if let app = args.first { AppUnderTest.requireDev(app) }
 guard AXIsProcessTrusted() else {
     print("This needs Accessibility (to press ⌃⇧Space and Esc) for the app running it.")
     exit(1)

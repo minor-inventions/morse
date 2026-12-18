@@ -118,6 +118,7 @@ struct ShortcutField: View {
     @MainActor private static var stopCurrent: (() -> Void)?
 
     private func start() {
+        guard AppDefaults.launch.acceptsInput else { return }
         Self.stopCurrent?()
         Self.stopCurrent = stop
         refusal = nil

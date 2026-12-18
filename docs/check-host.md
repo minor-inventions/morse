@@ -55,11 +55,11 @@ The first build on the host starts from scratch; later ones are incremental.
 run in `~/morse-check/worktree` (`scripts/check-host-run.sh`), which is kept so builds stay
 incremental, in your login session there (see Signing):
 
-- `run` builds Debug and opens Morse on the host, in your login session there.
+- `run` builds Debug and opens Morse Dev on the host, in your login session there.
 - `snapshots <folder>` takes them on the host and copies the files back into `<folder>`.
   `MORSE_SNAPSHOT_*` settings in the environment go along; one naming a folder outside the
   checkout keeps the snapshots here.
-- `live-test` runs on the host, taking over its keyboard, not this Mac's. `--json <file>` is
+- `live-test` runs on the host, only when installed Morse is closed there. `--json <file>` is
   copied back to `<file>`.
 - `install` builds Release once, on the host, installs it there, then copies the same app
   here and installs it (quit, swap, open; each Mac under its own app lock). It prints the
@@ -73,15 +73,15 @@ doesn't answer, they run here and say so.
 An app built on the host is signed with the host's Apple Development certificate. It's a
 different certificate from this Mac's, but with the same name and team, and macOS matches
 Microphone and Accessibility grants on those (`codesign -d -r-` shows the requirement), so
-the grants here carry over. Both Macs get it as `/Applications/Morse Dev.app` (ADR 0088). Morse logs what it has at every launch: `just logs`, "launch:
+the grants here carry over. Both Macs get it as `/Applications/Morse Dev.app` (ADR 0088). Standalone Morse Dev logs its grants at launch: `just logs`, "launch:
 microphone allowed, accessibility allowed".
 
 ### Live test
 
 A helper keeps the original clipboard in memory and puts it back when the runner exits,
 even if the runner is killed. On an interrupted run the helper quits the test build
-before restoring, so it cannot paste over the original later. A newer ordinary copy
-takes precedence. The test stops
+before restoring, so it cannot paste over the original later. A newer copy or installed Morse dictation takes precedence. Only the test
+placeholder and live Dev pastes carry the marker that allows restoration. The test stops
 before replacing an unreadable or concealed item. To exercise recovery on a private
 pasteboard without opening Morse, run this on a Mac.
 
@@ -96,7 +96,7 @@ Here the live test gets Accessibility from your terminal. On the host there is n
 job, and macOS asks Accessibility of it. The first run on the host stops with "This needs
 Accessibility", before it presses anything. Once, on the host (not this Mac, whose Settings
 look the same): System Settings → Privacy & Security → Accessibility, turn on `live-test`
-and `Morse`. If `live-test` isn't in the list, click +; in the file dialog type `~` (or press
+and `Morse Dev`. If `live-test` isn't in the list, click +; in the file dialog type `~` (or press
 ⌘⇧G), paste `~/morse-check/worktree/.build/live-test` and choose it. `.build` is hidden, so
 browsing to it needs ⌘⇧. first. The grant matches the driver's signature, not its build,
 so it outlasts rebuilds.

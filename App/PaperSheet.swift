@@ -162,11 +162,14 @@ struct PaperAnchorReader: NSViewRepresentable {
     }
 
     private func watch() {
-        monitors.append(
-            NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                guard let self else { return event }
-                return key(event) ? nil : event
-            } as Any)
+        guard !AppDefaults.snapshotting else { return }
+        if AppDefaults.launch.acceptsInput {
+            monitors.append(
+                NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                    guard let self else { return event }
+                    return key(event) ? nil : event
+                } as Any)
+        }
         monitors.append(
             NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) {
                 [weak self] event in
@@ -176,10 +179,12 @@ struct PaperAnchorReader: NSViewRepresentable {
                 close()
                 return onTrigger ? nil : event
             } as Any)
-        monitors.append(
-            NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-                Task { @MainActor in self?.close() }
-            } as Any)
+        if AppDefaults.launch.acceptsInput {
+            monitors.append(
+                NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+                    Task { @MainActor in self?.close() }
+                } as Any)
+        }
         let center = NotificationCenter.default
         for (name, object) in [
             (NSApplication.didResignActiveNotification, nil), (NSWindow.willCloseNotification, parent),

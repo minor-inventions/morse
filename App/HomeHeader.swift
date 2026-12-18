@@ -32,13 +32,16 @@ struct FeatureHeader<Controls: View>: View {
         let keys = $model.keys
         let assistant = page == .assistant
         return HStack(alignment: .firstTextBaseline, spacing: Look.Space.x6) {
-            if !enabled { Text("Off ·") }
-            if !assistant && keys.wrappedValue.separate {
+            if AppDefaults.launch == .companion {
+                Text(AppDefaults.companionStatus)
+            } else if !assistant && keys.wrappedValue.separate {
+                if !enabled { Text("Off ·") }
                 Text("Hold")
                 cap(keys.hold, role: "hold")
                 Text("Tap")
                 cap(keys.tap, role: "tap")
             } else {
+                if !enabled { Text("Off ·") }
                 let key = assistant ? $doing.shortcut : keys.one
                 let conflict = assistant && enabled && key.wrappedValue != nil && doing.keyLabel.isEmpty
                 let hint = enabled && key.wrappedValue != nil && !conflict

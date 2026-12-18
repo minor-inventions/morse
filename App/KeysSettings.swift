@@ -3,6 +3,7 @@ import SwiftUI
 
 extension AppModel {
     var assistantKeyHint: String {
+        if AppDefaults.launch == .companion { return AppDefaults.companionStatus }
         guard assistant.isOn else { return "Turn on Assistant to use its shortcut." }
         guard !doing.keyLabel.isEmpty else { return "Choose an available shortcut for Assistant." }
         return "Hold \(doing.keyLabel), say what to do, then let go. Press Esc twice to stop."
@@ -21,23 +22,27 @@ struct ShortcutsSettings: View {
             } header: {
                 Text("Dictation")
             } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    if !model.dictationEnabled { Text("Turn on Dictation in its tab to use these keys.") }
-                    Text(
-                        model.keys.separate
-                            ? "Hold one key to talk until you let go. Tap the other to talk hands-free until you tap it again."
-                            : "Hold the key to talk until you let go. Tap it to talk hands-free until you tap it again."
-                    )
-                    Text(
-                        "A modifier like right ⌥ works on its own, and still types ⌥ characters. Hands-free: Esc cancels, and 2 minutes of silence stops it."
-                    )
-                    if model.keys.usesFunctionKey {
+                if AppDefaults.launch == .companion {
+                    Text(AppDefaults.companionStatus).settingsNote()
+                } else {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if !model.dictationEnabled { Text("Turn on Dictation in its tab to use these keys.") }
                         Text(
-                            "To stop macOS using 🌐 Fn too, set \"Press 🌐 key to\" to \"Do Nothing\" in System Settings → Keyboard."
+                            model.keys.separate
+                                ? "Hold one key to talk until you let go. Tap the other to talk hands-free until you tap it again."
+                                : "Hold the key to talk until you let go. Tap it to talk hands-free until you tap it again."
                         )
+                        Text(
+                            "A modifier like right ⌥ works on its own, and still types ⌥ characters. Hands-free: Esc cancels, and 2 minutes of silence stops it."
+                        )
+                        if model.keys.usesFunctionKey {
+                            Text(
+                                "To stop macOS using 🌐 Fn too, set \"Press 🌐 key to\" to \"Do Nothing\" in System Settings → Keyboard."
+                            )
+                        }
                     }
+                    .settingsNote()
                 }
-                .settingsNote()
             }
             Section {
                 LabeledContent("Do it") {
@@ -50,7 +55,9 @@ struct ShortcutsSettings: View {
             } header: {
                 Text("Do it")
             } footer: {
-                Text(model.assistantKeyHint).settingsNote()
+                if AppDefaults.launch != .companion {
+                    Text(model.assistantKeyHint).settingsNote()
+                }
             }
         }
         .formStyle(.hairline)

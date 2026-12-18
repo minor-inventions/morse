@@ -125,10 +125,11 @@ if wants static; then
         run checks-scope ok "" scripts/test-checks-scope.sh
         run ci-mtimes ok "" scripts/test-ci-mtimes.sh
         run ci-rebuild ok "" scripts/test-ci-rebuild.sh
+        run dev-launch ok "" scripts/test-dev-launch.sh
         run beta ok "" scripts/test-beta.sh
         run beta-symbols ok "" scripts/test-beta-symbols.sh
     else
-        echo "script tests skipped: boundaries-tests, guardrails, checks-scope, ci-mtimes, ci-rebuild, beta, beta-symbols"
+        echo "script tests skipped: boundaries-tests, guardrails, checks-scope, ci-mtimes, ci-rebuild, dev-launch, beta, beta-symbols"
     fi
 fi
 # A fresh worktree borrows the package downloads another checkout already has (no network).

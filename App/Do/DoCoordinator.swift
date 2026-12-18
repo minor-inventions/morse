@@ -136,11 +136,8 @@ final class DoCoordinator {
     }
 
     func key(down: Bool) {
-        if down {
-            follow(take.keyDown(at: .now))
-        } else {
-            follow(take.keyUp(at: .now))
-        }
+        guard AppDefaults.launch.acceptsInput else { return }
+        follow(down ? take.keyDown(at: .now) : take.keyUp(at: .now))
     }
 
     /// Esc: twice stops a task, once stops a countdown; over an ending (if Esc reaches Morse
@@ -251,6 +248,7 @@ final class DoCoordinator {
 
     /// Keep the field open for Background. Drive needs the keyboard back.
     func send(_ text: String, answering: Bool = false) {
+        guard AppDefaults.launch.acceptsInput else { return }
         guard let model, takesRequests, !session.phase.isRunning else { return }
         quiet()
         if let refused = ready(model) {

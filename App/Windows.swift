@@ -18,6 +18,10 @@ enum MainWindow {
 
     static func open(with openWindow: OpenWindowAction, at page: MainView.Page? = nil) {
         if let page { AppDefaults.shared.set(page.rawValue, forKey: pageKey) }
+        if AppDefaults.snapshotting {
+            openWindow(id: id)
+            return
+        }
         NSApplication.shared.activate()
         openWindow(id: id)
         // As a menu bar app Morse can otherwise wind up behind the foreground app.

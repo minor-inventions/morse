@@ -81,10 +81,10 @@ func quit(_ process: String) {
 }
 
 /// Morse, relaunched in live-test mode with the trace on, once its speech model is ready.
-/// Builds made here are Morse Dev (ADR 0088): the process is named from the bundle. `settings`
+/// Builds made here are Morse Dev (ADR 0088): the bundle is checked up front. `settings`
 /// ("-decisionModel", "openAI") hold for this launch only, as arguments: nothing is saved.
 func launch(_ app: String, settings: [String] = []) {
-    let process = Bundle(path: app)?.object(forInfoDictionaryKey: "CFBundleExecutable") as? String ?? "Morse Dev"
+    let process = AppUnderTest.process
     quit(process)
     launchedProcess = process
     let launched = Date()
@@ -105,6 +105,7 @@ func launch(_ app: String, settings: [String] = []) {
         exit(1)
     }
     sleep(ms: 2000)
+    AppUnderTest.requireExclusive(onConflict: finish)
 }
 
 /// Quits the Morse live-do launched, which would trace every request after, and deletes the
@@ -119,6 +120,7 @@ func finish() {
 /// ⌃⇧Space down or up, posted the way a keyboard sends it: the modifiers as keys of their own
 /// around Space, so nothing still reads as held once it's up.
 func doKey(down: Bool) {
+    if down { AppUnderTest.requireExclusive(onConflict: finish) }
     let source = CGEventSource(stateID: .hidSystemState)
     let held: CGEventFlags = [.maskControl, .maskShift]
     func modifier(_ key: CGKeyCode, flags: CGEventFlags) {
@@ -142,6 +144,7 @@ func doKey(down: Bool) {
 
 /// A key with no modifiers: Esc.
 func press(_ key: CGKeyCode) {
+    AppUnderTest.requireExclusive(onConflict: finish)
     let source = CGEventSource(stateID: .hidSystemState)
     for down in [true, false] {
         let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)
