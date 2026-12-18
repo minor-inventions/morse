@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import MorseCore
+@testable import MorseDictation
 @testable import MorseModels
 
 /// Where a cleanup request's time goes, against OpenAI with the key saved in

@@ -2,7 +2,7 @@ import Foundation
 
 /// Cleanup through the Chat Completions API: OpenAI, or any server that
 /// speaks it (OpenRouter, Gemini, Groq, Ollama or LM Studio on this Mac).
-public struct OpenAICompatibleCleanup: Cleanup {
+public struct OpenAICompatibleCleanup: Sendable {
     public static let openAI = URL(string: "https://api.openai.com/v1")!
 
     public let provider: CleanupProvider
@@ -12,13 +12,6 @@ public struct OpenAICompatibleCleanup: Cleanup {
     private let http: any HTTP
 
     public var name: String { provider.model(model)?.name ?? model }
-    /// Not for a local runner, on this Mac or another one, where a second
-    /// request only queues behind the first. Not for a model that always
-    /// thinks without showing it (Gemini), which would get a backup nearly every time.
-    public var allowsBackup: Bool {
-        provider != .ollama && provider != .lmStudio && !CleanupSettings.isThisMac(baseURL)
-            && provider.model(model)?.hiddenThinking != true
-    }
 
     /// `key` can be nil for a server that doesn't need one, like Ollama.
     public init(
@@ -32,12 +25,14 @@ public struct OpenAICompatibleCleanup: Cleanup {
         self.http = http
     }
 
-    public func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
+    package func complete(
+        instructions: String, prompt: String, firstText: @escaping @Sendable () -> Void
+    ) async throws -> String {
         var body: [String: Any] = [
             "model": model,
             "messages": [
-                ["role": "system", "content": CleanupPrompt.system],
-                ["role": "user", "content": CleanupPrompt.message(text)],
+                ["role": "system", "content": instructions],
+                ["role": "user", "content": prompt],
             ],
             // Streamed, so Morse knows when the model starts writing.
             "stream": true,

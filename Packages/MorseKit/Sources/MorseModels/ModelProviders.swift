@@ -45,7 +45,6 @@ public struct ModelSelection: Hashable, Sendable {
 
 /// Resolves a specific selection. No global active provider, conversation or tool permissions.
 public struct ModelProviders: Sendable {
-    let appleText = LocalTextModel.makeAppleEngine()
     let localText: (any LocalTextEngine)?
     let keys: any KeyStore
     let http: any HTTP

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 
+@testable import MorseDictation
 @testable import MorseModels
 
 /// Dictation's cleanup and the assistant are separate features: each picks its own model,

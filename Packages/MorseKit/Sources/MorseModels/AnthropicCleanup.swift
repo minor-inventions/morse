@@ -1,7 +1,7 @@
 import Foundation
 
 /// Cleanup with a Claude model through Anthropic's Messages API.
-public struct AnthropicCleanup: Cleanup {
+public struct AnthropicCleanup: Sendable {
     public static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
 
     public let model: CleanupModel
@@ -9,7 +9,6 @@ public struct AnthropicCleanup: Cleanup {
     private let http: any HTTP
 
     public var name: String { model.name }
-    public var allowsBackup: Bool { true }
 
     public init(model: CleanupModel, key: String, http: any HTTP = URLSession.cleanup) {
         self.model = model
@@ -17,12 +16,14 @@ public struct AnthropicCleanup: Cleanup {
         self.http = http
     }
 
-    public func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
+    package func complete(
+        instructions: String, prompt: String, firstText: @escaping @Sendable () -> Void
+    ) async throws -> String {
         var body: [String: Any] = [
             "model": model.id,
             "max_tokens": 4096,
-            "system": CleanupPrompt.system,
-            "messages": [["role": "user", "content": CleanupPrompt.message(text)]],
+            "system": instructions,
+            "messages": [["role": "user", "content": prompt]],
             // Streamed, so Morse knows when the model starts writing.
             "stream": true,
         ]

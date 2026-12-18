@@ -1,4 +1,5 @@
 import MorseCore
+import MorseDictation
 import MorseModels
 import MorseSpeech
 import SwiftUI

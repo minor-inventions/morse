@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 
 /// Checks that cleanup kept what the user meant. Losing a "don't", a digit
 /// or `--dry-run` is worse than an um left in, so the original text wins.
