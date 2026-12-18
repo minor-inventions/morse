@@ -79,7 +79,7 @@ public final class DrawnMark {
         let plan: CursorPlan
         if let full = CursorPlan.choose(for: rect, in: root.bounds, avoiding: avoid, intent: intent) {
             plan = full
-        } else if placed.kind == .point {
+        } else if placed.kind == .point, placed.aim != .pixel {
             plan = .compact(for: rect, in: root.bounds, avoiding: avoid)
         } else {
             return false

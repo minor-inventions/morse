@@ -10,7 +10,8 @@ struct CursorPlan: Equatable {
         var tools: [Tool] {
             switch self {
             case .point: [.hand, .laser]
-            case .precise, .indicate: [.laser, .hand]
+            case .precise: [.laser, .hand]
+            case .indicate: [.laser]
             case .tap: [.hand]
             case .carry: [.magnet]
             case .read: [.lens]
@@ -25,7 +26,7 @@ struct CursorPlan: Equatable {
     let out: CGVector
 
     /// The dot itself points when there is no clear approach for a separate
-    /// hand or laser. Keep the tip just off the target, even in a keypad.
+    /// hand or laser. Keep the tip just off a named control.
     static let compactReach: CGFloat = 8.75
 
     static func compact(for target: CGRect, in bounds: CGRect, avoiding avoid: [CGRect]) -> Self {
@@ -86,6 +87,21 @@ struct CursorPlan: Equatable {
                 else { continue }
                 return Self(tool: tool, tip: plan.tip, hand: hand, face: face, out: vector)
             }
+        }
+        // Preserve the full 32 pt box for safety checks. If the beam is blocked,
+        // put the tip on the pixel and choose the least crowded side for the face.
+        if case .indicate = intent {
+            let tip = CGPoint(x: target.midX, y: target.midY)
+            var best: (plan: Self, overlap: CGFloat)?
+            for out in directions {
+                let center = CGPoint(x: tip.x + compactReach * out.dx, y: tip.y + compactReach * out.dy)
+                let body = CGRect(x: center.x - 6, y: center.y - 6, width: 12, height: 12)
+                guard bounds.contains(body) else { continue }
+                let overlap = avoid.reduce(CGFloat.zero) { $0 + ArrowGeometry.area(body.intersection($1)) }
+                if let best, overlap >= best.overlap { continue }
+                best = (Self(tool: .compact, tip: tip, hand: center, face: center, out: out), overlap)
+            }
+            return best?.plan
         }
         return nil
     }

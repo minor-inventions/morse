@@ -40,12 +40,13 @@ the pill that's talking. The companion uses the same dark fill, two white eyes a
 ## How Morse chooses a tool
 
 The planner already chooses a Guide mark. `CursorPlan` tries ways to draw it locally.
-A picture point gets a laser aimed at the exact pixel. On a control up to 16 pt across,
+A picture point gets a laser aimed at the exact pixel. If the beam is blocked,
+the compact cursor points to that same pixel. On a control up to 16 pt across,
 a laser lands just inside the edge to leave the label clear. For a larger
 control the hand gets first try. The face stays clear
 of nearby controls and the destination. Only the spot at the end of the beam glows.
 If neither tool fits, Morse keeps his eyes in a small dot and the dot grows a tip.
-The tip stops just short of the target. Guide leaves the Mac pointer alone.
+On a named control the tip stops just short of the edge. Guide leaves the Mac pointer alone.
 
 For a highlight on a small button, link, tab, menu item, checkbox, radio button or switch,
 a pale lens shows its existing Accessibility label in larger dark type. The control must

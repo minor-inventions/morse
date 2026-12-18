@@ -48,6 +48,17 @@ import Testing
         #expect(!bar.contains(plan.hand))
     }
 
+    @Test("Even when a hand fits, a picture spot needs an exact tip")
+    func pixelWithoutBeam() throws {
+        let bounds = CGRect(x: 0, y: 0, width: 166, height: 166)
+        let pixel = CGPoint(x: 83, y: 83)
+        let box = SafetyGate.spot(pixel)
+        #expect(CursorPlan.choose(for: box, in: bounds, avoiding: [], intent: .point)?.tool == .hand)
+        let plan = try #require(CursorPlan.choose(for: box, in: bounds, avoiding: [], intent: .indicate))
+        #expect(plan.tool == .compact)
+        #expect(plan.tip == pixel)
+    }
+
     @Test("A magnet stays on the same side over the midline and flips at the edge")
     func magnet() throws {
         let right = CGVector(dx: 1, dy: 0)
@@ -202,6 +213,50 @@ import Testing
         #expect(!target.insetBy(dx: 3, dy: 3).contains(edge.tip))
         point.aim = .pixel
         #expect(try plan().tip == CGPoint(x: target.midX, y: target.midY))
+    }
+
+    @Test("A blocked laser keeps the compact tip on the requested pixel, even across a 32 pt safety box")
+    func densePixels() throws {
+        let display = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        let pixel = CGPoint(x: 950, y: 520)
+        let box = SafetyGate.spot(pixel)
+        let point = MorseOverlay.Mark(.point)
+        let secret = CGRect(x: pixel.x + 60, y: pixel.y, width: 10, height: 10)
+        #expect(Placement(window: display, secrets: [secret]).place(point, on: box) == nil)
+        for width: CGFloat in [16, 24] {
+            let key = CGRect(x: pixel.x - width / 2, y: pixel.y - width / 2, width: width, height: width)
+            var keys = [CGRect]()
+            let pitch = width + 4
+            for y in -2...2 {
+                for x in -2...2 {
+                    keys.append(key.offsetBy(dx: CGFloat(x) * pitch, dy: CGFloat(y) * pitch))
+                }
+            }
+            let placement = Placement(window: display, others: keys)
+            guard case .draw(var placed) = placement.place(point, on: box) else {
+                Issue.record("The picture spot should be drawable")
+                return
+            }
+            #expect(placed.rect.size == CGSize(width: 32, height: 32))
+            placed.aim = .pixel
+            let mark = DrawnMark(placed, at: placed.rect, in: display, avoid: placed.avoid, style: .morse, scale: 2)
+            let motion = try #require(mark.companion)
+            #expect(motion.plan.tool == .compact)
+            #expect(motion.plan.tip == pixel)
+            let body = try #require(motion.face as? CAShapeLayer)
+            for reduced in [false, true] {
+                mark.pose(at: 1, reduceMotion: reduced)
+                let path = try #require(body.path)
+                var tip: CGPoint?
+                path.applyWithBlock { element in
+                    if tip == nil, element.pointee.type == .addCurveToPoint { tip = element.pointee.points[2] }
+                }
+                let local = try #require(tip)
+                let actual = CGPoint(x: body.position.x + local.x, y: body.position.y + local.y)
+                #expect(hypot(actual.x - pixel.x, actual.y - pixel.y) < 0.001)
+                #expect(keys[12].contains(actual))
+            }
+        }
     }
 
     @Test("A laser has a single spot. Reduced motion fades the finished mark in place.")
