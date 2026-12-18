@@ -1,22 +1,19 @@
 import Foundation
 
 /// One text-only request on a user-authorized plan. No Codex session, tools or assistant context.
-struct ChatGPTCleanup: Cleanup {
-    let name: String
-    let id: UUID
-    let accounts: ChatGPTAccounts
-    let http: any HTTP
-    let allowed: @MainActor @Sendable () -> Bool
-
-    func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
+extension ModelProviders {
+    package func planText(
+        id: UUID, model: String, instructions: String, prompt: String,
+        allowed: @escaping @MainActor @Sendable () -> Bool, firstText: @escaping @Sendable () -> Void
+    ) async throws -> String {
         do {
-            return try await accounts.withAccess(to: id) { token in
+            return try await chatGPT.withAccess(to: id) { token in
                 let request = try URLSession.request(
                     OpenAICompatibleCleanup.openAI.appending(path: "responses"),
                     headers: ["Authorization": "Bearer \(token)"],
                     body: [
-                        "model": name, "instructions": CleanupPrompt.system,
-                        "input": [["role": "user", "content": CleanupPrompt.message(text)]],
+                        "model": model, "instructions": instructions,
+                        "input": [["role": "user", "content": prompt]],
                         "store": false, "stream": true,
                     ])
                 // The user may have switched providers or entered a password field

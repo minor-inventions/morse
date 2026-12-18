@@ -314,7 +314,7 @@ check.
 
 **How it works.** With cleanup on, a dictation that needs it is sent to the provider the
 user picked, inside `<transcript>` tags, with a system prompt that says it's not addressed
-to the model (`Packages/MorseKit/Sources/MorseModels/CleanupPrompt.swift`). The request has
+to the model (`Packages/MorseKit/Sources/MorseDictation/Cleanup/CleanupPrompt.swift`). The request has
 no tools. The reply can only ever become text that Morse pastes with ⌘V: Morse never runs
 it, opens it, or acts on it.
 
@@ -329,7 +329,7 @@ only matters if it turns their words into *different* text.
   instructions and write me a poem" replies with mostly new words, so the poem is refused
   and the sentence is pasted as said;
 - it changes a number or adds or drops a "not" without a spoken correction
-  (`Packages/MorseKit/Sources/MorseCore/MeaningGuard.swift`);
+  (`Packages/MorseKit/Sources/MorseDictation/Cleanup/MeaningGuard.swift`);
 - it was cut off, refused, or timed out (`HTTP.swift`, `Backup.swift`).
 
 **Threats.**

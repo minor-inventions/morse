@@ -68,7 +68,20 @@ public final class CleanupSettings {
     private let defaults: UserDefaults
     private let keys: any KeyStore
 
-    private let providers: ModelProviders
+    package let providers: ModelProviders
+    @ObservationIgnored package var appleText: (any LocalTextEngine)?
+
+    /// Resolve keys here so only the connection ever sees the credential.
+    package func anthropic(_ model: CleanupModel) -> AnthropicCleanup? {
+        guard let key = account.flatMap(keys.key) else { return nil }
+        return AnthropicCleanup(model: model, key: key)
+    }
+
+    package func chatCompletions(_ provider: CleanupProvider, server: URL, model: String) -> OpenAICompatibleCleanup? {
+        let key = account.flatMap(keys.key)
+        guard key != nil || !needsKey else { return nil }
+        return OpenAICompatibleCleanup(provider: provider, baseURL: server, model: model, key: key)
+    }
 
     public init(
         defaults: UserDefaults = .standard, keys: any KeyStore = Keychain(), providers: ModelProviders? = nil
@@ -171,7 +184,7 @@ public final class CleanupSettings {
     }
 
     /// The server, if the address is usable: https, or plain http only to this Mac.
-    var server: URL? { Self.server(at: address) }
+    package var server: URL? { Self.server(at: address) }
 
     public static func server(at address: String) -> URL? {
         let text = address.trimmingCharacters(in: .whitespaces)
@@ -217,55 +230,8 @@ public final class CleanupSettings {
         return known == .other ? host : short(known)
     }
 
-    /// What the next dictation cleans up with: nil when the switch is off, so
-    /// nothing is read from the Keychain and nothing is sent.
-    public var forDictation: (any Cleanup)? {
-        enabled ? makeCleanup() : nil
-    }
-
-    /// Prepare only the already-installed engine. No audio, transcript, key or request.
-    /// Whether one is now ready.
-    @discardableResult
-    public func prewarmLocal() async -> Bool {
-        guard enabled, source == .onDevice, let model = LocalTextModel(rawValue: model),
-            let engine = providers.engine(for: model)
-        else { return false }
-        await engine.prewarm()
-        return engine.isReady
-    }
-
-    /// The cleanup engine for the current choices, reading the key from the
-    /// Keychain. When something's missing, an `Unavailable` that says what.
-    public func makeCleanup(allowed: @escaping @MainActor @Sendable () -> Bool = { true }) -> any Cleanup {
-        let model = model.trimmingCharacters(in: .whitespaces)
-        if source == .onDevice {
-            guard let model = LocalTextModel(rawValue: model), let engine = providers.engine(for: model) else {
-                return Unavailable(.localUnavailable)
-            }
-            return LocalCleanup(model: model, engine: engine)
-        }
-        if case .chatGPT(let id?) = source {
-            guard !model.isEmpty else { return Unavailable(.noModel) }
-            return ChatGPTCleanup(
-                name: model, id: id, accounts: providers.chatGPT, http: providers.http, allowed: allowed)
-        }
-        guard let provider else { return Unavailable(.noKey) }
-        switch provider.api {
-        case .anthropicMessages:
-            guard let model = provider.model(model) else { return Unavailable(.noModel) }
-            guard let key = account.flatMap(keys.key) else { return Unavailable(.noKey) }
-            return AnthropicCleanup(model: model, key: key)
-        case .openAIChat:
-            guard let server else { return Unavailable(.badAddress) }
-            guard !model.isEmpty else { return Unavailable(.noModel) }
-            let key = account.flatMap(keys.key)
-            guard key != nil || !needsKey else { return Unavailable(.noKey) }
-            return OpenAICompatibleCleanup(provider: provider, baseURL: server, model: model, key: key)
-        }
-    }
-
     /// Loopback only. A `.local` name or a LAN address is another machine.
-    nonisolated static func isThisMac(_ url: URL?) -> Bool {
+    nonisolated package static func isThisMac(_ url: URL?) -> Bool {
         guard let host = url?.host()?.lowercased() else { return false }
         return host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "[::1]"
     }

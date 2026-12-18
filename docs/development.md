@@ -90,6 +90,8 @@ key up    → too quiet? stop here: silence never reaches a model
 
 `MorseDictation` runs everything from the audio to the text, and both the app and `just eval`
 use it. Earlier builds measured about 230–265 ms from release to paste without cleanup.
+The feature owns the cleanup prompt, when to send it, backup requests and checks on
+the answer. MorseModels owns the connections, credentials and provider wire formats.
 The stages and their order are in `Packages/MorseKit/Sources/MorseDictation/Pipeline.swift`.
 Each dictation is traced from key release to ⌘V in `MorseCore/Trace.swift`: span names and
 milliseconds, never text.

@@ -18,7 +18,7 @@ public struct CleanupModel: Identifiable, Hashable, Sendable {
     public let reasoningEffort: String?
     /// Thinks before every reply and doesn't stream the thinking, so how long
     /// it takes to start says nothing about a stuck request: no backups.
-    let hiddenThinking: Bool
+    package let hiddenThinking: Bool
 
     public static let claudeHaiku = CleanupModel(
         id: "claude-haiku-5-5", name: "Claude Haiku 5.5", purpose: "Fastest, lowest cost.", effort: "low",

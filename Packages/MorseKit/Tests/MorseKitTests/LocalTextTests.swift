@@ -3,6 +3,7 @@ import MorseCore
 import Synchronization
 import Testing
 
+@testable import MorseDictation
 @testable import MorseModels
 
 @Suite @MainActor struct LocalTextTests {

@@ -2,6 +2,7 @@ import CryptoKit
 import Foundation
 import Testing
 
+@testable import MorseDictation
 @testable import MorseModels
 
 @Suite struct ChatGPTSignInTests {

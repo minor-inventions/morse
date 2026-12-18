@@ -2,6 +2,7 @@ import Foundation
 import Synchronization
 import Testing
 
+@testable import MorseDictation
 @testable import MorseModels
 
 /// Stands in for the network: answers every request with `status` and
