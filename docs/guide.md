@@ -318,7 +318,9 @@ when you switch apps, a password comes up, the window changes size, or 3 seconds
 answer leaves the pill; Esc or a new request clears it at once.
 
 **Typing instead.** Once you’ve picked a model, choose **Assistant → Open Chat** in Morse
-or click the pill at the bottom of the screen. Both open the same floating chat. Above the
+or click the pill at the bottom of the screen. Both open the same floating chat. To ask
+about a particular window, bring it forward and click the pill or hold the Assistant
+shortcut. Morse doesn’t read its own windows. Above the
 message field you’ll see your recent requests, the steps Morse took (click to expand them)
 and its replies. A request sent from the card
 keeps the card in view until you click away or another app takes focus. The last message shows what Morse is doing or saying in softer

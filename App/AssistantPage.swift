@@ -21,7 +21,7 @@ struct AssistantPage: View {
                         VStack(alignment: .leading, spacing: Look.Space.x8) {
                             Text("Try asking").font(Look.section).accessibilityAddTraits(.isHeader)
                             Text("“Open Calculator.”")
-                            Text("“How do I share this window?”")
+                            Text("“What’s the shortcut for a screenshot?”")
                         }
                     }
                     .padding(.top, Look.Space.x8)

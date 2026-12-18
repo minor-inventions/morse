@@ -98,4 +98,27 @@ import Testing
         #expect(body["thinking"] == nil)
         #expect(body["reasoning"] == nil)
     }
+
+    @Test("Higher effort leaves time and token space for thinking without changing Default")
+    func limits() throws {
+        let providers = fixture.providers
+        try providers.saveKey("fixture", for: .api(.openAI))
+        try providers.saveKey("fixture", for: .api(.anthropic))
+        let models = providers.assistant.providers
+        let plan = ModelSelection(connection: .chatGPT(UUID()), modelID: luna.modelID)
+        let turn = PlannerTurn(instructions: "Test", text: "Example", frame: nil)
+        let cases: [(ThinkingEffort?, TimeInterval, Int)] = [
+            (nil, 30, 1024), (.low, 30, 8192), (.medium, 30, 8192),
+            (.high, 120, 8192), (.xhigh, 120, 65_536), (.max, 120, 65_536),
+        ]
+        for (effort, timeout, limit) in cases {
+            for choice in [luna, plan] {
+                let planner = try #require(try models.planner(for: choice, effort: effort) as? ResponsesPlanner)
+                let request = try planner.request(turn, token: "fixture")
+                #expect(request.timeoutInterval == timeout)
+            }
+            let planner = try #require(try models.planner(for: claude, effort: effort) as? AnthropicPlanner)
+            #expect(planner.body(turn)["max_tokens"] as? Int == limit)
+        }
+    }
 }

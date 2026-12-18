@@ -47,9 +47,13 @@ extension Planner {
 
 /// The planners Morse has, each a thin client of one provider's streaming API.
 public enum Planners {
-    /// How long to wait for the first byte: a picture of the whole screen takes a few seconds
-    /// to read.
-    static let timeout: TimeInterval = 30
+    /// A stream can go quiet between events while the model thinks.
+    static func timeout(for effort: ThinkingEffort?) -> TimeInterval {
+        switch effort {
+        case .high, .xhigh, .max: 120
+        default: 30
+        }
+    }
 
     /// OpenAI's Responses API, with the user's API key.
     public static func openAI(model: String, key: String, http: any HTTP = URLSession.cleanup) -> any Planner {
@@ -171,7 +175,7 @@ struct ResponsesPlanner: Planner {
         }
         return try URLSession.request(
             OpenAICompatibleCleanup.openAI.appending(path: "responses"),
-            headers: ["Authorization": "Bearer \(token)"], body: body, timeout: Planners.timeout)
+            headers: ["Authorization": "Bearer \(token)"], body: body, timeout: Planners.timeout(for: effort))
     }
 
     /// An API key's errors: the usual status mapping, never the server's text.
@@ -214,7 +218,7 @@ struct AnthropicPlanner: Planner {
     func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error> {
         http.streamText(
             AnthropicCleanup.endpoint, headers: ["x-api-key": key, "anthropic-version": "2026-10-21"],
-            body: body(turn), timeout: Planners.timeout, event: Self.event, whole: Self.whole)
+            body: body(turn), timeout: Planners.timeout(for: effort), event: Self.event, whole: Self.whole)
     }
 
     /// Each streamed event's text. A reply stopped by the token limit is cut off (its last
@@ -263,10 +267,16 @@ struct AnthropicPlanner: Planner {
             ])
         }
         content.append(["type": "text", "text": turn.text])
+        // Claude counts adaptive thinking and the command lines against the same limit.
+        let limit =
+            switch effort {
+            case nil: 1024
+            case .xhigh, .max: 65_536
+            default: 8192
+            }
         var body: [String: Any] = [
             "model": model,
-            // Claude counts adaptive thinking and the command lines against the same limit.
-            "max_tokens": effort == nil ? 1024 : 8192,
+            "max_tokens": limit,
             // The instructions never change between turns: cached.
             "system": [["type": "text", "text": turn.instructions, "cache_control": ["type": "ephemeral"]]],
             "messages": turn.messages(content, textType: "text"),
