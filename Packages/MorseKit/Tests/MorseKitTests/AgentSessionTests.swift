@@ -319,7 +319,7 @@ private struct NoPosting: InputDriver {
         #expect(session.phase == .stopped("You took over"))
     }
 
-    @Test("Do it plans with ChatGPT, or OpenAI or Anthropic with a saved key, and nothing else")
+    @Test("A plan needs an account and each API planner needs its own key")
     func planners() throws {
         let keys = ProviderTestKeys()
         let providers = ModelProviders(keys: keys, http: ProviderTestHTTP { _ in throw URLError(.cancelled) })

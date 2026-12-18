@@ -345,7 +345,7 @@ public struct Pipeline: Sendable {
 }
 
 /// Runs `work`, or throws `CleanupError.timeout` once `limit` passes.
-private func withTimeout<T: Sendable>(
+func withTimeout<T: Sendable>(
     _ limit: Duration, _ sleeper: any Sleeper, _ work: @escaping @Sendable () async throws -> T
 ) async throws -> T {
     try await withThrowingTaskGroup(of: T.self) { group in

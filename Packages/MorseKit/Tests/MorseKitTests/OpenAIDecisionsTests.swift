@@ -182,12 +182,19 @@ struct OpenAIDecisionsTests {
     }
 
     @Test("The setting asks OpenAI only with the shared OpenAI key saved")
-    func setting() throws {
-        let keys = ProviderTestKeys()
-        #expect(DecisionModel.off.decider(keys: keys) == nil)
-        #expect(DecisionModel.openAI.decider(keys: keys) == nil)
-        try keys.setKey("sk-test", for: "openai-compatible:api.openai.com")
-        #expect(DecisionModel.openAI.decider(keys: keys)?.name == "openai:gpt-6-luna")
-        #expect(DecisionModel.off.decider(keys: keys) == nil)
+    @MainActor func setting() async throws {
+        let fixture = ProviderFixture()
+        let providers = fixture.providers
+        func selected() -> (any Decider)? {
+            DecisionModel.savedDecider(in: fixture.defaults, providers: providers)
+        }
+        #expect(selected() == nil)
+        fixture.defaults.set("openAI", forKey: DecisionModel.key)
+        let missing = await Decisions(model: selected()).decide([.risk], in: DecisionContext())
+        #expect(missing.first?.value == .unanswered(.failed))
+        try fixture.keys.setKey("fixture", for: "openai-compatible:api.openai.com")
+        #expect(selected()?.name == "openai:gpt-6-luna")
+        fixture.defaults.set("off", forKey: DecisionModel.key)
+        #expect(selected() == nil)
     }
 }

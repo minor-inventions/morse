@@ -312,7 +312,7 @@ final class DoCoordinator {
             cua = background
             input = background
         }
-        let decider = DecisionModel.saved(in: AppDefaults.shared).decider(keys: AppDefaults.providerKeys)
+        let decider = DecisionModel.savedDecider(in: AppDefaults.shared, providers: model.providers)
         lastSaid = nil
         guide.end()
         choices = nil

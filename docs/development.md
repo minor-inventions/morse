@@ -120,9 +120,12 @@ milliseconds, never text.
   runs it from a terminal, `--live`/`--drive` carry it out.
 - `Packages/MorseKit/Sources/MorseDecide/` answers the assistant's quick typed checks (was
   that said to Morse, which thing, did the step work, is it risky, is the plan stale): rules
-  from Accessibility first, then the decision model if the user picks one (OpenAI).
+  from Accessibility first, then the decision model if the user picks one (OpenAI or OpenRouter).
   `just decide-eval` scores them on `evals/decisions/`. The agent's safety gate asks it
-  whether a step is risky.
+  whether a step is risky. To score an OpenRouter model, pass
+  `--backend openrouter --model <id>` with `OPENROUTER_API_KEY` in the environment.
+  This sends the labelled cases and their synthetic pictures and can incur charges.
+  Setting the key alone never starts an OpenRouter evaluation.
 - `Packages/MorseKit/`: all the logic, split into targets that test without the app.
   `Packages/MorseKit/Package.swift` lists them and what depends on what, in layers: shared
   services (models and sign-ins, speech, voice, audio, keys, the screen, drawing), which

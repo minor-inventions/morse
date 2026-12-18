@@ -2,13 +2,13 @@ import MorseDecide
 import MorseModels
 import SwiftUI
 
-/// Settings → Assistant, under the do-it key: which model answers Morse's quick checks while
-/// it acts (is this click risky) when its own rules can't tell. OpenAI uses the OpenAI API key
-/// saved under Providers, the same one cleanup and the assistant use.
+/// Safety checks have their own explicit selection, independent of the planner.
 struct DecisionModelSection: View {
     let model: AppModel
     let open: (ProviderItem) -> Void
     @AppStorage(DecisionModel.key, store: AppDefaults.shared) private var choice = DecisionModel.off
+
+    @AppStorage(DecisionModel.routerKey, store: AppDefaults.shared) private var routerModel = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x8) {
@@ -29,17 +29,28 @@ struct DecisionModelSection: View {
             }
 
             Text(note).settingsNote()
+            if let provider = choice.provider, provider.catalog == .openRouter, model.providers.canUse(provider) {
+                CatalogPicker(
+                    settings: model.providers, source: .api(provider), operation: .decisions, model: $routerModel)
+            }
         }
+        .onChange(of: routerModel) { model.doing.settingsChanged() }
         .onChange(of: choice) { model.doing.settingsChanged() }
     }
 
     private var note: String {
-        switch choice {
-        case .off:
-            "While Morse does something for you, a step its own rules flag, or can’t judge without a model (keys, a typed return), waits on a countdown."
-        case .openAI:
-            "While Morse does something for you and its own rules can’t tell whether a step could send, delete or pay, the step, what it acts on and the screen’s picture go to OpenAI. It can add a countdown, never take one away."
-                + (model.providers.hasKey(.api(.openAI)) ? "" : " Until a key is saved, it works as None.")
+        guard let provider = choice.provider else {
+            return "A step Morse’s rules flag or can’t judge without a model waits on a countdown."
         }
+        var text =
+            "When Morse’s rules can’t tell whether a step could send, delete or pay, the step, its target and a picture of the screen go to "
+            + provider.name + ". The model can add a countdown, never take one away."
+        if let note = provider.note { text += " " + note }
+        if !model.providers.hasKey(.api(provider)) {
+            text += " Without a key, configured checks wait on a countdown."
+        } else if provider.catalog == .openRouter && routerModel.isEmpty {
+            text += " Load models and pick one to enable checks. Usage is billed to your key."
+        }
+        return text
     }
 }

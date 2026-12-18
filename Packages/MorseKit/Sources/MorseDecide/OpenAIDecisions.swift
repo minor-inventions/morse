@@ -23,26 +23,7 @@ public struct OpenAIDecisions: Decider {
 
     public func decide(_ questions: [DecisionQuestion], in context: DecisionContext) async throws -> [DecisionAnswer] {
         guard DecisionQuestion.isValid(questions) else { throw DecisionFailure.malformed }
-        // A non-finite number in `state` would make JSONSerialization raise, not throw.
-        let payload = Self.body(questions, context)
-        guard JSONSerialization.isValidJSONObject(payload) else { throw DecisionFailure.malformed }
-        let body = try JSONSerialization.data(withJSONObject: payload)
-        let status: Int
-        let reply: Data
-        do {
-            (status, reply) = try await transport.post(Self.endpoint, key: key, body: body, timeout: Self.idleTimeout)
-        } catch let error as URLError {
-            throw error.code == .timedOut || error.code == .cancelled ? DecisionFailure.timeout : DecisionFailure.failed
-        }
-        switch status {
-        case 200..<300: break
-        case 401, 403: throw DecisionFailure.rejectedKey
-        case 429: throw DecisionFailure.busy
-        default: throw DecisionFailure.failed
-        }
-        guard let json = try? JSONSerialization.jsonObject(with: reply) as? [String: Any] else {
-            throw DecisionFailure.malformed
-        }
+        let json = try await transport.response(Self.endpoint, key: key, payload: Self.body(questions, context))
         return Self.answers(questions, json, source: name)
     }
 
@@ -154,5 +135,31 @@ public struct OpenAIDecisions: Decider {
         guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
         let double = number.doubleValue
         return double.isFinite ? double : nil
+    }
+}
+
+extension DecisionsTransport {
+    func response(_ endpoint: URL, key: String, payload: [String: Any]) async throws -> [String: Any] {
+        // A non-finite number in `state` would make JSONSerialization raise, not throw.
+        guard JSONSerialization.isValidJSONObject(payload) else { throw DecisionFailure.malformed }
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        let status: Int
+        let reply: Data
+        do {
+            (status, reply) = try await post(endpoint, key: key, body: body, timeout: OpenAIDecisions.idleTimeout)
+        } catch let error as URLError {
+            throw error.code == .timedOut || error.code == .cancelled ? DecisionFailure.timeout : DecisionFailure.failed
+        }
+        switch status {
+        case 200..<300: break
+        case 403 where OpenRouterCatalog.handles(endpoint): throw DecisionFailure.failed
+        case 401, 403: throw DecisionFailure.rejectedKey
+        case 429: throw DecisionFailure.busy
+        default: throw DecisionFailure.failed
+        }
+        guard let json = try? JSONSerialization.jsonObject(with: reply) as? [String: Any] else {
+            throw DecisionFailure.malformed
+        }
+        return json
     }
 }

@@ -20,32 +20,16 @@ public final class AssistantSettings {
 
     /// The cloud providers with an assistant adapter.
     public enum Cloud: String, CaseIterable, Sendable {
-        case openAI, anthropic, chatGPT
+        case openAI, anthropic, chatGPT, openRouter
 
-        public var name: String {
-            switch self {
-            case .chatGPT: "ChatGPT"
-            case .openAI: CleanupProvider.openAI.name
-            case .anthropic: CleanupProvider.anthropic.name
-            }
-        }
+        package var preset: CleanupProvider? { CleanupProvider.all.first { $0.assistant == self } }
+        public var name: String { preset?.name ?? "ChatGPT" }
+        var apiConnection: ProviderConnection? { preset.map(ProviderConnection.api) }
+        public var suggestedModel: String { preset?.models.first?.id ?? "" }
 
-        var apiConnection: ProviderConnection? {
-            switch self {
-            case .openAI: .openAI
-            case .anthropic: .anthropic
-            case .chatGPT: nil
-            }
-        }
-
-        /// API providers suggest a fast model that reads pictures (docs/research/assistant.md §4).
-        public var suggestedModel: String {
-            switch self {
-            case .chatGPT: ""
-            case .openAI: CleanupModel.gptLuna.id
-            case .anthropic: CleanupModel.claudeHaiku.id
-            }
-        }
+        // Older versions default unknown cloud IDs to OpenAI. Store new destinations
+        // as distinct brain modes so downgrading switches them off.
+        var distinctMode: Bool { self != .openAI && self != .anthropic }
     }
 
     public var brain: Brain { didSet { saveDestination() } }
@@ -81,6 +65,7 @@ public final class AssistantSettings {
         static let brain = "assistantBrain"
         static let cloud = "assistantCloud"
         static let models = "assistantModels"
+        static let routerEfforts = "routerEfforts"
         static let efforts = "assistantThinkingEfforts"
         static let chatGPTID = "assistantChatGPTID"
         static let chatGPTIDs = "assistantChatGPTIDs"
@@ -117,12 +102,13 @@ public final class AssistantSettings {
         self.keys = keys
         self.http = http
         self.localText = localText
-        let savedCloud = defaults.string(forKey: Keys.cloud).flatMap(Cloud.init(rawValue:)) ?? .openAI
+        let stored = defaults.string(forKey: Keys.cloud)
+        let savedCloud = stored.flatMap(Cloud.init(rawValue:)) ?? .openAI
         let mode = defaults.string(forKey: Keys.brain)
         let savedBrain =
-            savedCloud.apiConnection == nil && mode == savedCloud.rawValue
+            savedCloud.distinctMode && mode == savedCloud.rawValue
             ? Brain.cloud : mode.flatMap(Brain.init(rawValue:)) ?? .off
-        brain = savedBrain
+        brain = stored.map { Cloud(rawValue: $0) == nil } == true ? .off : savedBrain
         cloud = savedCloud
         let paused = mode?.hasPrefix("paused.") == true
         let cut = mode.flatMap { AssistantSettings.cutBrains[paused ? String($0.dropFirst("paused.".count)) : $0] }
@@ -144,7 +130,7 @@ public final class AssistantSettings {
         cutBrain = nil
         // Earlier builds interpret an unknown cloud provider as paid OpenAI, but
         // an unknown brain as off. Keep account modes distinct even while signed out.
-        let account = brain == .cloud && cloud.apiConnection == nil
+        let account = brain == .cloud && cloud.distinctMode
         defaults.set(account ? cloud.rawValue : brain.rawValue, forKey: Keys.brain)
         saveChoice(cloud.rawValue, for: Keys.cloud)
     }
@@ -199,7 +185,7 @@ public final class AssistantSettings {
         let name = String(mode.dropFirst("paused.".count))
         let prior = name == cloud.rawValue ? Brain.cloud : Brain(rawValue: name)
         guard let prior, let source = connection(for: prior) else { return nil }
-        let choice = ModelSelection(connection: source, modelID: model(for: source))
+        let choice = modelSelection(source, id: model(for: source))
         return choice.modelID.isEmpty ? nil : choice
     }
 
@@ -242,9 +228,11 @@ public final class AssistantSettings {
 
     /// Publish the provider, account and model together.
     func apply(_ choice: ModelSelection, profile: ChatGPTAccount?) {
+        guard let destination = choice.connection.item.cloud else { return }
         applying = true
+        rememberEfforts(choice)
         if let profile { chatGPTAccount = profile }
-        cloud = choice.connection.cloud
+        cloud = destination
         cloudModel = choice.modelID
         brain = .cloud
         applying = false
@@ -259,15 +247,36 @@ public final class AssistantSettings {
         }
     }
 
+    // Only remember advertised controls for the saved model. Runtime checks the
+    // current catalog again before including an override or sending a picture.
+    func modelSelection(_ source: ProviderConnection, id: String) -> ModelSelection {
+        var choice = ModelSelection(connection: source, modelID: id)
+        if source.usesPublicCatalog,
+            let saved = defaults.dictionary(forKey: Keys.routerEfforts)?[id] as? [String]
+        {
+            choice.catalogEfforts = saved.compactMap(ThinkingEffort.init(rawValue:))
+        }
+        return choice
+    }
+
+    func rememberEfforts(_ choice: ModelSelection) {
+        guard choice.connection.usesPublicCatalog else { return }
+        defaults.set([choice.modelID: choice.catalogEfforts.map(\.rawValue)], forKey: Keys.routerEfforts)
+        // A refreshed menu changes only what the next request can ask for.
+        if !applying, selection?.connection == choice.connection, selection?.modelID == choice.modelID {
+            selection = choice
+        }
+    }
+
     private func updateSelection() {
         guard !applying else { return }
         let choice = connection.flatMap { connection -> ModelSelection? in
-            let model = ModelSelection(connection: connection, modelID: model(for: connection))
+            let model = modelSelection(connection, id: model(for: connection))
             if connection.requiresCatalog, model.modelID.isEmpty { return nil }
             return model
         }
-        // A ChatGPT account is on only once it has a model; an API key provider is on when picked.
-        let enabled = brain == .cloud && (cloud.apiConnection != nil || choice != nil)
+        // Catalog-only providers need an explicit model before enabling Assistant.
+        let enabled = brain == .cloud && (!cloud.distinctMode || choice != nil)
         let activationChanged = enabled != isOn
         guard activationChanged || selection != choice else { return }
         selection = choice

@@ -499,7 +499,7 @@ key they set) records a request; Morse then looks at the screen and acts on the 
 (Do it, below).
 
 **Risks.**
-- *Keys and redirects.* OpenAI and Anthropic API keys reuse cleanup's Keychain items.
+- *Keys and redirects.* OpenAI, Anthropic and OpenRouter API keys reuse cleanup's Keychain items.
   Morse’s own HTTP requests use the no-redirect, no-cookie connection in section 3. Loading
   models uses only the chosen connection and sends no request or screen.
 - *ChatGPT sign-in*. A temporary listener
@@ -539,7 +539,7 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   is captured between requests or while a password is in front. The first look starts at key
   down (`LookAhead.swift`), with the same checks, which run again at release before anything
   is sent; a take that ends without a request drops it, and a dropped look stops reading. Key
-  down also sends one `HEAD` to the planner's provider root, for a ChatGPT plan as for a key,
+  down also sends public catalog requests for OpenRouter or one `HEAD` to the planner's provider root, for a ChatGPT plan as for a key,
   with no key, request, screen or cookie. A numbered control whose name changed since the look
   is refused, since the gate judged it by the name it was read with. After steps, the next
   look waits for the screen to settle (`Settle.swift`) by comparing glances: 64-pixel-wide grey
@@ -564,10 +564,16 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   Morse's own hotkeys (Esc, its keys) never take one as the user's. Background mode posts
   through the pinned, verified Cua Driver (ADR 0087); a lost answer after input ends the run
   and the input is never resent. Logs keep step names and milliseconds only.
-- *Decision model*. With Settings → Assistant → Decision model set to OpenAI, a do-it step
+- *OpenRouter routing.* The account can allow Safety Retention even with `provider.zdr`.
+  Morse intersects the model catalog with `/endpoints/zdr`, allowing only tags with
+  explicit `safety_retention: false` and excluding broader tags that match an unsafe
+  variant. It sends `only`, `zdr`, `data_collection: deny` and disables fallback. This
+  relies on OpenRouter's published classification and routing, which can change
+  between lookup and use. It does not control the account's logging settings.
+- *Decision model*. With Settings → Assistant → Decision model set to OpenAI or OpenRouter, a do-it step
   the rules (`MorseDecide/RulesDecider.swift`) can't settle sends the step's text, what it
   acts on (role, label, app name, window title) and the screen's picture to
-  `api.openai.com/v1/decisions` with the user's OpenAI API key (the Keychain item cleanup and
+  `api.openai.com/v1/decisions` or `openrouter.ai/api/v1/decisions` with the corresponding API key (the Keychain item cleanup and
   the assistant share). It goes over the same no-redirect, no-cookie connection, made only in `MorseModels`
   (`DecisionsTransport.swift`); bodies are never logged. A hostile screen can steer the model's
   answer, so the combinator (`MorseDecide/Decisions.swift`) never sends a question the rules

@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import MorseContext
 import MorseDecide
+import MorseModels
 import Synchronization
 import Testing
 
@@ -341,5 +342,24 @@ private final class CountingExecutor: CommandExecutor, Sendable {
     func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
         ran.withLock { $0 += 1 }
         return "ran"
+    }
+}
+
+extension AgentGateTests {
+    @Test(arguments: [DecisionModel.openAI, .openRouter])
+    @MainActor func rejectedDecisionKeyCountsDown(choice: DecisionModel) async throws {
+        let fixture = ProviderFixture()
+        let settings = fixture.providers
+        let item = ProviderItem.api(try #require(choice.provider))
+        try settings.saveKey("fixture", for: item)
+        fixture.defaults.set(choice.rawValue, forKey: DecisionModel.key)
+        fixture.defaults.set("judge", forKey: DecisionModel.routerKey)
+        settings.rejectKey(item)
+        let selected = DecisionModel.savedDecider(in: fixture.defaults, providers: settings)
+        let gate = SafetyGate(decisions: Decisions(model: selected), targets: FakeTargets(hits: { _ in nil }))
+        guard case .confirm = await gate.check(.pressControl(4), on: observation([bold])) else {
+            Issue.record("A failed check must count down")
+            return
+        }
     }
 }

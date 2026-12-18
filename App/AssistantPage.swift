@@ -98,7 +98,7 @@ struct AssistantPage: View {
                     .morseButton(primary: true)
                     .disabled(!model.canOpenChat)
             } else if model.assistant.pausedSelection == nil {
-                Text("Choose a model from your ChatGPT plan, OpenAI or Anthropic to turn on Assistant.")
+                Text("Choose a model that can read your screen to turn on Assistant.")
                     .settingsNote()
                 Button("Set Up Assistant…", action: settings).morseButton(primary: true)
             }

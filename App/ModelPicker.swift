@@ -30,7 +30,11 @@ struct ModelPicker: View {
                     ChatGPTAccountField(model: model, item: item, show: navigation.connected, compact: true)
                 } else {
                     let choices = settings.options(item, for: task)
-                    ForEach(choices, id: \.id) { choice in row(choice) }
+                    if settings.connection(item)?.usesPublicCatalog == true {
+                        if let active = choices.first(where: { $0 == model.current(task) }) { row(active) }
+                    } else {
+                        ForEach(choices, id: \.id) { choice in row(choice) }
+                    }
                     extraOptions(item, choices: choices)
                 }
             }
@@ -120,7 +124,9 @@ struct ModelPicker: View {
                 if case .api(let provider) = item, settings.canUse(provider),
                     task == .assistant || provider.api == .openAIChat
                 {
-                    Button("Enter model ID…") { navigation.push(.editor(task, item)) }.settingsLink()
+                    Button(provider.catalog == .openRouter ? "Search models…" : "Enter model ID…") {
+                        navigation.push(.editor(task, item))
+                    }.settingsLink()
                 }
                 Button(choices.isEmpty ? "Connect…" : "Manage…") { navigation.push(.connection(item)) }
                     .settingsLink()

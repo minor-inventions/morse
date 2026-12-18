@@ -7,9 +7,19 @@ import Foundation
 /// screen and what was said.
 public struct DecisionsTransport: Sendable {
     let http: any HTTP
+    package let router: OpenRouterCatalog
+    private let valid: @Sendable () -> Bool
 
     public init(http: any HTTP = URLSession.cleanup) {
         self.http = http
+        router = OpenRouterCatalog(http: http)
+        valid = { true }
+    }
+
+    init(providers: ModelProviders, valid: @escaping @Sendable () -> Bool) {
+        self.valid = valid
+        http = providers.http
+        router = providers.router
     }
 
     /// The reply's status and body. Throws `URLError` when nothing came back.
@@ -19,6 +29,7 @@ public struct DecisionsTransport: Sendable {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         request.httpBody = body
+        guard valid(), !Task.isCancelled else { throw CancellationError() }
         let (data, response) = try await http.send(request)
         return (response.statusCode, data)
     }

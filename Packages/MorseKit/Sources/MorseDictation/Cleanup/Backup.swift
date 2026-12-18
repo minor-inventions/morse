@@ -39,15 +39,17 @@ extension Cleanup {
         _ text: String, backupAfter: Duration?, backupSent: @escaping @Sendable () -> Void = {},
         sleeper: any Sleeper = .real
     ) async throws -> (String, CleanupRun) {
+        let ready = try await preparedForCleanup(sleeper: sleeper)
+        try Task.checkCancellation()
         let started = sleeper.now
         let race = Race(sleeper)
         guard let backupAfter else {
-            let reply = try await clean(text) { race.wrote(.first) }
+            let reply = try await ready.clean(text) { race.wrote(.first) }
             return (reply, race.run(winner: .first, from: started))
         }
         return try await withThrowingTaskGroup(of: Finish.self) { group in
             group.addTask {
-                let result = await Self.result { try await clean(text) { race.wrote(.first) } }
+                let result = await Self.result { try await ready.clean(text) { race.wrote(.first) } }
                 race.firstFinished()
                 return .first(result)
             }
@@ -55,7 +57,7 @@ extension Cleanup {
                 try? await sleeper.sleep(for: backupAfter)
                 guard !Task.isCancelled, race.startBackup() else { return .noBackup }
                 backupSent()
-                return .backup(await Self.result { try await clean(text) { race.wrote(.backup) } })
+                return .backup(await Self.result { try await ready.clean(text) { race.wrote(.backup) } })
             }
             var firstFailure: CleanupError?
             var backupFailure: CleanupError?

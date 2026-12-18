@@ -74,14 +74,20 @@ public final class CleanupSettings {
     /// Resolve keys here so only the connection ever sees the credential.
     package func anthropic(_ model: CleanupModel) -> AnthropicCleanup? {
         guard provider?.api == .anthropicMessages, let key = account.flatMap(keys.key) else { return nil }
-        return AnthropicCleanup(model: model, key: key)
+        return AnthropicCleanup(model: model, key: key, http: providers.http)
     }
 
-    package func chatCompletions(model: String) -> OpenAICompatibleCleanup? {
+    package func chatCompletions(model: String, allowed: @escaping @MainActor @Sendable () -> Bool = { true })
+        -> OpenAICompatibleCleanup?
+    {
         guard let provider, provider.api == .openAIChat, let server else { return nil }
         let key = account.flatMap(keys.key)
         guard key != nil || !needsKey else { return nil }
-        return OpenAICompatibleCleanup(provider: provider, baseURL: server, model: model, key: key)
+        var client = OpenAICompatibleCleanup(
+            provider: provider, baseURL: server, model: model, key: key, http: providers.http)
+        client.router = providers.router
+        client.allowed = allowed
+        return client
     }
 
     public init(

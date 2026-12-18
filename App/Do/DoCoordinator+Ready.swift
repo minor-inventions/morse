@@ -18,7 +18,7 @@ extension DoCoordinator {
         } catch {
             return Refusal(
                 "Pick a model for the assistant in Settings",
-                detail: "Do it plans with ChatGPT, OpenAI or Anthropic: pick one in Settings → Assistant.")
+                detail: "Pick a model in Settings → Assistant before using Do it.")
         }
         drive = AppDefaults.shared.bool(forKey: Self.driveKey)
         if !drive, !CuaHelper.bundledVerified {

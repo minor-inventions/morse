@@ -31,7 +31,8 @@ public enum AssistantError: Error, Sendable, Equatable {
         case .timeout: self = .timeout
         case .refused: self = .refused
         case .server(let status): self = .server(status)
-        case .unusable, .changedMeaning, .noZeroRetention: self = .cutOff
+        case .noZeroRetention: self = .notSetUp("No compatible zero-retention route. Check the model in Settings.")
+        case .unusable, .changedMeaning: self = .cutOff
         }
     }
 

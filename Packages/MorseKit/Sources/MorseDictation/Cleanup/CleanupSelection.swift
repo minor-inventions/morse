@@ -53,7 +53,7 @@ extension CleanupSettings {
         case .openAIChat:
             guard server != nil else { return Unavailable(.badAddress) }
             guard !model.isEmpty else { return Unavailable(.noModel) }
-            guard let connection = chatCompletions(model: model) else {
+            guard let connection = chatCompletions(model: model, allowed: allowed) else {
                 return Unavailable(.noKey)
             }
             return connection

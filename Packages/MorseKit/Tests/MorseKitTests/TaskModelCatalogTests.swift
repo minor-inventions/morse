@@ -30,7 +30,10 @@ import Testing
         #expect(settings.addable(for: .speech).isEmpty)
         #expect(settings.addable(for: .voice).isEmpty)
         #expect(settings.addable(for: .cleanup).contains(.api(.openAI)))
-        #expect(Set(settings.addable(for: .assistant)) == [.chatGPT(nil), .api(.openAI), .api(.anthropic)])
+        #expect(
+            Set(settings.addable(for: .assistant)) == [
+                .chatGPT(nil), .api(.openAI), .api(.anthropic), .api(.openRouter),
+            ])
         #expect(!settings.addable(for: nil).contains(.onDevice))
     }
 

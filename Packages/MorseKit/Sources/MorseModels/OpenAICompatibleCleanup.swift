@@ -10,6 +10,19 @@ public struct OpenAICompatibleCleanup: Sendable {
     public let model: String
     let key: String?
     private let http: any HTTP
+    var router: OpenRouterCatalog
+    var allowed: @MainActor @Sendable () -> Bool = { true }
+
+    package var usesRouter: Bool { provider.zeroRetention || OpenRouterCatalog.handles(baseURL) }
+    private var prepared = false
+
+    package func preparingRoute() async throws -> Self {
+        guard await allowed(), !Task.isCancelled else { throw CancellationError() }
+        _ = try await router.resolve(model, for: .cleanup)
+        var copy = self
+        copy.prepared = true
+        return copy
+    }
 
     public var name: String { provider.model(model)?.name ?? model }
 
@@ -23,6 +36,7 @@ public struct OpenAICompatibleCleanup: Sendable {
         self.model = model
         self.key = key
         self.http = http
+        router = OpenRouterCatalog(http: http)
     }
 
     package func complete(
@@ -40,14 +54,20 @@ public struct OpenAICompatibleCleanup: Sendable {
         if let effort = provider.model(model)?.reasoningEffort { body["reasoning_effort"] = effort }
         // Always on for OpenRouter, never dropped: a model with no
         // zero-retention provider fails and Settings says why.
-        if provider.zeroRetention { body["provider"] = ["zdr": true] }
+        if usesRouter {
+            if !prepared { _ = try await preparingRoute() }
+            guard await allowed(), !Task.isCancelled else { throw CancellationError() }
+            body["provider"] = try await router.currentRoute(model, for: .cleanup).routing
+        }
         var headers: [String: String] = [:]
         if let key, !key.isEmpty { headers["Authorization"] = "Bearer \(key)" }
 
         return try await http.postStreaming(
             endpoint, headers: headers, body: body,
             refine: { status, message in
-                provider.zeroRetention ? Self.zeroRetentionRefusal(status: status, message: message) : nil
+                guard usesRouter else { return nil }
+                if status == 403 { return .refused }
+                return Self.zeroRetentionRefusal(status: status, message: message)
             },
             event: Self.event, whole: Self.whole, firstText: firstText)
     }

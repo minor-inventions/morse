@@ -11,7 +11,7 @@ extension HTTP {
     /// (some local servers ignore `stream`). Cancelling the task reading the stream cancels
     /// the request.
     func streamText(
-        _ url: URL, headers: [String: String], body: [String: Any], timeout: TimeInterval,
+        _ url: URL, headers: [String: String], body: [String: Any], timeout: TimeInterval, requireStop: Bool = false,
         event: @escaping @Sendable ([String: Any]) throws -> StreamEvent?,
         whole: @escaping @Sendable ([String: Any]) throws -> String
     ) -> AsyncThrowingStream<String, any Error> {
@@ -24,7 +24,7 @@ extension HTTP {
         return AsyncThrowingStream { continuation in
             let reading = Task {
                 do {
-                    try await read(request, into: continuation, event: event, whole: whole)
+                    try await read(request, into: continuation, requireStop: requireStop, event: event, whole: whole)
                     continuation.finish()
                 } catch let error as URLError {
                     continuation.finish(
@@ -41,28 +41,40 @@ extension HTTP {
 
     private func read(
         _ request: URLRequest, into continuation: AsyncThrowingStream<String, any Error>.Continuation,
+        requireStop: Bool,
         event: ([String: Any]) throws -> StreamEvent?, whole: ([String: Any]) throws -> String
     ) async throws {
         let (lines, response) = try await self.lines(request)
         guard (200..<300).contains(response.statusCode) else {
             var data = Data()
             for try await line in lines { data.append(contentsOf: line.utf8) }
-            try Self.check(response.statusCode, data, refine: { _, _ in nil })
+            try Self.check(response.statusCode, data) { status, _ in
+                status == 403 && OpenRouterCatalog.handles(request.url) ? .refused : nil
+            }
             throw CleanupError.server(response.statusCode)
         }
         var streamed = false
         var other = Data()
         for try await line in lines {
             guard line.hasPrefix("data:") else {
-                if !line.hasPrefix("event:"), !line.hasPrefix(":") { other.append(contentsOf: line.utf8) }
+                if !line.hasPrefix("event:"), !line.hasPrefix(":") {
+                    if requireStop, streamed, !line.isEmpty { throw AssistantError.cutOff }
+                    other.append(contentsOf: line.utf8)
+                }
                 continue
             }
+            if requireStop, !other.isEmpty { throw AssistantError.cutOff }
             streamed = true
             let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
-            if payload == "[DONE]" { return }
-            guard let json = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any],
-                let event = try event(json)
-            else { continue }
+            if payload == "[DONE]" {
+                if requireStop { throw AssistantError.cutOff }
+                return
+            }
+            guard let json = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any] else {
+                if requireStop { throw AssistantError.cutOff }
+                continue
+            }
+            guard let event = try event(json) else { continue }
             if !event.text.isEmpty { continuation.yield(event.text) }
             if event.ended { return }
         }
