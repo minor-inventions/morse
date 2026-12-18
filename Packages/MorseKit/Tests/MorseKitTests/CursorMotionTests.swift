@@ -27,7 +27,7 @@ import Testing
         #expect(abs(dot.boundingBoxOfPath.width - 8) < 0.02)
         #expect(dot.boundingBoxOfPath.width < opening.boundingBoxOfPath.width)
         #expect(opening.boundingBoxOfPath.width < final.boundingBoxOfPath.width)
-        #expect(dot.boundingBoxOfPath.maxX == final.boundingBoxOfPath.maxX)
+        #expect(abs(dot.boundingBoxOfPath.maxX - final.boundingBoxOfPath.maxX) < 1e-9)
         #expect(try contour(0, reduced: true).boundingBoxOfPath == final.boundingBoxOfPath)
     }
 }
