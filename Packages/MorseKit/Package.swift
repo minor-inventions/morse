@@ -10,7 +10,7 @@ let services = [
     // App identity, logs, clocks, audio samples, motion timing and edit distance.
     "MorseCore",
     "MorseAudio",  // The mic, recording and playing audio.
-    "MorseSpeech",  // Speech engines and downloaded local models: one copy, shared.
+    "MorseSpeech",  // Speech engines, transcript formatting, vocabulary and shared local models.
     "MorseVoice",  // Voice output.
     "MorseModels",  // Model providers, keys and ChatGPT sign-in; each feature keeps its own model choice.
     "MorseKeys",  // Hotkeys.
@@ -22,7 +22,7 @@ let features = [
     "dictation": ["MorseDictation"],
     "assistant": ["MorseDo", "MorseDecide"],
 ]
-// The app's own logic: takes and their privacy. May use any feature.
+// The app owns take privacy, presentation, history and settings. It connects both features.
 let shell = ["MorseShell"]
 // Tools and tests outside the app may use anything.
 let tools = [
