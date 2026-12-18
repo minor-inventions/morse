@@ -24,7 +24,7 @@ struct PillView: View {
             Group {
                 if model.showsChat {
                     VStack(spacing: 0) {
-                        ChatBubbles(model: model, composing: card, answering: ready)
+                        ChatBubbles(model: model, turns: model.chat, composing: card, answering: ready)
                             .padding(.bottom, runInChat ? 0 : Look.Space.x4)
                         if !runInChat {
                             capsule(inset: !card).padding(.bottom, card ? 0 : Look.Space.x12)
