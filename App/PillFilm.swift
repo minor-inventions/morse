@@ -18,6 +18,7 @@
 
         enum Step {
             case show(Pill)
+            case chat(Bool)
             /// Hold identical levels for a pixel comparison across input routes.
             case sample(Pill)
             /// The paste landed: the next idle keeps the bright mark a moment.
@@ -35,6 +36,16 @@
         }
 
         static let scenes: [Scene] = [
+            Scene(
+                name: "chat",
+                steps: [
+                    .wait(0.2), .chat(true), .wait(0.95), .chat(false), .wait(0.4),
+                    .chat(true), .wait(0.12), .chat(false), .wait(0.1), .chat(true), .wait(0.5),
+                    .chat(false), .wait(0.35),
+                ]),
+            Scene(
+                name: "chat-reduced",
+                steps: [.wait(0.2), .chat(true), .wait(0.6), .chat(false), .wait(0.35)], reduceMotion: true),
             Scene(
                 name: "voice-cues",
                 steps: [
@@ -136,6 +147,10 @@
             for step in steps {
                 switch step {
                 case .show(let shown): pill.show(shown)
+                case .chat(let open):
+                    pill.showsChat = open
+                    if open { pill.chat = Chat.turns(history: AppModel.stageChat.entries, live: nil) }
+                    pill.show(open ? .chat(.ready) : .idle)
                 case .sample(let shown):
                     _ = model.snapshotPill(shown, level: 0.9)
                     try? await Task.sleep(for: .milliseconds(800))

@@ -36,8 +36,7 @@ struct ComposeFace: View {
             .padding(.leading, Look.Space.x16)
             .padding(.trailing, draft.isEmpty ? Look.Space.x16 : Look.Space.x4)
             .frame(height: ComposeInset.field)
-            .background(Color.white.opacity(0.08), in: Capsule())
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+            .modifier(ComposerSurface())
             if draft.isEmpty || compose != .ready { mic.disabled(compose == .working) }
         }
         .padding(.horizontal, Look.Space.x12)
@@ -53,7 +52,9 @@ struct ComposeFace: View {
     }
 
     private var field: some View {
-        TextField(model.replyTo == nil ? "Message Morse…" : "Reply to Morse…", text: $model.draft)
+        let prompt = Text(model.replyTo == nil ? "Message Morse…" : "Reply to Morse…")
+            .foregroundStyle(Look.capsuleInk.opacity(0.88))
+        return TextField("Message Morse", text: $model.draft, prompt: prompt)
             .textFieldStyle(.plain)
             .font(Look.reading)
             .foregroundStyle(Look.capsuleInk)
@@ -83,8 +84,7 @@ struct ComposeFace: View {
                 .font(Look.callout)
                 .foregroundStyle(compose == .listening ? Look.recording : Look.capsuleInk.opacity(0.85))
                 .frame(width: ComposeInset.field, height: ComposeInset.field)
-                .background(Color.white.opacity(0.08), in: Circle())
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+                .modifier(ComposerSurface())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -103,6 +103,19 @@ struct ComposeFace: View {
     private func send() {
         guard compose == .ready, !draft.isEmpty else { return }
         model.send(draft)
+    }
+}
+
+/// Shade just the controls, leaving the refracted edge visible below them.
+/// The mic is square, so the same capsule gives it a circular outline.
+private struct ComposerSurface: ViewModifier {
+    @Environment(\.solidAssistantControls) private var solid
+
+    func body(content: Content) -> some View {
+        content
+            .background(Look.capsuleInk.opacity(solid ? 0.16 : 0.08), in: Capsule())
+            .background(Color.black.opacity(solid ? 0 : 0.62), in: Capsule())
+            .overlay(Capsule().strokeBorder(Look.capsuleInk.opacity(0.26), lineWidth: 0.75))
     }
 }
 

@@ -25,17 +25,17 @@ struct PillView: View {
                 if model.showsChat {
                     ChatBubbles(model: model, composing: card, answering: ready)
                         .padding(.bottom, runInChat ? 0 : Look.Space.x4)
-                        .transition(.cardRise(model.motion))
                 }
                 if !runInChat {
                     let inset = model.showsChat && !card
                     capsule(inset: inset).padding(.bottom, inset ? Look.Space.x12 : 0)
                 }
             }
-            .background(alignment: .bottom) {
-                // One glass card holds the conversation and the composer.
-                if model.showsChat { ChatCardGlass().transition(.cardRise(model.motion)) }
-            }
+            .modifier(
+                ChatReveal(
+                    open: model.showsChat, hasComposer: card, reduced: model.motion.shape == nil,
+                    animation: chatAnimation)
+            )
             .padding(.bottom, Pill.shadowRoom)
         }
         .font(Look.body)
@@ -45,6 +45,16 @@ struct PillView: View {
             // conversation closes it, as a click in another app does.
             if card { Color.clear.contentShape(Rectangle()).onTapGesture(perform: model.close) }
         }
+    }
+
+    private var chatAnimation: Animation {
+        if model.motion.shape == nil {
+            return model.showsChat ? model.motion.content.animation : model.motion.leave.animation
+        }
+        let slowdown = PillPanel.slowdown
+        return model.showsChat
+            ? .spring(duration: 0.36 * slowdown, bounce: 0.08)
+            : .timingCurve(0.24, 0.64, 0.32, 1, duration: 0.22 * slowdown)
     }
 
     private func capsule(inset: Bool) -> some View {

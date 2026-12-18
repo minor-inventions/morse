@@ -127,12 +127,21 @@ the circle on the target stays in place.
 
 Clicked with an assistant picked, the pill opens into one card, after the answer card of
 macOS's Siri (`App/ChatCardGlass.swift`): dark Liquid Glass whatever the Mac's appearance,
-400 pt wide with 26 pt corners, lightest at the top and darkest at the bottom. It fades in
-while growing from 96% from its bottom edge, with the face's timing (200 ms in, 100 ms out;
-Reduce Motion: a fade). The capsule draws no glass of its own while the card is open. The
-card's bottom is the composer (`App/ComposeFace.swift`): one capsule field and, while it's
-empty, a round mic beside it; once there are words, a white send arrow takes the mic's place
-inside the field. Above it, the conversation (`App/ChatCard.swift`), 360 pt tall, one turn per
+400 pt wide with 26 pt corners. A dark top keeps the transcript legible. The tint clears
+toward the bottom edge when the composer is visible. On macOS 26 and 27 the card tries
+stronger refraction using undocumented filter inputs on its own glass view. If the filter
+is missing or rejects a setting, a fresh native glass surface keeps the same tint.
+Newer systems use native glass directly, and systems before 26 use a material.
+
+The glass expands from the pill's bottom edge. Its sides lead the top as it opens,
+then follow it back on close. The conversation and field lay out at full size immediately
+so the text stays steady and the field can take focus during the reveal. Reduce Motion
+keeps the card at full size and fades it. The composer draws no separate glass.
+
+The composer (`App/ComposeFace.swift`) sits at the bottom of the card. A round mic sits
+beside the empty field. Once there are words, a white send arrow appears inside the field.
+The field and mic have their own dark fill so the lower edge can stay clear over a bright
+window. Above them, the conversation (`App/ChatCard.swift`), 360 pt tall, one turn per
 request, 24 pt apart: your words as light pills with dark text on the right, Morse's as plain
 white text on the left, steps as small chips that fold by message when a run ends. The
 newest turn sits by the composer; older ones scroll away under the card's top edge, with no
@@ -185,7 +194,8 @@ scripts/pill-film.sh .build/film
 The first plays every transition above on the real panel with made-up states and voice
 levels (the mic stays off) and grabs 60 frames a second; the scenes worth a close look
 are filmed again four times slower. The second stitches them into an MP4 and a GIF each.
-`MORSE_SNAPSHOT_FILM=1` films them before the usual stills.
+`MORSE_SNAPSHOT_FILM=1` films them before the usual stills. Add `MORSE_SNAPSHOT_SCENE=chat`
+for the card opening, closing and reversing partway through, or `chat-reduced` for the fade.
 
 To judge the feel, watch the slow versions, then the real-speed ones, then dictate
 for a day. Things a film can't show: whether 200 ms feels instant under your own finger,
