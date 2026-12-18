@@ -90,6 +90,7 @@ targets:
         com.apple.security.device.audio-input: true
     settings:
       base:
+        SWIFT_OBJC_BRIDGING_HEADER: App/ChatLens.h
         PRODUCT_BUNDLE_IDENTIFIER: $(MORSE_BUNDLE_ID)
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Names the bundle and the process: "Morse Dev.app", process "Morse Dev".

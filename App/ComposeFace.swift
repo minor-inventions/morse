@@ -53,14 +53,16 @@ struct ComposeFace: View {
     }
 
     private var field: some View {
-        TextField(model.replyTo == nil ? "Message Morse…" : "Reply to Morse…", text: $model.draft)
+        let prompt = Text(model.replyTo == nil ? "Message Morse…" : "Reply to Morse…")
+            .foregroundStyle(Look.capsuleInk.opacity(0.74))
+        return TextField("Message Morse", text: $model.draft, prompt: prompt)
             .textFieldStyle(.plain)
             .font(Look.reading)
             .foregroundStyle(Look.capsuleInk)
             .tint(Look.capsuleInk)
             .focused($focused)
             .onSubmit(send)
-            .accessibilityLabel("Message Morse")
+            .accessibilityLabel(model.replyTo == nil ? "Message Morse" : "Reply to Morse")
     }
 
     private var sendButton: some View {
