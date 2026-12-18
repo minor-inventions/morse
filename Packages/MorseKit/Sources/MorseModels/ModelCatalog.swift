@@ -6,7 +6,6 @@ public struct ProviderModel: Identifiable, Equatable, Sendable {
     public enum Operation: Sendable { case cleanup, assistant, decisions }
     var operations: Set<Operation> = [.cleanup, .assistant]
     var efforts: [ThinkingEffort] = []
-    var routes: [String] = []
 
     public func supports(_ operation: Operation) -> Bool { operations.contains(operation) }
 }

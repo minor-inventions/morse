@@ -53,25 +53,37 @@ public struct ModelSelection: Hashable, Sendable {
 /// Keep the Keychain item visible for repair, but don't send it again.
 final class ProviderCredentials: KeyStore {
     private let store: any KeyStore
-    private let rejected = Mutex<Set<String>>([])
+    private struct State {
+        var rejected = false
+        var generation = 0
+    }
+    private let accounts = Mutex<[String: State]>([:])
 
     init(_ store: any KeyStore) { self.store = store }
 
     func contains(_ account: String) -> Bool { store.contains(account) }
     func key(for account: String) -> String? { isRejected(account) ? nil : store.key(for: account) }
-    func isRejected(_ account: String) -> Bool { rejected.withLock { $0.contains(account) } }
-    func reject(_ account: String) { _ = rejected.withLock { $0.insert(account) } }
+    func isRejected(_ account: String) -> Bool { accounts.withLock { $0[account]?.rejected == true } }
+    func generation(_ account: String) -> Int { accounts.withLock { $0[account]?.generation ?? 0 } }
+    func reject(_ account: String) { invalidate(account, rejected: true) }
+
+    private func invalidate(_ account: String, rejected: Bool) {
+        accounts.withLock {
+            $0[account, default: State()].generation += 1
+            $0[account]?.rejected = rejected
+        }
+    }
 
     func setKey(_ key: String?, for account: String) throws {
         try store.setKey(key, for: account)
-        _ = rejected.withLock { $0.remove(account) }
+        invalidate(account, rejected: false)
     }
 }
 
 /// Resolves a specific selection. No global active provider, conversation or tool permissions.
 public struct ModelProviders: Sendable {
     let localText: (any LocalTextEngine)?
-    package let keys: any KeyStore
+    let keys: any KeyStore
     let http: any HTTP
     let router: OpenRouterCatalog
     public let chatGPT: ChatGPTAccounts

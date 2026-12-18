@@ -94,6 +94,11 @@ private struct TakeCleanup: Cleanup {
     var name: String { provider.name }
     var allowsBackup: Bool { provider.allowsBackup }
 
+    func prepareForBackup() async throws {
+        guard await allowed(), !Task.isCancelled else { throw CancellationError() }
+        try await provider.prepareForBackup()
+    }
+
     func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
         guard await allowed(), !Task.isCancelled else { throw CancellationError() }
         return try await provider.clean(text, firstText: firstText)

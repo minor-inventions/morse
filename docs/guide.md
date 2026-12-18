@@ -413,7 +413,8 @@ request stops, and Morse reopens once it's on. Building from source? Run
 **Decision model.** Settings → Assistant → **Decision model** answers the checks Morse's rules
 can't settle while it acts. Choose None, OpenAI or OpenRouter. Each uses its own saved
 provider key. For OpenRouter, click **Load models** and pick a model that can judge
-pictures. Until you pick one it works as None.
+pictures. Until you pick one it works as None. Once a model is selected, a missing or
+rejected key makes an unresolved check count down.
 It can add a countdown, never take one away; when it refuses, takes over 3 seconds or answers
 badly, the step counts down. With None, a step the rules can't judge (a key like Return or a
 letter outside a text field, a typed return, typing that replaces all the text already in a
@@ -480,8 +481,8 @@ It goes online for these, and nothing else:
   whatever search engine your browser uses: Google when Morse handles the request itself, or
   the search page the planner picks otherwise (its instructions point it to Google).
 - For OpenRouter, Morse fetches public model and endpoint lists without a key, request
-  or screen when you load models and when preparing to use a model. It keeps routing
-  information in memory for up to a minute. OpenRouter forwards each request to an
+  or screen when you load models and when preparing to use a model. It reuses public routing
+  information for up to a minute. OpenRouter forwards each request to an
   inference provider. Morse requests zero data retention, denies data collection,
   restricts routing to endpoints listed without Safety Retention and disables fallback.
   With no eligible route, cleanup leaves the transcript alone, Assistant stops and
@@ -500,7 +501,7 @@ It goes online for these, and nothing else:
 - `just do`, the developer command for the same agent, sends the same to the planner you
   pick: OpenAI or Anthropic with your API key, or your ChatGPT plan. A dry run clicks and
   types nothing; `--live` and `--drive` carry the steps out, and with `OPENAI_API_KEY` set the
-  decision model below gets its checks. Both keep only step timings, and whether a request
+  OpenAI decision model gets its checks. Both keep only step timings, and whether a request
   finished, failed or was stopped, on your Mac.
 - The decision model you chose (Settings → Assistant → **Decision model**; None by default):
   while a do-it request runs, when Morse's own rules can't tell whether a step could send,

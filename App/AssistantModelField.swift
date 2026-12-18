@@ -17,7 +17,6 @@ struct AssistantModelField: View {
     private var draft: ProviderChoice? {
         let id = model.trimmingCharacters(in: .whitespacesAndNewlines)
         if id.isEmpty { return nil }
-        if case .api(let provider) = item, !settings.canUse(provider) { return nil }
         if task == .cleanup, case .api(let provider) = item {
             let choice = ProviderChoice.cleanup(provider, id, address)
             return settings.isValid(choice) ? choice : nil

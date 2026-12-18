@@ -31,7 +31,7 @@ public struct PlannerTurn: Sendable {
 /// in order, as the model writes them; a reply cut off before the provider said it ended
 /// throws at the end, so the caller never acts on half a line it can't trust.
 public protocol Planner: Sendable {
-    /// "ChatGPT", "OpenAI", "Anthropic".
+    /// The name of the selected destination.
     var provider: String { get }
     /// The provider's model id.
     var model: String { get }

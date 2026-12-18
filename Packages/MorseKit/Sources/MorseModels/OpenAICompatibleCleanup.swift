@@ -11,6 +11,17 @@ public struct OpenAICompatibleCleanup: Sendable {
     let key: String?
     private let http: any HTTP
     var router: OpenRouterCatalog
+    var allowed: @MainActor @Sendable () -> Bool = { true }
+
+    private var usesRouter: Bool {
+        provider.zeroRetention
+            || baseURL.host()?.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+                == OpenRouterCatalog.base.host()
+    }
+
+    package func prepareRoute() async throws {
+        if usesRouter { _ = try await router.resolve(model, for: .cleanup) }
+    }
 
     public var name: String { provider.model(model)?.name ?? model }
 
@@ -42,9 +53,9 @@ public struct OpenAICompatibleCleanup: Sendable {
         if let effort = provider.model(model)?.reasoningEffort { body["reasoning_effort"] = effort }
         // Always on for OpenRouter, never dropped: a model with no
         // zero-retention provider fails and Settings says why.
-        if provider.zeroRetention || baseURL.host()?.lowercased() == OpenRouterCatalog.base.host() {
+        if usesRouter {
             let row = try await router.resolve(model, for: .cleanup)
-            try Task.checkCancellation()
+            guard await allowed(), !Task.isCancelled else { throw CancellationError() }
             body["provider"] = row.routing
         }
         var headers: [String: String] = [:]
@@ -53,7 +64,7 @@ public struct OpenAICompatibleCleanup: Sendable {
         return try await http.postStreaming(
             endpoint, headers: headers, body: body,
             refine: { status, message in
-                provider.zeroRetention ? Self.zeroRetentionRefusal(status: status, message: message) : nil
+                usesRouter ? Self.zeroRetentionRefusal(status: status, message: message) : nil
             },
             event: Self.event, whole: Self.whole, firstText: firstText)
     }

@@ -77,13 +77,16 @@ public final class CleanupSettings {
         return AnthropicCleanup(model: model, key: key, http: providers.http)
     }
 
-    package func chatCompletions(model: String) -> OpenAICompatibleCleanup? {
+    package func chatCompletions(model: String, allowed: @escaping @MainActor @Sendable () -> Bool = { true })
+        -> OpenAICompatibleCleanup?
+    {
         guard let provider, provider.api == .openAIChat, let server else { return nil }
         let key = account.flatMap(keys.key)
         guard key != nil || !needsKey else { return nil }
         var client = OpenAICompatibleCleanup(
             provider: provider, baseURL: server, model: model, key: key, http: providers.http)
         client.router = providers.router
+        client.allowed = allowed
         return client
     }
 

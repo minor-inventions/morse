@@ -168,6 +168,7 @@ struct ConnectionDetail: View {
                 }
             case .replace, .remove:
                 try settings.saveKey(change == .remove ? nil : key, for: item)
+                if !decisionUse.isEmpty { model.doing.settingsChanged() }
                 key = ""
                 if change == .replace && MainWindow.settings.startedFromTask {
                     show(item)

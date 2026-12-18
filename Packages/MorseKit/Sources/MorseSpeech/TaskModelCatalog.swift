@@ -213,14 +213,21 @@ extension ProviderSettings {
                 .speech(.standard), .localCleanup(appleAvailable ? .apple : .downloaded), .voice(.kokoro),
             ]
         }
+        let models: [CleanupModel]
+        switch item {
+        case .api(let provider):
+            // Catalog order is not a recommendation. Never choose an arbitrary paid model.
+            if provider.catalog == .openRouter { return [] }
+            models = provider.models
+        case .chatGPT: models = CleanupProvider.openAI.models
+        case .onDevice: return []
+        }
         // A successful API catalog constrains recommendations. An explicit
         // manual choice can still use an unlisted deployment ID.
         let advertised = connection(item).flatMap { catalogs[$0] }.map { Set($0.map(\.id)) }
         return ProviderTask.allCases.compactMap { task in
             let choices = options(item, for: task).filter { advertised?.contains($0.id) ?? true }
-            let desired: String?
-            let models = (item.cloud == .chatGPT ? CleanupProvider.openAI : item.cloud?.preset)?.models
-            desired = task == .assistant ? models?.dropFirst().first?.id : models?.first?.id
+            let desired = task == .assistant ? models.dropFirst().first?.id : models.first?.id
             return choices.first { $0.id == desired } ?? choices.first
         }
     }

@@ -33,9 +33,7 @@ extension ProviderSettings {
         let id = model.trimmingCharacters(in: .whitespacesAndNewlines)
         guard address == cleanup.address(for: provider), canUse(provider), !id.isEmpty,
             provider.api != .anthropicMessages || provider.model(id) != nil,
-            !ProviderConnection.api(provider).requiresCatalog
-                || (catalogs[.api(provider)]?.contains(where: { $0.id == id && $0.supports(.cleanup) })
-                    ?? (cleanup.model(for: provider) == id))
+            eligible(.api(provider), id: id, for: .cleanup, saved: cleanup.model(for: provider))
         else { return nil }
         return id
     }

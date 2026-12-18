@@ -55,9 +55,13 @@ extension HTTP {
         var other = Data()
         for try await line in lines {
             guard line.hasPrefix("data:") else {
-                if !line.hasPrefix("event:"), !line.hasPrefix(":") { other.append(contentsOf: line.utf8) }
+                if !line.hasPrefix("event:"), !line.hasPrefix(":") {
+                    if requireStop, streamed, !line.isEmpty { throw AssistantError.cutOff }
+                    other.append(contentsOf: line.utf8)
+                }
                 continue
             }
+            if requireStop, !other.isEmpty { throw AssistantError.cutOff }
             streamed = true
             let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
             if payload == "[DONE]" {

@@ -28,10 +28,14 @@ public struct DecisionModel: RawRepresentable, CaseIterable, Hashable, Sendable 
 
     @MainActor
     public static func savedDecider(in defaults: UserDefaults, providers: ProviderSettings) -> (any Decider)? {
-        let connections = providers.assistant.providers
-        return saved(in: defaults).decider(
-            keys: connections.keys, model: defaults.string(forKey: Self.routerKey) ?? "",
-            transport: DecisionsTransport(providers: connections))
+        let selection = saved(in: defaults)
+        guard let provider = selection.provider else { return nil }
+        let model = defaults.string(forKey: Self.routerKey) ?? ""
+        if provider.decisions == .openRouter && model.isEmpty { return nil }
+        guard let (key, transport) = providers.decisionConnection(provider) else {
+            return UnavailableDecision(name: provider.name)
+        }
+        return selection.decider(key: key, model: model, transport: transport)
     }
 
     public func decider(keys: any KeyStore, model: String = "", transport: DecisionsTransport = DecisionsTransport())
@@ -40,12 +44,25 @@ public struct DecisionModel: RawRepresentable, CaseIterable, Hashable, Sendable 
         guard let provider, let account = provider.keyAccount, let key = keys.key(for: account), !key.isEmpty else {
             return nil
         }
-        switch provider.decisions {
+        return decider(key: key, model: model, transport: transport)
+    }
+
+    private func decider(key: String, model: String, transport: DecisionsTransport) -> (any Decider)? {
+        switch provider?.decisions {
         case nil: return nil
         case .openAI: return OpenAIDecisions(key: key, transport: transport)
         case .openRouter:
             guard !model.isEmpty else { return nil }
             return OpenRouterDecisions(model: model, key: key, transport: transport)
         }
+    }
+}
+
+/// A configured but unavailable check counts down. Only an unconfigured
+/// check uses the rules-only behavior of None.
+private struct UnavailableDecision: Decider {
+    let name: String
+    func decide(_ questions: [DecisionQuestion], in context: DecisionContext) async throws -> [DecisionAnswer] {
+        throw DecisionFailure.rejectedKey
     }
 }

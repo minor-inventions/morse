@@ -170,7 +170,7 @@ extension OpenRouterTests {
         #expect(vision.supportedEfforts == [.low, .high])
         try await settings.load(.openRouter, for: .decisions)
         #expect(settings.models(.openRouter, for: .decisions).map(\.id) == ["judge"])
-        #expect(settings.recommended(from: item).map(\.task) == [.cleanup, .assistant])
+        #expect(settings.recommended(from: item).isEmpty)
         #expect(settings.selectCleanup(.openRouter, model: "text", address: address))
         let revision = settings.assistant.selectionRevision
         #expect(!settings.quickSwitch(.init(connection: .openRouter, modelID: "text"), revision: revision, busy: false))
@@ -184,7 +184,9 @@ extension OpenRouterTests {
         settings.rejectKey(item)
         #expect(settings.assistantOptions(item).isEmpty)
         #expect(throws: AssistantError.self) { try settings.assistant.makePlanner() }
-        #expect(DecisionModel.savedDecider(in: fixture.defaults, providers: settings) == nil)
+        let missing = DecisionModel.savedDecider(in: fixture.defaults, providers: settings)
+        let checks = await Decisions(model: missing).decide([.risk], in: DecisionContext())
+        #expect(checks.first?.value == .unanswered(.failed))
         #expect(settings.canUse(.openAI))
         try settings.saveKey("updated", for: item)
         #expect(settings.assistant.selection == vision)

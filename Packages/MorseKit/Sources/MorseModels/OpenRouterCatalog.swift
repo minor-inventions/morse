@@ -19,30 +19,51 @@ package struct OpenRouterCatalog: Sendable {
         operation == .decisions ? judgments : chat
     }
 
+    /// Resolve both lists in parallel. A refresh of either list invalidates its
+    /// previous answer even while the other request is still in flight.
+    private func metadata(for operation: ProviderModel.Operation, refresh: Bool = false) async throws
+        -> ([Entry], [Endpoint])
+    {
+        let source = list(for: operation)
+        async let catalog: Void = source.load(refresh: refresh)
+        async let privacy: Void = policy.load(refresh: refresh)
+        _ = try await (catalog, privacy)
+        let entries = try await source.current()
+        let endpoints = try await policy.current()
+        try Task.checkCancellation()
+        return (entries, endpoints)
+    }
+
     func models(for operation: ProviderModel.Operation = .assistant, refresh: Bool = false) async throws
         -> [ProviderModel]
     {
-        async let catalog = list(for: operation).load(refresh: refresh)
-        let endpoints = try await Dictionary(grouping: policy.load(refresh: refresh), by: \.modelId)
+        let (entries, routes) = try await metadata(for: operation, refresh: refresh)
+        let endpoints = Dictionary(grouping: routes, by: \.modelId)
         var seen = Set<String>()
-        let entries = try await catalog
-        try Task.checkCancellation()
         return entries.compactMap { entry in
             guard seen.insert(entry.id).inserted, let routes = endpoints[entry.id] else { return nil }
-            return entry.model(routes)
+            return entry.route(routes)?.model
         }
     }
 
-    package func resolve(_ id: String, for operation: ProviderModel.Operation) async throws -> ProviderModel {
-        async let catalog = list(for: operation).load()
-        let endpoints = try await policy.load()
-        guard let entry = try await catalog.first(where: { $0.id == id }),
-            let row = entry.model(endpoints.filter { $0.modelId == id }), row.supports(operation)
-        else {
-            throw CleanupError.noZeroRetention
+    package struct Route: Sendable {
+        let model: ProviderModel
+        let tags: [String]
+        var id: String { model.id }
+        package var routing: [String: Any] {
+            [
+                "only": tags, "zdr": true, "allow_fallbacks": false, "data_collection": "deny",
+                "require_parameters": true,
+            ]
         }
-        try Task.checkCancellation()
-        return row
+    }
+
+    package func resolve(_ id: String, for operation: ProviderModel.Operation) async throws -> Route {
+        let (entries, endpoints) = try await metadata(for: operation)
+        guard let entry = entries.first(where: { $0.id == id }),
+            let route = entry.route(endpoints.filter { $0.modelId == id }), route.model.supports(operation)
+        else { throw CleanupError.noZeroRetention }
+        return route
     }
 
     /// Coalesce only public GETs. A cancelled waiter can never send a POST.
@@ -52,7 +73,7 @@ package struct OpenRouterCatalog: Sendable {
         let http: any HTTP
         let url: URL
         var cached: (at: ContinuousClock.Instant, rows: [Row])?
-        var loading: Task<[Row], any Error>?
+        var loading: Task<Void, any Error>?
 
         init(_ http: any HTTP, _ path: String, output: String? = nil) {
             self.http = http
@@ -60,16 +81,20 @@ package struct OpenRouterCatalog: Sendable {
             url = output.map { base.appending(queryItems: [.init(name: "output_modalities", value: $0)]) } ?? base
         }
 
-        func load(refresh: Bool = false) async throws -> [Row] {
+        func current() throws -> [Row] {
+            guard let cached, cached.at.duration(to: .now) < .seconds(60) else { throw CleanupError.noZeroRetention }
+            return cached.rows
+        }
+
+        func load(refresh: Bool = false) async throws {
             try Task.checkCancellation()
             if let loading { return try await waitForSharedModelWork(loading) }
-            if !refresh, let cached, cached.at.duration(to: .now) < .seconds(60) { return cached.rows }
+            if !refresh, (try? current()) != nil { return }
             cached = nil
             let request = Task {
                 defer { loading = nil }
                 let rows = try await fetch()
                 cached = (.now, rows)
-                return rows
             }
             loading = request
             return try await waitForSharedModelWork(request)
@@ -78,7 +103,10 @@ package struct OpenRouterCatalog: Sendable {
         private func fetch() async throws -> [Row] {
             do {
                 let (data, response) = try await http.send(URLRequest(url: url, timeoutInterval: 5))
-                try URLSession.check(response.statusCode, data, refine: { _, _ in nil })
+                // No credential was sent. A blocked public GET cannot reject a shared key.
+                try URLSession.check(response.statusCode, data) { status, _ in
+                    status == 401 || status == 403 ? .server(status) : nil
+                }
                 let decoder = JSONDecoder()
                 decoder.keyDecodingStrategy = .convertFromSnakeCase
                 return try decoder.decode(Response.self, from: data).data
@@ -109,7 +137,7 @@ package struct OpenRouterCatalog: Sendable {
         let supportedParameters: [String]?
         let reasoning: Reasoning?
 
-        func model(_ routes: [Endpoint]) -> ProviderModel? {
+        func route(_ routes: [Endpoint]) -> Route? {
             guard !id.isEmpty, !id.hasPrefix("openrouter/"), architecture.inputModalities.contains("text") else {
                 return nil
             }
@@ -120,7 +148,7 @@ package struct OpenRouterCatalog: Sendable {
                 !tag.isEmpty && !unsafe.contains { $0 == tag || $0.hasPrefix(tag + "/") }
             }
             guard !allowed.isEmpty else { return nil }
-            var model = ProviderModel(id: id, name: name, operations: [], routes: allowed.sorted())
+            var model = ProviderModel(id: id, name: name, operations: [])
             let vision = architecture.inputModalities.contains("image")
             if endpoints?.contains("/api/v1/chat/completions") == true, architecture.outputModalities.contains("text") {
                 model.operations.insert(.cleanup)
@@ -137,13 +165,7 @@ package struct OpenRouterCatalog: Sendable {
             {
                 model.operations.insert(.decisions)
             }
-            return model.operations.isEmpty ? nil : model
+            return model.operations.isEmpty ? nil : Route(model: model, tags: allowed.sorted())
         }
-    }
-}
-
-extension ProviderModel {
-    package var routing: [String: Any] {
-        ["only": routes, "zdr": true, "allow_fallbacks": false, "data_collection": "deny", "require_parameters": true]
     }
 }

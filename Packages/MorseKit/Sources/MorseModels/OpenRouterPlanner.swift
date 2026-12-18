@@ -35,7 +35,7 @@ struct OpenRouterPlanner: Planner {
         }
     }
 
-    func body(_ turn: PlannerTurn, row: ProviderModel) -> [String: Any] {
+    func body(_ turn: PlannerTurn, row: OpenRouterCatalog.Route) -> [String: Any] {
         var content: [[String: Any]] = [["type": "text", "text": turn.text]]
         if let frame = turn.frame {
             content.append([
@@ -45,23 +45,33 @@ struct OpenRouterPlanner: Planner {
         var messages: [[String: Any]] = [["role": "system", "content": turn.instructions]]
         messages += turn.messages(content, textType: "text")
         var body: [String: Any] = ["model": model, "provider": row.routing, "messages": messages, "stream": true]
-        if let effort, row.efforts.contains(effort) { body["reasoning"] = ["effort": effort.rawValue] }
+        if let effort, row.model.efforts.contains(effort) { body["reasoning"] = ["effort": effort.rawValue] }
         return body
     }
 
+    private static func firstIndex(_ value: Any?) -> Bool {
+        guard let index = value as? NSNumber else { return false }
+        return CFGetTypeID(index) != CFBooleanGetTypeID() && index == 0
+    }
+
     static func event(_ json: [String: Any]) throws -> StreamEvent? {
-        let event = try OpenAICompatibleCleanup.event(json)
-        guard let choices = json["choices"] as? [[String: Any]] else { throw AssistantError.cutOff }
-        if choices.isEmpty { return nil }
-        guard choices.count == 1, let choice = choices.first, choice["delta"] is [String: Any],
-            !((event?.ended == true) && choice["finish_reason"] as? String != "stop")
+        guard json["error"] == nil || json["error"] is NSNull,
+            let choices = json["choices"] as? [[String: Any]]
         else { throw AssistantError.cutOff }
-        return event
+        if choices.isEmpty, json["usage"] is [String: Any] { return nil }
+        guard choices.count == 1, let choice = choices.first,
+            choice["index"] == nil || firstIndex(choice["index"]),
+            let delta = choice["delta"] as? [String: Any],
+            delta["content"] == nil || delta["content"] is NSNull || delta["content"] is String,
+            choice["finish_reason"] == nil || choice["finish_reason"] is NSNull
+                || choice["finish_reason"] as? String == "stop"
+        else { throw AssistantError.cutOff }
+        return try OpenAICompatibleCleanup.event(json)
     }
 
     static func whole(_ json: [String: Any]) throws -> String {
         guard let choices = json["choices"] as? [[String: Any]], choices.count == 1,
-            choices.first?["finish_reason"] as? String == "stop", !(json["error"] is [String: Any])
+            choices.first?["finish_reason"] as? String == "stop", json["error"] == nil || json["error"] is NSNull
         else { throw AssistantError.cutOff }
         return try OpenAICompatibleCleanup.whole(json)
     }

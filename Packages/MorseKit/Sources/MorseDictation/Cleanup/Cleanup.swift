@@ -15,10 +15,13 @@ public protocol Cleanup: Sendable {
     /// to start (`clean(_:backupAfter:)`). Not for a model on this Mac: it
     /// would only queue behind the first and slow both down.
     var allowsBackup: Bool { get }
+    /// Finish public discovery before timing a slow inference request.
+    func prepareForBackup() async throws
 }
 
 extension Cleanup {
     public var allowsBackup: Bool { false }
+    public func prepareForBackup() async throws {}
 
     /// Returns the cleaned text. Throws `CleanupError`.
     public func clean(_ text: String) async throws -> String {

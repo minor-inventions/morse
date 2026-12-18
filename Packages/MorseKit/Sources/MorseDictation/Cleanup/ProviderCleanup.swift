@@ -11,6 +11,8 @@ extension AnthropicCleanup: Cleanup {
 }
 
 extension OpenAICompatibleCleanup: Cleanup {
+    public func prepareForBackup() async throws { try await prepareRoute() }
+
     /// Not for a local runner, on this Mac or another one, where a second
     /// request only queues behind the first. Not for a model that always
     /// thinks without showing it (Gemini), which would get a backup nearly every time.

@@ -29,9 +29,9 @@ struct DecisionModelSection: View {
             }
 
             Text(note).settingsNote()
-            if choice == .openRouter, model.providers.canUse(.openRouter) {
+            if let provider = choice.provider, provider.catalog == .openRouter, model.providers.canUse(provider) {
                 CatalogPicker(
-                    settings: model.providers, source: .openRouter, operation: .decisions, model: $routerModel)
+                    settings: model.providers, source: .api(provider), operation: .decisions, model: $routerModel)
             }
         }
         .onChange(of: routerModel) { model.doing.settingsChanged() }
@@ -47,8 +47,8 @@ struct DecisionModelSection: View {
             + provider.name + ". The model can add a countdown, never take one away."
         if let note = provider.note { text += " " + note }
         if !model.providers.hasKey(.api(provider)) {
-            text += " Until a key is saved, it works as None."
-        } else if choice == .openRouter && routerModel.isEmpty {
+            text += " Without a key, configured checks wait on a countdown."
+        } else if provider.catalog == .openRouter && routerModel.isEmpty {
             text += " Load models and pick one to enable checks. Usage is billed to your key."
         }
         return text

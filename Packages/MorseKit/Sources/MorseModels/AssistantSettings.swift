@@ -65,6 +65,7 @@ public final class AssistantSettings {
         static let brain = "assistantBrain"
         static let cloud = "assistantCloud"
         static let models = "assistantModels"
+        static let routerEfforts = "routerEfforts"
         static let efforts = "assistantThinkingEfforts"
         static let chatGPTID = "assistantChatGPTID"
         static let chatGPTIDs = "assistantChatGPTIDs"
@@ -250,17 +251,17 @@ public final class AssistantSettings {
     // current catalog again before including an override or sending a picture.
     func modelSelection(_ source: ProviderConnection, id: String) -> ModelSelection {
         var choice = ModelSelection(connection: source, modelID: id)
-        if source == .openRouter, defaults.string(forKey: "routerEffortModel") == id {
-            choice.catalogEfforts = (defaults.stringArray(forKey: "routerEfforts") ?? []).compactMap(
-                ThinkingEffort.init(rawValue:))
+        if source.usesPublicCatalog,
+            let saved = defaults.dictionary(forKey: Keys.routerEfforts)?[id] as? [String]
+        {
+            choice.catalogEfforts = saved.compactMap(ThinkingEffort.init(rawValue:))
         }
         return choice
     }
 
     func rememberEfforts(_ choice: ModelSelection) {
-        guard choice.connection == .openRouter else { return }
-        defaults.set(choice.modelID, forKey: "routerEffortModel")
-        defaults.set(choice.catalogEfforts.map(\.rawValue), forKey: "routerEfforts")
+        guard choice.connection.usesPublicCatalog else { return }
+        defaults.set([choice.modelID: choice.catalogEfforts.map(\.rawValue)], forKey: Keys.routerEfforts)
         updateSelection()
     }
 

@@ -212,6 +212,19 @@ public final class ProviderSettings {
         assistant.credentialChanged(key)
     }
 
+    /// Keep a running gate on its original account. Never rebind a pending step
+    /// to a replacement credential, even if the same key has been saved again.
+    package func decisionConnection(_ provider: ProviderPreset) -> (String, DecisionsTransport)? {
+        guard provider.decisions != nil, let account = provider.keyAccount,
+            let key = credentials.key(for: account), !key.isEmpty
+        else { return nil }
+        let generation = credentials.generation(account)
+        let transport = DecisionsTransport(providers: assistant.providers) { [credentials] in
+            credentials.generation(account) == generation
+        }
+        return (key, transport)
+    }
+
     public func canUse(_ provider: CleanupProvider) -> Bool {
         let item = ProviderItem.api(provider)
         _ = assistant.keysChanged
@@ -274,11 +287,16 @@ public final class ProviderSettings {
         case .chatGPT:
             guard profile(source.item)?.status == .ready else { return false }
         }
+        return eligible(source, id: choice.modelID, for: .assistant, saved: assistant.model(for: source))
+    }
+
+    func eligible(
+        _ source: ProviderConnection, id: String, for operation: ProviderModel.Operation,
+        saved: @autoclosure () -> String
+    ) -> Bool {
         guard source.requiresCatalog else { return true }
-        if let models = catalogs[source] {
-            return models.contains { $0.id == choice.modelID && $0.supports(.assistant) }
-        }
-        return assistant.model(for: source) == choice.modelID
+        guard let models = catalogs[source] else { return saved() == id }
+        return models.contains { $0.id == id && $0.supports(operation) }
     }
 
     @discardableResult
@@ -327,7 +345,7 @@ public final class ProviderSettings {
                 revision == assistant.selectionRevision && source.requiresCatalog
                 && assistant.connection == source && !assistant.cloudModel.isEmpty
                 && !list.contains { $0.id == assistant.cloudModel && $0.supports(.assistant) }
-            if source == .openRouter, !removed, !assistant.model(for: source).isEmpty {
+            if source.usesPublicCatalog, !removed, !assistant.model(for: source).isEmpty {
                 assistant.rememberEfforts(selection(source, model: assistant.model(for: source)))
             }
             if removed { assistant.cloudModel = "" }
