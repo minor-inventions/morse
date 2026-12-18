@@ -98,7 +98,7 @@ final class DoCoordinator {
     var holdsEscape: Bool { take.state != .idle || session.phase.isRunning || speaking }
 
     init() {
-        let standard = KeyBindings(one: .combo(key: 49, modifiers: [.control, .shift]))
+        let standard = KeyBindings(one: .assistantDefault)
         shortcut = KeyBindings.load(from: AppDefaults.shared, key: Self.keyPreference, default: standard).one
         session.onChange = { [weak self] phase in self?.changed(phase) }
         session.onStep = { [weak self] step, progress in self?.record?.turn.record(step, progress: progress) }
@@ -136,11 +136,8 @@ final class DoCoordinator {
     }
 
     func key(down: Bool) {
-        if down {
-            follow(take.keyDown(at: .now))
-        } else {
-            follow(take.keyUp(at: .now))
-        }
+        guard AppDefaults.launch.acceptsInput else { return }
+        follow(down ? take.keyDown(at: .now) : take.keyUp(at: .now))
     }
 
     /// Esc: twice stops a task, once stops a countdown; over an ending (if Esc reaches Morse
@@ -251,6 +248,7 @@ final class DoCoordinator {
 
     /// Keep the field open for Background. Drive needs the keyboard back.
     func send(_ text: String, answering: Bool = false) {
+        guard AppDefaults.launch.acceptsInput else { return }
         guard let model, takesRequests, !session.phase.isRunning else { return }
         quiet()
         if let refused = ready(model) {
@@ -315,7 +313,7 @@ final class DoCoordinator {
             cua = background
             input = background
         }
-        let decider = DecisionModel.saved(in: AppDefaults.shared).decider(keys: AppDefaults.providerKeys)
+        let decider = DecisionModel.savedDecider(in: AppDefaults.shared, providers: model.providers)
         lastSaid = nil
         choices = nil
         record = (Chat.Live(id: model.recent.nextID, request: task, steps: []), FrontApp.current())

@@ -9,6 +9,7 @@ import MorseModels
 //   morse-decide                     the rules alone, then OpenAI and rules+OpenAI if
 //                                    OPENAI_API_KEY is set
 //   --backend rules,openai           only these: rules, openai, combined
+//   --backend openrouter --model ID   only on explicit request, with OPENROUTER_API_KEY
 //   --repeat N                       the set N times, for steadier latency
 //   --all                            every case's answer
 //   --json <file>                    every answer, as JSON
@@ -113,7 +114,7 @@ let openAIKey = environment["OPENAI_API_KEY"].flatMap { $0.isEmpty ? nil : $0 }
 let deadline = value("--deadline", in: args).flatMap(Double.init).map { Duration.milliseconds(Int($0 * 1000)) }
 
 // Which backends run, settled before anything is sent or downloaded.
-let known = ["rules", "openai", "combined"]
+let known = ["rules", "openai", "combined", "openrouter"]
 let picked: [String]
 if let list = value("--backend", in: args) {
     picked = list.split(separator: ",").map(String.init)
@@ -150,6 +151,20 @@ if let openAI, picked.contains("openai") || picked.contains("combined") {
     asks["combined"] = combined
     // Only a run that asks OpenAI opens a connection to it.
     await openAI.warm()
+}
+if picked.contains("openrouter") {
+    guard let key = environment["OPENROUTER_API_KEY"], !key.isEmpty,
+        let id = value("--model", in: args), !id.isEmpty
+    else { fail("openrouter needs OPENROUTER_API_KEY and --model.") }
+    let model = OpenRouterDecisions(model: id, key: key)
+    asks["openrouter"] = { question, context in
+        do { return try await model.decide([question], in: context)[0] } catch DecisionFailure.busy {
+            fail("OpenRouter rate limit. Stopping.")
+        } catch DecisionFailure.rejectedKey { fail("OpenRouter rejected the key.") } catch {
+            return .unanswered(question.name, (error as? DecisionFailure)?.unanswered ?? .failed)
+        }
+    }
+    await model.warm()
 }
 let backends = picked.compactMap { name in asks[name].map { (name, $0) } }
 

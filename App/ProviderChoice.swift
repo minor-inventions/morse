@@ -28,7 +28,9 @@ struct SelectionReview: Equatable {
             if assistant.connection != selected.connection || !assistant.isOn {
                 lines.append(AppModel.doItAccess)
                 switch selected.connection {
-                case .openAI, .anthropic: lines.append("Usage is billed to this API key.")
+                case .api(let provider):
+                    lines.append("Usage is billed to this API key.")
+                    if let note = provider.note { lines.append(note) }
                 case .chatGPT: lines.append("Requests use this account’s plan or credits.")
                 }
             }

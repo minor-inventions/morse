@@ -31,7 +31,7 @@ public struct PlannerTurn: Sendable {
 /// in order, as the model writes them; a reply cut off before the provider said it ended
 /// throws at the end, so the caller never acts on half a line it can't trust.
 public protocol Planner: Sendable {
-    /// "ChatGPT", "OpenAI", "Anthropic".
+    /// The name of the selected destination.
     var provider: String { get }
     /// The provider's model id.
     var model: String { get }
@@ -47,9 +47,13 @@ extension Planner {
 
 /// The planners Morse has, each a thin client of one provider's streaming API.
 public enum Planners {
-    /// How long to wait for the first byte: a picture of the whole screen takes a few seconds
-    /// to read.
-    static let timeout: TimeInterval = 30
+    /// A stream can go quiet between events while the model thinks.
+    static func timeout(for effort: ThinkingEffort?) -> TimeInterval {
+        switch effort {
+        case .high, .xhigh, .max: 120
+        default: 30
+        }
+    }
 
     /// OpenAI's Responses API, with the user's API key.
     public static func openAI(model: String, key: String, http: any HTTP = URLSession.cleanup) -> any Planner {
@@ -72,16 +76,28 @@ extension ModelProviders {
 }
 
 extension ModelProviders {
-    /// The computer-use planner for the assistant's model: a ChatGPT plan, or OpenAI or
-    /// Anthropic with the user's key.
-    public func planner(for selection: ModelSelection) throws -> any Planner {
+    /// Resolve the same adapter advertised by the provider.
+    public func planner(for selection: ModelSelection, effort: ThinkingEffort? = nil) throws -> any Planner {
         let model = selection.modelID
         guard !model.isEmpty else { throw AssistantError(CleanupError.noModel) }
+        let override = effort.flatMap { selection.supportedEfforts.contains($0) ? $0 : nil }
         switch selection.connection {
-        case .chatGPT(let id): return planner(chatGPT: id, model: model)
-        case .openAI: return Planners.openAI(model: model, key: try apiKey(for: selection.connection), http: http)
-        case .anthropic:
-            return Planners.anthropic(model: model, key: try apiKey(for: selection.connection), http: http)
+        case .chatGPT(let id):
+            return ResponsesPlanner(model: model, access: .plan(id, chatGPT, renew: true), http: http, effort: override)
+        case .api(let provider):
+            guard provider.assistant != nil else { throw AssistantError.badModel }
+            let key = try apiKey(for: selection.connection)
+            switch provider.assistant {
+            case .openRouter:
+                return OpenRouterPlanner(model: model, key: key, http: http, catalog: router, effort: override)
+            case .chatGPT, nil: throw AssistantError.badModel
+            case .openAI:
+                return ResponsesPlanner(
+                    model: model, access: .key(key), http: http, effort: override)
+            case .anthropic:
+                return AnthropicPlanner(
+                    model: model, key: key, http: http, effort: override)
+            }
         }
     }
 }
@@ -90,7 +106,7 @@ extension AssistantSettings {
     /// The computer-use planner for the assistant's current model.
     public func makePlanner() throws -> any Planner {
         guard let selection else { throw AssistantError.notSetUp("Pick a model for the assistant in Settings.") }
-        return try providers.planner(for: selection)
+        return try providers.planner(for: selection, effort: effort(for: selection))
     }
 }
 
@@ -103,6 +119,7 @@ struct ResponsesPlanner: Planner {
     let model: String
     let access: Access
     let http: any HTTP
+    var effort: ThinkingEffort?
 
     var provider: String {
         if case .plan = access { return "ChatGPT" }
@@ -120,13 +137,13 @@ struct ResponsesPlanner: Planner {
                 do {
                     switch access {
                     case .key(let key):
-                        let request = try request(turn, token: key, reasoning: true)
+                        let request = try request(turn, token: key)
                         try await http.planResponse(request, reject: Self.rejectKeyed, separateParts: true) {
                             output.yield($0)
                         }
                     case .plan(let id, let accounts, let renew):
                         try await accounts.withAccess(to: id, renew: renew) { token in
-                            let request = try request(turn, token: token, reasoning: false)
+                            let request = try request(turn, token: token)
                             try await http.planResponse(request, separateParts: true) { output.yield($0) }
                         }
                     }
@@ -146,9 +163,8 @@ struct ResponsesPlanner: Planner {
         }
     }
 
-    /// `reasoning`: send the listed model's lowest effort. Only with an API key: the plan's
-    /// request keeps the shape the assistant already uses.
-    func request(_ turn: PlannerTurn, token: String, reasoning: Bool) throws -> URLRequest {
+    /// With no override only API keys use the listed low-latency default.
+    func request(_ turn: PlannerTurn, token: String) throws -> URLRequest {
         var content: [[String: Any]] = [["type": "input_text", "text": turn.text]]
         if let frame = turn.frame {
             content.append([
@@ -159,12 +175,14 @@ struct ResponsesPlanner: Planner {
             "model": model, "instructions": turn.instructions,
             "input": turn.messages(content, textType: "input_text"), "store": false, "stream": true,
         ]
-        if reasoning, let effort = CleanupProvider.openAI.model(model)?.reasoningEffort {
-            body["reasoning"] = ["effort": effort]
+        if let effort {
+            body["reasoning"] = ["effort": effort.rawValue]
+        } else if case .key = access, let standard = CleanupProvider.openAI.model(model)?.reasoningEffort {
+            body["reasoning"] = ["effort": standard]
         }
         return try URLSession.request(
             OpenAICompatibleCleanup.openAI.appending(path: "responses"),
-            headers: ["Authorization": "Bearer \(token)"], body: body, timeout: Planners.timeout)
+            headers: ["Authorization": "Bearer \(token)"], body: body, timeout: Planners.timeout(for: effort))
     }
 
     /// An API key's errors: the usual status mapping, never the server's text.
@@ -196,6 +214,7 @@ struct AnthropicPlanner: Planner {
     let model: String
     let key: String
     let http: any HTTP
+    var effort: ThinkingEffort?
 
     var provider: String { "Anthropic" }
 
@@ -206,7 +225,7 @@ struct AnthropicPlanner: Planner {
     func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error> {
         http.streamText(
             AnthropicCleanup.endpoint, headers: ["x-api-key": key, "anthropic-version": "2026-10-21"],
-            body: body(turn), timeout: Planners.timeout, event: Self.event, whole: Self.whole)
+            body: body(turn), timeout: Planners.timeout(for: effort), event: Self.event, whole: Self.whole)
     }
 
     /// Each streamed event's text. A reply stopped by the token limit is cut off (its last
@@ -255,16 +274,25 @@ struct AnthropicPlanner: Planner {
             ])
         }
         content.append(["type": "text", "text": turn.text])
+        // Claude counts adaptive thinking and the command lines against the same limit.
+        let limit =
+            switch effort {
+            case nil: 1024
+            case .xhigh, .max: 65_536
+            default: 8192
+            }
         var body: [String: Any] = [
             "model": model,
-            // A turn is a handful of command lines; this only stops a runaway reply.
-            "max_tokens": 1024,
+            "max_tokens": limit,
             // The instructions never change between turns: cached.
             "system": [["type": "text", "text": turn.instructions, "cache_control": ["type": "ephemeral"]]],
             "messages": turn.messages(content, textType: "text"),
             "stream": true,
         ]
-        if let listed = CleanupProvider.anthropic.model(model) {
+        if let effort {
+            // Let Claude allocate thinking adaptively instead of forcing cleanup's disabled mode.
+            body["output_config"] = ["effort": effort.rawValue]
+        } else if let listed = CleanupProvider.anthropic.model(model) {
             if let effort = listed.effort { body["output_config"] = ["effort": effort] }
             if let thinking = listed.thinking { body["thinking"] = ["type": thinking] }
         }

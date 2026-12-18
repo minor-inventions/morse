@@ -1,26 +1,66 @@
 import AppKit
+import Combine
 import MorseCore
 import SwiftUI
 
+#if DEBUG
+    /// Discard physical input before it reaches capture windows, even a focused
+    /// text field. Direct fixture actions on a view or window still work.
+    final class SnapshotApplication: NSApplication {
+        override func sendEvent(_ event: NSEvent) {
+            switch event.type {
+            case .appKitDefined, .applicationDefined, .periodic: super.sendEvent(event)
+            default: break
+            }
+        }
+    }
+#endif
+
 @main
+enum MorseMain {
+    @MainActor static func main() {
+        #if DEBUG
+            if AppDefaults.snapshotting {
+                guard SnapshotApplication.shared is SnapshotApplication else { exit(EXIT_FAILURE) }
+            }
+        #endif
+        MorseApp.main()
+    }
+}
+
 struct MorseApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var model: AppModel
-    @State private var updates = Updates()
+    @State private var updates: Updates
 
     init() {
         // Before anything reads preferences.
-        Self.settleCopies()
-        _model = State(initialValue: AppModel())
+        guard AppDefaults.launch != .refused,
+            AppDefaults.launch == .installed || AppDefaults.snapshotting || AppIdentity.current.isDev
+        else { exit(EXIT_FAILURE) }
+        let retiring = Self.settleCopies()
+        _updates = State(initialValue: Updates())
+        let model = AppModel()
+        _model = State(initialValue: model)
+        // Quit is asynchronous. Carbon may have refused a combination while
+        // Dev still held it, even though KeyboardShortcuts cached it as registered.
+        for dev in retiring {
+            Task {
+                let exited = dev.publisher(for: \.isTerminated, options: [.initial, .new])
+                for await terminated in exited.values where terminated {
+                    model.keyMonitor.reclaimShortcuts()
+                    break
+                }
+            }
+        }
     }
 
     /// Morse and Morse Dev can both be installed (ADR 0088). Morse Dev starts from a copy of
-    /// Morse's settings, history and words, once. Opening one quits the other, so only one
-    /// answers the shortcuts.
-    private static func settleCopies() {
+    /// Morse's settings, history and words, once. Only installed Morse may retire Dev.
+    private static func settleCopies() -> [NSRunningApplication] {
         let me = AppIdentity.current
         let log = Log.make("launch")
-        if !AppDefaults.snapshotting,
+        if Bundle.main.bundleIdentifier == AppIdentity.dev.bundleID, !AppDefaults.snapshotting,
             let adopted = me.adoptRelease(
                 UserDefaults.standard.persistentDomain(forName: AppIdentity.release.bundleID),
                 into: .standard, skipping: [AppModel.askedForAccessibilityKey])
@@ -30,11 +70,14 @@ struct MorseApp: App {
                 "launch: copied \(adopted.settings, privacy: .public) settings and [\(files, privacy: .public)] from Morse"
             )
         }
-        for other in NSRunningApplication.runningApplications(withBundleIdentifier: me.other.bundleID) {
-            other.terminate()
+        guard AppDefaults.launch == .installed else { return [] }
+        let dev = NSRunningApplication.runningApplications(withBundleIdentifier: AppIdentity.dev.bundleID)
+        return dev.filter { other in
+            guard other.terminate() else { return false }
             log.notice(
-                "launch: asked \(me.other.name, privacy: .public) (\(other.processIdentifier, privacy: .public)) to quit"
+                "launch: asked Morse Dev (\(other.processIdentifier, privacy: .public)) to quit"
             )
+            return true
         }
     }
 

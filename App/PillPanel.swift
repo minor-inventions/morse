@@ -47,7 +47,12 @@ final class PillPanel {
             didSet { drawnChanged() }
         }
         /// The chat shows: the card is open, or a request sent from it runs.
-        var showsChat = false
+        var showsChat: Bool {
+            get { chatOrigin != nil }
+            set { chatOrigin = newValue ? stage : nil }
+        }
+        /// Keep the hover tint and material when the field takes focus.
+        private(set) var chatOrigin: PillStage?
         /// What's written in the card.
         var editor = Chat.Draft()
         var replyTo: UUID?
@@ -68,8 +73,13 @@ final class PillPanel {
         @ObservationIgnored var dictate: () -> Void = {}
     }
 
-    /// The pill sits at the bottom center with room for its shadow and the chat above it.
-    static let size = CGSize(width: 520, height: 500)
+    /// The chat casts a longer shadow below the pill. Keep that strip click-through,
+    /// including where it overlaps the Dock.
+    private static let chatShadowRoom: CGFloat = 64
+    static let size = CGSize(width: 520, height: 500 + chatShadowRoom)
+    private var contentFrame: CGRect {
+        panel.frame.divided(atDistance: Self.chatShadowRoom, from: .minYEdge).remainder
+    }
     /// The pill's own room: tall enough for the card, and for a problem that takes two lines.
     static let room: CGFloat = 112
 
@@ -144,17 +154,21 @@ final class PillPanel {
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
+        guard AppDefaults.launch.showsPill else { return }
         // Clicks go to whatever is under the panel, except while the pointer is over the pill.
         panel.ignoresMouseEvents = true
-        let host = PillHost(rootView: PillView(model: model))
+        let host = PillHost(rootView: PillView(model: model).padding(.bottom, Self.chatShadowRoom))
         // The host tracks moves over the pill while the panel takes clicks.
-        host.onPointer = { [weak self] in self?.pointerMoved() }
-        model.pointerInWindow = { [weak panel] in panel?.mouseLocationOutsideOfEventStream ?? .zero }
-        model.drawnChanged = { [weak self] in self?.pointerMoved() }
+        if AppDefaults.launch.acceptsInput {
+            host.onPointer = { [weak self] in self?.pointerMoved() }
+            model.pointerInWindow = { [weak panel] in panel?.mouseLocationOutsideOfEventStream ?? .zero }
+            model.drawnChanged = { [weak self] in self?.pointerMoved() }
+        }
         panel.contentView = host
         place()
         panel.orderFrontRegardless()
 
+        guard AppDefaults.launch.acceptsInput else { return }
         // Follow the screen you're working on, and the Dock as it moves or hides.
         let center = NotificationCenter.default
         let workspace = NSWorkspace.shared.notificationCenter
@@ -206,7 +220,7 @@ final class PillPanel {
     func show(_ pill: Pill, progress: Pill? = nil, replyTo: UUID? = nil) {
         let landed = landNext && pill == .idle
         landNext = false
-        if model.canExpand, case .assistant(.confirming) = progress ?? pill {
+        if AppDefaults.launch.acceptsInput, model.canExpand, case .assistant(.confirming) = progress ?? pill {
             model.replacingTyping = overTypingStep(NSEvent.mouseLocation)
         }
         if model.progress != progress { model.progress = progress }
@@ -222,6 +236,7 @@ final class PillPanel {
         if stage.landed { settleLater() }
         place()
         let composing: Bool = if case .chat = pill { true } else { false }
+        guard AppDefaults.launch.acceptsInput else { return }
         takeKeys(composing)
         pointerMoved()
     }
@@ -315,7 +330,7 @@ final class PillPanel {
     private func place() {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
         var frame = Pill.frame(size: Self.size, screen: screen.frame, visible: screen.visibleFrame)
-        frame.origin.y -= Pill.shadowRoom
+        frame.origin.y -= Pill.shadowRoom + Self.chatShadowRoom
         if panel.frame != frame { panel.setFrame(frame, display: true) }
     }
 
@@ -331,16 +346,16 @@ final class PillPanel {
         }
         let point = CGPoint(
             x: mouse.x - panel.frame.midX + ChatCardGlass.width / 2,
-            y: panel.frame.minY + Pill.shadowRoom + inset + CardInset.chatHeight - mouse.y)
+            y: contentFrame.minY + Pill.shadowRoom + inset + CardInset.chatHeight - mouse.y)
         let viewport = CGRect(x: 0, y: 0, width: ChatCardGlass.width, height: CardInset.chatHeight)
         return viewport.contains(point) && model.typingAreas.contains { $0.contains(point) }
     }
 
     /// Take clicks only on the active pill or the visible part of a cut typing step.
     private func pointerMoved() {
-        guard !suspended else { return }
+        guard AppDefaults.launch.acceptsInput, !suspended else { return }
         let area = Pill.clickArea(
-            model.stage.pill, panel: panel.frame, drawn: model.drawn, canReply: model.replyTo != nil)
+            model.stage.pill, panel: contentFrame, drawn: model.drawn, canReply: model.replyTo != nil)
         let mouse = NSEvent.mouseLocation
         let over = area?.contains(mouse) == true || overTypingStep(mouse)
         if panel.ignoresMouseEvents == over { panel.ignoresMouseEvents = !over }

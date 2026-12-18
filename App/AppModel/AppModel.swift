@@ -42,6 +42,7 @@ final class AppModel {
     /// Dictation and the popover share a week of history, read back at launch.
     var historyUpdateFailures = 0
     @ObservationIgnored var historyExpiry: Task<Void, Never>?
+    var suggestedSpelling: FollowUp.Spelling?
     var recent = RecentDictations() {
         didSet { scheduleHistoryExpiry() }
     }
@@ -158,7 +159,7 @@ final class AppModel {
 
     init() {
         let testing = AppDefaults.snapshotting || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"
-        let text = DownloadedText.app(removesReplaced: !testing)
+        let text = DownloadedText.app(removesReplaced: !testing && AppDefaults.launch.acceptsInput)
         library = LocalLibrary(text: text)
         providers = ProviderSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys, localText: text)
         dictation = DictationSession(
@@ -178,12 +179,21 @@ final class AppModel {
         doing.model = self
         keyMonitor.onControl = { [weak self] down in self?.doing.key(down: down) }
         keyMonitor.keepsEscape = { [weak self] in self?.doing.holdsEscape ?? false }
-        assistant.onSelectionChange = { [weak self] _ in
+        assistant.onSelectionChange = { [weak self] activationChanged in
             self?.doing.settingsChanged()
+            if activationChanged {
+                self?.doing.useKey()
+                self?.showPill()
+            }
             self?.loadVoice()
         }
         useKeys()
-        Task { await prepare() }
+        if AppDefaults.launch != .companion {
+            Task { await prepare() }
+        } else {
+            phase = .idle
+            status = AppDefaults.companionStatus
+        }
         pill.onClick = { [weak self] in self?.pillClicked() }
         pill.onSend = { [weak self] text in self?.sendChat(text) }
         pill.onAnswer = { [weak self] text in self?.answerChat(text) }
@@ -194,10 +204,10 @@ final class AppModel {
         pill.onDismiss = { [weak self] in self?.dismissProblem() }
         pill.onCancel = { [weak self] in self?.doing.cancelCountdown() }
         pill.onNow = { [weak self] in self?.doing.goNow() }
-        watchSecureInput()
+        if AppDefaults.launch.acceptsInput { watchSecureInput() }
         watchDownload()
         #if DEBUG || LIVE_TEST
-            watchLiveTest()
+            if AppDefaults.launch.acceptsInput { watchLiveTest() }
         #endif
         #if DEBUG
             testReopen()

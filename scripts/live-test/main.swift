@@ -4,10 +4,7 @@
 // dictation pipeline in mic-sized chunks. The runner holds or taps Left ⌥,
 // releases it as speech ends, then checks the target field and clipboard.
 //
-// Reports what landed, whether the ending survived, release-to-paste time,
-// the app category, password-field detection and Morse's timing trace.
-//
-// Needs: Morse's key set to Left ⌥ (checked), and Accessibility for whatever runs this.
+// Needs installed Morse closed, Dev set to Left ⌥, and Accessibility for the runner.
 //
 // Usage: just live-test, or swiftc -o .build/live-test scripts/live-test/*.swift, then
 //        .build/live-test <Morse.app> [--runs N] [--mode hold|tap|both] [--quiet] [--speakers]
@@ -35,6 +32,7 @@ import AppKit
 import ApplicationServices
 import Foundation
 
+AppUnderTest.requireExclusive()
 LiveClipboard.runHelperIfNeeded()
 
 var sentences: [(say: String, ending: String)] = [
@@ -94,11 +92,12 @@ guard let app else {
     print("Name the Morse.app to test (a Debug build).")
     exit(2)
 }
+AppUnderTest.requireDev(app)
 guard AXIsProcessTrusted() else {
     print("This needs Accessibility (to press the key and read the field) for the app running it.")
     exit(1)
 }
-let keys = UserDefaults(suiteName: AppUnderTest(app).id)?.data(forKey: "dictateKeys") ?? Data()
+let keys = UserDefaults(suiteName: AppUnderTest.id)?.data(forKey: "dictateKeys") ?? Data()
 guard String(decoding: keys, as: UTF8.self).contains("\"leftOption\"") else {  // the key it presses
     print("Morse's dictation key here isn't Left ⌥, which this script presses. Set it in Settings → Shortcuts.")
     exit(1)
@@ -138,7 +137,7 @@ if cleanup, let holder = secureInputHolder() {
     print("\(holder) has secure input on (a password field?), so Morse won't clean anything up. Close it and run again.")
     exit(1)
 }
-quit(AppUnderTest(app).process)
+quit(AppUnderTest.process)
 let launched = Date()
 shell("/usr/bin/open", ["--env", "MORSE_LIVE_TEST=1", app])
 
@@ -159,11 +158,12 @@ func number(before label: String, in line: String) -> Int? {
     return Int(line[..<end.lowerBound].split(separator: " ").last ?? "")
 }
 
-let (coldStart, modelOpen) = waitUntilReady(since: launched, process: AppUnderTest(app).process)
+let (coldStart, modelOpen) = waitUntilReady(since: launched, process: AppUnderTest.process)
 sleep(ms: 2000)
+AppUnderTest.requireExclusive()
 
 // Memory, CPU and energy, from the kernel's counters for Morse's process.
-let morsePID = NSRunningApplication.runningApplications(withBundleIdentifier: AppUnderTest(app).id).first?.processIdentifier
+let morsePID = NSRunningApplication.runningApplications(withBundleIdentifier: AppUnderTest.id).first?.processIdentifier
 func usage() -> rusage_info_v4? {
     guard let morsePID else { return nil }
     var info = rusage_info_v4()
@@ -193,6 +193,7 @@ Thread.detachNewThread {
 
 // Left ⌥: key code 58, with the device bit for the left side (NX_DEVICELALTKEYMASK).
 func leftOption(down: Bool) {
+    if down { AppUnderTest.requireExclusive { closeOwnPage(target) } }
     let event = CGEvent(keyboardEventSource: CGEventSource(stateID: .hidSystemState), virtualKey: 58, keyDown: down)
     event?.type = .flagsChanged
     event?.flags = CGEventFlags(rawValue: down ? CGEventFlags.maskAlternate.rawValue | 0x20 | 0x100 : 0x100)
@@ -274,6 +275,7 @@ for (group, mode, gain, groupClips) in plan {
             print("(waiting \(pauseSeconds) s)")
             sleep(ms: pauseSeconds * 1000)
         }
+        AppUnderTest.requireExclusive { closeOwnPage(target) }
         clearPage()
         // Something of "the user's" on the clipboard: a dictation replaces it; a password, never.
         guard (try? savedClipboard.mark()) != nil else {
@@ -323,6 +325,7 @@ for (group, mode, gain, groupClips) in plan {
         // A password field hides what landed: anything at all counts.
         let kept = isSecure ? !landed.isEmpty : endings.contains { landed.lowercased().trimmingCharacters(in: .punctuationCharacters.union(.whitespacesAndNewlines)).hasSuffix($0) }
         sleep(ms: isSecure ? 1200 : 300)  // past putting the clipboard back after a password
+        AppUnderTest.requireExclusive { closeOwnPage(target) }
         let clipboard = NSPasteboard.general.string(forType: .string) ?? ""
         let clipboardRight =
             isSecure

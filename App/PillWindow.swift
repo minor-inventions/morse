@@ -28,6 +28,7 @@ final class PillHost<Content: View>: NSHostingView<Content> {
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
+        guard AppDefaults.launch.acceptsInput else { return }
         // Only ours: SwiftUI keeps its own tracking areas on this view.
         if let pointerArea { removeTrackingArea(pointerArea) }
         let area = NSTrackingArea(

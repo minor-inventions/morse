@@ -17,7 +17,9 @@ extension DoCoordinator {
             shortcut = nil
             return
         }
-        keyLabel = heard?.label ?? ""
-        model?.keyMonitor.useControl(heard)
+        guard let model else { return }
+        let active = model.assistant.isOn ? heard : nil
+        keyLabel = active?.label ?? ""
+        model.keyMonitor.useControl(active)
     }
 }

@@ -1,17 +1,22 @@
 import Foundation
 
-/// Who runs the cleanup model, and how Morse reaches them. Each provider is a
-/// data entry on one of two adapters (Anthropic Messages, or OpenAI's Chat
-/// Completions), so adding one that speaks either API is a new entry in `all`.
-/// Every entry is a provider the user picks, sent one dictation's text and nothing else
-/// (ADR 0085).
-public struct CleanupProvider: Identifiable, Hashable, Sendable {
+/// Compatibility name for the original cleanup API and its saved identifiers.
+public typealias CleanupProvider = ProviderPreset
+
+/// A provider preset. The shipped cleanup IDs also identify credentials and models.
+/// Optional adapters opt a preset into additional operations without changing the UI.
+public struct ProviderPreset: Identifiable, Hashable, Sendable {
     public enum API: Sendable { case anthropicMessages, openAIChat }
 
     /// Saved in preferences. Never change one that has shipped.
     public let id: String
     public let name: String
     public let api: API
+    public enum Catalog: Sendable { case openAI, anthropic, openRouter }
+    public let catalog: Catalog?
+    public let assistant: AssistantSettings.Cloud?
+    public enum DecisionAPI: String, Sendable { case openAI, openRouter }
+    public let decisions: DecisionAPI?
     /// Where requests go (shown, and used for the Keychain item of
     /// OpenAI-style servers). For an editable address, what the field starts
     /// with. Anthropic's adapter has its endpoint built in.
@@ -21,9 +26,8 @@ public struct CleanupProvider: Identifiable, Hashable, Sendable {
     public let editableAddress: Bool
     /// One line under the picker: what happens to your words, or what to set up.
     public let note: String?
-    /// OpenRouter: `provider.zdr: true` on every request, so only providers
-    /// that keep nothing serve it.
-    public let zeroRetention: Bool
+    /// Always request ZDR and pin routes using the public retention list.
+    public var zeroRetention: Bool { catalog == .openRouter }
     /// Suggestions shown in Settings. None is a default: the user picks.
     public let models: [CleanupModel]
     /// Placeholder for the model field, where the user types a model.
@@ -32,15 +36,16 @@ public struct CleanupProvider: Identifiable, Hashable, Sendable {
     public static let anthropic = CleanupProvider(
         id: "anthropic", name: "Anthropic", api: .anthropicMessages,
         address: URL(string: "https://api.anthropic.com/v1"),
-        models: [.claudeHaiku, .claudeSonnet, .claudeOpus])
+        catalog: .anthropic, assistant: .anthropic, models: [.claudeHaiku, .claudeSonnet, .claudeOpus])
     public static let openAI = CleanupProvider(
         id: "openai", name: "OpenAI", address: URL(string: "https://api.openai.com/v1"),
-        models: [.gptLuna, .gptTerra])
+        catalog: .openAI, assistant: .openAI, decisions: .openAI, models: [.gptLuna, .gptTerra])
     public static let openRouter = CleanupProvider(
         id: "openrouter", name: "OpenRouter", address: URL(string: "https://openrouter.ai/api/v1"),
         note:
-            "Morse asks OpenRouter for zero data retention on every request, so only providers that don't keep your words get them. A model no such provider serves won't work.",
-        zeroRetention: true, modelPrompt: "e.g. openai/gpt-oss-20b, from openrouter.ai/models")
+            "Morse requests zero data retention and limits routing to providers listed without Safety Retention. Check your OpenRouter privacy and logging settings.",
+        catalog: .openRouter, assistant: .openRouter, decisions: .openRouter,
+        modelPrompt: "e.g. openai/gpt-oss-20b, from openrouter.ai/models")
     public static let gemini = CleanupProvider(
         id: "gemini", name: "Google Gemini",
         address: URL(string: "https://generativelanguage.googleapis.com/v1beta/openai"),
@@ -87,16 +92,19 @@ public struct CleanupProvider: Identifiable, Hashable, Sendable {
 
     private init(
         id: String, name: String, api: API = .openAIChat, address: URL?, editableAddress: Bool = false,
-        note: String? = nil, zeroRetention: Bool = false, models: [CleanupModel] = [],
+        note: String? = nil, catalog: Catalog? = nil,
+        assistant: AssistantSettings.Cloud? = nil, decisions: DecisionAPI? = nil, models: [CleanupModel] = [],
         modelPrompt: String = "Model name"
     ) {
         self.id = id
         self.name = name
         self.api = api
+        self.assistant = assistant
+        self.decisions = decisions
         self.address = address
         self.editableAddress = editableAddress
         self.note = note
-        self.zeroRetention = zeroRetention
+        self.catalog = catalog
         self.models = models
         self.modelPrompt = modelPrompt
     }

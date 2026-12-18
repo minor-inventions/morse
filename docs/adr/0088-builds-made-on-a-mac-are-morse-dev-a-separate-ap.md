@@ -29,8 +29,9 @@ Morse Dev copies Morse's settings, history (with its daily counts) and words, bu
 those again. Downloaded models (`Morse/Models`, `FluidAudio/`), recordings for evals and the
 assistant's debug files stay in the shared folder, because they are large or are read by
 the repo's tools rather than by an app. The log subsystem stays `fyi.savi.morse` for both,
-and the process name tells them apart. Both may be installed. When one opens, it quits the
-other, so only one answers ⌥Space. Copies from before this change don't quit anything.
+and the process name tells them apart. Both may be installed. Opening Morse still quits Dev to take
+the shortcuts. Dev leaves Morse running and takes input only when launched alone.
+Capture runs never take input, even on a Mac without Morse.
 
 Earlier decisions on signing and storage, deleted when ADRs were trimmed:
 [0060](https://github.com/minor-inventions/morse/blob/0fe1b36a1e0ec694cc9c97b9f466c4165983a96c/docs/adr/0060-builds-for-savi-s-macs-are-made-and-signed-on-th.md)

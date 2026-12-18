@@ -42,9 +42,6 @@ extension AppModel {
             reopenWhenIdle()
         }
 
-        /// For `MORSE_SNAPSHOTS`: act as if a key was pressed.
-        func simulate(_ event: Trigger.Event) { handle(event) }
-
         /// For `MORSE_SNAPSHOTS`: show a pill state with a made-up level, and the panel to capture.
         func snapshotPill(_ shown: Pill, level: Double) -> NSWindow {
             pill.show(shown)

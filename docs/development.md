@@ -62,8 +62,18 @@ process `Morse Dev`), a separate app from the downloaded Morse (`fyi.savi.morse`
 keeps its own privacy switches (ADR 0088). It has its own preferences, Keychain items and
 `~/Library/Application Support/Morse Dev` folder. On its first start it copies Morse's
 settings, history and words, once; API keys and ChatGPT sign-ins don't come over, so enter
-them again in Settings. Both can be installed, and opening one quits the other. Only
-`scripts/release.sh` builds Morse, and it refuses to ship Morse Dev. Tools run from the repo
+them again in Settings. When Morse is running, Dev opens without global shortcuts,
+a key listener or a pill. To use Dev’s shortcuts again, start it with Morse closed.
+Opening Morse still quits Dev. Snapshots and films draw the pill and key labels with
+input and the mic off, including the hands-free example. The live runners
+(`live-test`, `live-test-release`, `live-do`, `do-suite`) need exclusive shortcuts
+and stop if Morse is running on the test Mac.
+
+For unattended pill frames use `just snapshots <folder> MORSE_SNAPSHOT_FILM=only`.
+The helper opens Dev in the background. Full stills, popovers, sheets and window
+traces use native windows and can change focus. Run those only on a free desktop.
+
+Only `scripts/release.sh` builds Morse, and it refuses to ship Morse Dev. Tools run from the repo
 (`just eval --cleanup`, `just do`) read Morse Dev's settings and keys once it has run on this
 Mac, Morse's before that. If a switch is on but Morse still says no, Allow… clears its own
 entry and opens the page with the drag panel (`PrivacyEntry`, `PrivacyHelper`).
@@ -110,9 +120,12 @@ milliseconds, never text.
   runs it from a terminal, `--live`/`--drive` carry it out.
 - `Packages/MorseKit/Sources/MorseDecide/` answers the assistant's quick typed checks (was
   that said to Morse, which thing, did the step work, is it risky, is the plan stale): rules
-  from Accessibility first, then the decision model if the user picks one (OpenAI).
+  from Accessibility first, then the decision model if the user picks one (OpenAI or OpenRouter).
   `just decide-eval` scores them on `evals/decisions/`. The agent's safety gate asks it
-  whether a step is risky.
+  whether a step is risky. To score an OpenRouter model, pass
+  `--backend openrouter --model <id>` with `OPENROUTER_API_KEY` in the environment.
+  This sends the labelled cases and their synthetic pictures and can incur charges.
+  Setting the key alone never starts an OpenRouter evaluation.
 - `Packages/MorseKit/`: all the logic, split into targets that test without the app.
   `Packages/MorseKit/Package.swift` lists them and what depends on what, in layers: shared
   services (models and sign-ins, speech, voice, audio, keys, the screen, drawing), which

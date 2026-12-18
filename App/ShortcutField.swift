@@ -35,9 +35,9 @@ struct ShortcutField: View {
 
     /// Only page headers offer presets alongside direct recording.
     struct Quick {
-        let action: Action
         let title: String
-        let options: () -> Void
+        let presets: [Shortcut]
+        let options: (() -> Void)?
     }
     var quick: Quick?
     @Environment(\.isEnabled) private var isEnabled
@@ -91,12 +91,10 @@ struct ShortcutField: View {
 
     private func suggestions(_ quick: Quick) -> some View {
         // The current key first, then the suggestions, in a fixed order; the actions below.
-        let keys = (shortcut.map { [$0] } ?? []) + quick.action.suggestions(except: shortcut) { refuse($0) == nil }
-        let rows =
-            keys.map { PickList.Row.choice(id: $0.label, name: $0.label) } + [
-                .action(id: "record", name: "Record shortcut…"),
-                .action(id: "options", name: "Hold and tap settings…"),
-            ]
+        let keys = (shortcut.map { [$0] } ?? []) + quick.presets
+        var rows = keys.map { PickList.Row.choice(id: $0.label, name: $0.label) }
+        rows.append(.action(id: "record", name: "Record shortcut…"))
+        if quick.options != nil { rows.append(.action(id: "options", name: "Hold and tap settings…")) }
         return PaperPicker(
             title: "Suggestions for " + quick.title, rows: rows, current: shortcut?.label,
             faces: { $0.isAction ? .text : .key }, anchor: keyCap
@@ -104,7 +102,7 @@ struct ShortcutField: View {
             switch pick {
             case .choice(let label): if let key = keys.first(where: { $0.label == label }) { set(key) }
             case .action("record"): start()
-            case .action: Self.stopCurrent?(); quick.options()
+            case .action: Self.stopCurrent?(); quick.options?()
             }
         } label: { open in
             Image(systemName: "chevron.down").font(Look.caption)
@@ -113,13 +111,14 @@ struct ShortcutField: View {
                 .contentShape(.rect)
         }
         .accessibilityLabel("Suggestions for " + quick.title)
-        .help("Choose a shortcut or set separate hold and tap keys")
+        .help(quick.options == nil ? "Choose a shortcut" : "Choose a shortcut or set separate hold and tap keys")
     }
 
     /// The field recording now, if any: starting another one stops it.
     @MainActor private static var stopCurrent: (() -> Void)?
 
     private func start() {
+        guard AppDefaults.launch.acceptsInput else { return }
         Self.stopCurrent?()
         Self.stopCurrent = stop
         refusal = nil

@@ -19,8 +19,8 @@ macOS then compiles the model for your Mac's Neural Engine: up to two minutes
 on an M1 Pro. It compiles it again after a macOS update, or after it clears caches to free
 space on a nearly full disk, and the pill says "Preparing the speech model" until you can
 dictate. Updating Morse usually doesn't repeat this step.
-Choose **Open Morse** from the menu bar. The sidebar has four tabs for
-Dictation, Dictionary, Insights and Settings.
+Choose **Open Morse** from the menu bar. The sidebar has five tabs for
+Dictation, Assistant, Dictionary, Insights and Settings.
 Can’t see Morse in the menu bar? If the notch hides the icon, open Morse
 again from Applications or Spotlight and the same window comes up.
 Press **⌘,** or choose **Settings…** in the menu bar to open Settings in the same
@@ -62,17 +62,22 @@ build older than your beta keeps your words, keys and permissions, but:
 
 ## Switches and shortcuts
 
-The switch beside **Dictation** turns dictation on and off. Turn it off to free its shortcut
-for other apps. Morse keeps the keys, model choices and history. Turning Dictation off also
-hides the idle recording pill. The assistant is on while it has a model: pick **Off** in
-**Settings → Assistant** to turn it off.
+**Dictation** and **Assistant** each have a switch beside the title. Turning one off
+frees its shortcut for other apps and keeps your shortcut, model and history. Turning
+Dictation off hides the idle pill. **Assistant → Open Chat** still works.
 
-Click the keys below the title and press the shortcut you want. Press Esc
-to keep the old shortcut. Use ⌃, ⌥ or ⌘ with a key, or press a modifier on
-its own. You can do this while dictation is off. The arrow on the key opens
-suggested shortcuts. Choose **Hold and tap settings…** to use the same key
-for both gestures or a different one for each. If a saved key is now taken,
-Morse leaves that field empty so you can choose a replacement.
+Turn on **Assistant** to choose a model, review what Morse will send and click
+**Use for Assistant**. The switch resumes a saved model when it’s available. If Morse
+needs to download the voice again, you’ll see a review first. Click the model or gear
+at the top right to open **Assistant settings**.
+
+On either page, click the key below the title and press a shortcut, even while the
+feature is off. Press Esc to keep the old shortcut. The arrow offers suggestions.
+Use ⌃, ⌥ or ⌘ with a key. Assistant uses a single hold shortcut. Dictation also accepts
+a modifier on its own. In Dictation’s shortcut menu, choose **Hold and tap settings…**
+to use the same key for both gestures or a different one for each. When switching
+Dictation layouts, Morse leaves a taken key’s field empty. If your saved Assistant
+shortcut becomes unavailable, click it to choose a replacement.
 **Settings → Shortcuts** has the dictation and do-it shortcuts.
 
 ## Dictating
@@ -92,6 +97,43 @@ focus is unclear because these apps can accept text without reporting a field. T
 two windows, tabs or fields in the same app process apart. If the microphone stops
 delivering audio, Morse tries to recover what it heard locally. It tells you whether
 it copied partial text. It never pastes the fragment, sends it to cleanup or adds it to History.
+
+**Format as you speak.** Finish a dictation with a separate sentence such as
+“Can you turn that into bullet points?” or “Make that shorter.” Morse uses a
+local model to edit the words in that recording before pasting. It needs a
+sentence break in the transcript. If the model can’t produce a usable edit,
+Morse keeps the full dictation. This skips terminals, private fields and Morse’s
+own assistant draft.
+
+**Continue or correct a thought.** In a supported text field, leave the cursor
+at the end of your last dictation and dictate again within 45 seconds. Morse
+adds a space between takes where needed. Try these English follow-ups:
+
+- Say “Morse, new paragraph. Here’s the next point.” to start a paragraph.
+- After “Let’s meet Thursday at three”, say “Actually, make that Friday at four.”
+  This works for a day, a time after “at”, or both at the end of a sentence.
+- Say “Morse, replace Sara with Sarah” to replace a unique word or phrase in
+  the last take. After a short replacement, open the menu bar and choose Save
+  to remember that spelling in Dictionary. Dismiss it or dictate again to skip it.
+- Try “Make that sound more professional”, “Turn that into bullet points” or
+  “Actually, move that meeting to Friday”. For a free-form edit, address Morse
+  directly, for example “Morse, give the opening a warmer tone”. The transcript
+  needs a pause marked by a comma, period or colon after Morse for free-form edits.
+- “Remove the last sentence” works locally without a model if another sentence remains.
+
+For a likely rewrite, Morse uses your selected local cleanup model if available,
+otherwise Apple Intelligence or an installed Gemma model. This works even with
+cleanup off. The previous take stays on-device. Ordinary dictation still follows
+your cleanup settings. Rewrites are limited to the previous 2,000 UTF-16 units
+(a longer take is skipped entirely). An unavailable model or a rejected rewrite
+leaves the text alone. Review edits before sending, since models can change meaning.
+
+Morse checks the field, cursor position and previous text before editing.
+If it recognizes a correction to a tracked take but can’t verify or edit the
+text, it can copy the revised sentence instead. This includes T3 Code when it
+reports only a web view. In terminals, private fields,
+and other editors that never report a cursor, dictation works as usual and you may
+get the literal words. A follow-up edits text only. It doesn't change a calendar.
 
 **Permissions.** Setup asks for Microphone to hear you and Accessibility to press ⌘V,
 detect a modifier used alone and work with controls you request. Without Accessibility, paste ordinary dictation
@@ -264,10 +306,27 @@ order of flags, paths and identifiers such as `--dry-run`, `AppModel.swift` and 
 A direct correction like “Old.swift, no, New.swift” can keep just the replacement.
 
 **Choose an assistant model (optional, off by default).** In **Settings → Assistant**, pick
-your ChatGPT plan, or OpenAI or Anthropic with an API key (the same keys as cleanup):
+your ChatGPT plan or an OpenAI, Anthropic or OpenRouter API key (shared with cleanup).
 [Do it](#do-it) plans with it. Those are the only choices: a server on your Mac or the
 downloaded model can't plan, and an assistant an earlier Morse had set to either is off until
 you pick one. Voice and dictation cleanup keep their own settings.
+
+**OpenRouter.** Save the key once under Providers. Under Cleanup or Assistant, choose
+**Search models…**, then **Load models**. Search the list and review your choice.
+Cleanup needs text. Assistant needs a model that can also read pictures and stream
+replies. The decision model has its own list and stays off until you choose it.
+Changing one choice leaves the others alone. OpenRouter may charge for requests.
+
+**Thinking effort.** For supported Assistant models, choose an effort when reviewing the
+model or change it under the selected model in **Settings → Assistant**. Higher effort can
+take longer and use more credits. Morse remembers the choice separately for each model
+and connection, including each ChatGPT account. A change takes effect on your next request.
+It leaves dictation cleanup and the decision model alone.
+
+**Default** keeps Morse’s original behavior. For the built-in OpenAI API models it uses
+**None**, for the built-in Claude models it uses low effort with their existing thinking
+settings, and for ChatGPT plans and OpenRouter it lets the provider decide. If Morse doesn’t recognize
+a model’s effort levels, it leaves the control out and sends no effort override.
 
 **Use your ChatGPT plan without an API key.** Open **Settings → Cleanup**, click
 **Continue with ChatGPT** and approve plan access in your browser. Choose one of
@@ -308,9 +367,12 @@ follows a drag. When Morse points to nearby controls in sequence, his eyes lead 
 move. With Reduce Motion, the marks fade in and the magnet appears only at the drop.
 Background actions leave your pointer alone.
 
-**Typing instead.** With an assistant picked, click the pill: it opens into a glass card
-with a message field at the bottom and, above it, your recent requests, the steps Morse took
-(folded between messages, click to see each) and its replies. A request sent from the card
+**Typing instead.** Once you’ve picked a model, choose **Assistant → Open Chat** in Morse
+or click the pill at the bottom of the screen. Both open the same floating chat. To ask
+about a particular window, bring it forward and click the pill or hold the Assistant
+shortcut. Morse doesn’t read its own windows. Above the
+message field you’ll see your recent requests, the steps Morse took (click to expand them)
+and its replies. A request sent from the card
 keeps the card in view until you click away or another app takes focus. The last message shows what Morse is doing or saying in softer
 text. Its reply appears in the same place in white.
 
@@ -358,7 +420,7 @@ A reply that comes back empty or cut off before anything ran is
 asked again, once per request.
 After steps ran, an empty reply once that retry is used ends the request as failed ("The planner
 stopped replying"), never as done, since the task may or may not have finished. The planner is
-the assistant's model (Settings → Assistant): your ChatGPT plan, or OpenAI or Anthropic with your
+the assistant's model (Settings → Assistant): your ChatGPT plan or OpenAI, Anthropic or OpenRouter with your
 key. A local model can't plan these yet. A request that only opens something ("open Gmail",
 "go to example.com", "open Safari", "search the web for …") opens it at once: the look Morse
 started when you pressed the key is dropped unused, and nothing goes to the planner. A web search said this way opens Google
@@ -393,7 +455,10 @@ request stops, and Morse reopens once it's on. Building from source? Run
 `just prepare-cua` first, or use Drive mode.
 
 **Decision model.** Settings → Assistant → **Decision model** answers the checks Morse's rules
-can't settle while it acts: None, or OpenAI (using the OpenAI API key saved under Providers).
+can't settle while it acts. Choose None, OpenAI or OpenRouter. Each uses its own saved
+provider key. For OpenRouter, click **Load models** and pick a model that can judge
+pictures. Until you pick one it works as None. Once a model is selected, a missing or
+rejected key makes an unresolved check count down.
 It can add a countdown, never take one away; when it refuses, takes over 3 seconds or answers
 badly, the step counts down. With None, a step the rules can't judge (a key like Return or a
 letter outside a text field, a typed return, typing that replaces all the text already in a
@@ -430,7 +495,12 @@ Nothing typed into a password field is
 kept, and what you said never goes into logs.
 In terminals, code editors and AI chat apps Morse reads the text around your cursor when you
 press the key, for code names; never in a password field, and nothing of it is kept. In a
-code editor it also reads which file or workspace the front window shows, to find the project.
+code editor (including T3 Code) it also reads which file or workspace the front window shows, to find the project.
+For up to 45 seconds, Morse can keep a local reference to the last nonprivate
+insertion point and up to 4,096 UTF-16 units of dictated text for follow-ups.
+Only during the next dictation, it can compare that range of the same field
+with the previous text, including in prose apps. The comparison stays on your Mac.
+Morse never monitors typing. Saving a suggested spelling writes it to Dictionary.
 What it pastes stays on the clipboard, so ⌘V pastes it again, marked so clipboard managers
 like Raycast, Maccy and Paste don't keep it, and never sent to your other devices through
 Universal Clipboard. After a private paste Morse restores the previous clipboard
@@ -445,7 +515,9 @@ It goes online for these, and nothing else:
   corrections you send, a picture of the whole display (password managers and Morse's own
   windows left out), the names of the app it works in and the app in front, that app's
   controls (their names, values and places; a password field's place only, never its name or
-  contents) and the steps taken so far, once per look, only while the request runs. A request
+  contents) and the steps taken so far, once per look, only while the request runs.
+  If you choose a thinking effort, Morse sends that level with each planning request to
+  your selected provider. Changing the level itself sends nothing. A request
   within 10 minutes of the one before also carries the earlier requests of that conversation
   (up to 3), your corrections and Morse's replies as text. Steps and screens stay out of
   follow-ups. Morse starts its first look when you press the key and sends it once
@@ -457,26 +529,38 @@ It goes online for these, and nothing else:
   it. A web search you ask Do it for opens a search site with your words in the address,
   whatever search engine your browser uses: Google when Morse handles the request itself, or
   the search page the planner picks otherwise (its instructions point it to Google).
-- Loading cloud models sends your credential to the chosen provider, with no request or screen.
-  Opening Cleanup, Assistant or the defaults review can load the signed-in ChatGPT
+- For OpenRouter, Morse fetches public model and endpoint lists without a key, request
+  or screen when you load models and when preparing to use a model. It reuses public routing
+  information for up to a minute. Cleanup applies the same routing rules to OpenRouter’s
+  global, EU and US addresses under Other, and keeps the chosen address for the transcript.
+  If discovery takes more than half a second,
+  Cleanup keeps the original transcript and sends no words. OpenRouter forwards each request to an
+  inference provider. Morse requests zero data retention, denies data collection,
+  restricts routing to endpoints listed without Safety Retention and disables fallback.
+  With no eligible route, cleanup leaves the transcript alone, Assistant stops and
+  unanswered safety checks count down. OpenRouter can keep usage metadata. Check
+  [its privacy settings](https://openrouter.ai/settings/privacy) for optional logging
+  and set both groups to **ZDR only** for account-level enforcement.
+- Loading other cloud models sends your credential to the chosen provider, with no request or screen.
+  Opening Cleanup or Assistant in Settings or reviewing defaults can load the signed-in ChatGPT
   account’s model list, as can the launch that moves a Codex assistant to ChatGPT (and the
   next two, if the list didn’t load). Morse also contacts OpenAI to sign in to ChatGPT, renew that sign-in
   and sign out.
   The browser returns to a temporary address on this Mac. Credentials stay in Keychain.
 - Once Morse knows a request is coming (the do-it key with any planner, your ChatGPT plan
-  included), one empty request to that provider's address opens the connection early. It
+  included, except OpenRouter which loads public lists as above), one empty request to that provider's address opens the connection early. It
   carries no key, request, screen or cookie, and goes even if you then don't ask.
 - `just do`, the developer command for the same agent, sends the same to the planner you
   pick: OpenAI or Anthropic with your API key, or your ChatGPT plan. A dry run clicks and
   types nothing; `--live` and `--drive` carry the steps out, and with `OPENAI_API_KEY` set the
-  decision model below gets its checks. Both keep only step timings, and whether a request
+  OpenAI decision model gets its checks. Both keep only step timings, and whether a request
   finished, failed or was stopped, on your Mac.
 - The decision model you chose (Settings → Assistant → **Decision model**; None by default):
   while a do-it request runs, when Morse's own rules can't tell whether a step could send,
   delete or pay, that model gets the step, what it acts on (its role and label, the app's
   name and the window's title) and the same picture of the screen. Nothing about a password manager's or
   Morse's own windows goes to it, nothing goes otherwise, and with None nothing goes at all.
-  The OpenAI key (saved under Providers) and
+  The provider key (saved under Providers) and
   what you say never reach logs.
 - A daily update check: one request for the feed on GitHub, carrying Sparkle's User-Agent
   (Morse's and Sparkle's versions) and, like any request, your IP address. No system profile,

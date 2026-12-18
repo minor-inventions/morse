@@ -1,42 +1,54 @@
 import Foundation
 import MorseModels
 
-/// The decision model the user picks in Settings → Assistant → Computer use. None by default: the
-/// rules answer alone, and what they're unsure of goes to the user. A pick saved by an earlier
-/// version that's gone (On this Mac, cut on 2026-12-17) reads as None.
-public enum DecisionModel: String, CaseIterable, Sendable {
-    case off
-    case openAI
-
-    /// Where the pick is saved in preferences.
+/// Preferences keep the original "off" and "openAI" IDs. The model at a
+/// catalog-backed provider has a separate slot from Assistant and Cleanup.
+public struct DecisionModel: RawRepresentable, CaseIterable, Hashable, Sendable {
     public static let key = "decisionModel"
+    public static let routerKey = "decisionOpenRouterModel"
+    public let provider: CleanupProvider?
+    public var rawValue: String { provider?.decisions?.rawValue ?? "off" }
+    public var name: String { provider?.name ?? "None" }
 
-    public var name: String {
-        switch self {
-        case .off: "None"
-        case .openAI: "OpenAI"
-        }
-    }
+    public static let off = Self(provider: nil)
+    public static let openAI = Self(provider: .openAI)
+    public static let openRouter = Self(provider: .openRouter)
+    public static let allCases = [off] + CleanupProvider.all.filter { $0.decisions != nil }.map { Self(provider: $0) }
 
-    /// The provider whose saved key this uses, shared with cleanup and the assistant.
-    public var provider: CleanupProvider? {
-        switch self {
-        case .off: nil
-        case .openAI: .openAI
-        }
+    private init(provider: CleanupProvider?) { self.provider = provider }
+
+    public init?(rawValue: String) {
+        guard let match = Self.allCases.first(where: { $0.rawValue == rawValue }) else { return nil }
+        self = match
     }
 
     public static func saved(in defaults: UserDefaults) -> Self {
         defaults.string(forKey: key).flatMap(Self.init(rawValue:)) ?? .off
     }
 
-    /// The model to ask, or nil when none is picked or its key isn't saved.
-    public func decider(keys: any KeyStore, transport: DecisionsTransport = DecisionsTransport()) -> (any Decider)? {
-        switch self {
-        case .off: return nil
-        case .openAI:
-            guard let account = provider?.keyAccount, let key = keys.key(for: account), !key.isEmpty else { return nil }
-            return OpenAIDecisions(key: key, transport: transport)
+    @MainActor
+    public static func savedDecider(in defaults: UserDefaults, providers: ProviderSettings) -> (any Decider)? {
+        let selection = saved(in: defaults)
+        guard let provider = selection.provider else { return nil }
+        let model = defaults.string(forKey: Self.routerKey) ?? ""
+        if provider.decisions == .openRouter && model.isEmpty { return nil }
+        guard let (key, transport) = providers.decisionConnection(provider) else {
+            return UnavailableDecision(name: provider.name)
         }
+        switch provider.decisions {
+        case nil: return nil
+        case .openAI: return OpenAIDecisions(key: key, transport: transport)
+        case .openRouter:
+            return OpenRouterDecisions(model: model, key: key, transport: transport)
+        }
+    }
+}
+
+/// A configured but unavailable check counts down. Only an unconfigured
+/// check uses the rules-only behavior of None.
+private struct UnavailableDecision: Decider {
+    let name: String
+    func decide(_ questions: [DecisionQuestion], in context: DecisionContext) async throws -> [DecisionAnswer] {
+        throw DecisionFailure.rejectedKey
     }
 }

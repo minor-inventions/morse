@@ -8,9 +8,9 @@ import MorseSpeech
 /// The text lands: pasted (or copied), listed in Dictation, and maybe kept.
 extension DictationSession {
     func paste(
-        _ text: String, samples: [Float], changes: [Change], job: ReleasedTake, cleanup report: CleanupReport?,
+        _ spoken: String, samples: [Float], changes: [Change], job: ReleasedTake, cleanup report: CleanupReport?,
         by model: String?,
-        backupSent: Bool, signals: Set<CleanupGate.Signal>
+        backupSent: Bool, signals: Set<CleanupGate.Signal>, intent: FollowUp.Intent? = nil
     ) {
         guard let host else { return }
         // What the popover says after: nothing new, unless cleanup failed. The timings
@@ -47,7 +47,7 @@ extension DictationSession {
         let trace = job.trace
         // A card recording always stays in the draft, even if the panel lost focus.
         if let recording = job.chat {
-            host.writeDraft(text, from: recording)
+            host.writeDraft(spoken, from: recording)
             trace.finish()
             showResult(status: summary)
             host.dictated()
@@ -57,14 +57,18 @@ extension DictationSession {
             return
         }
         let frontApp = job.front
-        let focus = job.privacy.secret ? FocusedField.Focus.unknown : FocusedField.pasteFocus()
+        let (focus, cursor) = job.privacy.secret ? (FocusedField.Focus.unknown, nil) : FocusedField.destination()
         let privatePaste = job.privacy.check(
             current: FrontApp.current(), passwordField: focus == .password, secureInput: SecureInput.isSecret(front:))
         let passwordField = job.privacy.passwordField
         let target = PasteTarget(
             pid: job.privacy.pastePID, secureInput: privatePaste, passwordField: passwordField,
             focus: focus, app: frontApp)
-        let result = trace.measure("paste") { Inserter.paste(text, target: target) }
+        let delivery = trace.measure("paste") {
+            deliver(spoken, job: job, target: target, cursor: cursor, intent: intent)
+        }
+        let result = delivery.result
+        let text = delivery.text
         if case .failed(.badKey) = report, job.matchesCleanup(cleanup), let provider = cleanup.provider {
             providers.rejectKey(.api(provider))
         }
@@ -89,12 +93,14 @@ extension DictationSession {
         if case .discard = result { return }
         guard isCurrent(job) else { return }
         let secure = job.privacy.refresh(field: false)
+        if secure { forgetPrevious() }
+        host.suggestSpelling(secure ? nil : delivery.spelling)
         host.dictated()  // After the paste, so it adds nothing before it.
         if HistoryRule.mayList(secureInput: secure, passwordField: passwordField) {
             host.listDictation(text, front: frontApp)
         }
         let counted = DailyTotals.Dictation(
-            text: text, seconds: Audio.speakingSeconds(samples), changes: changes, bundleID: frontApp?.bundleID,
+            text: spoken, seconds: Audio.speakingSeconds(samples), changes: changes, bundleID: frontApp?.bundleID,
             secureInput: secure, passwordField: passwordField)
         host.countDictation(counted)
         if HistoryRule.mayKeep(historyOn: host.keepHistory, secureInput: secure, passwordField: passwordField) {

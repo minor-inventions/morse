@@ -80,6 +80,9 @@ public enum Skip: Sendable, Equatable {
 
 public struct Dictation: Sendable, Equatable {
     public let outcome: Outcome
+    /// Only set before cleanup. Generated prose can never become an editing command.
+    public var intent: FollowUp.Intent? = nil
+    package var inlineRequest: String? = nil
     /// Time from reading the word list to the text being ready, or nil if the clip never reached the model.
     public let took: Duration?
     /// How cleanup went, in `.clean` mode once there were words to clean.
@@ -204,6 +207,7 @@ public struct Pipeline: Sendable {
     /// `cleaningStarted` is called once, as the text goes to the cleanup model.
     public func run(
         _ samples: [Float], prepared: PreparedContext, mode: Mode, trace: Trace? = nil,
+        followUp: Bool = false, allowInlineEdit: Bool = false,
         cleaningStarted: @escaping @Sendable () -> Void = {}
     ) async throws -> Dictation {
         let trace = trace ?? Trace()
@@ -228,7 +232,8 @@ public struct Pipeline: Sendable {
         // ("the speech to text protocol" → SpeechToText), then cleanup.
         let said = try await trace.measure("transcribe") { try await speech.transcribe(samples, words: list) }
         let heard = self.heard(said, place: context.place)
-        let spelled = trace.measure("spelling") { list.revise(heard) }
+        let inline = allowInlineEdit && context.place != .terminal ? LocalRevision.trailingRequest(heard) : nil
+        let spelled = trace.measure("spelling") { list.revise(inline?.draft ?? heard) }
         let rulesStarted = ContinuousClock.now
         // Real names the model almost heard ("app modal dot switch" → AppModel.swift), from
         // the context's names only: never the starter list's or the user's.
@@ -245,6 +250,19 @@ public struct Pipeline: Sendable {
             Dictation(outcome: outcome, took: took, cleanup: cleanup, changes: revision.changes, rulesTook: rulesTook)
         }
         guard !text.isEmpty else { return done(.skip(.noWords)) }
+        if let inline {
+            var result = done(.paste(text))
+            result.inlineRequest = inline.request
+            return result
+        }
+        // A cleanup model could erase the cue or manufacture an edit.
+        if followUp,
+            let intent = FollowUp.Intent.parse(heard) ?? LocalRevision.request(heard).map(FollowUp.Intent.request)
+        {
+            var result = done(.paste(text))
+            result.intent = intent
+            return result
+        }
         guard mode == .clean else { return done(.paste(text)) }
 
         guard cleanup != nil else { return done(.paste(text), cleanup: .failed(.noKey)) }
@@ -345,7 +363,7 @@ public struct Pipeline: Sendable {
 }
 
 /// Runs `work`, or throws `CleanupError.timeout` once `limit` passes.
-private func withTimeout<T: Sendable>(
+func withTimeout<T: Sendable>(
     _ limit: Duration, _ sleeper: any Sleeper, _ work: @escaping @Sendable () async throws -> T
 ) async throws -> T {
     try await withThrowingTaskGroup(of: T.self) { group in

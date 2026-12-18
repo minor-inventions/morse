@@ -130,7 +130,8 @@ speech model; only the text does, which `just scoreboard --model cohere-nano` co
 
 ## Re-running the automated rows
 
-On a free Mac (it takes over the keyboard), Left ⌥ as the dictation key:
+Use a free Mac with downloaded Morse already closed and Left ⌥ as the dictation key.
+Live tests take over the keyboard and refuse to run alongside downloaded Morse.
 
 ```bash
 just live-test --runs 2 --mode hold

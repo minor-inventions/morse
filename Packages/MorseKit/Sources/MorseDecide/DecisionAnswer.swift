@@ -19,7 +19,7 @@ public struct DecisionAnswer: Sendable, Equatable {
     }
 
     public enum Unanswered: String, Sendable, Equatable {
-        /// No decision model is picked, or it has no key.
+        /// No decision model is configured.
         case noModel
         case timeout
         /// The reply came but doesn't fit the question (wrong type, out of range, missing).

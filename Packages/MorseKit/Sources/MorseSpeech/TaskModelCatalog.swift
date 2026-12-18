@@ -51,11 +51,10 @@ public enum ProviderChoice: Equatable, Sendable {
 
 extension ProviderItem {
     public func supports(_ task: ProviderTask) -> Bool {
-        switch self {
-        // Do it can't plan with a model on this Mac.
-        case .onDevice: task != .assistant
-        case .api(.openAI), .api(.anthropic), .chatGPT: task == .cleanup || task == .assistant
-        case .api: task == .cleanup
+        switch task {
+        case .speech, .voice: self == .onDevice
+        case .cleanup: supportsModel(.cleanup)
+        case .assistant: supportsModel(.assistant)
         }
     }
 }
@@ -186,9 +185,14 @@ extension ProviderSettings {
             return assistantOptions(item).map(ProviderChoice.assistant)
         case .cleanup:
             if case .chatGPT(let id?) = item, profile(item)?.status == .ready {
-                return (catalogs[.chatGPT(id)] ?? []).map { .planCleanup(id, $0.id) }
+                return models(.chatGPT(id), for: .cleanup).map { .planCleanup(id, $0.id) }
             }
             guard case .api(let provider) = item, canUse(provider) else { return [] }
+            if ProviderConnection.api(provider).requiresCatalog, catalogs[.api(provider)] != nil {
+                return models(.api(provider), for: .cleanup).map {
+                    .cleanup(provider, $0.id, cleanup.address(for: provider))
+                }
+            }
             var ids = provider.models.map(\.id)
             let saved = cleanup.model(for: provider)
             if !saved.isEmpty && !ids.contains(saved) && provider.api != .anthropicMessages {
@@ -209,20 +213,21 @@ extension ProviderSettings {
                 .speech(.standard), .localCleanup(appleAvailable ? .apple : .downloaded), .voice(.kokoro),
             ]
         }
+        let models: [CleanupModel]
+        switch item {
+        case .api(let provider):
+            // Catalog order is not a recommendation. Never choose an arbitrary paid model.
+            if provider.catalog == .openRouter { return [] }
+            models = provider.models
+        case .chatGPT: models = CleanupProvider.openAI.models
+        case .onDevice: return []
+        }
         // A successful API catalog constrains recommendations. An explicit
         // manual choice can still use an unlisted deployment ID.
         let advertised = connection(item).flatMap { catalogs[$0] }.map { Set($0.map(\.id)) }
         return ProviderTask.allCases.compactMap { task in
             let choices = options(item, for: task).filter { advertised?.contains($0.id) ?? true }
-            let desired: String?
-            switch item {
-            case .api(.openAI), .chatGPT:
-                desired = task == .cleanup ? CleanupModel.gptLuna.id : CleanupModel.gptTerra.id
-            case .api(.anthropic):
-                desired = task == .cleanup ? CleanupModel.claudeHaiku.id : CleanupModel.claudeSonnet.id
-            case .api(let provider): desired = provider.models.first?.id
-            default: desired = nil
-            }
+            let desired = task == .assistant ? models.dropFirst().first?.id : models.first?.id
             return choices.first { $0.id == desired } ?? choices.first
         }
     }

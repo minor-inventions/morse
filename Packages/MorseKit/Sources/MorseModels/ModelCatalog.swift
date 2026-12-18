@@ -3,6 +3,11 @@ import Foundation
 public struct ProviderModel: Identifiable, Equatable, Sendable {
     public let id: String
     public let name: String
+    public enum Operation: Sendable { case cleanup, assistant, decisions }
+    var operations: Set<Operation> = [.cleanup, .assistant]
+    var efforts: [ThinkingEffort] = []
+
+    public func supports(_ operation: Operation) -> Bool { operations.contains(operation) }
 }
 
 extension ModelProviders {
@@ -16,15 +21,24 @@ extension ModelProviders {
                 request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
                 return try await fetch(request, for: connection)
             }
-        case .openAI:
-            request = URLRequest(url: OpenAICompatibleCleanup.openAI.appending(path: "models"))
-            request.setValue("Bearer " + (try apiKey(for: connection)), forHTTPHeaderField: "Authorization")
-        case .anthropic:
-            // Anthropic's default page contains only 20 models.
-            let catalog = AnthropicCleanup.endpoint.deletingLastPathComponent().appending(path: "models")
-            request = URLRequest(url: catalog.appending(queryItems: [.init(name: "limit", value: "1000")]))
-            request.setValue(try apiKey(for: connection), forHTTPHeaderField: "x-api-key")
-            request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
+        case .api(let provider):
+            switch provider.catalog {
+            case nil: throw AssistantError.badModel
+            case .openRouter:
+                guard let account = provider.keyAccount, keys.contains(account) else {
+                    throw AssistantError(CleanupError.noKey)
+                }
+                return try await router.models(refresh: true)
+            case .openAI:
+                request = URLRequest(url: OpenAICompatibleCleanup.openAI.appending(path: "models"))
+                request.setValue("Bearer " + (try apiKey(for: connection)), forHTTPHeaderField: "Authorization")
+            case .anthropic:
+                // Anthropic's default page contains only 20 models.
+                let catalog = AnthropicCleanup.endpoint.deletingLastPathComponent().appending(path: "models")
+                request = URLRequest(url: catalog.appending(queryItems: [.init(name: "limit", value: "1000")]))
+                request.setValue(try apiKey(for: connection), forHTTPHeaderField: "x-api-key")
+                request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
+            }
         }
         return try await fetch(request, for: connection)
     }

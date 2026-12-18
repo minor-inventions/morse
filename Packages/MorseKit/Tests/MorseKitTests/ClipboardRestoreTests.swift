@@ -7,6 +7,15 @@ import Testing
 /// stays (docs/security/threat-model.md, section 2).
 @Suite("The clipboard after a password paste")
 struct ClipboardRestoreTests {
+    @Test("Only live Dev pastes let the test runner restore the clipboard")
+    func liveMarker() {
+        let marker = NSPasteboard.PasteboardType("fyi.savi.morse.live-test.marker")
+        #expect(Inserter.pasteMarkers(bundleID: "fyi.savi.morse.dev", live: true).contains(marker))
+        #expect(!Inserter.pasteMarkers(bundleID: "fyi.savi.morse.dev", live: false).contains(marker))
+        #expect(!Inserter.pasteMarkers(bundleID: "fyi.savi.morse", live: true).contains(marker))
+        #expect(!Inserter.pasteMarkers(bundleID: nil, live: true).contains(marker))
+    }
+
     private func decide(
         at ms: Int, read: Int? = nil, concealed: Bool = false, changed: Bool = false
     ) -> ClipboardRestore.Decision {
