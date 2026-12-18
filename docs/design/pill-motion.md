@@ -17,7 +17,7 @@ The idle tint is faint and darkens on hover so the label stays readable. Recordi
 and other active states use regular glass (`App/PillSurface.swift`) so the white
 voice bars stay on dark glass, even over a light window. Both use Liquid Glass on
 macOS 26 and later and a tinted material on earlier systems.
-Reduce Transparency or Increase Contrast gives the mark a solid background.
+Reduce Transparency or Increase Contrast gives the mark a solid background and a white outline.
 The voice levels move inside the capsule without resizing its glass.
 
 Three parts move, and only these:
@@ -149,7 +149,7 @@ label returns as the glass reaches the pill again.
 The conversation and field lay out at full size immediately so the field can take
 focus. The text nearest the pill comes into view first. The rest follows as the
 card settles. Closing follows the same path back. Reduce Motion keeps the card
-at full size and fades it in or out over 150 ms.
+at full size and crossfades the pill and card, including their backgrounds, over 150 ms.
 
 Once open, the transcript updates in place even when a Drive question brings the field back.
 The composer (`App/ComposeFace.swift`) takes its own height at the bottom. A round mic sits
@@ -214,7 +214,7 @@ levels (the mic stays off) and grabs 60 frames a second; the scenes worth a clos
 are filmed again four times slower. The second stitches them into an MP4 and a GIF each.
 `MORSE_SNAPSHOT_FILM=1` films them before the usual stills. Add `MORSE_SNAPSHOT_SCENE=chat`
 to see the card open from rest, after hover and during hover, then reverse mid-spring.
-Use `chat-reduced` for the fade.
+The same scene closes onto a running task and reopens. Use `chat-reduced` for the hover crossfade.
 The stitching script rejects either chat film if an entire frame is transparent.
 
 To judge the feel, watch the slow versions, then the real-speed ones, then dictate

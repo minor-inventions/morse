@@ -10,7 +10,7 @@ struct ChatCardGlass: View {
     let hasComposer: Bool
     let radius: CGFloat
     let reveal: ChatReveal
-    let hovering: Bool
+    let pillTint: CGFloat
     @Environment(\.solidAssistantControls) private var solid
 
     var body: some View {
@@ -18,6 +18,7 @@ struct ChatCardGlass: View {
         Group {
             if solid {
                 shape.fill(Look.capsule)
+                    .overlay { shape.strokeBorder(.white.opacity(1 - reveal.tint), lineWidth: 1) }
             } else if #available(macOS 26, *) {
                 ChatLens(radius: radius)
                     .environment(\.appearsActive, true)
@@ -34,6 +35,7 @@ struct ChatCardGlass: View {
                     }
             } else {
                 tint.clipShape(shape).background(.thinMaterial, in: shape)
+                    .overlay { shape.strokeBorder(.white.opacity(0.25 * (1 - reveal.tint)), lineWidth: 0.5) }
             }
         }
         .background {
@@ -54,8 +56,7 @@ struct ChatCardGlass: View {
         // Keep the transcript dark even when it fills the card without a composer.
         let bottom = hasComposer ? 0.19 : 0.68
         func shade(_ opacity: CGFloat) -> Color {
-            let idle: CGFloat = hovering ? 0.47 : 0.22
-            return .black.opacity(idle + (opacity - idle) * reveal.tint)
+            .black.opacity(pillTint + (opacity - pillTint) * reveal.tint)
         }
         return LinearGradient(
             stops: [

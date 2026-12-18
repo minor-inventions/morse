@@ -15,24 +15,41 @@ struct PillBackdrop: View, Animatable {
     }
 
     var body: some View {
-        let reveal = ChatReveal(progress: reduced && progress > 0 ? 1 : progress)
         GeometryReader { pill in
-            if progress <= 0 && (stage.pill != .idle || stage.landed) {
-                PillSurface(stage: stage)
+            if reduced {
+                // Keep the backing under the label throughout the crossfade.
+                if progress < 1 { surface(in: pill.size, at: 0).opacity(1 - progress) }
+                if progress > 0 { surface(in: pill.size, at: 1).opacity(progress) }
             } else {
-                let size = reveal.size(from: pill.size, to: chat.size)
-                ChatCardGlass(
-                    hasComposer: chat.hasComposer,
-                    radius: reveal.radius(height: size.height, resting: PillShape.cardRadius),
-                    reveal: reveal, hovering: stage.face == .key
-                )
-                .frame(width: size.width, height: size.height)
-                .opacity(reduced && progress > 0 ? progress : 1)
-                .position(x: pill.size.width / 2, y: pill.size.height - size.height / 2)
+                surface(in: pill.size, at: progress)
             }
         }
         .animation(nil, value: progress)
         .allowsHitTesting(false)
+    }
+
+    private var pillTint: CGFloat {
+        if stage.face == .key { return 0.47 }
+        if stage.surface == .faint { return 0.22 }
+        // A running task can open chat and return to a strip of white text.
+        if #available(macOS 26, *) { return 0.58 }
+        return 0.94
+    }
+
+    @ViewBuilder private func surface(in pill: CGSize, at amount: CGFloat) -> some View {
+        if amount <= 0 && (stage.pill != .idle || stage.landed) {
+            PillSurface(stage: stage)
+        } else {
+            let reveal = ChatReveal(progress: amount)
+            let size = reveal.size(from: pill, to: chat.size)
+            ChatCardGlass(
+                hasComposer: chat.hasComposer,
+                radius: reveal.radius(height: size.height, resting: PillShape.cardRadius),
+                reveal: reveal, pillTint: pillTint
+            )
+            .frame(width: size.width, height: size.height)
+            .position(x: pill.width / 2, y: pill.height - size.height / 2)
+        }
     }
 }
 
