@@ -41,7 +41,7 @@ is private to Savi.
   for aligned or changing digits and `DictationText` for read-only prose with
   fractions. Copy and paste always use the original characters. Source code and
   diffs keep a fixed pitch.
-- **Window**. Dictation, Dictionary, Insights and Settings share one window.
+- **Window**. Dictation, Assistant, Dictionary, Insights and Settings share one window.
   Insights has no ground of its own: its SF Mono printout sits on the same background as
   every other page, in `Look.ink` and `Look.quiet`. `InsightsLayout` fits it to the window:
   from `spread` columns it's a spread (this week left, the tape right, a `VerticalHairline`
@@ -61,10 +61,11 @@ is private to Savi.
   The normal page title aligns with the Morse wordmark. Details keep a round
   back button beside the title. Inset titles and content together by 32 pt,
   or 20 pt in narrow layouts. Keep history within 680 pt and forms within
-  600 pt. Dictation puts a native switch beside the title, a
-  shortcut below it and page actions at the trailing edge. Keep the chevron
-  inside the keycap. Its left side records a shortcut and its arrow opens
-  suggestions. Read-only keycaps in Settings have no arrow.
+  600 pt. Dictation and Assistant share a native switch beside the title, a
+  shortcut below it and page actions at the trailing edge. Assistant puts the
+  model and settings gear there, or just the gear at narrow widths. Keep the
+  chevron inside the keycap. Its left side records a shortcut and its arrow
+  opens suggestions. Read-only keycaps in Settings have no arrow.
   The Dictation filter shows its selection in the menu label.
   Use `SectionLabel` for list headings and `VerticalHairline` before a side panel
   of width `Look.panelWidth`.

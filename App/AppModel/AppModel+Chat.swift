@@ -5,17 +5,18 @@ import MorseShell
 /// requests go to the assistant like spoken ones; the conversation above the card is the
 /// assistant's history on this Mac (`Chat`).
 extension AppModel {
-    /// A running Background task can be opened from the same pill as an idle chat.
+    /// Only a pill click can fall back to hands-free dictation.
     func pillClicked() {
         guard !chatOpen else { return }
-        if doing.session.phase.isRunning, !doing.drive {
-            chatFollowsRun = true
-            return openChat()
-        }
-        // A request that just ended: its line gives way to the chat, where it's kept.
+        if canOpenChat { return openChat() }
         if doing.showsEnding { doing.dismissEnding() }
-        if phase == .idle, !doing.visible, assistant.isOn { return openChat() }
         handle(.click)
+    }
+
+    var canOpenChat: Bool {
+        guard !chatOpen, assistant.isOn else { return false }
+        if doing.session.phase.isRunning { return !doing.drive }
+        return phase == .idle && (!doing.visible || doing.showsEnding)
     }
 
     /// A Background step mustn't send the next keystrokes to the app it opens.
@@ -29,6 +30,9 @@ extension AppModel {
     }
 
     func openChat() {
+        guard canOpenChat else { return }
+        if doing.showsEnding { doing.dismissEnding() }
+        chatFollowsRun = doing.session.phase.isRunning
         pruneHistory()
         chatOpen = true
         showPill()

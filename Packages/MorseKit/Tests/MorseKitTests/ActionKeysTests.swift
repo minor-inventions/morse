@@ -35,4 +35,15 @@ import Testing
         #expect(!available.isEmpty)
         #expect(Action.dictate.suggestions(except: nil) { _ in false }.isEmpty)
     }
+
+    @Test("Assistant offers only combinations, with its default first and conflicts removed")
+    func assistantSuggestions() {
+        let all = Shortcut.assistantSuggestions(except: nil) { _ in true }
+        #expect(all.first == .assistantDefault)
+        #expect(!all.contains { $0.isLone })
+        let available = Shortcut.assistantSuggestions(except: .assistantDefault) { $0 != all.last }
+        #expect(!available.isEmpty && !available.contains(.assistantDefault))
+        #expect(available == Array(all.dropFirst().dropLast()))
+        #expect(Shortcut.assistantSuggestions(except: nil) { _ in false }.isEmpty)
+    }
 }

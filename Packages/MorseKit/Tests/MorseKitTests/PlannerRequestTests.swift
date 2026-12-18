@@ -65,7 +65,7 @@ import Testing
         let http = ProviderTestHTTP { _ in throw URLError(.cancelled) }
         let responses = ResponsesPlanner(model: "test", access: .key("k"), http: http)
         let anthropic = AnthropicPlanner(model: "test", key: "k", http: http)
-        let request = try responses.request(updated, token: "k", reasoning: false)
+        let request = try responses.request(updated, token: "k")
         let openAI = try body(request)
         let claude = anthropic.body(updated)
         for (input, type) in [(openAI["input"], "input_text"), (claude["messages"], "text")] {

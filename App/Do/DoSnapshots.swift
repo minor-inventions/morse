@@ -40,6 +40,16 @@
     import MorseCore
     import os
 
+    extension SnapshotDriver {
+        func shootAssistantOff(_ window: NSWindow, into folder: URL, look: String) async {
+            let brain = model.assistant.brain
+            defer { model.assistant.brain = brain }
+            model.assistant.brain = .off
+            try? await Task.sleep(for: .milliseconds(600))
+            save(window, to: folder.appendingPathComponent("assistant-off\(look).png"))
+        }
+    }
+
     extension Countdown {
         /// What reached the chat button, independent of the fixture passed to the panel.
         static var snapshotAction: Pill.Assist?
