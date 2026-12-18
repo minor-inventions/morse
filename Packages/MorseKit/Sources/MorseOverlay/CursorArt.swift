@@ -47,14 +47,20 @@ struct CursorArt {
         func point(_ x: CGFloat, _ y: CGFloat, to u: CGFloat, _ v: CGFloat) -> CGPoint {
             CGPoint(x: x + (u - x) * t, y: y + (v - y) * t)
         }
-        path.addQuadCurve(to: point(-4, 0, to: -5, -0.18), control: point(-4, -0.75, to: -4, -0.18))
+        // Ease the palm into a short, round fingertip. Each side meets the
+        // cap tangentially, even when the dot is only halfway unfurled.
         path.addCurve(
-            to: point(-3.88, 0.97, to: -7.87, 1.49),
-            control1: point(-4, 0.33, to: -6.5, -0.18), control2: point(-3.96, 0.66, to: -7.87, -0.18))
+            to: point(-4, 0, to: -5.44, -0.90),
+            control1: point(-3.91, -1, to: -3.97, -0.83), control2: point(-4, -0.5, to: -4.65, -0.90))
         path.addCurve(
-            to: point(-3.46, 2, to: -6.2, 3.16),
-            control1: point(-3.8, 1.33, to: -7.87, 2.41), control2: point(-3.65, 1.67, to: -7.12, 3.16))
-        path.addQuadCurve(to: CGPoint(x: -2, y: 3.46), control: point(-2.93, 2.93, to: -2.5, 3.16))
+            to: point(-3.88, 0.97, to: -7.62, 1.28),
+            control1: point(-4, 0.33, to: -6.64, -0.90), control2: point(-3.96, 0.66, to: -7.62, 0.08))
+        path.addCurve(
+            to: point(-3.46, 2, to: -5.44, 3.46),
+            control1: point(-3.8, 1.33, to: -7.62, 2.48), control2: point(-3.65, 1.67, to: -6.64, 3.46))
+        path.addCurve(
+            to: CGPoint(x: -2, y: 3.46),
+            control1: point(-3.11, 2.61, to: -4.22, 3.46), control2: point(-2.61, 3.11, to: -2.91, 2.94))
         path.closeSubpath()
         return path
     }

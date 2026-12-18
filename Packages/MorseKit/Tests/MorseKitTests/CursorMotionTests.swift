@@ -28,6 +28,12 @@ import Testing
         #expect(dot.boundingBoxOfPath.width < opening.boundingBoxOfPath.width)
         #expect(opening.boundingBoxOfPath.width < final.boundingBoxOfPath.width)
         #expect(abs(dot.boundingBoxOfPath.maxX - final.boundingBoxOfPath.maxX) < 1e-9)
+        // At the base of the rounded cap the finger is just over half as
+        // thick as the palm. The tip stays within its original footprint.
+        #expect(final.contains(CGPoint(x: -5.44, y: -0.75)))
+        #expect(final.contains(CGPoint(x: -5.44, y: 3.3)))
+        #expect(final.contains(CGPoint(x: -7.5, y: 1.28)))
+        #expect(!final.contains(CGPoint(x: -7.5, y: 2.5)))
         #expect(try contour(0, reduced: true).boundingBoxOfPath == final.boundingBoxOfPath)
     }
 
