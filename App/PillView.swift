@@ -66,7 +66,7 @@ struct PillView: View {
 
     @ViewBuilder private func capsule(inset: Bool) -> some View {
         let stage = model.stage
-        let face = PillFace(face: stage.face, pill: stage.pill, bright: stage.surface == .solid, model: model)
+        let face = PillFace(face: stage.face, pill: stage.pill, bright: stage.landed, model: model)
             .onGeometryChange(for: CGSize.self, of: \.size) { [face = stage.face] new in
                 fit(new, face: face)
             }
@@ -153,7 +153,12 @@ private struct PillFace: View {
             .accessibilityHint("Click to talk to Morse")
         case .dots:
             HStack(spacing: 8) {
-                Mark.working.view(height: Look.Space.x16).foregroundStyle(Look.capsuleInk)
+                Mark.working.view(height: Look.Space.x16)
+                    .mask { Rectangle().offset(x: -15) }
+                    .overlay(alignment: .trailing) {
+                        PillCompanion(expression: .thinking, reduceOverride: model.reduceOverride)
+                    }
+                    .foregroundStyle(Look.capsuleInk)
                 if case .cleaning(let provider) = pill {
                     Text(Pill.cleaningMessage(provider: provider))
                         .font(Look.callout)

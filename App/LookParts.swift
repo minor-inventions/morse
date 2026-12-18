@@ -44,6 +44,7 @@ struct SidebarLayout<Sidebar: View, Page: View>: View {
             .sidebarGlass()
             .frame(width: Look.sidebarWidth, alignment: .leading)
             page
+                .environment(gaze)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .background(WindowGlass())
