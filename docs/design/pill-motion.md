@@ -47,7 +47,10 @@ looking at). So it moves, but fast: 150 to 250 ms, never more than 300, and alwa
 starting at full speed so the first frame already shows the answer.
 
 What doesn't move: the voice bars glide between readings (20 a second) but nothing
-bounces. The working dots stay still.
+bounces. The working dots stay still. The head lifts and the eyes widen once as the
+bars open. After 550 ms of work, the eyes look up toward the dots. A confirmed
+paste gets one small nod inside the existing bright interval. These movements
+leave the measured size and the meter alone.
 
 ## The curves
 
@@ -106,14 +109,16 @@ The dim-down after a paste is cancelled if anything else is shown first.
 ## Reduce Motion
 
 With Reduce Motion on, the capsule changes size and fill at once, and only the faces
-fade (150 ms in, 100 ms out, plain ease). No scale, no blur, no gliding bars.
+fade (150 ms in, 100 ms out, plain ease). No scale, blur, gliding bars or companion gestures.
 
 ## The assistant
 
 Do it (the do-it key) draws in the same pill, on the same dark capsule, with its own faces
 (`App/AssistFace.swift`; `SharedPill` in MorseShell decides which): one line while it
-listens, works or ends, led by white bars, a beating white dot, or a check, warning or stop
-mark, the step with what Morse said under it, and the countdown. Moving between them
+listens, works or ends. The companion listens beside white bars and looks up
+during longer waits. While speaking, it tilts toward the step with the spoken
+words underneath. Endings keep the check, warning or stop mark. The countdown
+keeps its own controls. Moving between them
 changes shape like any active state. A new step in the same line swaps its words in place.
 
 The action button names the target and its app when known. It fills from left to right
@@ -183,6 +188,9 @@ just snapshots .build/film MORSE_SNAPSHOT_FILM=only
 ```bash
 scripts/pill-film.sh .build/film
 ```
+
+Add `MORSE_SNAPSHOT_SCENE=companion` to the first command for just the listening,
+thinking, paste and speaking sequence.
 
 The first plays every transition above on the real panel with made-up states and voice
 levels (the mic stays off) and grabs 60 frames a second; the scenes worth a close look

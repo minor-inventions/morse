@@ -15,6 +15,13 @@ import SwiftUI
     private(set) var lag: CGSize = .zero
     private(set) var moved: ContinuousClock.Instant?
 
+    private(set) var learned: ContinuousClock.Instant?
+
+    func learnedWord() {
+        wake()
+        learned = lastActivity
+    }
+
     func wake() {
         lastActivity = .now
         if asleep { asleep = false }
@@ -44,6 +51,7 @@ import SwiftUI
     func reset() {
         wake()
         scratched = nil
+        learned = nil
         motion = CompanionMotion()
         lag = .zero
         pose = nil
@@ -91,6 +99,8 @@ struct SidebarCompanion: View {
     @State private var pressing = false
     @State private var held = false
     @State private var contented = false
+    private enum WordReaction { case none, glance, nod }
+    @State private var wordReaction = WordReaction.none
 
     private struct Beat {
         var dot: CGFloat = 0
@@ -174,6 +184,19 @@ struct SidebarCompanion: View {
             try? await Task.sleep(for: .milliseconds(240))
             if !Task.isCancelled && interactive { held = true }
         }
+        .task(id: gaze.learned) {
+            wordReaction = .none
+            guard gaze.learned != nil, interactive, selection == .words else { return }
+            withAnimation(.easeOut(duration: 0.12)) { wordReaction = .glance }
+            try? await Task.sleep(for: .milliseconds(160))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.11)) { wordReaction = .nod }
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.17)) {
+                wordReaction = .none
+            }
+        }
         .task(id: gaze.scratched) {
             guard gaze.scratched != nil, interactive, !pressing else {
                 contented = false
@@ -238,6 +261,7 @@ struct SidebarCompanion: View {
                 .compositingGroup()
                 .scaleEffect(x: squish ? 1.13 : 1, y: squish ? 0.63 : 1, anchor: .bottom)
                 .rotationEffect(.degrees(beat.tilt + lean * 7 + (sleepy ? -9 : happy ? 7 : 0)))
+                .offset(y: interactive && wordReaction == .nod && selection == .words ? 2.5 : 0)
                 .offset(x: lean * 2, y: beat.lift + (sleepy ? 2 : happy ? -1.5 : 0))
                 .onGeometryChange(for: CGPoint.self) { geometry in
                     let rect = geometry.frame(in: .named(SidebarGaze.space))
@@ -286,6 +310,7 @@ struct SidebarCompanion: View {
                 let closed = interactive && (gaze.asleep || held)
                 let width = closed ? 4.5 : 2.5
                 let height = closed || (interactive && blinking) ? 1.6 : 5.75 * (pose?.openness ?? 1)
+                let towardWord = interactive && wordReaction != .none && selection == .words
                 let looking = interactive && gaze.lag != .zero ? gaze.lag : pose?.offset ?? resting
                 HStack(spacing: 0) {
                     Capsule().frame(width: width, height: height).frame(width: 7)
@@ -296,7 +321,7 @@ struct SidebarCompanion: View {
                         )
                         .frame(width: 7)
                 }
-                .offset(closed ? .zero : looking)
+                .offset(closed ? .zero : towardWord ? CGSize(width: 2.6, height: 1.5) : looking)
                 .animation(.spring(duration: 0.23, bounce: 0.25), value: gaze.lag)
                 .animation(reduceMotion || !active ? nil : .smooth(duration: Look.Motion.hover), value: pose)
             }

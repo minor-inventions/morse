@@ -120,7 +120,8 @@ is private to Savi.
   then the head tilts and winks. Three clicks during that greeting trigger
   spiral eyes and a 1.25 s wobble. Reduce Motion keeps the eyes centered,
   skips idle and gesture motion and shows a still wink or still spirals. The copy smile takes priority
-  while the history row says “Copied”. Navigation stays instant.
+  while the history row says “Copied”. After a new Dictionary entry saves,
+  glance toward the form and nod once. Navigation stays instant.
 - Use one physical pixel of `Look.rule` for section separators. Disable
   implicit animation on that fill. Increase Contrast uses the stronger token pair.
 
@@ -136,7 +137,7 @@ what Morse is doing, even with the sound off.
 | You tap or start hands-free | Same bars. Hover reveals Finish. Tap again or click the pill. |
 | Morse waits for text or audio | Three dots beside the companion. A slow cleanup may name its provider. |
 | Do it listens, works, speaks or ends | Its own faces: one line, the step with what Morse said, or the countdown (`pill-motion.md`). |
-| Text lands | Briefly brighten the mark inside the capsule. |
+| Text lands | The mark brightens and nods once inside the capsule. |
 | Access is blocked, a download starts or something fails | Show the lock, progress or recovery action. |
 
 ### The mark becomes the meter

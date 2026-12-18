@@ -36,6 +36,16 @@
 
         static let scenes: [Scene] = [
             Scene(
+                name: "companion",
+                steps: [
+                    .wait(0.4), .show(.listening), .wait(1), .show(.working), .wait(1.2),
+                    .land, .show(.idle), .wait(1),
+                    .show(.assistant(.listening("Find my notes"))), .wait(1),
+                    .show(.assistant(.working("Looking for notes"))), .wait(1.2),
+                    .show(.assistant(.saying(step: "Opening Notes", words: "I found your notes.", speaking: true))),
+                    .wait(1.2), .show(.idle), .wait(0.5),
+                ]),
+            Scene(
                 name: "voice-cues",
                 steps: [
                     .sample(.listening), .sample(.handsFree),
