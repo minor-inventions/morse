@@ -87,8 +87,8 @@ still in front before recording. When Morse detects there’s no text field to p
 into, it copies the full dictation and shows a preview at the bottom of the screen
 for five seconds. Click a text field and press ⌘V to paste. Morse also copies
 ordinary dictation if you switch apps or it can’t verify the original app.
-Some editors and terminals accept text without reporting a field, so Morse still
-tries to paste when focus is unclear. The check can’t tell
+In T3 Code and some other editors and terminals, Morse still tries to paste when
+focus is unclear because these apps can accept text without reporting a field. The check can’t tell
 two windows, tabs or fields in the same app process apart. If the microphone stops
 delivering audio, Morse tries to recover what it heard locally. It tells you whether
 it copied partial text. It never pastes the fragment, sends it to cleanup or adds it to History.

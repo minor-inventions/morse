@@ -43,7 +43,9 @@
                         .copied(
                             "I’ll send the revised draft after lunch. Can you check the numbers "
                                 + "before we send it to the rest of the team?")),
-                    .wait(1.5), .show(.idle), .wait(0.5),
+                    .wait(1.5), .show(.copied("Yes.")), .wait(1),
+                    .show(.copied(String(repeating: "Please send the notes after lunch. ", count: 9))),
+                    .wait(1), .show(.idle), .wait(0.5),
                 ]),
             Scene(
                 name: "companion",

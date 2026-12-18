@@ -144,7 +144,7 @@ what Morse is doing, even with the sound off.
 | You tap or start hands-free | Same bars. Hover reveals Finish. Tap again or click the pill. |
 | Morse waits for text or audio | Three dots beside the companion. A slow cleanup may name its provider. |
 | Do it listens, works, speaks or ends | Its own faces: one line, the step with what Morse said, or the countdown (`pill-motion.md`). |
-| No text destination | Show a checkmark, “Copied to clipboard”, ⌘V and up to two lines of ordinary text for five seconds. |
+| No text destination | Center up to two lines of ordinary text above a checkmark and “Copied · ⌘V to paste” for five seconds. Fit the capsule to the text up to 400 pt wide. |
 | Text lands | The mark brightens and nods once inside the capsule. |
 | Access is blocked, a download starts or something fails | Show the lock, progress or recovery action. |
 

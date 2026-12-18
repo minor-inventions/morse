@@ -28,17 +28,22 @@ public struct PasteTarget: Sendable {
     /// Unrecognized roles and failed reads are inconclusive. A terminal or
     /// custom editor may accept paste even without exposing a text field.
     private static func hasNoField(_ focus: FocusedField.Focus, app: FrontApp?) -> Bool {
+        // T3 Code's composer can surface as the surrounding web view. Scope
+        // this exception to delivery so it doesn't enable project lookup or code rules.
+        let t3 = app?.bundleID == "com.t3tools.t3code"
+        var customEditor: Bool { t3 || Place.code.contains(Place(app)) }
         switch focus {
         case .unknown, .password: return false
-        case .missing: return !Place.code.contains(Place(app))
+        case .missing: return !customEditor
         case .role(let role):
             switch role {
             case "AXButton", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXMenuItem", "AXLink",
-                "AXSlider", "AXToolbar", "AXTab", "AXSwitch", "AXStaticText", "AXImage", "AXIcon":
+                "AXSlider", "AXToolbar", "AXTab", "AXSwitch", "AXImage", "AXIcon":
                 return true
+            case "AXStaticText": return !t3
             case "AXWindow", "AXApplication", "AXWebArea", "AXList", "AXOutline", "AXTable", "AXRow",
                 "AXScrollArea", "AXBrowser":
-                return !Place.code.contains(Place(app))
+                return !customEditor
             case "AXGroup", "AXUnknown": return app?.bundleID == "com.apple.finder"
             default: return false
             }

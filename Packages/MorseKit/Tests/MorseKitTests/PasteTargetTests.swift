@@ -39,6 +39,20 @@ struct PasteTargetTests {
         #expect(target.decision(frontPID: 41, allowed: true) == .paste(41, concealed: false))
     }
 
+    @Test(
+        "T3 Code can expose the composer as a web container or omit the focused element",
+        arguments: [
+            FocusedField.Focus.missing, .unknown, .role("AXWebArea"), .role("AXWindow"), .role("AXGroup"),
+            .role("AXScrollArea"), .role("AXStaticText"), .role("AXTextArea"), .role("AXTextField"),
+        ])
+    func t3Composer(_ focus: FocusedField.Focus) {
+        let app = FrontApp(name: "T3 Code (Beta)", bundleID: "com.t3tools.t3code", pid: 41)
+        let target = PasteTarget(pid: app.pid, secureInput: false, passwordField: false, focus: focus, app: app)
+        #expect(target.decision(frontPID: 41, allowed: true) == .paste(41, concealed: false))
+        #expect(target.decision(frontPID: 42, allowed: true) == .copy(.pasteAppChanged))
+        #expect(target.decision(frontPID: 41, allowed: false) == .copy(.pasteNotAllowed))
+    }
+
     @Test func desktopAndCustomEditors() {
         func result(_ id: String, _ focus: FocusedField.Focus) -> PasteTarget.Decision {
             let app = FrontApp(name: "Test", bundleID: id, pid: 41)
@@ -47,6 +61,8 @@ struct PasteTargetTests {
         }
         #expect(result("com.apple.finder", .role("AXGroup")) == .copyForLater)
         #expect(result("com.apple.finder", .role("AXTextField")) == .paste(41, concealed: false))
+        #expect(result("com.t3tools.t3code", .role("AXButton")) == .copyForLater)
+        #expect(result("com.t3tools.t3code", .password) == .paste(41, concealed: true))
         #expect(result("com.apple.Terminal", .missing) == .paste(41, concealed: false))
         #expect(result("com.microsoft.VSCode", .role("AXWebArea")) == .paste(41, concealed: false))
     }

@@ -157,22 +157,29 @@ private struct PillFace: View {
             .accessibilityLabel(pill == .working ? "Morse is working" : cleaningLabel(pill))
         case .copied:
             if case .copied(let text) = pill {
-                VStack(alignment: .leading, spacing: Look.Space.x4) {
-                    HStack(spacing: Look.Space.x6) {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Look.success)
-                        Text("Copied to clipboard").font(Look.bodyMedium)
-                        Text("⌘V to paste").font(Look.callout).opacity(0.78)
-                    }
-                    Text(verbatim: text)
+                CopiedLayout {
+                    VStack(spacing: Look.Space.x6) {
+                        Text(verbatim: text)
+                            .font(Look.bodyMedium)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .privacySensitive()
+                        HStack(spacing: Look.Space.x6) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(Look.success)
+                                .accessibilityHidden(true)
+                            Text("Copied")
+                            Text("·").accessibilityHidden(true)
+                            Text("⌘V to paste")
+                        }
                         .font(Look.callout)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .privacySensitive()
+                        .foregroundStyle(Look.capsuleInk.opacity(0.76))
+                    }
                 }
                 .foregroundStyle(Look.capsuleInk)
                 .padding(.horizontal, Look.Space.x24)
                 .padding(.vertical, Look.Space.x12)
-                .frame(maxWidth: 400)
                 .accessibilityElement(children: .combine)
             }
         case .problem:
@@ -323,4 +330,17 @@ private enum PillInset {
     static let text: CGFloat = 14
     /// Words inside the problem face's button.
     static let buttonText: CGFloat = 10
+}
+
+/// Fit short phrases snugly, then measure again at the capped width so wrapped
+/// text adds a line of height without consuming the capsule's padding.
+private struct CopiedLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = min(352, proposal.width ?? 352, subviews[0].sizeThatFits(.unspecified).width)
+        return subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
 }
