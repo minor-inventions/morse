@@ -138,7 +138,8 @@ then follow it back on close. The conversation and field lay out at full size im
 so the text stays steady and the field can take focus during the reveal. Reduce Motion
 keeps the card at full size and fades it. The composer draws no separate glass.
 
-The composer (`App/ComposeFace.swift`) sits at the bottom of the card. A round mic sits
+Once open, the transcript updates in place even when a Drive question brings the field back.
+The composer (`App/ComposeFace.swift`) takes its own height at the bottom. A round mic sits
 beside the empty field. Once there are words, a white send arrow appears inside the field.
 The field and mic have their own dark fill so the lower edge can stay clear over a bright
 window. Above them, the conversation (`App/ChatCard.swift`), 360 pt tall, one turn per
@@ -160,8 +161,9 @@ click again to fold it. The same applies to a completed typing chip. During Driv
 the user's own input still stops the task. The same countdown buttons appear in that
 row. If the pointer was over an expandable step when the countdown appeared, the action
 button waits 350 ms before accepting a click intended for that step. The × and Esc work
-immediately. The full reply appears in white in the same place. In Drive mode, click the
-reply to bring back the composer.
+immediately. The full reply appears in white in the same place. In Drive mode, a question
+brings back the composer and any answer buttons. For other replies, click the reply
+to bring back the composer.
 What Morse says never becomes a step chip. Its closing words, or the last thing it said,
 become the reply. A request from the shortcut starts with the pill on its own.
 Click the working pill in Background mode to open the card and reply.

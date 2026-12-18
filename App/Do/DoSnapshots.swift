@@ -50,7 +50,9 @@
         /// made-up conversation, in light and dark, each handed to `save` with its name.
         func snapshotAssistant(_ save: (NSWindow, String) -> Void) async {
             let real = recent
+            let originalDrive = doing.drive
             defer {
+                doing.drive = originalDrive
                 pill.reduceOverride = nil
                 showForSnapshot(recent: real)
                 NSApp.appearance = nil
@@ -123,10 +125,8 @@
                         true
                     ),
                     ("chat-two-lines-finished", .assistant(.ended(.done, answer, speaking: false)), false),
-                    ("chat-asks", Pill.chat(.ready), false),
                 ] {
                     var history = recent
-                    var offered: Chat.Choices?
                     var request = name.hasPrefix("chat-two-lines") ? pair : live
                     if name.hasPrefix("chat-typing") {
                         let command = name == "chat-typing" ? typing : long
@@ -142,13 +142,7 @@
                             request.request, app: sent ? "Mail" : "Calendar", answer: reply,
                             steps: request.steps + (sent ? ["Going ahead: Send"] : []), fullTyping: request.fullTyping)
                     }
-                    if name == "chat-asks" {
-                        history.add("Email Priya the notes", app: "", at: .now, answer: "Which Priya?", steps: [])
-                        offered = history.entries.first.map {
-                            Chat.Choices(entry: $0.id, answers: ["Priya Raman", "Priya Shah"])
-                        }
-                    }
-                    pill.chat = Chat.turns(history: history.entries, live: running ? request : nil, choices: offered)
+                    pill.chat = Chat.turns(history: history.entries, live: running ? request : nil)
                     let step = Chat.StepID(turn: String(request.id), index: request.steps.count - 1)
                     pill.expandForSnapshot(name.hasSuffix("-expanded") ? step : nil)
                     pill.reduceOverride = name.hasSuffix("-reduced")
@@ -167,7 +161,22 @@
                         save(panel, "pill-chat-two-lines-later\(look)")
                     }
                 }
-                pill.showsChat = false
+                // Use the session callback: forcing a ready composer would mask a missing field.
+                // Drive gives up the keyboard during the run. Background keeps the field open.
+                var history = recent
+                let question = "Which Priya?"
+                history.add("Email Priya the notes", app: "", answer: question, steps: [])
+                showForSnapshot(recent: history)
+                for (name, composing) in [("chat-asks", false), ("chat-asks-background", true)] {
+                    doing.drive = !composing
+                    chatOpen = composing
+                    chatFollowsRun = true
+                    doing.session.preview(.finished(question), choices: ["Priya Raman", "Priya Shah"])
+                    try? await Task.sleep(for: .milliseconds(500))
+                    save(pill.window, "pill-\(name)\(look)")
+                    closeChat()
+                    doing.session.dismiss()
+                }
             }
         }
 

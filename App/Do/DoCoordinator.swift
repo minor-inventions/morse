@@ -366,8 +366,10 @@ final class DoCoordinator {
             if let summary, summary != lastSaid { speak(summary) }
             // A bare `done` after `say`: what was said is the reply, once.
             remember(reply: summary ?? lastSaid ?? "Done")
-            if !session.choices.isEmpty, let entry = model?.recent.entries.first?.id {
-                choices = Chat.Choices(entry: entry, answers: session.choices)
+            if let offered = session.choices, let model, let entry = model.recent.entries.first?.id {
+                choices = Chat.Choices(entry: entry, answers: offered)
+                // Drive gave the keyboard back to the app. Return it only to a card still following this run.
+                if model.chatFollowsRun { model.chatOpen = true }
             }
         case .failed(let why):
             ending = phase

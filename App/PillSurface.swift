@@ -16,11 +16,6 @@ struct PillSurface: View {
     }
 
     var body: some View {
-        // The open card is the bottom of the chat's glass card (`ChatCardGlass`), with none of its own.
-        if case .chat = stage.pill { Color.clear } else { material }
-    }
-
-    @ViewBuilder private var material: some View {
         if solid {
             PillShape().inset(by: 1)
                 .fill(surface == .frosted ? .white : Look.capsule)

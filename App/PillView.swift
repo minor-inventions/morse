@@ -57,26 +57,32 @@ struct PillView: View {
             : .timingCurve(0.24, 0.64, 0.32, 1, duration: 0.22 * slowdown)
     }
 
-    private func capsule(inset: Bool) -> some View {
+    @ViewBuilder private func capsule(inset: Bool) -> some View {
         let stage = model.stage
-        let room = inset ? ChatCardGlass.width - 2 * Look.Space.x12 : PillPanel.size.width - 20
-        return Color.clear
-            .frame(width: size.width, height: size.height)
-            .overlay(alignment: .bottom) {
-                // Measure the incoming face in the available width. Its bottom edge
-                // stays fixed while the capsule grows or shrinks around it.
-                ZStack(alignment: .bottom) {
-                    PillFace(face: stage.face, pill: stage.pill, bright: stage.surface == .solid, model: model)
-                        .onGeometryChange(for: CGSize.self, of: \.size) { [face = stage.face] new in
-                            fit(new, face: face)
-                        }
-                        .id(stage.face.transitionID)
-                        .transition(.pillFace(model.motion))
-                }
-                .frame(width: room, height: PillPanel.room, alignment: .bottom)
+        let face = PillFace(face: stage.face, pill: stage.pill, bright: stage.surface == .solid, model: model)
+            .onGeometryChange(for: CGSize.self, of: \.size) { [face = stage.face] new in
+                fit(new, face: face)
             }
-            .clipShape(PillShape())
-            .background(PillSurface(stage: stage))
+            .id(stage.face.transitionID)
+            .transition(.pillFace(model.motion))
+        if stage.face == .compose {
+            // Reserve the field's own height immediately, even when the previous capsule was tiny.
+            face
+        } else {
+            let room = inset ? ChatCardGlass.width - 2 * Look.Space.x12 : PillPanel.size.width - 20
+            Color.clear
+                .frame(width: size.width, height: size.height)
+                .overlay(alignment: .bottom) {
+                    // Measure the incoming face in the available width. Its bottom edge stays fixed.
+                    ZStack(alignment: .bottom) { face }
+                        .frame(width: room, height: PillPanel.room, alignment: .bottom)
+                }
+                .clipShape(PillShape())
+                .background(PillSurface(stage: stage))
+                // Only the capsule changes shape. Animating the card here too would
+                // cross-fade two transcripts when a Drive question unlocks scrolling.
+                .animation(model.motion.shape?.animation, value: stage)
+        }
     }
 
     /// The face for the current state has its size: the capsule moves to fit it.

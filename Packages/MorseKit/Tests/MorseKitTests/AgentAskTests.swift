@@ -91,7 +91,11 @@ import Testing
     func session() async throws {
         let session = AgentSession(clock: ManualClock())
         var phases: [AgentSession.Phase] = []
-        session.onChange = { phases.append($0) }
+        var answers: [[String]?] = []
+        session.onChange = { [weak session] phase in
+            phases.append(phase)
+            if case .finished = phase { answers.append(session?.choices) }
+        }
         session.start("email Priya the notes") { _ in
             AgentRun(
                 task: "email Priya the notes", planner: ScriptedPlanner(pieces: [question + "\n"]),
@@ -108,9 +112,28 @@ import Testing
                 task: "Priya Raman", planner: ScriptedPlanner(pieces: ["done \"Sent\"\n"]),
                 observer: FixedObserver(), executor: DryRunExecutor(), turns: 1)
         }
-        #expect(session.choices.isEmpty)
+        #expect(session.choices == nil)
         try await until { session.phase == .finished("Sent") }
-        #expect(session.choices.isEmpty)
+        #expect(session.choices == nil)
+        #expect(answers == [["Priya Raman", "Priya Shah"], nil])
+    }
+
+    @Test("An open question needs a field even without buttons. The same words as a plain reply do not.")
+    func openQuestion() async throws {
+        let session = AgentSession(clock: ManualClock())
+        var answers: [[String]?] = []
+        session.onChange = { [weak session] phase in
+            if case .finished = phase { answers.append(session?.choices) }
+        }
+        for verb in ["ask", "done"] {
+            session.start("subject") { _ in
+                AgentRun(
+                    task: "subject", planner: ScriptedPlanner(pieces: ["\(verb) \"What subject?\"\n"]),
+                    observer: FixedObserver(), executor: DryRunExecutor(), turns: 1)
+            }
+            try await until { session.phase == .finished("What subject?") }
+        }
+        #expect(answers == [[], nil])
     }
 
     @Test("The chat offers the choices on the newest turn only, and none while a request runs")

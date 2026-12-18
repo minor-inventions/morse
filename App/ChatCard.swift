@@ -43,6 +43,8 @@ struct ChatBubbles: View {
         // Returning from a scrolled expansion to progress, a countdown or an ending
         // always starts a bottom-anchored viewport before locking it.
         .id(locked)
+        // Replacing the viewport must never leave the previous conversation over the answers.
+        .transition(.identity)
         .coordinateSpace(name: "chatViewport")
         .onPreferenceChange(TypingAreas.self) { areas in model.typingAreas = areas }
         .scrollDisabled(locked)
