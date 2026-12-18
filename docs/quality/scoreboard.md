@@ -92,8 +92,10 @@ are a file split, a key binding fix and one log line.
 `just scoreboard --live --cleanup --version <version>` needs the Mac to itself for about
 six minutes, downloaded Morse already closed, cleanup on in Settings, and no password
 field focused in any app. If Morse is running, the live scoreboard stops before any eval.
-Up to 0.3.5,
-Morse sent nothing to cleanup while macOS secure input was on anywhere; now it
+Like `just live-test-release`, the scoreboard leaves the test build running. It never
+reopens a previous Dev build, which could quit Morse.
+
+Up to 0.3.5, Morse sent nothing to cleanup while macOS secure input was on anywhere. Now it
 skips cleanup only when the app it pastes into holds it, or when it can't tell who does. To
 keep the cleanup path honest, the live test still stops before it starts if secure input
 is on, and names the app holding it.
