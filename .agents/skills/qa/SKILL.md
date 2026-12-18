@@ -42,9 +42,13 @@ command, reach a real person, or land in the agent's own box). Those are hand te
 
 Send Savi the "Hand tests for Savi" list from the matrix, numbered, through the
 coordinator. Ask for one line back per test: worked, or what happened. Skip a test whose
-area hasn't changed since the last release (`git diff v<last>..HEAD --stat -- App/
-Packages/MorseKit/Sources/MorseDictation/Paste Packages/MorseKit/Sources/MorseContext`), and say
-which you skipped.
+area hasn't changed since the last release and say which you skipped.
+Set `last` to the previous version without its `v` prefix.
+
+```bash
+git diff -M "v${last}..HEAD" --stat -- App/ \
+  Packages/MorseKit/Sources/{MorseInsert,MorseDictation/Paste,MorseDictation/Projects,MorseContext}
+```
 
 ## 3. Report
 
