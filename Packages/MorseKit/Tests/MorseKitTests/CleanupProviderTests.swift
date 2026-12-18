@@ -21,6 +21,10 @@ private final class FakeHTTP: HTTP, @unchecked Sendable {
     }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        if request.httpMethod == "GET", request.url?.host == "openrouter.ai" {
+            let metadata = ProviderTestHTTP { RouterFixture.catalog($0, models: ["openai/gpt-oss-20b", "x", "m"]) }
+            return try await metadata.send(request)
+        }
         sent = request
         if let error { throw error }
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
@@ -141,7 +145,10 @@ private let openAIReply = """
             key: "sk-or", http: http)
         _ = try await cleanup.clean("hello")
         #expect(http.sent?.url?.absoluteString == "https://openrouter.ai/api/v1/chat/completions")
-        #expect((http.json["provider"] as? [String: Any])?["zdr"] as? Bool == true)
+        let route = try #require(http.json["provider"] as? [String: Any])
+        #expect(route["zdr"] as? Bool == true)
+        #expect(route["only"] as? [String] == ["safe"])
+        #expect(route["allow_fallbacks"] as? Bool == false)
     }
 
     @Test(

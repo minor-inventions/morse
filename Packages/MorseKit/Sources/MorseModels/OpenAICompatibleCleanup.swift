@@ -10,6 +10,7 @@ public struct OpenAICompatibleCleanup: Sendable {
     public let model: String
     let key: String?
     private let http: any HTTP
+    var router: OpenRouterCatalog
 
     public var name: String { provider.model(model)?.name ?? model }
 
@@ -23,6 +24,7 @@ public struct OpenAICompatibleCleanup: Sendable {
         self.model = model
         self.key = key
         self.http = http
+        router = OpenRouterCatalog(http: http)
     }
 
     package func complete(
@@ -40,7 +42,11 @@ public struct OpenAICompatibleCleanup: Sendable {
         if let effort = provider.model(model)?.reasoningEffort { body["reasoning_effort"] = effort }
         // Always on for OpenRouter, never dropped: a model with no
         // zero-retention provider fails and Settings says why.
-        if provider.zeroRetention { body["provider"] = ["zdr": true] }
+        if provider.zeroRetention || baseURL.host()?.lowercased() == OpenRouterCatalog.base.host() {
+            let row = try await router.resolve(model, for: .cleanup)
+            try Task.checkCancellation()
+            body["provider"] = row.routing
+        }
         var headers: [String: String] = [:]
         if let key, !key.isEmpty { headers["Authorization"] = "Bearer \(key)" }
 

@@ -199,6 +199,7 @@ eval *args:
 # The decision model's judgment set (evals/decisions/set.json): right answers per question and
 # time per call (p50, p95) for the rules alone, and with OPENAI_API_KEY in the environment also
 # OpenAI Decisions and rules+OpenAI, billed per input token. `--backend rules|openai|combined`,
+# `--backend openrouter --model ID` uses OPENROUTER_API_KEY and may incur charges.
 # `--repeat N`, `--all` prints every answer, `--json <file>`.
 decide-eval *args:
     cd Packages/MorseKit && swift run {{spm}} --quiet morse-decide --set "{{justfile_directory()}}/evals/decisions/set.json" {{args}}

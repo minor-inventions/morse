@@ -14,11 +14,7 @@ extension ProviderSettings {
     /// A successful check can offer a catalog before the first model is chosen. A list of models on one account still counts as one choice.
     public var quickItems: [ProviderItem] {
         guard assistant.isOn, let current = assistant.selection else { return [] }
-        let ready = all.filter { item in
-            guard let source = connection(item) else { return false }
-            let id = catalogs[source]?.first?.id ?? assistant.model(for: source)
-            return canUse(ModelSelection(connection: source, modelID: id))
-        }
+        let ready = all.filter { !assistantOptions($0).isEmpty }
         return ready.count > 1 && ready.contains(current.connection.item) ? ready : []
     }
 
@@ -36,7 +32,10 @@ extension ProviderSettings {
     package func cleanupID(_ provider: CleanupProvider, model: String, address: String) -> String? {
         let id = model.trimmingCharacters(in: .whitespacesAndNewlines)
         guard address == cleanup.address(for: provider), canUse(provider), !id.isEmpty,
-            provider.api != .anthropicMessages || provider.model(id) != nil
+            provider.api != .anthropicMessages || provider.model(id) != nil,
+            !ProviderConnection.api(provider).requiresCatalog
+                || (catalogs[.api(provider)]?.contains(where: { $0.id == id && $0.supports(.cleanup) })
+                    ?? (cleanup.model(for: provider) == id))
         else { return nil }
         return id
     }
@@ -49,7 +48,7 @@ extension ProviderSettings {
 
     package func canSelectPlanCleanup(_ id: UUID, model: String) -> Bool {
         profile(.chatGPT(id))?.status == .ready && !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && catalogs[.chatGPT(id)]?.contains(where: { $0.id == model }) == true
+            && models(.chatGPT(id), for: .cleanup).contains(where: { $0.id == model })
     }
 
     public func selectPlanCleanup(_ id: UUID, model: String) -> Bool {
@@ -61,8 +60,8 @@ extension ProviderSettings {
     /// Keep the account when a successfully refreshed catalog removes its model.
     /// A failed or cancelled refresh leaves the user's selection untouched.
     func checkCleanupCatalog(_ source: ProviderConnection, list: [ProviderModel]) {
-        guard case .chatGPT = source, cleanup.source == source.item, !cleanup.model.isEmpty,
-            !list.contains(where: { $0.id == cleanup.model })
+        guard source.requiresCatalog, cleanup.source == source.item, !cleanup.model.isEmpty,
+            !list.contains(where: { $0.id == cleanup.model && $0.supports(.cleanup) })
         else { return }
         cleanup.model = ""
     }

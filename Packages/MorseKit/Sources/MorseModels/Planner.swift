@@ -76,8 +76,7 @@ extension ModelProviders {
 }
 
 extension ModelProviders {
-    /// The computer-use planner for the assistant's model: a ChatGPT plan, or OpenAI or
-    /// Anthropic with the user's key.
+    /// Resolve the same adapter advertised by the provider.
     public func planner(for selection: ModelSelection, effort: ThinkingEffort? = nil) throws -> any Planner {
         let model = selection.modelID
         guard !model.isEmpty else { throw AssistantError(CleanupError.noModel) }
@@ -85,12 +84,20 @@ extension ModelProviders {
         switch selection.connection {
         case .chatGPT(let id):
             return ResponsesPlanner(model: model, access: .plan(id, chatGPT, renew: true), http: http, effort: override)
-        case .openAI:
-            return ResponsesPlanner(
-                model: model, access: .key(try apiKey(for: selection.connection)), http: http, effort: override)
-        case .anthropic:
-            return AnthropicPlanner(
-                model: model, key: try apiKey(for: selection.connection), http: http, effort: override)
+        case .api(let provider):
+            guard provider.assistant != nil else { throw AssistantError.badModel }
+            let key = try apiKey(for: selection.connection)
+            switch provider.assistant {
+            case .openRouter:
+                return OpenRouterPlanner(model: model, key: key, http: http, catalog: router, effort: override)
+            case .chatGPT, nil: throw AssistantError.badModel
+            case .openAI:
+                return ResponsesPlanner(
+                    model: model, access: .key(key), http: http, effort: override)
+            case .anthropic:
+                return AnthropicPlanner(
+                    model: model, key: key, http: http, effort: override)
+            }
         }
     }
 }

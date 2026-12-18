@@ -241,7 +241,9 @@ extension ProviderItem {
     }
 
     var purpose: String {
-        ProviderTask.allCases.filter(supports).map(\.rawValue).joined(separator: ", ")
+        var tasks = ProviderTask.allCases.filter(supports).map(\.rawValue)
+        if supportsModel(.decisions) { tasks.append("Decision model") }
+        return tasks.joined(separator: ", ")
     }
 }
 

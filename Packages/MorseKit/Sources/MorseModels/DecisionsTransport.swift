@@ -7,9 +7,16 @@ import Foundation
 /// screen and what was said.
 public struct DecisionsTransport: Sendable {
     let http: any HTTP
+    package let router: OpenRouterCatalog
 
     public init(http: any HTTP = URLSession.cleanup) {
         self.http = http
+        router = OpenRouterCatalog(http: http)
+    }
+
+    package init(providers: ModelProviders) {
+        http = providers.http
+        router = providers.router
     }
 
     /// The reply's status and body. Throws `URLError` when nothing came back.

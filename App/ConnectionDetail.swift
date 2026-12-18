@@ -57,6 +57,10 @@ struct ConnectionDetail: View {
             if case .api(let provider) = item, !editingAddress, provider.api == .openAIChat,
                 settings.canUse(provider), provider.models.isEmpty
             {
+                if item.supports(.assistant) {
+                    Button("Choose assistant model…") { MainWindow.settings.push(.editor(.assistant, item)) }
+                        .settingsLink()
+                }
                 Button("Choose cleanup model…") { MainWindow.settings.push(.editor(.cleanup, item)) }.settingsLink()
             }
         }

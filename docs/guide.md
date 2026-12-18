@@ -269,10 +269,16 @@ order of flags, paths and identifiers such as `--dry-run`, `AppModel.swift` and 
 A direct correction like “Old.swift, no, New.swift” can keep just the replacement.
 
 **Choose an assistant model (optional, off by default).** In **Settings → Assistant**, pick
-your ChatGPT plan, or OpenAI or Anthropic with an API key (the same keys as cleanup):
+your ChatGPT plan or an OpenAI, Anthropic or OpenRouter API key (shared with cleanup).
 [Do it](#do-it) plans with it. Those are the only choices: a server on your Mac or the
 downloaded model can't plan, and an assistant an earlier Morse had set to either is off until
 you pick one. Voice and dictation cleanup keep their own settings.
+
+**OpenRouter.** Save the key once under Providers. Under Cleanup or Assistant, choose
+**Search models…**, then **Load models**. Search the list and review your choice.
+Cleanup needs text. Assistant needs a model that can also read pictures and stream
+replies. The decision model has its own list and stays off until you choose it.
+Changing one choice leaves the others alone. OpenRouter may charge for requests.
 
 **Thinking effort.** For supported Assistant models, choose an effort when reviewing the
 model or change it under the selected model in **Settings → Assistant**. Higher effort can
@@ -282,7 +288,7 @@ It leaves dictation cleanup and the decision model alone.
 
 **Default** keeps Morse’s original behavior. For the built-in OpenAI API models it uses
 **None**, for the built-in Claude models it uses low effort with their existing thinking
-settings, and for ChatGPT plans it lets the provider decide. If Morse doesn’t recognize
+settings, and for ChatGPT plans and OpenRouter it lets the provider decide. If Morse doesn’t recognize
 a model’s effort levels, it leaves the control out and sends no effort override.
 
 **Use your ChatGPT plan without an API key.** Open **Settings → Cleanup**, click
@@ -370,7 +376,7 @@ A reply that comes back empty or cut off before anything ran is
 asked again, once per request.
 After steps ran, an empty reply once that retry is used ends the request as failed ("The planner
 stopped replying"), never as done, since the task may or may not have finished. The planner is
-the assistant's model (Settings → Assistant): your ChatGPT plan, or OpenAI or Anthropic with your
+the assistant's model (Settings → Assistant): your ChatGPT plan or OpenAI, Anthropic or OpenRouter with your
 key. A local model can't plan these yet. A request that only opens something ("open Gmail",
 "go to example.com", "open Safari", "search the web for …") opens it at once: the look Morse
 started when you pressed the key is dropped unused, and nothing goes to the planner. A web search said this way opens Google
@@ -405,7 +411,9 @@ request stops, and Morse reopens once it's on. Building from source? Run
 `just prepare-cua` first, or use Drive mode.
 
 **Decision model.** Settings → Assistant → **Decision model** answers the checks Morse's rules
-can't settle while it acts: None, or OpenAI (using the OpenAI API key saved under Providers).
+can't settle while it acts. Choose None, OpenAI or OpenRouter. Each uses its own saved
+provider key. For OpenRouter, click **Load models** and pick a model that can judge
+pictures. Until you pick one it works as None.
 It can add a countdown, never take one away; when it refuses, takes over 3 seconds or answers
 badly, the step counts down. With None, a step the rules can't judge (a key like Return or a
 letter outside a text field, a typed return, typing that replaces all the text already in a
@@ -471,14 +479,23 @@ It goes online for these, and nothing else:
   it. A web search you ask Do it for opens a search site with your words in the address,
   whatever search engine your browser uses: Google when Morse handles the request itself, or
   the search page the planner picks otherwise (its instructions point it to Google).
-- Loading cloud models sends your credential to the chosen provider, with no request or screen.
+- For OpenRouter, Morse fetches public model and endpoint lists without a key, request
+  or screen when you load models and when preparing to use a model. It keeps routing
+  information in memory for up to a minute. OpenRouter forwards each request to an
+  inference provider. Morse requests zero data retention, denies data collection,
+  restricts routing to endpoints listed without Safety Retention and disables fallback.
+  With no eligible route, cleanup leaves the transcript alone, Assistant stops and
+  unanswered safety checks count down. OpenRouter can keep usage metadata. Check
+  [its privacy settings](https://openrouter.ai/settings/privacy) for optional logging
+  and set both groups to **ZDR only** for account-level enforcement.
+- Loading other cloud models sends your credential to the chosen provider, with no request or screen.
   Opening Cleanup or Assistant in Settings or reviewing defaults can load the signed-in ChatGPT
   account’s model list, as can the launch that moves a Codex assistant to ChatGPT (and the
   next two, if the list didn’t load). Morse also contacts OpenAI to sign in to ChatGPT, renew that sign-in
   and sign out.
   The browser returns to a temporary address on this Mac. Credentials stay in Keychain.
 - Once Morse knows a request is coming (the do-it key with any planner, your ChatGPT plan
-  included), one empty request to that provider's address opens the connection early. It
+  included, except OpenRouter which loads public lists as above), one empty request to that provider's address opens the connection early. It
   carries no key, request, screen or cookie, and goes even if you then don't ask.
 - `just do`, the developer command for the same agent, sends the same to the planner you
   pick: OpenAI or Anthropic with your API key, or your ChatGPT plan. A dry run clicks and
@@ -490,7 +507,7 @@ It goes online for these, and nothing else:
   delete or pay, that model gets the step, what it acts on (its role and label, the app's
   name and the window's title) and the same picture of the screen. Nothing about a password manager's or
   Morse's own windows goes to it, nothing goes otherwise, and with None nothing goes at all.
-  The OpenAI key (saved under Providers) and
+  The provider key (saved under Providers) and
   what you say never reach logs.
 - A daily update check: one request for the feed on GitHub, carrying Sparkle's User-Agent
   (Morse's and Sparkle's versions) and, like any request, your IP address. No system profile,
