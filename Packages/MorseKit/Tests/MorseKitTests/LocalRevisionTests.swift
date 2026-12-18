@@ -7,6 +7,53 @@ import Testing
 @testable import MorseDictation
 
 @Suite struct LocalRevisionTests {
+    @Test func sameTake() async throws {
+        let draft = "Check the release. Then update the notes."
+        let request = "Can you turn that into bullet points?"
+        let pipeline = Pipeline(speech: FixedSpeech(text: draft + " " + request))
+        for (place, allowed) in [(Place.codeEditor, true), (.terminal, true), (.prose, false)] {
+            let result = try await pipeline.run(
+                [Float](repeating: 0.1, count: Audio.shortest),
+                prepared: PreparedContext(Context(place: place)), mode: .dictate, followUp: true,
+                allowInlineEdit: allowed)
+            #expect(result.intent == nil)
+            if place == .codeEditor {
+                #expect(result.outcome == .paste(draft))
+                #expect(result.inlineRequest == request)
+            } else {
+                #expect(result.inlineRequest == nil)
+                #expect(result.outcome == .paste(draft + " " + request))
+            }
+        }
+    }
+
+    @Test(arguments: [
+        "Can you turn that into bullet points?", "He asked. “Make that shorter.”",
+        "Finish this. Can you turn that into bullet points and email it?",
+        "Update this page. Can you make this button smaller?", "Can you turn that into bullet points? I can wait.",
+    ])
+    func leaveLiteral(_ input: String) {
+        #expect(LocalRevision.trailingRequest(input) == nil)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["MORSE_LIVE_EDITS"] == "1"))
+    func inlineBullets() async throws {
+        let engine = try #require(LocalTextModel.makeAppleEngine())
+        let input =
+            "I have a planning session this afternoon, and then I need to review the budget. Can you turn that into bullet points?"
+        let pipeline = Pipeline(speech: FixedSpeech(text: input))
+        let result = try await pipeline.run(
+            [Float](repeating: 0.1, count: Audio.shortest),
+            prepared: PreparedContext(Context(place: .codeEditor)), mode: .clean, allowInlineEdit: true)
+        guard case .paste(let draft) = result.outcome, let request = result.inlineRequest else {
+            Issue.record("Missing inline edit")
+            return
+        }
+        let revised = try await LocalRevision.revise(draft, request: request, in: .codeEditor, engine: engine)
+        #expect(revised?.split(separator: "\n").count == 2)
+        #expect(revised?.localizedCaseInsensitiveContains("budget") == true)
+    }
+
     @Test(arguments: [
         "Make that shorter.", "Could you make that sound more professional?",
         "Actually, move that meeting to Friday.", "Remove the last sentence.",

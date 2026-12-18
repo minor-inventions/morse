@@ -253,7 +253,7 @@ public final class DictationSession {
             let mode = Mode.next(cleanupOn: pipeline.cleanup != nil, secret: secret)
             let result = try await pipeline.run(
                 samples, prepared: prepared, mode: mode, trace: trace,
-                followUp: !secret && previous?.take == job.id - 1,
+                followUp: !secret && previous?.take == job.id - 1, allowInlineEdit: !secret && job.chat == nil,
                 cleaningStarted: { [weak self] in Task { @MainActor in self?.cleaningStarted(job) } })
             guard isCurrent(job) else { return }
             switch result.outcome {
@@ -262,9 +262,20 @@ public final class DictationSession {
             case .skip(let why):
                 logUnanswered(recording, silence: why == .silence)
                 showResult(status: why == .silence ? "Didn't hear anything. \(howTo)" : "Didn't catch any words.")
-            case .paste(let text):
+            case .paste(let draft):
+                var text = draft
                 var intent = result.intent
-                if let request = revisionRequest(intent, spoken: text) {
+                if let request = result.inlineRequest {
+                    // Never replace an earlier take. Keep the full utterance if a rewrite fails.
+                    text = draft + " " + request
+                    if !job.privacy.refresh(),
+                        let revised = try? await LocalRevision.revise(
+                            draft, request: request, in: prepared.context.place, engine: cleanup.revisionEngine)
+                    {
+                        text = revised
+                    }
+                    guard isCurrent(job) else { return }
+                } else if let request = revisionRequest(intent, spoken: text) {
                     guard let revised = await revise(request, job: job) else {
                         if isCurrent(job) { showResult(problem: .editFailed) }
                         return

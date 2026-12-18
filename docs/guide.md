@@ -98,6 +98,13 @@ two windows, tabs or fields in the same app process apart. If the microphone sto
 delivering audio, Morse tries to recover what it heard locally. It tells you whether
 it copied partial text. It never pastes the fragment, sends it to cleanup or adds it to History.
 
+**Format as you speak.** Finish a dictation with a separate sentence such as
+“Can you turn that into bullet points?” or “Make that shorter.” Morse uses a
+local model to edit the words in that recording before pasting. It needs a
+sentence break in the transcript. If the model can’t produce a usable edit,
+Morse keeps the full dictation. This skips terminals, private fields and Morse’s
+own assistant draft.
+
 **Continue or correct a thought.** In a supported text field, leave the cursor
 at the end of your last dictation and dictate again within 45 seconds. Morse
 adds a space between takes where needed. Try these English follow-ups:
