@@ -49,12 +49,21 @@ struct OpenRouterPlanner: Planner {
         return body
     }
 
+    private static func checkRefusal(_ json: [String: Any]) throws {
+        if (json["error"] as? [String: Any])?["code"] as? Int == 403
+            || (json["choices"] as? [[String: Any]])?.first?["finish_reason"] as? String == "content_filter"
+        {
+            throw AssistantError.refused
+        }
+    }
+
     private static func firstIndex(_ value: Any?) -> Bool {
         guard let index = value as? NSNumber else { return false }
         return CFGetTypeID(index) != CFBooleanGetTypeID() && index == 0
     }
 
     static func event(_ json: [String: Any]) throws -> StreamEvent? {
+        try checkRefusal(json)
         guard json["error"] == nil || json["error"] is NSNull,
             let choices = json["choices"] as? [[String: Any]]
         else { throw AssistantError.cutOff }
@@ -70,6 +79,7 @@ struct OpenRouterPlanner: Planner {
     }
 
     static func whole(_ json: [String: Any]) throws -> String {
+        try checkRefusal(json)
         guard let choices = json["choices"] as? [[String: Any]], choices.count == 1,
             choices.first?["finish_reason"] as? String == "stop", json["error"] == nil || json["error"] is NSNull
         else { throw AssistantError.cutOff }

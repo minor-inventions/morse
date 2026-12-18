@@ -482,7 +482,9 @@ It goes online for these, and nothing else:
   the search page the planner picks otherwise (its instructions point it to Google).
 - For OpenRouter, Morse fetches public model and endpoint lists without a key, request
   or screen when you load models and when preparing to use a model. It reuses public routing
-  information for up to a minute. If discovery takes more than half a second,
+  information for up to a minute. Cleanup applies the same routing rules to OpenRouter’s
+  global, EU and US addresses under Other, and keeps the chosen address for the transcript.
+  If discovery takes more than half a second,
   Cleanup keeps the original transcript and sends no words. OpenRouter forwards each request to an
   inference provider. Morse requests zero data retention, denies data collection,
   restricts routing to endpoints listed without Safety Retention and disables fallback.

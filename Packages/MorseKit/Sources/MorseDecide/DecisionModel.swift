@@ -35,24 +35,10 @@ public struct DecisionModel: RawRepresentable, CaseIterable, Hashable, Sendable 
         guard let (key, transport) = providers.decisionConnection(provider) else {
             return UnavailableDecision(name: provider.name)
         }
-        return selection.decider(key: key, model: model, transport: transport)
-    }
-
-    public func decider(keys: any KeyStore, model: String = "", transport: DecisionsTransport = DecisionsTransport())
-        -> (any Decider)?
-    {
-        guard let provider, let account = provider.keyAccount, let key = keys.key(for: account), !key.isEmpty else {
-            return nil
-        }
-        return decider(key: key, model: model, transport: transport)
-    }
-
-    private func decider(key: String, model: String, transport: DecisionsTransport) -> (any Decider)? {
-        switch provider?.decisions {
+        switch provider.decisions {
         case nil: return nil
         case .openAI: return OpenAIDecisions(key: key, transport: transport)
         case .openRouter:
-            guard !model.isEmpty else { return nil }
             return OpenRouterDecisions(model: model, key: key, transport: transport)
         }
     }

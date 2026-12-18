@@ -48,7 +48,9 @@ extension HTTP {
         guard (200..<300).contains(response.statusCode) else {
             var data = Data()
             for try await line in lines { data.append(contentsOf: line.utf8) }
-            try Self.check(response.statusCode, data, refine: { _, _ in nil })
+            try Self.check(response.statusCode, data) { status, _ in
+                status == 403 && OpenRouterCatalog.handles(request.url) ? .refused : nil
+            }
             throw CleanupError.server(response.statusCode)
         }
         var streamed = false

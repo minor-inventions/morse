@@ -152,6 +152,7 @@ extension DecisionsTransport {
         }
         switch status {
         case 200..<300: break
+        case 403 where OpenRouterCatalog.handles(endpoint): throw DecisionFailure.failed
         case 401, 403: throw DecisionFailure.rejectedKey
         case 429: throw DecisionFailure.busy
         default: throw DecisionFailure.failed

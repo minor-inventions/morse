@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import MorseDecide
+@testable import MorseDictation
 @testable import MorseModels
 @testable import MorseSpeech
 
@@ -298,5 +299,66 @@ extension OpenRouterTests {
         await #expect(throws: CancellationError.self) { try await cancelled.value }
         http.gate.continuation.finish()
         #expect(try await catalog.resolve("vision", for: .assistant).id == "vision")
+    }
+}
+extension OpenRouterTests {
+    @Test func routerForbiddenIsNotBadKey() async {
+        let provider = ProviderTestHTTP { request in
+            if request.httpMethod == "GET" { return RouterFixture.catalog(request) }
+            return (403, "{}")
+        }
+        let cleanup = OpenAICompatibleCleanup(
+            provider: .openRouter, baseURL: OpenRouterCatalog.base, model: "text", key: "fixture", http: provider)
+        await #expect(throws: CleanupError.refused) { try await cleanup.clean("sample") }
+        let planner = OpenRouterPlanner(
+            model: "vision", key: "fixture", http: provider, catalog: OpenRouterCatalog(http: provider), effort: nil)
+        await #expect(throws: AssistantError.refused) {
+            for try await _ in planner.plan(.init(instructions: "sample", text: "sample", frame: nil)) {}
+        }
+        let judge = OpenRouterDecisions(model: "judge", key: "fixture", transport: DecisionsTransport(http: provider))
+        await #expect(throws: DecisionFailure.failed) { try await judge.decide([.risk], in: .init()) }
+    }
+
+    @Test(arguments: ["eu.openrouter.ai", "us.openrouter.ai"])
+    func regionalIngress(_ host: String) async throws {
+        let provider = ProviderTestHTTP { request in
+            if request.httpMethod == "GET" { return RouterFixture.catalog(request) }
+            #expect(request.url?.host() == host)
+            _ = try RouterFixture.body(request)
+            return (200, #"{"choices":[{"message":{"content":"ok"}}]}"#)
+        }
+        let cleanup = OpenAICompatibleCleanup(
+            baseURL: URL(string: "https://" + host + "/api/v1")!, model: "text", key: "fixture", http: provider)
+        _ = try await cleanup.clean("sample")
+    }
+
+    @Test(arguments: [
+        #"data: {"choices":[{"delta":{},"finish_reason":"content_filter"}]}"#,
+        #"{"choices":[{"finish_reason":"content_filter","message":{"refusal":"blocked"}}]}"#,
+    ])
+    func contentFilterStops(_ input: String) async throws {
+        let provider = ProviderTestHTTP { request in
+            if request.httpMethod == "GET" { return RouterFixture.catalog(request) }
+            return (200, input)
+        }
+        let planner = OpenRouterPlanner(
+            model: "vision", key: "fixture", http: provider, catalog: OpenRouterCatalog(http: provider), effort: nil)
+        await #expect(throws: AssistantError.refused) {
+            for try await _ in planner.plan(.init(instructions: "sample", text: "sample", frame: Data([1]))) {}
+        }
+    }
+    @Test @MainActor func effortRefreshDoesNotInterruptTheSession() async throws {
+        let fixture = ProviderFixture()
+        let settings = fixture.reopen(http: ProviderTestHTTP { RouterFixture.catalog($0) })
+        let item = ProviderItem.api(.openRouter)
+        try settings.saveKey("fixture", for: item)
+        try await settings.load(.openRouter)
+        let choice = try #require(settings.assistantOptions(item).first)
+        #expect(settings.select(choice))
+        let revision = settings.assistant.selectionRevision
+        settings.assistant.onSelectionChange = { _ in Issue.record("Stopped a running task") }
+        try await settings.load(.openRouter) { [.init(id: "vision", name: "Vision", efforts: [.low])] }
+        #expect(settings.assistant.selection?.supportedEfforts == [.low])
+        #expect(settings.assistant.selectionRevision == revision)
     }
 }

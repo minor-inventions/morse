@@ -5,6 +5,13 @@ import Foundation
 /// Never persist routing data or use an expired list if a refresh fails.
 package struct OpenRouterCatalog: Sendable {
     package static let base = ProviderPreset.openRouter.address!
+    package static func handles(_ url: URL?) -> Bool {
+        guard let host = url?.host()?.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".")) else {
+            return false
+        }
+        return ["openrouter.ai", "eu.openrouter.ai", "us.openrouter.ai"].contains(host)
+    }
+
     private let chat: PublicList<Entry>
     private let judgments: PublicList<Entry>
     private let policy: PublicList<Endpoint>
@@ -21,23 +28,19 @@ package struct OpenRouterCatalog: Sendable {
 
     /// Resolve both lists in parallel. A refresh of either list invalidates its
     /// previous answer even while the other request is still in flight.
-    private func metadata(for operation: ProviderModel.Operation, refresh: Bool = false) async throws
-        -> ([Entry], [Endpoint])
-    {
-        let source = list(for: operation)
-        async let catalog: Void = source.load(refresh: refresh)
+    private func load(for operation: ProviderModel.Operation, refresh: Bool = false) async throws {
+        async let catalog: Void = list(for: operation).load(refresh: refresh)
         async let privacy: Void = policy.load(refresh: refresh)
         _ = try await (catalog, privacy)
-        let entries = try await source.current()
-        let endpoints = try await policy.current()
-        try Task.checkCancellation()
-        return (entries, endpoints)
     }
 
     func models(for operation: ProviderModel.Operation = .assistant, refresh: Bool = false) async throws
         -> [ProviderModel]
     {
-        let (entries, routes) = try await metadata(for: operation, refresh: refresh)
+        try await load(for: operation, refresh: refresh)
+        let entries = try await list(for: operation).current()
+        let routes = try await policy.current()
+        try Task.checkCancellation()
         let endpoints = Dictionary(grouping: routes, by: \.modelId)
         var seen = Set<String>()
         return entries.compactMap { entry in
@@ -59,7 +62,16 @@ package struct OpenRouterCatalog: Sendable {
     }
 
     package func resolve(_ id: String, for operation: ProviderModel.Operation) async throws -> Route {
-        let (entries, endpoints) = try await metadata(for: operation)
+        try await load(for: operation)
+        return try await currentRoute(id, for: operation)
+    }
+
+    /// Preparing a take is the only chance to wait for metadata. A refresh or
+    /// expiry during the backup race fails closed without starting another GET.
+    func currentRoute(_ id: String, for operation: ProviderModel.Operation) async throws -> Route {
+        let entries = try await list(for: operation).current()
+        let endpoints = try await policy.current()
+        try Task.checkCancellation()
         guard let entry = entries.first(where: { $0.id == id }),
             let route = entry.route(endpoints.filter { $0.modelId == id }), route.model.supports(operation)
         else { throw CleanupError.noZeroRetention }
@@ -82,7 +94,7 @@ package struct OpenRouterCatalog: Sendable {
         }
 
         func current() throws -> [Row] {
-            guard let cached, cached.at.duration(to: .now) < .seconds(60) else { throw CleanupError.noZeroRetention }
+            guard let cached, cached.at.duration(to: .now) < .seconds(60) else { throw CleanupError.timeout }
             return cached.rows
         }
 

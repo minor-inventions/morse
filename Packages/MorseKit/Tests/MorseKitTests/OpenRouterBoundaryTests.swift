@@ -205,3 +205,19 @@ extension OpenRouterTests {
         #expect(await http.posts == 1)
     }
 }
+
+extension OpenRouterTests {
+    @Test func aPreparedTakeCannotRestartDiscovery() async throws {
+        let http = SuspendedCatalog("decisions", failRefresh: true)
+        let client = OpenAICompatibleCleanup(
+            provider: .openRouter, baseURL: OpenRouterCatalog.base, model: "text", key: "fixture", http: http)
+        let prepared = try await client.preparedForCleanup(sleeper: ManualClock())
+        http.resume.continuation.finish()
+        await #expect(throws: CleanupError.timeout) {
+            try await client.router.models(for: .decisions, refresh: true)
+        }
+        await #expect(throws: CleanupError.timeout) { try await prepared.clean("ship it") }
+        #expect(await http.policies == 2)
+        #expect(await http.posts == 0)
+    }
+}

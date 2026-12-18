@@ -262,7 +262,10 @@ public final class AssistantSettings {
     func rememberEfforts(_ choice: ModelSelection) {
         guard choice.connection.usesPublicCatalog else { return }
         defaults.set([choice.modelID: choice.catalogEfforts.map(\.rawValue)], forKey: Keys.routerEfforts)
-        updateSelection()
+        // A refreshed menu changes only what the next request can ask for.
+        if !applying, selection?.connection == choice.connection, selection?.modelID == choice.modelID {
+            selection = choice
+        }
     }
 
     private func updateSelection() {

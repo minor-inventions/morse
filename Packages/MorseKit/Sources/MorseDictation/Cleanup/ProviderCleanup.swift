@@ -12,11 +12,11 @@ extension AnthropicCleanup: Cleanup {
 }
 
 extension OpenAICompatibleCleanup: Cleanup {
-    public func prepareForCleanup(sleeper: any Sleeper) async throws {
-        guard usesRouter else { return }
+    public func preparedForCleanup(sleeper: any Sleeper) async throws -> Self {
+        guard usesRouter else { return self }
         // Bound discovery to half the ordinary backup delay. A slow lookup
         // leaves this take untouched. The shared public GET can warm a later one.
-        try await withTimeout(.milliseconds(500), sleeper) { try await prepareRoute() }
+        return try await withTimeout(.milliseconds(500), sleeper) { try await preparingRoute() }
     }
 
     /// Not for a local runner, on this Mac or another one, where a second
