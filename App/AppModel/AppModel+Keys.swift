@@ -30,7 +30,7 @@ extension AppModel {
     var activeKeys: KeyBindings { dictationEnabled ? keys : KeyBindings(one: nil) }
 
     func dictationAvailabilityChanged() {
-        if !dictationEnabled && phase == .listening { cancel() }
+        if !dictationEnabled && phase == .listening { dictation.cancel() }
         useDictationKeys()
         refreshKeyFeedback()
     }
@@ -78,7 +78,7 @@ extension AppModel {
         // A reply uses the mic without dismissing the task. Esc still belongs to the assistant.
         if event == .escape, doing.holdsEscape {
             doing.escape()
-            if !doing.session.phase.isRunning && trigger.isListening { cancel() }
+            if !doing.session.phase.isRunning && trigger.isListening { dictation.cancel() }
             return
         }
         if doing.visible && !chatOpen {
@@ -111,8 +111,8 @@ extension AppModel {
             switch command {
             case .listen:
                 listen(front: front)
-            case .finish: finish(trimQuiet: handsFree)
-            case .discard: cancel()
+            case .finish: dictation.finish(trimQuiet: handsFree)
+            case .discard: dictation.cancel()
             }
         }
         if phase == .listening {
@@ -135,7 +135,7 @@ extension AppModel {
         timer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(wait))
             guard !Task.isCancelled, let self else { return }
-            handle(handsFree ? .sound(loud: recorder.loudness(lastSeconds: 1) > Audio.quiet) : .tick)
+            handle(handsFree ? .sound(loud: dictation.loudness(lastSeconds: 1) > Audio.quiet) : .tick)
         }
     }
 

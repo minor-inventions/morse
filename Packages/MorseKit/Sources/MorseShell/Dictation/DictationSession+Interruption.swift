@@ -1,18 +1,17 @@
 import MorseContext
 import MorseCore
 import MorseDictation
-import MorseShell
 import MorseSpeech
 
-extension AppModel {
+extension DictationSession {
     /// A dead mic can leave hands-free listening stuck on its last loud chunk.
     /// Watch only this recording. Its release or Esc ends the watch too.
     func watchForMicStall(take: Int) async {
-        while takes.recording == take, phase == .listening, !Task.isCancelled {
+        while takes.recording == take, !Task.isCancelled {
+            guard host != nil else { return cancel() }
+            guard host?.phase == .listening else { return }
             if recorder.isStalled {
-                trigger.reset()
-                timer?.cancel()
-                keyMonitor.catchEscape(false)
+                host?.resetDictationKeys()
                 // Even if a chunk arrives while stop drains the tail, we ended
                 // the take ourselves, so it can never go to automatic paste.
                 return finish(trimQuiet: true, stalled: true)

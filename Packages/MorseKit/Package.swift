@@ -76,7 +76,9 @@ let package = Package(
         // Presentation, history and app settings. Only the shell connects both features.
         .target(
             name: "MorseShell",
-            dependencies: ["MorseContext", "MorseCore", "MorseDictation", "MorseDo", "MorseSpeech"]),
+            dependencies: [
+                "MorseAudio", "MorseContext", "MorseCore", "MorseDictation", "MorseDo", "MorseModels", "MorseSpeech",
+            ]),
         // The assistant's voice.
         .target(name: "MorseVoice", dependencies: ["MorseCore"]),
         // Marks drawn over the screen: circles, arrows, labels.

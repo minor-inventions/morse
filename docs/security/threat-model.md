@@ -134,7 +134,7 @@ or been recovered, so pastes never overlap. A slow recipient can still read late
   marked transient but not concealed. Clipboard managers that honor only
   `org.nspasteboard.ConcealedType`, the marker password managers use, could keep it.
   **Fixed:** text going to a password field or said under secure input is also marked
-  concealed (`Inserter.markers(concealed:)`, `App/AppModel/AppModel+Paste.swift`). Test:
+  concealed (`Inserter.markers(concealed:)`, `Packages/MorseKit/Sources/MorseShell/Dictation/DictationSession+Paste.swift`). Test:
   "Marked concealed on the clipboard".
 - **The restore race.** Morse used to put the old clipboard back a fixed 500 ms after every
   ⌘V. An app that read the clipboard later (a busy Electron app, a VM, a remote-desktop
@@ -368,7 +368,7 @@ Checks can prevent the next request but cannot recall one already sent.
   (people dictate Wi-Fi passwords and passphrases), impact medium. **Fixed:** with secure
   input on or a password field focused, the dictation runs as plain dictation and never
   reaches a provider (`Mode.next(cleanupOn:secret:)`,
-  `AppModel+Dictation.swift:135`). Test: "Never sent to a cleanup provider, switch on or
+  `MorseShell/Dictation/DictationSession.swift`). Test: "Never sent to a cleanup provider, switch on or
   off".
 - **The paste-last key kept it.** The password stayed in memory as "the last dictation",
   one key press away from being pasted again anywhere. **Fixed,** then gone: the paste-last

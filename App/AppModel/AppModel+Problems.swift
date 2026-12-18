@@ -52,7 +52,7 @@ extension AppModel {
         case .systemSettings:
             if let url = fix.url { NSWorkspace.shared.open(url) }
         case .morseSettings(let section):
-            // MorseCore names the section; an unknown name opens the first one.
+            // MorseDictation names the section; an unknown name opens the first one.
             openSettings(SettingsView.Section(rawValue: section) ?? .shortcuts)
         }
         dismissProblem()

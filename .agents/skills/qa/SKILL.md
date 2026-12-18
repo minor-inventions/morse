@@ -47,7 +47,7 @@ Set `last` to the previous version without its `v` prefix.
 
 ```bash
 git diff -M "v${last}..HEAD" --stat -- App/ \
-  Packages/MorseKit/Sources/{MorseInsert,MorseDictation/Paste,MorseDictation/Projects,MorseContext}
+  Packages/MorseKit/Sources/{MorseInsert,MorseDictation/Paste,MorseDictation/Projects,MorseContext,MorseShell/Dictation}
 ```
 
 ## 3. Report

@@ -12,36 +12,17 @@ import MorseSpeech
 import MorseVoice
 import Observation
 
-/// Hold the dictation key and talk, or tap it to talk hands-free:
-/// record → transcribe → paste.
-///
-/// Split by concern across `App/AppModel/`: this file holds the state, and each
-/// `AppModel+*.swift` extension one job. Members the extensions use are internal, not
-/// private, because Swift can't share private members across files. Views should still
-/// only read `phase`, `status`, `currentProblem` and `recent`.
+/// Connects the two feature hosts to macOS, the shared pill, settings and history.
 @MainActor
 @Observable
 final class AppModel {
-    enum Phase { case loading, idle, listening, working, problem }
-
-    var phase = Phase.loading {
+    var phase = Pill.Phase.loading {
         didSet {
             if phase != .problem { currentProblem = nil }
-            if phase != .working {
-                slowCleanup?.cancel()
-                slowCleanup = nil
-                cleaningWith = nil
-            }
+            if phase != .working { dictation.clearCleanupNotice() }
             showPill()
         }
     }
-    /// Who cleanup is waiting on, once it has taken longer than `slowCleanupAfter`.
-    var cleaningWith: String?
-    var slowCleanup: Task<Void, Never>?
-    /// Fast cleanups (most under a second) never name anyone; a slow one says who it waits
-    /// on, so it doesn't look stuck.
-    static let slowCleanupAfter: Duration = .milliseconds(1500)
-
     /// What went wrong, while `phase` is `.problem`: shown in the pill with its fix.
     var currentProblem: Problem?
     /// The front app's name while it has Secure Keyboard Entry on ("" if unknown):
@@ -98,13 +79,6 @@ final class AppModel {
             }
         }
     }
-    /// At key-down and through the last effect.
-    var privacy = TakePrivacy(front: nil)
-    /// The app in front when the key went down: where the text is going.
-    var frontName = ""
-    var frontBundleID: String?
-    var frontApp: FrontApp? { privacy.front }
-
     /// The menu bar mark: idle, listening, working, or something's wrong.
     /// Each is a template image in `Assets.xcassets`.
     var mark: Mark {
@@ -155,8 +129,6 @@ final class AppModel {
     let pill = PillPanel()
     /// The pill is open into the card, to write a request (`AppModel+Chat.swift`).
     var chatOpen = false
-    /// The mic’s destination, fixed before a click elsewhere or a run finishing can change it.
-    var chatTake: Chat.Draft.Recording?
     /// A request sent from the card is running: the chat stays up above the pill.
     var chatFollowsRun = false
     /// The panel beside System Settings while a permission is asked for.
@@ -166,39 +138,15 @@ final class AppModel {
     /// The dictation keys' hold-and-tap state machine.
     var trigger = Trigger(.oneKey(lone: false))
     var timer: Task<Void, Never>?
-    let recorder = Recorder()
     /// Starting the mic can take a few hundred ms. Doing it here, in order,
     /// keeps the main thread free to time key presses.
     let audio = DispatchQueue(label: "fyi.savi.morse.audio")
-    /// Register a released take before closing the mic.
-    @ObservationIgnored var takes = TakeQueue<Recording>()
-    var take: Int { takes.lastID }
+    let dictation: DictationSession
     #if DEBUG || LIVE_TEST
         /// `just live-test` only: a recording to play in place of the mic on the next listen.
         var liveTestFeed: (url: URL, gain: Float)?
     #endif
-    /// Context preparation uses no cleanup provider.
-    func pipeline() -> Pipeline? {
-        speechModels.engine.map { pipeline(speech: $0) }
-    }
-
-    func pipeline(speech: any SpeechToText, job: ReleasedTake? = nil) -> Pipeline {
-        Pipeline(
-            speech: speech, starter: .starter,
-            words: AppDefaults.dictionary,
-            cleanup: job.flatMap(cleanupForTake))
-    }
     let log = Log.make("app")
-    /// Finds the project Claude Code is working on in the terminal in front.
-    let projectLookup = ProjectLookup()
-    /// The recording's context and matcher, prepared while the user talks.
-    var preparedContext: Task<PreparedContext, Never>?
-    /// What kind of place was in front, known at once: if the project's words
-    /// aren't ready in time, rules still run in a terminal.
-    var place = Place.prose
-    /// How long key release → paste may wait for the project's words.
-    static let longestContextWait: Duration = .milliseconds(100)
-
     /// The voice on this Mac the user picked (Kokoro) once it's
     /// loaded, and which one it is; Apple's voice until then.
     var localVoice: (voice: any TextToSpeech, pick: LocalVoice)?
@@ -210,6 +158,8 @@ final class AppModel {
         let text = DownloadedText.app(removesReplaced: !testing)
         library = LocalLibrary(text: text)
         providers = ProviderSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys, localText: text)
+        dictation = DictationSession(
+            audio: audio, speechModels: speechModels, providers: providers, words: AppDefaults.dictionary)
         keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
         keepHistory = AppDefaults.shared.object(forKey: Self.historyKey) as? Bool ?? true
         if keepHistory {
@@ -221,6 +171,7 @@ final class AppModel {
         }
         scheduleHistoryExpiry()
         keyMonitor.onEvent = { [weak self] event, action in self?.handle(event, for: action) }
+        dictation.host = self
         doing.model = self
         keyMonitor.onControl = { [weak self] down in self?.doing.key(down: down) }
         keyMonitor.keepsEscape = { [weak self] in self?.doing.holdsEscape ?? false }

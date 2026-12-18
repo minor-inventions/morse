@@ -3,7 +3,6 @@ import MorseAudio
 import MorseContext
 import MorseDictation
 import MorseModels
-import MorseShell
 
 extension TakePrivacy {
     @discardableResult
@@ -14,7 +13,7 @@ extension TakePrivacy {
     }
 }
 
-extension AppModel {
+extension DictationSession {
     /// A take's context, timing and privacy flags as they were on release: what
     /// finishes a dictation reads these, never the model's live ones.
     @MainActor
@@ -29,8 +28,8 @@ extension AppModel {
         private let credential: Int
         private(set) var withheldCleanup = false
 
-        init(_ model: AppModel) {
-            id = model.take
+        init(_ model: DictationSession) {
+            id = model.takes.lastID
             chat = model.chatTake
             privacy = model.privacy
             lookup = model.preparedContext
@@ -68,8 +67,7 @@ extension AppModel {
 
     func processNext() {
         guard let recording = takes.next() else { return }
-        slowCleanup?.cancel()
-        cleaningWith = nil
+        clearCleanupNotice()
         Task {
             let job = recording.take
             if recording.interrupted {
@@ -85,12 +83,6 @@ extension AppModel {
         !Task.isCancelled && takes.processing == job.id
     }
 
-    func showResult(problem: Problem? = nil, status: String = "", landed: Bool = false) {
-        if let problem { return fail(problem) }
-        if landed { pill.landed() }
-        phase = .idle
-        self.status = status
-    }
 }
 
 /// Check again at the provider boundary. Local recognition can take time,
@@ -108,7 +100,7 @@ private struct TakeCleanup: Cleanup {
     }
 }
 
-extension AppModel {
+extension DictationSession {
     func cleanupForTake(_ job: ReleasedTake) -> (any Cleanup)? {
         // A correction is between the user and the running planner.
         if job.chat?.skipsCleanup == true { return nil }
