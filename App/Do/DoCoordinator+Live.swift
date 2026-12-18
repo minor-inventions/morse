@@ -7,7 +7,7 @@ import MorseShell
 extension DoCoordinator {
     var canStartLive: Bool {
         AppDefaults.launch.acceptsInput && model?.assistant.isOn == true && model?.assistant.liveEnabled == true
-            && takesRequests && !session.phase.isRunning && model?.trigger.isListening == false
+            && takesRequests && model?.trigger.isListening == false
     }
 
     func startLive() {
@@ -76,7 +76,7 @@ extension DoCoordinator {
 
     func finishLiveRequest(_ result: String) {
         guard let call else { return }
-        liveContext.finished(result)
+        liveContext.finished(result, awaitingAnswer: session.choices != nil)
         call.finishRequest(result)
     }
 

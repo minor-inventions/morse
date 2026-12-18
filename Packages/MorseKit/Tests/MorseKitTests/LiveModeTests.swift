@@ -154,14 +154,31 @@ import Testing
         #expect(try message(ask, after: 4) == .request(id: "1", text: "Do not send"))
     }
 
-    @Test func openAIAmbiguousPauseAsksForClarification() throws {
+    @Test(arguments: [true, false])
+    func openAIAmbiguousTurnAsksForClarification(overlap: Bool) throws {
         var dialogue = LiveDialogue(.openAI)
         let now = ContinuousClock.now
-        let later = now + .seconds(4)
+        let later = now + .seconds(overlap ? 0 : 4)
         _ = try dialogue.receive(Data(#"{"type":"session.input_transcript.delta","delta":"Do not "}"#.utf8), now: now)
+        if overlap {
+            let interruption = #"{"type":"session.output_transcript.delta","delta":"Okay"}"#
+            _ = try dialogue.receive(Data(interruption.utf8), now: now)
+        }
         _ = try dialogue.receive(Data(#"{"type":"session.input_transcript.delta","delta":"send"}"#.utf8), now: later)
         let ask = #"{"type":"session.delegation.created","delegation":{"target":"client","id":"a"}}"#
         #expect(try dialogue.receive(Data(ask.utf8), now: later) == .clarify("a"))
+    }
+
+    @Test func cancelledOfferCannotSignal() async {
+        let http = ProviderTestHTTP { _ in
+            Issue.record("Cancelled setup contacted a provider")
+            return (500, "")
+        }
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await LiveModel.openAI.answer(offer: "offer", key: "fake", http: http)
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
     }
 
     @Test func openAISignaling() async throws {
@@ -208,6 +225,20 @@ import Testing
         #expect(next.request("change it") == "change it")
     }
 
+    @Test func answersStayWithTheirOpenTask() {
+        var context = LiveContext()
+        _ = context.request("Email Bob")
+        context.finished("Which Bob?", awaitingAnswer: true)
+        #expect(context.request("Bob Smith").contains("Email Bob"))
+        context.finished("What should I say?", awaitingAnswer: true)
+        let request = context.request("I'm running late")
+        #expect(request.contains("Email Bob") && request.contains("Bob Smith"))
+        context.finished("Sent")
+        _ = context.request("Open Maps")
+        context.finished("Opened")
+        #expect(!context.request("Find a café").contains("Bob"))
+    }
+
     @Test func livePillTakesStopClicks() {
         let pill = Pill.assistant(.live(started: nil, step: nil))
         let area = Pill.clickArea(
@@ -220,6 +251,7 @@ import Testing
 @MainActor
 private final class FakeLivePeer: LiveMedia {
     var receive: ((Data?) -> Void)?
+    var disconnected = false
     var unmuted = false
     var closed = false
     var sent: [Data] = []
@@ -302,6 +334,25 @@ extension LiveModeTests {
         let result = try #require(JSONSerialization.jsonObject(with: data) as? [String: String])
         #expect(result["delegation_id"] == "a")
         #expect(result["content"] == "Stopped")
+    }
+
+    @MainActor @Test func disconnectedPeerRejectsLateReady() async {
+        let peer = FakeLivePeer()
+        let call = LiveCall(model: .openAI, idle: .seconds(60), permitted: { true })
+        let http = ProviderTestHTTP { _ in (200, #"{"transport":{"sdp":"answer"}}"#) }
+        let (finished, done) = AsyncStream<Void>.makeStream()
+        var failure: LiveFailure?
+        peer.answer = {
+            peer.disconnected = true
+            peer.event(#"{"type":"session.started"}"#)
+            done.finish()
+        }
+        defer { peer.answer = nil; call.stop() }
+        call.start(key: "fake", http: http, makePeer: { _ in peer }) {
+            if case .ended(let error) = $0 { failure = error; done.finish() }
+        }
+        for await _ in finished {}
+        #expect(failure == .connection && peer.closed && !peer.unmuted)
     }
 
     @MainActor @Test func privateScreenBeforeConnect() async {

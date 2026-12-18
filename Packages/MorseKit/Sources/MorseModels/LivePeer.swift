@@ -6,6 +6,7 @@ import MorseContext
 @MainActor
 protocol LiveMedia: AnyObject {
     var receive: ((Data?) -> Void)? { get set }
+    var disconnected: Bool { get }
     func offer() async throws -> String
     func accept(_ sdp: String) async throws
     func unmute()
@@ -76,6 +77,13 @@ final class LivePeer: NSObject, LiveMedia, RTCDataChannelDelegate {
     func accept(_ sdp: String) async throws {
         try Task.checkCancellation()
         try await peer.setRemoteDescription(RTCSessionDescription(type: .answer, sdp: sdp))
+    }
+
+    var disconnected: Bool {
+        switch peer.connectionState {
+        case .disconnected, .failed, .closed: true
+        default: false
+        }
     }
 
     func unmute() { if !closed { audio.isEnabled = true } }

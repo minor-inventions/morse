@@ -45,6 +45,7 @@ public final class LiveCall {
                 try? await Task.sleep(for: .seconds(1))
                 guard let self, !Task.isCancelled else { return }
                 if !permitted() { return fail(.privacy) }
+                if peer?.disconnected == true { return fail(.connection) }
                 if let failure = Self.timeout(since: active, connected: connectedAt != nil, idle: idle, now: .now) {
                     return fail(failure)
                 }
@@ -76,7 +77,7 @@ public final class LiveCall {
     }
 
     private func receive(_ data: Data?) {
-        guard let peer, let data else { return fail(.connection) }
+        guard let peer, !peer.disconnected, let data else { return fail(.connection) }
         do {
             switch try dialogue.receive(data) {
             case .ready:
@@ -100,7 +101,7 @@ public final class LiveCall {
                 pending = id
                 report?(.request(words))
             case .clarify(let id):
-                try peer.send(model.result("No fresh request. Ask the user to repeat it.", id: id))
+                try peer.send(model.result("Ask the user to repeat the complete request in one sentence.", id: id))
             case .closed: fail(.connection)
             case nil: break
             }

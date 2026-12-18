@@ -134,7 +134,7 @@ final class DoCoordinator {
     func refresh() {
         model?.showPill()
         // A how-to answer's mark stays while its answer is in the pill, then lingers.
-        if !visible { guide.finish() }
+        if shown.phase == .idle { guide.finish() }
         if holdsEscape {
             model?.keyMonitor.catchEscape(true)
         } else if take.state == .idle {

@@ -13,7 +13,7 @@ struct LiveDialogue {
     private var words = ""
     private var seen: Set<String> = []
     private var userTranscript: String?
-    private var answered = false
+    private var outputSinceInput = false
     private var incomplete = false
     private var lastWord: ContinuousClock.Instant?
 
@@ -30,16 +30,16 @@ struct LiveDialogue {
             (.google, "interaction.cancelled"), (.google, "interaction.requires_reconnection"):
             return .closed
         case (.openAI, "session.output_transcript.delta"):
-            answered = true
+            outputSinceInput = true
             return nil
         case (.openAI, "session.input_transcript.delta"):
             guard let text = json["delta"] as? String, !text.isEmpty else { return nil }
-            if answered {
-                resetWords()
-            } else if let lastWord, now - lastWord > .seconds(3) {
-                // OpenAI deltas have no turn ID. Never run just the suffix after a pause.
+            // Output can overlap the caller. A fragment of speech from the model
+            // never proves that the preceding user words belong to another turn.
+            if let lastWord, outputSinceInput || now - lastWord > .seconds(3) {
                 incomplete = true
             }
+            outputSinceInput = false
             return hear(text, now: now)
         case (.google, "output.transcript.start"):
             guard json["source"] as? String == "user", let id = json["transcript_id"] as? String else { return nil }
@@ -70,7 +70,7 @@ struct LiveDialogue {
     private mutating func resetWords() {
         words = ""
         lastWord = nil
-        answered = false
+        outputSinceInput = false
         incomplete = false
     }
 

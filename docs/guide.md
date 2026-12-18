@@ -364,7 +364,7 @@ on the paid tier. Reasoning, tools and your regular Assistant usage can cost ext
 
 Press your Assistant shortcut or click **Start Live** beside **Open Chat**. Both a tap
 and a hold start Live as soon as you press. **Releasing the keys keeps your microphone
-and main display shared.** Wait for the Live timer, then talk. You can interrupt spoken replies. When Morse hears more speech during
+and main display shared.** Wait for the Live timer, then talk. You can interrupt spoken replies. If a reply overlaps your command, Morse may ask you to repeat the full request. When Morse hears more speech during
 a computer request it stops that request, including any pending countdown. An action
 already taken cannot be undone this way. Live uses the provider’s voice regardless of
 **Speak replies**.
@@ -535,7 +535,7 @@ It goes online for these, and nothing else:
   including network addresses. Its data policies apply. Google may use free-tier input to
   improve its products. A detected password screen ends the session. Live conversations
   stay out of Morse’s saved history. A delegated request sends your transcribed words
-  and the previous Live request and outcome, if any, to the regular Assistant planner
+  and the previous Live task and outcome, including answers to its questions, to the regular Assistant planner
   with the same computer context and safety checks as Do it. The result goes back to the
   Live provider. Changing Drive mode, turning off Live or Assistant, starting dictation, or sleeping the display
   ends the session.
