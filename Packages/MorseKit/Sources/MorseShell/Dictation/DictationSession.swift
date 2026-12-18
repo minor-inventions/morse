@@ -167,6 +167,7 @@ public final class DictationSession {
     public func finish(trimQuiet: Bool, stalled: Bool = false) {
         guard let take = takes.recording else { return }
         guard let host else { return cancel() }
+        guard host.phase == .listening else { return }
         let job = ReleasedTake(self)
         let trace = job.trace
         takes.release(take)

@@ -9,6 +9,7 @@ extension DictationSession {
     func watchForMicStall(take: Int) async {
         while takes.recording == take, !Task.isCancelled {
             guard host != nil else { return cancel() }
+            guard host?.phase == .listening else { return }
             if recorder.isStalled {
                 host?.resetDictationKeys()
                 // Even if a chunk arrives while stop drains the tail, we ended

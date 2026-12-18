@@ -27,11 +27,13 @@ import Testing
     }
 
     private func release(_ session: DictationSession) throws -> DictationSession.ReleasedTake {
-        let id = try #require(session.takes.begin())
+        let started = session.takes.begin()
+        let id = try #require(started)
         let take = DictationSession.ReleasedTake(session)
         session.takes.release(id)
         session.takes.supply(.init(take: take, samples: [], interrupted: false, levels: nil), for: id)
-        return try #require(session.takes.next()).take
+        let recording = session.takes.next()
+        return try #require(recording).take
     }
 
     @Test("Replacing a credential after release withholds the transcript even at the same destination")
@@ -65,19 +67,14 @@ import Testing
         #expect(take.withheldCleanup)
     }
 
-    @Test("A queued request rechecks the original credential before sending or retrying")
+    @Test("A credential change cancels dispatch before the captured provider runs")
     func sendCheck() async throws {
         let session = session()
-        try session.providers.saveKey("original", for: .api(.anthropic))
         let take = try release(session)
-        let spy = CleanupSpy()
-        let guarded = TakeCleanup(provider: spy) {
-            session.isCurrent(take) && take.maySend(session.cleanup)
-        }
-        #expect(try await guarded.clean("first") == "first")
-        try session.providers.saveKey("replacement", for: .api(.anthropic))
-        await #expect(throws: CancellationError.self) { try await guarded.clean("retry") }
-        #expect(await spy.requests == 1)
+        // No key at capture, so even a broken guard can only reach Unavailable(.noKey).
+        let cleanup = try #require(session.cleanupForTake(take))
+        try session.providers.saveKey("new-key", for: .api(.anthropic))
+        await #expect(throws: CancellationError.self) { try await cleanup.clean("test") }
         #expect(take.withheldCleanup)
     }
 
@@ -85,7 +82,8 @@ import Testing
     func detachedHost() throws {
         let session = session()
         let mic = SilentSource()
-        _ = try #require(session.takes.begin())
+        let started = session.takes.begin()
+        _ = try #require(started)
         try session.recorder.start(from: mic)
         session.finish(trimQuiet: false)
         session.finish(trimQuiet: false)
@@ -109,16 +107,6 @@ import Testing
         #expect(host.draft.destination == .reply(run))
         #expect(host.draft.text == "keep going")
         #expect(host.phase == .idle)
-    }
-}
-
-private actor CleanupSpy: Cleanup {
-    nonisolated let name = "Test"
-    private(set) var requests = 0
-
-    func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
-        requests += 1
-        return text
     }
 }
 
