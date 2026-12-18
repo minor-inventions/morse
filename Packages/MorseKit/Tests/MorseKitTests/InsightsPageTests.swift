@@ -240,6 +240,15 @@ struct InsightsPageTests {
         #expect(page(totals).lines.last?.days.first?.mark.cells == 6)
     }
 
+    @Test func firstHopDoesNotPrintAMilestone() {
+        var totals = DailyTotals()
+        totals.add(said(10_000), at: now - 60, calendar: calendar)
+        #expect(page(totals).celebration == 10_000)
+        #expect(page(totals).milestone == nil)
+        let tomorrow = InsightsPage(totals, taught: 0, now: now + day, calendar: calendar, locale: locale)
+        #expect(tomorrow.celebration == nil)
+    }
+
     @Test("The milestone shows only on the day the running total passes it")
     func milestone() {
         var totals = DailyTotals()
@@ -262,6 +271,7 @@ struct InsightsPageTests {
         totals.add(said(240_000), at: now - 2 * day, calendar: calendar)
         totals.add(said(270_000), at: now - 60, calendar: calendar)
         #expect(page(totals).milestone == "500,000")
+        #expect(page(totals).celebration == 500_000)
         #expect(InsightsPage.milestone(before: 950_000, after: 1_000_000) == 1_000_000)
         #expect(InsightsPage.milestone(before: 1_000_000, after: 1_999_999) == nil)
         #expect(InsightsPage.milestone(before: 1_999_999, after: 3_100_000) == 3_000_000)

@@ -1,88 +1,6 @@
 import MorseShell
 import SwiftUI
 
-/// The window supplies local hover events. Only the companion observes this state.
-/// Keep a bounded direction, never a trail of pointer locations.
-@MainActor @Observable final class SidebarGaze {
-    nonisolated static let space = "Morse sidebar"
-    @ObservationIgnored var center: CGPoint?
-    private(set) var pose: Pose?
-
-    @ObservationIgnored private var motion = CompanionMotion()
-    @ObservationIgnored private var lastActivity = ContinuousClock.now
-    private(set) var asleep = false
-    private(set) var scratched: ContinuousClock.Instant?
-    private(set) var lag: CGSize = .zero
-    private(set) var moved: ContinuousClock.Instant?
-
-    private(set) var learned: ContinuousClock.Instant?
-
-    func learnedWord() {
-        wake()
-        learned = lastActivity
-    }
-
-    func wake() {
-        lastActivity = .now
-        if asleep { asleep = false }
-    }
-
-    func dozeWhenQuiet() async {
-        wake()
-        while !Task.isCancelled {
-            let bedtime = lastActivity + .seconds(30)
-            try? await Task.sleep(until: bedtime, clock: .continuous)
-            guard !Task.isCancelled else { return }
-            if ContinuousClock.now >= lastActivity + .seconds(30) {
-                asleep = true
-                return
-            }
-        }
-    }
-
-    func dragged(to origin: CGPoint) {
-        wake()
-        lag = motion.inertia(origin: origin, at: lastActivity)
-        moved = lastActivity
-    }
-
-    func settle() { lag = .zero }
-
-    func reset() {
-        wake()
-        scratched = nil
-        learned = nil
-        motion = CompanionMotion()
-        lag = .zero
-        pose = nil
-    }
-
-    struct Pose: Equatable {
-        let offset: CGSize
-        let openness: CGFloat
-        let lean: CGFloat
-    }
-
-    func follow(_ phase: HoverPhase) {
-        guard case .active(let point) = phase, let center else {
-            reset()
-            return
-        }
-        let dx = point.x - center.x
-        let dy = point.y - center.y
-        wake()
-        if motion.stroke(x: dx, y: dy, at: lastActivity) { scratched = lastActivity }
-        let distance = hypot(dx, dy)
-        // Ease through the middle instead of flipping at the tip of the pointer.
-        // Looking right at the companion opens its eyes a little wider.
-        let reach = hypot(distance, 64)
-        pose = Pose(
-            offset: CGSize(width: 2.8 * dx / reach, height: 2 * dy / reach),
-            openness: 1 + 0.24 * max(0, 1 - distance / 32),
-            lean: max(0, 1 - distance / 90) * dx / hypot(20, dx))
-    }
-}
-
 /// The same upright dot and capsule as the idle mark. The cutouts reveal
 /// whatever material is behind the head, even in a high-contrast appearance.
 struct SidebarCompanion: View {
@@ -95,6 +13,10 @@ struct SidebarCompanion: View {
     @State private var greeting: Date?
     @State private var clicks = 0
     @State private var blinking = false
+    @State private var greetings = 0
+    @State private var signal: CompanionSignal?
+    @State private var nextSignal = 0
+    @State private var lit = false
 
     @State private var pressing = false
     @State private var held = false
@@ -145,7 +67,16 @@ struct SidebarCompanion: View {
     private func greet() {
         gaze.wake()
         guard !copied, !held else { return }
+        if NSEvent.modifierFlags.contains(.option), !reduceMotion {
+            let signals = CompanionSignal.allCases
+            greeting = nil
+            signal = signals[nextSignal]
+            nextSignal = (nextSignal + 1) % signals.count
+            return
+        }
+        signal = nil
         if greeting == nil {
+            greetings += 1
             clicks = 1
             greeting = Date()
         } else if clicks < 3 {
@@ -155,7 +86,7 @@ struct SidebarCompanion: View {
     }
 
     private var atRest: Bool {
-        interactive && !pressing && !contented && !gaze.asleep
+        interactive && !pressing && !contented && !gaze.asleep && signal == nil
     }
 
     private var interactive: Bool {
@@ -212,6 +143,21 @@ struct SidebarCompanion: View {
         .accessibilityLabel("Say hello to Morse")
         .onChange(of: active) { greeting = nil }
         .onChange(of: copied) { greeting = nil }
+        .onChange(of: active && !reduceMotion && !copied) { signal = nil }
+        .task(id: signal) {
+            guard let signal else { return }
+            lit = false
+            try? await Task.sleep(for: .milliseconds(180))
+            for unit in signal.units {
+                guard !Task.isCancelled else { return }
+                lit = unit
+                try? await Task.sleep(for: .milliseconds(145))
+            }
+            guard !Task.isCancelled else { return }
+            lit = false
+            try? await Task.sleep(for: .milliseconds(300))
+            if !Task.isCancelled { self.signal = nil }
+        }
         .task(id: greeting) {
             guard greeting != nil else { return }
             let duration = clicks == 3 ? Self.dizzyDuration : Self.hello.duration
@@ -254,6 +200,9 @@ struct SidebarCompanion: View {
         let happy = interactive && contented
         return HStack(spacing: Look.Companion.gap) {
             Circle().frame(width: Look.Companion.dot, height: Look.Companion.dot)
+                .scaleEffect(signal == nil ? 1 : lit ? 1.24 : 0.65)
+                .opacity(signal == nil || lit ? 1 : 0.2)
+                .animation(.easeOut(duration: 0.05), value: lit)
                 .offset(y: beat.dot + (squish ? -3 : sleepy ? 2 : 0))
             Capsule()
                 .frame(width: Look.Companion.head.width, height: Look.Companion.head.height)
@@ -321,7 +270,12 @@ struct SidebarCompanion: View {
                         )
                         .frame(width: 7)
                 }
-                .offset(closed ? .zero : towardWord ? CGSize(width: 2.6, height: 1.5) : looking)
+                .scaleEffect(x: greeting != nil && greetings.isMultiple(of: 7) ? -1 : 1, y: 1)
+                .offset(
+                    signal != nil
+                        ? CGSize(width: -2.8, height: 0)
+                        : closed ? .zero : towardWord ? CGSize(width: 2.6, height: 1.5) : looking
+                )
                 .animation(.spring(duration: 0.23, bounce: 0.25), value: gaze.lag)
                 .animation(reduceMotion || !active ? nil : .smooth(duration: Look.Motion.hover), value: pose)
             }

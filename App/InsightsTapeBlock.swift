@@ -98,7 +98,8 @@ struct InsightsTapeBlock: View {
         let number = line.isThisWeek && !stacked ? readout.milestone : nil
         return TapeLine(
             marks: line.days.map(\.mark), scale: .page, companion: line.isThisWeek,
-            hovered: line.days.first { $0.date == hovered }?.mark.start, looksUp: number != nil
+            hovered: line.days.first { $0.date == hovered }?.mark.start, looksUp: number != nil,
+            celebration: line.isThisWeek ? readout.celebration : nil
         )
         .overlay(alignment: .topLeading) { pointers(line) }
         .overlay(alignment: .topLeading) { number.map { milestone($0, after: line) } }
