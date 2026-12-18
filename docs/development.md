@@ -85,12 +85,12 @@ key up    → too quiet? stop here: silence never reaches a model
           → spelling: starter words, project names, learned fixes, your words
           → text rules like localhost:3000 (terminals, editors, AI chats only)
           → optional cleanup and reply checks
-          → check the starting process before sending ⌘V (MorseInsert)
+          → check the starting process before sending ⌘V (MorseDictation)
 ```
 
-`MorsePipeline` runs everything from the audio to the text, and both the app and `just eval`
+`MorseDictation` runs everything from the audio to the text, and both the app and `just eval`
 use it. Earlier builds measured about 230–265 ms from release to paste without cleanup.
-The stages and their order are in `Packages/MorseKit/Sources/MorsePipeline/Pipeline.swift`.
+The stages and their order are in `Packages/MorseKit/Sources/MorseDictation/Pipeline.swift`.
 Each dictation is traced from key release to ⌘V in `MorseCore/Trace.swift`: span names and
 milliseconds, never text.
 

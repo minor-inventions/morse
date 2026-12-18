@@ -1,9 +1,9 @@
-import MorseCodeWords
 import MorseContext
 import MorseCore
-import MorsePipeline
 import MorseSpeech
 import Testing
+
+@testable import MorseDictation
 
 /// Exercise the same spelling, near-miss and rule stages as a real dictation.
 /// Only the speech model is a fixture.

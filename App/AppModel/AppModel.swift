@@ -4,10 +4,9 @@ import Carbon
 import MorseAudio
 import MorseContext
 import MorseCore
-import MorseInsert
+import MorseDictation
 import MorseKeys
 import MorseModels
-import MorsePipeline
 import MorseShell
 import MorseSpeech
 import MorseVoice

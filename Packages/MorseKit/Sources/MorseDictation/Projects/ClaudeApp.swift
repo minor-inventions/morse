@@ -1,4 +1,5 @@
 import Foundation
+import MorseContext
 import MorseCore
 
 /// The Claude desktop app's Code tab runs each session as a `claude` process under the app,

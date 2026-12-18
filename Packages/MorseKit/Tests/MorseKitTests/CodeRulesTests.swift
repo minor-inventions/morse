@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import MorseCore
+@testable import MorseDictation
 
 /// What the rules make of `text` in a terminal.
 func ruled(_ text: String) -> String {

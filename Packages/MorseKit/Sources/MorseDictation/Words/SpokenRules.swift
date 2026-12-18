@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 
 /// Flags and numbers said out loud: "dash dash release" → `--release`,
 /// "port eighty eighty" → `port 8080`. Each needs a trigger plain English
@@ -147,14 +148,7 @@ enum SpokenRules {
     }
 }
 
-/// Number words to digits.
-enum Numbers {
-    static let ones = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
-    static let teens = [
-        "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
-    ]
-    static let tens = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
-
+extension Numbers {
     /// One number word, for patterns. "oh" and "o" are a zero inside a number.
     static let word: String = {
         let all = ones + teens + tens.filter { !$0.isEmpty } + ["hundred", "thousand", "oh", "o"]
@@ -223,5 +217,12 @@ enum Numbers {
             }
         }
         return total + current
+    }
+}
+
+extension TextRules {
+    /// The last word of `text`, as written ("" if none).
+    static func lastWord(_ text: String) -> String {
+        String(text.reversed().drop(while: { $0 == " " }).prefix(while: { !$0.isWhitespace }).reversed())
     }
 }

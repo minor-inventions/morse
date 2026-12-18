@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 
 extension TextRules {
     /// Morse's rules, in the order they run.

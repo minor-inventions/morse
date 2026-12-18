@@ -3,8 +3,8 @@ import Synchronization
 import Testing
 
 @testable import MorseCore
+@testable import MorseDictation
 @testable import MorseModels
-@testable import MorsePipeline
 
 /// Stands in for the cleanup model. Replies with `reply`, or throws, at once or after
 /// `delay` on the test's clock, and remembers what it was sent.

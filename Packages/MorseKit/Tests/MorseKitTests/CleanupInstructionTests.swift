@@ -1,7 +1,8 @@
 import MorseCore
 import MorseModels
-import MorsePipeline
 import Testing
+
+@testable import MorseDictation
 
 @Suite struct CleanupInstructionTests {
     @Test("Changing “without” to “with” reverses the instruction")

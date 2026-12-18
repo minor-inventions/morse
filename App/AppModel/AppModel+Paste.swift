@@ -1,9 +1,8 @@
 import AppKit
 import MorseContext
 import MorseCore
-import MorseInsert
+import MorseDictation
 import MorseModels
-import MorsePipeline
 import MorseShell
 
 /// The text lands: pasted (or copied), listed in Dictation, and maybe kept.

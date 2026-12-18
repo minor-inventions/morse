@@ -1,8 +1,9 @@
 import MorseContext
 import MorseCore
-import MorseInsert
 import MorseShell
 import Testing
+
+@testable import MorseDictation
 
 @Suite struct TakeQueueTests {
     @MainActor @Test("A password or either secure app stays private through a route change and release")

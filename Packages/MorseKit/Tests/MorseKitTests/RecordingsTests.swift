@@ -2,8 +2,8 @@ import Foundation
 import Testing
 
 @testable import MorseCore
+@testable import MorseDictation
 @testable import MorseEval
-@testable import MorsePipeline
 
 private func prompt(_ id: String, expected: String = "Run just check.", codeWords: [String] = ["just check"])
     -> Prompt

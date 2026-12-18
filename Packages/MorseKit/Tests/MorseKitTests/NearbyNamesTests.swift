@@ -1,9 +1,10 @@
 import Foundation
 import MorseContext
 import MorseCore
-import MorsePipeline
 import Synchronization
 import Testing
+
+@testable import MorseDictation
 
 private let terminal = FrontApp(name: "Terminal", bundleID: "com.apple.Terminal", pid: 1)
 private let notes = FrontApp(name: "Notes", bundleID: "com.apple.Notes", pid: 1)

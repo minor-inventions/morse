@@ -1,8 +1,8 @@
 import Foundation
-import MorsePipeline
 import Testing
 
 @testable import MorseCore
+@testable import MorseDictation
 
 @Suite struct LearnedWordsTests {
     private let scratch = TestFolder()

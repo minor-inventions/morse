@@ -1,8 +1,9 @@
 import MorseCore
 import MorseModels
-import MorsePipeline
 import MorseSpeech
 import Testing
+
+@testable import MorseDictation
 
 private actor LocalSpeech: SpeechToText {
     nonisolated let name = "Synthetic speech"

@@ -2,7 +2,7 @@ import Foundation
 import MorseCore
 import Testing
 
-@testable import MorseCodeWords
+@testable import MorseDictation
 
 @Suite struct CodeWordsTests {
     @Test(

@@ -1,9 +1,9 @@
 import Foundation
 import MorseCore
-import MorsePipeline
 import MorseSpeech
 import Testing
 
+@testable import MorseDictation
 @testable import MorseModels
 
 @Suite struct DictationIntegrationTests {

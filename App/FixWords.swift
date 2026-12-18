@@ -1,4 +1,5 @@
 import MorseCore
+import MorseDictation
 import SwiftUI
 
 /// A dictation as words you can click. Click one it got wrong (shift-click another to

@@ -1,5 +1,6 @@
 import Foundation
 import MorseCore
+import MorseDictation
 
 /// The last week of what you said, on this Mac, and
 /// click-to-fix.

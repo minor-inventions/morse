@@ -1,5 +1,6 @@
 import Foundation
 import MorseCore
+import MorseDictation
 import MorseModels
 
 /// Where Morse keeps its preferences. Normally the user's own. A `MORSE_SNAPSHOTS` run

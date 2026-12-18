@@ -31,7 +31,7 @@ public struct TextRules: Sendable {
     public static let spelling = "words"
 
     /// The source near misses of real names are written as (`NearMisses` in
-    /// MorseCodeWords). Like the spelling stage's, rules never edit inside them.
+    /// MorseDictation). Like the spelling stage's, rules never edit inside them.
     public static let nearMiss = "code-near-miss"
 
     /// Sources whose spans no rule writes inside.
@@ -79,10 +79,5 @@ public struct TextRules: Sendable {
             guard let replacement = transform(groups, before), let range = Range(match.range) else { return nil }
             return Edit(range: range, replacement: replacement)
         }
-    }
-
-    /// The last word of `text`, as written ("" if none).
-    static func lastWord(_ text: String) -> String {
-        String(text.reversed().drop(while: { $0 == " " }).prefix(while: { !$0.isWhitespace }).reversed())
     }
 }

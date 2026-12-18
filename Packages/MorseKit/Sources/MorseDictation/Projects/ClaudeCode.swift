@@ -1,4 +1,5 @@
 import Foundation
+import MorseContext
 import MorseCore
 
 /// Finds the project the terminal in front is working in, from the process tree

@@ -1,8 +1,8 @@
 import Foundation
 import MorseCore
-import MorsePipeline
 import Testing
 
+@testable import MorseDictation
 @testable import MorseModels
 @testable import MorseSpeech
 

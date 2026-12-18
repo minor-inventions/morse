@@ -3,7 +3,7 @@ import MorseContext
 import MorseCore
 import Testing
 
-@testable import MorseCodeWords
+@testable import MorseDictation
 
 /// Names as a project scan or the screen gives them.
 private func names(files: [String] = [], symbols: [String] = []) -> WordList {

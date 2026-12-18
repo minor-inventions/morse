@@ -3,6 +3,7 @@ import Testing
 
 @testable import MorseContext
 @testable import MorseCore
+@testable import MorseDictation
 
 @Suite struct RevisionTests {
     @Test("An edit records its source and the span it wrote; earlier spans move with the text")

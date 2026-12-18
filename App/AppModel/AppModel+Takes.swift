@@ -1,8 +1,8 @@
 import Foundation
 import MorseContext
 import MorseCore
+import MorseDictation
 import MorseModels
-import MorsePipeline
 import MorseShell
 
 extension TakePrivacy {
