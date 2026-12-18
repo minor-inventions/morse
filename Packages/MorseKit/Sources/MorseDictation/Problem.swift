@@ -7,6 +7,7 @@ public enum Problem: Equatable, Sendable {
     case pasteNotAllowed
     case pasteAppChanged
     case pasteAppUnknown
+    case copyFailed
     case privatePasteStopped
     case privatePasteNotAllowed
     /// Morse is running from where it was downloaded (macOS runs it from a random folder),
@@ -55,6 +56,7 @@ public enum Problem: Equatable, Sendable {
         switch self {
         case .pasteNotAllowed: "Copied, not pasted. Morse needs Accessibility to paste."
         case .pasteAppChanged: "Copied: you switched apps."
+        case .copyFailed: "Couldn’t copy the dictation to the clipboard."
         case .pasteAppUnknown: "Copied. Couldn't verify the app."
         case .privatePasteStopped: "Couldn't verify the original app. Nothing copied or pasted."
         case .privatePasteNotAllowed: "Nothing copied or pasted. Morse needs Accessibility."
@@ -81,7 +83,7 @@ public enum Problem: Equatable, Sendable {
         case .modelFailed, .modelDidntMatch: ("Settings…", .morseSettings("speech"))
         case .cleanup: ("Settings…", .morseSettings("cleanup"))
         case .notInApplications, .askedForMic, .micWontStart, .micInterrupted, .transcribeFailed, .pasteAppChanged,
-            .pasteAppUnknown,
+            .pasteAppUnknown, .copyFailed,
             .privatePasteStopped:
             nil
         }

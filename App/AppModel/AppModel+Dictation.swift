@@ -1,3 +1,4 @@
+import AppKit
 import MorseAudio
 import MorseContext
 import MorseDictation
@@ -52,6 +53,25 @@ extension AppModel: DictationHost {
     func saveDictation() {
         saveHistory()
         saveTotals()
+    }
+
+    func showCopied(_ text: String) {
+        clearCopyPreview()
+        copyPreview = text
+        showResult(problem: nil, status: "Ready. \(howTo)", landed: false)
+        AccessibilityNotification.Announcement("Dictation copied to the clipboard. Press Command V to paste.").post()
+        copyExpiry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled, let self else { return }
+            clearCopyPreview()
+            showPill()
+        }
+    }
+
+    func clearCopyPreview() {
+        copyExpiry?.cancel()
+        copyExpiry = nil
+        copyPreview = nil
     }
 
     func showResult(problem: Problem?, status: String, landed: Bool) {

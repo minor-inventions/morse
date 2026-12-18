@@ -57,9 +57,13 @@ extension DictationSession {
             return
         }
         let frontApp = job.front
-        let privatePaste = job.privacy.refresh()
+        let focus = job.privacy.secret ? FocusedField.Focus.unknown : FocusedField.pasteFocus()
+        let privatePaste = job.privacy.check(
+            current: FrontApp.current(), passwordField: focus == .password, secureInput: SecureInput.isSecret(front:))
         let passwordField = job.privacy.passwordField
-        let target = PasteTarget(pid: job.privacy.pastePID, secureInput: privatePaste, passwordField: passwordField)
+        let target = PasteTarget(
+            pid: job.privacy.pastePID, secureInput: privatePaste, passwordField: passwordField,
+            focus: focus, app: frontApp)
         let result = trace.measure("paste") { Inserter.paste(text, target: target) }
         if case .failed(.badKey) = report, job.matchesCleanup(cleanup), let provider = cleanup.provider {
             providers.rejectKey(.api(provider))
@@ -73,6 +77,11 @@ extension DictationSession {
                 // The pill shows the bright mark a moment, so you see it landed.
                 showResult(status: summary, landed: true)
             }
+        case .copyFailed:
+            // Keep ordinary text available in Dictation even if the clipboard refused it.
+            showResult(problem: .copyFailed)
+        case .copyForLater, .copy(.pasteAppUnknown):
+            host.showCopied(text)
         case .copy(let reason), .discard(let reason):
             if reason.fix?.action == .accessibility { host.askForAccessibilityOnce() }
             showResult(problem: reason)

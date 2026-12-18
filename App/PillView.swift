@@ -155,6 +155,26 @@ private struct PillFace: View {
             .frame(height: 30)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(pill == .working ? "Morse is working" : cleaningLabel(pill))
+        case .copied:
+            if case .copied(let text) = pill {
+                VStack(alignment: .leading, spacing: Look.Space.x4) {
+                    HStack(spacing: Look.Space.x6) {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Look.success)
+                        Text("Copied to clipboard").font(Look.bodyMedium)
+                        Text("⌘V to paste").font(Look.callout).opacity(0.78)
+                    }
+                    Text(verbatim: text)
+                        .font(Look.callout)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .privacySensitive()
+                }
+                .foregroundStyle(Look.capsuleInk)
+                .padding(.horizontal, Look.Space.x24)
+                .padding(.vertical, Look.Space.x12)
+                .frame(maxWidth: 400)
+                .accessibilityElement(children: .combine)
+            }
         case .problem:
             if case .problem(let problem) = pill { ProblemFace(problem: problem, model: model) }
         case .hint:
