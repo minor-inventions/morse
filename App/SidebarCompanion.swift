@@ -1,31 +1,77 @@
+import MorseShell
 import SwiftUI
 
-/// The window supplies local hover events. Only the eyes observe this state.
+/// The window supplies local hover events. Only the companion observes this state.
 /// Keep a bounded direction, never a trail of pointer locations.
 @MainActor @Observable final class SidebarGaze {
     nonisolated static let space = "Morse sidebar"
     @ObservationIgnored var center: CGPoint?
     private(set) var pose: Pose?
 
+    @ObservationIgnored private var motion = CompanionMotion()
+    @ObservationIgnored private var lastActivity = ContinuousClock.now
+    private(set) var asleep = false
+    private(set) var scratched: ContinuousClock.Instant?
+    private(set) var lag: CGSize = .zero
+    private(set) var moved: ContinuousClock.Instant?
+
+    func wake() {
+        lastActivity = .now
+        if asleep { asleep = false }
+    }
+
+    func dozeWhenQuiet() async {
+        wake()
+        while !Task.isCancelled {
+            let bedtime = lastActivity + .seconds(30)
+            try? await Task.sleep(until: bedtime, clock: .continuous)
+            guard !Task.isCancelled else { return }
+            if ContinuousClock.now >= lastActivity + .seconds(30) {
+                asleep = true
+                return
+            }
+        }
+    }
+
+    func dragged(to origin: CGPoint) {
+        wake()
+        lag = motion.inertia(origin: origin, at: lastActivity)
+        moved = lastActivity
+    }
+
+    func settle() { lag = .zero }
+
+    func reset() {
+        wake()
+        scratched = nil
+        motion = CompanionMotion()
+        lag = .zero
+        pose = nil
+    }
+
     struct Pose: Equatable {
         let offset: CGSize
         let openness: CGFloat
+        let lean: CGFloat
     }
 
     func follow(_ phase: HoverPhase) {
         guard case .active(let point) = phase, let center else {
-            pose = nil
+            reset()
             return
         }
         let dx = point.x - center.x
         let dy = point.y - center.y
+        wake()
+        if motion.stroke(x: dx, y: dy, at: lastActivity) { scratched = lastActivity }
         let distance = hypot(dx, dy)
         // Ease through the middle instead of flipping at the tip of the pointer.
         // Looking right at the companion opens its eyes a little wider.
         let reach = hypot(distance, 64)
         pose = Pose(
             offset: CGSize(width: 2.8 * dx / reach, height: 2 * dy / reach),
-            openness: 1 + 0.24 * max(0, 1 - distance / 32))
+            openness: 1 + 0.24 * max(0, 1 - distance / 32),
+            lean: max(0, 1 - distance / 90) * dx / hypot(20, dx))
     }
 }
 
@@ -41,6 +87,10 @@ struct SidebarCompanion: View {
     @State private var greeting: Date?
     @State private var clicks = 0
     @State private var blinking = false
+
+    @State private var pressing = false
+    @State private var held = false
+    @State private var contented = false
 
     private struct Beat {
         var dot: CGFloat = 0
@@ -83,7 +133,8 @@ struct SidebarCompanion: View {
     private static let dizzyDuration = 1.25
 
     private func greet() {
-        guard !copied else { return }
+        gaze.wake()
+        guard !copied, !held else { return }
         if greeting == nil {
             clicks = 1
             greeting = Date()
@@ -93,7 +144,11 @@ struct SidebarCompanion: View {
         }
     }
 
-    private var canBlink: Bool {
+    private var atRest: Bool {
+        interactive && !pressing && !contented && !gaze.asleep
+    }
+
+    private var interactive: Bool {
         active && !reduceMotion && !copied && greeting == nil
     }
 
@@ -105,7 +160,32 @@ struct SidebarCompanion: View {
             .frame(height: Look.Row.navigation)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CompanionPress(pressing: $pressing))
+        .modifier(CompanionActivity(gaze: gaze, enabled: active && !reduceMotion, selection: selection))
+        .task(id: pressing && interactive) {
+            guard pressing && interactive else {
+                // The button action and release can arrive in either order.
+                await Task.yield()
+                if !Task.isCancelled { held = false }
+                return
+            }
+            gaze.wake()
+            contented = false
+            try? await Task.sleep(for: .milliseconds(240))
+            if !Task.isCancelled && interactive { held = true }
+        }
+        .task(id: gaze.scratched) {
+            guard gaze.scratched != nil, interactive, !pressing else {
+                contented = false
+                return
+            }
+            contented = true
+            try? await Task.sleep(for: .milliseconds(850))
+            if !Task.isCancelled { contented = false }
+        }
+        .task(id: atRest) {
+            if atRest { await gaze.dozeWhenQuiet() }
+        }
         .accessibilityLabel("Say hello to Morse")
         .onChange(of: active) { greeting = nil }
         .onChange(of: copied) { greeting = nil }
@@ -115,9 +195,9 @@ struct SidebarCompanion: View {
             try? await Task.sleep(for: .seconds(duration))
             if !Task.isCancelled { greeting = nil }
         }
-        .task(id: canBlink) {
+        .task(id: atRest) {
             blinking = false
-            guard canBlink else { return }
+            guard atRest else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(Double.random(in: 5...10)))
                 guard !Task.isCancelled else { return }
@@ -145,15 +225,20 @@ struct SidebarCompanion: View {
     }
 
     private func mark(_ beat: Beat) -> some View {
-        HStack(spacing: Look.Companion.gap) {
+        let lean = interactive && !gaze.asleep && !held && !contented ? gaze.pose?.lean ?? 0 : 0
+        let sleepy = interactive && gaze.asleep
+        let squish = interactive && held
+        let happy = interactive && contented
+        return HStack(spacing: Look.Companion.gap) {
             Circle().frame(width: Look.Companion.dot, height: Look.Companion.dot)
-                .offset(y: beat.dot)
+                .offset(y: beat.dot + (squish ? -3 : sleepy ? 2 : 0))
             Capsule()
                 .frame(width: Look.Companion.head.width, height: Look.Companion.head.height)
                 .overlay { eyes(beat).blendMode(.destinationOut) }
                 .compositingGroup()
-                .rotationEffect(.degrees(beat.tilt))
-                .offset(y: beat.lift)
+                .scaleEffect(x: squish ? 1.13 : 1, y: squish ? 0.63 : 1, anchor: .bottom)
+                .rotationEffect(.degrees(beat.tilt + lean * 7 + (sleepy ? -9 : happy ? 7 : 0)))
+                .offset(x: lean * 2, y: beat.lift + (sleepy ? 2 : happy ? -1.5 : 0))
                 .onGeometryChange(for: CGPoint.self) { geometry in
                     let rect = geometry.frame(in: .named(SidebarGaze.space))
                     return CGPoint(x: rect.midX, y: rect.midY)
@@ -162,12 +247,17 @@ struct SidebarCompanion: View {
                 }
         }
         .foregroundStyle(Look.ink)
+        .animation(.smooth(duration: 0.22), value: lean)
+        .animation(.smooth(duration: 0.18), value: happy)
+        .animation(squish ? .easeOut(duration: 0.14) : .spring(duration: 0.48, bounce: 0.48), value: squish)
+        .animation(sleepy ? .easeInOut(duration: 1.2) : .spring(duration: 0.45, bounce: 0.4), value: sleepy)
+        .transaction { if reduceMotion || !active { $0.animation = nil } }
     }
 
     private func eyes(_ beat: Beat) -> some View {
         let pose = active && !reduceMotion && !copied ? gaze.pose : nil
         return Group {
-            if copied {
+            if copied || (interactive && contented) {
                 Path { path in
                     for x: CGFloat in [4, 11] {
                         path.move(to: CGPoint(x: x - 2, y: 6))
@@ -193,14 +283,21 @@ struct SidebarCompanion: View {
                     }
                 }
             } else {
-                let height = blinking ? 1.6 : 5.75 * (pose?.openness ?? 1)
+                let closed = interactive && (gaze.asleep || held)
+                let width = closed ? 4.5 : 2.5
+                let height = closed || (interactive && blinking) ? 1.6 : 5.75 * (pose?.openness ?? 1)
+                let looking = interactive && gaze.lag != .zero ? gaze.lag : pose?.offset ?? resting
                 HStack(spacing: 0) {
-                    Capsule().frame(width: 2.5, height: height).frame(width: 7)
+                    Capsule().frame(width: width, height: height).frame(width: 7)
                     Capsule()
-                        .frame(width: 4.5 - 2 * beat.wink, height: 1.7 + (height - 1.7) * beat.wink)
+                        .frame(
+                            width: 4.5 + (width - 4.5) * beat.wink,
+                            height: 1.7 + (height - 1.7) * beat.wink
+                        )
                         .frame(width: 7)
                 }
-                .offset(pose?.offset ?? resting)
+                .offset(closed ? .zero : looking)
+                .animation(.spring(duration: 0.23, bounce: 0.25), value: gaze.lag)
                 .animation(reduceMotion || !active ? nil : .smooth(duration: Look.Motion.hover), value: pose)
             }
         }
@@ -215,5 +312,33 @@ struct SidebarCompanion: View {
         case .insights: return CGSize(width: -1.15, height: 1.35)
         case .settings: return CGSize(width: -1.25, height: 1.55)
         }
+    }
+}
+
+private struct CompanionPress: ButtonStyle {
+    @Binding var pressing: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.onChange(of: configuration.isPressed) { pressing = configuration.isPressed }
+    }
+}
+
+private struct CompanionActivity: ViewModifier {
+    let gaze: SidebarGaze
+    let enabled: Bool
+    let selection: MainView.Page
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: selection) { gaze.wake() }
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didMoveNotification)) { note in
+                guard enabled, let window = note.object as? NSWindow, window === MainWindow.window else { return }
+                gaze.dragged(to: window.frame.origin)
+            }
+            .task(id: gaze.moved) {
+                guard gaze.moved != nil else { return }
+                try? await Task.sleep(for: .milliseconds(70))
+                if !Task.isCancelled { gaze.settle() }
+            }
     }
 }
