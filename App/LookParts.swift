@@ -31,14 +31,13 @@ struct SidebarLayout<Sidebar: View, Page: View>: View {
                 HStack(spacing: Look.Space.x8) {
                     SidebarCompanion(gaze: gaze, selection: selection, copied: copied)
                     Text("Morse").tracking(Look.displayTracking).font(Look.wordmark)
+                        .accessibilityAddTraits(.isHeader)
                 }
                 .foregroundStyle(Look.ink)
                 .padding(.leading, Look.Space.x16 + Look.Space.x2)
                 .frame(minHeight: Look.Row.navigation)
                 .padding(.top, Look.titleRow - Look.Row.inset)
                 .padding(.bottom, Look.Row.inset)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
                 sidebar
             }
             .frame(maxHeight: .infinity, alignment: .top)
