@@ -3,7 +3,7 @@ import Testing
 @testable import MorseModels
 
 @MainActor
-@Suite struct CleanupConnectionTests {
+@Suite struct CleanupCredentialBindingTests {
     @Test("A saved key only builds a connection for its selected provider and server")
     func selection() throws {
         let fixture = ProviderFixture()
