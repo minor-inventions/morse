@@ -71,7 +71,7 @@ is private to Savi.
   Contrast (`-contrast`, `-contrast-dark`).
 - **Pickers**: a control in the window that chooses a value (Dictation's app filter, a
   shortcut's suggestions, a provider's model list) opens a sheet with `PaperPicker`
-  (`App/PaperPicker.swift`, `App/PaperSheet.swift`, logic in `MorseCore/PickList.swift`).
+  (`App/PaperPicker.swift`, `App/PaperSheet.swift`, logic in `MorseShell/Settings/PickList.swift`).
   Its trigger names the value (the app's icon and name, a key cap) with a quiet `chevron.down`
   after it. The sheet is Liquid Glass like the system's menus, with `Look.paper` behind the
   rows (`Look.Glass`) so they read over any page, and `Look.Float`'s shadow (`PaperSurface`).

@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 
 /// Where history lives: one JSON file in `~/Library/Application Support/Morse/` (Morse Dev:
 /// `Morse Dev/`, `AppIdentity`), which

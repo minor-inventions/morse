@@ -1,8 +1,8 @@
 import Foundation
-import MorseCore
 import Testing
 
 @testable import MorseDictation
+@testable import MorseSpeech
 
 @Suite struct CodeWordsTests {
     @Test(

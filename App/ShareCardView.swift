@@ -1,5 +1,5 @@
 import AppKit
-import MorseCore
+import MorseShell
 import SwiftUI
 
 /// The Terminal card (spec #251, board P7), 1200 × 630 points. `ShareCard` holds only numbers,

@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import MorseCore
+@testable import MorseSpeech
 
 @Suite struct TranscriptTests {
     @Test func dropsNoiseMarkers() {

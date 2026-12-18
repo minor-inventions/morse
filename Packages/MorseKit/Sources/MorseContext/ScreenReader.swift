@@ -1,6 +1,5 @@
 import AppKit
 import ApplicationServices
-import MorseCore
 
 /// Reads apps' windows and controls through Accessibility, which Morse already holds for
 /// pasting: no new permission. Never a secure field's value.

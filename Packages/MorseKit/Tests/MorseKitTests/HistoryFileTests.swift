@@ -2,6 +2,8 @@ import Foundation
 import MorseCore
 import Testing
 
+@testable import MorseShell
+
 @Suite("History on disk")
 struct HistoryFileTests {
     let nine = Date(timeIntervalSince1970: 1_800_000_000)

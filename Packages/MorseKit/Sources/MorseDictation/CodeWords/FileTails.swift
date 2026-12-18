@@ -1,5 +1,4 @@
 import Foundation
-import MorseCore
 
 /// A file name whose "dot swift" blurred when said fast: "app model docs work", "app model
 /// dots web", "app model that's what", "app mode swift" → `AppModel.swift`, when that file

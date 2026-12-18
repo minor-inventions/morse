@@ -245,7 +245,7 @@ public final class DrawnMark {
         }
     }
 
-    static func timing(of part: Part) -> Pill.Timing {
+    static func timing(of part: Part) -> MotionTiming {
         if case .stroke = part { return MarkMotion.draw }
         return MarkMotion.appear
     }
@@ -303,7 +303,7 @@ public final class DrawnMark {
             case .stroke(let layer, _):
                 layer.add(Self.animation("strokeEnd", from: 0, to: 1, timing, at: begin), forKey: "in")
                 layer.add(
-                    Self.animation("opacity", from: 0, to: 1, Pill.Timing(.easeOut, timing.duration / 4), at: begin),
+                    Self.animation("opacity", from: 0, to: 1, MotionTiming(.easeOut, timing.duration / 4), at: begin),
                     forKey: "fade")
             case .grow(let layer, _):
                 layer.add(Self.animation("opacity", from: 0, to: 1, timing, at: begin), forKey: "in")
@@ -360,7 +360,7 @@ public final class DrawnMark {
         CATransaction.commit()
     }
 
-    private static func animation(_ key: String, from: Any, to: Any, _ timing: Pill.Timing, at begin: CFTimeInterval)
+    private static func animation(_ key: String, from: Any, to: Any, _ timing: MotionTiming, at begin: CFTimeInterval)
         -> CABasicAnimation
     {
         let animation = CABasicAnimation(keyPath: key)

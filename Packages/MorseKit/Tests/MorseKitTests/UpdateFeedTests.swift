@@ -1,6 +1,6 @@
 import Testing
 
-@testable import MorseCore
+@testable import MorseShell
 
 /// Whether a build checks for updates at all. Everyday builds must never reach the network
 /// for this.

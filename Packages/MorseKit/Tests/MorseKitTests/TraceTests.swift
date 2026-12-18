@@ -2,6 +2,8 @@ import Foundation
 import MorseCore
 import Testing
 
+@testable import MorseAudio
+
 @Suite struct TraceTests {
     @Test("Spans in order, gaps between them, total once finished")
     func summary() {

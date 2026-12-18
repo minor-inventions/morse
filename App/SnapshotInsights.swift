@@ -3,6 +3,7 @@ import SwiftUI
 #if DEBUG
     import AppKit
     import MorseCore
+    import MorseShell
 
     /// Debug only. The Insights page in board frames P1–P5 (spec #251): `insights-said`
     /// (pointing at the day 8 days back, P1), `insights-said-dark` (P2), `insights-first-week`

@@ -1,6 +1,7 @@
 #if DEBUG
     import AppKit
     import MorseCore
+    import MorseShell
     import SwiftUI
     import os
 

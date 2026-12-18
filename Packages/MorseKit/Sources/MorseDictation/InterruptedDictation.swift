@@ -1,5 +1,3 @@
-import MorseCore
-
 extension Pipeline {
     /// An incomplete command must never run. Keep the normal silence gate,
     /// spelling and rules, but bypass cleanup and expose only a local copy.

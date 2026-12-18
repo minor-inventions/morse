@@ -1,4 +1,4 @@
-import MorseCore
+import MorseShell
 import SwiftUI
 
 /// The material stays behind the moving face. Its view identity and size belong

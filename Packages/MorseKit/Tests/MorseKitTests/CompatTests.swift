@@ -2,8 +2,9 @@ import Foundation
 import Testing
 
 @testable import MorseContext
-@testable import MorseCore
 @testable import MorseDictation
+@testable import MorseShell
+@testable import MorseSpeech
 
 /// The apps in docs/qa/compat-matrix.md, by the bundle ID each one really reports on a
 /// Mac today, and where Morse should sort it. When an app changes its ID (ChatGPT did, #81),

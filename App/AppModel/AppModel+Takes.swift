@@ -1,6 +1,6 @@
 import Foundation
+import MorseAudio
 import MorseContext
-import MorseCore
 import MorseDictation
 import MorseModels
 import MorseShell

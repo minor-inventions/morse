@@ -1,4 +1,4 @@
-import MorseCore
+import MorseShell
 import SwiftUI
 
 /// How big the tape is drawn: Home's column, or the Insights page's grid.

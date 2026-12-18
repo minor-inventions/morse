@@ -1,5 +1,5 @@
-import MorseCore
 import MorseDictation
+import MorseShell
 import SwiftUI
 
 /// The main window owns these positions across visits to Settings. A hidden history

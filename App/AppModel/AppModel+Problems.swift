@@ -1,6 +1,6 @@
 import AppKit
 import Carbon
-import MorseCore
+import MorseDictation
 
 /// Something went wrong: say so, offer the fix, and watch for secure input.
 extension AppModel {

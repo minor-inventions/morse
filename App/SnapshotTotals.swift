@@ -1,7 +1,8 @@
 import SwiftUI
 
 #if DEBUG
-    import MorseCore
+    import MorseSpeech
+    import MorseShell
 
     /// Debug only. The daily counts Home's snapshots show (board frames H1 and H3, spec #251).
     extension SnapshotDriver {

@@ -1,6 +1,7 @@
 #if DEBUG
     import AppKit
     import MorseCore
+    import MorseShell
 
     extension SnapshotDriver {
         /// Settings → Updates as a release shows it. Debug builds have no feed, so each

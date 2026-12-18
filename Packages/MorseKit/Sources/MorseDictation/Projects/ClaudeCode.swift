@@ -1,6 +1,6 @@
 import Foundation
 import MorseContext
-import MorseCore
+import MorseSpeech
 
 /// Finds the project the terminal in front is working in, from the process tree
 /// alone: no Accessibility, no reading the screen. Claude Code's folder first, else

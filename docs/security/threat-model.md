@@ -199,8 +199,8 @@ from the last 7 days. Dictations are saved after the paste, never for password f
 secure input. Do it saves the request, reply, step previews and the complete text of typing
 steps. With saving off, history stays in memory. Clearing chat removes assistant entries,
 and clearing all history removes dictations too. Morse schedules expiry while running and checks it on load, chat open and save
-(`Packages/MorseKit/Sources/MorseCore/HistoryFile.swift`,
-`Packages/MorseKit/Sources/MorseCore/RecentDictations.swift`). Beside it, `totals.json` holds
+(`Packages/MorseKit/Sources/MorseShell/History/HistoryFile.swift`,
+`Packages/MorseKit/Sources/MorseShell/History/RecentDictations.swift`). Beside it, `totals.json` holds
 daily counts only (dates, numbers, app bundle IDs), written the same owner-only way and
 cleared with it (`TotalsFile.swift`, ADR 0089).
 

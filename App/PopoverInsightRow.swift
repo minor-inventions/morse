@@ -1,4 +1,4 @@
-import MorseCore
+import MorseShell
 import SwiftUI
 
 /// The popover's glance at the habit (spec #251, board frame H5): this week's tape and

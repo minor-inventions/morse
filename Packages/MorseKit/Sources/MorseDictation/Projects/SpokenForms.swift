@@ -1,4 +1,4 @@
-import MorseCore
+import MorseSpeech
 
 /// How people say code names out loud, so a project's names can go in a word
 /// list: `AppModel.swift` is said "app model dot swift", `api_key` is said

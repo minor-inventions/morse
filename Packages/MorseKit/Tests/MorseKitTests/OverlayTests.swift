@@ -1,8 +1,8 @@
 import AppKit
 import Testing
 
-@testable import MorseCore
 @testable import MorseOverlay
+@testable import MorseShell
 
 /// The overlay never gets in the way.
 @MainActor

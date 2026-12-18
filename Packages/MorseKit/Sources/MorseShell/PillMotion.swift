@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 
 /// How the pill moves between states (docs/design/pill-motion.md). The pill is one
 /// shape: a capsule that changes its size and fill, with the content inside it fading
@@ -97,30 +98,8 @@ extension Pill {
         }
     }
 
-    /// A cubic Bézier timing curve, as in CSS `cubic-bezier()`.
-    public struct Curve: Hashable, Sendable {
-        public let x1, y1, x2, y2: Double
-
-        /// Strong ease-out: starts fast, so the response is seen at once. Entering and leaving.
-        public static let easeOut = Curve(x1: 0.23, y1: 1, x2: 0.32, y2: 1)
-        /// iOS's drawer curve: a softer ease-out with a long settle. For the capsule changing
-        /// shape on screen. Not a strong ease-in-out (0.77, 0, 0.175, 1): its slow start
-        /// left the capsule a few frames behind the content it was making room for.
-        public static let drawer = Curve(x1: 0.32, y1: 0.72, x2: 0, y2: 1)
-        /// CSS `ease`: colour and fill changes.
-        public static let ease = Curve(x1: 0.25, y1: 0.1, x2: 0.25, y2: 1)
-    }
-
-    /// One animation: a curve and how long it takes, in seconds.
-    public struct Timing: Hashable, Sendable {
-        public let curve: Curve
-        public let duration: Double
-
-        public init(_ curve: Curve, _ duration: Double) {
-            self.curve = curve
-            self.duration = duration
-        }
-    }
+    public typealias Curve = MotionCurve
+    public typealias Timing = MotionTiming
 
     /// What one move looks like. `shape` is the capsule's size and fill; `content` is
     /// the new face fading in; `leave` is the old face fading out, always quicker, so

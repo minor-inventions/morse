@@ -1,4 +1,5 @@
 import AVFoundation
+import MorseCore
 
 extension Audio {
     /// The loudest channel of `chunk` as a mono buffer at its own rate, or nil when it's already

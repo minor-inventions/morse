@@ -1,4 +1,4 @@
-import MorseCore
+import MorseSpeech
 
 /// The code-words stage: writes code the way it's spelled when the speech
 /// model heard every word but wrote it as English. "open app model dot swift"

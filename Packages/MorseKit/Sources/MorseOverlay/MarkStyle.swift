@@ -42,23 +42,23 @@ public struct MarkStyle: Sendable {
 /// the way it came, quicker.
 public enum MarkMotion {
     /// A stroke draws on like a pen.
-    public static let draw = Pill.Timing(.easeOut, MotionDuration.move)
+    public static let draw = MotionTiming(.easeOut, MotionDuration.move)
     /// A capsule or wash fades in from 96% size; the pointer slides in its last 10 pt.
-    public static let appear = Pill.Timing(.easeOut, MotionDuration.enter)
+    public static let appear = MotionTiming(.easeOut, MotionDuration.enter)
     /// An arrow's head follows its shaft by this much.
     public static let headDelay = 0.16
     /// Everything leaves along the way it came: strokes pull back, capsules shrink to 96%.
-    public static let leave = Pill.Timing(.easeOut, MotionDuration.exit)
+    public static let leave = MotionTiming(.easeOut, MotionDuration.exit)
     /// With Reduce Motion: a fade, nothing drawn on or moving.
-    public static let reducedIn = Pill.Timing(.ease, MotionDuration.reducedIn)
-    public static let reducedOut = Pill.Timing(.ease, MotionDuration.reducedOut)
+    public static let reducedIn = MotionTiming(.ease, MotionDuration.reducedIn)
+    public static let reducedOut = MotionTiming(.ease, MotionDuration.reducedOut)
     public static let startScale: CGFloat = 0.96
     public static let slide: CGFloat = 10
     /// How long marks stay after Morse stops speaking.
     public static let linger: Duration = .seconds(3)
 }
 
-extension Pill.Curve {
+extension MotionCurve {
     /// The curve's progress at `time` (0...1), solving x(t) = time as CSS does.
     public func value(at time: Double) -> Double {
         let x = min(max(time, 0), 1)

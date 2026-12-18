@@ -1,4 +1,4 @@
-import MorseCore
+import MorseShell
 import SwiftUI
 
 /// The Insights page's tape: one line per week with its first day and its words, the apps

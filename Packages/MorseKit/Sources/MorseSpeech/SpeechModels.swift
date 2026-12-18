@@ -186,15 +186,3 @@ public final class SpeechModels {
         defaults.set(model.id, forKey: Self.key)
     }
 }
-
-extension Pill.Download {
-    /// The speech model downloading or being made ready, as the pill shows it: nil while a
-    /// model already on the Mac opens as usual.
-    public init?(loading: SpeechModels.Loading?) {
-        switch loading?.stage {
-        case .downloading: self = .downloading(loading?.progress ?? 0)
-        case .preparing: self = .preparing
-        case .opening, nil: return nil
-        }
-    }
-}

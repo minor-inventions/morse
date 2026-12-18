@@ -1,6 +1,7 @@
 import Foundation
-import MorseCore
 import Testing
+
+@testable import MorseShell
 
 @Suite("Find a prompt in History")
 struct HistorySearchTests {

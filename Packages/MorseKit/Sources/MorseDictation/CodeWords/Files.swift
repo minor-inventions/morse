@@ -1,5 +1,5 @@
 import Foundation
-import MorseCore
+import MorseSpeech
 
 /// File names: the words before a said (or written) dot and a file extension
 /// become one name, cased the way that language names its files.

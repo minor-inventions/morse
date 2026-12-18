@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import MorseCore
+@testable import MorseShell
 
 /// What Settings → Updates says about this build: its version, the channel it follows,
 /// whether leaving the beta has to wait, and how the last check went.

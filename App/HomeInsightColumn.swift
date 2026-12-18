@@ -1,4 +1,4 @@
-import MorseCore
+import MorseShell
 import SwiftUI
 
 /// The column's width, and the narrowest page that still shows it beside the history.

@@ -7,7 +7,7 @@ import PackageDescription
 //
 // Shared services know nothing about any feature: they use only other shared services.
 let services = [
-    // Logs, traces, clocks, audio sizes and speech model text types.
+    // App identity, logs, clocks, audio samples, motion timing and edit distance.
     "MorseCore",
     "MorseAudio",  // The mic, recording and playing audio.
     "MorseSpeech",  // Speech engines and downloaded local models: one copy, shared.
@@ -66,16 +66,17 @@ let package = Package(
                 .product(name: "MLXLMCommon", package: "mlx-swift-lm"),
                 .product(name: "Tokenizers", package: "swift-transformers"),
             ]),
-        .target(name: "MorseContext", dependencies: ["MorseCore"]),
+        .target(name: "MorseContext"),
         .target(name: "MorseKeys"),
         .target(name: "MorseModels", dependencies: ["MorseCore", "MorseContext", "MorseVoice"]),
         .target(
             name: "MorseDictation",
-            dependencies: ["MorseCore", "MorseSpeech", "MorseContext", "MorseModels"],
+            dependencies: ["MorseAudio", "MorseCore", "MorseSpeech", "MorseContext", "MorseModels"],
             resources: [.copy("Resources/starter-words.txt")]),
-        // One take at a time, and its privacy from key-down to paste; and what the one pill
-        // dictation and the assistant share shows.
-        .target(name: "MorseShell", dependencies: ["MorseContext", "MorseCore", "MorseDo"]),
+        // Presentation, history and app settings. Only the shell connects both features.
+        .target(
+            name: "MorseShell",
+            dependencies: ["MorseContext", "MorseCore", "MorseDictation", "MorseDo", "MorseSpeech"]),
         // The assistant's voice.
         .target(name: "MorseVoice", dependencies: ["MorseCore"]),
         // Marks drawn over the screen: circles, arrows, labels.

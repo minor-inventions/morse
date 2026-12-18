@@ -1,7 +1,7 @@
 import AppKit
 import MorseAudio
-import MorseCore
 import MorseKeys
+import MorseShell
 
 /// Hooks for `MORSE_SNAPSHOTS` and `just live-test`. Debug builds (and the live-test
 /// build) only.

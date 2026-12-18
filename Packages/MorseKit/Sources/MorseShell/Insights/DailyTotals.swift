@@ -1,4 +1,5 @@
 import Foundation
+import MorseSpeech
 
 /// How much was dictated each day, kept past history's 7 days for Home's numbers: dates and
 /// counts only, never what was said (ADR 0089). Lives in `TotalsFile`, kept and cleared with

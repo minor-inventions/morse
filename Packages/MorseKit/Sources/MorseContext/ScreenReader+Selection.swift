@@ -1,6 +1,5 @@
 import ApplicationServices
 import Foundation
-import MorseCore
 
 extension ScreenReader {
     package static func selectedRange(of element: AXUIElement) -> CFRange? {

@@ -1,5 +1,5 @@
 import AppKit
-import MorseCore
+import MorseShell
 import SwiftUI
 
 /// The state a paper sheet's view draws, changed by the keyboard and the pointer.

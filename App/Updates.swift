@@ -1,5 +1,5 @@
 import Foundation
-import MorseCore
+import MorseShell
 import Observation
 import Sparkle
 

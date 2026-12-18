@@ -1,5 +1,5 @@
 import MorseContext
-import MorseCore
+import MorseSpeech
 
 extension Place {
     /// What kind of place `app` is, from its bundle ID alone. Apps Morse

@@ -1,4 +1,4 @@
-import MorseCore
+import MorseShell
 import SwiftUI
 
 /// A tip can be dismissed for good without hiding any dictations.

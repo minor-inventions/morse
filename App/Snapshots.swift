@@ -3,6 +3,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
 #if DEBUG
     import AppKit
     import MorseCore
+    import MorseShell
     import MorseKeys
     import MorseModels
     import MorseSpeech

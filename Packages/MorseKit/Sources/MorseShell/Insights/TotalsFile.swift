@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 
 /// Where the daily counts live: `totals.json` beside `history.json` (`HistoryFile`), which
 /// iCloud doesn't sync. Readable by this user only, kept and cleared with history (ADR 0089).

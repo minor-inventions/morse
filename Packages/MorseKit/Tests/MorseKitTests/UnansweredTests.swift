@@ -1,6 +1,7 @@
 import Testing
 
 @testable import MorseCore
+@testable import MorseDictation
 
 /// A take that ends with no answer says why in the log, with levels only.
 @Suite("Unanswered takes") struct UnansweredTests {
