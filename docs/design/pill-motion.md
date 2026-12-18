@@ -129,10 +129,11 @@ Clicked with an assistant picked, the pill opens into one card, after the answer
 macOS's Siri (`App/ChatCardGlass.swift`): dark Liquid Glass whatever the Mac's appearance,
 400 pt wide with 26 pt corners, lightest at the top and darkest at the bottom. It fades in
 while growing from 96% from its bottom edge, with the face's timing (200 ms in, 100 ms out;
-Reduce Motion: a fade). The composer (`App/ComposeFace.swift`) takes its own height at the
-bottom of the card and shares its glass. It has one capsule field and, while it's
-empty, a round mic beside it; once there are words, a white send arrow takes the mic's place
-inside the field. Above it, the conversation (`App/ChatCard.swift`), 360 pt tall, one turn per
+Reduce Motion: a fade). Once the card is open, its transcript updates in place, even
+when a Drive question brings the field back. The composer (`App/ComposeFace.swift`) takes
+its own height at the bottom of the card and shares its glass. A round mic sits beside the
+empty field. Once there are words, a white send arrow replaces the mic inside the field.
+Above it, the conversation (`App/ChatCard.swift`), 360 pt tall, one turn per
 request, 24 pt apart: your words as light pills with dark text on the right, Morse's as plain
 white text on the left, steps as small chips that fold by message when a run ends. The
 newest turn sits by the composer; older ones scroll away under the card's top edge, with no

@@ -38,7 +38,6 @@ struct PillView: View {
             }
             .padding(.bottom, Pill.shadowRoom)
         }
-        .animation(model.motion.shape?.animation, value: model.stage)
         .font(Look.body)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
@@ -70,6 +69,9 @@ struct PillView: View {
                 }
                 .clipShape(PillShape())
                 .background(PillSurface(stage: stage))
+                // Only the capsule changes shape. Animating the card here too would
+                // cross-fade two transcripts when a Drive question unlocks scrolling.
+                .animation(model.motion.shape?.animation, value: stage)
         }
     }
 
