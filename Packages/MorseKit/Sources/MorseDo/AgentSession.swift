@@ -71,9 +71,9 @@ public final class AgentSession {
     /// The latest readable event in run order. Only typing keeps full words in local history.
     public enum ChatProgress: Equatable, Sendable { case step(String), caption(String), typing(String) }
     public private(set) var chatProgress: ChatProgress?
-    /// When the run ended on `ask`: the answers to offer as buttons (none for an open
-    /// question). The question itself is `.finished`'s text.
-    public private(set) var choices: [String] = []
+    /// An `ask` offers buttons or an empty list for an open question. Nil means no question.
+    /// The question itself is `.finished`'s text.
+    public private(set) var choices: [String]?
     /// Whether one Esc came within `escapeWindow`: the next one stops.
     public private(set) var escapeArmed = false
     /// From the key's release (`start`'s `released`) to the first step carried out.
@@ -159,7 +159,7 @@ public final class AgentSession {
         let replies = RunReplies()
         self.replies = replies
         said = nil
-        choices = []
+        choices = nil
         firstAction = nil
         failure = nil
         failureDetail = nil
@@ -273,7 +273,7 @@ public final class AgentSession {
     }
 
     /// Shows `phase` with no run behind it: for the app's snapshots of each state.
-    public func preview(_ phase: Phase, said: String? = nil, escapeArmed: Bool = false, choices: [String] = []) {
+    public func preview(_ phase: Phase, said: String? = nil, escapeArmed: Bool = false, choices: [String]? = nil) {
         stopRun()
         ending?.cancel()
         self.said = said
