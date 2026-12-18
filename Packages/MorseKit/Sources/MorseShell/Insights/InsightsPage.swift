@@ -49,8 +49,14 @@ public struct InsightsPage: Equatable, Sendable {
 
         /// Cells between items on one row.
         public static let spacing = 4
-        /// One row's width.
-        public var cells: Int { items.reduce(0) { $0 + $1.cells } + Self.spacing * max(0, items.count - 1) }
+        /// One item a line, its text starts this many cells after its marks' start.
+        public static let legend = 13
+        /// Its width: the row's, or one item a line, the marks' column and the longest text.
+        public var cells: Int {
+            oneRow
+                ? items.reduce(0) { $0 + $1.cells } + Self.spacing * max(0, items.count - 1)
+                : Self.legend + (items.map(\.text.count).max() ?? 0)
+        }
     }
 
     private static func marks(_ spans: (Int, Int)...) -> [Tape.Mark] {
@@ -74,11 +80,10 @@ public struct InsightsPage: Equatable, Sendable {
         ], oneRow: true)
 
     /// The key for `room` cells: board P1's on one row where it fits, else the compact one,
-    /// else P1's one item a line.
+    /// else P1's one item a line, else (the narrowest window) the compact one an item a line.
     public static func key(room: Int) -> Key {
-        if key.cells <= room { return key }
-        if compactKey.cells <= room { return compactKey }
-        return Key(items: key.items, oneRow: false)
+        let stacked = Key(items: key.items, oneRow: false)
+        return [key, compactKey, stacked].first { $0.cells <= room } ?? Key(items: compactKey.items, oneRow: false)
     }
 
     /// A line of the week's block: "Words  9,480  up 18% from 8,034".

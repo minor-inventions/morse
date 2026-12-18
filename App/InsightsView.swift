@@ -4,8 +4,9 @@ import SwiftUI
 
 /// The Insights page (spec #251, board P1–P4): a printout of `% morse stats` on a monospaced
 /// grid. `InsightsPage` prints every number from the daily counts file; this lays them out.
-/// From `Page.spread` columns it's a spread: this week on the left page, every week's tape on
-/// the right; narrower, one column. It never grows past `Page.measure`.
+/// `InsightsLayout` says how it fits: from `spread` columns a spread (this week on the left page,
+/// every week's tape on the right), narrower one column, never wider than `measure`. At the
+/// narrowest a week's label sits above its marks, and a line too long wraps; none is cut short.
 /// Nothing moves but the companion's eyes on a milestone day (`TapeLine`'s `looksUp`).
 struct InsightsView: View {
     let model: AppModel
@@ -18,27 +19,22 @@ struct InsightsView: View {
 
     var body: some View {
         GeometryReader { space in
-            let columns = min(Int((space.size.width - Page.leading - Page.trailing) / Page.cell), Page.measure)
-            let spread = columns >= Page.spread
-            let roomy = columns >= Page.roomy
-            // The tape's own width: the right page in a spread, else the whole column.
-            let pane = spread ? columns - Page.side - 2 * Page.gutter : columns
-            // A line ends a gap and the companion before the apps, or the page's edge.
-            let room = pane - Page.tape - Page.companionCells - 2 - (roomy && !spread ? Page.apps + 2 : 0)
+            let layout = InsightsLayout(columns: Int((space.size.width - Page.leading - Page.trailing) / Page.cell))
+            let columns = layout.columns
             let readout = InsightsPage(
-                model.totals, taught: taught, calendar: calendar, tapeWidest: max(room, Tape.widest))
+                model.totals, taught: taught, calendar: calendar, tapeWidest: layout.tapeWidest)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     title
                     gap()
                     if readout.isEmpty {
-                        nothingYet
+                        nothingYet(layout)
                         gap(2)
                         privacy
-                    } else if spread {
-                        spreadPages(readout, pane: pane)
+                    } else if layout.isSpread {
+                        spreadPages(readout, layout: layout)
                     } else {
-                        printout(readout, roomy: roomy, columns: columns)
+                        printout(readout, layout: layout)
                         // The privacy line follows the printout: a short week doesn't leave it out on its own.
                         gap(2)
                         privacy
@@ -68,20 +64,32 @@ struct InsightsView: View {
     // MARK: States
 
     /// Board frame P4: the hint with the user's own key, and an empty line.
-    private var nothingYet: some View {
+    private func nothingYet(_ layout: InsightsLayout) -> some View {
         let keys = model.keys
         let key = keys.separate ? keys.hold : keys.one
+        let label = HStack(spacing: 0) {
+            Text("This week").font(Page.strong).frame(width: cells(Page.total), alignment: .leading)
+            Text(0, format: .number).foregroundStyle(Page.quiet)
+                .frame(width: cells(Page.totalWidth), alignment: .trailing)
+        }
+        let blank = TapeLine(marks: [], scale: .page, companion: true, blankCells: Page.blankTape)
         return VStack(alignment: .leading, spacing: 0) {
-            Text(InsightsPage.nothingYet(key: key?.label)).frame(height: Page.row)
+            printed([.init(InsightsPage.nothingYet(key: key?.label))], width: layout.columns)
             gap()
-            HStack(spacing: 0) {
-                Text("This week").font(Page.strong).frame(width: cells(Page.total), alignment: .leading)
-                Text(0, format: .number).foregroundStyle(Page.quiet)
-                    .frame(width: cells(Page.totalWidth), alignment: .trailing)
-                    .padding(.trailing, cells(Page.tape - Page.total - Page.totalWidth))
-                TapeLine(marks: [], scale: .page, companion: true, blankCells: Page.blankTape)
+            Group {
+                if layout.stacksTape {
+                    VStack(alignment: .leading, spacing: 0) {
+                        label.frame(height: Page.row)
+                        blank
+                    }
+                } else {
+                    HStack(spacing: 0) {
+                        label.padding(.trailing, cells(Page.tape - Page.total - Page.totalWidth))
+                        blank
+                    }
+                    .frame(height: Page.row)
+                }
             }
-            .frame(height: Page.row)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("This week, no words")
         }
@@ -100,26 +108,26 @@ struct InsightsView: View {
 
     /// Wide windows: this week on the left page (the speed, the week, its apps), every week
     /// since the first on the right, a hairline between them.
-    private func spreadPages(_ readout: InsightsPage, pane: Int) -> some View {
+    private func spreadPages(_ readout: InsightsPage, layout: InsightsLayout) -> some View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                speed(readout)
+                speed(readout, width: InsightsLayout.side)
                 gap()
-                week(readout)
+                week(readout, width: InsightsLayout.side)
                 if !readout.apps.isEmpty {
                     gap(2)
                     InsightsApps(readout: readout, appName: { name(of: $0) })
                 }
             }
-            .frame(width: cells(Page.side), alignment: .leading)
+            .frame(width: cells(InsightsLayout.side), alignment: .leading)
             VerticalHairline()
                 .frame(maxHeight: .infinity)
-                .padding(.horizontal, cells(Page.gutter))
+                .padding(.horizontal, cells(InsightsLayout.gutter))
             VStack(alignment: .leading, spacing: 0) {
-                since(readout)
+                since(readout, width: layout.pane)
                 gap()
                 InsightsTapeBlock(
-                    readout: readout, apps: .elsewhere, columns: pane, hovered: $hovered,
+                    readout: readout, apps: .elsewhere, columns: layout.pane, stacked: false, hovered: $hovered,
                     appName: { name(of: $0) })
                 gap(2)
                 privacy
@@ -128,33 +136,37 @@ struct InsightsView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func printout(_ readout: InsightsPage, roomy: Bool, columns: Int) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if roomy {
+    private func printout(_ readout: InsightsPage, layout: InsightsLayout) -> some View {
+        let columns = layout.columns
+        return VStack(alignment: .leading, spacing: 0) {
+            if layout.isRoomy {
                 HStack(alignment: .top, spacing: 0) {
-                    speed(readout).frame(width: cells(Page.keys), alignment: .leading)
-                    week(readout)
+                    speed(readout, width: Page.keys).frame(width: cells(Page.keys), alignment: .leading)
+                    week(readout, width: columns - Page.keys)
                 }
             } else {
-                speed(readout)
+                speed(readout, width: columns)
                 gap()
-                week(readout)
+                week(readout, width: columns)
             }
             gap()
-            since(readout)
+            since(readout, width: columns)
             gap()
             InsightsTapeBlock(
-                readout: readout, apps: roomy ? .beside : .below, columns: columns, hovered: $hovered,
-                appName: { name(of: $0) })
+                readout: readout, apps: layout.isRoomy ? .beside : .below, columns: columns,
+                stacked: layout.stacksTape, hovered: $hovered, appName: { name(of: $0) })
         }
     }
 
     // MARK: Pieces
 
     /// The hero: words a minute and what they were measured from; before there's a speed,
-    /// this week's words, with when the speed shows and how far along it is.
-    private func speed(_ readout: InsightsPage) -> some View {
-        let size = readout.wordsPerMinute == nil ? Page.heroWordsSize : Page.heroSize
+    /// this week's words, with when the speed shows and how far along it is. `width` cells.
+    private func speed(_ readout: InsightsPage, width: Int) -> some View {
+        // A number wider than the column (a big week in the narrowest window) prints smaller.
+        let size = min(
+            readout.wordsPerMinute == nil ? Page.heroWordsSize : Page.heroSize,
+            cells(width) / (CGFloat(readout.hero.count) * CGFloat(Page.advance) * Page.cell / 14))
         let scale = size / Page.heroSize
         return VStack(alignment: .leading, spacing: 0) {
             Text(readout.hero)
@@ -165,67 +177,59 @@ struct InsightsView: View {
                 .frame(height: (readout.wordsPerMinute == nil ? 4 : 5.5) * Page.row, alignment: .topLeading)
             Text(readout.heroLabel).font(Page.subhead).frame(height: 2 * Page.row)
             gap(0.5)
-            rows(readout.measured).foregroundStyle(Page.quiet)
+            rows(readout.measured, width: width).foregroundStyle(Page.quiet)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             "\(readout.hero) \(readout.heroLabel). \(readout.measured.replacingOccurrences(of: "\n", with: " "))")
     }
 
-    /// This week's key: value lines, then today.
-    private func week(_ readout: InsightsPage) -> some View {
+    /// This week's key: value lines, then today, `width` cells wide. What doesn't fit beside
+    /// a key goes on the row under it, at the value's column.
+    private func week(_ readout: InsightsPage, width: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             // With the week's words as the hero, the Words row's comparison follows the range.
-            header(readout, note: readout.weekNote.map { " · \($0)" })
+            printed(
+                [.init("This week"), .init(readout.range, column: Page.key)]
+                    + (readout.weekNote.map { [.init($0, joiner: " · ")] } ?? []),
+                width: width, indent: Page.key, inks: [.strong, .quiet, .quiet])
             gap()
-            ForEach(readout.rows, id: \.key) { line($0.key, $0.value, $0.note) }
+            ForEach(readout.rows, id: \.key) { row in
+                printed(
+                    [
+                        .init(row.key), .init(row.value, column: Page.key),
+                        .init(row.note, column: Page.key + Page.value),
+                    ],
+                    width: width, indent: Page.key, inks: [.quiet, .ink, .quiet])
+            }
             if let todayWords = readout.todayWords {
                 gap()
-                HStack(spacing: 0) {
-                    Text("Today").foregroundStyle(Page.quiet).frame(width: cells(Page.key), alignment: .leading)
-                    if let mark = readout.today {
-                        TapeLine(marks: [mark], scale: .page).padding(.trailing, cells(2))
+                let marked = readout.today.map { $0.cells + 2 } ?? 0
+                let fits = Double(Page.key + marked) + Double(todayWords.count + 7) * Page.advance <= Double(width)
+                let words = Text(todayWords) + Text(" so far").foregroundStyle(Page.quiet)
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 0) {
+                        Text("Today").foregroundStyle(Page.quiet).frame(width: cells(Page.key), alignment: .leading)
+                        if let mark = readout.today {
+                            TapeLine(marks: [mark], scale: .page).padding(.trailing, cells(2))
+                        }
+                        if fits { words }
                     }
-                    Text(todayWords) + Text(" so far").foregroundStyle(Page.quiet)
+                    .frame(height: Page.row)
+                    // Too long beside the mark: the words go under it, at the value's column.
+                    if !fits { words.fixedSize().padding(.leading, cells(Page.key)).frame(height: Page.row) }
                 }
-                .frame(height: Page.row)
                 .accessibilityElement(children: .combine)
             }
         }
     }
 
-    private func header(_ readout: InsightsPage, note: String?) -> some View {
-        HStack(spacing: 0) {
-            Text("This week").font(Page.strong).frame(width: cells(Page.key), alignment: .leading)
-            Text(readout.range).foregroundStyle(Page.quiet)
-            if let note { Text(note).foregroundStyle(Page.quiet) }
-        }
-        .lineLimit(1)
-        .frame(height: Page.row)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func line(_ key: String, _ value: String, _ note: String) -> some View {
-        HStack(spacing: 0) {
-            Text(key).foregroundStyle(Page.quiet).frame(width: cells(Page.key), alignment: .leading)
-            Text(value).frame(minWidth: cells(Page.value), alignment: .leading)
-            Text(note).foregroundStyle(Page.quiet)
-        }
-        .lineLimit(1)
-        .frame(height: Page.row)
-        .accessibilityElement(children: .combine)
-    }
-
-    /// "Since 1 Sep   100,214 words  talked on 74 of 107 days".
-    private func since(_ readout: InsightsPage) -> some View {
-        HStack(spacing: 0) {
-            Text(readout.since).font(Page.strong).padding(.trailing, cells(3))
-            if let total = readout.totalWords { Text(total).padding(.trailing, cells(2)) }
-            Text(readout.talked).foregroundStyle(Page.quiet)
-        }
-        .lineLimit(1)
-        .frame(height: Page.row)
-        .accessibilityElement(children: .combine)
+    /// "Since 1 Sep   100,214 words  talked on 74 of 107 days", on as many rows as `width` needs.
+    private func since(_ readout: InsightsPage, width: Int) -> some View {
+        printed(
+            [.init(readout.since)] + (readout.totalWords.map { [.init($0, gap: 3)] } ?? [])
+                + [.init(readout.talked, gap: readout.totalWords == nil ? 3 : 2)],
+            width: width, inks: [.strong] + (readout.totalWords == nil ? [] : [.ink]) + [.quiet])
     }
 
     /// The privacy line, printed as the printout's last line: a comment, like the `%` prompt.
@@ -243,13 +247,44 @@ struct InsightsView: View {
 
     private func gap(_ rows: CGFloat = 1) -> some View { Color.clear.frame(height: rows * Page.row) }
 
-    /// Text broken where the readout breaks it, a row a line.
-    private func rows(_ text: String) -> some View {
+    /// Text broken where the readout breaks it, a row a line, and wherever `width` makes it.
+    private func rows(_ text: String, width: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(text.split(separator: "\n").enumerated()), id: \.offset) { _, part in
-                Text(part).frame(height: Page.row)
+                printed([.init(String(part))], width: width)
             }
         }
+    }
+
+    /// `pieces` on the grid, as many rows as `width` cells need (`InsightsLayout.flow`), each
+    /// piece in its ink (`inks[piece]`, else the surrounding one). Nothing is shortened.
+    private func printed(
+        _ pieces: [InsightsLayout.Piece], width: Int, indent: Int = 0, inks: [PrintInk] = []
+    ) -> some View {
+        let rows = InsightsLayout.flow(pieces, width: width, indent: indent, advance: Page.advance)
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(rows.indices, id: \.self) { index in
+                // Side by side as the grid sets them: a run fills to the next one's column, or
+                // leaves its gap; text keeps its own width, as it always has.
+                let row = rows[index]
+                HStack(spacing: 0) {
+                    ForEach(row.indices, id: \.self) { at in
+                        let run = row[at]
+                        let next = at + 1 < row.count ? row[at + 1] : nil
+                        (run.piece < inks.count ? inks[run.piece].text(run.text) : Text(run.text))
+                            .fixedSize()
+                            .frame(
+                                minWidth: next.map { $0.anchored ? CGFloat($0.start - run.start) * Page.cell : 0 },
+                                alignment: .leading
+                            )
+                            .padding(.trailing, next.map { cells($0.gap) } ?? 0)
+                    }
+                }
+                .padding(.leading, CGFloat(row.first?.start ?? 0) * Page.cell)
+                .frame(height: Page.row, alignment: .leading)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     /// An app's name: what history last called it, else what the Mac calls it.
@@ -261,5 +296,18 @@ struct InsightsView: View {
             return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
         }
         return bundleID
+    }
+}
+
+/// How a piece of a printed line is set: bold, in ink, or quiet.
+private enum PrintInk {
+    case strong, ink, quiet
+
+    func text(_ string: String) -> Text {
+        switch self {
+        case .strong: Text(string).font(Look.Print.Page.strong)
+        case .ink: Text(string)
+        case .quiet: Text(string).foregroundStyle(Look.Print.Page.quiet)
+        }
     }
 }

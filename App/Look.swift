@@ -1,4 +1,5 @@
 import AppKit
+import MorseShell
 import SwiftUI
 
 #if canImport(MorseOverlay)
@@ -166,6 +167,9 @@ enum Look {
         enum Page {
             static let cell: CGFloat = 8.4
             static let row: CGFloat = 20
+            /// SF Mono 14's width a character (8.65 pt) in cells: what a wrapping line counts.
+            static let advance = Double(
+                NSFont.monospacedSystemFont(ofSize: 14, weight: .regular).maximumAdvancement.width / cell)
             static let text = Font.system(size: 14, design: .monospaced)
             static let strong = Font.system(size: 14, weight: .semibold, design: .monospaced)
             static let foot = Font.system(size: 13, design: .monospaced)
@@ -186,24 +190,20 @@ enum Look {
             static let trailing: CGFloat = 32
             static let top: CGFloat = 26
             /// Columns, in cells: the key: value block, a tape line's total and its marks, the
-            /// apps table, and the blank line the empty page draws.
+            /// apps table, and the blank line the empty page draws (what fits where: `InsightsLayout`).
             static let keys = 36
             static let key = 12
             static let value = 7
             static let total = 10
             static let totalWidth = 6
-            static let tape = 19
-            static let apps = 24
+            static let tape = InsightsLayout.label
+            static let apps = InsightsLayout.apps
             /// An app's name gets 20 characters before it's shortened in the middle.
             static let appName = 20
             static let blankTape = 14
             /// A stacked key's text starts this many cells after its marks.
-            static let legend = 13
+            static let legend = InsightsPage.Key.legend
             static let tip = Font.system(size: 11)
-            /// Narrower than this many columns, the key: value block and the apps go below.
-            static let roomy = 84
-            /// A spread from `spread` columns (left page `side`, hairline `gutter` each side), up to `measure`.
-            static let spread = 120, side = 46, gutter = 3, measure = 152
             /// The tooltip hangs under a mark, its right edge this far inside the mark's.
             static let tipInset: CGFloat = 7
         }
