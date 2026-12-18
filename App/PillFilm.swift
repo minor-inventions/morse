@@ -39,9 +39,9 @@
             Scene(
                 name: "chat",
                 steps: [
-                    .wait(0.2), .chat(true), .wait(0.95), .chat(false), .wait(0.4),
+                    .wait(0.2), .chat(true), .wait(0.95), .chat(false), .wait(0.7),
                     .chat(true), .wait(0.12), .chat(false), .wait(0.1), .chat(true), .wait(0.5),
-                    .chat(false), .wait(0.35),
+                    .chat(false), .wait(0.7),
                 ]),
             Scene(
                 name: "chat-reduced",
