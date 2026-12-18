@@ -21,6 +21,7 @@ public final class DrawnMark {
     public let root = CALayer()
     private(set) var parts: [Part] = []
     public let placed: Placed
+    private(set) var finger: CAShapeLayer?
 
     /// `rect`: the target in this display's view coordinates (bottom-left origin).
     /// `bounds`: the display's view. `avoid`: what's beside the target, in the same
@@ -74,7 +75,9 @@ public final class DrawnMark {
         }
         let art = CursorArt(plan: plan, style: style, scale: root.contentsScale)
         let arrival = CGVector(dx: 5 * plan.out.dx, dy: 5 * plan.out.dy)
-        for (piece, delay) in [(art.face(), 0.0), (art.tool(lens: lens), 0.035)] {
+        let tool = art.tool(lens: lens)
+        if plan.tool == .hand { finger = tool as? CAShapeLayer }
+        for (piece, delay) in [(art.face(), 0.0), (tool, 0.035)] {
             let wrapper = CALayer()
             wrapper.frame = root.bounds
             wrapper.addSublayer(piece)

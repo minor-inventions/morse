@@ -9,6 +9,10 @@ extension DrawnMark {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
+        if let finger {
+            let t = (time - Self.reachDelay) / MarkMotion.appear.duration
+            finger.path = CursorArt.finger(leaving || reduceMotion ? 1 : MarkMotion.appear.curve.value(at: t))
+        }
         if reduceMotion {
             let timing = leaving ? MarkMotion.reducedOut : MarkMotion.reducedIn
             let p = timing.curve.value(at: time / timing.duration)
@@ -80,6 +84,7 @@ extension DrawnMark {
             root.add(Self.animation("opacity", from: 0, to: 1, MarkMotion.reducedIn, at: now), forKey: "in")
             return
         }
+        if let finger { Self.reach(finger, at: now + Self.reachDelay) }
         for part in parts {
             let timing = Self.timing(of: part)
             let begin = now + Self.delay(of: part)
@@ -102,6 +107,16 @@ extension DrawnMark {
                 layer.add(move, forKey: "slide")
             }
         }
+    }
+
+    // Give the dot a moment to arrive before it points.
+    private static let reachDelay = 0.10
+
+    static func reach(_ finger: CAShapeLayer, at begin: CFTimeInterval) {
+        finger.add(
+            animation(
+                "path", from: CursorArt.finger(0), to: CursorArt.finger(1),
+                MarkMotion.appear, at: begin), forKey: "reach")
     }
 
     /// The live exit; `done` runs once it's gone.

@@ -57,7 +57,11 @@ public final class DriveCursor {
             let layer = CALayer()
             layer.position = plan.hand
             let art = CursorArt(plan: plan, style: .morse, scale: display.scale)
-            for piece in [art.face(), art.tool(lens: nil)] {
+            let tool = art.tool(lens: nil)
+            if !reduced, gesture == .tap, let finger = tool as? CAShapeLayer {
+                DrawnMark.reach(finger, at: 0)
+            }
+            for piece in [art.face(), tool] {
                 piece.position.x -= plan.hand.x
                 piece.position.y -= plan.hand.y
                 layer.addSublayer(piece)

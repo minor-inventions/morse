@@ -37,22 +37,32 @@ struct CursorArt {
         return face
     }
 
+    /// The same contour at both ends lets Core Animation extend the dot
+    /// without a cross-fade. The palm stays still as the finger reaches.
+    static func finger(_ t: CGFloat) -> CGPath {
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: -2, y: 3.46))
+        path.addArc(center: .zero, radius: 4, startAngle: .pi * 2 / 3, endAngle: .pi * 1.12, clockwise: true)
+        func point(_ x: CGFloat, _ y: CGFloat, to u: CGFloat, _ v: CGFloat) -> CGPoint {
+            CGPoint(x: x + (u - x) * t, y: y + (v - y) * t)
+        }
+        path.addQuadCurve(to: point(-4, 0, to: -5, -0.18), control: point(-4, -0.75, to: -4, -0.18))
+        path.addCurve(
+            to: point(-3.88, 0.97, to: -7.87, 1.49),
+            control1: point(-4, 0.33, to: -6.5, -0.18), control2: point(-3.96, 0.66, to: -7.87, -0.18))
+        path.addCurve(
+            to: point(-3.46, 2, to: -6.2, 3.16),
+            control1: point(-3.8, 1.33, to: -7.87, 2.41), control2: point(-3.65, 1.67, to: -7.12, 3.16))
+        path.addQuadCurve(to: CGPoint(x: -2, y: 3.46), control: point(-2.93, 2.93, to: -2.5, 3.16))
+        path.closeSubpath()
+        return path
+    }
+
     func tool(lens: CALayer?) -> CALayer {
         let layer: CALayer
         switch plan.tool {
         case .hand:
-            // A single round dot with one short, soft finger.
-            let path = CGMutablePath()
-            path.move(to: CGPoint(x: -2, y: 3.46))
-            path.addArc(center: .zero, radius: 4, startAngle: .pi * 2 / 3, endAngle: .pi * 1.12, clockwise: true)
-            path.addQuadCurve(to: CGPoint(x: -5, y: -0.18), control: CGPoint(x: -4, y: -0.18))
-            path.addLine(to: CGPoint(x: -6.2, y: -0.18))
-            path.addArc(
-                center: CGPoint(x: -6.2, y: 1.49), radius: 1.67, startAngle: -.pi / 2, endAngle: .pi / 2,
-                clockwise: true)
-            path.addQuadCurve(to: CGPoint(x: -2, y: 3.46), control: CGPoint(x: -2.5, y: 3.16))
-            path.closeSubpath()
-            layer = shape(path, fill: style.capsule, stroke: style.words, width: 1.1)
+            layer = shape(Self.finger(1), fill: style.capsule, stroke: style.words, width: 1.1)
         case .laser:
             layer = shape(
                 capsule(CGRect(x: -6, y: -2.6, width: 12, height: 5.2)), fill: style.capsule, stroke: style.words,
@@ -86,10 +96,10 @@ struct CursorArt {
         let path = CGMutablePath()
         path.move(to: CGPoint(x: plan.hand.x - 6 * plan.out.dx, y: plan.hand.y - 6 * plan.out.dy))
         path.addLine(to: plan.tip)
-        let line = shape(path, stroke: style.ink, width: 0.9)
+        let line = shape(path, stroke: style.ink.copy(alpha: 0.78), width: 0.64)
         let spot = shape(
-            CGPath(ellipseIn: CGRect(x: -2, y: -2, width: 4, height: 4), transform: nil), fill: style.ink,
-            stroke: style.words, width: 0.7)
+            CGPath(ellipseIn: CGRect(x: -1.45, y: -1.45, width: 2.9, height: 2.9), transform: nil), fill: style.ink,
+            stroke: style.words, width: 0.46)
         spot.position = plan.tip
         spot.shadowColor = style.ink
         spot.shadowOpacity = 0.34
