@@ -1,3 +1,4 @@
+import MorseCore
 import MorseDictation
 import MorseShell
 import SwiftUI
@@ -21,20 +22,29 @@ struct PillView: View {
         let ready = waiting && model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            VStack(spacing: 0) {
+            Group {
                 if model.showsChat {
-                    ChatBubbles(model: model, composing: card, answering: ready)
-                        .padding(.bottom, runInChat ? 0 : Look.Space.x4)
-                        .transition(.cardRise(model.motion))
+                    VStack(spacing: 0) {
+                        ChatBubbles(model: model, turns: model.chat, composing: card, answering: ready)
+                            .padding(.bottom, runInChat ? 0 : Look.Space.x4)
+                        if !runInChat {
+                            capsule(inset: !card).padding(.bottom, card ? 0 : Look.Space.x12)
+                        }
+                    }
+                    .background {
+                        // The panel closes on an outside click. Keep the gaps around
+                        // the field and microphone inside the card's hit area.
+                        Color.clear
+                            .contentShape(RoundedRectangle(cornerRadius: PillShape.cardRadius, style: .continuous))
+                            .onTapGesture {}
+                            .accessibilityHidden(true)
+                    }
+                    .zIndex(1)
+                    .transition(chatTransition(hasComposer: card))
+                } else {
+                    capsule(inset: false)
+                        .transition(model.stage.pill == .idle ? .idleToChat : .identity)
                 }
-                if !runInChat {
-                    let inset = model.showsChat && !card
-                    capsule(inset: inset).padding(.bottom, inset ? Look.Space.x12 : 0)
-                }
-            }
-            .background(alignment: .bottom) {
-                // One glass card holds the conversation and the composer.
-                if model.showsChat { ChatCardGlass().transition(.cardRise(model.motion)) }
             }
             .padding(.bottom, Pill.shadowRoom)
         }
@@ -45,6 +55,15 @@ struct PillView: View {
             // conversation closes it, as a click in another app does.
             if card { Color.clear.contentShape(Rectangle()).onTapGesture(perform: model.close) }
         }
+    }
+
+    private func chatTransition(hasComposer: Bool) -> AnyTransition {
+        let reduced = model.motion.shape == nil
+        let animation =
+            reduced
+            ? model.motion.content.animation
+            : Animation.spring(duration: 0.52 * PillPanel.slowdown, bounce: 0.18)
+        return .chatReveal(hasComposer: hasComposer, reduced: reduced).animation(animation)
     }
 
     @ViewBuilder private func capsule(inset: Bool) -> some View {
@@ -80,7 +99,7 @@ struct PillView: View {
     private func fit(_ new: CGSize, face: Pill.Face) {
         guard face == model.stage.face else { return }
         model.drawn = new
-        guard size != new else { return }
+        guard face != .compose, size != new else { return }
         // The very first size has nothing to grow from.
         withAnimation(size == .zero ? nil : model.motion.shape?.animation) { size = new }
     }
@@ -302,6 +321,13 @@ private struct DownloadFace: View {
 }
 
 @MainActor extension AnyTransition {
+    /// Keep the idle mark under the first frames of glass. On close it returns
+    /// immediately beneath the shrinking card.
+    static var idleToChat: AnyTransition {
+        let fade = Animation.easeInOut(duration: MotionDuration.exit * PillPanel.slowdown)
+        return .asymmetric(insertion: .identity, removal: .opacity.animation(fade))
+    }
+
     /// A face arriving fades in from a touch smaller and blurred, with the capsule's
     /// timing; one leaving fades out the same way, quicker. Reduce Motion: a fade only.
     static func pillFace(_ motion: Pill.Motion) -> AnyTransition {

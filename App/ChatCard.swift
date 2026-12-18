@@ -10,6 +10,8 @@ import SwiftUI
 /// top edge.
 struct ChatBubbles: View {
     let model: PillPanel.Model
+    /// The panel clears its chat on close. Keep the outgoing view's turns for its fade.
+    let turns: [Chat.Turn]
     let composing: Bool
     /// The card waits for a request: a question's answers show, to click.
     let answering: Bool
@@ -20,8 +22,8 @@ struct ChatBubbles: View {
         let locked = !model.canExpand || (!composing && model.expansion.open == nil)
         ScrollView {
             VStack(spacing: Look.Space.x24) {
-                ForEach(model.chat) { turn in
-                    let current = turn.id == model.chat.last?.id ? currentPill : nil
+                ForEach(turns) { turn in
+                    let current = turn.id == turns.last?.id ? currentPill : nil
                     TurnView(
                         turn: turn, unfolded: unfolded.contains(turn.id), answers: answering ? turn.choices : [],
                         message: turn.message(during: current), model: model
@@ -39,7 +41,7 @@ struct ChatBubbles: View {
         .frame(width: ChatCardGlass.width, height: CardInset.chatHeight)
         .environment(\.colorScheme, .dark)
         // Start each new request at the bottom, even after reading older history.
-        .id(model.chat.last?.id)
+        .id(turns.last?.id)
         // Returning from a scrolled expansion to progress, a countdown or an ending
         // always starts a bottom-anchored viewport before locking it.
         .id(locked)

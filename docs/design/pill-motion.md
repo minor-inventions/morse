@@ -43,8 +43,8 @@ animate, because the animation stands between you and what you asked for. Nothin
 for the pill. The mic is recording from the moment
 the key goes down, and the voice bars are live from the first frame. The pill is a
 status light, and its motion says where the state came from (the mark you were already
-looking at). So it moves, but fast: 150 to 250 ms, never more than 300, and always
-starting at full speed so the first frame already shows the answer.
+looking at). The dictation capsule moves in 150 to 250 ms, never more than 300. It starts
+at full speed so the first frame already shows the answer.
 
 What doesn't move: the voice bars glide between readings (20 a second) but nothing
 bounces. The working dots stay still. The head lifts and the eyes widen once as the
@@ -61,12 +61,12 @@ leave the measured size and the meter alone.
 | ease | `cubic-bezier(0.25, 0.1, 0.25, 1)` | the bright mark dimming after a paste (a colour change) |
 | linear | | the voice bars between readings, the download bar |
 
-No ease-in anywhere. The first version used a strong ease-in-out for changes of shape,
+The dictation capsule avoids ease-in. The first version used a strong ease-in-out for changes of shape,
 as the rules suggest for things moving on screen. Filmed frame by frame, its slow start
 left the capsule a few frames behind the hands-free clock it was making room for, so the
 clock faded in clipped. The drawer curve starts at speed and still settles gently.
 
-No springs: nothing here is thrown or dragged, and nothing should bounce.
+The dictation capsule uses no springs. The larger chat card has its own curve below.
 
 ## Every transition
 
@@ -133,13 +133,26 @@ the circle on the target stays in place.
 
 Clicked with an assistant picked, the pill opens into one card, after the answer card of
 macOS's Siri (`App/ChatCardGlass.swift`): dark Liquid Glass whatever the Mac's appearance,
-400 pt wide with 26 pt corners, lightest at the top and darkest at the bottom. It fades in
-while growing from 96% from its bottom edge, with the face's timing (200 ms in, 100 ms out;
-Reduce Motion: a fade). Once the card is open, its transcript updates in place, even
-when a Drive question brings the field back. The composer (`App/ComposeFace.swift`) takes
-its own height at the bottom of the card and shares its glass. A round mic sits beside the
-empty field. Once there are words, a white send arrow replaces the mic inside the field.
-Above it, the conversation (`App/ChatCard.swift`), 360 pt tall, one turn per
+400 pt wide with 26 pt corners. A dark top keeps the transcript legible. The tint clears
+toward the bottom edge when the composer is visible. On macOS 27 the card tries
+stronger refraction using undocumented filter inputs on its own glass view. If the filter
+is missing or rejects a setting, a fresh native glass surface keeps the same tint.
+macOS 26 and versions after 27 use native glass directly. Older systems use a material.
+
+The idle mark fades out over the first 150 ms as the glass expands from the pill's
+bottom edge on a 520 ms spring. On close the mark returns immediately under the card.
+The sides lead slightly and the corners soften as the pill grows. The glass, messages and composer
+stretch just past their resting size together. The text scales uniformly as the
+sides of the glass draw back in.
+The conversation and field lay out at full size immediately so the field can take
+focus. The text nearest the pill comes into view first. The rest follows as the
+card settles. Closing follows the same path back. Reduce Motion keeps the card
+at full size and fades it in or out over 150 ms.
+
+Once open, the transcript updates in place even when a Drive question brings the field back.
+The composer (`App/ComposeFace.swift`) takes its own height at the bottom. A round mic sits
+beside the empty field. Once there are words, a white send arrow appears inside the field.
+Above them, the conversation (`App/ChatCard.swift`), 360 pt tall, one turn per
 request, 24 pt apart: your words as light pills with dark text on the right, Morse's as plain
 white text on the left, steps as small chips that fold by message when a run ends. The
 newest turn sits by the composer; older ones scroll away under the card's top edge, with no
@@ -196,7 +209,9 @@ thinking, paste and speaking sequence.
 The first plays every transition above on the real panel with made-up states and voice
 levels (the mic stays off) and grabs 60 frames a second; the scenes worth a close look
 are filmed again four times slower. The second stitches them into an MP4 and a GIF each.
-`MORSE_SNAPSHOT_FILM=1` films them before the usual stills.
+`MORSE_SNAPSHOT_FILM=1` films them before the usual stills. Add `MORSE_SNAPSHOT_SCENE=chat`
+for the card opening, closing and reversing partway through, or `chat-reduced` for the fade.
+The stitching script rejects either chat film if an entire frame is transparent.
 
 To judge the feel, watch the slow versions, then the real-speed ones, then dictate
 for a day. Things a film can't show: whether 200 ms feels instant under your own finger,
