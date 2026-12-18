@@ -61,8 +61,8 @@ public struct InsightsPage: Equatable, Sendable {
     public static let key = Key(
         items: [
             KeyItem(marks: marks((0, 1)), text: "a light day"),
-            KeyItem(marks: marks((0, 3), (4, 7)), text: "longer with more words"),
-            KeyItem(marks: marks((0, 1), (4, 1)), text: "a gap is a day off"),
+            KeyItem(marks: marks((0, 3), (4, 7)), text: "more words"),
+            KeyItem(marks: marks((0, 1), (4, 1)), text: "a wider gap is a day off"),
         ], oneRow: true)
 
     /// The same key, short enough to sit on one row under a single line beside the apps.

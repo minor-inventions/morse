@@ -4,6 +4,8 @@ import SwiftUI
 
 /// The Insights page (spec #251, board P1–P4): a printout of `% morse stats` on a monospaced
 /// grid. `InsightsPage` prints every number from the daily counts file; this lays them out.
+/// From `Page.spread` columns it's a spread: this week on the left page, every week's tape on
+/// the right; narrower, one column. It never grows past `Page.measure`.
 /// Nothing moves but the companion's eyes on a milestone day (`TapeLine`'s `looksUp`).
 struct InsightsView: View {
     let model: AppModel
@@ -16,31 +18,33 @@ struct InsightsView: View {
 
     var body: some View {
         GeometryReader { space in
-            let columns = Int((space.size.width - Page.leading - Page.trailing) / Page.cell)
+            let columns = min(Int((space.size.width - Page.leading - Page.trailing) / Page.cell), Page.measure)
+            let spread = columns >= Page.spread
             let roomy = columns >= Page.roomy
+            // The tape's own width: the right page in a spread, else the whole column.
+            let pane = spread ? columns - Page.side - 2 * Page.gutter : columns
             // A line ends a gap and the companion before the apps, or the page's edge.
-            let room = columns - Page.tape - Page.companionCells - 2 - (roomy ? Page.apps + 2 : 0)
+            let room = pane - Page.tape - Page.companionCells - 2 - (roomy && !spread ? Page.apps + 2 : 0)
             let readout = InsightsPage(
                 model.totals, taught: taught, calendar: calendar, tapeWidest: max(room, Tape.widest))
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: Page.cell) {
-                        Text("%").foregroundStyle(Page.quiet)
-                        Text("morse stats").font(Page.strong)
-                    }
-                    .frame(height: Page.row)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
+                    title
                     gap()
                     if readout.isEmpty {
                         nothingYet
+                        gap(2)
+                        privacy
+                    } else if spread {
+                        spreadPages(readout, pane: pane)
                     } else {
                         printout(readout, roomy: roomy, columns: columns)
+                        // The privacy line follows the printout: a short week doesn't leave it out on its own.
+                        gap(2)
+                        privacy
                     }
-                    // The foot follows the printout: a short week doesn't leave it out on its own.
-                    gap(2)
-                    foot
                 }
+                .frame(maxWidth: CGFloat(columns) * Page.cell, alignment: .leading)
                 .padding(.leading, Page.leading)
                 .padding(.trailing, Page.trailing)
                 .padding(.top, Page.top)
@@ -83,6 +87,47 @@ struct InsightsView: View {
         }
     }
 
+    /// `% morse stats`, with Share… at the printout's right edge (not the window's).
+    private var title: some View {
+        HStack(spacing: Page.cell) {
+            Text("%").foregroundStyle(Page.quiet)
+            Text("morse stats").font(Page.strong).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: Page.cell)
+            InsightsShareButton(totals: model.totals)
+        }
+        .frame(minHeight: Page.row)
+    }
+
+    /// Wide windows: this week on the left page (the speed, the week, its apps), every week
+    /// since the first on the right, a hairline between them.
+    private func spreadPages(_ readout: InsightsPage, pane: Int) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                speed(readout)
+                gap()
+                week(readout)
+                if !readout.apps.isEmpty {
+                    gap(2)
+                    InsightsApps(readout: readout, appName: { name(of: $0) })
+                }
+            }
+            .frame(width: cells(Page.side), alignment: .leading)
+            VerticalHairline()
+                .frame(maxHeight: .infinity)
+                .padding(.horizontal, cells(Page.gutter))
+            VStack(alignment: .leading, spacing: 0) {
+                since(readout)
+                gap()
+                InsightsTapeBlock(
+                    readout: readout, apps: .elsewhere, columns: pane, hovered: $hovered,
+                    appName: { name(of: $0) })
+                gap(2)
+                privacy
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
     private func printout(_ readout: InsightsPage, roomy: Bool, columns: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if roomy {
@@ -99,7 +144,7 @@ struct InsightsView: View {
             since(readout)
             gap()
             InsightsTapeBlock(
-                readout: readout, roomy: roomy, columns: columns, hovered: $hovered,
+                readout: readout, apps: roomy ? .beside : .below, columns: columns, hovered: $hovered,
                 appName: { name(of: $0) })
         }
     }
@@ -183,15 +228,13 @@ struct InsightsView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The privacy line and Share…, two rows under the printout's last line.
-    private var foot: some View {
-        HStack(spacing: 0) {
-            Spacer(minLength: 0)
-            Text("These numbers stay on this Mac. Clearing Morse history clears them.")
-                .font(Page.foot).foregroundStyle(Page.quiet)
-            InsightsShareButton(totals: model.totals).padding(.leading, Look.Space.x16)
-        }
-        .frame(minHeight: Page.row)
+    /// The privacy line, printed as the printout's last line: a comment, like the `%` prompt.
+    private var privacy: some View {
+        let line = "These numbers stay on this Mac. Clearing Morse history clears them."
+        return Text("# \(line)")
+            .font(Page.foot).foregroundStyle(Page.quiet)
+            .frame(minHeight: Page.row)
+            .accessibilityLabel(line)
     }
 
     // MARK: Grid

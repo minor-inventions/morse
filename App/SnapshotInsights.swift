@@ -8,7 +8,8 @@ import SwiftUI
     /// Debug only. The Insights page in board frames P1–P5 (spec #251): `insights-said`
     /// (pointing at the day 8 days back, P1), `insights-said-dark` (P2), `insights-first-week`
     /// (P3), `insights-empty` (P4) and `insights-milestone` (P5, the day the total passes
-    /// 100,000), then the sparse states (`SnapshotSparse.swift`). The real counts are put back after.
+    /// 100,000), the spread in a 1500-point window (`insights-wide-*`), then the sparse states
+    /// (`SnapshotSparse.swift`). The real counts are put back after.
     extension SnapshotDriver {
         func shootInsights(_ window: NSWindow, into folder: URL) async {
             let real = (model.recent, model.totals)
@@ -38,6 +39,23 @@ import SwiftUI
                 try? await Task.sleep(for: .milliseconds(600))
                 save(window, to: folder.appendingPathComponent("insights-\(state).png"))
             }
+            // A wide window: the spread (`insights-wide-<state>.png`), then the size it had.
+            let size = window.contentLayoutRect.size
+            window.setContentSize(NSSize(width: 1500, height: 940))
+            for (state, appearance, totals) in [
+                ("said", NSAppearance(named: .aqua), Self.madeUpTotals),
+                ("said-dark", NSAppearance(named: .darkAqua), Self.madeUpTotals),
+                ("first-week", NSAppearance(named: .aqua), Self.firstWeekTotals),
+            ] {
+                NSApp.appearance = appearance
+                model.showForSnapshot(recent: made, totals: totals)
+                model.snapshotInsightsDay = state == "said" ? pointed : nil
+                try? await Task.sleep(for: .milliseconds(600))
+                save(window, to: folder.appendingPathComponent("insights-wide-\(state).png"))
+            }
+            model.snapshotInsightsDay = nil
+            window.setContentSize(size)
+            try? await Task.sleep(for: .milliseconds(300))
             await shootSparse(window, into: folder)
         }
     }

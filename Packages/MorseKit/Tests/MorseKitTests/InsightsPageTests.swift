@@ -173,9 +173,9 @@ struct InsightsPageTests {
 
     @Test("The key is one row where it fits, a shorter row beside a short tape, else one item a line")
     func keyFits() {
-        #expect(InsightsPage.key.cells == 79)
+        #expect(InsightsPage.key.cells == 73)
         #expect(InsightsPage.compactKey.cells <= 56)
-        #expect(InsightsPage.key(room: 79) == InsightsPage.key)
+        #expect(InsightsPage.key(room: 73) == InsightsPage.key)
         #expect(InsightsPage.key(room: 60) == InsightsPage.compactKey)
         #expect(InsightsPage.key(room: 40) == .init(items: InsightsPage.key.items, oneRow: false))
     }

@@ -202,6 +202,14 @@ enum Look {
             static let tip = Font.system(size: 11)
             /// Narrower than this many columns, the key: value block and the apps go below.
             static let roomy = 84
+            /// From this many columns the page is a spread: this week on a left page `side`
+            /// cells wide, a hairline `gutter` cells from each, and every week's tape on the right.
+            static let spread = 120
+            static let side = 46
+            static let gutter = 3
+            /// The printout's widest: the spread with the longest tape (7 dashes of 10 cells and
+            /// the companion). A wider window leaves the room on the right, as other pages do.
+            static let measure = 152
             /// The tooltip hangs under a mark, its right edge this far inside the mark's.
             static let tipInset: CGFloat = 7
         }
