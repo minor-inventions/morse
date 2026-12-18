@@ -166,6 +166,7 @@ final class AppModel {
             audio: audio, speechModels: speechModels, providers: providers, words: AppDefaults.dictionary)
         keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
         keepHistory = AppDefaults.shared.object(forKey: Self.historyKey) as? Bool ?? true
+        if AppDefaults.startupCheck { return }
         if keepHistory {
             recent = history.load { historyUpdateFailures += 1 }
             loadTotals()
@@ -188,14 +189,6 @@ final class AppModel {
             }
             self?.loadVoice()
         }
-        #if DEBUG
-            // A film without an output folder only checks signed startup. It needs no pill or speech models.
-            if AppDefaults.snapshotting, WindowTrace.snapshotsFolder == nil,
-                ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_FILM"] == "only"
-            {
-                return
-            }
-        #endif
         useKeys()
         if AppDefaults.launch != .companion {
             Task { await prepare() }

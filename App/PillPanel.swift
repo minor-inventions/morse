@@ -160,7 +160,7 @@ final class PillPanel {
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
-        guard AppDefaults.launch.showsPill else { return }
+        guard AppDefaults.launch.showsPill, !AppDefaults.startupCheck else { return }
         // Clicks go to whatever is under the panel, except while the pointer is over the pill.
         panel.ignoresMouseEvents = true
         let host = PillHost(rootView: PillView(model: model).padding(.bottom, Self.chatShadowRoom))
