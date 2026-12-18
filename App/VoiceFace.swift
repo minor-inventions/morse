@@ -77,6 +77,7 @@ struct VoiceFace: View {
 /// footprint fixed so a glance never resizes the pill or moves the live meter.
 struct PillCompanion: View {
     enum Expression { case rest, listening, thinking, speaking, landed }
+    private static let eyeGap: CGFloat = 3  // Template eye centers are five points apart.
 
     let expression: Expression
     var reduceOverride: Bool?
@@ -92,7 +93,7 @@ struct PillCompanion: View {
         Capsule()
             .frame(width: 14.5, height: 11)
             .overlay {
-                HStack(spacing: 3) {
+                HStack(spacing: Self.eyeGap) {
                     Capsule()
                     Capsule()
                 }

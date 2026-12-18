@@ -140,8 +140,14 @@ struct InsightsTapeBlock: View {
                     .accessibilityLabel(day.tip)
                 if day.date == hovered {
                     let end = CGFloat(day.mark.start + day.mark.cells) * Page.cell - Page.tipInset
-                    InsightsTip(text: day.tip)
-                        .frame(width: end, alignment: .trailing)
+                    // Its right edge under the mark's end, but never left of the page's margin
+                    // (where the week's label starts), or an early day's tip runs under the sidebar.
+                    let room = stacked ? 0 : cells(Page.tape)
+                    Color.clear.frame(width: 0, height: 0)
+                        .overlay(alignment: .topLeading) {
+                            InsightsTip(text: day.tip)
+                                .alignmentGuide(.leading) { min($0.width - end, room) }
+                        }
                         .offset(y: Page.row / 2 + Page.tipInset)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
