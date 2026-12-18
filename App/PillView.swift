@@ -60,7 +60,7 @@ struct PillView: View {
         let animation =
             reduced
             ? model.motion.content.animation
-            : Animation.spring(duration: 0.48 * PillPanel.slowdown, bounce: 0.08)
+            : Animation.spring(duration: 0.52 * PillPanel.slowdown, bounce: 0.18)
         return .chatReveal(hasComposer: hasComposer, reduced: reduced).animation(animation)
     }
 

@@ -41,7 +41,8 @@ private struct ChatExpansion: ViewModifier, Animatable {
             .background(alignment: .bottom) {
                 GeometryReader { proxy in
                     let start = Look.Voice.resting
-                    let width = expansion + 0.28 * stretch
+                    // Spread first, then pull the sides in a little as the top settles.
+                    let width = expansion + (0.28 + pow(amount, 6)) * stretch
                     let height = start.height + (proxy.size.height - start.height) * expansion
                     let radius = min(height / 2, PillShape.cardRadius + 32 * rounding * rounding)
                     ChatCardGlass(hasComposer: hasComposer, radius: radius, tintOpacity: 1 - 0.12 * rounding * rounding)
