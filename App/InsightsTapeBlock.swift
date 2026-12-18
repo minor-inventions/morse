@@ -12,6 +12,8 @@ struct InsightsTapeBlock: View {
     let apps: Apps
     /// The width this block gets, in cells.
     let columns: Int
+    /// Each week's label and total on a row above its marks (`InsightsLayout.stacksTape`).
+    let stacked: Bool
     @Binding var hovered: Date?
     let appName: (String) -> String
 
@@ -53,30 +55,54 @@ struct InsightsTapeBlock: View {
     private var lines: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(readout.lines.enumerated()), id: \.offset) { _, line in
-                HStack(spacing: 0) {
-                    Group {
-                        Text(line.label).frame(width: cells(Page.total), alignment: .leading)
-                        Text(line.words).fixedSize().frame(width: cells(Page.totalWidth), alignment: .trailing)
+                Group {
+                    if stacked {
+                        // Too narrow for both on a row: the label and total, then the marks from the margin.
+                        VStack(alignment: .leading, spacing: 0) {
+                            label(line).frame(height: Page.row)
+                            marks(line).frame(height: Page.row)
+                            if line.isThisWeek, let number = readout.milestone {
+                                crossed(number).frame(height: Page.row)
+                            }
+                        }
+                    } else {
+                        HStack(spacing: 0) {
+                            label(line)
+                            Color.clear.frame(width: cells(Page.tape - Page.total - Page.totalWidth))
+                            marks(line)
+                        }
+                        .frame(height: Page.row)
                     }
-                    .font(line.isThisWeek ? Page.strong : Page.text)
-                    .foregroundStyle(line.isThisWeek ? Page.ink : Page.quiet)
-                    .accessibilityHidden(true)
-                    Color.clear.frame(width: cells(Page.tape - Page.total - Page.totalWidth))
-                    let crossed = line.isThisWeek ? readout.milestone : nil
-                    TapeLine(
-                        marks: line.days.map(\.mark), scale: .page, companion: line.isThisWeek,
-                        hovered: line.days.first { $0.date == hovered }?.mark.start, looksUp: crossed != nil
-                    )
-                    .overlay(alignment: .topLeading) { pointers(line) }
-                    .overlay(alignment: .topLeading) { crossed.map { milestone($0, after: line) } }
-                    .zIndex(1)
                 }
-                .frame(height: Page.row)
                 .zIndex(line.days.contains { $0.date == hovered } ? 1 : 0)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(line.spoken)
             }
         }
+    }
+
+    /// "3 Dec   8,034", or "This week" in bold.
+    private func label(_ line: InsightsPage.Line) -> some View {
+        HStack(spacing: 0) {
+            Text(line.label).frame(width: cells(Page.total), alignment: .leading)
+            Text(line.words).fixedSize().frame(width: cells(Page.totalWidth), alignment: .trailing)
+        }
+        .font(line.isThisWeek ? Page.strong : Page.text)
+        .foregroundStyle(line.isThisWeek ? Page.ink : Page.quiet)
+        .accessibilityHidden(true)
+    }
+
+    /// A week's marks and their hover targets; this week's with the companion, and the
+    /// milestone above it on its day (under it when the tape is stacked).
+    private func marks(_ line: InsightsPage.Line) -> some View {
+        let number = line.isThisWeek && !stacked ? readout.milestone : nil
+        return TapeLine(
+            marks: line.days.map(\.mark), scale: .page, companion: line.isThisWeek,
+            hovered: line.days.first { $0.date == hovered }?.mark.start, looksUp: number != nil
+        )
+        .overlay(alignment: .topLeading) { pointers(line) }
+        .overlay(alignment: .topLeading) { number.map { milestone($0, after: line) } }
+        .zIndex(1)
     }
 
     /// Board frame P5: "crossed 100,000 today" on the row above the companion, starting where
@@ -86,11 +112,16 @@ struct InsightsTapeBlock: View {
         func end(_ line: InsightsPage.Line?) -> Int { line?.days.last.map { $0.mark.start + $0.mark.cells } ?? 0 }
         let above = readout.lines.dropLast().last
         let cells = max(end(line), end(above))
-        return (Text("crossed ") + Text(number).font(Page.strong) + Text(" today"))
-            .fixedSize()
+        return crossed(number)
             .frame(height: Page.row)
             .offset(x: TapeScale.page.companionStart(after: cells), y: -Page.row)
             .allowsHitTesting(false)
+    }
+
+    /// "crossed 100,000 today".
+    private func crossed(_ number: String) -> some View {
+        (Text("crossed ") + Text(number).font(Page.strong) + Text(" today"))
+            .fixedSize()
             .accessibilityLabel("Crossed \(number) words today")
     }
 
