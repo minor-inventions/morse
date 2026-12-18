@@ -21,7 +21,12 @@ public final class OverlayCanvas: Canvas {
     }
 
     public func draw(_ marks: [Placed]) {
-        leave(drawn)
+        // A replacement in the same Guide stage takes over the visible face.
+        // Other marks (including confirmations) retain their normal exit.
+        let previous =
+            drawn.count == 1 && drawn[0].placed.assisted && marks.count == 1 && marks[0].assisted
+            ? drawn[0] : nil
+        if previous == nil { leave(drawn) }
         drawn = []
         let screens = NSScreen.screens
         let displays = screens.map { Display(frame: $0.frame, scale: $0.backingScaleFactor) }
@@ -35,9 +40,14 @@ public final class OverlayCanvas: Canvas {
             let avoid = placed.avoid.map { ScreenGeometry.local($0, on: display, displays: displays) }
             let mark = DrawnMark(placed, at: local, in: bounds, avoid: avoid, style: style, scale: display.scale)
             host.addSublayer(mark.root)
-            mark.animateIn(reduceMotion: reduceMotion())
+            let origin = previous?.root.superlayer === host ? previous?.companion?.center : nil
+            mark.animateIn(reduceMotion: reduceMotion(), from: origin)
             drawn.append(mark)
             panel.orderFrontRegardless()
+        }
+        if let previous {
+            previous.root.removeFromSuperlayer()
+            hideEmptyPanels()
         }
     }
 

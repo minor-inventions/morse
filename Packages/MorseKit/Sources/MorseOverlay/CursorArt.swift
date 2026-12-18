@@ -31,8 +31,9 @@ struct CursorArt {
         face.position = plan.face
         face.setAffineTransform(CGAffineTransform(rotationAngle: -0.13 * plan.out.dx))
         for x: CGFloat in [-3.83, 3.83] {
-            let eye = CGRect(x: x - 1.325 - 2 * plan.out.dx, y: -2.95 - 1.5 * plan.out.dy, width: 2.65, height: 5.9)
-            face.addSublayer(shape(capsule(eye), fill: style.words))
+            let eye = shape(capsule(CGRect(x: -1.325, y: -2.95, width: 2.65, height: 5.9)), fill: style.words)
+            eye.position = CGPoint(x: x - 2 * plan.out.dx, y: -1.5 * plan.out.dy)
+            face.addSublayer(eye)
         }
         return face
     }

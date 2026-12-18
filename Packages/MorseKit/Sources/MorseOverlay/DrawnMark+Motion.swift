@@ -73,7 +73,7 @@ extension DrawnMark {
     }
 
     /// The live entrance.
-    func animateIn(reduceMotion: Bool) {
+    func animateIn(reduceMotion: Bool, from origin: CGPoint? = nil) {
         let now = CACurrentMediaTime()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -84,10 +84,11 @@ extension DrawnMark {
             root.add(Self.animation("opacity", from: 0, to: 1, MarkMotion.reducedIn, at: now), forKey: "in")
             return
         }
-        if let finger { Self.reach(finger, at: now + Self.reachDelay) }
+        let travel = companion?.arrive(from: origin, at: now) ?? 0
+        if let finger { Self.reach(finger, at: now + travel + Self.reachDelay) }
         for part in parts {
             let timing = Self.timing(of: part)
-            let begin = now + Self.delay(of: part)
+            let begin = now + travel + Self.delay(of: part)
             switch part {
             case .stroke(let layer, _):
                 layer.add(Self.animation("strokeEnd", from: 0, to: 1, timing, at: begin), forKey: "in")
@@ -100,6 +101,7 @@ extension DrawnMark {
                     Self.animation("transform.scale", from: MarkMotion.startScale, to: 1, timing, at: begin),
                     forKey: "grow")
             case .slide(let layer, let by, _):
+                if travel > 0 && layer === companion?.face.superlayer { continue }
                 layer.add(Self.animation("opacity", from: 0, to: 1, timing, at: begin), forKey: "in")
                 let move = Self.animation(
                     "transform.translation", from: NSValue(size: CGSize(width: by.dx, height: by.dy)),

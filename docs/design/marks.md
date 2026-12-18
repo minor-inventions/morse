@@ -40,7 +40,8 @@ the pill that's talking. The companion uses the same dark fill, two white eyes a
 ## How Morse chooses a tool
 
 The planner already chooses a Guide mark. `CursorPlan` tries ways to draw it locally.
-A point in a picture or on a control up to 16 pt across favors the laser. For a larger
+A picture point gets a laser aimed at the exact pixel. On a control up to 16 pt across,
+a laser lands just inside the edge to leave the label clear. For a larger
 control the hand gets first try. The face stays clear
 of nearby controls and the destination. Only the spot at the end of the beam glows.
 If neither tool fits, the original mark remains.
@@ -82,6 +83,8 @@ came.
 | The Guide hand | the dot extends one finger after 100 ms | 200 ms, ease-out |
 | The laser | the beam draws after 100 ms, the spot fades in after 220 ms | 250 ms beam, 200 ms spot |
 | The Guide companion | slides 5 pt toward the target, with the tool following 35 ms later | 200 ms, ease-out |
+| Nearby Guide targets in one window | eyes lead, the face stretches along the path and settles as the dot becomes the next tool | up to 300 ms travel, 230 ms settle |
+| Drive click or drag | a nod on click, a lean into the drag and one blink on release | 280 ms before fading after release |
 | A capsule or wash | fades in from 96% | 200 ms, ease-out |
 | Leaving | strokes pull back from where they started; capsules and washes shrink to 96% as they fade | 150 ms, ease-out |
 | Reduce Motion | a fade in, a fade out; nothing draws on, slides or scales | 150 / 120 ms, ease |

@@ -187,10 +187,27 @@ import Testing
         #expect(wash?.fillColor == MarkStyle.morse.wash)
     }
 
+    @Test("The same control can be pointed out precisely without shining through its label")
+    func aim() throws {
+        var point = Placed(.point, target)
+        func plan() throws -> CursorPlan {
+            let mark = DrawnMark(point, at: target, in: screen, style: .morse, scale: 2)
+            return try #require(mark.companion?.plan)
+        }
+        #expect(try plan().tool == .hand)
+        point.aim = .precise
+        let edge = try plan()
+        #expect(edge.tool == .laser)
+        #expect(target.contains(edge.tip))
+        #expect(!target.insetBy(dx: 3, dy: 3).contains(edge.tip))
+        point.aim = .pixel
+        #expect(try plan().tip == CGPoint(x: target.midX, y: target.midY))
+    }
+
     @Test("A laser has a single spot. Reduced motion fades the finished mark in place.")
     func spot() {
         var point = Placed(.point, target)
-        point.isSpot = true
+        point.aim = .pixel
         let arrow = DrawnMark(point, at: target, in: screen, style: .morse, scale: 2)
         #expect(arrow.root.sublayers?.last?.position == CGPoint(x: target.midX, y: target.midY))
         #expect(arrow.parts.count == 4)

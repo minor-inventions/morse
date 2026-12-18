@@ -5,8 +5,10 @@ import CoreGraphics
 public struct Placed: Sendable, Equatable {
     /// Only Guide adds a face to a circle. Confirmation rings remain unadorned.
     public var assisted = false
-    /// Aim through the centre of a spot the planner named in a picture.
-    public var isSpot = false
+    /// A picture spot names its centre exactly. For a named control keep the
+    /// label clear even when disambiguating it from an adjacent control.
+    public enum Aim: Sendable, Equatable { case control, precise, pixel }
+    public var aim: Aim = .control
     public var kind: Mark.Kind
     /// What the mark is drawn around: global points, top-left origin of the main display,
     /// as Accessibility gives them.

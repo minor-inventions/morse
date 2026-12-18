@@ -7,6 +7,7 @@ public final class DriveCursor {
     private var drawing: CALayer?
     private var expiry: Task<Void, Never>?
     public enum Gesture { case tap, drag, drop }
+    private var motion: CursorMotion?
     private var dragging = false
     private var direction: CGVector?
 
@@ -17,6 +18,7 @@ public final class DriveCursor {
         expiry = nil
         drawing?.removeFromSuperlayer()
         drawing = nil
+        motion = nil
         canvas.clear()
         dragging = false
         direction = nil
@@ -46,7 +48,13 @@ public final class DriveCursor {
         // MacWindows.topmost skips only our non-sharing panels. Never intercept
         // the next Drive action or obscure its safety check.
         panel.sharingType = .none
-        let continuing = dragging && magnet && drawing?.superlayer === host && direction == plan.out
+        draw(plan, on: host, scale: display.scale, gesture: gesture, reduced: reduced)
+        if !panel.isVisible { panel.orderFrontRegardless() }
+    }
+
+    func draw(_ plan: CursorPlan, on host: CALayer, scale: CGFloat, gesture: Gesture, reduced: Bool) {
+        let moving = gesture == .drag
+        let continuing = dragging && gesture != .tap && drawing?.superlayer === host && direction == plan.out
         if continuing, let drawing {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
@@ -56,12 +64,14 @@ public final class DriveCursor {
             clear()
             let layer = CALayer()
             layer.position = plan.hand
-            let art = CursorArt(plan: plan, style: .morse, scale: display.scale)
+            let art = CursorArt(plan: plan, style: .morse, scale: scale)
             let tool = art.tool(lens: nil)
             if !reduced, gesture == .tap, let finger = tool as? CAShapeLayer {
                 DrawnMark.reach(finger, at: 0)
             }
-            for piece in [art.face(), tool] {
+            let face = art.face()
+            if !reduced { motion = CursorMotion(face: face, tool: tool, plan: plan) }
+            for piece in [face, tool] {
                 piece.position.x -= plan.hand.x
                 piece.position.y -= plan.hand.y
                 layer.addSublayer(piece)
@@ -69,18 +79,18 @@ public final class DriveCursor {
             host.addSublayer(layer)
             drawing = layer
             direction = plan.out
-            panel.orderFrontRegardless()
             let appear = CABasicAnimation(keyPath: "opacity")
             appear.fromValue = 0
             appear.toValue = 1
             appear.duration = reduced ? MarkMotion.reducedIn.duration : 0.06
             layer.add(appear, forKey: "arrival")
         }
+        if !continuing || !moving { motion?.react(to: gesture) }
         dragging = moving
         expiry?.cancel()
         expiry = Task { [weak self] in
             // A lost mouse-up must never leave a magnet behind.
-            do { try await Task.sleep(for: moving ? .milliseconds(400) : .milliseconds(160)) } catch { return }
+            do { try await Task.sleep(for: moving ? .milliseconds(400) : .milliseconds(280)) } catch { return }
             self?.fade()
         }
     }

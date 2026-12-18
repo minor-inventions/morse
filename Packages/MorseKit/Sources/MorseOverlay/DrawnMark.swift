@@ -22,6 +22,7 @@ public final class DrawnMark {
     private(set) var parts: [Part] = []
     public let placed: Placed
     private(set) var finger: CAShapeLayer?
+    private(set) var companion: CursorMotion?
 
     /// `rect`: the target in this display's view coordinates (bottom-left origin).
     /// `bounds`: the display's view. `avoid`: what's beside the target, in the same
@@ -53,7 +54,12 @@ public final class DrawnMark {
             }
             wash(rect, style: style)
         case .point:
-            let intent: CursorPlan.Intent = placed.isSpot || max(rect.width, rect.height) <= 16 ? .indicate : .point
+            let intent: CursorPlan.Intent =
+                switch placed.aim {
+                case .pixel: .indicate
+                case .precise: .precise
+                case .control: max(rect.width, rect.height) <= 16 ? .precise : .point
+                }
             if !cursor(intent, at: rect, avoid: avoid, style: style) {
                 pointer(at: rect, in: bounds, avoid: avoid, style: style)
             }
@@ -80,7 +86,9 @@ public final class DrawnMark {
         let arrival = CGVector(dx: 5 * plan.out.dx, dy: 5 * plan.out.dy)
         let tool = art.tool(lens: lens)
         if plan.tool == .hand { finger = tool as? CAShapeLayer }
-        for (piece, delay) in [(art.face(), 0.0), (tool, 0.035)] {
+        let face = art.face()
+        companion = CursorMotion(face: face, tool: tool, plan: plan)
+        for (piece, delay) in [(face, 0.0), (tool, 0.035)] {
             let wrapper = CALayer()
             wrapper.frame = root.bounds
             wrapper.addSublayer(piece)

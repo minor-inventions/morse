@@ -18,23 +18,35 @@ final class GuideMarks {
     private let canvas = OverlayCanvas()
     private var stage: MarkStage?
     private var finishing = false
+    private var owner: (pid: Int32, frame: CGRect)?
 
     func show(_ pointing: Pointing) {
-        clear()
-        guard let kind = MorseOverlay.Mark.Kind(rawValue: pointing.kind.rawValue) else { return }
+        guard let kind = MorseOverlay.Mark.Kind(rawValue: pointing.kind.rawValue) else { return clear() }
         let placement = Placement(window: pointing.window, secrets: pointing.secrets, others: pointing.others)
         let mark = MorseOverlay.Mark(kind, text: pointing.text)
         guard case .draw(var placed) = placement.place(mark, on: pointing.rect) else {
+            return clear()
+        }
+        placed.assisted = true
+        if pointing.isSpot { placed.aim = .pixel }
+        let pid = pointing.pid
+        // Travel only inside one live Guide answer, with no protected fields
+        // in either observation. A new stage re-checks its own window and PID.
+        if let owner, owner.pid == pid, owner.frame == pointing.window, pointing.secrets.isEmpty,
+            let stage, !stage.shown.isEmpty, !finishing
+        {
+            stage.show([.draw(placed)])
             return
         }
-        let pid = pointing.pid
+        clear()
+        if let pid, let frame = pointing.window, pointing.secrets.isEmpty {
+            owner = (pid, frame)
+        }
         let stage = MarkStage(
             canvas: canvas, window: pointing.window,
             windowNow: { pid.flatMap(ScreenReader.windowFrame(pid:)) },
             allowed: { Self.allowed(over: pid) })
         self.stage = stage
-        placed.assisted = true
-        placed.isSpot = pointing.isSpot
         stage.show([.draw(placed)])
     }
 
@@ -90,6 +102,7 @@ final class GuideMarks {
         cursor.clear()
         stage?.end()
         stage = nil
+        owner = nil
         finishing = false
     }
 

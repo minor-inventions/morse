@@ -5,12 +5,12 @@ struct CursorPlan: Equatable {
     enum Tool: Equatable { case hand, laser, magnet, lens }
 
     enum Intent {
-        case point, indicate, tap, carry, read(CGSize)
+        case point, precise, indicate, tap, carry, read(CGSize)
 
         var tools: [Tool] {
             switch self {
             case .point: [.hand, .laser]
-            case .indicate: [.laser, .hand]
+            case .precise, .indicate: [.laser, .hand]
             case .tap: [.hand]
             case .carry: [.magnet]
             case .read: [.lens]
