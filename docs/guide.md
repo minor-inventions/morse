@@ -321,8 +321,9 @@ carries it out like a spoken one. Click elsewhere to close the card, or use Esc 
 Right-click it to clear the chat. In the pill a
 failure is one short line; the chat has the whole of it. When Morse needs you to choose (two
 people named Priya, say), it asks, and the card shows the answers it found as buttons under the
-question. If you sent the request from the card in Drive, the message field comes back with
-those buttons. Click one within 10 minutes, or type or say your answer.
+question. Click one within 10 minutes, or type or say your answer. If you sent a request
+from the card in Drive, the message field comes back when Morse asks a question, even
+when there are no buttons.
 A request within 10 minutes of the last one is a
 follow-up ("now send it"): see Privacy for what goes with it. Change the key in **Settings → Shortcuts**.
 

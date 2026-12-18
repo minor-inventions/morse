@@ -50,7 +50,12 @@
         /// made-up conversation, in light and dark, each handed to `save` with its name.
         func snapshotAssistant(_ save: (NSWindow, String) -> Void) async {
             let real = recent
+            let original = (drive: doing.drive, phase: phase, problem: currentProblem)
+            phase = .idle
             defer {
+                doing.drive = original.drive
+                currentProblem = original.problem
+                phase = original.phase
                 pill.reduceOverride = nil
                 showForSnapshot(recent: real)
                 NSApp.appearance = nil
@@ -166,6 +171,7 @@
                 history.add("Email Priya the notes", app: "", answer: question, steps: [])
                 showForSnapshot(recent: history)
                 for (name, composing) in [("chat-asks", false), ("chat-asks-background", true)] {
+                    doing.drive = !composing
                     chatOpen = composing
                     chatFollowsRun = true
                     doing.session.preview(.finished(question), choices: ["Priya Raman", "Priya Shah"])
