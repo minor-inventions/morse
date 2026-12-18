@@ -8,6 +8,7 @@ import SwiftUI
 /// back, so comments and edits made in a text editor are kept, and the next
 /// dictation reads the new list.
 struct WordsSettings: View {
+    @Environment(SidebarGaze.self) private var gaze
     private let dictionary = AppDefaults.dictionary
 
     @State private var vocabulary: UserWords.Vocabulary?
@@ -148,6 +149,7 @@ struct WordsSettings: View {
         let entry = WordList.Entry(said: newSaid, written: newWritten.trimmingCharacters(in: .whitespaces))
         problem = save { try $0.add(entry) }
         if problem == nil {
+            gaze.learnedWord()
             newSaid = ""
             newWritten = ""
             newFocused = true

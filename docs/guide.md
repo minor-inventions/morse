@@ -140,7 +140,7 @@ with ↑ or ↓ and press ⌘E. Click a word or Shift-click to select a phrase.
 With the keyboard, use ← or →, hold Shift to extend, then press Return. Check **You say** against what you actually said,
 edit **Write** and press Return. For example, to undo `useState`, put “use state” in both
 fields. Each word is also a button you can reach with the keyboard.
-Use **Dictionary → Add a word** to save a spelling. **Undo** restores the last
+Use **Dictionary → Add a word** to save a spelling. The sidebar face nods when the new entry saves, unless Reduce Motion is on. **Undo** restores the last
 removed spelling while the page is open. Your own entries in Dictionary take priority over learned fixes. **Dictionary** →
 **Try a phrase** previews code spellings locally, using the starter list and your saved
 words. It skips project names, speech recognition and cleanup.

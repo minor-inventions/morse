@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # pill-film.sh <folder>: stitch the frames `just snapshots <folder> MORSE_SNAPSHOT_FILM=only`
 # grabbed (App/PillFilm.swift) into one MP4 and one GIF per scene, the pill over a plain
-# backdrop, cropped to the middle of its panel. Needs ffmpeg (brew install ffmpeg).
+# backdrop, cropped around the bottom of its panel. Needs ffmpeg (brew install ffmpeg).
 set -euo pipefail
 folder=${1:?usage: pill-film.sh <folder>}
 film="$folder/film"
 [[ -d $film ]] || { echo "pill-film: no $film; run just snapshots $folder MORSE_SNAPSHOT_FILM=only first" >&2; exit 1; }
 command -v ffmpeg >/dev/null || { echo "pill-film: needs ffmpeg" >&2; exit 1; }
-# The panel is 1040×144 px; the widest pill (a two-line problem) fits in the middle 1000.
+# The panel has room for the chat above the pill. Align its bottom edge with the backdrop.
 backdrop="color=c=0x6b7785:s=1040x144:r=60"
 crop="crop=1000:144:20:0"
 for scene in "$film"/*/; do
     name=$(basename "$scene")
     [[ -f "$scene/frames.txt" ]] || continue
     ffmpeg -loglevel error -y -f concat -safe 0 -i "$scene/frames.txt" -f lavfi -i "$backdrop" \
-        -filter_complex "[1:v][0:v]overlay=shortest=1:format=auto,fps=60,$crop,format=yuv420p" \
+        -filter_complex "[1:v][0:v]overlay=x=(W-w)/2:y=H-h:shortest=1:format=auto,fps=60,$crop,format=yuv420p" \
         -c:v libx264 -crf 16 -preset slow -movflags +faststart "$folder/$name.mp4"
     ffmpeg -loglevel error -y -i "$folder/$name.mp4" \
         -filter_complex "fps=50,scale=500:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=none" \

@@ -74,8 +74,12 @@ private struct Strip: View {
 
     @ViewBuilder private var leading: some View {
         switch lead {
-        case .listening: Wave()
-        case .working: Beat()
+        case .listening:
+            HStack(spacing: Look.Space.x4) {
+                Wave()
+                PillCompanion(expression: .listening)
+            }
+        case .working: PillCompanion(expression: .thinking)
         case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(Look.success)
         case .failed: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Look.danger)
         case .stopped: Image(systemName: "stop.circle.fill").foregroundStyle(Look.capsuleInk.opacity(0.7))
@@ -100,7 +104,7 @@ private struct Caption: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x2) {
             HStack(spacing: AssistInset.gap) {
-                Beat()
+                PillCompanion(expression: speaking ? .speaking : .thinking)
                 Text(step).font(Look.bodyMedium).lineLimit(1)
                 if speaking { Wave() }
             }
@@ -108,7 +112,7 @@ private struct Caption: View {
                 .font(Look.callout)
                 .foregroundStyle(Look.capsuleInk.opacity(0.72))
                 .lineLimit(1)
-                .padding(.leading, AssistInset.underBeat)
+                .padding(.leading, AssistInset.underHead)
         }
         .padding(.horizontal, AssistInset.text)
         .padding(.vertical, Look.Space.x8)
@@ -211,22 +215,6 @@ private struct CountdownFill: View {
     }
 }
 
-/// Working: a white dot that beats once a second.
-private struct Beat: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            Circle()
-                .fill(Look.capsuleInk)
-                .frame(width: Look.Space.x8, height: Look.Space.x8)
-                .opacity(reduceMotion ? 1 : 0.675 + 0.325 * cos(t * 2 * .pi))
-        }
-        .accessibilityHidden(true)
-    }
-}
-
 /// Listening or speaking: three small bars that rise and fall in turn.
 private struct Wave: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -252,8 +240,8 @@ private enum AssistInset {
     static let text: CGFloat = 14
     /// Between the lead mark and the words.
     static let gap: CGFloat = 9
-    /// The caption lines up with the step's words: the beat and its gap.
-    static let underBeat: CGFloat = 17
+    /// The caption lines up with the step's words: the head and its gap.
+    static let underHead: CGFloat = 14.5 + gap
     /// Same height for the action and its round cancel button.
     static let button: CGFloat = 28
 }
