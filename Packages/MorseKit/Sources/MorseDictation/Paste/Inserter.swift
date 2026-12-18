@@ -55,7 +55,11 @@ public enum Inserter {
     public static func paste(_ text: String, target: PasteTarget) -> PasteTarget.Decision {
         let decision = check(target, allowed: isAllowed(prompt: false))
         guard case .paste(_, let concealed) = decision else {
-            if case .copy = decision { copy(text) }
+            switch decision {
+            case .copy, .copyForLater:
+                guard copy(text) else { return .copyFailed }
+            case .discard, .paste, .copyFailed: break
+            }
             return decision
         }
 
@@ -70,7 +74,7 @@ public enum Inserter {
         pending?.restore.cancel()
         pending = nil
         guard concealed else {
-            put(text, on: board, concealed: false)
+            guard put(text, on: board, concealed: false) else { return .copyFailed }
             return pressCommandV(for: target)
         }
 

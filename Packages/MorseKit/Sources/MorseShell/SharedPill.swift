@@ -36,7 +36,7 @@ public enum SharedPill {
             // Keep the countdown’s × clickable until it ends.
             if case .confirming = session.phase { return .chat(.ready) }
             return dictation
-        case .idle, .locked, .hint, .chat, .assistant: return .chat(.ready)
+        case .idle, .locked, .hint, .chat, .assistant, .copied: return .chat(.ready)
         }
     }
 

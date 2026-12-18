@@ -1,3 +1,4 @@
+import MorseContext
 import Testing
 
 @testable import MorseDictation
@@ -5,6 +6,67 @@ import Testing
 
 @Suite("Paste into the app that started the take")
 struct PasteTargetTests {
+    @Test(
+        "Missing focus and non-text controls copy without a paste key",
+        arguments: [
+            FocusedField.Focus.missing, .role("AXButton"), .role("AXWebArea"), .role("AXWindow"),
+            .role("AXStaticText"), .role("AXList"),
+        ])
+    func noField(_ focus: FocusedField.Focus) {
+        let target = PasteTarget(pid: 41, secureInput: false, passwordField: false, focus: focus)
+        #expect(target.decision(frontPID: 41, allowed: true) == .copyForLater)
+        #expect(target.decision(frontPID: 72, allowed: true) == .copy(.pasteAppChanged))
+        #expect(target.decision(frontPID: 41, allowed: false) == .copy(.pasteNotAllowed))
+        let secret = PasteTarget(pid: 41, secureInput: true, passwordField: false, focus: focus)
+        #expect(secret.decision(frontPID: 41, allowed: true) == .discard(.privatePasteStopped))
+    }
+
+    @Test("A password remains concealed even if it was first detected at paste time")
+    func passwordAtPaste() {
+        let target = PasteTarget(pid: 41, secureInput: false, passwordField: false, focus: .password)
+        #expect(target.decision(frontPID: 41, allowed: true) == .paste(41, concealed: true))
+        #expect(target.decision(frontPID: nil, allowed: true) == .discard(.privatePasteStopped))
+    }
+
+    @Test(
+        "Native text controls and unverifiable custom fields keep accepting paste",
+        arguments: [
+            FocusedField.Focus.unknown, .role("AXTextArea"), .role("AXTextField"),
+            .role("AXComboBox"), .role("AXGroup"), .role("AXCustomEditor"),
+        ])
+    func textOrUnknown(_ focus: FocusedField.Focus) {
+        let target = PasteTarget(pid: 41, secureInput: false, passwordField: false, focus: focus)
+        #expect(target.decision(frontPID: 41, allowed: true) == .paste(41, concealed: false))
+    }
+
+    @Test(
+        "T3 Code can expose the composer as a web container or omit the focused element",
+        arguments: [
+            FocusedField.Focus.missing, .unknown, .role("AXWebArea"), .role("AXWindow"), .role("AXGroup"),
+            .role("AXScrollArea"), .role("AXStaticText"), .role("AXTextArea"), .role("AXTextField"),
+        ])
+    func t3Composer(_ focus: FocusedField.Focus) {
+        let app = FrontApp(name: "T3 Code (Beta)", bundleID: "com.t3tools.t3code", pid: 41)
+        let target = PasteTarget(pid: app.pid, secureInput: false, passwordField: false, focus: focus, app: app)
+        #expect(target.decision(frontPID: 41, allowed: true) == .paste(41, concealed: false))
+        #expect(target.decision(frontPID: 42, allowed: true) == .copy(.pasteAppChanged))
+        #expect(target.decision(frontPID: 41, allowed: false) == .copy(.pasteNotAllowed))
+    }
+
+    @Test func desktopAndCustomEditors() {
+        func result(_ id: String, _ focus: FocusedField.Focus) -> PasteTarget.Decision {
+            let app = FrontApp(name: "Test", bundleID: id, pid: 41)
+            return PasteTarget(pid: 41, secureInput: false, passwordField: false, focus: focus, app: app)
+                .decision(frontPID: 41, allowed: true)
+        }
+        #expect(result("com.apple.finder", .role("AXGroup")) == .copyForLater)
+        #expect(result("com.apple.finder", .role("AXTextField")) == .paste(41, concealed: false))
+        #expect(result("com.t3tools.t3code", .role("AXButton")) == .copyForLater)
+        #expect(result("com.t3tools.t3code", .password) == .paste(41, concealed: true))
+        #expect(result("com.apple.Terminal", .missing) == .paste(41, concealed: false))
+        #expect(result("com.microsoft.VSCode", .role("AXWebArea")) == .paste(41, concealed: false))
+    }
+
     @Test("The user switches apps while cleanup is pending")
     func switched() {
         let target = PasteTarget(pid: 41, secureInput: false, passwordField: false)

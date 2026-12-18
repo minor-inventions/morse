@@ -19,12 +19,15 @@ final class AppModel {
     var phase = Pill.Phase.loading {
         didSet {
             if phase != .problem { currentProblem = nil }
+            if phase != .idle { clearCopyPreview() }
             dictation.phaseChanged(to: phase)
             showPill()
         }
     }
     /// What went wrong, while `phase` is `.problem`: shown in the pill with its fix.
     var currentProblem: Problem?
+    @ObservationIgnored var copyPreview: String?
+    @ObservationIgnored var copyExpiry: Task<Void, Never>?
     /// The front app's name while it has Secure Keyboard Entry on ("" if unknown):
     /// macOS then hides key presses from Morse, so the pill shows a lock.
     var blockedBy: String?
