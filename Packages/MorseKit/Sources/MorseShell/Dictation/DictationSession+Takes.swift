@@ -1,6 +1,7 @@
 import Foundation
 import MorseAudio
 import MorseContext
+import MorseCore
 import MorseDictation
 import MorseModels
 
@@ -94,9 +95,8 @@ private struct TakeCleanup: Cleanup {
     var name: String { provider.name }
     var allowsBackup: Bool { provider.allowsBackup }
 
-    func prepareForBackup() async throws {
-        guard await allowed(), !Task.isCancelled else { throw CancellationError() }
-        try await provider.prepareForBackup()
+    func prepareForCleanup(sleeper: any Sleeper) async throws {
+        try await provider.prepareForCleanup(sleeper: sleeper)
     }
 
     func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {

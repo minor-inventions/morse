@@ -181,15 +181,24 @@ extension OpenRouterTests {
         #expect(await http.posts == 0)
     }
 
-    @Test func discoveryDoesNotStartTheBackupClock() async throws {
+    @Test(arguments: [true, false])
+    func discoveryHasItsOwnDeadline(slow: Bool) async throws {
         let http = SuspendedCatalog("text")
         let clock = ManualClock()
         let cleanup = OpenAICompatibleCleanup(
             provider: .openRouter, baseURL: OpenRouterCatalog.base, model: "text", key: "fixture", http: http)
         let pending = Task { try await cleanup.clean("ship it", backupAfter: .seconds(1), sleeper: clock) }
         for await _ in http.started.stream {}
-        #expect(clock.waiting == 0)
-        clock.advance(by: .seconds(2))
+        try await clock.waitForTimers()
+        #expect(clock.waiting == 1)
+        if slow {
+            clock.advance(by: .milliseconds(500))
+            await #expect(throws: CleanupError.timeout) { try await pending.value }
+            http.resume.continuation.finish()
+            #expect(await http.posts == 0)
+            return
+        }
+        clock.advance(by: .milliseconds(200))
         http.resume.continuation.finish()
         let (text, run) = try await pending.value
         #expect(text == "Ship it." && run.backup == .notSent)

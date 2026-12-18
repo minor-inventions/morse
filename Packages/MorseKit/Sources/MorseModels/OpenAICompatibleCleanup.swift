@@ -13,14 +13,15 @@ public struct OpenAICompatibleCleanup: Sendable {
     var router: OpenRouterCatalog
     var allowed: @MainActor @Sendable () -> Bool = { true }
 
-    private var usesRouter: Bool {
+    package var usesRouter: Bool {
         provider.zeroRetention
             || baseURL.host()?.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
                 == OpenRouterCatalog.base.host()
     }
 
     package func prepareRoute() async throws {
-        if usesRouter { _ = try await router.resolve(model, for: .cleanup) }
+        guard await allowed(), !Task.isCancelled else { throw CancellationError() }
+        _ = try await router.resolve(model, for: .cleanup)
     }
 
     public var name: String { provider.model(model)?.name ?? model }

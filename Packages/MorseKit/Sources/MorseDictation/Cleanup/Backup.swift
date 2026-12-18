@@ -39,14 +39,14 @@ extension Cleanup {
         _ text: String, backupAfter: Duration?, backupSent: @escaping @Sendable () -> Void = {},
         sleeper: any Sleeper = .real
     ) async throws -> (String, CleanupRun) {
+        try await prepareForCleanup(sleeper: sleeper)
+        try Task.checkCancellation()
         let started = sleeper.now
         let race = Race(sleeper)
         guard let backupAfter else {
             let reply = try await clean(text) { race.wrote(.first) }
             return (reply, race.run(winner: .first, from: started))
         }
-        try await prepareForBackup()
-        try Task.checkCancellation()
         return try await withThrowingTaskGroup(of: Finish.self) { group in
             group.addTask {
                 let result = await Self.result { try await clean(text) { race.wrote(.first) } }
