@@ -60,7 +60,7 @@ struct LocalModelList: View {
         switch option {
         case .cleanup(.apple): return "Built into macOS"
         case .speech(.multilingual): return "25 languages · " + asset.size + " shared with Ultra"
-        case .speech(.ultra): return "English · Included with Multilingual"
+        case .speech(.ultra): return "English · " + asset.size + " shared with Multilingual"
         case .search:
             return asset.size + " · " + (model.searchIndexDetail ?? "Search by meaning")
         default: return asset.size
