@@ -1,5 +1,6 @@
 import Foundation
 import MorseModels
+import MorseSearch
 
 /// One request carried out: look, ask the planner, and run each command line the moment it
 /// is complete, while the planner writes the next; then look again, until a `done` or the
@@ -18,6 +19,9 @@ public struct AgentRun: Sendable {
     public let trace: LiveTrace?
     /// A request `QuickCommand` reads ("open gmail") is opened at once, with no look or planner.
     public let quick: Bool
+    private let appSearch: AppSearch?
+    public typealias ShowFiles = @MainActor @Sendable (FileRequest) -> Void
+    private let showFiles: ShowFiles?
     /// Recent steps the planner is reminded of.
     static let remembered = 20
     /// Lines one reply may hold before the run stops it: a turn is a handful of commands,
@@ -28,7 +32,8 @@ public struct AgentRun: Sendable {
 
     public init(
         task: String, planner: any Planner, observer: any Observer, executor: any CommandExecutor, turns: Int = 1,
-        log: StepLog? = nil, released: ContinuousClock.Instant? = nil, trace: LiveTrace? = nil, quick: Bool = true
+        log: StepLog? = nil, released: ContinuousClock.Instant? = nil, trace: LiveTrace? = nil, quick: Bool = true,
+        appSearch: AppSearch? = nil, showFiles: ShowFiles? = nil
     ) {
         self.task = task
         self.planner = planner
@@ -39,6 +44,8 @@ public struct AgentRun: Sendable {
         self.released = released
         self.trace = trace
         self.quick = quick
+        self.appSearch = appSearch
+        self.showFiles = showFiles
     }
 
     /// What happened, as it happens. `at` and `took` are milliseconds, `at` after the run started
@@ -77,14 +84,29 @@ public struct AgentRun: Sendable {
     private func run(_ state: inout State) async throws -> Ending {
         let replies = RunReplies.current
         if released != nil { state.mark(.transcribed) }
-        if quick, let target = QuickCommand.target(task) {
-            // No look, but no opening either while a password shows.
+        // Only a direct request can reach the index. Never include a result or a correction
+        // to a local lookup in the planner conversation.
+        if quick, let showFiles, let request = FileRequest.parse(task) {
             try await observer.check()
             try Task.checkCancellation()
-            if replies?.pending != true, try await state.open(target) {
-                if replies?.finishIfEmpty() != false { return .done(nil) }
-                state.remember(QuickCommand.line(target))
+            guard replies?.finishIfEmpty() != false else { return .done("Please try the file search again.") }
+            // A bare “open PDF Expert” can name an installed app. Never guess by similarity here.
+            if let appSearch, case .direct(.app(let name)) = QuickCommand.parse(task),
+                request.text.caseInsensitiveCompare(name) == .orderedSame,
+                await appSearch.workspace.application(named: name) != nil
+            {
+                try await observer.check()
+                try Task.checkCancellation()
+                if try await state.open(.app(name)) { return .done(nil) }
             }
+            try Task.checkCancellation()
+            await showFiles(request)
+            return .done(nil)
+        }
+        if quick, let command = QuickCommand.parse(task),
+            let ending = try await state.open(command, using: appSearch)
+        {
+            return ending
         }
         // Once a run, a reply with nothing to run (empty, all junk, or cut off before any
         // step ran) is asked again, with a note, without using up a turn.
@@ -236,7 +258,7 @@ public struct AgentRun: Sendable {
     }
 
     /// What a line leaves the run to do.
-    private enum Outcome: Equatable {
+    fileprivate enum Outcome: Equatable {
         /// Read the reply's next line.
         case next
         /// `done`: the task is complete.
@@ -248,9 +270,10 @@ public struct AgentRun: Sendable {
         case lookAgain
     }
 
-    private struct State {
+    /// The run's clock, steps and log as it goes.
+    struct State {
         let run: AgentRun
-        var session: (any PlannerSession)?
+        fileprivate var session: (any PlannerSession)?
         let report: @Sendable (Event) -> Void
         let clock = ContinuousClock()
         let started: ContinuousClock.Instant
@@ -303,7 +326,8 @@ public struct AgentRun: Sendable {
         }
 
         /// Runs one line.
-        mutating func handle(_ line: PlannedLine, on observation: Sight, tally: inout ReplyTally) async throws
+        fileprivate mutating func handle(_ line: PlannedLine, on observation: Sight, tally: inout ReplyTally)
+            async throws
             -> Outcome
         {
             try Task.checkCancellation()
@@ -365,26 +389,6 @@ public struct AgentRun: Sendable {
                 if case .ask(let question, let choices) = command { return .asked(question, choices) }
                 return .next
             }
-        }
-
-        /// A quick command, run as the planner's `open` line would be. False when it couldn't
-        /// be opened (no such app): the planner gets the request.
-        mutating func open(_ target: OpenTarget) async throws -> Bool {
-            let command = AgentCommand.open(target)
-            let text = QuickCommand.line(target)
-            let starting = clock.now
-            do {
-                let effect = try await QuickCommand.$opening.withValue(true) {
-                    try await run.executor.perform(command, on: Sight(app: nil))
-                }
-                let took = Self.ms(clock.now - starting)
-                record(.command, verb: command.verb, took: took) { .ran(command, line: text, effect: effect, at: $0) }
-            } catch is StepRefusal {
-                return false
-            }
-            performed += 1
-            if run.executor.isLive { await run.observer.follow(target) }
-            return true
         }
 
         mutating func remember(_ step: String) {

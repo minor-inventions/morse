@@ -5,13 +5,13 @@ import MorseVoice
 import Observation
 
 /// A download and an assignment are different operations. Two tasks (or speech modes)
-/// can point to the same files, and downloading them never starts a microphone or a model.
+/// can point to the same files, and downloading them never starts a microphone. App search indexes after download.
 public enum LocalAsset: Hashable, Sendable {
-    case speech(SpeechModel), text(LocalTextModel), voice(LocalVoice)
+    case speech(SpeechModel), text(LocalTextModel), voice(LocalVoice), appSearch
 
     public static var all: [LocalAsset] {
         SpeechModel.all.filter { $0 != .ultra }.map(Self.speech)
-            + LocalTextModel.allCases.map(Self.text) + LocalVoice.allCases.map(Self.voice)
+            + LocalTextModel.allCases.map(Self.text) + LocalVoice.allCases.map(Self.voice) + [.appSearch]
     }
 
     public var name: String {
@@ -20,6 +20,7 @@ public enum LocalAsset: Hashable, Sendable {
         case .speech(let model): model.name
         case .text(let model): model.name
         case .voice(let voice): voice.name
+        case .appSearch: "EmbeddingGemma 2"
         }
     }
 
@@ -28,6 +29,7 @@ public enum LocalAsset: Hashable, Sendable {
         case .speech: "Speech to text"
         case .text: "Cleanup"
         case .voice: "Voice"
+        case .appSearch: "Find apps, files, photos, videos and audio"
         }
     }
 
@@ -40,6 +42,7 @@ public enum LocalAsset: Hashable, Sendable {
         case .text(.downloaded): return [Self.own(TextWeights.standard.pinned)]
         case .text(.apple): return []
         case .voice(.kokoro): return KokoroVoice.pins
+        case .appSearch: return [Self.own(.embeddingGemma)]
         }
     }
 
@@ -67,6 +70,7 @@ public enum LocalAsset: Hashable, Sendable {
         case .text(.downloaded): try await text.download(progress: progress)
         case .text(.apple): throw CleanupError.localUnavailable
         case .voice(.kokoro): try await KokoroVoice.download()
+        case .appSearch: try await AppEmbeddings.download(progress: progress)
         }
         guard installed else { throw CleanupError.localUnavailable }
     }
@@ -119,7 +123,14 @@ public struct ModelPlan: Sendable {
 
 @Observable @MainActor
 public final class LocalLibrary {
-    public private(set) var ready: Set<LocalAsset> = []
+    public let appIndex: AppIndex?
+    public private(set) var ready: Set<LocalAsset> = [] {
+        didSet {
+            if oldValue.contains(.appSearch) != ready.contains(.appSearch) {
+                appIndex?.installed(ready.contains(.appSearch))
+            }
+        }
+    }
     public private(set) var active: LocalAsset?
     public private(set) var progress: Double?
     public private(set) var failure: LocalAsset?
@@ -130,13 +141,14 @@ public final class LocalLibrary {
     private let fetch: Loader
     private let replacing: @Sendable () -> Bool
 
-    public convenience init(text: DownloadedText) {
-        self.init(replacing: { text.needsReplacing }) { asset, progress in
+    public convenience init(text: DownloadedText, appIndex: AppIndex? = nil) {
+        self.init(appIndex: appIndex, replacing: { text.needsReplacing }) { asset, progress in
             try await asset.fetch(text: text, progress: progress)
         }
     }
 
-    init(replacing: @escaping @Sendable () -> Bool = { false }, fetch: @escaping Loader) {
+    init(appIndex: AppIndex? = nil, replacing: @escaping @Sendable () -> Bool = { false }, fetch: @escaping Loader) {
+        self.appIndex = appIndex
         self.replacing = replacing
         self.fetch = fetch
     }

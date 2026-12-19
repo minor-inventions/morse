@@ -38,10 +38,15 @@
             let planner = try assistant.makePlanner()
             let task = DoCoordinator.singleRequest(
                 request, answering: false, planner: planner, history: history.entries)
-            guard task == request, Chat.task(request, history: history.entries).contains("PRIOR_CHAT_918A") else {
+            let lookup = "Search my files for private marker"
+            let local = DoCoordinator.singleRequest(
+                lookup, answering: false, planner: planner, history: history.entries)
+            guard task.text == request, !task.local, local.local, local.text == lookup,
+                Chat.task(request, history: history.entries).contains("PRIOR_CHAT_918A")
+            else {
                 throw Failure.history
             }
-            let run = AgentRun(task: task, planner: planner, observer: Screen(), executor: DryRunExecutor())
+            let run = AgentRun(task: task.text, planner: planner, observer: Screen(), executor: DryRunExecutor())
             guard case .done(let reply?) = try await run.run({ _ in }), reply == "Hello" else { throw Failure.reply }
             history.add(request, app: "Fixture", answer: reply, steps: [])
             guard Chat.turns(history: history.entries).last?.reply == reply else { throw Failure.reply }

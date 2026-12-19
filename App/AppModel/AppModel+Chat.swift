@@ -30,6 +30,15 @@ extension AppModel {
         return Opener(workspace: workspace)
     }
 
+    func appSearch(_ opener: Opener) -> AppSearch {
+        guard ready(.appSearch) else { return AppSearch(workspace: opener.workspace) }
+        return AppSearch(workspace: opener.workspace) {
+            [appEmbeddings, index = library.appIndex] request, descriptions in
+            try await index?.waitUntilReady()
+            return try await appEmbeddings.scores(request, descriptions: descriptions)
+        }
+    }
+
     func openChat() {
         guard canOpenChat else { return }
         if doing.showsEnding { doing.dismissEnding() }

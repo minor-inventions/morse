@@ -63,14 +63,22 @@ private final class RecordedControls: ControlActing, Sendable {
     }
 }
 
-private final class FakeWorkspace: Workspace, Sendable {
+final class FakeWorkspace: Workspace, Sendable {
     let opened = Mutex<[String]>([])
     let apps: [String: URL]
 
-    init(apps: [String: URL] = [:]) { self.apps = apps }
+    let inventory: [InstalledApp]
+
+    init(apps: [String: URL] = [:], inventory: [InstalledApp]? = nil) {
+        self.apps = apps
+        self.inventory = inventory ?? apps.values.map { InstalledApp(url: $0, info: [:]) }
+    }
+
+    func installedApps() async -> [InstalledApp] { inventory }
 
     func open(_ url: URL) async throws { opened.withLock { $0.append(url.absoluteString) } }
     func application(named name: String) async -> URL? { apps[name.lowercased()] }
+    func openClaudeCode(in app: URL) async throws { opened.withLock { $0.append(app.path + " (Code)") } }
     func launch(_ app: URL) async throws { opened.withLock { $0.append(app.path) } }
 }
 

@@ -1,5 +1,6 @@
 import Foundation
 import MorseDo
+import Synchronization
 import Testing
 
 @testable import MorseModels
@@ -257,6 +258,25 @@ import Testing
         #expect(!events.all.contains { $0.hasPrefix("ran press return") })
         #expect(try cli.requests().contains { $0["subtype"] == "interrupt" })
         #expect(try cli.lines("workspace").count == 3)
+    }
+
+    @Test("A direct file lookup stays local with Claude Code selected")
+    func localFile() async throws {
+        let cli = try ClaudeFixture(scratch)
+        _ = try await cli.client.models()
+        let planner = ClaudeCLIPlanner(client: cli.client, model: "claude-test")
+        let observer = FixedObserver()
+        let queries = Mutex<[String]>([])
+        let run = AgentRun(
+            task: "Search my files for private marker", planner: planner, observer: observer,
+            executor: DryRunExecutor(),
+            showFiles: { request in queries.withLock { $0.append(request.text) } })
+        #expect(try await run.run { _ in } == .done(nil))
+        #expect(queries.withLock { $0 } == ["private marker"])
+        #expect(observer.looks.withLock { $0 } == 0)
+        #expect(try cli.lines("statusChecks").count == 1)
+        #expect(try cli.lines("workspace").count == 1)
+        #expect(try cli.userFrames().isEmpty)
     }
 
     @Test("Morse dry-runs no retry after a broken CLI stream")
