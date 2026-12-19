@@ -46,13 +46,16 @@ public struct ScreenFrame: Sendable {
 
     /// The display (as `capture` picks it) as a picture `longestSide` pixels across, and its
     /// place in global points.
-    static func shot(showing point: CGPoint?, longestSide: Int, cursor: Bool) async -> (CGImage, CGRect)? {
+    static func shot(
+        showing point: CGPoint?, longestSide: Int, cursor: Bool, requiredDisplay: CGDirectDisplayID? = nil
+    ) async -> (CGImage, CGRect)? {
         guard isAllowed, !Task.isCancelled,
             let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         else { return nil }
         let displays = content.displays
         let showing = point.flatMap { point in displays.first { $0.frame.contains(point) } }
-        guard let display = showing ?? displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? displays.first
+        guard let display = showing ?? displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? displays.first,
+            requiredDisplay == nil || requiredDisplay == display.displayID
         else { return nil }
         let hidden = content.applications.filter {
             Self.excludesFromCapture($0.bundleIdentifier)
@@ -67,6 +70,13 @@ public struct ScreenFrame: Sendable {
             let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
         else { return nil }
         return (image, display.frame)
+    }
+
+    /// Live never substitutes another display if macOS is rearranging screens.
+    package static func mainDisplayShot() async -> CGImage? {
+        let main = CGMainDisplayID()
+        let frame = await shot(showing: nil, longestSide: longestSide, cursor: true, requiredDisplay: main)
+        return main == CGMainDisplayID() ? frame?.0 : nil
     }
 }
 

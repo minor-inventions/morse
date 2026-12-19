@@ -28,6 +28,15 @@ enum AppDefaults {
     }()
 
     static let snapshotting = launch == .snapshot
+    /// A Debug film without an output folder checks signed startup without showing the pill or loading speech.
+    static var startupCheck: Bool {
+        #if DEBUG
+            snapshotting && WindowTrace.snapshotsFolder == nil
+                && ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_FILM"] == "only"
+        #else
+            false
+        #endif
+    }
     static let companionStatus = "Shortcuts are off in this copy."
 
     /// Settings, Fix a Word and dictation must all use the same files. A snapshot
@@ -48,7 +57,7 @@ enum AppDefaults {
         guard snapshotting, let copy = UserDefaults(suiteName: "fyi.savi.morse.snapshots") else { return .standard }
         let mine = Bundle.main.bundleIdentifier ?? AppIdentity.dev.bundleID
         // Only fixture names may appear in provider screenshots.
-        var fixture = UserDefaults.standard.persistentDomain(forName: mine) ?? [:]
+        var fixture = startupCheck ? [:] : (UserDefaults.standard.persistentDomain(forName: mine) ?? [:])
         fixture = fixture.filter { !$0.key.hasPrefix("assistant") && !$0.key.hasPrefix("cleanup") }
         fixture["dictationDisabled"] = false
         fixture["assistantBrain"] = "cloud"

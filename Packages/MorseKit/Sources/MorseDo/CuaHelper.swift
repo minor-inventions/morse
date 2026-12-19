@@ -26,8 +26,8 @@ public struct CuaHelper: Sendable {
     /// `bundled.verified`, worked out once per launch (it hashes 50–60 MB and checks the
     /// signature): for the check at each key press. Starting the driver checks again.
     public static let bundledVerified = bundled.verified
-    static let version = "0.76.1"
-    static let pinned = "686d33f68150143b64b41e360bf0651a38d242540a7f9d51740743600aa34832"
+    static let version = "0.77.0"
+    static let pinned = "92877d1789ea74c397faea814e55fa72b9439755e7b77a39cc5a299ac3d76e09"
 
     public var present: Bool { FileManager.default.isExecutableFile(atPath: executable.path) }
 
@@ -42,7 +42,7 @@ public struct CuaHelper: Sendable {
             "PATH": "/usr/bin:/bin", "LANG": "en_US.UTF-8", "DO_NOT_TRACK": "1",
             "CUA_DRIVER_RS_UPDATE_CHECK": "false",
         ]
-        process.arguments = ["mcp", "--direct", "--cursor-reduced-motion", "on"]
+        process.arguments = ["mcp", "--direct", "--legacy-mcp", "--cursor-reduced-motion", "on"]
         return process
     }
 

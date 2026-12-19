@@ -94,9 +94,23 @@ struct AssistantPage: View {
                 Text(problem).settingsNote()
                 Button("Review Assistant Settings…", action: settings).morseButton(primary: true)
             } else if model.assistant.isOn {
-                Button("Open Chat") { model.openChat() }
-                    .morseButton(primary: true)
-                    .disabled(!model.canOpenChat)
+                HStack(spacing: Look.Space.x12) {
+                    Button("Open Chat") { model.openChat() }
+                        .morseButton(primary: true)
+                        .disabled(!model.canOpenChat)
+                    if model.assistant.liveEnabled {
+                        if model.doing.call != nil {
+                            Button("End Live") { model.doing.endLive() }.morseButton(primary: false)
+                        } else if model.providers.canUse(model.assistant.liveModel.provider) {
+                            Button("Start Live") { model.doing.startLive() }
+                                .morseButton(primary: false)
+                                .disabled(!model.doing.canStartLive)
+                        } else {
+                            Button("Set Up Live…", action: settings).morseButton(primary: false)
+                        }
+                    }
+                }
+                if model.assistant.liveEnabled { Text(model.assistantKeyHint).settingsNote() }
             } else if model.assistant.pausedSelection == nil {
                 Text("Choose a model that can read your screen to turn on Assistant.")
                     .settingsNote()

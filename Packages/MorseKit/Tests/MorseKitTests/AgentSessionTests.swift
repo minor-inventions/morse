@@ -272,18 +272,21 @@ private struct NoPosting: InputDriver {
 
     @Test("Esc during the countdown stops it: the send never runs")
     func escapeCountdown() async throws {
+        try await cancelCountdown("Stopped before Send") { $0.escape() }
+    }
+    func cancelCountdown(_ reason: String, with cancel: (AgentSession) throws -> Void) async throws {
         let clock = ManualClock()
         let session = AgentSession(clock: clock)
         let ran = Ran()
         session.start("send it", released: clock.now) { run(["press #3\n", "done\n"], executor: ran, hooks: $0) }
         try await until({ session.phase == .confirming(.init(target: "Send", remaining: 3, app: "Mail")) }, "countdown")
-        session.escape()
-        #expect(session.phase == .stopped("Stopped before Send"))
+        try cancel(session)
+        #expect(session.phase == .stopped(reason))
         clock.advance(by: .seconds(5))
         // timing-ok: an absence check; nothing may run after the stop.
         try await Task.sleep(for: .milliseconds(50))
         #expect(ran.lines.withLock { $0 }.isEmpty)
-        #expect(session.phase == .stopped("Stopped before Send") || session.phase == .idle)
+        #expect(session.phase == .stopped(reason) || session.phase == .idle)
     }
 
     @Test("Outside a countdown it takes two Esc within the window to stop; the user's own input stops at once")

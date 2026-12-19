@@ -12,7 +12,7 @@ points at a canvas, a web page or any spot without a control, and the extra read
 every step its speed.
 
 So Background mode sends the planner's point to the window under it: Morse finds that
-window in the window server's list, has Cua Driver 0.76.1 read it once so the driver accepts window pixels, converts the point and clicks without
+window in the window server's list, has Cua Driver 0.77.0 read it once so the driver accepts window pixels, converts the point and clicks without
 moving the user's pointer or taking their focus. `#N` goes through Accessibility on the
 handle read with the controls, refusing one that moved. What keeps this safe is no longer a
 per-step target check but the safety gate before every step that could commit: what's
