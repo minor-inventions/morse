@@ -14,6 +14,7 @@ public final class AppIndex {
     public typealias Progress = @MainActor @Sendable (Double) -> Void
     public private(set) var state: State = .idle
     private let prepare: @Sendable (@escaping Progress) async throws -> Void
+    private var revision = 0
     private var job: Task<Void, any Error>?
 
     private let onRemoval: @MainActor () -> Void
@@ -28,6 +29,7 @@ public final class AppIndex {
 
     func installed(_ installed: Bool) {
         if !installed {
+            revision += 1
             job?.cancel()
             job = nil
             state = .idle
@@ -58,6 +60,16 @@ public final class AppIndex {
                 throw error
             }
         }
+    }
+
+    /// A command can outlive the index, even across a quick off/on while MLX is working.
+    public func search(_ score: @Sendable () async throws -> [Float]) async throws -> [Float] {
+        let current = revision
+        try await waitUntilReady()
+        guard revision == current else { throw CleanupError.localUnavailable }
+        let scores = try await score()
+        guard revision == current else { throw CleanupError.localUnavailable }
+        return scores
     }
 
     /// A cancelled command stops waiting without cancelling other searches' preparation.

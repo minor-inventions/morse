@@ -21,6 +21,8 @@ struct AssistantSettingsView: View {
             } else if let cut = settings.cutBrain {
                 note("\(cut) is no longer supported — continue with ChatGPT.")
             }
+            SearchSwitch(model: model, showLink: true)
+            Hairline()
             ComputerUseSection(model: model)
             if settings.supportsLive {
                 LiveSection(model: model, settings: settings)

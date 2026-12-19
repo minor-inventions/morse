@@ -75,6 +75,30 @@ struct AppIndexTests {
         #expect(passes.withLock { $0 } == 2)
     }
 
+    @Test("Turning search off invalidates a pending match even if it is back on when scoring finishes")
+    func staleScore() async throws {
+        let started = AsyncStream<Void>.makeStream()
+        let release = AsyncStream<Void>.makeStream()
+        defer { release.continuation.finish() }
+        let index = AppIndex { _ in }
+        index.installed(true)
+        let pending = Task {
+            try await index.search {
+                started.continuation.finish()
+                for await _ in release.stream {}
+                return [0.99]
+            }
+        }
+        for await _ in started.stream {}
+        index.installed(false)
+        index.installed(true)
+        try await index.waitUntilReady()
+        release.continuation.finish()
+        await #expect(throws: CleanupError.localUnavailable) { try await pending.value }
+        let fresh = try await index.search { [0.8] }
+        #expect(fresh == [0.8])
+    }
+
     @Test("Removing a prepared model also detaches file search")
     func detached() async throws {
         let removed = Mutex(false)

@@ -16,14 +16,16 @@ import Testing
         }
     }
 
-    private func run(_ task: String, _ workspace: FakeWorkspace, scores: AppSearch.Scores? = nil) async throws
+    private func run(
+        _ task: String, _ workspace: FakeWorkspace, askOnMiss: Bool = false, scores: AppSearch.Scores? = nil
+    ) async throws
         -> AgentRun.Ending
     {
         let planner = ScriptedPlanner(pieces: ["done\n"])
         let observer = FixedObserver()
         let run = AgentRun(
             task: task, planner: planner, observer: observer, executor: Executor(workspace: workspace),
-            appSearch: AppSearch(workspace: workspace, scores: scores),
+            appSearch: AppSearch(workspace: workspace, askOnMiss: askOnMiss, scores: scores),
             showFiles: { _ in Issue.record("Unexpected file search") })
         let result = try await run.run { _ in }
         #expect(planner.asked.withLock { $0.isEmpty })
@@ -187,6 +189,18 @@ import Testing
         #expect(turns[0].text.contains(task))
         #expect(!turns[0].text.localizedCaseInsensitiveContains("Atlas"))
         #expect(turns[0].frame == Data([1, 2, 3]))
+    }
+
+    @Test("With local search disabled, a known name still opens and a description asks locally")
+    func disabled() async throws {
+        let url = URL(fileURLWithPath: "/Applications/Database Manager.app")
+        let request = "launch my database manager"
+        guard case .asked = try await run(request, FakeWorkspace(), askOnMiss: true) else {
+            Issue.record("Expected a local question")
+            return
+        }
+        let installed = FakeWorkspace(apps: ["database manager": url])
+        #expect(try await run(request, installed, askOnMiss: true) == .done(nil))
     }
 
     @Test("No model installed leaves descriptions to the planner")

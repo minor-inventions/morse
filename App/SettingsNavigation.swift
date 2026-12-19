@@ -7,7 +7,7 @@ import SwiftUI
 @MainActor @Observable
 final class SettingsNavigation {
     enum Screen: Equatable {
-        case task(ProviderTask), shortcuts, updates, local
+        case task(ProviderTask), shortcuts, updates, local, search
         case add(ProviderTask?), connection(ProviderItem)
         case editor(ProviderTask, ProviderItem, draft: ProviderChoice? = nil)
         case defaults(ProviderItem), review(ProviderChoice)
@@ -18,6 +18,7 @@ final class SettingsNavigation {
             case .shortcuts: "Shortcuts"
             case .updates: "Updates"
             case .local: "Local models"
+            case .search: "Search this Mac"
             case .add: "Other providers"
             case .connection(let item), .editor(_, let item, _): item.name
             case .defaults(let item): "Use \(item.name) defaults?"
@@ -44,6 +45,8 @@ final class SettingsNavigation {
     }
 
     func push(_ screen: Screen) {
+        // The two pages link to each other. Return to the caller instead of growing the stack.
+        if (screen == .local || screen == .search), stack.dropLast().last == screen { return back() }
         // Back from review should restore the model ID the user typed. Keep this
         // only on the editor's navigation entry, never in saved settings.
         if case .review(let draft) = screen, case .editor(let task, let item, _) = stack.last {

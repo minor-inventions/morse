@@ -92,9 +92,10 @@ Code's folder, the shell's git repository, or the file an editor's window shows)
 code names near your cursor. Add your own in **Dictionary**, or right-click a dictation and
 choose **Fix a Word…** to correct one.
 
-**Two speech models, both on your Mac.** Parakeet Clean runs on the Neural Engine and is
+**Speech models on your Mac.** Parakeet Clean runs on the Neural Engine and is
 the default. Cohere Nano (a 570 MB download, only if you pick it) keeps up better when you
-talk fast. Parakeet Ultra is there on trial.
+talk fast. Parakeet Verbatim keeps fillers and repeats. Parakeet Ultra includes English and
+Multilingual modes in one download.
 
 **Cleanup, if you want it.** Off by default. In **Settings → Cleanup**, choose Apple
 Intelligence where available, download Gemma 4 E2B (about 3.6 GB), or connect a provider.
@@ -103,12 +104,12 @@ without an API key. If the reply is slow or changes a number, a "without" or a
 file name, Morse pastes what you said instead.
 
 **Do it.** By default, hold ⌃⇧Space and say “open Claude Code” to open the Code composer in Claude Desktop.
-Download EmbeddingGemma 2 in **Settings → Local** to find installed apps by description,
+Turn on **Settings → Assistant → Search this Mac** and download EmbeddingGemma 2 to find apps by description,
 like “open the tool for annotating PDFs”. Morse handles these requests on your Mac.
 
-**Find files.** Ask Morse to find a file or go to **Settings → Local → File search**.
+**Find files.** Ask Morse to find a file or go to **Settings → Assistant → Search settings…**.
 Review the suggested folders, developer projects and Apple Photos, uncheck any you
-want to leave out and choose **Start indexing**. Photos requires separate permission.
+want to leave out and confirm your choices. Photos requires separate permission.
 Try “find my invoice from last month” or “find the project I was working on yesterday”.
 Pick a match to reveal it in Finder or open it in Photos. Search by name, document words or screenshot
 text without a model download. With EmbeddingGemma 2, try “find a photo of a dog on the beach”

@@ -56,16 +56,22 @@ struct SettingsView: View {
                 DefaultsReview(model: model, item: item, single: choice, inset: inset)
             }
         default:
-            ScrollView {
-                VStack(alignment: .leading, spacing: navigation.screen == nil ? Look.Space.x24 : Look.Space.x16) {
-                    if let screen = navigation.screen {
-                        detail(screen)
-                    } else {
-                        ProvidersSettingsView(model: model, updates: updates, short: short)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: navigation.screen == nil ? Look.Space.x24 : Look.Space.x16) {
+                        if let screen = navigation.screen {
+                            detail(screen)
+                        } else {
+                            ProvidersSettingsView(model: model, updates: updates, short: short)
+                        }
+                    }
+                    .padding(.bottom, Look.Space.x32)
+                    .modifier(PageColumn(inset: inset))
+                }.onAppear {
+                    if navigation.screen == .local && navigation.stack.dropLast().last == .search {
+                        proxy.scrollTo(LocalAsset.appSearch, anchor: .bottom)
                     }
                 }
-                .padding(.bottom, Look.Space.x32)
-                .modifier(PageColumn(inset: inset))
             }
         }
     }
@@ -75,6 +81,7 @@ struct SettingsView: View {
         case .shortcuts, .defaults, .review: EmptyView()
         case .updates: UpdateSettings(updates: updates)
         case .local: LocalModelList(model: model)
+        case .search: FileSettings(model: model)
         case .task(let task): ModelPicker(model: model, task: task)
         case .add(let task): AddProvider(model: model, task: task)
         case .connection(let item):
@@ -118,16 +125,16 @@ struct ModelProgress: View {
         switch loading.stage {
         case .downloading:
             ProgressView(value: min(1, loading.progress)) {
-                Text("Downloading \(loading.model.name): \(Int(loading.progress * 100))%")
+                Text("Downloading \(loading.model.downloadModel.name): \(Int(loading.progress * 100))%")
                     .font(Look.body, tabular: true)
             }
         case .preparing:
             ProgressView(value: min(1, loading.progress)) {
-                Text("Preparing \(loading.model.name)…")
+                Text("Preparing \(loading.model.downloadModel.name)…")
             }
         case .opening:
             ProgressView {
-                Text("Loading \(loading.model.name)…")
+                Text("Loading \(loading.model.downloadModel.name)…")
             }
             .progressViewStyle(.linear)
         }

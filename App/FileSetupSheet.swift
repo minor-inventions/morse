@@ -1,8 +1,11 @@
 import MorseSearch
+import MorseSpeech
 import SwiftUI
 
 struct FileSetupSheet: View {
     let files: LocalFiles
+    let library: LocalLibrary
+    @State private var pending: FileSetup?
     @Environment(\.dismiss) private var dismiss
     @State private var draft: FileSetup?
     @State private var failed = false
@@ -10,24 +13,51 @@ struct FileSetupSheet: View {
     var body: some View {
         Group {
             if let draft {
-                FileSetupForm(setup: draft, failed: failed, cancel: { dismiss() }) { selection in
-                    if files.start(selection) { dismiss() } else { failed = true }
+                FileSetupForm(
+                    setup: draft, failed: failed, hasModel: library.ready.contains(.appSearch), cancel: { dismiss() }
+                ) { selection in
+                    if library.ready.contains(.appSearch) || library.active == .appSearch {
+                        start(selection)
+                    } else {
+                        pending = selection
+                    }
                 }
             } else {
                 ProgressView("Finding folders…")
                     .task {
-                        let choices = await FileSetup.discover()
+                        var choices = await FileSetup.discover()
+                        if files.hasSetup { choices.deselectAll() }
                         if !Task.isCancelled { self.draft = choices }
                     }
             }
         }
         .frame(width: Look.formWidth - Look.pageInset * 2)
+        .confirmationDialog(
+            "Search by meaning?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+            titleVisibility: .visible, presenting: pending
+        ) { selection in
+            Button("Download and turn on") { start(selection, download: true) }.disabled(library.active != nil)
+            Button("Use basic search") { start(selection) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text(
+                "EmbeddingGemma 2 (\(LocalAsset.appSearch.size)) finds things by description on this Mac. Basic search works by name and keywords."
+            )
+        }
+    }
+
+    private func start(_ selection: FileSetup, download: Bool = false) {
+        let appsOnly = selection.count == 0 && !selection.photos
+        guard appsOnly ? files.setEnabled(true) : files.start(selection) else { failed = true; return }
+        if download { library.download(.appSearch) }
+        dismiss()
     }
 }
 
 struct FileSetupForm: View {
     @State var setup: FileSetup
     let failed: Bool
+    let hasModel: Bool
     let cancel: () -> Void
     let confirm: (FileSetup) -> Void
 
@@ -67,9 +97,9 @@ struct FileSetupForm: View {
                     .font(Look.callout).foregroundStyle(Look.windowHint)
                 Spacer()
                 Button("Cancel", action: cancel).morseButton().keyboardShortcut(.cancelAction)
-                Button("Start indexing") { confirm(setup) }
+                Button(hasModel ? "Turn on search" : "Continue") { confirm(setup) }
                     .morseButton(primary: true).keyboardShortcut(.defaultAction).disabled(
-                        setup.count == 0 && !setup.photos)
+                        setup.count == 0 && !setup.photos && !hasModel)
             }
         }
         .padding(Look.Space.x24)
@@ -78,7 +108,7 @@ struct FileSetupForm: View {
     }
 
     private var selectionSummary: String {
-        if setup.count == 0 && setup.photos { return "Apple Photos" }
+        if setup.count == 0 { return setup.photos ? "Apple Photos" : hasModel ? "Apps only" : "No locations selected" }
         let label = setup.count == 1 ? "1 folder" : "\(setup.count) folders"
         return label + (setup.photos ? " and Apple Photos" : " selected")
     }
@@ -106,17 +136,23 @@ struct FileSetupForm: View {
 }
 
 struct FileSearchNotice: View {
-    @State private var showingDetails = false
 
     var body: some View {
         HStack(spacing: Look.Space.x8) {
             Text("Search files, photos, video and audio on this Mac.").settingsNote()
-            Button("Privacy & exclusions") { showingDetails = true }
-                .settingsLink()
-                .font(Look.callout)
-                .fixedSize()
-                .popover(isPresented: $showingDetails) { FileSearchDetails() }
+            SearchPrivacyLink()
         }
+    }
+}
+
+struct SearchPrivacyLink: View {
+    @State private var showingDetails = false
+    var body: some View {
+        Button("Privacy & exclusions") { showingDetails = true }
+            .settingsLink()
+            .font(Look.callout)
+            .fixedSize()
+            .popover(isPresented: $showingDetails) { FileSearchDetails() }
     }
 }
 

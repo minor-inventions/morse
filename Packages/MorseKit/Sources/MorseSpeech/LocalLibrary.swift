@@ -5,18 +5,17 @@ import MorseVoice
 import Observation
 
 /// A download and an assignment are different operations. Two tasks (or speech modes)
-/// can point to the same files, and downloading them never starts a microphone. App search indexes after download.
+/// can point to the same files, and downloading them never starts a microphone. App search indexes after download when enabled.
 public enum LocalAsset: Hashable, Sendable {
     case speech(SpeechModel), text(LocalTextModel), voice(LocalVoice), appSearch
 
     public static var all: [LocalAsset] {
-        SpeechModel.all.filter { $0 != .ultra }.map(Self.speech)
+        SpeechModel.all.filter { $0 == $0.downloadModel }.map(Self.speech)
             + LocalTextModel.allCases.map(Self.text) + LocalVoice.allCases.map(Self.voice) + [.appSearch]
     }
 
     public var name: String {
         switch self {
-        case .speech(.multilingual): "Parakeet Multilingual & Ultra"
         case .speech(let model): model.name
         case .text(let model): model.name
         case .voice(let voice): voice.name
@@ -33,7 +32,7 @@ public enum LocalAsset: Hashable, Sendable {
         }
     }
 
-    private var pins: [(PinnedModel, URL)] {
+    var pins: [(PinnedModel, URL)] {
         switch self {
         case .speech(.cohereNano): return [Self.own(.cohereNano)]
         case .speech(let model):
@@ -48,6 +47,11 @@ public enum LocalAsset: Hashable, Sendable {
 
     private static func own(_ model: PinnedModel) -> (PinnedModel, URL) {
         (model, CohereSpeech.store.appending(path: model.folder))
+    }
+
+    public var source: URL? {
+        guard let pin = pins.first?.0 else { return nil }
+        return URL(string: "https://huggingface.co/\(pin.repo)/tree/\(pin.revision)")
     }
 
     public var bytes: Int {
@@ -79,7 +83,7 @@ public enum LocalAsset: Hashable, Sendable {
 extension ProviderChoice {
     public var asset: LocalAsset? {
         switch self {
-        case .speech(let model): return .speech(model == .ultra ? .multilingual : model)
+        case .speech(let model): return .speech(model.downloadModel)
         case .voice(let voice): return .voice(voice)
         case .localCleanup(let model): return .text(model)
         default: return nil
@@ -124,15 +128,23 @@ public struct ModelPlan: Sendable {
 @Observable @MainActor
 public final class LocalLibrary {
     public let appIndex: AppIndex?
+    public var searchEnabled = true {
+        didSet {
+            if searchEnabled != oldValue && ready.contains(.appSearch) {
+                appIndex?.installed(searchEnabled)
+            }
+        }
+    }
     public private(set) var ready: Set<LocalAsset> = [] {
         didSet {
-            if oldValue.contains(.appSearch) != ready.contains(.appSearch) {
+            if searchEnabled, oldValue.contains(.appSearch) != ready.contains(.appSearch) {
                 appIndex?.installed(ready.contains(.appSearch))
             }
         }
     }
     public private(set) var active: LocalAsset?
     public private(set) var progress: Double?
+    private var unfinishedRemovals: Set<LocalAsset> = []
     public private(set) var failure: LocalAsset?
     private var generation = 0
     private var transfer: Task<Void, Never>?
@@ -192,7 +204,9 @@ public final class LocalLibrary {
 
     @discardableResult
     public func download(_ asset: LocalAsset) -> Task<Void, Never>? {
-        guard active == nil, !ready.contains(asset), asset != .text(.apple) else { return nil }
+        guard active == nil, !ready.contains(asset), asset != .text(.apple), LocalAsset.all.contains(asset) else {
+            return nil
+        }
         progress = nil
         failure = nil
         active = asset
@@ -214,6 +228,7 @@ public final class LocalLibrary {
                 try Task.checkCancellation()
                 try await fetch(asset, report)
                 try Task.checkCancellation()
+                unfinishedRemovals.remove(asset)
                 ready.insert(asset)
             } catch {
                 ready.remove(asset)
@@ -222,6 +237,32 @@ public final class LocalLibrary {
         }
         transfer = job
         return job
+    }
+
+    public func hasDownload(_ asset: LocalAsset) -> Bool {
+        LocalAsset.all.contains(asset) && asset != .text(.apple)
+            && (ready.contains(asset) || unfinishedRemovals.contains(asset))
+    }
+
+    func canRemove(_ asset: LocalAsset, inUse: LocalModelUse) -> Bool {
+        hasDownload(asset) && active == nil && !inUse.protected.contains(asset)
+            && (asset != .appSearch || !searchEnabled)
+    }
+
+    /// Selection and download state must still permit removal when the dialog is confirmed.
+    public func remove(_ asset: LocalAsset, inUse: LocalModelUse) throws {
+        guard canRemove(asset, inUse: inUse) else { throw CocoaError(.fileWriteNoPermission) }
+        generation += 1
+        defer {
+            if !asset.installed { ready.remove(asset) }
+        }
+        do {
+            try ModelRemoval.delete(asset.pins)
+            unfinishedRemovals.remove(asset)
+        } catch {
+            unfinishedRemovals.insert(asset)
+            throw error
+        }
     }
 
     public func cancel() { transfer?.cancel() }

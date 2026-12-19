@@ -1,7 +1,6 @@
 import Foundation
 
-/// A speech model the user can pick in Settings. The list is data: adding a
-/// model is a new entry here, not a change to the UI.
+/// A saved transcription choice. Ultra’s two modes keep their original IDs.
 public struct SpeechModel: Identifiable, Hashable, Sendable {
     /// Stable, saved in preferences. Never rename one.
     public let id: String
@@ -36,7 +35,18 @@ public struct SpeechModel: Identifiable, Hashable, Sendable {
     /// The same files as Multilingual, so picking one after the other downloads nothing.
     public static let ultra = SpeechModel(
         id: "parakeet-ultra", name: "Parakeet Ultra",
-        purpose: "English. On trial: hears code words better.", megabytes: 630)
+        purpose: "English and Multilingual modes.", megabytes: 630)
+
+    /// Both legacy IDs refer to the same Ultra download.
+    public var downloadModel: SpeechModel { self == .multilingual ? .ultra : self }
+
+    public var ultraMode: UltraMode? {
+        switch self {
+        case .ultra: .english
+        case .multilingual: .multilingual
+        default: nil
+        }
+    }
 
     public static let all: [SpeechModel] = [.clean, .verbatim, .multilingual, .cohereNano, .ultra]
     public static let standard = SpeechModel.clean
@@ -54,4 +64,10 @@ public struct SpeechModel: Identifiable, Hashable, Sendable {
         self.megabytes = megabytes
         self.engine = engine
     }
+}
+
+public enum UltraMode: String, Sendable {
+    case english, multilingual
+
+    public var model: SpeechModel { self == .english ? .ultra : .multilingual }
 }

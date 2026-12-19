@@ -203,6 +203,11 @@ final class AppModel {
         keyMonitor.onEvent = { [weak self] event, action in self?.handle(event, for: action) }
         dictation.host = self
         doing.model = self
+        library.searchEnabled = localFiles.enabled
+        localFiles.onEnabledChange = { [weak self] enabled in
+            self?.library.searchEnabled = enabled
+            if !enabled { self?.fileWindow.close() }
+        }
         if active { localFiles.startWatching() }
         localFiles.refreshIfIdle()
         Task { await library.refresh() }

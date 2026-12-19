@@ -1,6 +1,7 @@
 import AVKit
 import MorseDo
 import MorseSearch
+import MorseSpeech
 import SwiftUI
 
 extension AppModel {
@@ -8,7 +9,7 @@ extension AppModel {
         { [weak self] request in
             guard let self, !Task.isCancelled, !AppDefaults.snapshotting else { return }
             closeChat()
-            fileWindow.show(localFiles, query: request.text)
+            fileWindow.show(localFiles, query: request.text, library: library)
         }
     }
 }
@@ -18,7 +19,9 @@ extension AppModel {
 final class FileSearchWindow: NSObject, NSWindowDelegate {
     private var window: NSWindow?
 
-    func show(_ files: LocalFiles, query: String) {
+    func close() { window?.close() }
+
+    func show(_ files: LocalFiles, query: String, library: LocalLibrary) {
         let panel =
             window
             ?? NSWindow(
@@ -33,7 +36,7 @@ final class FileSearchWindow: NSObject, NSWindowDelegate {
             window = panel
         }
         if !files.monitoring { files.refreshIfIdle() }
-        panel.contentView = NSHostingView(rootView: FileResults(files: files, text: query))
+        panel.contentView = NSHostingView(rootView: FileResults(files: files, library: library, text: query))
         NSApp.activate()
         panel.makeKeyAndOrderFront(nil)
     }
@@ -46,6 +49,7 @@ final class FileSearchWindow: NSObject, NSWindowDelegate {
 
 private struct FileResults: View {
     let files: LocalFiles
+    let library: LocalLibrary
     @State var text: String
     @State private var matches: [FileItem] = []
     @State private var setup = false
@@ -78,14 +82,20 @@ private struct FileResults: View {
                 .textFieldStyle(.roundedBorder).focused($focused)
                 .onAppear { focused = true }
             HStack {
-                FileIndexStatus(files: files)
+                if files.enabled { FileIndexStatus(files: files) }
                 Spacer()
                 if matching {
                     ProgressView().controlSize(.small).accessibilityLabel("Finding related files")
                 }
             }
             Hairline()
-            if !files.configured {
+            if !files.enabled && files.configured {
+                ContentUnavailableView {
+                    Label("Search this Mac is off", systemImage: "magnifyingglass")
+                } actions: {
+                    Button("Turn on search") { files.setEnabled(true) }.morseButton()
+                }
+            } else if !files.configured {
                 ContentUnavailableView {
                     Label("Set up file search", systemImage: "folder")
                 } description: {
@@ -152,7 +162,7 @@ private struct FileResults: View {
         .padding(Look.Space.x20)
         .frame(minWidth: Look.formWidth * 0.7, minHeight: Look.settingsHeight / 2)
         .onAppear { if !files.configured { setup = true } }
-        .sheet(isPresented: $setup) { FileSetupSheet(files: files) }
+        .sheet(isPresented: $setup) { FileSetupSheet(files: files, library: library) }
         .sheet(item: $playback) { item in
             MediaPreview(files: files, item: item)
         }

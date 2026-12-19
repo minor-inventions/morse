@@ -36,8 +36,10 @@ Contrast in macOS gives you a solid background.
 
 **Settings → Speech to text** also offers Cohere Nano, which keeps up better when you talk fast
 and mishears fewer code words. It downloads (about 570 MB) only if you pick it, and runs on
-this Mac like Parakeet. Parakeet Ultra is there too, on trial: English with the same files as
-Parakeet Multilingual (about 630 MB), and Morse's rules for how it writes numbers.
+this Mac like Parakeet. Parakeet Ultra has two modes in one download (about 630 MB).
+**English** applies English formatting rules for numbers and code. **Multilingual** supports
+25 languages including English and keeps digits as transcribed. If you previously picked
+Parakeet Multilingual, Morse keeps that selection as Ultra’s Multilingual mode.
 
 ## Beta updates
 
@@ -260,11 +262,21 @@ choose **Use defaults**, pick a provider and uncheck any changes you
 don’t want. You can review the old and new models before you apply them.
 Connecting a provider or downloading a model leaves your choices alone.
 
-**Local** is always available. You can download speech, voice and cleanup models here,
-or next to the task that uses them. Download **EmbeddingGemma 2** (about 839 MB) here
-to find apps, documents, images, video and audio by description. After the download and each time Morse starts,
-it indexes your apps in the background. This row shows **Indexing apps…** with progress,
-then **Apps indexed**. If indexing fails, choose **Retry**.
+**Local** lists downloads by task. Choose **Download**, then **Use** to switch speech or cleanup models.
+A checkmark shows the current model. Pick the mode under **Parakeet Ultra** here or in
+**Speech to text**. Switching modes reuses the same download. Morse uses the mode selected
+when it starts transcribing, so switching while you’re still speaking can affect that dictation.
+If another model is in use, Morse saves the mode for the next time you use Ultra.
+
+Open the **•••** menu to delete a download or open its source on Hugging Face in your browser.
+Switch away from a model first, or turn off Assistant to remove its voice.
+Apple Intelligence is part of macOS and has no download to remove.
+
+**Settings → Assistant → Search this Mac** lets you find apps, documents, pictures and recordings.
+The optional **EmbeddingGemma 2** download (about 839 MB) adds search by description.
+When search is on and the model is installed, Morse indexes apps in the background at launch.
+**Search settings… → Manage…** opens Local models at the search download. If indexing fails,
+choose **Retry**. Deleting EmbeddingGemma 2 turns off search and retains your index and locations.
 
 You can open apps by name while indexing runs. A search by description waits for
 indexing to finish. Morse keeps the index in memory until you quit and releases the
@@ -483,7 +495,7 @@ in your browser. With a password showing, nothing opens.
 Morse prefers the installed app and uses the website if the app is missing. Say “the
 Outlook app” to rule out the website. These commands work without EmbeddingGemma 2.
 
-With EmbeddingGemma 2 downloaded, try “launch my database manager” or “open the tool
+With Search this Mac on and EmbeddingGemma 2 downloaded, try “launch my database manager” or “open the tool
 for annotating PDFs”. Each search checks the Applications folders for your account,
 all users and macOS, including subfolders. It also includes running desktop apps
 from other locations. An app kept elsewhere may need to be running for Morse to find it.
@@ -493,8 +505,8 @@ itself, such as its category and supported file types, plus extra descriptions f
 some common apps. If several apps fit, Morse asks which one you mean. Running apps
 and those macOS says you used recently appear first among close matches.
 
-**Find files.** Ask Morse to find a file, or go to **Settings → Local → File search**
-and choose **Set up file search…**. Morse preselects Desktop, Documents, Downloads,
+**Find files.** Ask Morse to find a file, or go to **Settings → Assistant**
+and turn on **Search this Mac**. Morse preselects Desktop, Documents, Downloads,
 Pictures, Movies and Music when available on an internal drive. It also preselects
 projects it finds in common development folders. Uncheck any folders or projects
 you want to leave out. Use **Add folder…** for other locations, including folders
@@ -503,10 +515,14 @@ If a drive is disconnected, Morse keeps its index and hides its results. Reconne
 the same drive and open search or choose **Refresh index** to check for changes.
 
 Choose **Privacy & exclusions** to see what Morse skips and what can go to a provider.
-Choose **Start indexing** to confirm. macOS may ask for access to individual folders.
+Choose **Continue**, then **Use basic search** or **Download and turn on**.
+If you already have the search model, choose **Turn on search**. You can uncheck
+all locations for apps only when the model is installed. macOS may ask for access to individual folders.
 **Apple Photos** is checked in new setups. Uncheck it to skip the Photos prompt.
-Existing setups keep their choices. To add or remove Photos later, use the
-**Apple Photos** checkbox under **Settings → Local → File search**. You can
+Existing setups keep their choices. Removing the last location keeps app search on
+if its model is installed. Otherwise search turns off until you choose locations
+or download the model and turn it back on. To add or remove Photos later, use the
+**Apple Photos** switch under **Settings → Assistant → Search settings…**. You can
 also select just Photos. If you denied access, you can allow Morse in
 **System Settings → Privacy & Security → Photos**. Folder search works either way.
 Selected folders include their subfolders and projects. Use **More → Exclude
@@ -559,9 +575,11 @@ Morse shows indexing progress in Settings and in the search window. It checks fo
 changes at startup and watches selected folders while running. It rescans changed
 directories and reuses unchanged embeddings. If monitoring is unavailable, opening
 file search triggers a check. **Pause** stops indexing and monitoring and leaves
-existing results available. **Resume** checks for changes. Under **More**, you can exclude
-subfolders, refresh manually or clear the index and forget all folder selections.
-Expand the folder count in Settings to review folders and exclusions.
+existing results available. **Resume** checks for changes. Turning off **Search this Mac** also
+hides results and stops searches by description. It keeps the model, locations and index.
+Opening apps by name still works. Under **More**, you can exclude subfolders or refresh manually.
+Expand a group to review its locations. **Clear index…** turns off search and forgets your
+selections and indexed data. The download stays on your Mac.
 Removing a folder from search leaves its files in place.
 
 **Before it sends, deletes or pays**, Morse shows an action button in the pill or the last
@@ -629,7 +647,7 @@ own history.
 **File search** has separate storage. When you open setup, Morse checks which
 standard folders exist. It also looks for project markers up to two levels inside
 common development folders in your home directory, such as Developer, Projects
-and Code. It waits for **Start indexing** before indexing names, document text or media. PhotoKit uses a read/write
+and Code. It waits for you to confirm the selection before indexing names, document text or media. PhotoKit uses a read/write
 permission for library access. Morse only reads photos and videos. Turning off Apple Photos
 or revoking access removes library entries when Morse next updates the index.
 The index in
@@ -641,7 +659,7 @@ symbolic links, app bundles, common credential filenames and common dependency,
 build and cache folders such as `node_modules`, `Pods`, `vendor`, `build` and
 `__pycache__`. These filters use names. Sensitive information can
 still appear in documents and screenshots, so choose sources accordingly. Clear this
-data in **Settings → Local → File search → More → Clear file index…**.
+data in **Settings → Assistant → Search settings… → Clear index…**.
 The assistant provider cannot query the index. Searches typed into **Search…**
 stay on this Mac. Outside Live Mode, a recognized direct request like “find my Atlas project” stays
 out of chat history and sends no query, results or screenshot to the planner.
@@ -718,8 +736,9 @@ Morse goes online for these purposes:
 - Outside Live, when Do it handles an open locally, including with EmbeddingGemma 2, it sends no request
   or screenshot to the planner. App matching uses text only. The app inventory stays
   on your Mac. The index holds app descriptions and their vectors in memory and
-  doesn’t record a history of app use. Without the download,
-  descriptions that don’t match a name go to the planner. Follow-up answers also use
+  doesn’t record a history of app use. With search set up or the model downloaded,
+  Morse asks for an app name locally if it can’t match a description, even when
+  search is off. Without either, unmatched descriptions go to the planner. Follow-up answers also use
   the planner. For websites, your default browser loads the address as if you’d typed it.
   A web search you ask Do it for opens a search site with your words in the address,
   whatever search engine your browser uses: Google when Morse handles the request itself, or
