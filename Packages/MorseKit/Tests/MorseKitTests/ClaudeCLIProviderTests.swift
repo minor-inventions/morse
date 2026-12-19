@@ -159,6 +159,11 @@ import Testing
         #expect(!reopened.assistant.isOn)
         #expect(reopened.assistant.selection == nil)
         #expect(reopened.assistant.model(for: .claudeCLI) == "claude-test")
+        #expect(!reopened.all.contains(item))
+        #expect(!reopened.select(choice))
+        #expect(throws: AssistantError.self) { try reopened.assistant.makePlanner() }
+        await #expect(throws: AssistantError.self) { try await reopened.load(.claudeCLI) }
+        #expect(try cli.userFrames().count == 1)
         reopened.assistant.offerInstalledClaudeCode(home: scratch.url, systemRoot: scratch.url, environment: [:])
         #expect(!reopened.select(choice))
         #expect(!reopened.assistant.isOn)

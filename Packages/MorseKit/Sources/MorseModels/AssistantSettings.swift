@@ -159,12 +159,14 @@ public final class AssistantSettings {
         updateSelection()
     }
 
-    /// Offer a connection without launching Claude Code or activating a saved selection.
-    public func offerInstalledClaudeCode() {
-        offerInstalledClaudeCode(
-            home: FileManager.default.homeDirectoryForCurrentUser, systemRoot: URL(fileURLWithPath: "/"),
-            environment: ProcessInfo.processInfo.environment)
-    }
+    #if DEBUG && !LIVE_TEST
+        /// Offer a connection without launching Claude Code or activating a saved selection.
+        public func offerInstalledClaudeCode() {
+            offerInstalledClaudeCode(
+                home: FileManager.default.homeDirectoryForCurrentUser, systemRoot: URL(fileURLWithPath: "/"),
+                environment: ProcessInfo.processInfo.environment)
+        }
+    #endif
 
     func offerInstalledClaudeCode(home: URL, systemRoot: URL, environment: [String: String]) {
         guard providers.claudeCLI == nil else { return }

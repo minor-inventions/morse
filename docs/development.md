@@ -172,14 +172,16 @@ Completion, failure or cancellation closes the pipes and removes the temporary d
 There is no standby process, Cleanup or Decisions adapter. Latency and eligibility for
 automatic calls are unverified.
 
-Only standalone Morse Dev offers the installed CLI. Startup checks for an executable at
+Only a standalone Debug build of Morse Dev offers the installed CLI. The app excludes
+discovery from Release builds even with the Dev bundle ID, from beta downloads, and
+from companion, startup check, snapshot and live-test runs. It looks for an executable at
 `~/.local/bin/claude`, `/opt/homebrew/bin/claude`, `/usr/local/bin/claude`, then
 `~/.local/share/mise/installs/claude/latest/claude`. It never searches the shell path.
 The first match stays pinned until restart. Loading models is explicit. Each new task
 omits earlier chat, including the text of a completed task when answering a question.
 The provider and model choice are stored separately from the Anthropic API connection.
 After a restart, the model needs a fresh catalog and confirmation. Tests inject their
-own installation roots. Snapshots and live-test runs skip installed CLI discovery.
+own installation roots.
 
 For an isolated smoke test of the Debug Morse Dev executable, run
 `just snapshots /tmp/morse-trial --here MORSE_SNAPSHOT_CLAUDE=1 --no-wait`.
@@ -198,9 +200,13 @@ Code suspends Live while selected, preserving the user's saved preference.
 Code](https://code.claude.com/docs/en/legal-and-compliance) describe hosting the unmodified
 binary with all sign-in choices and direct billing. Anthropic describes
 [`claude -p`](https://code.claude.com/docs/en/headless) as an Agent SDK interface.
-[SDK guidance](https://code.claude.com/docs/en/agent-sdk/overview) restricts offering
-Claude login or plan limits without prior approval. The eligibility of a Morse-controlled
-planner loop remains unclear. The tests exercise selected auth and provider settings
+[SDK guidance](https://platform.claude.com/docs/en/agent-sdk/overview) restricts offering
+Claude login or plan limits without prior approval. Here a developer explicitly runs
+a task through their own local installation. Morse offers no login, credential relay,
+hosted service or plan entitlement. The CLI handles authentication and payment choices.
+These sources do not specifically address repeated observations inside one local
+planner task. This is not an approval for distribution or automated use.
+The tests exercise selected auth and provider settings
 with fakes. They cannot verify every login method, actual billing, managed settings,
 attachment handling, logs, history or remote sharing.
 

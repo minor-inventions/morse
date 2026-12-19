@@ -19,8 +19,8 @@ import SwiftUI
 @main
 enum MorseMain {
     @MainActor static func main() {
-        if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_CLAUDE"] == "1" {
-            #if DEBUG
+        #if DEBUG && !LIVE_TEST
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_CLAUDE"] == "1" {
                 guard AppDefaults.snapshotting, Bundle.main.bundleIdentifier == AppIdentity.dev.bundleID else {
                     exit(EXIT_FAILURE)
                 }
@@ -34,10 +34,8 @@ enum MorseMain {
                     }
                 }
                 dispatchMain()
-            #else
-                exit(EXIT_FAILURE)
-            #endif
-        }
+            }
+        #endif
         #if DEBUG
             if AppDefaults.snapshotting {
                 guard SnapshotApplication.shared is SnapshotApplication else { exit(EXIT_FAILURE) }

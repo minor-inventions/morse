@@ -310,7 +310,8 @@ your ChatGPT plan or an OpenAI, Anthropic or OpenRouter API key (shared with cle
 [Do it](#do-it) plans with it. A server on your Mac or the downloaded model can't plan.
 Voice and dictation cleanup keep their own settings.
 
-**Claude Code (standalone Morse Dev only).** If Claude Code is installed and signed in,
+**Claude Code (standalone Debug builds of Morse Dev only).** The beta and stable
+downloads do not offer this connection. If Claude Code is installed and signed in,
 open **Settings → Assistant → Other providers… → Claude Code → Choose assistant model…**.
 Check the installation path, click **Load models** and check the sign-in method reported
 by Claude Code. Pick a model, click **Continue**, review what it receives and click
@@ -458,7 +459,7 @@ asked again, once per request, except with Claude Code, which stops on an interr
 After steps ran, an empty reply once that retry is used ends the request as failed ("The planner
 stopped replying"), never as done, since the task may or may not have finished. The planner is
 the assistant's model (Settings → Assistant): your ChatGPT plan or OpenAI, Anthropic or OpenRouter with your
-key. Standalone Morse Dev also offers Claude Code for single requests. A local model
+key. Standalone Debug builds of Morse Dev also offer Claude Code for single requests. A local model
 can't plan these yet. Outside Live, a request that only opens something ("open Gmail",
 "go to example.com", "open Safari", "search the web for …") opens it at once: the look Morse
 started when you pressed the key is dropped unused, and nothing goes to the planner. A web search said this way opens Google
@@ -546,7 +547,7 @@ like Raycast, Maccy and Paste don't keep it, and never sent to your other device
 Universal Clipboard. After a private paste Morse restores the previous clipboard
 on this Mac only, or clears it if it was marked as a password too. A newer copy wins.
 
-The Anthropic API connection uses the key you choose in Morse. In standalone Morse Dev,
+The Anthropic API connection uses the key you choose in Morse. In standalone Debug builds of Morse Dev,
 **Claude Code** uses the installed program’s own sign-in and configured provider.
 Morse passes your Mac account name to the local CLI through the `USER` environment
 variable so it can find your saved login. Morse leaves that name out of the task prompt.
@@ -559,7 +560,8 @@ Morse goes online for these purposes:
   folder per task and requests no session persistence. It keeps its usual local chat
   history. Claude Code reports active tools and skills after the first input. Morse
   rejects unexpected capabilities but cannot verify which plugins ran or what the CLI
-  or its provider logs, retains or shares.
+  or its provider logs, retains or shares. Check the [Claude Code data
+  policies](https://code.claude.com/docs/en/data-usage) and your provider’s settings.
 - Downloading models: the speech models, Gemma 4 E2B (by itself if cleanup
   still uses Qwen3, which it replaces) and the Kokoro voice, each from a fixed version on
   Hugging Face, checked against hashes built into Morse.
