@@ -180,7 +180,7 @@ build of Morse Dev also offers this connection. Release builds with the Dev bund
 companions, snapshots and live-test runs skip it. Morse looks for an executable at
 `~/.local/bin/claude`, `/opt/homebrew/bin/claude`, `/usr/local/bin/claude`, then
 `~/.local/share/mise/installs/claude/latest/claude`. It never searches the shell path.
-The first match stays pinned until restart. Loading models is explicit. Each new task
+The first match stays pinned until restart or leaving Beta. Rejoining discovers the\nexecutable again. Loading models is explicit. Each new task
 omits earlier chat, including the text of a completed task when answering a question.
 The provider and model choice are stored separately from the Anthropic API connection.
 After a restart, the model needs a fresh catalog and confirmation. Tests inject their

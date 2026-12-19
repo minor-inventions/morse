@@ -3,10 +3,19 @@ import MorseCore
 import Synchronization
 
 final class AgentJob: Sendable {
-    private let stopped = Atomic(false)
-    func cancel() { stopped.store(true, ordering: .relaxed) }
+    private let stopped = Mutex(false)
+    func cancel() { stopped.withLock { $0 = true } }
     func check() throws {
-        if stopped.load(ordering: .relaxed) { throw CancellationError() }
+        if stopped.withLock({ $0 }) { throw CancellationError() }
+    }
+
+    /// Cancellation can happen while poll waits for space. Serialize only the
+    /// nonblocking write with cancellation, never the wait for the reader.
+    func writeIfActive(_ file: Int32, _ bytes: UnsafeRawPointer, _ count: Int) throws -> Int {
+        try stopped.withLock { stopped in
+            guard !stopped else { throw CancellationError() }
+            return write(file, bytes, count)
+        }
     }
 }
 
@@ -77,6 +86,8 @@ package final class AgentProcess {
             guard .now < deadline else { throw AssistantError.timeout }
             let count = poll(&item, 1, 50)
             if count == 0 || (count < 0 && errno == EINTR) { continue }
+            try job.check()
+            guard .now < deadline else { throw AssistantError.timeout }
             guard count > 0, item.revents & item.events != 0 else { throw AssistantError.cutOff }
             return
         }
@@ -114,7 +125,7 @@ package final class AgentProcess {
             var offset = 0
             while offset < bytes.count {
                 try wait(file, for: POLLOUT)
-                let count = write(file, bytes.baseAddress!.advanced(by: offset), bytes.count - offset)
+                let count = try job.writeIfActive(file, bytes.baseAddress!.advanced(by: offset), bytes.count - offset)
                 if count < 0, errno == EAGAIN || errno == EINTR { continue }
                 guard count > 0 else { throw AssistantError.cutOff }
                 offset += count

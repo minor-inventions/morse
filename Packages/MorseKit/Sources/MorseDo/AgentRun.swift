@@ -66,17 +66,12 @@ public struct AgentRun: Sendable {
         var state = State(run: self, report: report)
         // An early look the run never took (a quick command, a stop) stops reading.
         defer { (observer as? LookAhead)?.cancel() }
-        defer {
-            RunReplies.current?.close()
-            state.mark(.ended)
-        }
-        let ending: Ending
-        do { ending = try await run(&state) } catch {
-            await state.session?.close()
-            throw error
-        }
+        let result: Result<Ending, any Error>
+        do { result = .success(try await run(&state)) } catch { result = .failure(error) }
+        RunReplies.current?.close()
         await state.session?.close()
-        return ending
+        state.mark(.ended)
+        return try result.get()
     }
 
     private func run(_ state: inout State) async throws -> Ending {

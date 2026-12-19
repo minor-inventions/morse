@@ -199,6 +199,7 @@ final class DoCoordinator {
     /// The assistant's model or the decision model changed: a request under way stops, so
     /// nothing more goes where the user just turned off.
     func settingsChanged() {
+        if model?.assistant.cloud == .claudeCLI { choices = nil }
         endLive()
         follow(take.drop())
         session.stop("Stopped: the settings changed")
@@ -327,7 +328,8 @@ final class DoCoordinator {
             remember(reply: result)
             finishLiveRequest(result)
             if call == nil, let offered = session.choices, let model, let entry = model.recent.entries.first?.id {
-                choices = Chat.Choices(entry: entry, answers: offered)
+                // An answer button alone would send an instruction without its question.
+                if model.assistant.cloud != .claudeCLI { choices = Chat.Choices(entry: entry, answers: offered) }
                 // Drive gave the keyboard back to the app. Return it only to a card still following this run.
                 if model.chatFollowsRun { model.chatOpen = true }
             }
