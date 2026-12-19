@@ -36,7 +36,11 @@ public let morseInputTag: Int64 = 0x4D4F_5253  // "MORS"
 /// Keys are posted to that app's process, past the system's hotkeys: Morse's own (Esc while it
 /// works, its keys) would otherwise catch a key it presses as the user's.
 public struct DriveInput: InputDriver {
-    public init() {}
+    private let feedback: (@Sendable (DriveFeedback) -> Void)?
+
+    public init(feedback: (@Sendable (DriveFeedback) -> Void)? = nil) {
+        self.feedback = feedback
+    }
 
     /// Between events, so apps see each one.
     static let gap: Duration = .milliseconds(8)
@@ -50,10 +54,11 @@ public struct DriveInput: InputDriver {
     private var source: CGEventSource? { CGEventSource(stateID: .hidSystemState) }
 
     /// To `pid`'s process when given (keys), otherwise through the system (the pointer).
-    private func post(_ event: CGEvent?, to pid: Int32? = nil) throws {
+    private func post(_ event: CGEvent?, to pid: Int32? = nil, dropping: Bool = false) throws {
         guard let event else { throw StepRefusal("macOS refused the input event") }
         event.setIntegerValueField(.eventSourceUserData, value: morseInputTag)
         if let pid { event.postToPid(pid) } else { event.post(tap: .cghidEventTap) }
+        if let feedback, let sample = DriveFeedback(event, dropping: dropping) { feedback(sample) }
     }
 
     public func move(to point: CGPoint) async throws {
@@ -94,7 +99,8 @@ public struct DriveInput: InputDriver {
                     mouseButton: .left))
         }
         try post(
-            CGEvent(mouseEventSource: source, mouseType: .leftMouseUp, mouseCursorPosition: end, mouseButton: .left))
+            CGEvent(mouseEventSource: source, mouseType: .leftMouseUp, mouseCursorPosition: end, mouseButton: .left),
+            dropping: true)
     }
 
     public func scroll(at point: CGPoint, dx: Int, dy: Int) async throws {

@@ -30,9 +30,17 @@ struct SelectionReview: Equatable {
                     lines.append(
                         "Claude Code sends this task’s text, corrections, steps, screenshots, app names and controls to its configured provider. Morse handles actions and permissions."
                     )
+                    if assistant.liveEnabled {
+                        lines.append("Live Mode will pause. Hold the Assistant shortcut for one request.")
+                    }
                     lines.append("After restarting Morse Dev, load models and confirm your choice again.")
                 } else {
                     lines.append(AppModel.doItAccess)
+                    if !assistant.supportsLive && assistant.liveRequested {
+                        lines.append(
+                            "Your saved Live Mode setting will return. Pressing the shortcut starts mic and screen sharing."
+                        )
+                    }
                 }
                 switch selected.connection {
                 case .api(let provider):

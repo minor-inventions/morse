@@ -73,6 +73,10 @@ For unattended pill frames use `just snapshots <folder> MORSE_SNAPSHOT_FILM=only
 The helper opens Dev in the background. Full stills, popovers, sheets and window
 traces use native windows and can change focus. Run those only on a free desktop.
 
+For a signed startup check, `just run --here MORSE_SNAPSHOT_FILM=only` without a
+snapshot folder opens Debug in the background with input off and skips the pill,
+recording and speech model preparation. Quit Morse Dev after the check.
+
 Only `scripts/release.sh` builds Morse, and it refuses to ship Morse Dev. Tools run from the repo
 (`just eval --cleanup`, `just do`) read Morse Dev's settings and keys once it has run on this
 Mac, Morse's before that. If a switch is on but Morse still says no, Allow… clears its own
@@ -175,7 +179,20 @@ The first match stays pinned until restart. Loading models is explicit. Each new
 omits earlier chat, including the text of a completed task when answering a question.
 The provider and model choice are stored separately from the Anthropic API connection.
 After a restart, the model needs a fresh catalog and confirmation. Tests inject their
-own installation roots. Snapshots and live-test runs skip discovery.
+own installation roots. Snapshots and live-test runs skip installed CLI discovery.
+
+For an isolated smoke test of the Debug Morse Dev executable, run
+`just snapshots /tmp/morse-trial --here MORSE_SNAPSHOT_CLAUDE=1 --no-wait`.
+The locked snapshot recipe runs only this fixture in the foreground, with a
+temporary home and synthetic sign-in. It exits before opening windows or
+registering shortcuts, leaving any running copy alone. Check `claude-code.txt`
+in the output folder for model selection, a synthetic chat reply, prior-chat
+exclusion and the restored preference check. This exercises the app’s request
+builder, planner, dry-run executor and chat history. It does not test clicking
+the UI, real accounts, screen access or microphone input.
+
+`just test --filter LiveModeTests` covers the independent Live call path. Claude
+Code suspends Live while selected, preserving the user's saved preference.
 
 [Anthropic’s terms for running Claude
 Code](https://code.claude.com/docs/en/legal-and-compliance) describe hosting the unmodified

@@ -27,6 +27,7 @@ final class PillPanel {
         }
         @ObservationIgnored var drawnChanged: () -> Void = {}
         @ObservationIgnored var click: () -> Void = {}
+        @ObservationIgnored var endLive: () -> Void = {}
         @ObservationIgnored var fix: () -> Void = {}
         @ObservationIgnored var dismiss: () -> Void = {}
         @ObservationIgnored var cancel: () -> Void = {}
@@ -116,6 +117,11 @@ final class PillPanel {
         set { model.click = newValue }
     }
 
+    var onEndLive: () -> Void {
+        get { model.endLive }
+        set { model.endLive = newValue }
+    }
+
     /// A problem's fix button, and its ✕.
     var onFix: () -> Void {
         get { model.fix }
@@ -154,7 +160,7 @@ final class PillPanel {
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
-        guard AppDefaults.launch.showsPill else { return }
+        guard AppDefaults.launch.showsPill, !AppDefaults.startupCheck else { return }
         // Clicks go to whatever is under the panel, except while the pointer is over the pill.
         panel.ignoresMouseEvents = true
         let host = PillHost(rootView: PillView(model: model).padding(.bottom, Self.chatShadowRoom))

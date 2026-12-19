@@ -32,6 +32,33 @@ public final class AssistantSettings {
         var distinctMode: Bool { self != .openAI && self != .anthropic }
     }
 
+    /// Keep the user's Live preference while a single-request planner is selected.
+    public var supportsLive: Bool { cloud != .claudeCLI }
+    public var liveEnabled: Bool {
+        get { supportsLive && liveRequested }
+        set { liveRequested = newValue }
+    }
+    public private(set) var liveRequested: Bool {
+        didSet {
+            defaults.set(liveModel.rawValue, forKey: "assistantLiveModel")
+            defaults.set(liveRequested, forKey: "assistantLiveEnabled")
+            onLiveChange?()
+        }
+    }
+    public var liveModel: LiveModel {
+        didSet {
+            defaults.set(liveModel.rawValue, forKey: "assistantLiveModel")
+            onLiveChange?()
+        }
+    }
+    public var liveIdle: LiveIdle {
+        didSet {
+            defaults.set(liveIdle.rawValue, forKey: "assistantLiveIdle")
+            onLiveChange?()
+        }
+    }
+    @ObservationIgnored public var onLiveChange: (() -> Void)?
+
     public var brain: Brain { didSet { saveDestination() } }
     public var cloud: Cloud { didSet { saveDestination() } }
     public var chatGPTID: UUID? { chatGPTAccount?.status == .signedOut ? nil : chatGPTAccount?.id }
@@ -75,7 +102,7 @@ public final class AssistantSettings {
 
     private let defaults: UserDefaults
     let keys: any KeyStore
-    private let http: any HTTP
+    let http: any HTTP
     private let localText: (any LocalTextEngine)?
     @ObservationIgnored var onAccountChange: ((ChatGPTAccount) -> Void)?
     @ObservationIgnored public private(set) lazy var providers = ModelProviders(
@@ -102,6 +129,10 @@ public final class AssistantSettings {
         self.keys = keys
         self.http = http
         self.localText = localText
+        let savedLive = defaults.string(forKey: "assistantLiveModel").flatMap(LiveModel.init(rawValue:))
+        liveModel = savedLive ?? .openAI
+        liveRequested = savedLive != nil && defaults.bool(forKey: "assistantLiveEnabled")
+        liveIdle = LiveIdle(rawValue: defaults.integer(forKey: "assistantLiveIdle")) ?? .minute
         let stored = defaults.string(forKey: Keys.cloud)
         let savedCloud = stored.flatMap(Cloud.init(rawValue:)) ?? .openAI
         let mode = defaults.string(forKey: Keys.brain)
@@ -258,6 +289,7 @@ public final class AssistantSettings {
 
     func credentialChanged(_ account: String) {
         keysChanged += 1
+        if liveEnabled, liveModel.provider.keyAccount == account { onLiveChange?() }
         if selection?.connection.keyAccount == account {
             selectionRevision += 1
             onSelectionChange?(false)

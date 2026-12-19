@@ -31,6 +31,8 @@ extension AppModel {
 
     /// Clear all Morse history: empties the list and deletes the file.
     func clearHistory() {
+        dictation.forgetPrevious()
+        suggestedSpelling = nil
         recent.removeAll()
         if chatFollowsRun && doing.showsEnding { doing.dismissEnding() }
         if pill.showsChat { showPill() }

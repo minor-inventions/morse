@@ -14,7 +14,8 @@ import Observation
 import os
 
 /// ⌃⇧Space: hold it, say what you want done, let go, and Morse does it on screen. The mic
-/// is on only while the key is held. The screen is looked at from the key going down (that
+/// for a single request runs only during the hold. With Live enabled, each press starts or ends a call.
+/// The screen is looked at from the key going down (that
 /// first look is dropped if no request comes of the take) until the task ends.
 /// The session shows in the pill dictation uses (`SharedPill`); what Morse says there is also
 /// read aloud, unless Speak replies is off.
@@ -40,8 +41,12 @@ final class DoCoordinator {
     @ObservationIgnored private let ring = CountdownRing()
     /// Guide mode's marks on screen, where a how-to answer shows the way.
     @ObservationIgnored private let guide = GuideMarks()
-    @ObservationIgnored private let mic = DoMicrophone()
-    @ObservationIgnored private var take = PushToTalk()
+    @ObservationIgnored let mic = DoMicrophone()
+    @ObservationIgnored var assistantShortcut = AssistantShortcut()
+    @ObservationIgnored var take = PushToTalk()
+    var call: LiveCall?
+    @ObservationIgnored var liveContext = LiveContext()
+    @ObservationIgnored var sleepObservers: [NSObjectProtocol] = []
     /// Background mode's driver, kept across requests (and stopped at quit) once made.
     @ObservationIgnored private var cua: CuaInput?
     /// The request's planner and mode, settled when the key goes down.
@@ -91,11 +96,12 @@ final class DoCoordinator {
     }
 
     /// In the pill: listening, working, or the ending.
-    var visible: Bool { shown.phase != .idle }
+    var visible: Bool { call != nil || shown.phase != .idle }
 
-    /// Esc is Morse's while it listens, works or speaks; over a silent ending it's the user's
-    /// again.
-    var holdsEscape: Bool { take.state != .idle || session.phase.isRunning || speaking }
+    var holdsEscape: Bool {
+        AssistantShortcut.catchesEscape(
+            liveActive: call != nil, taking: take.state != .idle, running: session.phase.isRunning, speaking: speaking)
+    }
 
     init() {
         let standard = KeyBindings(one: .assistantDefault)
@@ -109,6 +115,7 @@ final class DoCoordinator {
     /// What was said, the armed Esc and the voice change the pill too, not only the phase.
     private func watch() {
         withObservationTracking {
+            _ = call?.connectedAt
             _ = session.said
             _ = session.chatProgress
             // Consecutive typing commands can have identical words but distinct chips.
@@ -124,10 +131,10 @@ final class DoCoordinator {
     }
 
     /// The pill, and whether Esc is caught, as the session is now.
-    private func refresh() {
+    func refresh() {
         model?.showPill()
         // A how-to answer's mark stays while its answer is in the pill, then lingers.
-        if !visible { guide.finish() }
+        if shown.phase == .idle { guide.finish() }
         if holdsEscape {
             model?.keyMonitor.catchEscape(true)
         } else if take.state == .idle {
@@ -137,16 +144,24 @@ final class DoCoordinator {
 
     func key(down: Bool) {
         guard AppDefaults.launch.acceptsInput else { return }
-        follow(down ? take.keyDown(at: .now) : take.keyUp(at: .now))
+        let action = assistantShortcut.handle(
+            down: down, liveEnabled: model?.assistant.liveEnabled == true, liveActive: call != nil)
+        switch action {
+        case .startLive: startLive()
+        case .endLive: endLive()
+        case .press: follow(take.keyDown(at: .now))
+        case .release: follow(take.keyUp(at: .now))
+        case nil: break
+        }
     }
 
     /// Esc: twice stops a task, once stops a countdown; over an ending (if Esc reaches Morse
     /// then), it clears it. While listening, or transcribing after the release, it drops the take.
     func escape() {
+        guide.clear()
         if let drop = take.drop() { return follow(drop) }
         if session.phase.isRunning { return session.escape() }
         quiet()
-        guide.end()
         session.dismiss()
     }
 
@@ -175,6 +190,7 @@ final class DoCoordinator {
 
     /// Dictation is starting: it gets the mic and the screen.
     func yield() {
+        endLive()
         follow(take.drop())
         quiet()
         session.dismiss()
@@ -183,59 +199,23 @@ final class DoCoordinator {
     /// The assistant's model or the decision model changed: a request under way stops, so
     /// nothing more goes where the user just turned off.
     func settingsChanged() {
+        endLive()
         follow(take.drop())
         session.stop("Stopped: the settings changed")
     }
 
     /// Quitting: stop the task and the driver.
     func stop() async {
+        endLive()
         follow(take.drop())
         quiet()
         session.dismiss()
         await cua?.stop()
     }
 
-    /// Does what the take says next.
-    private func follow(_ step: PushToTalk.Step?) {
-        switch step {
-        case nil: return
-        case .listen:
-            log.info("key down")
-            let refused = listen()
-            guard !mic.recording else { return getReady() }
-            // Nothing to listen with, or nothing it may do: the take ends with the press, and
-            // an earlier take still being transcribed goes with it.
-            _ = take.drop()
-            mic.cancel()
-            dropLook()
-            if let refused {
-                session.couldNotStart(refused.line, detail: refused.detail)
-                model?.keyMonitor.catchEscape(holdsEscape)
-            }
-        case .finish(let held):
-            log.notice("key up: held \(Int((held / .milliseconds(1)).rounded()), privacy: .public) ms")
-            mic.finish()
-            // A look from a long hold may be stale: taken again, still while the speech model works.
-            if let early = lookAhead, early.started.duration(to: .now) > LookAhead.freshest {
-                early.cancel()
-                lookAhead = LookAhead(MacObserver())
-            }
-        case .drop:
-            mic.cancel()
-            dropLook()
-            session.cancelListening()
-        case .run(let task, let released):
-            start(task, released: released)
-        case .fail(let why):
-            mic.cancel()
-            dropLook()
-            session.couldNotStart(why)
-        }
-    }
-
     var takesRequests: Bool {
         guard let model else { return false }
-        return take.state == .idle && model.phase != .listening && model.phase != .working
+        return call == nil && take.state == .idle && model.phase != .listening && model.phase != .working
     }
 
     func reply(_ text: String, to id: UUID) -> Bool {
@@ -262,51 +242,25 @@ final class DoCoordinator {
     }
 
     /// A new request: what Morse was saying or doing stops, and the chat's card closes.
-    private func clearForRequest(_ model: AppModel) {
+    func clearForRequest(_ model: AppModel) {
         quiet()
         model.closeChat()
         if session.phase.isRunning { session.stop("Stopped for a new request") }
     }
 
-    /// Turns the mic on for a new take, or says why it can't (nil and no mic: dictation or
-    /// the assistant has it).
-    private func listen() -> Refusal? {
-        guard let model, model.phase != .listening, model.phase != .working else { return nil }
-        clearForRequest(model)
-        // Spoken, it isn't the chat's: the chat stays down.
-        model.chatFollowsRun = false
-        guard let engine = model.speechModels.engine else {
-            return Refusal("The speech model isn't ready yet")
-        }
-        guard model.micAccess == .allowed else {
-            if model.micAccess == .notAsked { Task { await model.askForMic() } }
-            return Refusal("Allow the microphone in System Settings")
-        }
-        if let refused = ready(model) { return refused }
-        session.listening("")
-        var source: any AudioSource = Microphone()
-        #if DEBUG || LIVE_TEST
-            if let played = model.takeLiveTestFeed() {
-                source = played
-                log.notice("live test: playing a recording")
-            }
-        #endif
-        mic.start(queue: model.audio, engine: engine, source: source) { [weak self] event in
-            guard let self else { return }
-            switch event {
-            case .partial(let text): if case .held = take.state { session.listening(text) }
-            case .finished(let result): follow(take.heard(result))
-            case .tooLong: follow(take.tooLong())
-            }
-        }
-        return nil
+    static func singleRequest(
+        _ task: String, answering: Bool, planner: any Planner, history: @autoclosure () -> [RecentDictations.Entry]
+    ) -> String {
+        if !answering, QuickCommand.target(task) != nil { return task }
+        return planner.task(task, withHistory: Chat.task(task, history: history()))
     }
 
-    private func start(_ task: String, released: ContinuousClock.Instant, answering: Bool = false) {
+    func start(_ task: String, released: ContinuousClock.Instant, answering: Bool = false) {
         guard let model, let planner else { return }
+        guide.end()
         let input: any InputDriver
         if drive {
-            input = DriveInput()
+            input = guide.input(for: session)
         } else {
             let background = cua ?? CuaInput()
             cua = background
@@ -314,13 +268,17 @@ final class DoCoordinator {
         }
         let decider = DecisionModel.savedDecider(in: AppDefaults.shared, providers: model.providers)
         lastSaid = nil
-        guide.end()
         choices = nil
-        record = (Chat.Live(id: model.recent.nextID, request: task, steps: []), FrontApp.current())
-        let quick = !answering && QuickCommand.target(task) != nil
-        let asked = quick ? task : planner.task(task, withHistory: Chat.task(task, history: model.recent.entries))
+        let asked: String
+        if call != nil {
+            record = nil
+            asked = liveContext.request(task)
+        } else {
+            record = (Chat.Live(id: model.recent.nextID, request: task, steps: []), FrontApp.current())
+            asked = Self.singleRequest(task, answering: answering, planner: planner, history: model.recent.entries)
+        }
         let opener = model.opener()
-        let trace = liveTrace()
+        let trace = call == nil ? liveTrace() : nil
         let observer: any Observer = lookAhead ?? MacObserver()
         lookAhead = nil
         session.start(task, released: released) { hooks in
@@ -333,7 +291,7 @@ final class DoCoordinator {
                 executor: GatedExecutor.onMac(
                     input: input, decider: decider, opener: opener, confirm: hooks.confirm, say: say, show: hooks.show),
                 turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace,
-                quick: !answering)
+                quick: !answering && call == nil)
         }
     }
 
@@ -345,7 +303,9 @@ final class DoCoordinator {
 
     /// Reads `line` aloud, unless Speak replies is off.
     private func speak(_ line: String) {
-        guard let model, model.phase != .listening, Self.speaksReplies, !line.isEmpty, !AppDefaults.snapshotting else {
+        guard call == nil, let model, model.phase != .listening, Self.speaksReplies, !line.isEmpty,
+            !AppDefaults.snapshotting
+        else {
             return
         }
         voice.speak(line, with: model.macVoice)
@@ -362,8 +322,10 @@ final class DoCoordinator {
             ending = phase
             if let summary, summary != lastSaid { speak(summary) }
             // A bare `done` after `say`: what was said is the reply, once.
-            remember(reply: summary ?? lastSaid ?? "Done")
-            if let offered = session.choices, let model, let entry = model.recent.entries.first?.id {
+            let result = summary ?? lastSaid ?? "Done"
+            remember(reply: result)
+            finishLiveRequest(result)
+            if call == nil, let offered = session.choices, let model, let entry = model.recent.entries.first?.id {
                 choices = Chat.Choices(entry: entry, answers: offered)
                 // Drive gave the keyboard back to the app. Return it only to a card still following this run.
                 if model.chatFollowsRun { model.chatOpen = true }
@@ -372,14 +334,16 @@ final class DoCoordinator {
             ending = phase
             speak(session.failureDetail ?? why)
             remember(reply: session.failureDetail ?? why)
+            finishLiveRequest(why)
         case .stopped(let why):
             ending = phase
             quiet()
-            guide.end()
             remember(reply: why)
+            finishLiveRequest(why)
         default: break
         }
         refresh()
+        guide.update(phase)
         ring.show(phase)
         if phase.isRunning, drive { takeover.watch() } else { takeover.stop() }
         logTimings(phase)

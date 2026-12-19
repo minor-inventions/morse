@@ -39,18 +39,26 @@ public struct ScreenFrame: Sendable {
         return ScreenFrame(jpeg: jpeg, pixels: CGSize(width: image.width, height: image.height), display: display)
     }
 
+    /// Exclude the whole app, including click-through overlays and the pill.
+    public static func excludesFromCapture(_ bundleID: String) -> Bool {
+        ScreenPrivacy.passwordManagers.contains(bundleID) || ScreenPrivacy.isMorse(bundleID)
+    }
+
     /// The display (as `capture` picks it) as a picture `longestSide` pixels across, and its
     /// place in global points.
-    static func shot(showing point: CGPoint?, longestSide: Int, cursor: Bool) async -> (CGImage, CGRect)? {
+    static func shot(
+        showing point: CGPoint?, longestSide: Int, cursor: Bool, requiredDisplay: CGDirectDisplayID? = nil
+    ) async -> (CGImage, CGRect)? {
         guard isAllowed, !Task.isCancelled,
             let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         else { return nil }
         let displays = content.displays
         let showing = point.flatMap { point in displays.first { $0.frame.contains(point) } }
-        guard let display = showing ?? displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? displays.first
+        guard let display = showing ?? displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? displays.first,
+            requiredDisplay == nil || requiredDisplay == display.displayID
         else { return nil }
         let hidden = content.applications.filter {
-            ScreenPrivacy.passwordManagers.contains($0.bundleIdentifier) || ScreenPrivacy.isMorse($0.bundleIdentifier)
+            Self.excludesFromCapture($0.bundleIdentifier)
         }
         let filter = SCContentFilter(display: display, excludingApplications: hidden, exceptingWindows: [])
         let scale = min(1, Double(longestSide) / max(display.frame.width, display.frame.height))
@@ -62,6 +70,13 @@ public struct ScreenFrame: Sendable {
             let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
         else { return nil }
         return (image, display.frame)
+    }
+
+    /// Live never substitutes another display if macOS is rearranging screens.
+    package static func mainDisplayShot() async -> CGImage? {
+        let main = CGMainDisplayID()
+        let frame = await shot(showing: nil, longestSide: longestSide, cursor: true, requiredDisplay: main)
+        return main == CGMainDisplayID() ? frame?.0 : nil
     }
 }
 

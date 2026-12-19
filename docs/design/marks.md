@@ -24,18 +24,41 @@ research prototype's render):
 Savi left the look to the CTO (his standing instruction: decide and record why). The
 options stay drawable so the call can be revisited.
 
-Every mark is one ink, `#F05429`, 3 pt, with a 2.5 pt white edge under it. Words are in the
+The strokes use `#F05429`, 3 pt, with a 2.5 pt white edge under it. Words are in the
 pill's own capsule (`#211F1B`, solid, white semibold 13 pt), so text Morse draws looks like
-the pill that's talking. No other colours.
+the pill that's talking. The companion uses the same dark fill, two white eyes and a pale edge.
 
 | Mark | Drawn as |
 |---|---|
-| `point` | A 30 pt ruled arrow coming in from clear space, stopping 6 pt short. Not the dot-and-dash: stood on end it's Morse's `!` |
-| `circle` | A rounded ring 6 pt outside the element: a capsule round a button, a soft rectangle (16 pt corners) round anything bigger |
-| `highlight` | A wash of the ink at 16% over the element, 4 pt bigger, 6 pt corners |
+| `point` | Morse points with one rounded finger. A laser reaches small or crowded targets. In a tight grid his dot grows a pointing tip |
+| `circle` | In Guide, a hand beside a rounded ring 6 pt outside the element. In a countdown, just the ring. The shape is a capsule round a button, a soft rectangle (16 pt corners) round anything bigger |
+| `highlight` | A reading lens for small controls with short labels, otherwise a 16% wash |
 | `underline` | A ruled line 4 pt under the element |
-| `arrow` | A 96 pt ruled arrow from a capsule with the words, in from clear space like `point` |
+| `arrow` | A 96 pt arrow, from a capsule when there are words |
 | `label` | The capsule with the words, 10 pt beside the element: right, else left, below or above, whichever covers least |
+
+## How Morse chooses a tool
+
+The planner already chooses a Guide mark. `CursorPlan` tries ways to draw it locally.
+A picture point gets a laser aimed at the exact pixel. If the beam is blocked,
+the compact cursor points to that same pixel. On a control up to 16 pt across,
+a laser lands just inside the edge to leave the label clear. For a larger
+control the hand gets first try. The face stays clear
+of nearby controls and the destination. Only the spot at the end of the beam glows.
+If neither tool fits, Morse keeps his eyes in a small dot and the dot grows a tip.
+On a named control the tip stops just short of the edge. Guide leaves the Mac pointer alone.
+
+For a highlight on a small button, link, tab, menu item, checkbox, radio button or switch,
+a pale lens shows its existing Accessibility label in larger dark type. The control must
+be at most 24 pt tall with a one-line label of at most 18 characters. Fields and values
+are excluded. The lens leaves the original control untinted and takes no picture.
+If there is no room above or below, Morse highlights the control with the usual wash.
+
+In Drive, Morse shows the hand when it posts a tagged left click. Accessibility presses
+and other buttons stay unadorned. A drag gets a dark magnet with red and blue ends that
+follows the actual drag. With Reduce Motion the magnet appears only at the drop.
+Typing, waiting and background actions have no extra cursor. The drawings take no input,
+and Morse excludes its own app from planner captures. A countdown keeps its plain ring.
 
 ## Where pointers and arrows come from
 
@@ -58,7 +81,12 @@ came.
 |---|---|---|
 | A ring, underline or arrow shaft | draws on like a pen (`strokeEnd`), fully opaque within its first quarter | 250 ms, ease-out |
 | An arrowhead | draws on after its shaft starts | 160 ms later, 250 ms |
-| The pointer | fades in sliding its last 10 pt toward the target | 200 ms, ease-out |
+| The compact cursor | the dot grows a tip after 100 ms and folds back as it leaves | 200 ms in, 150 ms out |
+| The Guide hand | the dot extends one finger after 100 ms | 200 ms, ease-out |
+| The laser | the beam draws after 100 ms, the spot fades in after 220 ms | 250 ms beam, 200 ms spot |
+| The Guide companion | slides 5 pt toward the target, with the tool following 35 ms later | 200 ms, ease-out |
+| Nearby Guide targets in one window | eyes lead, the face stretches along the path and settles as the dot becomes the next tool | up to 300 ms travel, 230 ms settle |
+| Drive click or drag | a nod on click, a lean into the drag and one blink on release | 280 ms before fading after release |
 | A capsule or wash | fades in from 96% | 200 ms, ease-out |
 | Leaving | strokes pull back from where they started; capsules and washes shrink to 96% as they fade | 150 ms, ease-out |
 | Reduce Motion | a fade in, a fade out; nothing draws on, slides or scales | 150 / 120 ms, ease |

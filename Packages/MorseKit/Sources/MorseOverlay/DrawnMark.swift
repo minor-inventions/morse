@@ -21,6 +21,7 @@ public final class DrawnMark {
     public let root = CALayer()
     private(set) var parts: [Part] = []
     public let placed: Placed
+    private(set) var companion: CursorMotion?
 
     /// `rect`: the target in this display's view coordinates (bottom-left origin).
     /// `bounds`: the display's view. `avoid`: what's beside the target, in the same
@@ -32,11 +33,35 @@ public final class DrawnMark {
         root.frame = bounds
         root.contentsScale = scale
         switch placed.kind {
-        case .circle: ring(around: rect, style: style)
+        case .circle:
+            ring(around: rect, style: style)
+            if placed.assisted {
+                cursor(.tap, at: rect.insetBy(dx: -8, dy: -8), avoid: avoid, style: style)
+            }
         case .underline: underline(rect, style: style)
-        case .highlight: wash(rect, style: style)
-        case .point: pointer(at: rect, in: bounds, avoid: avoid, style: style)
-        case .arrow: arrow(to: rect, text: placed.text, in: bounds, avoid: avoid, style: style, scale: scale)
+        case .highlight:
+            if let text = placed.text {
+                var reading = style
+                reading.fontSize = 20
+                reading.words = style.capsule
+                let lens = Self.capsule(text, style: reading, scale: scale)
+                if lens.bounds.width <= 190,
+                    cursor(.read(lens.bounds.size), at: rect, avoid: avoid, style: style, lens: lens)
+                {
+                    break
+                }
+            }
+            wash(rect, style: style)
+        case .point:
+            let intent: CursorPlan.Intent =
+                switch placed.aim {
+                case .pixel: .indicate
+                case .precise: .precise
+                case .control: max(rect.width, rect.height) <= 16 ? .precise : .point
+                }
+            cursor(intent, at: rect, avoid: avoid, style: style)
+        case .arrow:
+            arrow(to: rect, text: placed.text, in: bounds, avoid: avoid, style: style, scale: scale)
         case .label:
             if let text = placed.text {
                 label(text, beside: rect, in: bounds, avoid: avoid, style: style, scale: scale)
@@ -46,6 +71,41 @@ public final class DrawnMark {
     }
 
     // MARK: - Shapes
+
+    @discardableResult
+    private func cursor(
+        _ intent: CursorPlan.Intent, at rect: CGRect, avoid: [CGRect], style: MarkStyle, lens: CALayer? = nil
+    ) -> Bool {
+        let plan: CursorPlan
+        if let full = CursorPlan.choose(for: rect, in: root.bounds, avoiding: avoid, intent: intent) {
+            plan = full
+        } else if placed.kind == .point, placed.aim != .pixel {
+            plan = .compact(for: rect, in: root.bounds, avoiding: avoid)
+        } else {
+            return false
+        }
+        let art = CursorArt(plan: plan, style: style, scale: root.contentsScale)
+        let arrival = CGVector(dx: 5 * plan.out.dx, dy: 5 * plan.out.dy)
+        let tool = art.tool(lens: lens)
+        let face = plan.tool == .compact ? tool : art.face()
+        companion = CursorMotion(face: face, tool: tool, plan: plan)
+        let pieces = plan.tool == .compact ? [(face, 0.0)] : [(face, 0.0), (tool, 0.035)]
+        for (piece, delay) in pieces {
+            let wrapper = CALayer()
+            wrapper.frame = root.bounds
+            wrapper.addSublayer(piece)
+            root.addSublayer(wrapper)
+            parts.append(.slide(wrapper, by: plan.tool == .compact ? .zero : arrival, delay: delay))
+        }
+        if plan.tool == .laser {
+            let (line, spot) = art.beam()
+            root.addSublayer(line)
+            root.addSublayer(spot)
+            parts.append(.stroke(line, delay: 0.10))
+            parts.append(.grow(spot, delay: 0.22))
+        }
+        return true
+    }
 
     private func outline(_ path: CGPath, style: MarkStyle, width: CGFloat) -> [CAShapeLayer] {
         [(style.halo, width + style.haloWidth * 2), (style.ink, width)].map { color, lineWidth in
@@ -95,25 +155,6 @@ public final class DrawnMark {
         layer.contentsScale = root.contentsScale
         root.addSublayer(layer)
         parts.append(.grow(layer, delay: 0))
-    }
-
-    /// A short ruled pointer, coming in from clear space and stopping just short of the
-    /// target (`ArrowGeometry`). Not the dot-and-dash: stood on end, that's Morse's "!".
-    private func pointer(at rect: CGRect, in bounds: CGRect, avoid: [CGRect], style: MarkStyle) {
-        let plan = ArrowGeometry.plan(to: rect, length: 30, avoid: avoid, bounds: bounds)
-        let (tip, tail, out) = (plan.tip, plan.tail, plan.out)
-        let path = CGMutablePath()
-        path.move(to: tail)
-        path.addLine(to: tip)
-        path.addPath(Self.head(at: tip, out: out, length: 10))
-        let container = CALayer()
-        container.frame = root.bounds
-        for layer in outline(path, style: style, width: style.line + 1) {
-            container.addSublayer(layer)
-        }
-        root.addSublayer(container)
-        let slide = CGVector(dx: out.dx * MarkMotion.slide, dy: out.dy * MarkMotion.slide)
-        parts.append(.slide(container, by: slide, delay: 0))
     }
 
     /// A chevron at `tip`, opening back along `out`.
@@ -215,161 +256,5 @@ public final class DrawnMark {
         label.contentsScale = scale
         capsule.addSublayer(label)
         return capsule
-    }
-
-    // MARK: - Motion
-
-    /// Every part's values at `time` seconds after the mark started entering, or after it
-    /// started leaving (`leaving`). For the film; the live overlay animates the same.
-    public func pose(at time: Double, leaving: Bool = false, reduceMotion: Bool = false) {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        defer { CATransaction.commit() }
-        if reduceMotion {
-            let timing = leaving ? MarkMotion.reducedOut : MarkMotion.reducedIn
-            let p = timing.curve.value(at: time / timing.duration)
-            root.opacity = Float(leaving ? 1 - p : p)
-            for part in parts { Self.set(part, progress: 1) }
-            return
-        }
-        root.opacity = 1
-        for part in parts {
-            if leaving {
-                let p = MarkMotion.leave.curve.value(at: time / MarkMotion.leave.duration)
-                Self.set(part, leaving: p)
-            } else {
-                let timing = Self.timing(of: part)
-                let p = timing.curve.value(at: (time - Self.delay(of: part)) / timing.duration)
-                Self.set(part, progress: p)
-            }
-        }
-    }
-
-    static func timing(of part: Part) -> MotionTiming {
-        if case .stroke = part { return MarkMotion.draw }
-        return MarkMotion.appear
-    }
-
-    static func delay(of part: Part) -> Double {
-        switch part {
-        case .stroke(_, let delay), .grow(_, let delay), .slide(_, _, let delay): delay
-        }
-    }
-
-    /// Entering, `p` from 0 (not there) to 1 (in place).
-    static func set(_ part: Part, progress p: Double) {
-        switch part {
-        case .stroke(let layer, _):
-            layer.strokeStart = 0
-            layer.strokeEnd = p
-            layer.opacity = Float(min(1, p * 4))
-        case .grow(let layer, _):
-            layer.opacity = Float(p)
-            let s = MarkMotion.startScale + (1 - MarkMotion.startScale) * p
-            layer.transform = CATransform3DMakeScale(s, s, 1)
-        case .slide(let layer, let by, _):
-            layer.opacity = Float(p)
-            layer.transform = CATransform3DMakeTranslation(by.dx * (1 - p), by.dy * (1 - p), 0)
-        }
-    }
-
-    /// Leaving, `p` from 0 (in place) to 1 (gone): the entrance backwards.
-    static func set(_ part: Part, leaving p: Double) {
-        switch part {
-        case .stroke(let layer, _):
-            layer.strokeEnd = 1
-            layer.strokeStart = p
-            layer.opacity = Float(1 - p)
-        case .grow, .slide: set(part, progress: 1 - p)
-        }
-    }
-
-    /// The live entrance.
-    func animateIn(reduceMotion: Bool) {
-        let now = CACurrentMediaTime()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        root.opacity = 1
-        for part in parts { Self.set(part, progress: 1) }
-        CATransaction.commit()
-        if reduceMotion {
-            root.add(Self.animation("opacity", from: 0, to: 1, MarkMotion.reducedIn, at: now), forKey: "in")
-            return
-        }
-        for part in parts {
-            let timing = Self.timing(of: part)
-            let begin = now + Self.delay(of: part)
-            switch part {
-            case .stroke(let layer, _):
-                layer.add(Self.animation("strokeEnd", from: 0, to: 1, timing, at: begin), forKey: "in")
-                layer.add(
-                    Self.animation("opacity", from: 0, to: 1, MotionTiming(.easeOut, timing.duration / 4), at: begin),
-                    forKey: "fade")
-            case .grow(let layer, _):
-                layer.add(Self.animation("opacity", from: 0, to: 1, timing, at: begin), forKey: "in")
-                layer.add(
-                    Self.animation("transform.scale", from: MarkMotion.startScale, to: 1, timing, at: begin),
-                    forKey: "grow")
-            case .slide(let layer, let by, _):
-                layer.add(Self.animation("opacity", from: 0, to: 1, timing, at: begin), forKey: "in")
-                let move = Self.animation(
-                    "transform.translation", from: NSValue(size: CGSize(width: by.dx, height: by.dy)),
-                    to: NSValue(size: .zero), timing, at: begin)
-                layer.add(move, forKey: "slide")
-            }
-        }
-    }
-
-    /// The live exit; `done` runs once it's gone.
-    func animateOut(reduceMotion: Bool, done: @escaping @MainActor () -> Void) {
-        let timing = reduceMotion ? MarkMotion.reducedOut : MarkMotion.leave
-        CATransaction.begin()
-        CATransaction.setCompletionBlock { MainActor.assumeIsolated { done() } }
-        CATransaction.setDisableActions(true)
-        if reduceMotion {
-            root.opacity = 0
-            root.add(Self.animation("opacity", from: 1, to: 0, timing, at: 0), forKey: "out")
-        } else {
-            for part in parts {
-                switch part {
-                // From wherever the entrance had got to, so a quick replacement never jumps.
-                case .stroke(let layer, _):
-                    let drawn = layer.presentation()?.strokeEnd ?? 1
-                    let shown = layer.presentation()?.opacity ?? 1
-                    layer.removeAllAnimations()
-                    layer.strokeEnd = drawn
-                    layer.strokeStart = drawn
-                    layer.opacity = 0
-                    layer.add(Self.animation("strokeStart", from: 0, to: drawn, timing, at: 0), forKey: "out")
-                    layer.add(Self.animation("opacity", from: shown, to: 0, timing, at: 0), forKey: "fade")
-                case .grow(let layer, _), .slide(let layer, _, _):
-                    let shown = layer.presentation()?.opacity ?? 1
-                    let scale = layer.presentation()?.value(forKeyPath: "transform.scale") as? CGFloat ?? 1
-                    layer.removeAllAnimations()
-                    layer.opacity = 0
-                    layer.add(Self.animation("opacity", from: shown, to: 0, timing, at: 0), forKey: "out")
-                    if case .grow = part {
-                        layer.transform = CATransform3DMakeScale(MarkMotion.startScale, MarkMotion.startScale, 1)
-                        layer.add(
-                            Self.animation("transform.scale", from: scale, to: MarkMotion.startScale, timing, at: 0),
-                            forKey: "shrink")
-                    }
-                }
-            }
-        }
-        CATransaction.commit()
-    }
-
-    private static func animation(_ key: String, from: Any, to: Any, _ timing: MotionTiming, at begin: CFTimeInterval)
-        -> CABasicAnimation
-    {
-        let animation = CABasicAnimation(keyPath: key)
-        animation.fromValue = from
-        animation.toValue = to
-        animation.duration = timing.duration
-        animation.timingFunction = timing.curve.mediaTiming
-        if begin > 0 { animation.beginTime = begin }
-        animation.fillMode = .backwards
-        return animation
     }
 }

@@ -124,6 +124,9 @@ public final class MarkStage: Drawing {
         let dy = next.minY - source.rect.minY
         placed.avoid = source.avoid.map { $0.offsetBy(dx: dx, dy: dy) }
         placed.rect = next
+        // Moving the window is not a new instruction. Never fly across the
+        // intervening screen from the previous window position.
+        if placed.assisted, !shown.isEmpty, shownAt != now { canvas.clear() }
         shownAt = now
         shown = [placed]
         canvas.draw(shown)

@@ -34,7 +34,7 @@
 		<true/>
 	</dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Morse listens while you hold its key or have tapped it on, and turns your speech into text on this Mac.</string>
+	<string>Morse transcribes dictation and single requests on this Mac. Starting an optional Live session shares microphone audio with your chosen provider until the session ends.</string>
 	<key>SUAutomaticallyUpdate</key>
 	<false/>
 	<key>SUEnableAutomaticChecks</key>

@@ -35,8 +35,10 @@ extension AppModel {
         // The question fixture needs idle dictation even if a model finishes loading during capture.
         let snapshotQuestion = AppDefaults.snapshotting && chatFollowsRun && doing.session.choices != nil
         pill.show(
-            SharedPill.shown(dictation: snapshotQuestion ? .idle : dictationPill, session: session, chatOpen: chatOpen),
-            progress: progress, replyTo: doing.drive ? nil : doing.session.runningID)
+            doing.livePill
+                ?? SharedPill.shown(
+                    dictation: snapshotQuestion ? .idle : dictationPill, session: session, chatOpen: chatOpen),
+            progress: progress, replyTo: doing.drive || doing.call != nil ? nil : doing.session.runningID)
         if phase == .listening, AppDefaults.launch.acceptsInput {
             guard levels == nil else { return }
             levels = Task { [weak self] in

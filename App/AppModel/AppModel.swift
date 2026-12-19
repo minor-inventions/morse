@@ -42,6 +42,7 @@ final class AppModel {
     /// Dictation and the popover share a week of history, read back at launch.
     var historyUpdateFailures = 0
     @ObservationIgnored var historyExpiry: Task<Void, Never>?
+    var suggestedSpelling: FollowUp.Spelling?
     var recent = RecentDictations() {
         didSet { scheduleHistoryExpiry() }
     }
@@ -166,6 +167,7 @@ final class AppModel {
             audio: audio, speechModels: speechModels, providers: providers, words: AppDefaults.dictionary)
         keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
         keepHistory = AppDefaults.shared.object(forKey: Self.historyKey) as? Bool ?? true
+        if AppDefaults.startupCheck { return }
         if keepHistory {
             recent = history.load { historyUpdateFailures += 1 }
             loadTotals()
@@ -179,6 +181,7 @@ final class AppModel {
         doing.model = self
         keyMonitor.onControl = { [weak self] down in self?.doing.key(down: down) }
         keyMonitor.keepsEscape = { [weak self] in self?.doing.holdsEscape ?? false }
+        assistant.onLiveChange = { [weak self] in self?.doing.liveSettingsChanged() }
         assistant.onSelectionChange = { [weak self] activationChanged in
             self?.doing.settingsChanged()
             if activationChanged {
@@ -194,6 +197,7 @@ final class AppModel {
             phase = .idle
             status = AppDefaults.companionStatus
         }
+        pill.onEndLive = { [weak self] in self?.doing.endLive() }
         pill.onClick = { [weak self] in self?.pillClicked() }
         pill.onSend = { [weak self] text in self?.sendChat(text) }
         pill.onAnswer = { [weak self] text in self?.answerChat(text) }

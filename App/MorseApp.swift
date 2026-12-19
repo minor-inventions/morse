@@ -19,6 +19,25 @@ import SwiftUI
 @main
 enum MorseMain {
     @MainActor static func main() {
+        if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_CLAUDE"] == "1" {
+            #if DEBUG
+                guard AppDefaults.snapshotting, Bundle.main.bundleIdentifier == AppIdentity.dev.bundleID else {
+                    exit(EXIT_FAILURE)
+                }
+                Task { @MainActor in
+                    do {
+                        try await ClaudeCodeTrial.run()
+                        exit(EXIT_SUCCESS)
+                    } catch {
+                        print("Claude Code fixture failed.")
+                        exit(EXIT_FAILURE)
+                    }
+                }
+                dispatchMain()
+            #else
+                exit(EXIT_FAILURE)
+            #endif
+        }
         #if DEBUG
             if AppDefaults.snapshotting {
                 guard SnapshotApplication.shared is SnapshotApplication else { exit(EXIT_FAILURE) }

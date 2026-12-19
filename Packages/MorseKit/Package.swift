@@ -45,6 +45,7 @@ let package = Package(
         .library(name: "MorseEval", targets: ["MorseEval"]),
     ],
     dependencies: [
+        .package(url: "https://github.com/stasel/WebRTC.git", exact: "159.0.0"),
         .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.18.4"),
         // Cohere Transcribe 2 Nano runs on MLX. Exact
         // versions: a model runtime only moves in a PR that measures it again.
@@ -68,7 +69,7 @@ let package = Package(
             ]),
         .target(name: "MorseContext"),
         .target(name: "MorseKeys"),
-        .target(name: "MorseModels", dependencies: ["MorseCore", "MorseContext", "MorseVoice"]),
+        .target(name: "MorseModels", dependencies: ["MorseCore", "MorseContext", "MorseVoice", "WebRTC"]),
         .target(
             name: "MorseDictation",
             dependencies: ["MorseAudio", "MorseCore", "MorseSpeech", "MorseContext", "MorseModels"],
