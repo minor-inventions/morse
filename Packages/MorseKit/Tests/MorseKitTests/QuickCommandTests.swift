@@ -13,7 +13,7 @@ import Testing
         #expect(QuickCommand.target("open Safari") == .app("Safari"))
         #expect(QuickCommand.target("launch the calculator app") == .app("Calculator"))
         // Said as an app, it's the app, though a website has that name.
-        #expect(QuickCommand.target("open the Outlook app") == .app("Outlook"))
+        #expect(QuickCommand.target("open the Outlook app") == .app("Microsoft Outlook"))
     }
 
     @Test("A web search said as one goes straight to the browser; a plain search goes to the planner")

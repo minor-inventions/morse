@@ -23,7 +23,9 @@ public struct MacObserver: Observer {
     public func follow(_ opened: OpenTarget) async {
         let app: String? = await MainActor.run {
             switch opened {
-            case .app(let name): return Opener.appName(name)
+            case .app(let name):
+                let app = Opener.appName(name)
+                return app.lowercased() == "claude code" ? Opener.claudeID : app
             case .web(let url), .mail(let url):
                 return NSWorkspace.shared.urlForApplication(toOpen: url).flatMap { Bundle(url: $0)?.bundleIdentifier }
             }

@@ -6,13 +6,18 @@ public protocol Workspace: Sendable {
     func open(_ url: URL) async throws
     /// The installed app with this name or bundle ID, or nil.
     func application(named name: String) async -> URL?
+    /// The regular running apps and installed bundles on this Mac, with local search metadata.
+    func installedApps() async -> [InstalledApp]
     /// Starts the app, or brings it forward.
     func launch(_ app: URL) async throws
+    /// Opens only the blank Code composer in Claude Desktop.
+    func openClaudeCode(in app: URL) async throws
 }
 
 /// Opens what `open` names: an app, a web page, a mail draft. Never a file or a folder: a path
 /// is refused, and a name only ever resolves to an installed app.
 public struct Opener: Sendable {
+    static let claudeID = "com.anthropic.claudefordesktop"
     public let workspace: any Workspace
 
     public init(workspace: any Workspace = MacWorkspace()) {
@@ -31,6 +36,13 @@ public struct Opener: Sendable {
         case .app(let written):
             if let refusal = Self.refusal(written) { throw StepRefusal(refusal) }
             let name = Self.appName(written)
+            if name.lowercased() == "claude code" {
+                guard let app = await workspace.application(named: Self.claudeID) else {
+                    throw StepRefusal("Claude Desktop isn’t installed")
+                }
+                try await workspace.openClaudeCode(in: app)
+                return "opened Claude Code"
+            }
             guard let app = await workspace.application(named: name) else {
                 throw StepRefusal("there's no app named \(name); for a website, open its address")
             }
@@ -93,7 +105,10 @@ public struct MacWorkspace: Workspace {
     public func application(named name: String) async -> URL? {
         let running = await MainActor.run {
             NSWorkspace.shared.runningApplications.first {
-                $0.activationPolicy == .regular && $0.localizedName?.caseInsensitiveCompare(name) == .orderedSame
+                $0.activationPolicy == .regular
+                    && ($0.localizedName?.caseInsensitiveCompare(name) == .orderedSame
+                        || $0.bundleURL?.deletingPathExtension().lastPathComponent.caseInsensitiveCompare(name)
+                            == .orderedSame)
             }?.bundleURL
         }
         if let running { return running }
@@ -109,7 +124,23 @@ public struct MacWorkspace: Workspace {
                 return folder.appending(path: match)
             }
         }
-        return nil
+        // Localized names and apps inside subfolders are missing from the fast lookup.
+        let matches = AppInventory.scan(in: AppInventory.roots, running: [], includeMetadata: false)
+            .filter { $0.matches(name) }
+        return matches.count == 1 ? matches[0].url : nil
+    }
+
+    @MainActor public func openClaudeCode(in app: URL) async throws {
+        // Never dispatch a custom scheme through a default handler or accept parameters.
+        guard Bundle(url: app)?.bundleIdentifier == Opener.claudeID else {
+            throw StepRefusal("Claude Desktop isn’t installed")
+        }
+        do {
+            _ = try await NSWorkspace.shared.open(
+                [URL(string: "claude://code/new")!], withApplicationAt: app, configuration: configuration())
+        } catch {
+            throw StepRefusal("macOS couldn’t open Claude Code")
+        }
     }
 
     @MainActor public func launch(_ app: URL) async throws {

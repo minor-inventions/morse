@@ -9,7 +9,9 @@ struct LocalModelList: View {
         Text("Models run on this Mac. Download once, then choose where to use each model.").settingsNote()
         VStack(spacing: 0) {
             ForEach(LocalAsset.all, id: \.self) { asset in
-                if asset != .text(.apple) || LocalTextModel.appleAvailable {
+                if asset == .appSearch, model.ready(asset), let index = model.library.appIndex {
+                    AppIndexLine(state: index.state, retry: { index.retry() })
+                } else if asset != .text(.apple) || LocalTextModel.appleAvailable {
                     ModelLine(title: asset.name, detail: asset.tasks + " · " + model.detail(for: asset)) {
                         if model.ready(asset) {
                             Text("Ready").foregroundStyle(Look.windowHint).font(Look.callout)
@@ -21,6 +23,40 @@ struct LocalModelList: View {
             }
         }
         Button("Use local defaults…") { MainWindow.settings.push(.defaults(.onDevice)) }.settingsLink()
+        FileSettings(model: model)
+    }
+}
+
+struct AppIndexLine: View {
+    let state: AppIndex.State
+    let retry: () -> Void
+
+    var body: some View {
+        let asset = LocalAsset.appSearch
+        ModelLine(title: asset.name, detail: asset.tasks + " · " + detail) {
+            switch state {
+            case .idle, .indexing(nil):
+                ProgressView().controlSize(.small).accessibilityLabel("Indexing apps")
+            case .indexing(let progress?):
+                ProgressView(value: progress)
+                    .frame(maxWidth: Look.windowButtonsWidth)
+                    .accessibilityLabel("Indexing apps")
+                    .accessibilityValue(progress.formatted(.percent))
+            case .ready:
+                Text("Ready").foregroundStyle(Look.windowHint).font(Look.callout)
+            case .failed:
+                Button("Retry", action: retry).morseButton()
+                    .accessibilityLabel("Retry app indexing")
+            }
+        }
+    }
+
+    private var detail: String {
+        switch state {
+        case .idle, .indexing: "Indexing apps…"
+        case .ready: "Apps indexed"
+        case .failed: "Couldn’t index apps"
+        }
     }
 }
 

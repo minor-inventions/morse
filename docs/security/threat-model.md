@@ -106,7 +106,7 @@ question is what stops Morse, or code inside Morse, from being one.
   returning to the starting process cannot authorize a paste. A blocked private
   paste is discarded. If the switch happened while offering the
   concealed item, Morse takes it back unless the clipboard has already changed.
-- Hardened runtime is on (`project.yml`), and the only entitlement is audio input
+- Hardened runtime is on (`project.yml`), with only audio input and Photos library entitlements
   (`App/Morse.entitlements`). `scripts/release.sh` refuses to finish with any other entitlement
   (`ENTITLEMENTS_ALLOWED`), so no `disable-library-validation` or
   `allow-dyld-environment-variables` can slip in and let another process inject code.
@@ -261,6 +261,47 @@ pinned commit (`PinnedModel+Hashes.swift`) before loading them from disk, and ch
 which it replaces, the same way until E2B has loaded and Qwen3 is deleted. Apple Intelligence
 uses the system model. Neither local text engine sends text to a remote server.
 Downloaded weights can be shared. Model context is new for each request.
+
+The optional EmbeddingGemma 2 download uses the same checks for six files from
+`minor-inventions/embeddinggemma-2-mlx-8bit`. After download, on launch with the
+model installed and during searches, Morse reads installed app metadata locally.
+It treats descriptions as text for similarity scoring
+and caches the text and vectors in memory. An app can influence its own ranking
+through its metadata. Morse rechecks the selected name against the discovered app
+path before opening it. The model cannot supply a path, URL or command.
+
+**Local file search.** Setup checks standard folder metadata and looks for project
+markers up to two levels below conventional development directories in the user's
+home. Setup preselects discovered projects. Only confirmed folders and their
+non-excluded descendants enter the index, including nested projects. Apple Photos is a separate, preselected source in new
+setups. It requires confirmation and system permission. Morse uses PhotoKit’s
+read/write authorization to read visible images and videos in the System Photo Library.
+It submits no library changes and disables network access on image and video requests.
+The index includes local asset identifiers, filenames and dates. Photos results
+are rechecked before display, preview and opening. Turning Photos off or detecting
+permission loss removes those rows on the next index update, even when paused.
+While active, Morse
+uses directory-level FSEvents on selected roots to refresh changed subtrees.
+Pausing stops the stream. Missed events trigger a scan of the approved roots.
+`MorseSearch` uses local file metadata, Spotlight last-use dates, bounded text extraction
+and SQLite full-text search. ImageIO decodes bounded previews, Vision reads saved
+screenshot text locally and the optional local model embeds images. The index stores
+searchable screenshot words and vectors, without image copies. AVFoundation
+samples video frames and decodes bounded audio windows. Morse disallows external
+media references for files, rechecks scope for playback, and stores timestamps
+and vectors without keeping decoded media or transcripts. These can reveal
+sensitive information. The index and folder selections persist in an owner-only
+directory under the current app's Application Support folder, without separate
+encryption. Removing folders prunes their rows. Clearing the index deletes its
+database and selections. Neither operation guarantees secure erasure.
+
+Hidden items, packages, symlinks and common secret names are filtered. These checks
+cannot detect secrets in arbitrary documents. A local process with access to the same
+files could change them during a scan. The app rechecks the path and folder scope before
+revealing a selection in Finder. The index provides no planner tool. Direct search
+results stay in a separate Morse window excluded from screen capture. A later
+assistant task can expose files visible in another app. Dictating a chat request
+can send text to the selected cleanup provider before local search routing.
 
 **Is integrity checked?** Yes, against hashes the server can't change. Before pinning it
 was checked only against corruption: the hashes came from the same server as the files, and
@@ -570,7 +611,9 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   copies of the display, kept in memory for that wait only, none taken while a password shows. The planner's lines are
   untrusted: a hostile page can inject instructions. The grammar (`Grammar.swift`) is strict
   and refuses anything it can't read exactly; `open` takes only an installed app's name, an
-  http(s) address or a `mailto:` draft, never a path or another scheme (`Opener.swift`); a
+  http(s) address or a `mailto:` draft, never a path or another scheme from the planner.
+  For the app name Claude Code, Morse itself passes the fixed link `claude://code/new`
+  to Claude Desktop by bundle ID, without any arguments (`Opener.swift`). A
   reply is cut at 40 lines or 16 KB; a refused step, or one planned before an `open` changed
   the screen, ends the reply and the run looks again. Nothing is read from, captured in or
   sent to a password manager's or Morse's window, and typing into a password field is

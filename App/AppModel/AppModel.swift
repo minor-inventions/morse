@@ -5,8 +5,10 @@ import MorseAudio
 import MorseContext
 import MorseCore
 import MorseDictation
+import MorseDo
 import MorseKeys
 import MorseModels
+import MorseSearch
 import MorseShell
 import MorseSpeech
 import MorseVoice
@@ -124,6 +126,9 @@ final class AppModel {
     // Snapshots copy preferences, but must never resolve user account IDs to a real email or credential.
     let providers: ProviderSettings
     let library: LocalLibrary
+    let appEmbeddings = AppEmbeddings()
+    let localFiles: LocalFiles
+    let fileWindow = FileSearchWindow()
     var cleanup: CleanupSettings { providers.cleanup }
     var assistant: AssistantSettings { providers.assistant }
     let keyMonitor = KeyMonitor()
@@ -160,7 +165,26 @@ final class AppModel {
     init() {
         let testing = AppDefaults.snapshotting || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"
         let text = DownloadedText.app(removesReplaced: !testing && AppDefaults.launch.acceptsInput)
-        library = LocalLibrary(text: text)
+        let active = !testing && AppDefaults.launch.acceptsInput
+        let searchDirectory =
+            active
+            ? AppIdentity.current.folder.appending(path: "File Search")
+            : FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        localFiles = LocalFiles(directory: searchDirectory)
+        let appIndex = AppIndex { [appEmbeddings, localFiles] progress in
+            let apps = await MacWorkspace().installedApps()
+            try Task.checkCancellation()
+            try await appEmbeddings.prepare(descriptions: apps.map(\.searchText), progress: progress)
+            try Task.checkCancellation()
+            await localFiles.useEncoder(
+                FileEncoder(
+                    revision: AppEmbeddings.revision,
+                    documents: { try await appEmbeddings.documentVectors($0) },
+                    query: { try await appEmbeddings.queryVector($0) },
+                    image: { try await appEmbeddings.imageVector($0.pixels) },
+                    audio: { try await appEmbeddings.audioVector($0) }))
+        }
+        library = LocalLibrary(text: text, appIndex: active ? appIndex : nil)
         providers = ProviderSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys, localText: text)
         dictation = DictationSession(
             audio: audio, speechModels: speechModels, providers: providers, words: AppDefaults.dictionary)
@@ -178,6 +202,9 @@ final class AppModel {
         keyMonitor.onEvent = { [weak self] event, action in self?.handle(event, for: action) }
         dictation.host = self
         doing.model = self
+        if active { localFiles.startWatching() }
+        localFiles.refreshIfIdle()
+        Task { await library.refresh() }
         keyMonitor.onControl = { [weak self] down in self?.doing.key(down: down) }
         keyMonitor.keepsEscape = { [weak self] in self?.doing.holdsEscape ?? false }
         assistant.onLiveChange = { [weak self] in self?.doing.liveSettingsChanged() }

@@ -1,45 +1,82 @@
 import Foundation
 
-/// A request that needs no model: "open gmail", "open Safari", "go to example.com", "search
-/// the web for pizza near me". Only a whole request that is one of these; anything more
-/// ("open gmail and reply to Ana") goes to the planner. Three of the five Skydive clones do
-/// the same. If it can't open what it names (no such app), the planner gets the request.
-public enum QuickCommand {
+/// A single open or search. Keep the destination explicit until we know what's installed.
+public enum QuickCommand: Sendable {
+    case direct(OpenTarget)
+    case preferApp(String, website: URL)
+    case appOnly(String)
+    case description(query: String, name: String)
+
+    var requiresApp: Bool {
+        switch self {
+        case .appOnly, .description: true
+        case .direct, .preferApp: false
+        }
+    }
+
     /// Only the direct open may take focus from an empty composer. A fallback or
     /// corrected plan in the very same run must leave the keyboard where it is.
     @TaskLocal static var opening = false
 
-    /// What to open for `request`, or nil when the planner should have it.
+    /// Without an app inventory (for example a dry run), use known sites.
     public static func target(_ request: String) -> OpenTarget? {
+        parse(request)?.target
+    }
+
+    var target: OpenTarget? {
+        switch self {
+        case .direct(let target): target
+        case .preferApp(_, let site): .web(site)
+        case .appOnly(let name): .app(name)
+        case .description: nil
+        }
+    }
+
+    public static func parse(_ request: String) -> QuickCommand? {
         var text = request.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
         while let last = text.last, ".!?,".contains(last) { text.removeLast() }
         for polite in ["please ", "can you ", "could you "] where text.hasPrefix(polite) {
             text.removeFirst(polite.count)
         }
         if text.hasSuffix(" please") { text.removeLast(" please".count) }
-        if let query = search(text) { return query }
+        if let query = search(text) { return .direct(query) }
         guard let verb = openers.first(where: { text.hasPrefix($0 + " ") }) else { return nil }
         var name = String(text.dropFirst(verb.count + 1)).trimmingCharacters(in: .whitespaces)
         for article in ["the ", "my "] where name.hasPrefix(article) { name.removeFirst(article.count) }
-        // "the Outlook app" is the app, even with a website of that name.
-        let app = name.hasSuffix(" app")
-        for tail in [" in the browser", " in my browser", " website", " app"] where name.hasSuffix(tail) {
-            name.removeLast(tail.count)
-        }
         guard !name.isEmpty, !name.contains(" and "), !name.contains(" then ") else { return nil }
-        if !app, let site = sites[name] { return .web(URL(string: site)!) }
-        // `Safari.app` and `tax.pdf` are names on this Mac, never websites: the planner gets them.
-        // A bare host only: the request was lowercased, and a path or query keeps its case.
-        if !app, OpenTarget.isDomain(name), !name.contains("/"), !name.contains("?"),
+        let browser = [" in the browser", " in my browser", " in browser", " on the web", " website"]
+            .first(where: { name.hasSuffix($0) })
+        let app = [" in the desktop app", " desktop app", " mac app", " app"].first(where: { name.hasSuffix($0) })
+        if let tail = browser ?? app { name.removeLast(tail.count) }
+        guard !name.isEmpty else { return nil }
+        if app == nil, OpenTarget.isDomain(name), !name.contains("/"), !name.contains("?"),
             let url = URL(string: "https://\(name)")
         {
-            return .web(url)
+            return .direct(.web(url))
         }
-        // A name of at most three words could be an app; the opener checks it's installed.
-        guard name.split(separator: " ").count <= 3, name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == " " })
+        let site = sites[name].flatMap(URL.init(string:))
+        if browser != nil { return site.map { .direct(.web($0)) } }
+        // A named browser or terminal needs a plan. Never drop that part of the request.
+        guard name.allSatisfy({ $0.isLetter || $0.isNumber || " -+&'’()".contains($0) }) else { return nil }
+        guard
+            ![" in chrome", " in safari", " in terminal", " in the terminal", " in firefox"].contains(
+                where: name.hasSuffix)
         else { return nil }
-        return .app(name.capitalized)
+        if app == nil, aliases[name] == nil, site == nil, AppSearch.isDescription(name) {
+            return .description(query: text, name: name.capitalized)
+        }
+        guard app != nil || name.split(separator: " ").count <= 3 else { return nil }
+        let canonical = aliases[name] ?? name.capitalized
+        if app != nil || name == "claude code" || name == "claude" { return .appOnly(canonical) }
+        if let site { return .preferApp(canonical, website: site) }
+        return .direct(.app(canonical))
     }
+
+    static let aliases = [
+        "vs code": "Visual Studio Code", "vscode": "Visual Studio Code", "chatgpt": "ChatGPT",
+        "chat g p t": "ChatGPT", "chat gpt": "ChatGPT", "outlook": "Microsoft Outlook",
+        "chrome": "Google Chrome", "github": "GitHub Desktop",
+    ]
 
     /// The line the planner would have written, for the log and the trace.
     static func line(_ target: OpenTarget) -> String {
@@ -53,6 +90,7 @@ public enum QuickCommand {
 
     /// Sites people name instead of their address.
     static let sites: [String: String] = [
+        "claude": "https://claude.ai", "claude code": "https://claude.ai/code",
         "gmail": "https://mail.google.com", "google mail": "https://mail.google.com",
         "google": "https://www.google.com", "youtube": "https://www.youtube.com",
         "google calendar": "https://calendar.google.com", "google maps": "https://maps.google.com",

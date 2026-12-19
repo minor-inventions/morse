@@ -23,7 +23,7 @@ TEAM_ID="7V37E9XS66"
 RELEASES_REPO="minor-inventions/morse-releases"
 FEED_URL="https://github.com/${RELEASES_REPO}/releases/latest/download/appcast.xml"
 BETA_FEED_URL="https://raw.githubusercontent.com/${RELEASES_REPO}/main/beta/appcast.xml"
-ENTITLEMENTS_ALLOWED="com.apple.security.device.audio-input"
+ENTITLEMENTS_ALLOWED="com.apple.security.device.audio-input com.apple.security.personal-information.photos-library"
 
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
@@ -226,7 +226,7 @@ while IFS= read -r -d '' code; do
 done < <(find "$app" \( -name "*.app" -o -name "*.xpc" -o -name "*.framework" -o -perm -u+x -type f -path "*/MacOS/*" \
     -o -name Autoupdate -type f -o -name cua-driver -type f \) -print0)
 
-# Entitlements: only the microphone. Accessibility needs none: it's a grant in Privacy &
+# Allow only the microphone and Photos library. Accessibility needs none: it's a grant in Privacy &
 # Security, tied to this signature. get-task-allow (debugging) would fail notarization.
 codesign -d --entitlements "$work/entitlements.plist" --xml "$app" 2>/dev/null || fail "Couldn't read the app's entitlements"
 keys=$(/usr/bin/python3 -I -c 'import plistlib,sys; d=plistlib.load(open(sys.argv[1],"rb")); print(" ".join(sorted(k for k,v in d.items() if v)))' "$work/entitlements.plist")
