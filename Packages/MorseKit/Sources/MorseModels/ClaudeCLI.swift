@@ -98,7 +98,7 @@ final class ClaudeCLI: Sendable {
         }
         for task in tasks { task.interrupt() }
         return Task {
-            for task in tasks { await task.close() }
+            for task in tasks { await task.shutdown() }
             await previous?.value
         }
     }
@@ -291,7 +291,7 @@ private actor ClaudeTask: PlannerSession {
         await shutdown()
     }
 
-    private func shutdown() {
+    fileprivate func shutdown() {
         job.cancel()
         session = nil
         pipe?.close()

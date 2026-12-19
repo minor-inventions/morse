@@ -174,11 +174,10 @@ public final class AssistantSettings {
         providers.claudeCLI = nil
         claudeCodePath = nil
         profileRevision += 1
-        if cloud == .claudeCLI { brain = .off }
     }
 
     public func stopClaudeCode() async {
-        if let client = providers.claudeCLI { closingClaude = client.stop(after: closingClaude) }
+        withdrawClaudeCode()
         await closingClaude?.value
     }
 

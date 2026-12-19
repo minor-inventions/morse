@@ -23,6 +23,7 @@ extension ProviderSettings {
             catalogs[.claudeCLI] = nil
             issues[.claudeCLI] = nil
             assistant.withdrawClaudeCode()
+            if assistant.cloud == .claudeCLI { assistant.brain = .off }
         }
     }
 
