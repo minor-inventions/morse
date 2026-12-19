@@ -28,7 +28,9 @@ struct ClaudeSignIn: Decodable, Equatable {
 
     /// A saved login can coexist with a configured key. Accept that combination
     /// when the CLI itself reports the key as active. Never guess from presence alone.
-    fileprivate func validate(token: String, key: String, environment: [String: String]) throws {
+    fileprivate func validate(account: [String: Any], environment: [String: String]) throws {
+        let token = account["tokenSource"] as? String ?? "none"
+        let key = account["apiKeySource"] as? String ?? "none"
         if let apiKeySource, apiKeySource != key { throw CLIError.configuration }
         if environment["ANTHROPIC_API_KEY"]?.isEmpty == false && key != "ANTHROPIC_API_KEY" {
             throw CLIError.configuration
@@ -38,6 +40,16 @@ struct ClaudeSignIn: Decodable, Equatable {
         }
         if environment["CLAUDE_CODE_OAUTH_TOKEN"]?.isEmpty == false && authMethod == .claude {
             throw CLIError.configuration
+        }
+        // A saved Claude.ai login can omit both source fields. Require the same
+        // account in both replies. Explicit null, "none" and unknown sources differ.
+        if authMethod == .claude, account["tokenSource"] == nil {
+            guard loggedIn, apiKeySource == nil, account["apiKeySource"] == nil,
+                environment["ANTHROPIC_BASE_URL"]?.isEmpty != false,
+                let email, !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                email == account["email"] as? String
+            else { throw CLIError.configuration }
+            return
         }
         let matches =
             switch authMethod {
@@ -95,9 +107,7 @@ struct ClaudeRoute: Equatable {
         case "gateway": label = "Enterprise gateway"
         case "mantle": label = "Amazon Bedrock Mantle"
         case "firstParty":
-            try signIn.validate(
-                token: identity["tokenSource"] ?? "none", key: identity["apiKeySource"] ?? "none",
-                environment: environment)
+            try signIn.validate(account: account, environment: environment)
             let method = signIn.authMethod.label
             label = environment["ANTHROPIC_BASE_URL"]?.isEmpty == false ? method + " · Custom endpoint" : method
         default: throw CLIError.incompatible

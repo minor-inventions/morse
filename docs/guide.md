@@ -459,7 +459,7 @@ on this Mac only, or clears it if it was marked as a password too. A newer copy 
 
 The Anthropic API connection uses the key you choose in Morse. Morse does not launch
 Claude Code or use its sign-in for Assistant, Cleanup or safety checks. The CLI adapter
-is an offline test prototype.
+is a prototype disconnected from the app.
 
 It goes online for these, and nothing else:
 - Downloading models: the speech models, Gemma 4 E2B (by itself if cleanup

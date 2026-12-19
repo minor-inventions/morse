@@ -141,7 +141,7 @@ milliseconds, never text.
 
 ## Tests and evals
 
-`just test --filter ClaudeCLI` exercises an offline Assistant prototype. Tests inject a
+`just test --filter ClaudeCLI` exercises the Assistant prototype offline. Tests inject a
 fake executable, temporary home and synthetic launch environment. The Claude Code
 connection runs [`claude auth status`](https://code.claude.com/docs/en/cli-reference)
 with closed stdin at discovery and before each observation is sent. The picker shows
@@ -151,7 +151,11 @@ initiate login. An unsuccessful status check, an unknown method or a change in t
 reported identity stops the request before the next text or image is written.
 
 Model discovery sends no task. Each new streaming process must agree with the status
-check on provider and compatible authentication sources. Morse also checks hook policy,
+check on provider and compatible authentication sources. A first-party Claude.ai
+login can omit both source fields in the session when the email matches the status
+check, neither side reports a key and there is no conflicting credential or custom
+endpoint in the launch environment. An explicit null, `none` or unknown token source
+cannot establish this login. Morse also checks hook policy,
 tool servers and the selected model. These are separate checks. They cannot detect a
 change hidden behind identical metadata or prove which account will be charged.
 
