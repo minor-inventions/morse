@@ -121,7 +121,7 @@ import Testing
             (#"{"type":"system","subtype":"model_refusal_fallback"}"#, AssistantError.refused),
             (#"{"type":"system","subtype":"model_fallback"}"#, .badModel),
             (
-                #"{"type":"system","subtype":"init","model":"claude-test","tools":[],"mcp_servers":[],"plugins":[{}],"skills":[]}"#,
+                #"{"type":"system","subtype":"init","model":"claude-test","tools":[],"mcp_servers":[],"plugins":[{}],"skills":[],"plugin_errors":[{}]}"#,
                 .refused
             ),
             (

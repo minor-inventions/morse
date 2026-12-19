@@ -123,7 +123,7 @@ final class ClaudeCLI: Sendable {
     fileprivate func launch(in workspace: URL, instructions: String?) throws -> Process {
         let process = try process(in: workspace)
         // Safe mode keeps sign-in and built-ins. Check hook policy before sending
-        // input and the reported plugins before passing text to the planner.
+        // input and the active capabilities before passing text to the planner.
         // The CLI can expand file mentions even with no tools. Disable attachments separately.
         // Request no fallback and independently reject any reported change of model.
         process.arguments = [

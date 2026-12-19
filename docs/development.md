@@ -176,13 +176,14 @@ binary with all sign-in choices and direct billing. Anthropic describes
 Claude login or plan limits without prior approval. The eligibility of a Morse-controlled
 planner loop remains unclear. The tests exercise selected auth and provider settings
 with fakes. They cannot verify every login method, actual billing, managed settings,
-attachment handling, logs, history or remote sharing. The CLI reports its active tools
-and plugins only after the first input. Before forwarding any reply, Morse requires
-empty lists for tools, skills and MCP servers. It accepts an empty plugin list or
-a subset of six built-ins observed in Claude Code 2.1.353 in an isolated environment.
-Each plugin must have a unique known name, the literal `builtin` marker and the matching
-`name@builtin` source. Unexpected entries and plugin errors stop the task. These checks
-cannot protect input already sent to the CLI.
+attachment handling, logs, history or remote sharing.
+
+Safe mode can still list bundled plugins. Morse ignores the plugin inventory and
+checks hook policy and MCP servers before sending input. Claude Code sends its
+startup event after the first input. Before forwarding a reply, Morse checks the
+model, requires empty tool, skill and MCP server lists and rejects plugin errors.
+It also refuses tool calls and permission requests. These checks cannot establish
+which plugins ran or protect input already sent to the CLI.
 
 `just test` runs the unit tests in a few seconds and needs no permissions. While working on
 one area, run one suite: `just test --filter <Name>`.

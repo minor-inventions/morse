@@ -120,24 +120,6 @@ final class ClaudeSession {
         }
     }
 
-    // Safe mode retains these built-ins in Claude Code 2.1.353. The CLI only
-    // reports them after input, so validate before delivering any response.
-    private static func checkPlugins(_ message: Object) throws {
-        guard let plugins = message["plugins"] as? [[String: String]] else { throw AssistantError.refused }
-        if let errors = message["plugin_errors"], (errors as? [Any])?.isEmpty != true {
-            throw AssistantError.refused
-        }
-        var allowed: Set<String> = [
-            "cc-plugin-agents-md", "cc-plugin-privacy", "cc-plugin-plugin-authoring",
-            "cc-plugin-flag-gate", "cc-plugin-flag", "cc-plugin-verbs",
-        ]
-        for plugin in plugins {
-            guard let name = plugin["name"], allowed.remove(name) != nil,
-                plugin == ["name": name, "path": "builtin", "source": "\(name)@builtin"]
-            else { throw AssistantError.refused }
-        }
-    }
-
     private func stream(model: String, receive: (String) -> Void) throws {
         var bytes = 0
         while true {
@@ -151,7 +133,11 @@ final class ClaudeSession {
             case "system":
                 guard message["subtype"] as? String == "init" else { continue }
                 guard message["model"] as? String == model else { throw AssistantError.badModel }
-                try Self.checkPlugins(message)
+                // Safe mode still lists bundled plugins. Check reported errors and
+                // active capabilities independently of the plugin inventory.
+                if let errors = message["plugin_errors"], (errors as? [Any])?.isEmpty != true {
+                    throw AssistantError.refused
+                }
                 for field in ["tools", "mcp_servers", "skills"] {
                     guard (message[field] as? [Any])?.isEmpty == true else { throw AssistantError.refused }
                 }
