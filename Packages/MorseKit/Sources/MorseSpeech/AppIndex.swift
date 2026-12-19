@@ -16,7 +16,13 @@ public final class AppIndex {
     private let prepare: @Sendable (@escaping Progress) async throws -> Void
     private var job: Task<Void, any Error>?
 
-    public init(prepare: @escaping @Sendable (@escaping Progress) async throws -> Void) {
+    private let onRemoval: @MainActor () -> Void
+
+    public init(
+        onRemoval: @escaping @MainActor () -> Void = {},
+        prepare: @escaping @Sendable (@escaping Progress) async throws -> Void
+    ) {
+        self.onRemoval = onRemoval
         self.prepare = prepare
     }
 
@@ -25,6 +31,7 @@ public final class AppIndex {
             job?.cancel()
             job = nil
             state = .idle
+            onRemoval()
         } else if state == .idle {
             start()
         }

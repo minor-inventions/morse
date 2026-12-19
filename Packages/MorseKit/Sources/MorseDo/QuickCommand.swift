@@ -54,7 +54,8 @@ public enum QuickCommand: Sendable {
         {
             return .direct(.web(url))
         }
-        let site = sites[name].flatMap(URL.init(string:))
+        let alias = aliases[name]
+        let site = (sites[name] ?? alias.flatMap { sites[$0.lowercased()] }).flatMap(URL.init(string:))
         if browser != nil { return site.map { .direct(.web($0)) } }
         // A named browser or terminal needs a plan. Never drop that part of the request.
         guard name.allSatisfy({ $0.isLetter || $0.isNumber || " -+&'’()".contains($0) }) else { return nil }
@@ -62,11 +63,11 @@ public enum QuickCommand: Sendable {
             ![" in chrome", " in safari", " in terminal", " in the terminal", " in firefox"].contains(
                 where: name.hasSuffix)
         else { return nil }
-        if app == nil, aliases[name] == nil, site == nil, AppSearch.isDescription(name) {
+        if app == nil, alias == nil, site == nil, AppSearch.isDescription(name) {
             return .description(query: text, name: name.capitalized)
         }
-        guard app != nil || name.split(separator: " ").count <= 3 else { return nil }
-        let canonical = aliases[name] ?? name.capitalized
+        guard app != nil || alias != nil || name.split(separator: " ").count <= 3 else { return nil }
+        let canonical = alias ?? name.capitalized
         if app != nil || name == "claude code" || name == "claude" { return .appOnly(canonical) }
         if let site { return .preferApp(canonical, website: site) }
         return .direct(.app(canonical))

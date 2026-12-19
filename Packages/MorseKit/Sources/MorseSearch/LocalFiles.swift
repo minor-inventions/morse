@@ -21,7 +21,7 @@ public final class LocalFiles {
     public var folders: [URL] { scope.folders }
     public var exclusions: [URL] { scope.exclusions }
     public var paused: Bool { scope.paused }
-    public private(set) var semantic = false
+    public var semantic: Bool { encoder != nil }
     public private(set) var revision = 0
     public private(set) var invalidFolder = false
 
@@ -59,15 +59,15 @@ public final class LocalFiles {
         {
             scope = saved
             needsPhotoAccess = saved.photos == true && photos?.authorized != true
-            if saved.paused { refresh() }
+            if saved.paused || saved.isEmpty { refresh() }
         } else {
             scope = FileScope()
         }
     }
 
     public func useEncoder(_ encoder: FileEncoder?) {
+        guard encoder == nil || !Task.isCancelled else { return }
         self.encoder = encoder
-        semantic = encoder != nil
         if configured && !paused { refresh() }
     }
 
@@ -140,11 +140,8 @@ public final class LocalFiles {
             try manager.createDirectory(
                 at: settings.deletingLastPathComponent(), withIntermediateDirectories: true,
                 attributes: [.posixPermissions: 0o700])
-            if next.isEmpty {
-                if manager.fileExists(atPath: settings.path) { try manager.removeItem(at: settings) }
-            } else {
-                try PropertyListEncoder().encode(next).write(to: settings, options: .atomic)
-            }
+            // Persist an empty scope too, so quitting mid-clear retries deletion at the next launch.
+            try PropertyListEncoder().encode(next).write(to: settings, options: .atomic)
             let request = next.photos == true && !includesPhotos
             scope = next
             needsPhotoAccess = includesPhotos && accessRequest == nil && photos?.authorized != true
@@ -186,7 +183,9 @@ public final class LocalFiles {
             watcher = nil
             guard observeChanges, !paused, !folders.isEmpty else { return }
             let generation = revision
-            watcher = FolderEvents(folders) { [weak self] paths in
+            let local = folders.filter(FileScope.localVolume)
+            guard !local.isEmpty else { return }
+            watcher = FolderEvents(local) { [weak self] paths in
                 Task { @MainActor in
                     guard let self, generation == self.revision else { return }
                     self.changed(paths)

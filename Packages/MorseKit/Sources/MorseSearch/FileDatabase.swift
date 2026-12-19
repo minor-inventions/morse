@@ -199,7 +199,7 @@ final class FileDatabase {
 
     /// Collapse all shots and audio windows into a single best moment per file.
     private func mediaMatches(_ query: FileQuery, vector: [Float]) throws -> [String: (FileItem, Float)] {
-        let explicit = query.kind == "media" || query.kind == "video" || query.kind == "audio"
+        let explicit = query.mediaOnly
         guard explicit || query.kind == nil || query.kind == "file" else { return [:] }
         var found: [String: (FileItem, Float)] = [:]
         try run(
@@ -247,7 +247,7 @@ final class FileDatabase {
                 ranked[item.id] = (item, exact + min(0.9, Float(-sqlite3_column_double(row, 5)) / 100))
             }
         }
-        if terms.isEmpty || vector != nil {
+        if terms.isEmpty || (vector != nil && !query.mediaOnly) {
             let sql =
                 "SELECT path,kind,modified,size,used,"
                 + (terms.isEmpty ? "NULL FROM files" : "vector FROM files WHERE vector IS NOT NULL")
@@ -259,9 +259,8 @@ final class FileDatabase {
             try run(sql) { row in
                 var score: Float = 0
                 if let vector, !terms.isEmpty {
-                    guard let similarity = Self.similarity(row, vector) else { return }
+                    guard let similarity = Self.similarity(row, vector), similarity >= imageFloor else { return }
                     score = similarity
-                    guard score.isFinite, score >= imageFloor else { return }
                 }
                 let item = Self.item(row)
                 guard query.accepts(item), ranked[item.id] == nil else { return }

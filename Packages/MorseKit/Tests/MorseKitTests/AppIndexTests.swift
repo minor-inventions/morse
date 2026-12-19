@@ -75,6 +75,19 @@ struct AppIndexTests {
         #expect(passes.withLock { $0 } == 2)
     }
 
+    @Test("Removing a prepared model also detaches file search")
+    func detached() async throws {
+        let removed = Mutex(false)
+        let index = AppIndex(onRemoval: { removed.withLock { $0 = true } }) { _ in }
+        let library = LocalLibrary(appIndex: index) { _, _ in }
+        await library.refresh { [.appSearch] }
+        try await index.waitUntilReady()
+        #expect(!removed.withLock { $0 })
+        await library.refresh { [] }
+        #expect(removed.withLock { $0 })
+        #expect(index.state == .idle)
+    }
+
     @Test("Removing the model cancels preparation and clears progress")
     func removal() async throws {
         let started = AsyncStream<Void>.makeStream()

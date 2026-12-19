@@ -477,7 +477,7 @@ and choose **Set up file search…**. Morse preselects Desktop, Documents, Downl
 Pictures, Movies and Music when available on an internal drive. It also preselects
 projects it finds in common development folders. Uncheck any folders or projects
 you want to leave out. Use **Add folder…** for other locations, including folders
-on an external drive.
+on a locally connected external drive. Network shares are excluded.
 
 Choose **Privacy & exclusions** to see what Morse skips and what can go to a provider.
 Choose **Start indexing** to confirm. macOS may ask for access to individual folders.
@@ -620,7 +620,7 @@ build and cache folders such as `node_modules`, `Pods`, `vendor`, `build` and
 still appear in documents and screenshots, so choose sources accordingly. Clear this
 data in **Settings → Local → File search → More → Clear file index…**.
 The assistant provider cannot query the index. Searches typed into **Search…**
-stay on this Mac. A recognized direct request like “find my Atlas project” stays
+stay on this Mac. Outside Live Mode, a recognized direct request like “find my Atlas project” stays
 out of chat history and sends no query, results or screenshot to the planner.
 If you dictate a new chat message with cloud cleanup enabled, the cleanup provider
 can receive the words before Morse recognizes the request. Other requests, such

@@ -10,18 +10,21 @@ public struct FileRequest: Sendable, Equatable {
         for prefix in ["please ", "can you ", "could you "] where text.hasPrefix(prefix) {
             text.removeFirst(prefix.count)
         }
-        guard !text.contains("/"), !text.contains("://"), !text.contains(" then "),
-            !text.contains(" and "), !text.contains(" on the web"), !text.contains(" in my browser")
-        else { return nil }
+        // An explicit local search treats everything after ‘for’ as query text.
         for prefix in ["search my files for ", "search files for ", "find on my mac ", "search my mac for "] {
             if text.hasPrefix(prefix) { return Self(text: String(text.dropFirst(prefix.count))) }
         }
+        guard !text.contains("/"), !text.contains(" then "),
+            !text.contains(" and "), !text.contains(" on the web"), !text.contains(" in my browser")
+        else { return nil }
         guard let verb = ["find ", "show me ", "locate ", "open "].first(where: text.hasPrefix) else { return nil }
         text.removeFirst(verb.count)
         let words = Set(FileQuery.words(text))
         // A bare "open Photos" or "open Google Photos" is still an app request.
         let image = !words.isDisjoint(with: FileQuery.imageWords)
-        let media = !words.isDisjoint(with: FileQuery.mediaWords.keys) || text.contains("voice memo")
+        let media =
+            !words.isDisjoint(with: FileQuery.mediaWords.keys) || text.contains("voice memo")
+            || !words.isDisjoint(with: ["meeting", "meetings"])
         if media {
             guard words.isDisjoint(with: ["youtube", "netflix", "spotify", "vimeo", "calendar", "web"]),
                 !text.contains("in apple podcasts"), !text.contains("on apple podcasts"),
@@ -32,17 +35,15 @@ public struct FileRequest: Sendable, Equatable {
             guard !text.contains("google photos"), !text.contains("google images"),
                 !text.contains(" on google"), !text.contains(" online"), !text.contains(" in the browser")
             else { return nil }
-            if verb == "open " && !text.hasPrefix("my ") && !text.hasPrefix("that ") && !text.contains(" of ") {
-                return nil
-            }
         }
-        let explicit =
-            image || media
-            || !words.isDisjoint(with: [
-                "file", "files", "folder", "folders", "document", "documents", "pdf", "pdfs", "project", "projects",
-                "repo",
-                "repository",
-            ])
+        // Bare names such as “PDF Expert” and “Android File Transfer” can be installed apps.
+        if verb == "open " && !text.hasPrefix("my ") && !text.hasPrefix("that ")
+            && !text.contains(" of ") && !text.hasSuffix(" on my mac")
+            && !text.hasSuffix(" folder") && !text.hasSuffix(" file")
+        {
+            return nil
+        }
+        let explicit = image || media || !words.isDisjoint(with: FileQuery.fileKinds.keys)
         let owned =
             text.hasSuffix(" on my mac")
             || ((text.hasPrefix("my ") || text.hasPrefix("that "))
@@ -66,13 +67,18 @@ public struct FileRequest: Sendable, Equatable {
 }
 
 struct FileQuery {
+    static let fileKinds = [
+        "project": "project", "projects": "project", "repo": "project", "repository": "project",
+        "folder": "folder", "folders": "folder", "pdf": "pdf", "pdfs": "pdf",
+        "document": "document", "documents": "document", "file": "file", "files": "file",
+    ]
     static let imageWords: Set<String> = [
         "photo", "photos", "picture", "pictures", "image", "images", "screenshot", "screenshots",
     ]
     static let mediaWords = [
         "video": "video", "videos": "video", "clip": "video", "clips": "video", "movie": "video", "movies": "video",
         "audio": "audio", "podcast": "audio", "podcasts": "audio", "recording": "media", "recordings": "media",
-        "meeting": "media", "meetings": "media",
+
     ]
     let terms: [String]
     let kind: String?
@@ -100,14 +106,18 @@ struct FileQuery {
             break
         }
         dates = range
-        var kinds = [
-            "project": "project", "projects": "project", "repo": "project", "repository": "project",
-            "folder": "folder", "folders": "folder", "pdf": "pdf", "pdfs": "pdf",
-            "document": "document", "documents": "document", "file": "file", "files": "file",
-        ]
+        var kinds = Self.fileKinds
         for word in Self.imageWords { kinds[word] = word.hasPrefix("screenshot") ? "screenshot" : "image" }
-        let media = words.compactMap { Self.mediaWords[$0] }.first
-        if words.joined(separator: " ").contains("screen recording") {
+        var mediaKinds = Self.mediaWords
+        // A meeting is a topic in “meeting notes” and a recording in “the meeting where we discussed…”.
+        if words.contains("where") || words.contains("discussed") {
+            mediaKinds["meeting"] = "media"
+            mediaKinds["meetings"] = "media"
+        }
+        let media = words.compactMap { mediaKinds[$0] }.first
+        if let last = words.last, let explicit = Self.fileKinds[last], explicit != "file" {
+            kind = explicit
+        } else if words.joined(separator: " ").contains("screen recording") {
             kind = "video"
         } else if words.contains("voice") && (words.contains("memo") || words.contains("memos")) {
             kind = "audio"
@@ -128,7 +138,7 @@ struct FileQuery {
                 }
             }
             words.removeAll {
-                Self.mediaWords[$0] != nil
+                mediaKinds[$0] != nil
                     || ["where", "we", "they", "talk", "talked", "discussed", "in", "of", "showing"].contains($0)
             }
         }
@@ -137,6 +147,8 @@ struct FileQuery {
                 && !(visual && ["of", "showing", "saying", "says"].contains($0))
         }
     }
+
+    var mediaOnly: Bool { kind == "media" || kind == "video" || kind == "audio" }
 
     func accepts(_ item: FileItem) -> Bool {
         switch kind {

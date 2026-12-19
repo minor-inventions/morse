@@ -34,6 +34,36 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: file.path))
     }
 
+    @Test("An interrupted clear finishes on the next launch")
+    func interruptedClear() async throws {
+        let file = try store.write("Docs/Notes.txt", "private notes")
+        let files = LocalFiles(directory: directory)
+        files.add(docs)
+        await files.wait()
+        let db = directory.appending(path: "Files.sqlite")
+        try #require(FileManager.default.fileExists(atPath: db.path))
+        try PropertyListEncoder().encode(FileScope()).write(to: directory.appending(path: "Folders.plist"))
+        let restored = LocalFiles(directory: directory)
+        await restored.wait()
+        #expect(!restored.configured)
+        #expect(!FileManager.default.fileExists(atPath: db.path))
+        #expect(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test("Meeting notes match documents without restricting the results to recordings")
+    func meetingNotes() async throws {
+        _ = try store.write("Docs/Meeting Notes.md", "agenda")
+        _ = try store.write("Docs/Other Notes.md", "personal")
+        let files = LocalFiles(directory: directory)
+        files.add(docs)
+        await files.wait()
+        let request = try #require(FileRequest.parse("search my files for meeting notes"))
+        #expect(try await files.search(request.text).map(\.url.lastPathComponent) == ["Meeting Notes.md"])
+        #expect(FileQuery("meeting notes PDF").kind == "pdf")
+        #expect(FileQuery("my podcast project").kind == "project")
+        #expect(FileQuery("my podcast project").terms == ["podcast"])
+    }
+
     @Test("Projects, modified dates, removal and a paused index")
     func updates() async throws {
         let file = try store.write("Docs/Garden/Notes.txt", "blooms")

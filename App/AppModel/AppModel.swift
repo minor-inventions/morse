@@ -171,7 +171,8 @@ final class AppModel {
             ? AppIdentity.current.folder.appending(path: "File Search")
             : FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         localFiles = LocalFiles(directory: searchDirectory)
-        let appIndex = AppIndex { [appEmbeddings, localFiles] progress in
+        let appIndex = AppIndex(onRemoval: { [localFiles] in localFiles.useEncoder(nil) }) {
+            [appEmbeddings, localFiles] progress in
             let apps = await MacWorkspace().installedApps()
             try Task.checkCancellation()
             try await appEmbeddings.prepare(descriptions: apps.map(\.searchText), progress: progress)

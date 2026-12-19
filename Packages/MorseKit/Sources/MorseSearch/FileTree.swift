@@ -27,10 +27,19 @@ struct FileScope: Codable, Sendable, Equatable {
     var photos: Bool?
     var isEmpty: Bool { folders.isEmpty && photos != true }
 
+    static func localVolume(_ url: URL) -> Bool {
+        #if os(macOS)
+            (try? url.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal) == true
+        #else
+            url.isFileURL
+        #endif
+    }
+
     static func folder(_ url: URL) -> URL? {
         let folder = url.standardizedFileURL.resolvingSymlinksInPath()
         guard folder.isFileURL, folder.path != "/", folder.path != FileManager.default.homeDirectoryForCurrentUser.path,
-            FileTree.attributes(folder)?.isDirectory == true, !folder.pathComponents.contains(where: skip)
+            localVolume(folder), FileTree.attributes(folder)?.isDirectory == true,
+            !folder.pathComponents.contains(where: skip)
         else { return nil }
         return folder
     }
@@ -44,7 +53,7 @@ struct FileScope: Codable, Sendable, Equatable {
     }
 
     func valid(_ url: URL) -> Bool {
-        guard url.isFileURL, allows(url), url.standardizedFileURL.path == url.path,
+        guard url.isFileURL, allows(url), Self.localVolume(url), url.standardizedFileURL.path == url.path,
             url.resolvingSymlinksInPath().path == url.path,
             !url.pathComponents.contains(where: Self.skip), FileManager.default.fileExists(atPath: url.path)
         else { return false }
