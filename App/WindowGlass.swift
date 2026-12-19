@@ -39,10 +39,31 @@ struct WindowGlass: View {
 }
 
 extension View {
-    /// The existing assistant surface handles macOS 15, contrast, motion and transparency.
     func sidebarGlass() -> some View {
-        assistantGlass(in: RoundedRectangle(cornerRadius: Look.Radius.lg, style: .continuous))
+        modifier(SidebarGlass())
             .padding([.leading, .vertical], Look.Space.x8)
     }
+}
 
+private struct SidebarGlass: ViewModifier {
+    @Environment(\.solidAssistantControls) private var solid
+
+    func body(content: Content) -> some View {
+        if #available(macOS 27, *), !solid, ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 27 {
+            content.background(InspectorGlass().allowsHitTesting(false).accessibilityHidden(true))
+        } else {
+            content.assistantGlass(in: RoundedRectangle(cornerRadius: Look.Radius.lg, style: .continuous))
+        }
+    }
+}
+
+@available(macOS 27, *)
+private struct InspectorGlass: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSGlassEffectView {
+        let view = MorseMakeInspectorGlass()
+        view.cornerRadius = Look.Radius.lg
+        return view
+    }
+
+    func updateNSView(_ view: NSGlassEffectView, context: Context) {}
 }

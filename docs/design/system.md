@@ -52,9 +52,11 @@ is private to Savi.
   `SidebarLayout` reserves 200 pt for its inset glass sidebar and 52 pt for the top row.
   `WindowGlass` lets the desktop's color through the page: popover material
   under a light layer of paper. Keep long text on this
-  continuous surface. Use native glass for the sidebar and navigation controls,
-  regular material on older systems and solid fills for Reduce Transparency or
-  Increase Contrast. The Morse mark and name sit
+  continuous surface. On macOS 27 the sidebar tries the untinted Inspector preset
+  to keep a warm gray over white windows. If the preset is unavailable, it uses
+  the same regular glass as navigation controls. Other versions use regular glass
+  where available and regular material on macOS 15. Reduce Transparency or
+  Increase Contrast keeps both surfaces solid. The Morse mark and name sit
   together below the controls. The 36 pt companion stays beside the name.
   Sidebar buttons use a capsule, a 40 pt minimum height (`Look.Row.navigation`),
   4 pt gaps and an 8 pt inset from the glass.
