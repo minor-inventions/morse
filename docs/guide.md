@@ -734,8 +734,9 @@ Morse goes online for these purposes:
 - Outside Live, when Do it handles an open locally, including with EmbeddingGemma 2, it sends no request
   or screenshot to the planner. App matching uses text only. The app inventory stays
   on your Mac. The index holds app descriptions and their vectors in memory and
-  doesn’t record a history of app use. Without the download,
-  descriptions that don’t match a name go to the planner. Follow-up answers also use
+  doesn’t record a history of app use. With search set up or the model downloaded,
+  Morse asks for an app name locally if it can’t match a description, even when
+  search is off. Without either, unmatched descriptions go to the planner. Follow-up answers also use
   the planner. For websites, your default browser loads the address as if you’d typed it.
   A web search you ask Do it for opens a search site with your words in the address,
   whatever search engine your browser uses: Google when Morse handles the request itself, or

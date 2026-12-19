@@ -17,6 +17,8 @@ public final class LocalFiles {
     public var enabled: Bool { scope.enabled ?? configured }
     public var projects: [URL] { scope.projects ?? [] }
     @ObservationIgnored public var onEnabledChange: (@MainActor (Bool) -> Void)?
+    /// An explicit switch with no file sources is the saved apps-only choice.
+    public var hasSetup: Bool { configured || scope.enabled != nil }
     public var configured: Bool { !scope.isEmpty }
     public var includesPhotos: Bool { scope.photos == true }
     public private(set) var needsPhotoAccess = false
@@ -76,7 +78,6 @@ public final class LocalFiles {
         guard self.enabled != enabled else { return true }
         var next = scope
         next.enabled = enabled
-        next.paused = false
         change(next)
         return self.enabled == enabled
     }

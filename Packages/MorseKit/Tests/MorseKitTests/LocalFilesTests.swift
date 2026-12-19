@@ -278,6 +278,26 @@ import Testing
 }
 
 extension LocalFilesTests {
+    @Test("Apps only survives off and restart without selecting any file or photo sources")
+    func appsOnly() async {
+        let files = LocalFiles(directory: directory)
+        #expect(!files.hasSetup)
+        #expect(files.setEnabled(true))
+        #expect(files.setEnabled(false))
+        await files.wait()
+        let restarted = LocalFiles(directory: directory)
+        #expect(restarted.hasSetup)
+        #expect(!restarted.enabled)
+        #expect(restarted.setEnabled(true))
+        await restarted.wait()
+        #expect(!restarted.configured)
+        #expect(!restarted.includesPhotos)
+        #expect(restarted.folders.isEmpty)
+        restarted.clear()
+        await restarted.wait()
+        #expect(!restarted.hasSetup)
+    }
+
     @Test("Off hides results and stops monitoring across restart. Pause keeps results and Clear forgets them")
     func offAndOn() async throws {
         _ = try store.write("Docs/Plans.md", "cinnamon")
@@ -309,6 +329,8 @@ extension LocalFilesTests {
         #expect(FileManager.default.fileExists(atPath: directory.appending(path: "Files.sqlite").path))
         #expect(restarted.setEnabled(true))
         await restarted.wait()
+        #expect(restarted.paused)
+        #expect(!restarted.monitoring)
         #expect(try await restarted.search("cinnamon").count == 1)
         restarted.setEnabled(false)
         restarted.clear()

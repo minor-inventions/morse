@@ -7,8 +7,11 @@ public struct AppSearch: Sendable {
     let workspace: any Workspace
     let scores: Scores?
 
-    public init(workspace: any Workspace, scores: Scores? = nil) {
+    private let askOnMiss: Bool
+
+    public init(workspace: any Workspace, askOnMiss: Bool = false, scores: Scores? = nil) {
         self.workspace = workspace
+        self.askOnMiss = askOnMiss
         self.scores = scores
     }
 
@@ -42,7 +45,8 @@ public struct AppSearch: Sendable {
             return .open(.web(website))
         case .description(let query, let name):
             guard let scores else {
-                return await workspace.application(named: name) == nil ? .plan : .open(.app(name))
+                if await workspace.application(named: name) != nil { return .open(.app(name)) }
+                return askOnMiss ? .ask([]) : .plan
             }
             let apps = await workspace.installedApps()
             try Task.checkCancellation()

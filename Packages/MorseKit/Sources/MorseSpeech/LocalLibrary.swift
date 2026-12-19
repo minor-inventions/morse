@@ -203,7 +203,9 @@ public final class LocalLibrary {
 
     @discardableResult
     public func download(_ asset: LocalAsset) -> Task<Void, Never>? {
-        guard active == nil, !ready.contains(asset), asset != .text(.apple) else { return nil }
+        guard active == nil, !ready.contains(asset), asset != .text(.apple), LocalAsset.all.contains(asset) else {
+            return nil
+        }
         progress = nil
         failure = nil
         active = asset
@@ -235,11 +237,14 @@ public final class LocalLibrary {
         return job
     }
 
+    func canRemove(_ asset: LocalAsset, inUse: LocalModelUse) -> Bool {
+        LocalAsset.all.contains(asset) && asset != .text(.apple) && ready.contains(asset) && active == nil
+            && !inUse.protected.contains(asset) && (asset != .appSearch || !searchEnabled)
+    }
+
     /// Selection and download state must still permit removal when the dialog is confirmed.
     public func remove(_ asset: LocalAsset, inUse: LocalModelUse) throws {
-        guard asset != .text(.apple), ready.contains(asset), active == nil, !inUse.protected.contains(asset),
-            asset != .appSearch || !searchEnabled
-        else { throw CocoaError(.fileWriteNoPermission) }
+        guard canRemove(asset, inUse: inUse) else { throw CocoaError(.fileWriteNoPermission) }
         generation += 1
         defer {
             if !asset.installed { ready.remove(asset) }

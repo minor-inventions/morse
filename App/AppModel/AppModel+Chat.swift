@@ -31,11 +31,12 @@ extension AppModel {
     }
 
     func appSearch(_ opener: Opener) -> AppSearch {
-        guard localFiles.enabled, ready(.appSearch) else { return AppSearch(workspace: opener.workspace) }
-        return AppSearch(workspace: opener.workspace) {
-            [appEmbeddings, index = library.appIndex] request, descriptions in
-            try await index?.waitUntilReady()
-            return try await appEmbeddings.scores(request, descriptions: descriptions)
+        guard localFiles.enabled, ready(.appSearch), let index = library.appIndex else {
+            // Turning off a local feature must not redirect app descriptions to the planner.
+            return AppSearch(workspace: opener.workspace, askOnMiss: localFiles.hasSetup || ready(.appSearch))
+        }
+        return AppSearch(workspace: opener.workspace) { [appEmbeddings] request, descriptions in
+            try await index.search { try await appEmbeddings.scores(request, descriptions: descriptions) }
         }
     }
 

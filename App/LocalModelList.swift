@@ -23,10 +23,8 @@ struct LocalModelList: View {
         if let problem { Text(problem).settingsNote() }
         if let error = model.speechModels.failure { Text(error).settingsNote() }
         group("Speech to text", "waveform", LocalModelOption.speechOptions(ultraMode: model.speechModels.ultraMode))
-        group(
-            "Cleanup", "sparkles",
-            LocalTextModel.appleAvailable ? [.cleanup(.apple), .cleanup(.downloaded)] : [.cleanup(.downloaded)])
-        group("Voice", "speaker.wave.2", [.voice(.kokoro)])
+        group("Cleanup", "sparkles", LocalModelOption.cleanupOptions)
+        group("Voice", "speaker.wave.2", LocalModelOption.voiceOptions)
         group("Search", "magnifyingglass", [.search])
             .id(LocalAsset.appSearch)
             .sheet(isPresented: $setup) { FileSetupSheet(files: model.localFiles, library: library) }
@@ -83,8 +81,8 @@ struct LocalModelList: View {
                 if option == .search && model.localFiles.enabled {
                     SearchIndexControl(index: library.appIndex)
                 } else if option == .search {
-                    Button(model.localFiles.configured ? "Turn on search" : "Set up…") {
-                        if model.localFiles.configured { model.localFiles.setEnabled(true) } else { setup = true }
+                    Button(model.localFiles.hasSetup ? "Turn on search" : "Set up…") {
+                        if model.localFiles.hasSetup { model.localFiles.setEnabled(true) } else { setup = true }
                     }.morseButton()
                 } else if case .voice = option {
                     if model.assistant.isOn {

@@ -90,7 +90,15 @@ import Testing
             .text(.downloaded), .voice(.kokoro),
         ]
         #expect(use.protected == protected)
-        await library.refresh { [.text(.apple)] }
+        #expect(library.download(.speech(.multilingual)) == nil)
+        await library.refresh { [.text(.apple), .speech(.ultra), .appSearch] }
+        let legacy = LocalModelUse(
+            chosen: .multilingual, active: nil, loading: nil, cleanup: .off(.cleanup),
+            assistantOn: false, loadingVoice: false)
+        #expect(!library.canRemove(.speech(.ultra), inUse: legacy))
+        #expect(!library.canRemove(.appSearch, inUse: legacy))
+        library.searchEnabled = false
+        #expect(library.canRemove(.appSearch, inUse: legacy))
         #expect(throws: CocoaError.self) { try library.remove(.text(.apple), inUse: use) }
         let loading = LocalModelUse(
             chosen: .clean, active: nil, loading: .ultra,

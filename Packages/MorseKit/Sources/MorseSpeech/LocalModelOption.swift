@@ -10,6 +10,12 @@ public enum LocalModelOption: Hashable, Sendable {
         [.speech(.clean), .speech(.verbatim), .speech(ultraMode.model), .speech(.cohereNano)]
     }
 
+    public static var cleanupOptions: [Self] {
+        LocalTextModel.appleAvailable ? [.cleanup(.apple), .cleanup(.downloaded)] : [.cleanup(.downloaded)]
+    }
+
+    public static var voiceOptions: [Self] { LocalVoice.allCases.map(Self.voice) }
+
     public var choice: ProviderChoice? {
         switch self {
         case .speech(let model): .speech(model)

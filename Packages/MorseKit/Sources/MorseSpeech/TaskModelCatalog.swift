@@ -176,10 +176,8 @@ extension ProviderSettings {
             switch task {
             case .speech: return LocalModelOption.speechOptions(ultraMode: ultraMode).compactMap(\.choice)
             case .assistant: return []
-            case .cleanup:
-                return LocalTextModel.appleAvailable
-                    ? [.localCleanup(.apple), .localCleanup(.downloaded)] : [.localCleanup(.downloaded)]
-            case .voice: return LocalVoice.allCases.map(ProviderChoice.voice)
+            case .cleanup: return LocalModelOption.cleanupOptions.compactMap(\.choice)
+            case .voice: return LocalModelOption.voiceOptions.compactMap(\.choice)
             }
         }
         switch task {

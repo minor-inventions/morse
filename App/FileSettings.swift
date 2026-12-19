@@ -15,7 +15,7 @@ struct SearchSwitch: View {
                 isOn: Binding(
                     get: { files.enabled },
                     set: { value in
-                        if value && !files.configured { setup = true } else { files.setEnabled(value) }
+                        if value && !files.hasSetup { setup = true } else { files.setEnabled(value) }
                     })
             )
             .disabled(AppDefaults.snapshotting || !AppDefaults.launch.acceptsInput)
@@ -51,7 +51,9 @@ struct FileSettings: View {
             Text(
                 files.configured
                     ? "Search is off. Your index and locations are saved."
-                    : "Turn on search to choose folders, developer projects and Apple Photos."
+                    : files.hasSetup
+                        ? "Search is off. Only apps are selected."
+                        : "Turn on search to choose folders, developer projects and Apple Photos."
             ).settingsNote()
         }
         VStack(alignment: .leading, spacing: Look.Space.x4) {
