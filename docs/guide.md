@@ -264,8 +264,12 @@ Connecting a provider or downloading a model leaves your choices alone.
 
 **Local** lists downloads by task. Choose **Download**, then **Use** to switch speech or cleanup models.
 A checkmark shows the current model. Pick the mode under **Parakeet Ultra** here or in
-**Speech to text**. Switching modes takes effect on the next dictation without another download.
-If another model is in use, choosing a mode saves it for the next time you use Ultra. Open the **•••** menu to delete a download or open its source on Hugging Face in your browser. Switch away from a model first, or turn off Assistant to remove its voice.
+**Speech to text**. Switching modes reuses the same download. Morse uses the mode selected
+when it starts transcribing, so switching while you’re still speaking can affect that dictation.
+If another model is in use, Morse saves the mode for the next time you use Ultra.
+
+Open the **•••** menu to delete a download or open its source on Hugging Face in your browser.
+Switch away from a model first, or turn off Assistant to remove its voice.
 Apple Intelligence is part of macOS and has no download to remove.
 
 **Settings → Assistant → Search this Mac** lets you find apps, documents, pictures and recordings.
