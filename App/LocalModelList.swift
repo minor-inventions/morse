@@ -47,13 +47,9 @@ struct LocalModelList: View {
                 .padding(.bottom, Look.Space.x6)
             Hairline()
             ForEach(options, id: \.asset) { option in
-                let showModes = option.asset == .speech(.ultra) && model.ready(option.asset)
-                ModelLine(title: option.title, detail: detail(option), showsDivider: !showModes) {
+                let modes = option.asset == .speech(.ultra) && model.ready(option.asset) ? model.speechModels : nil
+                ModelLine(title: option.title, detail: detail(option), modes: modes) {
                     controls(option)
-                }
-                if showModes {
-                    UltraModePicker(models: model.speechModels)
-                    Hairline()
                 }
             }
         }
@@ -68,7 +64,8 @@ struct LocalModelList: View {
         case .speech(.verbatim): return asset.size + " · Keeps fillers and repeats"
         case .speech(.cohereNano): return asset.size + " · Fast speech and code terms"
         case .speech(.multilingual), .speech(.ultra):
-            return model.ready(asset) ? asset.size : asset.size + " · English and Multilingual modes"
+            let description = model.ready(asset) ? model.speechModels.modeDetail : "English and Multilingual modes"
+            return asset.size + " · " + description
         case .search:
             return asset.size + " · " + (model.searchIndexDetail ?? "Search by meaning")
         default: return asset.size
@@ -286,62 +283,105 @@ struct DownloadControl: View {
 struct ModelLine<Controls: View>: View {
     let title: String
     let detail: String
-    var showsDivider = true
+    var modes: SpeechModels?
     @ViewBuilder let controls: Controls
 
     var body: some View {
-        HStack(spacing: Look.Space.x12) {
-            VStack(alignment: .leading, spacing: Look.Space.x4) {
-                Text(title).font(Look.rowTitle).textSelection(.enabled)
-                if !detail.isEmpty {
-                    Text(detail).font(Look.callout).foregroundStyle(Look.windowHint)
-                        .fixedSize(horizontal: false, vertical: true)
+        UltraModeRow(models: modes) { picker in
+            HStack(spacing: Look.Space.x12) {
+                VStack(alignment: .leading, spacing: Look.Space.x4) {
+                    Text(title).font(Look.rowTitle).textSelection(.enabled)
+                    if !detail.isEmpty {
+                        Text(detail).font(Look.callout).foregroundStyle(Look.windowHint)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Spacer(minLength: 0)
+                picker
+                controls.layoutPriority(1)
+            }
+            .padding(.vertical, Look.Space.x8)
+            .frame(minHeight: Look.Row.regular + Look.Space.x12)
+        }
+        Hairline()
+    }
+}
+
+extension SpeechModels {
+    var modeDetail: String {
+        ultraMode == .english ? "Formats numbers and code" : "25 languages, including English"
+    }
+}
+
+/// Keep the mode next to the row actions. At narrow widths give it its own trailing line.
+struct UltraModeRow<Row: View>: View {
+    let models: SpeechModels?
+    @ViewBuilder let row: (UltraModePicker?) -> Row
+
+    var body: some View {
+        if let models {
+            let picker = UltraModePicker(models: models)
+            ViewThatFits(in: .horizontal) {
+                row(picker)
+                VStack(alignment: .trailing, spacing: 0) {
+                    row(nil)
+                    picker.padding(.bottom, Look.Space.x12)
                 }
             }
-            Spacer(minLength: 0)
-            controls.layoutPriority(1)
+        } else {
+            row(nil)
         }
-        .padding(.vertical, Look.Space.x8)
-        .frame(minHeight: Look.Row.regular + Look.Space.x12)
-        if showsDivider { Hairline() }
     }
 }
 
 struct UltraModePicker: View {
     let models: SpeechModels
+    @Environment(\.pixelLength) private var pixel
+    @Environment(\.layoutDirection) private var direction
+    @FocusState private var focus: UltraMode?
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Look.Space.x12) {
-                picker
-                detail.fixedSize()
-            }
-            VStack(alignment: .leading, spacing: Look.Space.x6) {
-                picker
-                detail
-            }
+        HStack(spacing: 0) {
+            segment("English", .english)
+            segment("Multilingual", .multilingual)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.bottom, Look.Space.x12)
+        .padding(Look.Space.x2)
+        .background(Look.hover, in: Capsule())
+        .overlay { Capsule().strokeBorder(Look.rule, lineWidth: pixel).allowsHitTesting(false) }
+        .fixedSize()
+        .onKeyPress(keys: [.leftArrow, .rightArrow]) { key in
+            let first = (key.key == .leftArrow) == (direction == .leftToRight)
+            let mode: UltraMode = first ? .english : .multilingual
+            models.setUltraMode(mode)
+            focus = mode
+            return .handled
+        }
+        .accessibilityRepresentation {
+            Picker(
+                "Parakeet Ultra mode", selection: Binding(get: { models.ultraMode }, set: { models.setUltraMode($0) })
+            ) {
+                Text("English").tag(UltraMode.english)
+                Text("Multilingual").tag(UltraMode.multilingual)
+            }
+            .pickerStyle(.segmented)
+        }
         .disabled(models.loading != nil || AppDefaults.snapshotting || !AppDefaults.launch.acceptsInput)
     }
 
-    private var picker: some View {
-        Picker("Parakeet Ultra mode", selection: Binding(get: { models.ultraMode }, set: { models.setUltraMode($0) })) {
-            Text("English").tag(UltraMode.english)
-            Text("Multilingual").tag(UltraMode.multilingual)
+    private func segment(_ title: String, _ mode: UltraMode) -> some View {
+        let selected = models.ultraMode == mode
+        return Button {
+            models.setUltraMode(mode)
+        } label: {
+            Text(title)
+                .font(Look.bodyMedium)
+                .foregroundStyle(selected ? Look.paper : Look.windowHint)
+                .padding(.horizontal, Look.Space.x12)
+                .padding(.vertical, Look.Space.x4)
+                .background(selected ? Look.ink : Color.clear, in: Capsule())
+                .contentShape(Capsule())
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .fixedSize()
-    }
-
-    private var detail: some View {
-        Text(
-            models.ultraMode == .english
-                ? "English formatting for numbers and code." : "25 languages, including English."
-        )
-        .font(Look.callout).foregroundStyle(Look.windowHint)
-        .fixedSize(horizontal: false, vertical: true)
+        .buttonStyle(.plain)
+        .focused($focus, equals: mode)
     }
 }

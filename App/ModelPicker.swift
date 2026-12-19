@@ -33,7 +33,7 @@ struct ModelPicker: View {
                     if settings.connection(item)?.usesPublicCatalog == true {
                         if let active = choices.first(where: { $0 == model.current(task) }) { row(active) }
                     } else {
-                        ForEach(choices, id: \.id) { choice in row(choice) }
+                        ForEach(choices, id: \.rowID) { choice in row(choice) }
                     }
                     extraOptions(item, choices: choices)
                 }
@@ -68,28 +68,30 @@ struct ModelPicker: View {
         let selected = choice == model.current(task)
         let missing = choice.asset.flatMap { model.ready($0) ? nil : $0 }
         let label = RadioLabel(title: title, detail: description, selected: selected)
+        let modes = choice.asset == .speech(.ultra) && missing == nil ? model.speechModels : nil
         return VStack(spacing: 0) {
-            HStack(spacing: Look.Space.x8) {
-                if selected || missing != nil || isLoading(choice) {
-                    label.accessibilityElement(children: .combine).accessibilityAddTraits(selected ? .isSelected : [])
-                } else {
-                    Button {
-                        choose(choice)
-                    } label: {
-                        label
-                    }.buttonStyle(.plain)
+            UltraModeRow(models: modes) { picker in
+                HStack(spacing: Look.Space.x8) {
+                    if selected || missing != nil || isLoading(choice) {
+                        label.accessibilityElement(children: .combine).accessibilityAddTraits(
+                            selected ? .isSelected : [])
+                    } else {
+                        Button {
+                            choose(choice)
+                        } label: {
+                            label
+                        }.buttonStyle(.plain)
+                    }
+                    picker
+                    if isLoading(choice) {
+                        ProgressView().controlSize(.small).accessibilityLabel("Preparing " + title)
+                    } else if let missing {
+                        DownloadControl(model: model, asset: missing)
+                    } else if case .speech(let speech) = choice, selected, model.speechModels.active != speech {
+                        Button("Retry") { Task { await model.speechModels.choose(speech) } }.morseButton()
+                            .accessibilityLabel("Retry loading " + title)
+                    }
                 }
-                if isLoading(choice) {
-                    ProgressView().controlSize(.small).accessibilityLabel("Preparing " + title)
-                } else if let missing {
-                    DownloadControl(model: model, asset: missing)
-                } else if case .speech(let speech) = choice, selected, model.speechModels.active != speech {
-                    Button("Retry") { Task { await model.speechModels.choose(speech) } }.morseButton()
-                        .accessibilityLabel("Retry loading " + title)
-                }
-            }
-            if case .speech(let speech) = choice, speech.ultraMode != nil, missing == nil {
-                UltraModePicker(models: model.speechModels)
             }
             if selected, case .assistant(let selection) = choice {
                 EffortPicker(
@@ -111,6 +113,7 @@ struct ModelPicker: View {
 
     private func detail(_ choice: ProviderChoice) -> String {
         if case .speech(let speech) = choice, let asset = choice.asset {
+            if speech.ultraMode != nil && model.ready(asset) { return model.speechModels.modeDetail }
             let description = speech.downloadModel.purpose
             return model.ready(asset) ? description : description + " " + model.detail(for: asset)
         }
@@ -177,5 +180,13 @@ private struct PlanCatalogControls: View {
             defer { loading = false }
             try? await settings.load(.chatGPT(id))
         }
+    }
+}
+
+private extension ProviderChoice {
+    // Changing Ultra's mode changes the saved choice ID. Keep the picker and keyboard focus in place.
+    var rowID: String {
+        if case .speech(let model) = self { return model.downloadModel.id }
+        return id
     }
 }
