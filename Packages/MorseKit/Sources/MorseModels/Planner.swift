@@ -35,6 +35,8 @@ public protocol Planner: Sendable {
     var provider: String { get }
     /// The provider's model id.
     var model: String { get }
+    /// A task-scoped connection can decline prior chat before the history is read.
+    func task(_ request: String, withHistory: @autoclosure () -> String) -> String
     func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error>
     /// Opens the connection the first turn will ride (`Warmup`), while the user is still
     /// talking: no key, request or screen goes with it. How long it took, or nil.
@@ -42,6 +44,7 @@ public protocol Planner: Sendable {
 }
 
 extension Planner {
+    public func task(_ request: String, withHistory: @autoclosure () -> String) -> String { withHistory() }
     public func warm() async -> Duration? { nil }
 }
 

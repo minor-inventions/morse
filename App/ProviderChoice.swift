@@ -26,7 +26,14 @@ struct SelectionReview: Equatable {
         switch choice {
         case .assistant(let selected):
             if assistant.connection != selected.connection || !assistant.isOn {
-                lines.append(AppModel.doItAccess)
+                if selected.connection == .claudeCLI {
+                    lines.append(
+                        "Claude Code sends this task’s text, corrections, steps, screenshots, app names and controls to its configured provider. Morse handles actions and permissions."
+                    )
+                    lines.append("After restarting Morse Dev, load models and confirm your choice again.")
+                } else {
+                    lines.append(AppModel.doItAccess)
+                }
                 switch selected.connection {
                 case .api(let provider):
                     lines.append("Usage is billed to this API key.")

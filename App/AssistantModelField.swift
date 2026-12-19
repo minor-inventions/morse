@@ -33,6 +33,10 @@ struct AssistantModelField: View {
             } icon: {
                 ProviderMark(item: item)
             }
+            if source == .claudeCLI, let path = settings.assistant.claudeCodePath {
+                Text(verbatim: path).settingsNote()
+                Text("Load models to check your Claude Code sign-in. This sends no task.").settingsNote()
+            }
             if source?.usesPublicCatalog != true && source != .claudeCLI { TextField("Model ID", text: $model) }
             if let source, task == .assistant || source.usesPublicCatalog {
                 CatalogPicker(
@@ -103,7 +107,8 @@ struct CatalogPicker: View {
                 Text(message).settingsNote()
             } else if settings.hasCatalog(source, for: operation) && rows.isEmpty {
                 Text("No compatible models available.").settingsNote()
-            } else if !model.isEmpty, source.usesPublicCatalog, settings.hasCatalog(source, for: operation),
+            } else if !model.isEmpty, source.usesPublicCatalog || source == .claudeCLI,
+                settings.hasCatalog(source, for: operation),
                 !rows.contains(where: { $0.id == model })
             {
                 Text("Model unavailable. Choose another model.").settingsNote()
@@ -126,6 +131,7 @@ struct CatalogPicker: View {
 }
 
 func modelLoadFailure(_ error: any Error) -> String {
+    if case AssistantError.notSetUp(let message) = error { return message }
     if case AssistantError.badKey = error { return "Key rejected. Replace the key in Settings." }
     return "Couldn’t load models. Try again."
 }

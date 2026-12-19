@@ -1,8 +1,22 @@
 import Foundation
 import Synchronization
 
-/// Internal, injected only. No executable discovery or live account in app builds.
 final class ClaudeCLI: Sendable {
+    /// Only inspect known installation paths. Discovery never runs a shell or the CLI.
+    static func installed(home: URL, systemRoot: URL, environment: [String: String]) -> ClaudeCLI? {
+        let candidates = [
+            home.appending(path: ".local/bin/claude"),
+            systemRoot.appending(path: "opt/homebrew/bin/claude"),
+            systemRoot.appending(path: "usr/local/bin/claude"),
+            home.appending(path: ".local/share/mise/installs/claude/latest/claude"),
+        ]
+        for path in candidates {
+            if let cli = try? ClaudeCLI(executable: path, home: home, environment: environment) { return cli }
+        }
+        return nil
+    }
+
+    let installationURL: URL
     let executable: URL
     private let installed: Installation
 
@@ -36,6 +50,7 @@ final class ClaudeCLI: Sendable {
         guard executable.isFileURL, executable.baseURL == nil, executable.lastPathComponent == "claude" else {
             throw CLIError.configuration
         }
+        installationURL = executable
         self.executable = executable.resolvingSymlinksInPath()
         installed = try Installation(self.executable)
         // The launch context comes from the caller. Never source a shell, read credential
@@ -105,7 +120,8 @@ final class ClaudeCLI: Sendable {
     }
 
     private func process(in workspace: URL) throws -> Process {
-        guard try Installation(executable) == installed else { throw CLIError.configuration }
+        guard installationURL.resolvingSymlinksInPath() == executable, (try? Installation(executable)) == installed
+        else { throw CLIError.installationChanged }
         let process = Process()
         process.executableURL = executable
         process.currentDirectoryURL = workspace
@@ -148,6 +164,8 @@ struct ClaudeCLIPlanner: SessionPlanner {
     let client: ClaudeCLI
     let model: String
     let provider = "Claude Code"
+
+    func task(_ request: String, withHistory: @autoclosure () -> String) -> String { request }
 
     func openSession() -> any PlannerSession { ClaudeTask(client: client, model: model) }
 

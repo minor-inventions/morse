@@ -168,7 +168,16 @@ Completion, failure or cancellation closes the pipes and removes the temporary d
 There is no standby process, Cleanup or Decisions adapter. Latency and eligibility for
 automatic calls are unverified.
 
-The app has no path to activate the installed CLI. [Anthropic’s terms for running Claude
+Only standalone Morse Dev offers the installed CLI. Startup checks for an executable at
+`~/.local/bin/claude`, `/opt/homebrew/bin/claude`, `/usr/local/bin/claude`, then
+`~/.local/share/mise/installs/claude/latest/claude`. It never searches the shell path.
+The first match stays pinned until restart. Loading models is explicit. Each new task
+omits earlier chat, including the text of a completed task when answering a question.
+The provider and model choice are stored separately from the Anthropic API connection.
+After a restart, the model needs a fresh catalog and confirmation. Tests inject their
+own installation roots. Snapshots and live-test runs skip discovery.
+
+[Anthropic’s terms for running Claude
 Code](https://code.claude.com/docs/en/legal-and-compliance) describe hosting the unmodified
 binary with all sign-in choices and direct billing. Anthropic describes
 [`claude -p`](https://code.claude.com/docs/en/headless) as an Agent SDK interface.

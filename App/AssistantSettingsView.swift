@@ -10,7 +10,17 @@ struct AssistantSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x12) {
-            if let cut = settings.cutBrain { note("\(cut) is no longer supported — continue with ChatGPT.") }
+            if !settings.isOn, settings.cloud == .claudeCLI || settings.cutBrain == "Claude Code" {
+                if settings.claudeCodePath != nil {
+                    note("To use Claude Code, load its models and confirm your choice after each restart.")
+                } else {
+                    note(
+                        "Claude Code is unavailable in this copy. Choose another assistant."
+                    )
+                }
+            } else if let cut = settings.cutBrain {
+                note("\(cut) is no longer supported — continue with ChatGPT.")
+            }
             ComputerUseSection(model: model)
         }
     }

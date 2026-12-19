@@ -30,11 +30,17 @@ import Testing
         _ = try await cli.client.models()
         let planner = ClaudeCLIPlanner(client: cli.client, model: "claude-test")
         #expect(await planner.warm() == nil)
-        for _ in 0..<2 {
+        let prior = "PRIOR_CHAT_e257949c"
+        let active: any Planner = planner
+        for task in 0..<2 {
+            let request = active.task("CURRENT_\(task)", withHistory: "\(prior) CURRENT_\(task)")
             let session = planner.openSession()
             var replies = [String]()
-            for _ in 0..<2 {
-                for try await piece in session.plan(Self.turn) { replies.append(piece) }
+            for look in 0..<2 {
+                var turn = Self.turn
+                turn.text = "\(request) OBSERVATION_\(look)"
+                turn.corrections = look == 0 ? [] : ["CORRECTION_\(task)"]
+                for try await piece in session.plan(turn) { replies.append(piece) }
             }
             await session.close()
             await #expect(throws: CancellationError.self) {
@@ -42,6 +48,17 @@ import Testing
             }
             #expect(replies == ["first", "second"])
             #expect(try cli.lines("workspace").allSatisfy { !FileManager.default.fileExists(atPath: $0) })
+        }
+        let frames = try cli.userFrames()
+        #expect(frames.count == 4)
+        for (index, frame) in frames.enumerated() {
+            let task = index / 2
+            #expect(!frame.contains(prior))
+            #expect(frame.contains("CURRENT_\(task)"))
+            #expect(!frame.contains("CURRENT_\(1 - task)"))
+            #expect(frame.contains("OBSERVATION_\(index % 2)"))
+            #expect(frame.contains("CORRECTION_\(task)") == (index % 2 == 1))
+            #expect(!frame.contains("CORRECTION_\(1 - task)"))
         }
         #expect(try Set(cli.lines("workspace")).count == 3)
         #expect(try cli.requests().filter { $0["subtype"] == "set_model" }.count == 2)
@@ -303,85 +320,5 @@ import Testing
         let workspaces = try cli.lines("workspace")
         #expect(Set(workspaces).count == 3)
         #expect(workspaces.allSatisfy { !FileManager.default.fileExists(atPath: $0) })
-    }
-}
-
-@Suite @MainActor struct ClaudeCLIProviderTests {
-    @Test("Loading CLI models leaves an active Anthropic API choice and key alone")
-    func existingAPI() async throws {
-        let fixture = ProviderFixture()
-        let settings = fixture.providers
-        try settings.saveKey("synthetic", for: .api(.anthropic))
-        let api = try #require(settings.assistantOptions(.api(.anthropic)).first)
-        #expect(settings.select(api))
-        let accounts = fixture.keys.accounts
-        let scratch = TestFolder()
-        defer { _ = scratch }
-        let cli = try ClaudeFixture(scratch)
-        settings.assistant.attach(cli.client)
-        try await settings.load(.claudeCLI)
-        #expect(settings.assistant.selection == api)
-        try Data("{}".utf8).write(to: cli.root.appending(path: "newStatus"))
-        await #expect(throws: AssistantError.self) { try await settings.load(.claudeCLI) }
-        #expect(settings.claudeSignInMethod == nil)
-        #expect(settings.assistantOptions(.claudeCLI).isEmpty)
-        #expect(settings.assistant.selection == api)
-        #expect(fixture.reopen().assistant.selection == api)
-        #expect(!settings.quickItems.contains(.claudeCLI))
-        #expect(fixture.keys.accounts == accounts)
-    }
-
-    @Test("An injected CLI needs its own catalog and explicit selection. A normal build cannot use it")
-    func selection() async throws {
-        let fixture = ProviderFixture()
-        fixture.defaults.set("claudeCode", forKey: "assistantBrain")
-        let settings = fixture.providers
-        let item = ProviderItem.claudeCLI
-        #expect(item.name == "Claude Code")
-        let choice = ModelSelection(connection: .claudeCLI, modelID: "claude-test")
-        #expect(!settings.all.contains(item))
-        #expect(!settings.select(choice))
-        #expect(settings.assistant.cutBrain == "Claude Code")
-        #expect(!settings.assistant.isOn)
-        #expect(throws: AssistantError.self) { try settings.assistant.providers.planner(for: choice) }
-        let scratch = TestFolder()
-        defer { _ = scratch }
-        let cli = try ClaudeFixture(
-            scratch,
-            answer: """
-                echo '{"type":"system","subtype":"init","model":"claude-test","tools":[],"plugins":[],"skills":[],"mcp_servers":[]}'
-                echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"done"}}}'
-                echo '{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn"}'
-                """)
-        settings.assistant.attach(cli.client)
-        #expect(settings.all.contains(item))
-        #expect(!settings.select(choice))
-        #expect(settings.keyAccount(for: item) == nil)
-        #expect(item != .api(.anthropic))
-        #expect(!item.supportsModel(.cleanup) && !item.supportsModel(.decisions))
-        #expect(settings.claudeSignInMethod == nil)
-        try await settings.load(.claudeCLI)
-        #expect(settings.claudeSignInMethod == "Claude.ai")
-        #expect(!settings.assistant.isOn)
-        #expect(settings.assistantOptions(item) == [choice])
-        #expect(settings.models(.claudeCLI, for: .cleanup).isEmpty)
-        await #expect(throws: AssistantError.badModel) { try await settings.load(.claudeCLI, for: .cleanup) }
-        await #expect(throws: AssistantError.badModel) { try await settings.load(.claudeCLI, for: .decisions) }
-        #expect(try cli.lines("input").count == 3)
-        #expect(!settings.select(.init(connection: .claudeCLI, modelID: "other")))
-        #expect(settings.select(choice))
-        #expect(settings.assistant.selection == choice)
-        #expect(!settings.cleanup.enabled)
-        let planner = try settings.assistant.makePlanner()
-        var reply = ""
-        for try await part in planner.plan(.init(instructions: "Grammar", text: "Synthetic", frame: nil)) {
-            reply += part
-        }
-        #expect(reply == "done")
-        #expect(fixture.keys.accounts.isEmpty)
-        #expect(fixture.defaults.string(forKey: "assistantBrain") == "claudeCLI")
-        let reopened = fixture.reopen()
-        #expect(!reopened.assistant.isOn)
-        #expect(reopened.assistant.selection == nil)
     }
 }

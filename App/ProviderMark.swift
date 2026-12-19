@@ -16,6 +16,7 @@ extension ProviderItem {
             image.size = NSSize(width: 18, height: 18)
             return Image(nsImage: image).renderingMode(.original)
         }
+        if self == .claudeCLI { return Image(systemName: "terminal") }
         return Image(systemName: self == .onDevice ? "desktopcomputer" : "server.rack")
     }
 }

@@ -128,11 +128,19 @@ public final class AssistantSettings {
         updateSelection()
     }
 
-    /// Internal injection only. No app path connects the installed CLI.
-    func attach(_ cli: ClaudeCLI) {
-        guard providers.claudeCLI == nil else { return }
-        providers.claudeCLI = cli
+    /// Offer a connection without launching Claude Code or activating a saved selection.
+    public func offerInstalledClaudeCode() {
+        offerInstalledClaudeCode(
+            home: FileManager.default.homeDirectoryForCurrentUser, systemRoot: URL(fileURLWithPath: "/"),
+            environment: ProcessInfo.processInfo.environment)
     }
+
+    func offerInstalledClaudeCode(home: URL, systemRoot: URL, environment: [String: String]) {
+        guard providers.claudeCLI == nil else { return }
+        providers.claudeCLI = .installed(home: home, systemRoot: systemRoot, environment: environment)
+    }
+
+    public var claudeCodePath: String? { providers.claudeCLI?.installationURL.path }
 
     private func saveDestination() {
         cutBrain = nil
