@@ -548,6 +548,8 @@ on this Mac only, or clears it if it was marked as a password too. A newer copy 
 
 The Anthropic API connection uses the key you choose in Morse. In standalone Morse Dev,
 **Claude Code** uses the installed program’s own sign-in and configured provider.
+Morse passes your Mac account name to the local CLI through the `USER` environment
+variable so it can find your saved login. Morse leaves that name out of the task prompt.
 Its sign-in method alone cannot tell you how a request will be charged.
 
 Morse goes online for these purposes:

@@ -66,6 +66,8 @@ final class ClaudeCLI: Sendable {
 
     private static func launchVariable(_ key: String) -> Bool {
         let names = [
+            // Without USER, Claude Code on macOS can report a saved login as signed out.
+            "USER",
             "CLAUDE_CODE_SKIP_AWS_CRED_CACHE", "CLAUDE_CODE_PROXY_RESOLVES_HOSTS",
             "PATH", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_API_KEY_HELPER_TTL_MS",
             "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy",
