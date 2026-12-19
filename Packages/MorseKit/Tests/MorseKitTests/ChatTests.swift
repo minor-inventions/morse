@@ -20,6 +20,23 @@ import Testing
         return recent.entries
     }
 
+    @Test("Self-contained requests show candidate names without making them commands or saving them")
+    func readOnlyChoices() throws {
+        for answers in [["Preview", "TablePlus"], ["Priya A", "Priya B"]] {
+            let entries = history { $0.add("Choose one", app: "", at: now, answer: "Which one?", steps: []) }
+            let id = try #require(entries.first?.id)
+            let offered = Chat.Choices(entry: id, answers: answers, readOnly: true)
+            let turn = try #require(Chat.turns(history: entries, choices: offered, now: now).last)
+            #expect(turn.reply == (["Which one?"] + answers).joined(separator: "\n"))
+            #expect(turn.choices.isEmpty)
+            #expect(offered.buttons.isEmpty)
+            #expect(Chat.turns(history: entries, now: now).last?.reply == "Which one?")
+            #expect(!Chat.task("Next", history: entries, now: now).contains(answers[0]))
+            let ordinary = Chat.Choices(entry: id, answers: answers)
+            #expect(Chat.turns(history: entries, choices: ordinary, now: now).last?.choices == answers)
+        }
+    }
+
     @Test("The chat shows each exchange as a turn, oldest first, labelled where the day changes, never a dictation")
     func turns() {
         let entries = history { recent in

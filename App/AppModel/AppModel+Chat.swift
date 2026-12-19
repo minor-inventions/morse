@@ -82,7 +82,7 @@ extension AppModel {
     /// conversation, never as a quick command like "open gmail"), while the question is still
     /// within a follow-up's reach. A click after that does nothing but redraw the card without them.
     func answerChat(_ text: String) {
-        guard let choices = doing.choices, choices.answers.contains(text),
+        guard let choices = doing.choices, choices.buttons.contains(text),
             let asked = recent.entries.first(where: { $0.id == choices.entry }),
             Chat.answerable(asked, now: .now)
         else { return showPill() }

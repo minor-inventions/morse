@@ -445,8 +445,8 @@ question. Click one within 10 minutes, or type or say your answer. If you sent a
 from the card in Drive, the message field comes back when Morse asks a question, even
 when there are no buttons.
 Outside Live, a request within 10 minutes of the last one is a
-follow-up ("now send it"), except with Claude Code. Claude Code hides one-click answers. Include the full
-request again when answering a question after a task ends. See Privacy for what goes
+follow-up ("now send it"), except with Claude Code. With Claude Code selected, the card shows
+choices as text. Include the full request again when answering a question after a task ends. See Privacy for what goes
 with it. Change the key in **Settings → Shortcuts**.
 
 How it works: Morse looks at the screen (a picture of the whole display and the controls of

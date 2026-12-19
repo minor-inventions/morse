@@ -329,7 +329,7 @@ final class DoCoordinator {
             finishLiveRequest(result)
             if call == nil, let offered = session.choices, let model, let entry = model.recent.entries.first?.id {
                 // An answer button alone would send an instruction without its question.
-                if model.assistant.cloud != .claudeCLI { choices = Chat.Choices(entry: entry, answers: offered) }
+                choices = Chat.Choices(entry: entry, answers: offered, readOnly: model.assistant.cloud == .claudeCLI)
                 // Drive gave the keyboard back to the app. Return it only to a card still following this run.
                 if model.chatFollowsRun { model.chatOpen = true }
             }
