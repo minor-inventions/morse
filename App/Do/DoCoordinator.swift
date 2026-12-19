@@ -7,6 +7,7 @@ import MorseDo
 import MorseKeys
 import MorseModels
 import MorseOverlay
+import MorseSearch
 import MorseShell
 import MorseSpeech
 import MorseVoice
@@ -24,11 +25,9 @@ import os
 final class DoCoordinator {
     let session = AgentSession()
     @ObservationIgnored weak var model: AppModel?
-    /// Reads what Morse says aloud.
     @ObservationIgnored private let voice = DoVoice()
     /// Morse is reading its words aloud.
     var speaking: Bool { voice.speaking }
-    /// The ending last shown: it stays in the pill while it's still being read aloud.
     @ObservationIgnored private var ending = AgentSession.Phase.idle
     @ObservationIgnored private var lastSaid: String?
     /// The answers Morse's last question (`ask`) offers, for the chat's buttons, until the
@@ -232,7 +231,8 @@ final class DoCoordinator {
         guard let model, takesRequests, !session.phase.isRunning else { return }
         quiet()
         if let refused = ready(model) {
-            record = (Chat.Live(id: model.recent.nextID, request: text, steps: []), FrontApp.current())
+            let local = !answering && FileRequest.parse(text) != nil
+            record = local ? nil : (Chat.Live(id: model.recent.nextID, request: text, steps: []), FrontApp.current())
             session.couldNotStart(refused.line, detail: refused.detail)
             return refresh()
         }
@@ -262,9 +262,12 @@ final class DoCoordinator {
         let decider = DecisionModel.savedDecider(in: AppDefaults.shared, providers: model.providers)
         lastSaid = nil
         choices = nil
-        record = call == nil ? (Chat.Live(id: model.recent.nextID, request: task, steps: []), FrontApp.current()) : nil
-        // Answers to questions always carry the conversation, even "open gmail".
-        let quick = !answering && QuickCommand.target(task) != nil
+        let shortcuts = !answering && call == nil
+        let local = shortcuts && FileRequest.parse(task) != nil
+        record =
+            call == nil && !local
+            ? (Chat.Live(id: model.recent.nextID, request: task, steps: []), FrontApp.current()) : nil
+        let quick = local || (shortcuts && QuickCommand.parse(task) != nil)
         let asked =
             call == nil
             ? (quick ? task : Chat.task(task, history: model.recent.entries))
@@ -283,7 +286,7 @@ final class DoCoordinator {
                 executor: GatedExecutor.onMac(
                     input: input, decider: decider, opener: opener, confirm: hooks.confirm, say: say, show: hooks.show),
                 turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace,
-                quick: !answering && call == nil)
+                quick: shortcuts, appSearch: model.appSearch(opener), showFiles: model.fileLookup)
         }
     }
 

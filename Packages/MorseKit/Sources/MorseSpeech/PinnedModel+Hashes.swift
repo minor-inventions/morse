@@ -191,4 +191,17 @@ extension PinnedModel {
             "tokenizer.json": .init(32169626, "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"),
             "tokenizer_config.json": .init(2740, "080d9e1aff284e2f6043889cd05367966f7c7b80e025fbc0b06745e218158656"),
         ])
+
+    static let embeddingGemma = PinnedModel(
+        repo: "minor-inventions/embeddinggemma-2-mlx-8bit", revision: "e96229bb13df6b37360cc4b09ecf66055875fcb5",
+        folder: "embeddinggemma-2-8bit",
+        files: [
+            "config.json": .init(5463, "35e55812554bf172f9321f5c6a25d58810432db9eeeb38094723a04e8d3dd9af"),
+            "model.safetensors": .init(806803128, "dc906b018ea796664b86b5ceae5e744483e16a830c98985fd6e59f11ab21cb59"),
+            "model.safetensors.index.json": .init(
+                188723, "c3a5df5d77818529db2f2971d9fad7e63d85ab09100fbdf20f1b3dd1640e80dc"),
+            "processor_config.json": .init(1788, "168f6a08522f3ce5dea596d94d003af2fd691742d4f41fe1f9d8cce76bfbf69c"),
+            "tokenizer.json": .init(32170510, "4d777ef5bdc1aa36227abdfb77c3e49e7b9c892d16e1b6bda41c393504828be4"),
+            "tokenizer_config.json": .init(1599, "17bd5d6e9364ca49a534e1502076593317c298d4a663623091ed45388f004874"),
+        ])
 }

@@ -102,8 +102,21 @@ You can also [use your ChatGPT plan](docs/guide.md#providers-and-cleanup)
 without an API key. If the reply is slow or changes a number, a "without" or a
 file name, Morse pastes what you said instead.
 
-**Do it.** By default, hold ⌃⇧Space and say "open gmail" or "reply on my way to this message". Morse
-looks at the screen, asks your assistant's model for the steps and carries each out as it
+**Do it.** By default, hold ⌃⇧Space and say “open Claude Code” to open the Code composer in Claude Desktop.
+Download EmbeddingGemma 2 in **Settings → Local** to find installed apps by description,
+like “open the tool for annotating PDFs”. Morse handles these requests on your Mac.
+
+**Find files.** Ask Morse to find a file or go to **Settings → Local → File search**.
+Review the suggested folders, developer projects and Apple Photos, uncheck any you
+want to leave out and choose **Start indexing**. Photos requires separate permission.
+Try “find my invoice from last month” or “find the project I was working on yesterday”.
+Pick a match to reveal it in Finder or open it in Photos. Search by name, document words or screenshot
+text without a model download. With EmbeddingGemma 2, try “find a photo of a dog on the beach”
+or “find the recording where we discussed pricing”. Choose **Play at** to start
+a video or audio recording at the matching scene or sound segment.
+
+For a task like “reply on my way to this message”, Morse looks at the screen,
+asks your assistant's model for the steps and carries each out as it
 arrives, in the background through the bundled
 [Cua Driver](https://cua.ai/docs/cua-driver) or, in Drive mode, with your pointer and
 keyboard. Each step shows in the same pill as dictation, and what Morse says is read aloud
@@ -218,6 +231,10 @@ Morse runs on other people's models and code:
 - [Gemma 4 E2B](https://huggingface.co/google/gemma-4-E2B-it) (Apache-2.0), in
   [mlx-community's 4-bit build](https://huggingface.co/mlx-community/gemma-4-e2b-it-4bit), run locally
   through [MLX Swift LM](https://github.com/ml-explore/mlx-swift-lm) for optional cleanup.
+- [EmbeddingGemma 2](https://huggingface.co/google/embeddinggemma-2) (Apache-2.0), in
+  [Minor Inventions’ 8-bit build](https://huggingface.co/minor-inventions/embeddinggemma-2-mlx-8bit)
+  based on [MLX Community’s conversion](https://huggingface.co/mlx-community/embeddinggemma-2-8bit),
+  for local app, document, image, video and audio search.
 - [Cohere Transcribe Nano](https://huggingface.co/mlx-community/cohere-transcribe-2.0-nano-8bit)
   (Apache-2.0), run through [MLX Swift](https://github.com/ml-explore/mlx-swift) and
   [mlx-audio-swift](https://github.com/Neywa-Labs/mlx-audio-swift) (MIT).

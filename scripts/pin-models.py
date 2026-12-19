@@ -5,7 +5,7 @@ Voices go in PinnedModel+VoiceHashes.swift beside it, to keep each file short.
 
 Run after bumping FluidAudio or moving a model to a newer Hugging Face commit, on a Mac
 where Morse (or `just test-e2e`) has downloaded every model with the new FluidAudio, and
-Cohere Nano and Gemma 4 E2B into Morse's own model folder (download in Settings → Local):
+Cohere Nano, Gemma 4 E2B and EmbeddingGemma 2 into Morse's own model folder (download in Settings → Local):
 
     python3 -I scripts/pin-models.py                 # pin each repo's current commit
     python3 -I scripts/pin-models.py --keep          # keep the commits pinned now, re-check files
@@ -41,6 +41,7 @@ PINS = [
     ("cohereNano", "mlx-community/cohere-transcribe-2.0-nano-8bit", "", "cohere-transcribe-2.0-nano-8bit",
      MORSE_MODELS),
     ("gemma4Small", "mlx-community/gemma-4-e2b-it-4bit", "", "gemma-4-e2b-it-4bit", MORSE_MODELS),
+    ("embeddingGemma", "minor-inventions/embeddinggemma-2-mlx-8bit", "", "embeddinggemma-2-8bit", MORSE_MODELS),
 ]
 HF = "https://huggingface.co"
 
@@ -52,7 +53,7 @@ def get(url):
 
 def pinned_now():
     text = "".join(open(f).read() for f in (OUT, VOICES_OUT) if os.path.exists(f))
-    return dict(re.findall(r'repo: "([^"]+)", revision: "([0-9a-f]{40})"', text))
+    return dict(re.findall(r'repo: "([^"]+)",\s+revision: "([0-9a-f]{40})"', text))
 
 
 def listing(repo, revision, sub):

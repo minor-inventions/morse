@@ -260,9 +260,17 @@ choose **Use defaults**, pick a provider and uncheck any changes you
 don’t want. You can review the old and new models before you apply them.
 Connecting a provider or downloading a model leaves your choices alone.
 
-**Local** is always available. You can download speech models, voices and a
-text model here, or next to the task that uses them. Apple Intelligence handles
-cleanup where macOS makes it available. Gemma 4 E2B (about 3.6 GB) handles cleanup.
+**Local** is always available. You can download speech, voice and cleanup models here,
+or next to the task that uses them. Download **EmbeddingGemma 2** (about 839 MB) here
+to find apps, documents, images, video and audio by description. After the download and each time Morse starts,
+it indexes your apps in the background. This row shows **Indexing apps…** with progress,
+then **Apps indexed**. If indexing fails, choose **Retry**.
+
+You can open apps by name while indexing runs. A search by description waits for
+indexing to finish. Morse keeps the index in memory until you quit and releases the
+model after a minute of inactivity, so a later search may need to reload the model.
+
+Apple Intelligence handles cleanup where macOS makes it available. Gemma 4 E2B (about 3.6 GB) handles cleanup.
 Neither needs Ollama or LM Studio. If cleanup
 still uses Qwen3 1.7B from an earlier Morse, Morse downloads Gemma 4 E2B in
 the background when it starts, keeps using Qwen3 until E2B opens, then deletes Qwen3. A
@@ -447,7 +455,93 @@ the assistant's model (Settings → Assistant): your ChatGPT plan or OpenAI, Ant
 key. A local model can't plan these yet. Outside Live, a request that only opens something ("open Gmail",
 "go to example.com", "open Safari", "search the web for …") opens it at once: the look Morse
 started when you pressed the key is dropped unused, and nothing goes to the planner. A web search said this way opens Google
-in your browser; with a password showing, nothing opens.
+in your browser. With a password showing, nothing opens.
+
+**Opening apps.** “Open Claude Code” opens a blank Code composer in Claude Desktop.
+“Open Claude Code in my browser” opens the website. For names like ChatGPT and Outlook,
+Morse prefers the installed app and uses the website if the app is missing. Say “the
+Outlook app” to rule out the website. These commands work without EmbeddingGemma 2.
+
+With EmbeddingGemma 2 downloaded, try “launch my database manager” or “open the tool
+for annotating PDFs”. Each search checks the Applications folders for your account,
+all users and macOS, including subfolders. It also includes running desktop apps
+from other locations. An app kept elsewhere may need to be running for Morse to find it.
+
+Morse matches names first. For descriptions it uses what each app tells macOS about
+itself, such as its category and supported file types, plus extra descriptions for
+some common apps. If several apps fit, Morse asks which one you mean. Running apps
+and those macOS says you used recently appear first among close matches.
+
+**Find files.** Ask Morse to find a file, or go to **Settings → Local → File search**
+and choose **Set up file search…**. Morse preselects Desktop, Documents, Downloads,
+Pictures, Movies and Music when available on an internal drive. It also preselects
+projects it finds in common development folders. Uncheck any folders or projects
+you want to leave out. Use **Add folder…** for other locations, including folders
+on a locally connected drive with a stable volume ID. Network shares are excluded.
+If a drive is disconnected, Morse keeps its index and hides its results. Reconnect
+the same drive and open search or choose **Refresh index** to check for changes.
+
+Choose **Privacy & exclusions** to see what Morse skips and what can go to a provider.
+Choose **Start indexing** to confirm. macOS may ask for access to individual folders.
+**Apple Photos** is checked in new setups. Uncheck it to skip the Photos prompt.
+Existing setups keep their choices. To add or remove Photos later, use the
+**Apple Photos** checkbox under **Settings → Local → File search**. You can
+also select just Photos. If you denied access, you can allow Morse in
+**System Settings → Privacy & Security → Photos**. Folder search works either way.
+Selected folders include their subfolders and projects. Use **More → Exclude
+subfolder…** to leave out a nested project. Morse remembers your selections and
+exclusions when it restarts.
+
+You can use **Search…** in Settings without setting up an assistant.
+With Do it set up, try “search my files for lease renewal”, “find my invoice from
+last month” or “find the project I was working on yesterday”. A direct search opens
+a local results window. Edit the search there or choose **Show in Finder** on one
+of up to 30 matches. Library results have an **Open in Photos** action. Even “open my receipts folder” lets you check the match first.
+
+Morse searches filenames and words in plain text, Markdown, RTF and PDFs with
+selectable text. It reads up to 64 KiB from text files and up to 20 pages of PDFs
+up to 32 MiB. With EmbeddingGemma 2, it also matches the beginning of supported
+documents and the names of folders and projects by meaning. Other files such as
+source code are searchable by name. Project folders are recognized by
+markers such as `.git`, `Package.swift` and `package.json`. Dates use modification
+times, last use when available from macOS and recent files inside a project.
+
+**Images and screenshots.** Try “find the screenshot with payment declined”.
+Apple Vision reads words on saved screenshots locally, even without downloading
+EmbeddingGemma 2. Morse recognizes screenshots by their macOS marker, a name
+starting with Screenshot or Screen Shot, or a parent folder named Screenshots.
+With EmbeddingGemma 2, describe what you see, like “find a picture of a red bicycle”.
+Results show small previews. Morse searches image files in your chosen folders,
+including JPEG, PNG, HEIC and WebP. Images in folders over 32 MiB or 100 megapixels
+remain searchable by name only.
+
+With Apple Photos enabled, Morse uses PhotoKit to search your System Photo Library.
+It skips hidden photos and videos and never crawls library packages. Photos results use
+the date taken when available. Morse watches for library changes and uses only
+locally available images for previews, screenshot text and visual search.
+A picture stored in iCloud may match by filename alone. Morse won't download
+originals for indexing. Opening a match in Photos can let Photos download it.
+
+**Videos and audio.** Try “find the video of a dog jumping into the pool” or
+“find the podcast where they talked about sleep”. Morse searches local recordings
+in selected folders and videos in Apple Photos when enabled. It supports movies
+such as MOV, MP4 and M4V and audio such as M4A, MP3, WAV and FLAC that macOS can
+decode. Filenames are searchable without a model.
+
+After documents and pictures, EmbeddingGemma 2 indexes a frame every three seconds,
+skipping similar frames, and listens to overlapping 30-second windows of recorded
+audio, including video soundtracks. Choose **Play at** to start at the strongest
+matching frame or the start of the matching audio window in Morse. Brief scenes
+can be missed, and speech matches are by meaning. Morse stores no transcript.
+
+Morse shows indexing progress in Settings and in the search window. It checks for
+changes at startup and watches selected folders while running. It rescans changed
+directories and reuses unchanged embeddings. If monitoring is unavailable, opening
+file search triggers a check. **Pause** stops indexing and monitoring and leaves
+existing results available. **Resume** checks for changes. Under **More**, you can exclude
+subfolders, refresh manually or clear the index and forget all folder selections.
+Expand the folder count in Settings to review folders and exclusions.
+Removing a folder from search leaves its files in place.
 
 **Before it sends, deletes or pays**, Morse shows an action button in the pill or the last
 row of the chat. The button names the action and, when known, the app (for example, **Send in
@@ -510,6 +604,32 @@ session in memory. **Clear all Morse history…** clears it, the chat included, 
 entries hidden by an app filter. Clearing history leaves a running task alone. Its request,
 corrections, steps and reply become a new entry when the task ends. These controls only affect Morse’s
 own history.
+
+**File search** has separate storage. When you open setup, Morse checks which
+standard folders exist. It also looks for project markers up to two levels inside
+common development folders in your home directory, such as Developer, Projects
+and Code. It waits for **Start indexing** before indexing names, document text or media. PhotoKit uses a read/write
+permission for library access. Morse only reads photos and videos. Turning off Apple Photos
+or revoking access removes library entries when Morse next updates the index.
+The index in
+`~/Library/Application Support/Morse/File Search` contains selected paths, Photos identifiers, file names,
+dates, sizes, searchable words (including screenshot text) and optional text, image,
+video frame and sound embeddings with timestamps. The index contains no media copies. Morse makes previews in memory. Other software running as
+you may be able to read it. Morse skips hidden items (including `.git` and `.env`),
+symbolic links, app bundles, common credential filenames and common dependency,
+build and cache folders such as `node_modules`, `Pods`, `vendor`, `build` and
+`__pycache__`. These filters use names. Sensitive information can
+still appear in documents and screenshots, so choose sources accordingly. Clear this
+data in **Settings → Local → File search → More → Clear file index…**.
+The assistant provider cannot query the index. Searches typed into **Search…**
+stay on this Mac. Outside Live Mode, a recognized direct request like “find my Atlas project” stays
+out of chat history and sends no query, results or screenshot to the planner.
+If you dictate a new chat message with cloud cleanup enabled, the cleanup provider
+can receive the words before Morse recognizes the request. Other requests, such
+as “find my project and summarize the README”, can send the request and screenshots
+to your assistant provider. Morse excludes its own windows, but file names and
+text visible in Finder or an editor can appear in those screenshots.
+
 For the numbers beside Dictation and on Insights, Morse also keeps a small file of daily counts
 (`totals.json`): dates and numbers only, never what you said. It follows the same switch:
 clearing history deletes it, and with saving off the numbers last only until Morse quits.
@@ -533,7 +653,7 @@ on this Mac only, or clears it if it was marked as a password too. A newer copy 
 
 It goes online for these, and nothing else:
 - Downloading models: the speech models, Gemma 4 E2B (by itself if cleanup
-  still uses Qwen3, which it replaces) and the Kokoro voice, each from a fixed version on
+  still uses Qwen3, which it replaces), EmbeddingGemma 2 (on request) and the Kokoro voice, each from a fixed version on
   Hugging Face, checked against hashes built into Morse.
 - Cleanup sends text only to the provider you picked. Local cleanup stays on your Mac.
 - Live Mode starts off. Enabling it alone sends nothing. During a session, Morse connects
@@ -560,9 +680,13 @@ It goes online for these, and nothing else:
   you let go. If no request comes of it, Morse drops the look. A typed
   request is looked at once you send it. Outside Live, it never looks between requests. It sends nothing
   while a password field is focused, secure typing is on or a password manager is in front.
-- Outside Live, a Do it request that only opens something ("open Gmail", "go to example.com") sends nothing
-  from Morse: it hands the address to your default browser, which loads it as if you'd typed
-  it. A web search you ask Do it for opens a search site with your words in the address,
+- Outside Live, when Do it handles an open locally, including with EmbeddingGemma 2, it sends no request
+  or screenshot to the planner. App matching uses text only. The app inventory stays
+  on your Mac. The index holds app descriptions and their vectors in memory and
+  doesn’t record a history of app use. Without the download,
+  descriptions that don’t match a name go to the planner. Follow-up answers also use
+  the planner. For websites, your default browser loads the address as if you’d typed it.
+  A web search you ask Do it for opens a search site with your words in the address,
   whatever search engine your browser uses: Google when Morse handles the request itself, or
   the search page the planner picks otherwise (its instructions point it to Google).
 - For OpenRouter, Morse fetches public model and endpoint lists without a key, request

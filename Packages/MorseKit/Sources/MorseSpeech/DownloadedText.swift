@@ -235,7 +235,7 @@ struct FileStamp: Equatable, Sendable {
 
 /// MLX's local-directory factory takes a tokenizer loader. Reuse the tokenizer library
 /// already pinned for speech, with no repository name or remote loading API.
-private struct LocalTokenizerLoader: TokenizerLoader {
+struct LocalTokenizerLoader: TokenizerLoader {
     let closesThinking: Bool
 
     func load(from directory: URL) async throws -> any MLXLMCommon.Tokenizer {

@@ -113,6 +113,10 @@ struct MorseApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     weak var model: AppModel?
 
+    func applicationDidBecomeActive(_ notification: Notification) {
+        model?.localFiles.recheckPhotoAccess()
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let doing = model?.doing else { return .terminateNow }
         Task {

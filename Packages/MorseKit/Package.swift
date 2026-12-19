@@ -15,6 +15,7 @@ let services = [
     "MorseModels",  // Model providers, keys and ChatGPT sign-in; each feature keeps its own model choice.
     "MorseKeys",  // Hotkeys.
     "MorseContext",  // What's on screen and in front: Accessibility, the screen picture, privacy.
+    "MorseSearch",  // Search the folders a user chooses on this Mac.
     "MorseOverlay",  // Drawing over the screen.
 ]
 // Features use shared services, never another feature or the shell.
@@ -63,11 +64,13 @@ let package = Package(
             dependencies: [
                 "MorseCore", "MorseModels", "MorseVoice", .product(name: "FluidAudio", package: "FluidAudio"),
                 .product(name: "MLXAudioSTT", package: "mlx-audio-swift"), .product(name: "MLX", package: "mlx-swift"),
+                .product(name: "MLXVLM", package: "mlx-swift-lm"),
                 .product(name: "MLXLLM", package: "mlx-swift-lm"),
                 .product(name: "MLXLMCommon", package: "mlx-swift-lm"),
                 .product(name: "Tokenizers", package: "swift-transformers"),
             ]),
         .target(name: "MorseContext"),
+        .target(name: "MorseSearch"),
         .target(name: "MorseKeys"),
         .target(name: "MorseModels", dependencies: ["MorseCore", "MorseContext", "MorseVoice", "WebRTC"]),
         .target(
@@ -86,7 +89,8 @@ let package = Package(
         .target(name: "MorseOverlay", dependencies: ["MorseCore"]),
         // The computer-use agent: the command grammar, the planner's turn, the run, the dry
         // run, the live executor and its safety gate. Shared services only, no other feature.
-        .target(name: "MorseDo", dependencies: ["MorseContext", "MorseCore", "MorseDecide", "MorseModels"]),
+        .target(
+            name: "MorseDo", dependencies: ["MorseSearch", "MorseContext", "MorseCore", "MorseDecide", "MorseModels"]),
         // The assistant's quick typed questions (is this risky, did that step work): rules
         // first, a decision model only for what they're unsure of.
         .target(name: "MorseDecide", dependencies: ["MorseCore", "MorseModels"]),
