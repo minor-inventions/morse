@@ -76,6 +76,7 @@ struct LocalModelList: View {
             DownloadControl(model: model, asset: asset)
         } else if !model.ready(asset) {
             DownloadControl(model: model, asset: asset)
+            if library.unfinishedRemovals.contains(asset) { menu(option) }
         } else {
             HStack(spacing: Look.Space.x12) {
                 if option == .search && model.localFiles.enabled {
@@ -127,7 +128,9 @@ struct LocalModelList: View {
             } else {
                 Button("Delete model…", role: .destructive) {
                     deleting = asset
-                }.disabled(library.active != nil || !library.ready.contains(asset))
+                }.disabled(
+                    library.active != nil
+                        || !(library.ready.contains(asset) || library.unfinishedRemovals.contains(asset)))
             }
         } label: {
             Image(systemName: "ellipsis").frame(width: Look.Space.x20, height: Look.Space.x20)

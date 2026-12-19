@@ -9,8 +9,16 @@ enum ModelRemoval {
         for (pin, folder) in pins {
             for path in pin.files.keys {
                 let url = folder.appending(path: path)
-                guard url.resolvingSymlinksInPath().path == url.standardizedFileURL.path,
-                    PinnedModel.size(of: url) != nil
+                // A retry may encounter files already removed by the first attempt.
+                let attributes: [FileAttributeKey: Any]
+                do {
+                    attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+                } catch CocoaError.fileReadNoSuchFile {
+                    continue
+                }
+                guard attributes[.type] as? FileAttributeType == .typeRegular,
+                    url.resolvingSymlinksInPath().path == url.standardizedFileURL.path,
+                    FileManager.default.isDeletableFile(atPath: url.path)
                 else { throw CocoaError(.fileWriteNoPermission) }
                 files.append(url)
                 var parent = url.deletingLastPathComponent()

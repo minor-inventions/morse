@@ -25,7 +25,8 @@ struct FileSetupSheet: View {
             } else {
                 ProgressView("Finding folders…")
                     .task {
-                        let choices = await FileSetup.discover()
+                        var choices = await FileSetup.discover()
+                        if files.hasSetup { choices.deselectAll() }
                         if !Task.isCancelled { self.draft = choices }
                     }
             }

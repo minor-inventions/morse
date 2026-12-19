@@ -287,6 +287,8 @@ extension LocalFilesTests {
         await files.wait()
         let restarted = LocalFiles(directory: directory)
         #expect(restarted.hasSetup)
+        #expect(!restarted.canResume(hasModel: false))
+        #expect(restarted.canResume(hasModel: true))
         #expect(!restarted.enabled)
         #expect(restarted.setEnabled(true))
         await restarted.wait()
@@ -296,6 +298,27 @@ extension LocalFilesTests {
         restarted.clear()
         await restarted.wait()
         #expect(!restarted.hasSetup)
+    }
+
+    @Test("Removing the last source preserves setup and only keeps search on with an app model")
+    func lastSource() async throws {
+        _ = try store.write("Docs/Plans.md")
+        let files = LocalFiles(directory: directory, photos: nil)
+        files.add(docs)
+        files.remove(docs, keepApps: true)
+        await files.wait()
+        #expect(files.enabled && files.hasSetup && !files.configured)
+        files.includePhotos(true)
+        files.includePhotos(false, keepApps: true)
+        await files.wait()
+        #expect(files.enabled && !files.configured)
+        files.add(docs)
+        files.remove(docs)
+        await files.wait()
+        let restarted = LocalFiles(directory: directory, photos: nil)
+        await restarted.wait()
+        #expect(!restarted.enabled && restarted.hasSetup && !restarted.configured)
+        #expect(!restarted.canResume(hasModel: false))
     }
 
     @Test("Off hides results and stops monitoring across restart. Pause keeps results and Clear forgets them")

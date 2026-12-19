@@ -36,6 +36,9 @@ import Testing
         let reopened = LocalFiles(directory: directory)
         #expect(reopened.folders == files.folders)
         #expect(reopened.projects == [draft.projects[1].url])
+        draft.photos = true
+        draft.deselectAll()
+        #expect(!draft.photos && draft.count == 0)
         #expect(!reopened.start(FileSetup(home: home)))
         #expect(reopened.folders == files.folders)
     }

@@ -15,6 +15,12 @@ public struct FileSetup: Sendable {
     public private(set) var invalid = false
     public var count: Int { (folders + projects).filter(\.selected).count }
 
+    public mutating func deselectAll() {
+        photos = false
+        for i in folders.indices { folders[i].selected = false }
+        for i in projects.indices { projects[i].selected = false }
+    }
+
     public static func discover() async -> Self {
         await Task.detached(priority: .utility) {
             let fm = FileManager.default

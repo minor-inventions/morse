@@ -19,6 +19,7 @@ public final class LocalFiles {
     @ObservationIgnored public var onEnabledChange: (@MainActor (Bool) -> Void)?
     /// An explicit switch with no file sources is the saved apps-only choice.
     public var hasSetup: Bool { configured || scope.enabled != nil }
+    public func canResume(hasModel: Bool) -> Bool { configured || (hasSetup && hasModel) }
     public var configured: Bool { !scope.isEmpty }
     public var includesPhotos: Bool { scope.photos == true }
     public private(set) var needsPhotoAccess = false
@@ -119,18 +120,18 @@ public final class LocalFiles {
         change(next)
     }
 
-    public func remove(_ url: URL) {
+    public func remove(_ url: URL, keepApps: Bool = false) {
         var next = scope
         next.folders.removeAll { $0 == url }
         next.exclusions.removeAll { FileScope.contains(url, $0) }
-        change(next.isEmpty ? FileScope() : next)
+        change(next.isEmpty ? FileScope(enabled: enabled && keepApps) : next)
     }
 
-    public func includePhotos(_ enabled: Bool) {
+    public func includePhotos(_ enabled: Bool, keepApps: Bool = false) {
         guard includesPhotos != enabled else { return }
         var next = scope
         next.photos = enabled
-        change(next.isEmpty ? FileScope() : next)
+        change(next.isEmpty ? FileScope(enabled: self.enabled && keepApps) : next)
     }
 
     public func recheckPhotoAccess() {

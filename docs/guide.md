@@ -519,7 +519,9 @@ Choose **Continue**, then **Use basic search** or **Download and turn on**.
 If you already have the search model, choose **Turn on search**. You can uncheck
 all locations for apps only when the model is installed. macOS may ask for access to individual folders.
 **Apple Photos** is checked in new setups. Uncheck it to skip the Photos prompt.
-Existing setups keep their choices. To add or remove Photos later, use the
+Existing setups keep their choices. Removing the last location keeps app search on
+if its model is installed. Otherwise search turns off until you choose locations
+or download the model and turn it back on. To add or remove Photos later, use the
 **Apple Photos** switch under **Settings → Assistant → Search settings…**. You can
 also select just Photos. If you denied access, you can allow Morse in
 **System Settings → Privacy & Security → Photos**. Folder search works either way.

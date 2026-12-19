@@ -15,7 +15,11 @@ struct SearchSwitch: View {
                 isOn: Binding(
                     get: { files.enabled },
                     set: { value in
-                        if value && !files.hasSetup { setup = true } else { files.setEnabled(value) }
+                        if value && !files.canResume(hasModel: model.ready(.appSearch)) {
+                            setup = true
+                        } else {
+                            files.setEnabled(value)
+                        }
                     })
             )
             .disabled(AppDefaults.snapshotting || !AppDefaults.launch.acceptsInput)
@@ -48,13 +52,7 @@ struct FileSettings: View {
             }
             sources
         } else {
-            Text(
-                files.configured
-                    ? "Search is off. Your index and locations are saved."
-                    : files.hasSetup
-                        ? "Search is off. Only apps are selected."
-                        : "Turn on search to choose folders, developer projects and Apple Photos."
-            ).settingsNote()
+            Text(offDetail).settingsNote()
         }
         VStack(alignment: .leading, spacing: Look.Space.x4) {
             Text("On this Mac").font(Look.groupLabel).accessibilityAddTraits(.isHeader)
@@ -88,6 +86,13 @@ struct FileSettings: View {
         }
     }
 
+    private var offDetail: String {
+        if files.configured { return "Search is off. Your index and locations are saved." }
+        if !files.hasSetup { return "Turn on search to choose folders, developer projects and Apple Photos." }
+        if model.ready(.appSearch) { return "Search is off. Only apps are selected." }
+        return "Choose locations or download the model in Local models to search apps only."
+    }
+
     private var modelDetail: String {
         let asset = LocalAsset.appSearch
         let state = model.searchIndexDetail ?? (model.ready(asset) ? "Downloaded" : "Optional download")
@@ -115,8 +120,12 @@ struct FileSettings: View {
             locations("Folders", icon: "folder", urls: files.folders.filter { !files.projects.contains($0) })
             locations("Developer projects", icon: "chevron.left.forwardslash.chevron.right", urls: files.projects)
             locations("Excluded folders", icon: "folder.badge.minus", urls: files.exclusions, excluded: true)
-            SwitchRow("Apple Photos", isOn: Binding(get: { files.includesPhotos }, set: files.includePhotos))
-                .labeledContentStyle(RowLabeledContentStyle())
+            SwitchRow(
+                "Apple Photos",
+                isOn: Binding(
+                    get: { files.includesPhotos }, set: { files.includePhotos($0, keepApps: model.ready(.appSearch)) })
+            )
+            .labeledContentStyle(RowLabeledContentStyle())
             Hairline()
             if files.invalidFolder {
                 Text("Choose a specific local folder. Exclusions must be inside a searchable folder.").settingsNote()
@@ -135,9 +144,11 @@ struct FileSettings: View {
                         Text((folder.path as NSString).abbreviatingWithTildeInPath)
                             .font(Look.callout).lineLimit(1).truncationMode(.middle).help(folder.path)
                         Spacer()
-                        Button(excluded ? "Include" : "Remove") { files.remove(folder) }
-                            .settingsLink().accessibilityLabel(
-                                (excluded ? "Include " : "Remove ") + folder.lastPathComponent)
+                        Button(excluded ? "Include" : "Remove") {
+                            files.remove(folder, keepApps: model.ready(.appSearch))
+                        }
+                        .settingsLink().accessibilityLabel(
+                            (excluded ? "Include " : "Remove ") + folder.lastPathComponent)
                     }
                 }
             } label: {

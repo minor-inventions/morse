@@ -120,6 +120,16 @@ import Testing
         #expect(try String(contentsOf: keep, encoding: .utf8) == "keep")
     }
 
+    @Test("Retrying a partial removal still removes the remaining manifest files")
+    func partialRemoval() throws {
+        let first = try store.write("Voice/first", "one")
+        let second = try store.write("Voice/second", "two")
+        let folder = first.deletingLastPathComponent()
+        try FileManager.default.removeItem(at: first)
+        try ModelRemoval.delete([(pin("first"), folder), (pin("second"), folder)])
+        #expect(!FileManager.default.fileExists(atPath: second.path))
+    }
+
     @Test("A symlinked folder rejects the entire removal before any file is deleted")
     func linkedFolder() throws {
         let a = try store.write("A/model", "one")

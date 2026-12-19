@@ -144,6 +144,7 @@ public final class LocalLibrary {
     }
     public private(set) var active: LocalAsset?
     public private(set) var progress: Double?
+    public private(set) var unfinishedRemovals: Set<LocalAsset> = []
     public private(set) var failure: LocalAsset?
     private var generation = 0
     private var transfer: Task<Void, Never>?
@@ -227,6 +228,7 @@ public final class LocalLibrary {
                 try Task.checkCancellation()
                 try await fetch(asset, report)
                 try Task.checkCancellation()
+                unfinishedRemovals.remove(asset)
                 ready.insert(asset)
             } catch {
                 ready.remove(asset)
@@ -238,7 +240,8 @@ public final class LocalLibrary {
     }
 
     func canRemove(_ asset: LocalAsset, inUse: LocalModelUse) -> Bool {
-        LocalAsset.all.contains(asset) && asset != .text(.apple) && ready.contains(asset) && active == nil
+        LocalAsset.all.contains(asset) && asset != .text(.apple)
+            && (ready.contains(asset) || unfinishedRemovals.contains(asset)) && active == nil
             && !inUse.protected.contains(asset) && (asset != .appSearch || !searchEnabled)
     }
 
@@ -249,7 +252,13 @@ public final class LocalLibrary {
         defer {
             if !asset.installed { ready.remove(asset) }
         }
-        try ModelRemoval.delete(asset.pins)
+        do {
+            try ModelRemoval.delete(asset.pins)
+            unfinishedRemovals.remove(asset)
+        } catch {
+            unfinishedRemovals.insert(asset)
+            throw error
+        }
     }
 
     public func cancel() { transfer?.cancel() }
