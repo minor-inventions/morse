@@ -89,6 +89,16 @@ public struct AgentRun: Sendable {
             try await observer.check()
             try Task.checkCancellation()
             guard replies?.finishIfEmpty() != false else { return .done("Please try the file search again.") }
+            // A bare “open PDF Expert” can name an installed app. Never guess by similarity here.
+            if let appSearch, case .direct(.app(let name)) = QuickCommand.parse(task),
+                request.text.caseInsensitiveCompare(name) == .orderedSame,
+                await appSearch.workspace.application(named: name) != nil
+            {
+                try await observer.check()
+                try Task.checkCancellation()
+                if try await state.open(.app(name)) { return .done(nil) }
+            }
+            try Task.checkCancellation()
             await showFiles(request)
             return .done(nil)
         }

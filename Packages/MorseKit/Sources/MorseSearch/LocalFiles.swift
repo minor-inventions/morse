@@ -23,6 +23,8 @@ public final class LocalFiles {
     public var paused: Bool { scope.paused }
     public var semantic: Bool { encoder != nil }
     public private(set) var revision = 0
+    public private(set) var resultsRevision = 0
+    private var nextResultsUpdate = ContinuousClock.now
     public private(set) var invalidFolder = false
 
     public private(set) var monitoring = false
@@ -133,7 +135,9 @@ public final class LocalFiles {
         change(next)
     }
 
-    private func change(_ next: FileScope) {
+    private func change(_ selection: FileScope) {
+        var next = selection
+        guard next.bindVolumes() else { invalidFolder = true; return }
         invalidFolder = false
         do {
             let manager = FileManager.default
@@ -183,7 +187,7 @@ public final class LocalFiles {
             watcher = nil
             guard observeChanges, !paused, !folders.isEmpty else { return }
             let generation = revision
-            let local = folders.filter(FileScope.localVolume)
+            let local = folders.filter(scope.onSelectedVolume)
             guard !local.isEmpty else { return }
             watcher = FolderEvents(local) { [weak self] paths in
                 Task { @MainActor in
@@ -191,7 +195,7 @@ public final class LocalFiles {
                     self.changed(paths)
                 }
             }
-            monitoring = watcher != nil
+            monitoring = watcher != nil && local.count == folders.count
         #endif
     }
 
@@ -244,6 +248,14 @@ public final class LocalFiles {
 
     private func report(_ update: Status) {
         guard !Task.isCancelled else { return }
+        // Publish committed keywords before waiting for MLX. Coalesce progress within each phase.
+        let now = ContinuousClock.now
+        switch (status, update) {
+        case (.scanning, .scanning), (.embedding, .embedding), (.media, .media):
+            if now >= nextResultsUpdate { resultsRevision += 1 }
+        default: resultsRevision += 1
+        }
+        if now >= nextResultsUpdate { nextResultsUpdate = now.advanced(by: .seconds(2)) }
         status = update
     }
 

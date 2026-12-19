@@ -35,13 +35,9 @@ public struct FileRequest: Sendable, Equatable {
             guard !text.contains("google photos"), !text.contains("google images"),
                 !text.contains(" on google"), !text.contains(" online"), !text.contains(" in the browser")
             else { return nil }
-        }
-        // Bare names such as “PDF Expert” and “Android File Transfer” can be installed apps.
-        if verb == "open " && !text.hasPrefix("my ") && !text.hasPrefix("that ")
-            && !text.contains(" of ") && !text.hasSuffix(" on my mac")
-            && !text.hasSuffix(" folder") && !text.hasSuffix(" file")
-        {
-            return nil
+            if verb == "open " && !text.hasPrefix("my ") && !text.hasPrefix("that ") && !text.contains(" of ") {
+                return nil
+            }
         }
         let explicit = image || media || !words.isDisjoint(with: FileQuery.fileKinds.keys)
         let owned =
@@ -114,15 +110,19 @@ struct FileQuery {
             mediaKinds["meeting"] = "media"
             mediaKinds["meetings"] = "media"
         }
-        let media = words.compactMap { mediaKinds[$0] }.first
-        if let last = words.last, let explicit = Self.fileKinds[last], explicit != "file" {
+        // Only the subject selects the type. A recording about a project is still a recording.
+        let subject = words.prefix {
+            !["about", "where", "showing", "of", "named", "called", "containing", "with"].contains($0)
+        }
+        let media = subject.compactMap { mediaKinds[$0] }.first
+        if let last = subject.last, let explicit = Self.fileKinds[last], explicit != "file" {
             kind = explicit
         } else if words.joined(separator: " ").contains("screen recording") {
             kind = "video"
         } else if words.contains("voice") && (words.contains("memo") || words.contains("memos")) {
             kind = "audio"
         } else {
-            kind = media ?? words.compactMap { kinds[$0] }.first
+            kind = media ?? subject.compactMap { kinds[$0] }.first
         }
         let filler: Set<String> = [
             "my", "the", "a", "an", "that", "about", "with", "from", "named", "called", "containing", "for",

@@ -100,6 +100,12 @@ actor FileIndex {
         var unavailable = false
         for root in roots {
             try Task.checkCancellation()
+            guard scope.onSelectedVolume(root) else {
+                // Keep offline entries for the approved drive. Search revalidates the volume before display.
+                previous = previous.filter { !FileScope.contains(root, $0.value.0.url) }
+                unavailable = true
+                continue
+            }
             guard scope.valid(root), FileTree.attributes(root)?.isDirectory == true,
                 let files = FileManager.default.enumerator(
                     at: root, includingPropertiesForKeys: Array(FileTree.keys),

@@ -27,18 +27,43 @@ struct FileScope: Codable, Sendable, Equatable {
     var photos: Bool?
     var isEmpty: Bool { folders.isEmpty && photos != true }
 
-    static func localVolume(_ url: URL) -> Bool {
+    // A replacement drive can mount at the exact path the user approved.
+    var volumes: [String: String]?
+
+    static func volume(_ url: URL) -> String? {
         #if os(macOS)
-            (try? url.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal) == true
+            guard
+                let values = try? URL(fileURLWithPath: url.path, isDirectory: url.hasDirectoryPath)
+                    .resourceValues(forKeys: [.volumeIsLocalKey, .volumeIsInternalKey, .volumeUUIDStringKey]),
+                values.volumeIsLocal == true
+            else { return nil }
+            if values.volumeIsInternal == true { return "internal" }
+            guard let id = values.volumeUUIDString, !id.isEmpty else { return nil }
+            return id
         #else
-            url.isFileURL
+            return url.isFileURL ? "internal" : nil
         #endif
+    }
+
+    mutating func bindVolumes() -> Bool {
+        var ids: [String: String] = [:]
+        for folder in folders {
+            guard let id = volumes?[folder.path] ?? Self.volume(folder) else { return false }
+            ids[folder.path] = id
+        }
+        volumes = ids
+        return true
+    }
+
+    func onSelectedVolume(_ url: URL) -> Bool {
+        guard let root = folders.first(where: { Self.contains($0, url) }) else { return false }
+        return Self.volume(url) == (volumes?[root.path] ?? "internal")
     }
 
     static func folder(_ url: URL) -> URL? {
         let folder = url.standardizedFileURL.resolvingSymlinksInPath()
         guard folder.isFileURL, folder.path != "/", folder.path != FileManager.default.homeDirectoryForCurrentUser.path,
-            localVolume(folder), FileTree.attributes(folder)?.isDirectory == true,
+            volume(folder) != nil, FileTree.attributes(folder)?.isDirectory == true,
             !folder.pathComponents.contains(where: skip)
         else { return nil }
         return folder
@@ -53,7 +78,7 @@ struct FileScope: Codable, Sendable, Equatable {
     }
 
     func valid(_ url: URL) -> Bool {
-        guard url.isFileURL, allows(url), Self.localVolume(url), url.standardizedFileURL.path == url.path,
+        guard url.isFileURL, allows(url), onSelectedVolume(url), url.standardizedFileURL.path == url.path,
             url.resolvingSymlinksInPath().path == url.path,
             !url.pathComponents.contains(where: Self.skip), FileManager.default.fileExists(atPath: url.path)
         else { return false }

@@ -84,7 +84,6 @@ import Testing
             let app = URL(fileURLWithPath: "/Applications/" + name + ".app")
             let workspace = FakeWorkspace(apps: [name.lowercased(): app])
             let task = "open " + name
-            #expect(FileRequest.parse(task) == nil)
             _ = try await run(task, workspace)
             #expect(workspace.opened.withLock { $0 } == [app.path])
         }
@@ -167,7 +166,7 @@ import Testing
         for request in [
             "Find my Atlas project", "Find a photo of a cat", "Show me the screenshot with payment declined",
             "Find the video of a dog", "Find my recording about pricing", "Search my files for tax and income",
-            "Search my files for 2026/2027", task,
+            "Search my files for 2026/2027", "Open the PDF from last month", "Open the file named Tax Returns", task,
         ] {
             let run = AgentRun(
                 task: request, planner: planner, observer: observer,
@@ -178,7 +177,8 @@ import Testing
         #expect(
             searches.withLock { $0 } == [
                 "my atlas project", "a photo of a cat", "the screenshot with payment declined", "the video of a dog",
-                "my recording about pricing", "tax and income", "2026/2027",
+                "my recording about pricing", "tax and income", "2026/2027", "the pdf from last month",
+                "the file named tax returns",
             ])
         #expect(observer.looks.withLock { $0 } == 1)
         let turns = planner.asked.withLock { $0 }

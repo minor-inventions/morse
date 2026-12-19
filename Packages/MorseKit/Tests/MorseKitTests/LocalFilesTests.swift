@@ -34,6 +34,29 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: file.path))
     }
 
+    @Test("A different volume at a saved path cannot inherit the selection or erase the offline index")
+    func replacedDrive() async throws {
+        _ = try store.write("Docs/Initial.md", "thrush")
+        let files = LocalFiles(directory: directory)
+        files.add(docs)
+        await files.wait()
+        let settings = directory.appending(path: "Folders.plist")
+        let original = try Data(contentsOf: settings)
+        var selection = try PropertyListDecoder().decode(FileScope.self, from: original)
+        selection.volumes = [docs.path: "absent-drive"]
+        try PropertyListEncoder().encode(selection).write(to: settings)
+        _ = try store.write("Docs/Other.md", "kingfisher")
+        let offline = LocalFiles(directory: directory)
+        offline.refresh()
+        await offline.wait()
+        #expect(try await offline.search("thrush").isEmpty)
+        #expect(try await offline.search("kingfisher").isEmpty)
+        try original.write(to: settings)
+        let reconnected = LocalFiles(directory: directory)
+        #expect(try await reconnected.search("thrush").count == 1)
+        #expect(try await reconnected.search("kingfisher").isEmpty)
+    }
+
     @Test("An interrupted clear finishes on the next launch")
     func interruptedClear() async throws {
         let file = try store.write("Docs/Notes.txt", "private notes")
@@ -62,6 +85,10 @@ import Testing
         #expect(FileQuery("meeting notes PDF").kind == "pdf")
         #expect(FileQuery("my podcast project").kind == "project")
         #expect(FileQuery("my podcast project").terms == ["podcast"])
+        for phrase in ["the meeting where we discussed the Atlas project", "the recording about the Atlas project"] {
+            #expect(FileQuery(phrase).kind == "media")
+            #expect(FileQuery(phrase).terms == ["atlas", "project"])
+        }
     }
 
     @Test("Projects, modified dates, removal and a paused index")
@@ -123,6 +150,30 @@ import Testing
         try FileManager.default.createSymbolicLink(
             at: item.url, withDestinationURL: store.url.appending(path: "Elsewhere/private.txt"))
         #expect(!files.canReveal(item))
+    }
+
+    @Test("Committed keywords refresh an open search while embedding is still blocked", .timeLimit(.minutes(1)))
+    func partialResults() async throws {
+        _ = try store.write("Docs/Plan.md", "roadmap")
+        let files = LocalFiles(directory: directory)
+        let started = AsyncStream<Void>.makeStream()
+        let hold = AsyncStream<Void>.makeStream()
+        defer { hold.continuation.finish() }
+        files.useEncoder(
+            FileEncoder(
+                revision: "test",
+                documents: { texts in
+                    started.continuation.finish()
+                    for await _ in hold.stream {}
+                    return texts.map { _ in [1] }
+                }, query: { _ in [1] }))
+        files.add(docs)
+        let before = files.resultsRevision
+        for await _ in started.stream {}
+        #expect(files.resultsRevision > before)
+        #expect(try await files.search("roadmap", byMeaning: false).count == 1)
+        hold.continuation.finish()
+        await files.wait()
     }
 
     @Test("Vectors survive refresh and an exact filename beats a semantic match")

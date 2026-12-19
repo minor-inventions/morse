@@ -60,21 +60,16 @@ private struct FileResults: View {
         let query: String
         let revision: Int
         let photos: Int
-        let scanning: Bool
-        let mediaFile: Int?
     }
 
+    @State private var displayed: Lookup?
     private var lookup: Lookup {
-        let scanning: Bool
-        switch files.status {
-        case .scanning, .embedding, .media: scanning = true
-        default: scanning = false
-        }
-        let mediaFile: Int?
-        if case .media(let number, _, _) = files.status { mediaFile = number } else { mediaFile = nil }
-        return Lookup(
-            query: text, revision: files.revision, photos: files.photoRevision, scanning: scanning, mediaFile: mediaFile
-        )
+        Lookup(query: text, revision: files.revision, photos: files.photoRevision)
+    }
+
+    private struct Refresh: Equatable {
+        let lookup: Lookup
+        let results: Int
     }
 
     var body: some View {
@@ -168,18 +163,22 @@ private struct FileResults: View {
         } message: {
             Text("Check that the photo is still available and Morse has access to Photos.")
         }
-        .task(id: lookup) {
-            matches = []
+        .task(id: Refresh(lookup: lookup, results: files.resultsRevision)) {
+            if displayed != lookup {
+                displayed = lookup
+                matches = []
+            }
             failed = false
-            looking = true
+            looking = matches.isEmpty
             matching = false
             do {
                 try await Task.sleep(for: .milliseconds(160))
                 let exact = try await files.search(text, byMeaning: false)
                 try Task.checkCancellation()
-                matches = exact
-                if files.semantic && !text.isEmpty && exact.count < 30 {
-                    looking = exact.isEmpty
+                let semantic = files.semantic && !text.isEmpty && exact.count < 30
+                if !semantic || matches.isEmpty { matches = exact }
+                if semantic {
+                    looking = matches.isEmpty
                     matching = !looking
                     let found = try await files.search(text)
                     try Task.checkCancellation()

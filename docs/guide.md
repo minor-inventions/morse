@@ -477,7 +477,9 @@ and choose **Set up file search…**. Morse preselects Desktop, Documents, Downl
 Pictures, Movies and Music when available on an internal drive. It also preselects
 projects it finds in common development folders. Uncheck any folders or projects
 you want to leave out. Use **Add folder…** for other locations, including folders
-on a locally connected external drive. Network shares are excluded.
+on a locally connected drive with a stable volume ID. Network shares are excluded.
+If a drive is disconnected, Morse keeps its index and hides its results. Reconnect
+the same drive and open search or choose **Refresh index** to check for changes.
 
 Choose **Privacy & exclusions** to see what Morse skips and what can go to a provider.
 Choose **Start indexing** to confirm. macOS may ask for access to individual folders.
