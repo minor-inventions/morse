@@ -103,12 +103,12 @@ without an API key. If the reply is slow or changes a number, a "without" or a
 file name, Morse pastes what you said instead.
 
 **Do it.** By default, hold ⌃⇧Space and say “open Claude Code” to open the Code composer in Claude Desktop.
-Download EmbeddingGemma 2 in **Settings → Local** to find installed apps by description,
+Turn on **Settings → Assistant → Search this Mac** and download EmbeddingGemma 2 to find apps by description,
 like “open the tool for annotating PDFs”. Morse handles these requests on your Mac.
 
-**Find files.** Ask Morse to find a file or go to **Settings → Local → File search**.
+**Find files.** Ask Morse to find a file or go to **Settings → Assistant → Search settings…**.
 Review the suggested folders, developer projects and Apple Photos, uncheck any you
-want to leave out and choose **Start indexing**. Photos requires separate permission.
+want to leave out and confirm your choices. Photos requires separate permission.
 Try “find my invoice from last month” or “find the project I was working on yesterday”.
 Pick a match to reveal it in Finder or open it in Photos. Search by name, document words or screenshot
 text without a model download. With EmbeddingGemma 2, try “find a photo of a dog on the beach”

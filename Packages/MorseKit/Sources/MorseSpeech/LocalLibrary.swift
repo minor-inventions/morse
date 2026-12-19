@@ -5,7 +5,7 @@ import MorseVoice
 import Observation
 
 /// A download and an assignment are different operations. Two tasks (or speech modes)
-/// can point to the same files, and downloading them never starts a microphone. App search indexes after download.
+/// can point to the same files, and downloading them never starts a microphone. App search indexes after download when enabled.
 public enum LocalAsset: Hashable, Sendable {
     case speech(SpeechModel), text(LocalTextModel), voice(LocalVoice), appSearch
 
@@ -33,7 +33,7 @@ public enum LocalAsset: Hashable, Sendable {
         }
     }
 
-    private var pins: [(PinnedModel, URL)] {
+    var pins: [(PinnedModel, URL)] {
         switch self {
         case .speech(.cohereNano): return [Self.own(.cohereNano)]
         case .speech(let model):
@@ -48,6 +48,11 @@ public enum LocalAsset: Hashable, Sendable {
 
     private static func own(_ model: PinnedModel) -> (PinnedModel, URL) {
         (model, CohereSpeech.store.appending(path: model.folder))
+    }
+
+    public var source: URL? {
+        guard let pin = pins.first?.0 else { return nil }
+        return URL(string: "https://huggingface.co/\(pin.repo)/tree/\(pin.revision)")
     }
 
     public var bytes: Int {
@@ -124,9 +129,16 @@ public struct ModelPlan: Sendable {
 @Observable @MainActor
 public final class LocalLibrary {
     public let appIndex: AppIndex?
+    public var searchEnabled = true {
+        didSet {
+            if searchEnabled != oldValue && ready.contains(.appSearch) {
+                appIndex?.installed(searchEnabled)
+            }
+        }
+    }
     public private(set) var ready: Set<LocalAsset> = [] {
         didSet {
-            if oldValue.contains(.appSearch) != ready.contains(.appSearch) {
+            if searchEnabled, oldValue.contains(.appSearch) != ready.contains(.appSearch) {
                 appIndex?.installed(ready.contains(.appSearch))
             }
         }
@@ -222,6 +234,18 @@ public final class LocalLibrary {
         }
         transfer = job
         return job
+    }
+
+    /// Selection and download state must still permit removal when the dialog is confirmed.
+    public func remove(_ asset: LocalAsset, inUse: LocalModelUse) throws {
+        guard asset != .text(.apple), ready.contains(asset), active == nil, !inUse.protected.contains(asset),
+            asset != .appSearch || !searchEnabled
+        else { throw CocoaError(.fileWriteNoPermission) }
+        generation += 1
+        defer {
+            if !asset.installed { ready.remove(asset) }
+        }
+        try ModelRemoval.delete(asset.pins)
     }
 
     public func cancel() { transfer?.cancel() }

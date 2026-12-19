@@ -263,8 +263,9 @@ uses the system model. Neither local text engine sends text to a remote server.
 Downloaded weights can be shared. Model context is new for each request.
 
 The optional EmbeddingGemma 2 download uses the same checks for six files from
-`minor-inventions/embeddinggemma-2-mlx-8bit`. After download, on launch with the
-model installed and during searches, Morse reads installed app metadata locally.
+`minor-inventions/embeddinggemma-2-mlx-8bit`. With Search this Mac enabled and the
+model installed, Morse indexes app metadata locally. Opening apps by name can
+still inspect installed app metadata with the switch off.
 It treats descriptions as text for similarity scoring
 and caches the text and vectors in memory. An app can influence its own ranking
 through its metadata. Morse rechecks the selected name against the discovered app
@@ -282,7 +283,10 @@ are rechecked before display, preview and opening. Turning Photos off or detecti
 permission loss removes those rows on the next index update, even when paused.
 While active, Morse
 uses directory-level FSEvents on selected roots to refresh changed subtrees.
-Pausing stops the stream. Missed events trigger a scan of the approved roots.
+Pausing stops the stream but keeps results searchable. Turning off Search this Mac
+also disables retrieval and hides results. Both preserve the database and selected
+locations. Deleting the search model turns off search. Missed events trigger a
+scan of the approved roots when indexing resumes.
 `MorseSearch` uses local file metadata, Spotlight last-use dates, bounded text extraction
 and SQLite full-text search. ImageIO decodes bounded previews, Vision reads saved
 screenshot text locally and the optional local model embeds images. The index stores

@@ -7,7 +7,7 @@ import SwiftUI
 @MainActor @Observable
 final class SettingsNavigation {
     enum Screen: Equatable {
-        case task(ProviderTask), shortcuts, updates, local
+        case task(ProviderTask), shortcuts, updates, local, search
         case add(ProviderTask?), connection(ProviderItem)
         case editor(ProviderTask, ProviderItem, draft: ProviderChoice? = nil)
         case defaults(ProviderItem), review(ProviderChoice)
@@ -18,6 +18,7 @@ final class SettingsNavigation {
             case .shortcuts: "Shortcuts"
             case .updates: "Updates"
             case .local: "Local models"
+            case .search: "Search this Mac"
             case .add: "Other providers"
             case .connection(let item), .editor(_, let item, _): item.name
             case .defaults(let item): "Use \(item.name) defaults?"

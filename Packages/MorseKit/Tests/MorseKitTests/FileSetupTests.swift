@@ -35,6 +35,7 @@ import Testing
         #expect(try await files.search("project").count == 1)
         let reopened = LocalFiles(directory: directory)
         #expect(reopened.folders == files.folders)
+        #expect(reopened.projects == [draft.projects[1].url])
         #expect(!reopened.start(FileSetup(home: home)))
         #expect(reopened.folders == files.folders)
     }

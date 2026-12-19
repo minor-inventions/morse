@@ -14,6 +14,9 @@ public final class LocalFiles {
     }
 
     public private(set) var status: Status = .empty
+    public var enabled: Bool { scope.enabled ?? configured }
+    public var projects: [URL] { scope.projects ?? [] }
+    @ObservationIgnored public var onEnabledChange: (@MainActor (Bool) -> Void)?
     public var configured: Bool { !scope.isEmpty }
     public var includesPhotos: Bool { scope.photos == true }
     public private(set) var needsPhotoAccess = false
@@ -60,17 +63,28 @@ public final class LocalFiles {
             let saved = try? PropertyListDecoder().decode(FileScope.self, from: data)
         {
             scope = saved
-            needsPhotoAccess = saved.photos == true && photos?.authorized != true
+            needsPhotoAccess = enabled && saved.photos == true && photos?.authorized != true
             if saved.paused || saved.isEmpty { refresh() }
         } else {
             scope = FileScope()
         }
     }
 
+    /// Off retains the database and selections. Pause still allows searches.
+    @discardableResult
+    public func setEnabled(_ enabled: Bool) -> Bool {
+        guard self.enabled != enabled else { return true }
+        var next = scope
+        next.enabled = enabled
+        next.paused = false
+        change(next)
+        return self.enabled == enabled
+    }
+
     public func useEncoder(_ encoder: FileEncoder?) {
         guard encoder == nil || !Task.isCancelled else { return }
         self.encoder = encoder
-        if configured && !paused { refresh() }
+        if enabled && configured && !paused { refresh() }
     }
 
     @discardableResult
@@ -99,6 +113,7 @@ public final class LocalFiles {
             if scope.allows(folder) { return }
             next.folders.removeAll { FileScope.contains(folder, $0) }
             next.folders.append(folder)
+            if FileTree.isProject(folder) { next.projects = projects + [folder] }
         }
         change(next)
     }
@@ -118,7 +133,7 @@ public final class LocalFiles {
     }
 
     public func recheckPhotoAccess() {
-        guard includesPhotos, accessRequest == nil, let photos else { return }
+        guard enabled, includesPhotos, accessRequest == nil, let photos else { return }
         let denied = !photos.authorized
         guard needsPhotoAccess != denied else { return }
         needsPhotoAccess = denied
@@ -137,6 +152,8 @@ public final class LocalFiles {
 
     private func change(_ selection: FileScope) {
         var next = selection
+        let wasEnabled = enabled
+        next.projects?.removeAll { !selection.folders.contains($0) }
         guard next.bindVolumes() else { invalidFolder = true; return }
         invalidFolder = false
         do {
@@ -148,19 +165,20 @@ public final class LocalFiles {
             try PropertyListEncoder().encode(next).write(to: settings, options: .atomic)
             let request = next.photos == true && !includesPhotos
             scope = next
-            needsPhotoAccess = includesPhotos && accessRequest == nil && photos?.authorized != true
+            needsPhotoAccess = enabled && includesPhotos && accessRequest == nil && photos?.authorized != true
             if request, needsPhotoAccess, let photos {
                 needsPhotoAccess = false
                 accessRequest = Task {
-                    if includesPhotos { await photos.requestAccess() }
+                    if enabled && includesPhotos { await photos.requestAccess() }
                     accessRequest = nil
-                    guard includesPhotos else { return }
+                    guard enabled, includesPhotos else { return }
                     needsPhotoAccess = !photos.authorized
                     watch()
                     if photos.authorized { refresh() }
                 }
             }
             revision += 1
+            if wasEnabled != enabled { onEnabledChange?(enabled) }
             watch()
             refresh()
         } catch { status = .failed }
@@ -173,7 +191,7 @@ public final class LocalFiles {
 
     private func watch() {
         photoWatcher = nil
-        if observeChanges && includesPhotos && !paused, let photos, photos.authorized {
+        if enabled && observeChanges && includesPhotos && !paused, let photos, photos.authorized {
             let generation = revision
             photoWatcher = photos.observe { [weak self] in
                 Task { @MainActor in
@@ -185,7 +203,7 @@ public final class LocalFiles {
         monitoring = folders.isEmpty && photoWatcher != nil
         #if os(macOS)
             watcher = nil
-            guard observeChanges, !paused, !folders.isEmpty else { return }
+            guard enabled, observeChanges, !paused, !folders.isEmpty else { return }
             let generation = revision
             let local = folders.filter(scope.onSelectedVolume)
             guard !local.isEmpty else { return }
@@ -200,7 +218,7 @@ public final class LocalFiles {
     }
 
     func photosChanged() {
-        guard includesPhotos else { return }
+        guard enabled, includesPhotos else { return }
         recheckPhotoAccess()
         photoRevision += 1
         guard !paused, !needsPhotoAccess else { return }
@@ -208,7 +226,7 @@ public final class LocalFiles {
     }
 
     func changed(_ paths: [URL]?) {
-        guard !paused, !folders.isEmpty else { return }
+        guard enabled, !paused, !folders.isEmpty else { return }
         let changes = (paths ?? folders).filter { path in
             scope.allows(path) && !path.pathComponents.contains(where: FileScope.skip)
         }
@@ -224,10 +242,13 @@ public final class LocalFiles {
         pending.removeAll()
         let prior = work
         prior?.cancel()
-        status = paused ? .paused(0) : .scanning(0)
+        // Keep the predecessor chain intact even during a rapid off/on or clear.
+        let stopping = !enabled && configured
+        status = stopping ? .empty : paused ? .paused(0) : .scanning(0)
         work = Task(priority: .utility) { [scope, store, encoder, weak self] in
             await prior?.value
             guard !Task.isCancelled else { return }
+            if stopping { self?.work = nil; return }
             do {
                 try await store.scan(scope, encoder: encoder, events: events, photosOnly: photosOnly) {
                     [weak self] update in
@@ -260,7 +281,7 @@ public final class LocalFiles {
     }
 
     public func refreshIfIdle() {
-        guard configured, !paused else { return }
+        guard enabled, configured, !paused else { return }
         switch status {
         case .scanning, .embedding, .media: break
         default: refresh()
@@ -269,7 +290,7 @@ public final class LocalFiles {
 
     public func search(_ query: String, byMeaning: Bool = true) async throws -> [FileItem] {
         recheckPhotoAccess()
-        guard configured else { return [] }
+        guard enabled, configured else { return [] }
         let start = revision
         let generation = photoRevision
         let items = try await store.search(query, scope: scope, encoder: byMeaning ? encoder : nil)
@@ -279,11 +300,11 @@ public final class LocalFiles {
     }
 
     public func canReveal(_ item: FileItem) -> Bool {
-        !item.isPhoto && scope.valid(item.url) && FileTree.attributes(item.url) != nil
+        enabled && !item.isPhoto && scope.valid(item.url) && FileTree.attributes(item.url) != nil
     }
 
     public func photoLink(_ item: FileItem) async -> URL? {
-        guard includesPhotos, item.isPhoto, let photos, photos.authorized else { return nil }
+        guard enabled, includesPhotos, item.isPhoto, let photos, photos.authorized else { return nil }
         let start = revision
         let generation = photoRevision
         let link = await photos.link(item)
@@ -294,6 +315,7 @@ public final class LocalFiles {
     #if os(macOS)
         /// Resolve the authorized source again at click time. Playback never starts during indexing.
         public func player(for item: FileItem) async -> AVPlayer? {
+            guard enabled else { return nil }
             let start = revision
             let generation = photoRevision
             guard let media = await LocalMedia.load(item, scope: scope, photos: photos),
@@ -310,6 +332,7 @@ public final class LocalFiles {
     #endif
 
     public func thumbnail(_ item: FileItem) async -> FileImage? {
+        guard enabled else { return nil }
         let start = revision
         let preview: FileImage?
         if item.isPhoto {

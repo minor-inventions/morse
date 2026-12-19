@@ -31,7 +31,7 @@ extension AppModel {
     }
 
     func appSearch(_ opener: Opener) -> AppSearch {
-        guard ready(.appSearch) else { return AppSearch(workspace: opener.workspace) }
+        guard localFiles.enabled, ready(.appSearch) else { return AppSearch(workspace: opener.workspace) }
         return AppSearch(workspace: opener.workspace) {
             [appEmbeddings, index = library.appIndex] request, descriptions in
             try await index?.waitUntilReady()

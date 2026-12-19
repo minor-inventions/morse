@@ -23,6 +23,9 @@ struct FileScope: Codable, Sendable, Equatable {
     var folders: [URL] = []
     var exclusions: [URL] = []
     var paused = false
+    // A missing switch preserves previously approved folders, including paused ones.
+    var enabled: Bool?
+    var projects: [URL]?
     // Absent in selections saved before Photos support.
     var photos: Bool?
     var isEmpty: Bool { folders.isEmpty && photos != true }

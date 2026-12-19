@@ -276,3 +276,44 @@ import Testing
         }
     }
 }
+
+extension LocalFilesTests {
+    @Test("Off hides results and stops monitoring across restart. Pause keeps results and Clear forgets them")
+    func offAndOn() async throws {
+        _ = try store.write("Docs/Plans.md", "cinnamon")
+        _ = try store.write("Docs/Hidden/Private.md", "cinnamon")
+        let files = LocalFiles(directory: directory)
+        #expect(!files.enabled)
+        files.startWatching()
+        files.add(docs)
+        files.add(docs.appending(path: "Hidden"), excluding: true)
+        await files.wait()
+        files.togglePause()
+        await files.wait()
+        let found = try #require(try await files.search("cinnamon").first)
+        #expect(files.canReveal(found))
+        #expect(files.setEnabled(false))
+        await files.wait()
+        #expect(!files.canReveal(found))
+        #expect(try await files.search("cinnamon").isEmpty)
+        #expect(!files.monitoring)
+        let restarted = LocalFiles(directory: directory)
+        restarted.startWatching()
+        restarted.refreshIfIdle()
+        await restarted.wait()
+        #expect(!restarted.enabled)
+        #expect(!restarted.monitoring)
+        #expect(restarted.configured)
+        #expect(restarted.exclusions.count == 1)
+        #expect(try await restarted.search("cinnamon").isEmpty)
+        #expect(FileManager.default.fileExists(atPath: directory.appending(path: "Files.sqlite").path))
+        #expect(restarted.setEnabled(true))
+        await restarted.wait()
+        #expect(try await restarted.search("cinnamon").count == 1)
+        restarted.setEnabled(false)
+        restarted.clear()
+        await restarted.wait()
+        #expect(!restarted.configured)
+        #expect(!FileManager.default.fileExists(atPath: directory.appending(path: "Files.sqlite").path))
+    }
+}

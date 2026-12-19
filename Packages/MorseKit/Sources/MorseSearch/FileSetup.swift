@@ -102,6 +102,7 @@ public struct FileSetup: Sendable {
         scope.folders = chosen.filter { url in
             !chosen.contains { $0.path != url.path && FileScope.contains($0, url) }
         }
+        scope.projects = projects.map(\.url).filter(scope.folders.contains)
         // Selecting a parent by hand must still respect unchecked child rows.
         scope.exclusions = (folders + projects).filter { !$0.selected && scope.allows($0.url) }.map(\.url)
         return scope

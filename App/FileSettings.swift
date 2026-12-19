@@ -1,86 +1,147 @@
 import MorseSearch
+import MorseSpeech
 import SwiftUI
+
+struct SearchSwitch: View {
+    let model: AppModel
+    let showLink: Bool
+    @State private var setup = false
+    private var files: LocalFiles { model.localFiles }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Look.Space.x6) {
+            SwitchRow(
+                "Search this Mac",
+                isOn: Binding(
+                    get: { files.enabled },
+                    set: { value in
+                        if value && !files.configured { setup = true } else { files.setEnabled(value) }
+                    })
+            )
+            .disabled(AppDefaults.snapshotting || !AppDefaults.launch.acceptsInput)
+            .sheet(isPresented: $setup) { FileSetupSheet(files: files, library: model.library) }
+            if showLink {
+                Text("Find apps, files, photos and recordings by asking Morse.").settingsNote()
+                Button("Search settings…") { MainWindow.settings.push(.search) }.settingsLink()
+            }
+            if files.status == .failed && !files.enabled { FileIndexStatus(files: files) }
+        }
+    }
+}
 
 struct FileSettings: View {
     let model: AppModel
     private var files: LocalFiles { model.localFiles }
-    @State private var setup = false
     @State private var confirming = false
+    @State private var setup = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Look.Space.x12) {
-            Hairline()
-            HStack {
-                Text("File search").font(Look.rowTitle)
-                Spacer()
-                if files.configured {
-                    Button("Search…") { model.fileWindow.show(files, query: "") }.settingsLink()
-                }
-            }
-            FileSearchNotice()
-            if files.configured || files.status == .failed {
-                FileIndexStatus(files: files)
-            }
+        SearchSwitch(model: model, showLink: false)
+        if files.enabled {
             if files.configured {
-                Toggle("Apple Photos", isOn: Binding(get: { files.includesPhotos }, set: files.includePhotos))
-                    .toggleStyle(.checkbox)
-                    .disabled(AppDefaults.snapshotting || !AppDefaults.launch.acceptsInput)
-            }
-            if !files.folders.isEmpty {
-                DisclosureGroup {
-                    ForEach(files.folders, id: \.path) { folder in
-                        path(folder, excluded: false)
-                    }
-                    ForEach(files.exclusions, id: \.path) { folder in
-                        path(folder, excluded: true)
-                    }
-                } label: {
-                    Text(folderSummary).font(Look.bodyMedium)
+                HStack(spacing: Look.Space.x12) {
+                    FileIndexStatus(files: files)
+                    Spacer(minLength: 0)
+                    Button(files.paused ? "Resume" : "Pause") { files.togglePause() }.morseButton()
                 }
             }
-            if files.invalidFolder {
-                Text("Choose a specific local folder. Exclusions must be inside a searchable folder.").settingsNote()
-            }
-            HStack(spacing: Look.Space.x12) {
-                if !files.configured {
-                    Button("Set up file search…") { setup = true }.morseButton()
-                } else {
-                    Button("Add folder…") { chooseFolder(files) }.morseButton()
-                    Button(files.paused ? "Resume" : "Pause") { files.togglePause() }.settingsLink()
-                    Menu("More") {
-                        Button("Exclude subfolder…") { chooseFolder(files, excluding: true) }.disabled(
-                            files.folders.isEmpty)
-                        Button("Refresh index") { files.refresh() }.disabled(files.paused)
-                        Divider()
-                        Button("Clear file index…", role: .destructive) { confirming = true }
-                    }.fixedSize()
+            sources
+        } else {
+            Text(
+                files.configured
+                    ? "Search is off. Your index and locations are saved."
+                    : "Turn on search to choose folders, developer projects and Apple Photos."
+            ).settingsNote()
+        }
+        VStack(alignment: .leading, spacing: Look.Space.x4) {
+            Text("On this Mac").font(Look.groupLabel).accessibilityAddTraits(.isHeader)
+            Hairline()
+            ModelLine(title: "Search model", detail: modelDetail) {
+                if model.localFiles.enabled && model.ready(.appSearch) {
+                    SearchIndexControl(index: model.library.appIndex)
+                } else if !model.ready(.appSearch) && files.enabled {
+                    DownloadControl(model: model, asset: .appSearch)
                 }
+                Button("Manage…") { MainWindow.settings.push(.local) }.settingsLink()
+                    .accessibilityLabel("Manage EmbeddingGemma 2 in Local models")
             }
-            .disabled(AppDefaults.snapshotting || !AppDefaults.launch.acceptsInput)
-            .sheet(isPresented: $setup) { FileSetupSheet(files: files) }
-            .confirmationDialog("Clear the file index and forget your selections?", isPresented: $confirming) {
-                Button("Clear file index", role: .destructive) { files.clear() }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Your files and photos will stay where they are.")
+        }
+        HStack(spacing: Look.Space.x12) {
+            SearchPrivacyLink()
+            Spacer()
+            if files.configured {
+                Button("Clear index…", role: .destructive) { confirming = true }.settingsLink()
+                    .confirmationDialog(
+                        "Clear the index and turn off search?", isPresented: $confirming, titleVisibility: .visible
+                    ) {
+                        Button("Clear index", role: .destructive) { files.clear() }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text(
+                            "Morse will forget your locations. Your files, photos and downloaded model stay on this Mac."
+                        )
+                    }
             }
         }
     }
 
-    private var folderSummary: String {
-        let count = files.folders.count
-        let summary = count == 1 ? "1 folder" : "\(count) folders"
-        return files.exclusions.isEmpty ? summary : summary + " · \(files.exclusions.count) excluded"
+    private var modelDetail: String {
+        let asset = LocalAsset.appSearch
+        let state = model.searchIndexDetail ?? (model.ready(asset) ? "Downloaded" : "Optional download")
+        return asset.name + " · " + asset.size + " · " + state
     }
 
-    private func path(_ folder: URL, excluded: Bool) -> some View {
-        HStack(spacing: Look.Space.x8) {
-            Image(systemName: excluded ? "folder.badge.minus" : "folder").accessibilityHidden(true)
-            Text((excluded ? "Excluded · " : "") + (folder.path as NSString).abbreviatingWithTildeInPath)
-                .font(Look.callout).lineLimit(1).truncationMode(.middle).help(folder.path)
-            Spacer()
-            Button(excluded ? "Include" : "Remove") { files.remove(folder) }
-                .settingsLink().accessibilityLabel((excluded ? "Include " : "Remove ") + folder.lastPathComponent)
+    private var sources: some View {
+        VStack(alignment: .leading, spacing: Look.Space.x8) {
+            HStack {
+                Text("Search in").font(Look.groupLabel).accessibilityAddTraits(.isHeader)
+                Spacer()
+                if files.configured {
+                    Button("Search…") { model.fileWindow.show(files, query: "", library: model.library) }.settingsLink()
+                    Button("Add folder…") { chooseFolder(files) }.settingsLink()
+                    Menu("More") {
+                        Button("Exclude subfolder…") { chooseFolder(files, excluding: true) }.disabled(
+                            files.folders.isEmpty)
+                        Button("Refresh index") { files.refresh() }.disabled(files.paused)
+                    }.fixedSize()
+                } else {
+                    Button("Choose locations…") { setup = true }.settingsLink()
+                }
+            }
+            Hairline()
+            locations("Folders", icon: "folder", urls: files.folders.filter { !files.projects.contains($0) })
+            locations("Developer projects", icon: "chevron.left.forwardslash.chevron.right", urls: files.projects)
+            locations("Excluded folders", icon: "folder.badge.minus", urls: files.exclusions, excluded: true)
+            SwitchRow("Apple Photos", isOn: Binding(get: { files.includesPhotos }, set: files.includePhotos))
+            Hairline()
+            if files.invalidFolder {
+                Text("Choose a specific local folder. Exclusions must be inside a searchable folder.").settingsNote()
+            }
+        }
+        .disabled(AppDefaults.snapshotting || !AppDefaults.launch.acceptsInput)
+        .sheet(isPresented: $setup) { FileSetupSheet(files: files, library: model.library) }
+    }
+
+    @ViewBuilder private func locations(_ title: String, icon: String, urls: [URL], excluded: Bool = false) -> some View
+    {
+        if !urls.isEmpty {
+            DisclosureGroup {
+                ForEach(urls, id: \.path) { folder in
+                    HStack(spacing: Look.Space.x8) {
+                        Text((folder.path as NSString).abbreviatingWithTildeInPath)
+                            .font(Look.callout).lineLimit(1).truncationMode(.middle).help(folder.path)
+                        Spacer()
+                        Button(excluded ? "Include" : "Remove") { files.remove(folder) }
+                            .settingsLink().accessibilityLabel(
+                                (excluded ? "Include " : "Remove ") + folder.lastPathComponent)
+                    }
+                }
+            } label: {
+                Label(title, systemImage: icon).font(Look.rowTitle)
+                Spacer()
+                Text("\(urls.count)").font(Look.callout).foregroundStyle(Look.windowHint)
+            }
+            Hairline()
         }
     }
 }
