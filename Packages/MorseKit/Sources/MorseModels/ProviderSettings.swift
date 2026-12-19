@@ -322,6 +322,10 @@ public final class ProviderSettings {
         return true
     }
 
+    public var claudeBillingRoute: String? {
+        catalogs[.claudeCLI] == nil ? nil : assistant.providers.claudeCLI?.billingRoute
+    }
+
     /// Discovery is explicit. A stale request cannot overwrite a newer catalog or a replaced credential.
     public func load(_ source: ProviderConnection, for operation: ProviderModel.Operation = .assistant) async throws {
         guard source != .claudeCLI || source.item.supportsModel(operation) else { throw AssistantError.badModel }

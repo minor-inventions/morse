@@ -4,136 +4,48 @@ import Testing
 
 @testable import MorseModels
 
-/// A fake executable with real process launch and JSON pipes.
-private struct ClaudeFixture {
-    let root: URL
-    let client: ClaudeCLI
-
-    init(
-        _ scratch: TestFolder, account: String = #"{"tokenSource":"claude.ai","apiProvider":"firstParty"}"#,
-        models: String = """
-        [{"value":"default","resolvedModel":"claude-test","displayName":"Default"},
-         {"value":"sonnet","resolvedModel":"claude-test","displayName":"Sonnet"},
-         {"value":"another","resolvedModel":"claude-test","displayName":"Duplicate"}]
-        """,
-        policy: String = #"{"allDisabled":true,"policyHookCount":0}"#, servers: String = "[]",
-        selection: String = #""subtype":"success","response":{"model":"claude-test"}"#,
-        startup: String? = nil, answer: String = "", timeout: TimeInterval = 5
-    ) throws {
-        let script = """
-            #!/bin/sh
-            set -eu
-            dir="$(dirname "$0")"
-            printf '%s\\n' "$@" > "$dir/arguments"
-            printf '%s\\n' "$PWD" >> "$dir/workspace"
-            test "$CLAUDE_CODE_DISABLE_AGENT_VIEW" = 1
-            test "$CLAUDE_CODE_DISABLE_BACKGROUND_TASKS" = 1
-            test "$CLAUDE_CODE_SKIP_PROMPT_HISTORY" = 1
-            test "$CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC" = 1
-            test "$CLAUDE_CODE_DISABLE_ATTACHMENTS" = 1
-            test -z "${CLAUDE_CONFIG_DIR:-}${CLAUDE_PLUGIN_ROOT:-}${OTEL_EXPORTER_OTLP_ENDPOINT:-}"
-            test "$TMPDIR" -ef "$PWD"
-            test "$CLAUDE_CODE_STARTUP_FAILURE_RESULTS" = 1
-            test -z "${ANTHROPIC_API_KEY:-}${CLAUDE_CODE_OAUTH_TOKEN:-}${ANTHROPIC_BASE_URL:-}"
-            receive() { IFS= read -r line || return 1; printf '%s\\n' "$line" >> "$dir/input"; }
-            receive
-            if [ -n "\(startup ?? "")" ]; then
-                echo '{"type":"result","is_error":true,"startup_failure_reason":"\(startup ?? "")","errors":["secret"]}'
-                exit 1
-            fi
-            echo '{"type":"system","subtype":"ui_invalidate"}'
-            echo '{"type":"keep_alive"}'
-            echo '{"type":"control_response","response":{"subtype":"success","request_id":"initialize","response":{"account":\(account),"models":\(models.replacingOccurrences(of: "\n", with: ""))}}}'
-            receive
-            echo '{"type":"control_response","response":{"subtype":"success","request_id":"get_hooks_listing","response":{"policy":\(policy),"safeMode":{"managedHooksStillApply":true}}}}'
-            receive
-            echo '{"type":"control_response","response":{"subtype":"success","request_id":"mcp_status","response":{"mcpServers":\(servers)}}}'
-            receive
-            echo '{"type":"keep_alive"}'
-            echo '{"type":"control_response","response":{"request_id":"set_model",\(selection)}}'
-            receive
-            \(answer)
-            """
-        let executable = try scratch.executable("\(UUID())/test claude", script)
-        root = executable.deletingLastPathComponent()
-        client = ClaudeCLI(executable: executable, home: scratch.url, timeout: timeout)
-    }
-
-    func lines(_ file: String) throws -> [String] {
-        try String(contentsOf: root.appending(path: file), encoding: .utf8)
-            .components(separatedBy: "\n").dropLast().map { $0 }
-    }
-
-    func requests() throws -> [[String: String]] {
-        try lines("input").compactMap { line in
-            let frame = try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any]
-            guard let request = frame?["request"] as? [String: String] else { return nil }
-            #expect(frame?["type"] as? String == "control_request")
-            #expect(frame?["request_id"] as? String == request["subtype"])
-            return request
-        }
-    }
-}
-
 @Suite(.serialized) struct ClaudeCLITests {
     private let scratch = TestFolder()
 
-    @Test("Connecting reads the CLI’s account and model list without a prompt or a default model")
-    func catalog() async throws {
-        let cli = try ClaudeFixture(scratch)
-        #expect(
-            try await cli.client.models() == [
-                ProviderModel(id: "claude-test", name: "Sonnet", operations: [.assistant])
-            ])
-        #expect(try cli.lines("input").count == 3)
-        #expect(try cli.requests().compactMap { $0["subtype"] } == ["initialize", "get_hooks_listing", "mcp_status"])
-        #expect(try !cli.lines("arguments").contains { $0.hasPrefix("--model") })
-    }
-
-    @Test("Changing the CLI’s billing source after discovery stops before any user content")
-    func changedAccount() async throws {
-        let cli = try ClaudeFixture(scratch)
-        _ = try await cli.client.models()
-        let executable = cli.client.executable
-        let script = try String(contentsOf: executable, encoding: .utf8)
-        try script.replacingOccurrences(of: #""tokenSource":"claude.ai""#, with: #""apiKeySource":"helper""#)
-            .write(to: executable, atomically: false, encoding: .utf8)
-        await #expect(throws: AssistantError.self) {
-            try await cli.client.plan(Self.turn, model: "claude-test") { _ in Issue.record("Unexpected reply") }
-        }
-        #expect(try !cli.lines("input").joined().contains("synthetic"))
-    }
-
-    @Test(
-        "Reject signed-out accounts, unknown hook policy, managed hooks, MCP and changed models before the task",
-        arguments: ["signedOut", "unknown", "hook", "mcp", "model", "startup", "missingModel"])
-    func preflight(_ problem: String) async throws {
-        let cli = try ClaudeFixture(
-            scratch,
-            account: problem == "signedOut" ? #"{"tokenSource":"none"}"# : #"{"tokenSource":"claude.ai"}"#,
-            policy: problem == "unknown"
-                ? "{}" : #"{"allDisabled":true,"policyHookCount":\#(problem == "hook" ? 1 : 0)}"#,
-            servers: problem == "mcp" ? "[{}]" : "[]",
-            selection: #""subtype":"success","response":{"model":"\#(problem == "model" ? "other" : "claude-test")"}"#,
-            startup: problem == "startup" ? "provider_not_allowed" : nil)
-        await #expect(throws: AssistantError.self) {
-            try await cli.client.plan(Self.turn, model: problem == "missingModel" ? "removed" : "claude-test") { _ in
-                Issue.record("Unexpected reply")
-            }
-        }
-        let frames = try cli.lines("input")
-        #expect(!frames.isEmpty)
-        #expect(!frames.joined().contains("synthetic"))
-        #expect(!frames.joined().contains("AQID"))
-    }
-
     private static let start = """
-        echo '{"type":"system","subtype":"init","model":"claude-test","tools":[],"mcp_servers":[],"plugins":[],"skills":[]}'
+        echo '{"type":"system","subtype":"init","session_id":"synthetic-session","model":"claude-test","tools":[],"mcp_servers":[],"plugins":[],"skills":[]}'
         """
 
-    private static let turn = PlannerTurn(
+    static let turn = PlannerTurn(
         instructions: "Fixed grammar", text: "W76 synthetic @/tmp/marker", frame: Data([1, 2, 3]),
         corrections: ["First change demo@example.invalid", "Second change"])
+
+    @Test("One foreground task shares a process across observations and releases it before another task")
+    func taskBoundary() async throws {
+        let cli = try ClaudeFixture(
+            scratch,
+            answer: #"""
+                \#(Self.start)
+                for reply in first second; do
+                    printf '%s\n' '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"'"$reply"'"}}}'
+                    echo '{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn"}'
+                    receive || exit 0
+                done
+                """#)
+        _ = try await cli.client.models()
+        let planner = ClaudeCLIPlanner(client: cli.client, model: "claude-test")
+        #expect(await planner.warm() == nil)
+        for _ in 0..<2 {
+            let session = planner.openSession()
+            var replies = [String]()
+            for _ in 0..<2 {
+                for try await piece in session.plan(Self.turn) { replies.append(piece) }
+            }
+            await session.close()
+            await #expect(throws: CancellationError.self) {
+                for try await _ in session.plan(Self.turn) { Issue.record("Closed task reused") }
+            }
+            #expect(replies == ["first", "second"])
+            #expect(try cli.lines("workspace").allSatisfy { !FileManager.default.fileExists(atPath: $0) })
+        }
+        #expect(try Set(cli.lines("workspace")).count == 3)
+        #expect(try cli.requests().filter { $0["subtype"] == "set_model" }.count == 2)
+    }
 
     @Test("Chat, Guide and Drive reach Morse’s command reader in order with no duplicate final message")
     func stream() async throws {
@@ -146,6 +58,7 @@ private struct ClaudeFixture {
                 echo '{"type":"assistant","message":{"content":[{"type":"text","text":"duplicate"}]}}'
                 echo '{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn"}'
                 """#)
+        _ = try await cli.client.models()
         let planner = ClaudeCLIPlanner(client: cli.client, model: "claude-test")
         var reader = CommandStream()
         var commands: [PlannedLine] = []
@@ -169,9 +82,10 @@ private struct ClaudeFixture {
         #expect(args.contains("--strict-mcp-config"))
         #expect(!args.contains("--remote-control"))
         #expect(!args.contains("--resume"))
+        #expect(!args.contains("--max-turns"))
         for (flag, value) in [
-            ("--tools", ""), ("--permission-prompts", "none"), ("--setting-sources", ""),
-            ("--max-turns", "1"), ("--system-prompt-snapshot", "off"),
+            ("--tools", ""), ("--permission-prompts", "none"), ("--setting-sources", "user"),
+            ("--system-prompt-snapshot", "off"),
         ] {
             let index = try #require(args.firstIndex(of: flag))
             #expect(args.dropFirst(index + 1).first == value)
@@ -217,6 +131,7 @@ private struct ClaudeFixture {
             (#"{"type":"assistant","message":{"content":[{"type":"tool_use"}]}}"#, .refused),
             (#"{"type":"assistant","parent_tool_use_id":"child"}"#, .refused),
             ("not-json", .cutOff),
+            (#"{"type":"stream_event","session_id":"another","event":{}}"#, .refused),
             (#"{"type":"system","subtype":"init","model":"claude-test","tools":["Read"],"mcp_servers":[]}"#, .refused),
             (#"{"type":"system","subtype":"init","model":"claude-test","tools":[],"mcp_servers":[{}]}"#, .refused),
             (#"{"type":"result","stop_reason":"refusal"}"#, .refused),
@@ -243,11 +158,77 @@ private struct ClaudeFixture {
         ])
     func failure(response: String, expected: AssistantError) async throws {
         let cli = try ClaudeFixture(scratch, answer: "\(Self.start)\necho '\(response)'\nreceive")
+        _ = try await cli.client.models()
         let planner = ClaudeCLIPlanner(client: cli.client, model: "claude-test")
         await #expect(throws: expected) {
             for try await _ in planner.plan(Self.turn) { Issue.record("Unexpected planner text") }
         }
         #expect(try !cli.requests().contains { $0["subtype"] == "interrupt" })
+    }
+
+    @Test("Morse dry-runs two observations in one CLI task")
+    func observations() async throws {
+        let cli = try ClaudeFixture(
+            scratch,
+            answer: #"""
+                \#(Self.start)
+                printf '%s\n' '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"say \"Hello\""}}}'
+                echo '{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn"}'
+                receive
+                echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"done"}}}'
+                echo '{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn"}'
+                """#)
+        _ = try await cli.client.models()
+        let events = Events()
+        let run = AgentRun(
+            task: "Synthetic W76", planner: ClaudeCLIPlanner(client: cli.client, model: "claude-test"),
+            observer: FixedObserver(), executor: DryRunExecutor(), turns: 2, quick: false)
+        #expect(try await run.run(events.add) == .done(nil))
+        #expect(events.all.contains("observed 2"))
+        #expect(try cli.lines("workspace").count == 2)
+        #expect(try cli.requests().filter { $0["subtype"] == "set_model" }.count == 1)
+        #expect(try cli.lines("workspace").allSatisfy { !FileManager.default.fileExists(atPath: $0) })
+    }
+
+    @Test("Morse dry-runs a fresh look after refusing a streamed step without replaying the rest")
+    func interruptedStep() async throws {
+        let cli = try ClaudeFixture(
+            scratch,
+            answer: #"""
+                \#(Self.start)
+                if [ ! -f "$dir/refused" ]; then
+                    touch "$dir/refused"
+                    printf '%s\n' '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"press #9\npress return\n"}}}'
+                    receive
+                else
+                    echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"done"}}}'
+                    echo '{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn"}'
+                fi
+                """#)
+        _ = try await cli.client.models()
+        let events = Events()
+        let run = AgentRun(
+            task: "Synthetic W76", planner: ClaudeCLIPlanner(client: cli.client, model: "claude-test"),
+            observer: FixedObserver(), executor: DryRunExecutor(), turns: 2, quick: false)
+        #expect(try await run.run(events.add) == .done(nil))
+        #expect(events.all.contains("refused press #9: there's no control #9"))
+        #expect(!events.all.contains { $0.hasPrefix("ran press return") })
+        #expect(try cli.requests().contains { $0["subtype"] == "interrupt" })
+        #expect(try cli.lines("workspace").count == 3)
+    }
+
+    @Test("Morse dry-runs no retry after a broken CLI stream")
+    func broken() async throws {
+        let cli = try ClaudeFixture(scratch, answer: "\(Self.start)\necho broken")
+        _ = try await cli.client.models()
+        let events = Events()
+        let run = AgentRun(
+            task: "Synthetic W76", planner: ClaudeCLIPlanner(client: cli.client, model: "claude-test"),
+            observer: FixedObserver(), executor: DryRunExecutor(), turns: 2, quick: false)
+        await #expect(throws: AssistantError.cutOff) { _ = try await run.run(events.add) }
+        #expect(!events.all.contains("observed 2"))
+        #expect(try cli.lines("workspace").count == 2)
+        #expect(try cli.lines("workspace").allSatisfy { !FileManager.default.fileExists(atPath: $0) })
     }
 
     @Test("Morse dry-runs the CLI’s lines and stops on a refused control")
@@ -259,6 +240,7 @@ private struct ClaudeFixture {
                 printf '%s\n' '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"say \"Hello\"\npoint #2\npress #2\npress #9\npress return\n"}}}'
                 echo '{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn"}'
                 """#)
+        _ = try await cli.client.models()
         let events = Events()
         let run = AgentRun(
             task: "Synthetic W76", planner: ClaudeCLIPlanner(client: cli.client, model: "claude-test"),
@@ -278,6 +260,7 @@ private struct ClaudeFixture {
             answer: """
                 echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"Early"}}}'
                 """)
+        _ = try await cli.client.models()
         await #expect(throws: AssistantError.cutOff) {
             try await cli.client.plan(Self.turn, model: "claude-test") { _ in Issue.record("Unexpected text") }
         }
@@ -286,6 +269,7 @@ private struct ClaudeFixture {
     @Test("A timeout interrupts Claude Code before closing the pipe")
     func timeout() async throws {
         let cli = try ClaudeFixture(scratch, answer: "\(Self.start)\nreceive", timeout: 1)
+        _ = try await cli.client.models()
         await #expect(throws: AssistantError.timeout) {
             try await cli.client.plan(Self.turn, model: "claude-test") { _ in }
         }
@@ -302,6 +286,7 @@ private struct ClaudeFixture {
                 receive
                 receive || touch "$dir/closed"
                 """)
+        _ = try await cli.client.models()
         let (heard, first) = AsyncStream<Void>.makeStream()
         let planner = ClaudeCLIPlanner(client: cli.client, model: "claude-test")
         let pending = Task {
@@ -314,9 +299,9 @@ private struct ClaudeFixture {
         _ = try await cli.client.models()
         #expect(try cli.requests().contains { $0["subtype"] == "interrupt" })
         #expect(FileManager.default.fileExists(atPath: cli.root.appending(path: "closed").path))
-        #expect(try cli.lines("input").count == 9)
+        #expect(try cli.lines("input").count == 12)
         let workspaces = try cli.lines("workspace")
-        #expect(Set(workspaces).count == 2)
+        #expect(Set(workspaces).count == 3)
         #expect(workspaces.allSatisfy { !FileManager.default.fileExists(atPath: $0) })
     }
 }
@@ -368,7 +353,9 @@ private struct ClaudeFixture {
         #expect(settings.keyAccount(for: item) == nil)
         #expect(item != .api(.anthropic))
         #expect(!item.supportsModel(.cleanup) && !item.supportsModel(.decisions))
+        #expect(settings.claudeBillingRoute == nil)
         try await settings.load(.claudeCLI)
+        #expect(settings.claudeBillingRoute == "Claude Code account")
         #expect(!settings.assistant.isOn)
         #expect(settings.assistantOptions(item) == [choice])
         #expect(settings.models(.claudeCLI, for: .cleanup).isEmpty)

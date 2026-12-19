@@ -32,7 +32,8 @@ struct SelectionReview: Equatable {
                     lines.append("Usage is billed to this API key.")
                     if let note = provider.note { lines.append(note) }
                 case .claudeCLI:
-                    lines.append("Runs Claude Code with its own sign-in. Usage may be billed to that account.")
+                    let route = settings.claudeBillingRoute ?? "the configured account"
+                    lines.append("Claude Code will use \(route) for this task. Usage may incur charges.")
                 case .chatGPT: lines.append("Requests use this account’s plan or credits.")
                 }
             }

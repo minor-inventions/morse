@@ -142,20 +142,30 @@ milliseconds, never text.
 ## Tests and evals
 
 `just test --filter ClaudeCLI` exercises an offline Assistant prototype. Tests inject a
-fake executable and temporary home. Each planner turn uses a fresh working directory and
-JSON pipes. The fake receives synthetic task text, corrections and an optional JPEG. Morse
-reads the streamed commands and retains control of permissions and execution. The CLI
-connection has no Cleanup or Decisions adapter. Neither path has a measured CLI latency
-budget or verified eligibility for automatic calls.
+fake executable, temporary home and synthetic launch environment. Loading models starts a
+separate process without a task. The picker shows the reported account or provider type.
+The adapter checks the installation, account metadata, hook policy, tool servers and
+selected model again before writing any task content.
 
-The app has no path to launch an installed CLI. [Anthropic’s terms for running Claude
-Code](https://code.claude.com/docs/en/legal-and-compliance) distinguish running an unmodified
-binary from offering account access in another product. Anthropic describes
+An explicit Assistant request starts a child on its first observation. It keeps the
+conversation in one private working directory across turns. A refused step or correction
+that interrupts a reply discards that stream before the next look. The child receives the
+fixed grammar as an argument and task text, controls, corrections and optional JPEG on
+stdin. Morse reads streamed commands and owns Guide, Drive, permissions and execution.
+Completion, failure or cancellation closes the pipes and removes the temporary directory.
+There is no standby process, Cleanup or Decisions adapter. Latency and eligibility for
+automatic calls are unverified.
+
+The app has no path to activate the installed CLI. [Anthropic’s terms for running Claude
+Code](https://code.claude.com/docs/en/legal-and-compliance) describe hosting the unmodified
+binary with all sign-in choices and direct billing. Anthropic describes
 [`claude -p`](https://code.claude.com/docs/en/headless) as an Agent SDK interface.
 [SDK guidance](https://code.claude.com/docs/en/agent-sdk/overview) restricts offering
-Claude login or plan limits without prior approval. A task started in Morse does not
-establish permission to route it through a subscription. The fake cannot verify actual
-billing, managed settings, logs, history, remote sharing or sidebar visibility.
+Claude login or plan limits without prior approval. The eligibility of a Morse-controlled
+planner loop remains unclear. The tests exercise selected auth and provider settings
+with fakes. They cannot verify every login method, actual billing, managed settings,
+attachment handling, logs, history or remote sharing. The CLI reports its active tools
+and plugins only after the first input. The adapter rejects them before forwarding text.
 
 `just test` runs the unit tests in a few seconds and needs no permissions. While working on
 one area, run one suite: `just test --filter <Name>`.

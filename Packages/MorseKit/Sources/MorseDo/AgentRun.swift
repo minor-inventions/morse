@@ -70,7 +70,13 @@ public struct AgentRun: Sendable {
             RunReplies.current?.close()
             state.mark(.ended)
         }
-        return try await run(&state)
+        let ending: Ending
+        do { ending = try await run(&state) } catch {
+            await state.session?.close()
+            throw error
+        }
+        await state.session?.close()
+        return ending
     }
 
     private func run(_ state: inout State) async throws -> Ending {
@@ -125,6 +131,11 @@ public struct AgentRun: Sendable {
             acted = reply.tally.performed > 0 && executor.isLive ? observation : nil
             if case .finished(let summary) = reply.outcome { return .done(summary) }
             if case .asked(let question, let choices) = reply.outcome { return .asked(question, choices: choices) }
+            // A correction or refusal abandons the stream. Never reuse its tail on a fresh look.
+            if reply.outcome == .lookAgain, let planner = planner as? any SessionPlanner {
+                await state.session?.close()
+                state.session = planner.openSession()
+            }
             state.record(.reply) { [turn] in .replyEnded(turn: turn, at: $0) }
             let tally = reply.tally
             let noLinesAfterSteps = reply.cut == nil && tally.lines == 0 && state.performed > 0
@@ -161,9 +172,7 @@ public struct AgentRun: Sendable {
         return .outOfTurns
     }
 
-    /// One reply, each line run as soon as it's whole. A reply the provider cut off (or failed
-    /// partway, with a server or network error) comes back with `cut`: its half-written last
-    /// line never runs.
+    /// Run each whole line as it arrives. Never run the partial last line of a cut reply.
     private func read(_ request: PlannerTurn, on observation: Sight, state: inout State) async throws -> Reply {
         let turn = state.turn
         state.record(.request) { .requested(turn: turn, at: $0) }
@@ -173,13 +182,13 @@ public struct AgentRun: Sendable {
         var tally = ReplyTally()
         var outcome = Outcome.next
         // Only the reply's own errors can be a cut-off: a step's error always ends the run.
-        let source = planner.plan(request)
+        let source = state.session?.plan(request) ?? planner.plan(request)
         let replies = RunReplies.current
         var reply = (replies?.listen(source) ?? source).makeAsyncIterator()
         defer { replies?.stopListening() }
         reading: while true {
             let next: String?
-            do { next = try await reply.next() } catch let error where Self.cutOff(error) {
+            do { next = try await reply.next() } catch let error where state.session == nil && Self.cutOff(error) {
                 return Reply(outcome: outcome, tally: tally, cut: error)
             }
             try Task.checkCancellation()
@@ -215,8 +224,7 @@ public struct AgentRun: Sendable {
         return Reply(outcome: outcome, tally: tally, cut: nil)
     }
 
-    /// A reply the provider ended early: worth asking again. Never a stop, a refusal, a
-    /// sign-in or limit problem, or anything from a step itself.
+    /// Only stateless planners can retry a broken stream.
     static func cutOff(_ error: any Error) -> Bool {
         switch error {
         // A connection lost mid-reply arrives as offline (`AssistantError(URLError)`).
@@ -245,9 +253,9 @@ public struct AgentRun: Sendable {
         case lookAgain
     }
 
-    /// The run's clock, steps and log as it goes.
     private struct State {
         let run: AgentRun
+        var session: (any PlannerSession)?
         let report: @Sendable (Event) -> Void
         let clock = ContinuousClock()
         let started: ContinuousClock.Instant
@@ -260,6 +268,7 @@ public struct AgentRun: Sendable {
 
         init(run: AgentRun, report: @escaping @Sendable (Event) -> Void) {
             self.run = run
+            session = (run.planner as? any SessionPlanner)?.openSession()
             self.report = report
             started = run.released ?? ContinuousClock.now
         }

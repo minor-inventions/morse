@@ -45,6 +45,16 @@ extension Planner {
     public func warm() async -> Duration? { nil }
 }
 
+/// A conversation belongs to one foreground request. Other planners remain stateless.
+package protocol SessionPlanner: Planner {
+    func openSession() -> any PlannerSession
+}
+
+package protocol PlannerSession: Sendable {
+    func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error>
+    func close() async
+}
+
 /// The planners Morse has, each a thin client of one provider's streaming API.
 public enum Planners {
     /// A stream can go quiet between events while the model thinks.

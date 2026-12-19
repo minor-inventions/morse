@@ -4,66 +4,110 @@ import Synchronization
 /// Internal, injected only. No executable discovery or live account in app builds.
 final class ClaudeCLI: Sendable {
     let executable: URL
-    private let home: URL
-    private let timeout: TimeInterval
-    private let account = Mutex<[String: String]?>(nil)
+    private let installed: Installation
 
-    init(executable: URL, home: URL, timeout: TimeInterval = 90) {
-        self.executable = executable
-        self.home = home
+    /// Resolve the chosen installation once. An update requires fresh discovery.
+    private struct Installation: Equatable {
+        let device: UInt64
+        let file: UInt64
+        let modified: Date
+
+        init(_ url: URL) throws {
+            let files = FileManager.default
+            guard let attributes = try? files.attributesOfItem(atPath: url.path),
+                attributes[.type] as? FileAttributeType == .typeRegular, files.isExecutableFile(atPath: url.path),
+                let device = attributes[.systemNumber] as? NSNumber,
+                let file = attributes[.systemFileNumber] as? NSNumber,
+                let date = attributes[.modificationDate] as? Date
+            else { throw CLIError.configuration }
+            self.device = device.uint64Value
+            self.file = file.uint64Value
+            modified = date
+        }
+    }
+
+    fileprivate let queue = DispatchSerialQueue(label: "fyi.savi.morse.claude", qos: .userInitiated)
+    private let environment: [String: String]
+    fileprivate let timeout: TimeInterval
+    private let account = Mutex<ClaudeRoute?>(nil)
+    var billingRoute: String? { account.withLock { $0?.label } }
+
+    init(executable: URL, home: URL, timeout: TimeInterval = 90, environment: [String: String]) throws {
+        guard executable.isFileURL, executable.baseURL == nil, executable.lastPathComponent == "claude" else {
+            throw CLIError.configuration
+        }
+        self.executable = executable.resolvingSymlinksInPath()
+        installed = try Installation(self.executable)
+        // The launch context comes from the caller. Never source a shell, read credential
+        // files, change HOME to the task directory or inherit a parent agent session.
+        // Another host's provider lock is incompatible with a standalone connection.
+        guard environment["CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST"] == nil else { throw CLIError.configuration }
+        var context = environment.filter { Self.launchVariable($0.key) }
+        context["HOME"] = home.path
+        context["PATH"] = context["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin"
+        self.environment = context
         self.timeout = timeout
     }
 
-    private let queue = DispatchQueue(label: "fyi.savi.morse.cli", qos: .userInitiated)
+    private static func launchVariable(_ key: String) -> Bool {
+        let names = [
+            "CLAUDE_CODE_SKIP_AWS_CRED_CACHE", "CLAUDE_CODE_PROXY_RESOLVES_HOSTS",
+            "PATH", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_API_KEY_HELPER_TTL_MS",
+            "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy",
+            "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS", "XDG_CONFIG_HOME", "XDG_DATA_HOME",
+        ]
+        let prefixes = [
+            "CLAUDE_CODE_CLIENT_", "ANTHROPIC_", "AWS_",
+            "GOOGLE_", "CLOUDSDK_", "AZURE_", "VERTEX_REGION_",
+        ]
+        return names.contains(key) || prefixes.contains(where: key.hasPrefix)
+            || ClaudeRoute.clouds.keys.contains {
+                key == "CLAUDE_CODE_USE_" + $0 || key == "CLAUDE_CODE_SKIP_" + $0 + "_AUTH"
+            }
+    }
 
     func models() async throws -> [ProviderModel] {
-        try await AgentProcess.run(on: queue, timeout: min(timeout, 20), launch: { self.launch(in: $0) }) {
-            try self.session($0).models
-        }
+        try await ClaudeTask(client: self).models()
     }
 
     func plan(_ turn: PlannerTurn, model: String, receive: @escaping @Sendable (String) -> Void) async throws {
-        try await AgentProcess.run(
-            on: queue, timeout: timeout, launch: { self.launch(in: $0, instructions: turn.instructions) }
-        ) { pipe in
-            try self.session(pipe).plan(turn, model: model, receive: receive)
-        }
+        try await ClaudeTask(client: self, model: model).reply(turn, once: true, receive: receive)
     }
 
     /// Pin only the reported account metadata in memory. A refresh must never silently
     /// rebind a selected model to an API key, another workspace or a different backend.
-    private func session(_ pipe: AgentProcess) throws -> ClaudeSession {
-        let session = try ClaudeSession(pipe: pipe)
+    fileprivate func session(_ pipe: AgentProcess, discovering: Bool = false) throws -> ClaudeSession {
+        let session = try ClaudeSession(pipe: pipe, environment: environment)
         try account.withLock { pinned in
-            if let pinned, pinned != session.identity {
+            if pinned != session.route && (pinned != nil || !discovering) {
                 throw AssistantError.notSetUp("The Claude Code account changed. Check the connection.")
             }
-            pinned = session.identity
+            pinned = session.route
         }
         return session
     }
 
-    private func launch(in workspace: URL, instructions: String? = nil) -> Process {
+    fileprivate func launch(in workspace: URL, instructions: String? = nil) throws -> Process {
+        guard try Installation(executable) == installed else { throw CLIError.configuration }
         let process = Process()
         process.executableURL = executable
         process.currentDirectoryURL = workspace
-        process.environment = [
-            "HOME": home.path, "TMPDIR": workspace.path,
-            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin", "LANG": "en_US.UTF-8",
+        process.environment = environment.merging([
+            "TMPDIR": workspace.path, "LANG": "en_US.UTF-8",
             "TERM": "dumb", "DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
             "CLAUDE_CODE_STARTUP_FAILURE_RESULTS": "1", "CLAUDE_CODE_SKIP_PROMPT_HISTORY": "1",
             "CLAUDE_CODE_DISABLE_AGENT_VIEW": "1", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
             "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1", "CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK": "1",
             "CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK": "1", "CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK": "1",
-        ]
+        ]) { _, fixed in fixed }
         // Safe mode keeps the CLI's sign-in while skipping user instructions, plugins and hooks.
         // The CLI can expand file mentions even with no tools. Disable attachments separately.
         // Request no fallback and independently reject any reported change of model.
         process.arguments = [
-            "-p", "--safe-mode", "--no-chrome", "--max-turns", "1", "--no-session-persistence",
+            "-p", "--safe-mode", "--no-chrome", "--no-session-persistence",
             "--tools", "", "--strict-mcp-config", "--disallowedTools", "*", "--disable-slash-commands",
             "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-            "--include-partial-messages", "--permission-prompts", "none", "--setting-sources", "",
+            "--include-partial-messages", "--permission-prompts", "none", "--setting-sources", "user",
             "--fallback-model=", "--settings",
             """
             {"disableAllHooks":true,"autoMemoryEnabled":false,"switchModelsOnFlag":false,\
@@ -77,233 +121,119 @@ final class ClaudeCLI: Sendable {
     }
 }
 
-struct ClaudeCLIPlanner: Planner {
+struct ClaudeCLIPlanner: SessionPlanner {
     let client: ClaudeCLI
     let model: String
     let provider = "Claude Code CLI"
 
+    func openSession() -> any PlannerSession { ClaudeTask(client: client, model: model) }
+
     func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error> {
+        ClaudeTask(client: client, model: model).stream(turn, once: true)
+    }
+}
+
+/// One explicit foreground task, started lazily on its first observation. A failed or
+/// interrupted conversation cannot silently restart or replay a request.
+private actor ClaudeTask: PlannerSession {
+    nonisolated var unownedExecutor: UnownedSerialExecutor { client.queue.asUnownedSerialExecutor() }
+    private let client: ClaudeCLI
+    private let model: String?
+    private let job = AgentJob()
+    private var workspace: URL?
+    private var pipe: AgentProcess?
+    private var session: ClaudeSession?
+
+    init(client: ClaudeCLI, model: String? = nil) {
+        self.client = client
+        self.model = model
+    }
+
+    nonisolated func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error> {
+        stream(turn, once: false)
+    }
+
+    nonisolated func stream(_ turn: PlannerTurn, once: Bool) -> AsyncThrowingStream<String, any Error> {
         AsyncThrowingStream { output in
             let reading = Task {
                 do {
-                    try await client.plan(turn, model: model) { output.yield($0) }
+                    try await reply(turn, once: once) { output.yield($0) }
                     output.finish()
                 } catch {
                     output.finish(throwing: error)
                 }
             }
-            output.onTermination = { _ in reading.cancel() }
-        }
-    }
-}
-
-private struct ClaudeSession {
-    private typealias Object = [String: Any]
-    private let pipe: AgentProcess
-    let identity: [String: String]
-    private let choices: [(model: ProviderModel, value: String)]
-    var models: [ProviderModel] { choices.map { $0.model } }
-
-    init(pipe: AgentProcess) throws {
-        self.pipe = pipe
-        let info = try Self.request("initialize", on: pipe)
-        guard let account = info["account"] as? Object, let entries = info["models"] as? [Object] else {
-            throw CLIError.incompatible
-        }
-        // The CLI also lists models when signed out. External backends use their own credentials.
-        let provider = account["apiProvider"] as? String ?? "firstParty"
-        let external = !provider.isEmpty && provider != "firstParty" && provider != "none"
-        let signedIn = ["tokenSource", "apiKeySource"].contains { key in
-            guard let source = account[key] as? String else { return false }
-            return !source.isEmpty && source != "none"
-        }
-        guard signedIn || external else { throw CLIError.signIn }
-        let fields = [
-            "apiProvider", "tokenSource", "apiKeySource", "email", "organization", "orgId", "subscriptionType",
-        ]
-        identity = fields.reduce(into: [:]) { $0[$1] = account[$1] as? String }
-
-        // Managed hooks can run even in safe mode with disableAllHooks. Check the effective policy
-        // before giving the CLI any of the conversation.
-        let hooks = try Self.request("get_hooks_listing", on: pipe)
-        guard hooks["safeMode"] is Object, let policy = hooks["policy"] as? Object,
-            policy["allDisabled"] as? Bool == true, policy["policyHookCount"] as? Int == 0,
-            policy["policyUnreadable"] == nil
-        else { throw CLIError.customizations }
-        let status = try Self.request("mcp_status", on: pipe)
-        guard (status["mcpServers"] as? [Any])?.isEmpty == true else { throw CLIError.customizations }
-
-        // Supplying --model at launch would add even obsolete IDs to the catalog.
-        // Prefer a named row for the default model, but keep a default-only account usable.
-        let named = entries.filter { $0["value"] as? String != "default" }
-        let defaults = entries.filter { $0["value"] as? String == "default" }
-        var list = CLIModelList()
-        choices = (named + defaults).compactMap { entry in
-            guard let value = entry["value"] as? String, !value.isEmpty,
-                value == value.trimmingCharacters(in: .whitespacesAndNewlines),
-                let model = list.model(entry["resolvedModel"], value == "default" ? nil : entry["displayName"])
-            else { return nil }
-            return (model, value)
-        }
-        if !entries.isEmpty && choices.isEmpty { throw CLIError.incompatible }
-    }
-
-    // Each of these requests happens once per process, so its subtype is also its ID.
-    private static func request(_ subtype: String, on pipe: AgentProcess, model: String? = nil) throws -> Object {
-        var request = ["subtype": subtype]
-        request["model"] = model
-        try pipe.send(["type": "control_request", "request_id": subtype, "request": request])
-        var message = try read(pipe)
-        while let type = message["type"] as? String, type == "system" || type == "keep_alive" {
-            if message["subtype"] as? String == "init" { throw CLIError.incompatible }
-            message = try read(pipe)
-        }
-        guard message["type"] as? String == "control_response",
-            let response = message["response"] as? Object, response["request_id"] as? String == subtype
-        else { throw CLIError.incompatible }
-        if model != nil, response["subtype"] as? String == "error" {
-            throw failure(response["error_code"] as? String ?? "")
-        }
-        guard response["subtype"] as? String == "success", let info = response["response"] as? Object else {
-            throw CLIError.incompatible
-        }
-        return info
-    }
-
-    private static func read(_ pipe: AgentProcess) throws -> Object {
-        let line = try pipe.line()
-        guard let message = try? JSONSerialization.jsonObject(with: line) as? Object else {
-            throw AssistantError.cutOff
-        }
-        if message["type"] as? String == "control_request" { throw AssistantError.refused }
-        if message["type"] as? String == "system" {
-            switch message["subtype"] as? String {
-            case "model_fallback": throw AssistantError.badModel
-            case "model_refusal_fallback", "model_refusal_no_fallback": throw AssistantError.refused
-            default: break
+            output.onTermination = { reason in
+                if case .cancelled = reason { reading.cancel() }
             }
         }
-        if message["type"] as? String == "result", let reason = message["startup_failure_reason"] as? String {
-            switch reason {
-            case "org_config_refused", "gateway_signin_required": throw CLIError.signIn
-            case "cli_version_too_old": throw CLIError.incompatible
-            case "config_file_invalid", "managed_settings_invalid", "provider_not_allowed", "org_pin_mismatch",
-                "org_pin_api_key_conflict", "gateway_access_denied", "proxy_invalid":
-                throw CLIError.configuration
-            default: throw AssistantError.unreachable
-            }
-        }
-        return message
     }
 
-    func plan(_ turn: PlannerTurn, model: String, receive: (String) -> Void) throws {
-        guard let choice = choices.first(where: { $0.model.id == model }) else { throw AssistantError.badModel }
-        let selected = try Self.request("set_model", on: pipe, model: choice.value)
-        guard selected["model"] as? String == model else { throw AssistantError.badModel }
-        // Also neutralize token-leading file mentions without rewriting email addresses.
-        var blocks: [Object] = ([turn.text] + turn.corrections).map {
-            ["type": "text", "text": $0.replacingOccurrences(of: #"(?<!\S)@"#, with: "＠", options: .regularExpression)]
+    func models() async throws -> [ProviderModel] {
+        defer { shutdown() }
+        return try await withTaskCancellationHandler {
+            try connect(instructions: nil).models
+        } onCancel: {
+            job.cancel()
         }
-        if let frame = turn.frame {
-            blocks.insert(
-                [
-                    "type": "image",
-                    "source": ["type": "base64", "media_type": "image/jpeg", "data": frame.base64EncodedString()],
-                ], at: 1)
+    }
+
+    func reply(_ turn: PlannerTurn, once: Bool, receive: @Sendable (String) -> Void) async throws {
+        guard let model, client.billingRoute != nil else { throw CLIError.configuration }
+        try await withTaskCancellationHandler {
+            do {
+                let connection = try connect(instructions: turn.instructions)
+                try connection.plan(turn, model: model, receive: receive)
+                if once { shutdown() }
+            } catch {
+                shutdown()
+                throw error
+            }
+        } onCancel: {
+            job.cancel()
         }
-        try pipe.send([
-            "type": "user", "message": ["role": "user", "content": blocks],
-            "session_id": "", "parent_tool_use_id": NSNull(),
-        ])
+    }
+
+    private func connect(instructions: String?) throws -> ClaudeSession {
+        try job.check()
+        if let session {
+            try session.pipe.beginRequest(timeout: client.timeout)
+            return session
+        }
+        let manager = FileManager.default
+        let folder = manager.temporaryDirectory.appending(path: UUID().uuidString)
         do {
-            try stream(model: model, receive: receive)
-        } catch let error where error is CancellationError || error as? AssistantError == .timeout {
-            pipe.cancel(["type": "control_request", "request_id": "interrupt", "request": ["subtype": "interrupt"]])
+            try manager.createDirectory(
+                at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+            workspace = folder
+            let child = try client.launch(in: folder, instructions: instructions)
+            let started = try AgentProcess(
+                child, job: job, timeout: model == nil ? min(client.timeout, 20) : client.timeout)
+            pipe = started
+            let connected = try client.session(started, discovering: model == nil)
+            if let model { try connected.select(model) }
+            session = connected
+            return connected
+        } catch let error as AssistantError {
             throw error
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw AssistantError.unreachable
         }
     }
 
-    private func stream(model: String, receive: (String) -> Void) throws {
-        var bytes = 0
-        var confirmed = false
-        while true {
-            let message = try Self.read(pipe)
-            if message["parent_tool_use_id"] is String { throw AssistantError.refused }
-            switch message["type"] as? String {
-            case "system":
-                guard message["subtype"] as? String == "init" else { continue }
-                guard message["model"] as? String == model else { throw AssistantError.badModel }
-                for field in ["tools", "mcp_servers", "plugins", "skills"] {
-                    guard (message[field] as? [Any])?.isEmpty == true else { throw AssistantError.refused }
-                }
-                confirmed = true
-            case "assistant":
-                if let error = message["error"] as? String { throw Self.failure(error) }
-                if let reply = message["message"] as? Object, let blocks = reply["content"] as? [Object],
-                    blocks.contains(where: { ($0["type"] as? String)?.hasSuffix("tool_use") == true })
-                {
-                    throw AssistantError.refused
-                }
-            case "stream_event":
-                guard confirmed, let event = message["event"] as? Object else { throw AssistantError.cutOff }
-                if let start = event["message"] as? Object, let actual = start["model"] as? String, actual != model {
-                    throw AssistantError.badModel
-                }
-                if let block = event["content_block"] as? Object,
-                    (block["type"] as? String)?.hasSuffix("tool_use") == true
-                {
-                    throw AssistantError.refused
-                }
-                guard event["type"] as? String == "content_block_delta", let delta = event["delta"] as? Object,
-                    delta["type"] as? String == "text_delta", let text = delta["text"] as? String, !text.isEmpty
-                else { continue }
-                bytes += text.utf8.count
-                guard bytes <= 128 * 1024 else { throw AssistantError.cutOff }
-                receive(text)
-            case "result":
-                if message["stop_reason"] as? String == "refusal" { throw AssistantError.refused }
-                guard message["subtype"] as? String == "success", message["is_error"] as? Bool == false,
-                    message["stop_reason"] as? String == "end_turn", bytes > 0
-                else { throw AssistantError.cutOff }
-                return
-            default: break
-            }
-        }
+    nonisolated func close() async {
+        job.cancel()
+        await shutdown()
     }
 
-    private static func failure(_ error: String) -> any Error {
-        switch error {
-        case "authentication_failed", "auth_failed", "oauth_org_not_allowed", "verification_required",
-            "cloud_credential_error":
-            CLIError.signIn
-        case "model_not_found", "not_found", "restricted_by_org", "unavailable_for_account", "not_offered",
-            "catalog_unknown", "model_not_current":
-            AssistantError.badModel
-        case "account_on_hold", "billing_error", "rate_limit", "overloaded", "credits_required": AssistantError.busy
-        default: AssistantError.unreachable
-        }
-    }
-}
-
-private enum CLIError {
-    static let signIn = AssistantError.notSetUp("Check your Claude Code sign-in in Terminal.")
-    static let incompatible = AssistantError.notSetUp("This Claude Code version is incompatible.")
-    static let configuration = AssistantError.notSetUp("Check Claude Code settings in Terminal.")
-    static let customizations = AssistantError.notSetUp("Morse requires Claude Code without hooks or tool servers.")
-}
-
-/// Catalogs can have several aliases for one model or several models with the same label.
-private struct CLIModelList {
-    private var ids = Set<String>()
-    private var names = Set<String>()
-
-    mutating func model(_ value: Any?, _ label: Any?) -> ProviderModel? {
-        guard let id = value as? String, !id.isEmpty, id == id.trimmingCharacters(in: .whitespacesAndNewlines),
-            ids.insert(id).inserted
-        else { return nil }
-        let title = (label as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let name = title.isEmpty ? id : title
-        return ProviderModel(
-            id: id, name: names.insert(name).inserted ? name : "\(name) (\(id))", operations: [.assistant])
+    private func shutdown() {
+        job.cancel()
+        session = nil
+        pipe?.close()
+        pipe = nil
+        if let workspace { try? FileManager.default.removeItem(at: workspace) }
+        workspace = nil
     }
 }
