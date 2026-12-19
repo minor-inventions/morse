@@ -82,6 +82,30 @@ package final class AgentProcess {
         }
     }
 
+    /// A short-lived probe has no input and returns one document, possibly across
+    /// several lines. Drain before waiting for exit so a full pipe cannot deadlock it.
+    func response(limit: Int) throws -> (data: Data, status: Int32) {
+        try input.fileHandleForWriting.close()
+        let file = output.fileHandleForReading.fileDescriptor
+        var data = Data()
+        var bytes = [UInt8](repeating: 0, count: 4096)
+        while true {
+            try wait(file, for: POLLIN | POLLHUP)
+            let count = read(file, &bytes, bytes.count)
+            if count < 0 && errno == EINTR { continue }
+            guard count >= 0, data.count + count <= limit else { throw AssistantError.cutOff }
+            if count == 0 { break }
+            data.append(contentsOf: bytes.prefix(count))
+        }
+        while child.isRunning {
+            try job.check()
+            guard .now < deadline else { throw AssistantError.timeout }
+            Thread.sleep(forTimeInterval: 0.01)
+        }
+        guard child.terminationReason == .exit else { throw AssistantError.cutOff }
+        return (data, child.terminationStatus)
+    }
+
     package func send(_ message: [String: Any]) throws {
         var frame = try JSONSerialization.data(withJSONObject: message)
         frame.append(10)

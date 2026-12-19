@@ -1,65 +1,5 @@
 import Foundation
 
-/// The CLI reports its effective destination. Show only a fixed label in Settings.
-/// No credential value belongs in the comparison, a diagnostic or persisted preferences.
-struct ClaudeRoute: Equatable {
-    static let clouds = [
-        "BEDROCK": "bedrock", "VERTEX": "vertex", "FOUNDRY": "foundry", "MANTLE": "mantle",
-        "ANTHROPIC_AWS": "anthropicAws", "ANTHROPIC_GOOGLE_CLOUD": "anthropicGoogleCloud",
-    ]
-    let label: String
-    private let identity: [String: String]
-
-    init(_ account: [String: Any], environment: [String: String]) throws {
-        let fields = [
-            "apiProvider", "tokenSource", "apiKeySource", "email", "organization", "orgId", "subscriptionType",
-        ]
-        identity = fields.reduce(into: [:]) { $0[$1] = account[$1] as? String }
-        guard let provider = identity["apiProvider"] else { throw CLIError.incompatible }
-        for (flag, expected) in Self.clouds {
-            if let value = environment["CLAUDE_CODE_USE_" + flag], !["0", "false", ""].contains(value.lowercased()),
-                provider != expected
-            {
-                throw CLIError.configuration
-            }
-        }
-        switch provider {
-        case "bedrock": label = "Amazon Bedrock"
-        case "vertex": label = "Google Vertex AI"
-        case "foundry": label = "Microsoft Foundry"
-        case "anthropicAws": label = "Anthropic on AWS"
-        case "anthropicGoogleCloud": label = "Anthropic on Google Cloud"
-        case "gateway": label = "Enterprise gateway"
-        case "mantle": label = "Amazon Bedrock Mantle"
-        case "firstParty":
-            let key = identity["apiKeySource"] ?? "none"
-            let token = identity["tokenSource"] ?? "none"
-            if environment["ANTHROPIC_API_KEY"]?.isEmpty == false && key != "ANTHROPIC_API_KEY" {
-                throw CLIError.configuration
-            }
-            let hasKey = !key.isEmpty && key != "none"
-            let hasToken = !token.isEmpty && token != "none"
-            guard hasKey || hasToken else { throw CLIError.signIn }
-            if environment["ANTHROPIC_AUTH_TOKEN"]?.isEmpty == false && token != "ANTHROPIC_AUTH_TOKEN" {
-                throw CLIError.configuration
-            }
-            if environment["CLAUDE_CODE_OAUTH_TOKEN"]?.isEmpty == false && token != "CLAUDE_CODE_OAUTH_TOKEN" {
-                throw CLIError.configuration
-            }
-            if environment["ANTHROPIC_BASE_URL"]?.isEmpty == false {
-                label = "Custom Claude Code endpoint"
-            } else if token == "ANTHROPIC_AUTH_TOKEN" {
-                label = "Anthropic auth token"
-            } else if hasKey && key != "oauth" {
-                label = "Anthropic API key"
-            } else {
-                label = "Claude Code account"
-            }
-        default: throw CLIError.incompatible
-        }
-    }
-}
-
 final class ClaudeSession {
     private typealias Object = [String: Any]
     let pipe: AgentProcess
@@ -69,13 +9,13 @@ final class ClaudeSession {
     private let choices: [(model: ProviderModel, value: String)]
     var models: [ProviderModel] { choices.map { $0.model } }
 
-    init(pipe: AgentProcess, environment: [String: String]) throws {
+    init(pipe: AgentProcess, signIn: ClaudeSignIn, environment: [String: String]) throws {
         self.pipe = pipe
         let info = try Self.request("initialize", on: pipe)
         guard let account = info["account"] as? Object, let entries = info["models"] as? [Object] else {
             throw CLIError.incompatible
         }
-        route = try ClaudeRoute(account, environment: environment)
+        route = try ClaudeRoute(account, signIn: signIn, environment: environment)
 
         // Managed hooks can run even in safe mode with disableAllHooks. Check the effective policy
         // before giving the CLI any of the conversation.
@@ -246,6 +186,7 @@ final class ClaudeSession {
 }
 
 enum CLIError {
+    static let changed = AssistantError.notSetUp("The Claude Code account changed. Check the connection.")
     static let signIn = AssistantError.notSetUp("Check your Claude Code sign-in in Terminal.")
     static let incompatible = AssistantError.notSetUp("This Claude Code version is incompatible.")
     static let configuration = AssistantError.notSetUp("Check Claude Code settings in Terminal.")

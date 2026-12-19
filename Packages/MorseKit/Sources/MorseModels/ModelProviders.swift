@@ -16,7 +16,7 @@ public enum ProviderConnection: Hashable, Sendable {
         switch self {
         case .api(let provider): provider.name
         case .chatGPT: "ChatGPT"
-        case .claudeCLI: "Claude Code CLI"
+        case .claudeCLI: "Claude Code"
         }
     }
 

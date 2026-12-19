@@ -142,10 +142,18 @@ milliseconds, never text.
 ## Tests and evals
 
 `just test --filter ClaudeCLI` exercises an offline Assistant prototype. Tests inject a
-fake executable, temporary home and synthetic launch environment. Loading models starts a
-separate process without a task. The picker shows the reported account or provider type.
-The adapter checks the installation, account metadata, hook policy, tool servers and
-selected model again before writing any task content.
+fake executable, temporary home and synthetic launch environment. The Claude Code
+connection runs [`claude auth status`](https://code.claude.com/docs/en/cli-reference)
+with closed stdin at discovery and before each observation is sent. The picker shows
+the sign-in method reported by Claude Code. A saved login and an API key can coexist
+when the CLI identifies the key as active. Morse does not read credential files or
+initiate login. An unsuccessful status check, an unknown method or a change in the
+reported identity stops the request before the next text or image is written.
+
+Model discovery sends no task. Each new streaming process must agree with the status
+check on provider and compatible authentication sources. Morse also checks hook policy,
+tool servers and the selected model. These are separate checks. They cannot detect a
+change hidden behind identical metadata or prove which account will be charged.
 
 An explicit Assistant request starts a child on its first observation. It keeps the
 conversation in one private working directory across turns. A refused step or correction

@@ -322,8 +322,8 @@ public final class ProviderSettings {
         return true
     }
 
-    public var claudeBillingRoute: String? {
-        catalogs[.claudeCLI] == nil ? nil : assistant.providers.claudeCLI?.billingRoute
+    public var claudeSignInMethod: String? {
+        catalogs[.claudeCLI] == nil ? nil : assistant.providers.claudeCLI?.signInMethod
     }
 
     /// Discovery is explicit. A stale request cannot overwrite a newer catalog or a replaced credential.
@@ -370,6 +370,8 @@ public final class ProviderSettings {
                 throw CancellationError()
             }
             guard connection(item) == source else { throw error }
+            // A failed CLI refresh cannot keep offering a stale sign-in method.
+            if source == .claudeCLI { catalogs[source] = nil }
             switch error {
             case AssistantError.badKey: rejectKey(item)
             default: issues[item] = "Can’t check right now"

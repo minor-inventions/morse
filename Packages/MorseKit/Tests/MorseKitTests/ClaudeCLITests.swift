@@ -321,6 +321,11 @@ import Testing
         settings.assistant.attach(cli.client)
         try await settings.load(.claudeCLI)
         #expect(settings.assistant.selection == api)
+        try Data("{}".utf8).write(to: cli.root.appending(path: "newStatus"))
+        await #expect(throws: AssistantError.self) { try await settings.load(.claudeCLI) }
+        #expect(settings.claudeSignInMethod == nil)
+        #expect(settings.assistantOptions(.claudeCLI).isEmpty)
+        #expect(settings.assistant.selection == api)
         #expect(fixture.reopen().assistant.selection == api)
         #expect(!settings.quickItems.contains(.claudeCLI))
         #expect(fixture.keys.accounts == accounts)
@@ -332,6 +337,7 @@ import Testing
         fixture.defaults.set("claudeCode", forKey: "assistantBrain")
         let settings = fixture.providers
         let item = ProviderItem.claudeCLI
+        #expect(item.name == "Claude Code")
         let choice = ModelSelection(connection: .claudeCLI, modelID: "claude-test")
         #expect(!settings.all.contains(item))
         #expect(!settings.select(choice))
@@ -353,9 +359,9 @@ import Testing
         #expect(settings.keyAccount(for: item) == nil)
         #expect(item != .api(.anthropic))
         #expect(!item.supportsModel(.cleanup) && !item.supportsModel(.decisions))
-        #expect(settings.claudeBillingRoute == nil)
+        #expect(settings.claudeSignInMethod == nil)
         try await settings.load(.claudeCLI)
-        #expect(settings.claudeBillingRoute == "Claude Code account")
+        #expect(settings.claudeSignInMethod == "Claude.ai")
         #expect(!settings.assistant.isOn)
         #expect(settings.assistantOptions(item) == [choice])
         #expect(settings.models(.claudeCLI, for: .cleanup).isEmpty)

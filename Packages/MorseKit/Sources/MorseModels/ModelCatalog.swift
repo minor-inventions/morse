@@ -16,7 +16,7 @@ extension ModelProviders {
         var request: URLRequest
         switch connection {
         case .claudeCLI:
-            guard let claudeCLI else { throw AssistantError.notSetUp("Claude Code CLI is unavailable.") }
+            guard let claudeCLI else { throw AssistantError.notSetUp("Claude Code is unavailable.") }
             return try await claudeCLI.models()
         case .chatGPT(let id):
             return try await chatGPT.withAccess(to: id) { token in

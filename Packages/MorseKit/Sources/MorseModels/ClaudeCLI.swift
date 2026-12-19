@@ -30,7 +30,7 @@ final class ClaudeCLI: Sendable {
     private let environment: [String: String]
     fileprivate let timeout: TimeInterval
     private let account = Mutex<ClaudeRoute?>(nil)
-    var billingRoute: String? { account.withLock { $0?.label } }
+    var signInMethod: String? { account.withLock { $0?.label } }
 
     init(executable: URL, home: URL, timeout: TimeInterval = 90, environment: [String: String]) throws {
         guard executable.isFileURL, executable.baseURL == nil, executable.lastPathComponent == "claude" else {
@@ -76,30 +76,52 @@ final class ClaudeCLI: Sendable {
 
     /// Pin only the reported account metadata in memory. A refresh must never silently
     /// rebind a selected model to an API key, another workspace or a different backend.
-    fileprivate func session(_ pipe: AgentProcess, discovering: Bool = false) throws -> ClaudeSession {
-        let session = try ClaudeSession(pipe: pipe, environment: environment)
+    fileprivate func session(_ pipe: AgentProcess, signIn: ClaudeSignIn, discovering: Bool) throws -> ClaudeSession {
+        let session = try ClaudeSession(pipe: pipe, signIn: signIn, environment: environment)
         try account.withLock { pinned in
             if pinned != session.route && (pinned != nil || !discovering) {
-                throw AssistantError.notSetUp("The Claude Code account changed. Check the connection.")
+                throw CLIError.changed
             }
             pinned = session.route
         }
         return session
     }
 
-    fileprivate func launch(in workspace: URL, instructions: String? = nil) throws -> Process {
+    /// Ask the installed binary in the same launch context as print mode. Never
+    /// inspect its credentials, infer a login from files or launch a login prompt.
+    fileprivate func status(in workspace: URL, job: AgentJob) throws -> ClaudeSignIn {
+        let child = try process(in: workspace)
+        child.arguments = ["auth", "status"]
+        let probe = try AgentProcess(child, job: job, timeout: min(timeout, 5))
+        defer { probe.close() }
+        let result = try probe.response(limit: 64 * 1024)
+        guard result.status == 0 else { throw CLIError.signIn }
+        guard let status = try? JSONDecoder().decode(ClaudeSignIn.self, from: result.data) else {
+            throw CLIError.incompatible
+        }
+        guard status.loggedIn else { throw CLIError.signIn }
+        guard account.withLock({ $0 == nil || $0?.signIn == status }) else { throw CLIError.changed }
+        return status
+    }
+
+    private func process(in workspace: URL) throws -> Process {
         guard try Installation(executable) == installed else { throw CLIError.configuration }
         let process = Process()
         process.executableURL = executable
         process.currentDirectoryURL = workspace
         process.environment = environment.merging([
-            "TMPDIR": workspace.path, "LANG": "en_US.UTF-8",
+            "TMPDIR": workspace.path, "LANG": "en_US.UTF-8", "CLAUDE_CODE_SAFE_MODE": "1",
             "TERM": "dumb", "DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
             "CLAUDE_CODE_STARTUP_FAILURE_RESULTS": "1", "CLAUDE_CODE_SKIP_PROMPT_HISTORY": "1",
             "CLAUDE_CODE_DISABLE_AGENT_VIEW": "1", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
             "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1", "CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK": "1",
             "CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK": "1", "CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK": "1",
         ]) { _, fixed in fixed }
+        return process
+    }
+
+    fileprivate func launch(in workspace: URL, instructions: String?) throws -> Process {
+        let process = try process(in: workspace)
         // Safe mode keeps the CLI's sign-in while skipping user instructions, plugins and hooks.
         // The CLI can expand file mentions even with no tools. Disable attachments separately.
         // Request no fallback and independently reject any reported change of model.
@@ -124,7 +146,7 @@ final class ClaudeCLI: Sendable {
 struct ClaudeCLIPlanner: SessionPlanner {
     let client: ClaudeCLI
     let model: String
-    let provider = "Claude Code CLI"
+    let provider = "Claude Code"
 
     func openSession() -> any PlannerSession { ClaudeTask(client: client, model: model) }
 
@@ -179,7 +201,7 @@ private actor ClaudeTask: PlannerSession {
     }
 
     func reply(_ turn: PlannerTurn, once: Bool, receive: @Sendable (String) -> Void) async throws {
-        guard let model, client.billingRoute != nil else { throw CLIError.configuration }
+        guard let model, client.signInMethod != nil else { throw CLIError.configuration }
         try await withTaskCancellationHandler {
             do {
                 let connection = try connect(instructions: turn.instructions)
@@ -196,21 +218,23 @@ private actor ClaudeTask: PlannerSession {
 
     private func connect(instructions: String?) throws -> ClaudeSession {
         try job.check()
-        if let session {
-            try session.pipe.beginRequest(timeout: client.timeout)
-            return session
-        }
-        let manager = FileManager.default
-        let folder = manager.temporaryDirectory.appending(path: UUID().uuidString)
         do {
+            if let session, let workspace {
+                _ = try client.status(in: workspace, job: job)
+                try session.pipe.beginRequest(timeout: client.timeout)
+                return session
+            }
+            let manager = FileManager.default
+            let folder = manager.temporaryDirectory.appending(path: UUID().uuidString)
             try manager.createDirectory(
                 at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
             workspace = folder
+            let signIn = try client.status(in: folder, job: job)
             let child = try client.launch(in: folder, instructions: instructions)
             let started = try AgentProcess(
                 child, job: job, timeout: model == nil ? min(client.timeout, 20) : client.timeout)
             pipe = started
-            let connected = try client.session(started, discovering: model == nil)
+            let connected = try client.session(started, signIn: signIn, discovering: model == nil)
             if let model { try connected.select(model) }
             session = connected
             return connected

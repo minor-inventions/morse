@@ -95,8 +95,8 @@ struct CatalogPicker: View {
                     .accessibilityLabel("Choose a model")
                 }
             }
-            if source == .claudeCLI, let route = settings.claudeBillingRoute {
-                Text("Claude Code reports \(route). Usage may incur charges.").settingsNote()
+            if source == .claudeCLI, let method = settings.claudeSignInMethod {
+                Text("Claude Code sign-in · \(method)").settingsNote()
             }
             if source.usesPublicCatalog, !model.isEmpty { Text(model).settingsNote() }
             if let message {
