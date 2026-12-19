@@ -159,25 +159,28 @@ public final class AssistantSettings {
         updateSelection()
     }
 
-    #if DEBUG && !LIVE_TEST
-        /// Offer a connection without launching Claude Code or activating a saved selection.
-        public func offerInstalledClaudeCode() {
-            offerInstalledClaudeCode(
-                home: FileManager.default.homeDirectoryForCurrentUser, systemRoot: URL(fileURLWithPath: "/"),
-                environment: ProcessInfo.processInfo.environment)
-        }
-    #endif
+    public private(set) var claudeCodePath: String?
+    @ObservationIgnored private var closingClaude: Task<Void, Never>?
 
     func offerInstalledClaudeCode(home: URL, systemRoot: URL, environment: [String: String]) {
         guard providers.claudeCLI == nil else { return }
         providers.claudeCLI = .installed(home: home, systemRoot: systemRoot, environment: environment)
+        claudeCodePath = providers.claudeCLI?.installationURL.path
+    }
+
+    func withdrawClaudeCode() {
+        guard let client = providers.claudeCLI else { return }
+        closingClaude = client.stop(after: closingClaude)
+        providers.claudeCLI = nil
+        claudeCodePath = nil
+        profileRevision += 1
+        if cloud == .claudeCLI { brain = .off }
     }
 
     public func stopClaudeCode() async {
-        await providers.claudeCLI?.stop()
+        if let client = providers.claudeCLI { closingClaude = client.stop(after: closingClaude) }
+        await closingClaude?.value
     }
-
-    public var claudeCodePath: String? { providers.claudeCLI?.installationURL.path }
 
     private func saveDestination() {
         cutBrain = nil

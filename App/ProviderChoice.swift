@@ -33,7 +33,7 @@ struct SelectionReview: Equatable {
                     if assistant.liveEnabled {
                         lines.append("Live Mode will pause. Hold the Assistant shortcut for one request.")
                     }
-                    lines.append("After restarting Morse Dev, load models and confirm your choice again.")
+                    lines.append("After restarting Morse, load models and confirm your choice again.")
                 } else {
                     lines.append(AppModel.doItAccess)
                     if !assistant.supportsLive && assistant.liveRequested {

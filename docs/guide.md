@@ -310,8 +310,13 @@ your ChatGPT plan or an OpenAI, Anthropic or OpenRouter API key (shared with cle
 [Do it](#do-it) plans with it. A server on your Mac or the downloaded model can't plan.
 Voice and dictation cleanup keep their own settings.
 
-**Claude Code (standalone Debug builds of Morse Dev only).** The beta and stable
-downloads do not offer this connection. If Claude Code is installed and signed in,
+**Claude Code (Beta or standalone Debug builds of Morse Dev).** The installed app
+offers this connection while **Settings → Updates → Beta** is selected. Joining Beta
+doesn’t run Claude Code. Switching to Stable stops any Claude Code request, removes
+the connection and leaves Assistant off if it was using Claude Code. This applies
+even while you’re still on the same build. Other providers keep their settings.
+
+If Claude Code is installed and signed in,
 open **Settings → Assistant → Other providers… → Claude Code → Choose assistant model…**.
 Check the installation path, click **Load models** and check the sign-in method reported
 by Claude Code. Pick a model, click **Continue**, review what it receives and click
@@ -459,7 +464,7 @@ asked again, once per request, except with Claude Code, which stops on an interr
 After steps ran, an empty reply once that retry is used ends the request as failed ("The planner
 stopped replying"), never as done, since the task may or may not have finished. The planner is
 the assistant's model (Settings → Assistant): your ChatGPT plan or OpenAI, Anthropic or OpenRouter with your
-key. Standalone Debug builds of Morse Dev also offer Claude Code for single requests. A local model
+key. Beta and standalone Debug builds of Morse Dev also offer Claude Code for single requests. A local model
 can't plan these yet. Outside Live, a request that only opens something ("open Gmail",
 "go to example.com", "open Safari", "search the web for …") opens it at once: the look Morse
 started when you pressed the key is dropped unused, and nothing goes to the planner. A web search said this way opens Google
@@ -547,7 +552,7 @@ like Raycast, Maccy and Paste don't keep it, and never sent to your other device
 Universal Clipboard. After a private paste Morse restores the previous clipboard
 on this Mac only, or clears it if it was marked as a password too. A newer copy wins.
 
-The Anthropic API connection uses the key you choose in Morse. In standalone Debug builds of Morse Dev,
+The Anthropic API connection uses the key you choose in Morse. On Beta and in standalone Debug builds of Morse Dev,
 **Claude Code** uses the installed program’s own sign-in and configured provider.
 Morse passes your Mac account name to the local CLI through the `USER` environment
 variable so it can find your saved login. Morse leaves that name out of the task prompt.

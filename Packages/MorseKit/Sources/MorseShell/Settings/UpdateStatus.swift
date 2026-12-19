@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 
 /// Which feed a release build follows. Stable is the default; Beta is opt-in.
 public enum UpdateChannel: String, Sendable {
@@ -31,6 +32,12 @@ public struct UpdateStatus: Sendable, Equatable {
             channel = nil
         }
         staysOnBeta = channel == .stable && leftBetaAt != nil && leftBetaAt == build
+    }
+
+    /// Stable can run the exact same build as Beta, even immediately after leaving it.
+    public func offersClaudeCode(launch: AppLaunch, debug: Bool, testing: Bool) -> Bool {
+        guard !testing else { return false }
+        return debug ? launch == .standalone : launch == .installed && channel == .beta
     }
 
     /// The Settings row: "0.4.0 (286) · Beta".

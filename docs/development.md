@@ -172,9 +172,12 @@ Completion, failure or cancellation closes the pipes and removes the temporary d
 There is no standby process, Cleanup or Decisions adapter. Latency and eligibility for
 automatic calls are unverified.
 
-Only a standalone Debug build of Morse Dev offers the installed CLI. The app excludes
-discovery from Release builds even with the Dev bundle ID, from beta downloads, and
-from companion, startup check, snapshot and live-test runs. It looks for an executable at
+The installed app follows the configured Beta update channel, including on restart.
+A build number cannot distinguish Beta from Stable. Leaving Beta cancels discovery
+and requests, clears the active account and catalog from Morse and keeps the saved
+model name for a future review. The CLI’s sign-in is unchanged. A standalone Debug
+build of Morse Dev also offers this connection. Release builds with the Dev bundle ID,
+companions, snapshots and live-test runs skip it. Morse looks for an executable at
 `~/.local/bin/claude`, `/opt/homebrew/bin/claude`, `/usr/local/bin/claude`, then
 `~/.local/share/mise/installs/claude/latest/claude`. It never searches the shell path.
 The first match stays pinned until restart. Loading models is explicit. Each new task
@@ -201,11 +204,12 @@ Code](https://code.claude.com/docs/en/legal-and-compliance) describe hosting the
 binary with all sign-in choices and direct billing. Anthropic describes
 [`claude -p`](https://code.claude.com/docs/en/headless) as an Agent SDK interface.
 [SDK guidance](https://platform.claude.com/docs/en/agent-sdk/overview) restricts offering
-Claude login or plan limits without prior approval. Here a developer explicitly runs
+Claude login or plan limits without prior approval. Here the user explicitly runs
 a task through their own local installation. Morse offers no login, credential relay,
 hosted service or plan entitlement. The CLI handles authentication and payment choices.
 These sources do not specifically address repeated observations inside one local
-planner task. This is not an approval for distribution or automated use.
+planner task. Distribution is subject to [Anthropic’s Commercial
+Terms](https://www.anthropic.com/legal/commercial-terms) or another applicable agreement.
 The tests exercise selected auth and provider settings
 with fakes. They cannot verify every login method, actual billing, managed settings,
 attachment handling, logs, history or remote sharing.

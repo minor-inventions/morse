@@ -11,6 +11,21 @@ extension ProviderSettings {
         return jobs
     }
 
+    /// Joining Beta only discovers the executable. Leaving invalidates even an
+    /// in-flight catalog request, an open selection review or an active planner.
+    public func setClaudeCodeAvailable(_ available: Bool) {
+        if available {
+            assistant.offerInstalledClaudeCode(
+                home: FileManager.default.homeDirectoryForCurrentUser, systemRoot: URL(fileURLWithPath: "/"),
+                environment: ProcessInfo.processInfo.environment)
+        } else if assistant.claudeCodePath != nil {
+            requests[.claudeCLI] = nil
+            catalogs[.claudeCLI] = nil
+            issues[.claudeCLI] = nil
+            assistant.withdrawClaudeCode()
+        }
+    }
+
     /// A successful check can offer a catalog before the first model is chosen. A list of models on one account still counts as one choice.
     public var quickItems: [ProviderItem] {
         guard assistant.isOn, let current = assistant.selection else { return [] }

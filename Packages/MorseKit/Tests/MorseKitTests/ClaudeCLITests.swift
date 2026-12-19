@@ -332,7 +332,7 @@ import Testing
         let session = ClaudeCLIPlanner(client: cli.client, model: "claude-test").openSession()
         var iterator = session.plan(Self.turn).makeAsyncIterator()
         try #require(try await iterator.next() == "First.")
-        await cli.client.stop()
+        await cli.client.stop().value
         #expect(FileManager.default.fileExists(atPath: cli.root.appending(path: "closed").path))
         #expect(try cli.lines("workspace").allSatisfy { !FileManager.default.fileExists(atPath: $0) })
         await #expect(throws: CancellationError.self) { _ = try await cli.client.models() }

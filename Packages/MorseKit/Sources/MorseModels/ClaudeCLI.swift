@@ -91,13 +91,16 @@ final class ClaudeCLI: Sendable {
     // first, then interrupt all readers before awaiting any on their shared serial queue.
     fileprivate let active = Mutex<[ClaudeTask]?>([])
 
-    func stop() async {
+    func stop(after previous: Task<Void, Never>? = nil) -> Task<Void, Never> {
         let tasks = active.withLock { active in
             defer { active = nil }
             return active ?? []
         }
         for task in tasks { task.interrupt() }
-        for task in tasks { await task.close() }
+        return Task {
+            for task in tasks { await task.close() }
+            await previous?.value
+        }
     }
 
     /// Pin only the reported account metadata in memory. A refresh must never silently

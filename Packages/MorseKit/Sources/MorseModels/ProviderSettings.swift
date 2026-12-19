@@ -104,7 +104,7 @@ public final class ProviderSettings {
 
     public var all: [ProviderItem] {
         let plans: [ProviderItem] = assistant.chatGPTIDs.map { .chatGPT($0) } + [.chatGPT(nil)]
-        let cli: [ProviderItem] = assistant.providers.claudeCLI == nil ? [] : [.claudeCLI]
+        let cli: [ProviderItem] = assistant.claudeCodePath == nil ? [] : [.claudeCLI]
         return plans + CleanupProvider.all.map(ProviderItem.api) + cli
     }
 
@@ -117,7 +117,7 @@ public final class ProviderSettings {
     public func connection(_ item: ProviderItem) -> ProviderConnection? {
         switch item {
         case .chatGPT(let id?): return .chatGPT(id)
-        case .claudeCLI: return assistant.providers.claudeCLI == nil ? nil : .claudeCLI
+        case .claudeCLI: return assistant.claudeCodePath == nil ? nil : .claudeCLI
         default: return item.cloud?.apiConnection
         }
     }
@@ -293,7 +293,7 @@ public final class ProviderSettings {
         guard source.item.supportsModel(.assistant), !choice.modelID.isEmpty else { return false }
         switch source {
         case .claudeCLI:
-            guard assistant.providers.claudeCLI != nil, catalogs[source] != nil else { return false }
+            guard assistant.claudeCodePath != nil, catalogs[source] != nil else { return false }
         case .api(let provider):
             guard canUse(provider) else { return false }
         case .chatGPT:

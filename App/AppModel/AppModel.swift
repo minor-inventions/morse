@@ -162,11 +162,6 @@ final class AppModel {
         let text = DownloadedText.app(removesReplaced: !testing && AppDefaults.launch.acceptsInput)
         library = LocalLibrary(text: text)
         providers = ProviderSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys, localText: text)
-        #if DEBUG && !LIVE_TEST
-            if !testing, !AppDefaults.startupCheck, AppDefaults.launch == .standalone {
-                providers.assistant.offerInstalledClaudeCode()
-            }
-        #endif
         dictation = DictationSession(
             audio: audio, speechModels: speechModels, providers: providers, words: AppDefaults.dictionary)
         keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
