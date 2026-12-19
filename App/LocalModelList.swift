@@ -309,7 +309,7 @@ struct ModelLine<Controls: View>: View {
 
 extension SpeechModels {
     var modeDetail: String {
-        ultraMode == .english ? "Formats numbers and code" : "25 languages, including English"
+        ultraMode == .english ? "Formats numbers & code" : "Works with 25 languages"
     }
 }
 
