@@ -170,7 +170,9 @@ extension OpenRouterTests {
         #expect(settings.select(.init(connection: .anthropic, modelID: "planner")))
         fixture.defaults.set("openRouter", forKey: DecisionModel.key)
         fixture.defaults.set("judge", forKey: DecisionModel.routerKey)
-        let gate = Decisions(model: DecisionModel.savedDecider(in: fixture.defaults, providers: settings))
+        // Hold the deadline while the catalog is suspended so revocation decides the result.
+        let judge = DecisionModel.savedDecider(in: fixture.defaults, providers: settings)
+        let gate = Decisions(model: judge, clock: ManualClock())
         let pending = Task { await gate.decide([.risk], in: DecisionContext()) }
         for await _ in http.started.stream {}
         try settings.saveKey("updated", for: .api(.openRouter))

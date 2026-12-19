@@ -40,6 +40,10 @@ struct ConnectionDetail: View {
             }
             if case .chatGPT = item {
                 ChatGPTAccountField(model: model, item: item, show: show)
+            } else if item == .claudeCLI {
+                Text("Sign in through Claude Code in Terminal. Loading models sends no task.").settingsNote()
+                Button("Choose assistant model…") { MainWindow.settings.push(.editor(.assistant, item)) }
+                    .settingsLink()
             } else {
                 keyEditor
             }

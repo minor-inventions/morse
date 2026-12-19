@@ -20,10 +20,10 @@ public final class AssistantSettings {
 
     /// The cloud providers with an assistant adapter.
     public enum Cloud: String, CaseIterable, Sendable {
-        case openAI, anthropic, chatGPT, openRouter
+        case openAI, anthropic, chatGPT, openRouter, claudeCLI
 
         package var preset: CleanupProvider? { CleanupProvider.all.first { $0.assistant == self } }
-        public var name: String { preset?.name ?? "ChatGPT" }
+        public var name: String { self == .claudeCLI ? ProviderConnection.claudeCLI.name : preset?.name ?? "ChatGPT" }
         var apiConnection: ProviderConnection? { preset.map(ProviderConnection.api) }
         public var suggestedModel: String { preset?.models.first?.id ?? "" }
 
@@ -32,10 +32,16 @@ public final class AssistantSettings {
         var distinctMode: Bool { self != .openAI && self != .anthropic }
     }
 
+    /// Keep the user's Live preference while a single-request planner is selected.
+    public var supportsLive: Bool { cloud != .claudeCLI }
     public var liveEnabled: Bool {
+        get { supportsLive && liveRequested }
+        set { liveRequested = newValue }
+    }
+    public private(set) var liveRequested: Bool {
         didSet {
             defaults.set(liveModel.rawValue, forKey: "assistantLiveModel")
-            defaults.set(liveEnabled, forKey: "assistantLiveEnabled")
+            defaults.set(liveRequested, forKey: "assistantLiveEnabled")
             onLiveChange?()
         }
     }
@@ -125,7 +131,7 @@ public final class AssistantSettings {
         self.localText = localText
         let savedLive = defaults.string(forKey: "assistantLiveModel").flatMap(LiveModel.init(rawValue:))
         liveModel = savedLive ?? .openAI
-        liveEnabled = savedLive != nil && defaults.bool(forKey: "assistantLiveEnabled")
+        liveRequested = savedLive != nil && defaults.bool(forKey: "assistantLiveEnabled")
         liveIdle = LiveIdle(rawValue: defaults.integer(forKey: "assistantLiveIdle")) ?? .minute
         let stored = defaults.string(forKey: Keys.cloud)
         let savedCloud = stored.flatMap(Cloud.init(rawValue:)) ?? .openAI
@@ -133,7 +139,9 @@ public final class AssistantSettings {
         let savedBrain =
             savedCloud.distinctMode && mode == savedCloud.rawValue
             ? Brain.cloud : mode.flatMap(Brain.init(rawValue:)) ?? .off
-        brain = stored.map { Cloud(rawValue: $0) == nil } == true ? .off : savedBrain
+        // A CLI account can change outside Morse. Never resume one from preferences.
+        let unavailable = savedCloud == .claudeCLI || stored.map { Cloud(rawValue: $0) == nil } == true
+        brain = unavailable ? .off : savedBrain
         cloud = savedCloud
         let paused = mode?.hasPrefix("paused.") == true
         let cut = mode.flatMap { AssistantSettings.cutBrains[paused ? String($0.dropFirst("paused.".count)) : $0] }
@@ -149,6 +157,28 @@ public final class AssistantSettings {
         cloudModels = defaults.dictionary(forKey: Keys.models) as? [String: String] ?? [:]
         localVoice = defaults.string(forKey: Keys.localVoice).flatMap(LocalVoice.init(rawValue:)) ?? .kokoro
         updateSelection()
+    }
+
+    public private(set) var claudeCodePath: String?
+    @ObservationIgnored private var closingClaude: Task<Void, Never>?
+
+    func offerInstalledClaudeCode(home: URL, systemRoot: URL, environment: [String: String]) {
+        guard providers.claudeCLI == nil else { return }
+        providers.claudeCLI = .installed(home: home, systemRoot: systemRoot, environment: environment)
+        claudeCodePath = providers.claudeCLI?.installationURL.path
+    }
+
+    func withdrawClaudeCode() {
+        guard let client = providers.claudeCLI else { return }
+        closingClaude = client.stop(after: closingClaude)
+        providers.claudeCLI = nil
+        claudeCodePath = nil
+        profileRevision += 1
+    }
+
+    public func stopClaudeCode() async {
+        withdrawClaudeCode()
+        await closingClaude?.value
     }
 
     private func saveDestination() {
@@ -204,7 +234,10 @@ public final class AssistantSettings {
     }
 
     public var pausedSelection: ModelSelection? {
-        guard brain == .off, let mode = defaults.string(forKey: Keys.brain), mode.hasPrefix("paused.") else {
+        // Claude Code always needs the sign-in and destination review, even after a pause.
+        guard brain == .off, cloud != .claudeCLI,
+            let mode = defaults.string(forKey: Keys.brain), mode.hasPrefix("paused.")
+        else {
             return nil
         }
         let name = String(mode.dropFirst("paused.".count))
@@ -222,6 +255,7 @@ public final class AssistantSettings {
                 guard let chatGPTAccount, chatGPTAccount.status == .ready else { return nil }
                 return .chatGPT(chatGPTAccount.id)
             }
+            if cloud == .claudeCLI { return providers.claudeCLI == nil ? nil : .claudeCLI }
             return cloud.apiConnection
         }
     }

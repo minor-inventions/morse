@@ -11,10 +11,26 @@ extension ProviderSettings {
         return jobs
     }
 
+    /// Joining Beta only discovers the executable. Leaving invalidates even an
+    /// in-flight catalog request, an open selection review or an active planner.
+    public func setClaudeCodeAvailable(_ available: Bool) {
+        if available {
+            assistant.offerInstalledClaudeCode(
+                home: FileManager.default.homeDirectoryForCurrentUser, systemRoot: URL(fileURLWithPath: "/"),
+                environment: ProcessInfo.processInfo.environment)
+        } else if assistant.claudeCodePath != nil {
+            requests[.claudeCLI] = nil
+            catalogs[.claudeCLI] = nil
+            issues[.claudeCLI] = nil
+            assistant.withdrawClaudeCode()
+            if assistant.cloud == .claudeCLI { assistant.brain = .off }
+        }
+    }
+
     /// A successful check can offer a catalog before the first model is chosen. A list of models on one account still counts as one choice.
     public var quickItems: [ProviderItem] {
         guard assistant.isOn, let current = assistant.selection else { return [] }
-        let ready = all.filter { !assistantOptions($0).isEmpty }
+        let ready = all.filter { $0 != .claudeCLI && !assistantOptions($0).isEmpty }
         return ready.count > 1 && ready.contains(current.connection.item) ? ready : []
     }
 
@@ -62,5 +78,21 @@ extension ProviderSettings {
             !list.contains(where: { $0.id == cleanup.model && $0.supports(.cleanup) })
         else { return }
         cleanup.model = ""
+    }
+}
+
+extension ProviderSettings {
+    public var configured: [ProviderItem] {
+        all.filter { item in
+            if item == .onDevice || item == .chatGPT(nil) { return false }
+            if case .chatGPT = item { return true }
+            if item == .claudeCLI { return catalogs[.claudeCLI] != nil || !usedFor(item).isEmpty }
+            if case .api(let provider) = item, provider.editableAddress {
+                // Keys are scoped to a host. An optional localhost key doesn't
+                // mean every suggested port on that host is configured.
+                return cleanup.hasServer(provider)
+            }
+            return hasKey(item) || !usedFor(item).isEmpty
+        }
     }
 }

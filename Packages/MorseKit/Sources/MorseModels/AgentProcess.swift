@@ -2,15 +2,24 @@ import Foundation
 import MorseCore
 import Synchronization
 
-private final class AgentJob: Sendable {
-    private let stopped = Atomic(false)
-    func cancel() { stopped.store(true, ordering: .relaxed) }
+final class AgentJob: Sendable {
+    private let stopped = Mutex(false)
+    func cancel() { stopped.withLock { $0 = true } }
     func check() throws {
-        if stopped.load(ordering: .relaxed) { throw CancellationError() }
+        if stopped.withLock({ $0 }) { throw CancellationError() }
+    }
+
+    /// Cancellation can happen while poll waits for space. Serialize only the
+    /// nonblocking write with cancellation, never the wait for the reader.
+    func writeIfActive(_ file: Int32, _ bytes: UnsafeRawPointer, _ count: Int) throws -> Int {
+        try stopped.withLock { stopped in
+            guard !stopped else { throw CancellationError() }
+            return write(file, bytes, count)
+        }
     }
 }
 
-/// A long-lived local helper's pipes (Control's Cua Driver): newline-framed JSON in and out,
+/// A helper or planner's pipes: newline-framed JSON in and out,
 /// with a deadline per request. All blocking I/O runs on its owner's serial queue. Neither a
 /// line of its output nor its command line should ever appear in the app log.
 package final class AgentProcess {
@@ -22,9 +31,13 @@ package final class AgentProcess {
     private var pending = Data()
 
     /// One serial owner, and a separate deadline per transaction (`beginRequest`).
-    package init(helper child: Process, timeout: TimeInterval) throws {
+    package convenience init(helper child: Process, timeout: TimeInterval) throws {
+        try self.init(child, job: AgentJob(), timeout: timeout)
+    }
+
+    init(_ child: Process, job: AgentJob, timeout: TimeInterval) throws {
         self.child = child
-        job = AgentJob()
+        self.job = job
         deadline = .now + .seconds(timeout)
         child.standardInput = input
         child.standardOutput = output
@@ -55,6 +68,17 @@ package final class AgentProcess {
         if child.isRunning { kill(child.processIdentifier, SIGKILL) }
     }
 
+    /// The request deadline may have passed. Give the agent one nonblocking
+    /// cancellation notification, then close its input even if it stopped reading.
+    func cancel(_ message: [String: Any]) {
+        guard var frame = try? JSONSerialization.data(withJSONObject: message) else { return }
+        frame.append(10)
+        let file = input.fileHandleForWriting.fileDescriptor
+        var item = pollfd(fd: file, events: Int16(POLLOUT), revents: 0)
+        guard poll(&item, 1, 0) == 1, item.revents == item.events else { return }
+        _ = frame.withUnsafeBytes { write(file, $0.baseAddress, $0.count) }
+    }
+
     private func wait(_ file: Int32, for events: Int32) throws {
         var item = pollfd(fd: file, events: Int16(events), revents: 0)
         while true {
@@ -62,9 +86,35 @@ package final class AgentProcess {
             guard .now < deadline else { throw AssistantError.timeout }
             let count = poll(&item, 1, 50)
             if count == 0 || (count < 0 && errno == EINTR) { continue }
+            try job.check()
+            guard .now < deadline else { throw AssistantError.timeout }
             guard count > 0, item.revents & item.events != 0 else { throw AssistantError.cutOff }
             return
         }
+    }
+
+    /// A short-lived probe has no input and returns one document, possibly across
+    /// several lines. Drain before waiting for exit so a full pipe cannot deadlock it.
+    func response(limit: Int) throws -> (data: Data, status: Int32) {
+        try input.fileHandleForWriting.close()
+        let file = output.fileHandleForReading.fileDescriptor
+        var data = Data()
+        var bytes = [UInt8](repeating: 0, count: 4096)
+        while true {
+            try wait(file, for: POLLIN | POLLHUP)
+            let count = read(file, &bytes, bytes.count)
+            if count < 0 && errno == EINTR { continue }
+            guard count >= 0, data.count + count <= limit else { throw AssistantError.cutOff }
+            if count == 0 { break }
+            data.append(contentsOf: bytes.prefix(count))
+        }
+        while child.isRunning {
+            try job.check()
+            guard .now < deadline else { throw AssistantError.timeout }
+            Thread.sleep(forTimeInterval: 0.01)
+        }
+        guard child.terminationReason == .exit else { throw AssistantError.cutOff }
+        return (data, child.terminationStatus)
     }
 
     package func send(_ message: [String: Any]) throws {
@@ -75,7 +125,7 @@ package final class AgentProcess {
             var offset = 0
             while offset < bytes.count {
                 try wait(file, for: POLLOUT)
-                let count = write(file, bytes.baseAddress!.advanced(by: offset), bytes.count - offset)
+                let count = try job.writeIfActive(file, bytes.baseAddress!.advanced(by: offset), bytes.count - offset)
                 if count < 0, errno == EAGAIN || errno == EINTR { continue }
                 guard count > 0 else { throw AssistantError.cutOff }
                 offset += count

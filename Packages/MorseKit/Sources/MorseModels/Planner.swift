@@ -35,6 +35,8 @@ public protocol Planner: Sendable {
     var provider: String { get }
     /// The provider's model id.
     var model: String { get }
+    /// A task-scoped connection can decline prior chat before the history is read.
+    func task(_ request: String, withHistory: @autoclosure () -> String) -> String
     func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error>
     /// Opens the connection the first turn will ride (`Warmup`), while the user is still
     /// talking: no key, request or screen goes with it. How long it took, or nil.
@@ -42,7 +44,18 @@ public protocol Planner: Sendable {
 }
 
 extension Planner {
+    public func task(_ request: String, withHistory: @autoclosure () -> String) -> String { withHistory() }
     public func warm() async -> Duration? { nil }
+}
+
+/// A conversation belongs to one foreground request. Other planners remain stateless.
+package protocol SessionPlanner: Planner {
+    func openSession() -> any PlannerSession
+}
+
+package protocol PlannerSession: Sendable {
+    func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error>
+    func close() async
 }
 
 /// The planners Morse has, each a thin client of one provider's streaming API.
@@ -82,6 +95,9 @@ extension ModelProviders {
         guard !model.isEmpty else { throw AssistantError(CleanupError.noModel) }
         let override = effort.flatMap { selection.supportedEfforts.contains($0) ? $0 : nil }
         switch selection.connection {
+        case .claudeCLI:
+            guard let claudeCLI else { throw AssistantError.notSetUp("Claude Code is unavailable.") }
+            return ClaudeCLIPlanner(client: claudeCLI, model: model)
         case .chatGPT(let id):
             return ResponsesPlanner(model: model, access: .plan(id, chatGPT, renew: true), http: http, effort: override)
         case .api(let provider):
@@ -90,7 +106,7 @@ extension ModelProviders {
             switch provider.assistant {
             case .openRouter:
                 return OpenRouterPlanner(model: model, key: key, http: http, catalog: router, effort: override)
-            case .chatGPT, nil: throw AssistantError.badModel
+            case .chatGPT, .claudeCLI, nil: throw AssistantError.badModel
             case .openAI:
                 return ResponsesPlanner(
                     model: model, access: .key(key), http: http, effort: override)

@@ -56,6 +56,13 @@ final class Updates: NSObject, SPUUpdaterDelegate {
     }
 
     private var build: String? { bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String }
+    @ObservationIgnored private var channelChanged: ((UpdateStatus) -> Void)?
+
+    func followChannel(_ changed: @escaping (UpdateStatus) -> Void) {
+        channelChanged = changed
+        changed(status)
+    }
+
     private var betaEnabled: Bool { feed.hasBeta && beta }
 
     /// Follows Stable or Beta. Leaving the beta remembers this build, so the page can say
@@ -72,6 +79,7 @@ final class Updates: NSObject, SPUUpdaterDelegate {
         }
         defaults.set(beta, forKey: UpdateFeed.betaUpdatesKey)
         defaults.set(leftBetaAt, forKey: UpdateFeed.leftBetaAtKey)
+        channelChanged?(status)
         if beta { checkNow() }
     }
 

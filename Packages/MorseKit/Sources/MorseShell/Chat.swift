@@ -153,10 +153,13 @@ public enum Chat {
     public struct Choices: Equatable, Sendable {
         public var entry: Int
         public var answers: [String]
+        let readOnly: Bool
+        public var buttons: [String] { readOnly ? [] : answers }
 
-        public init(entry: Int, answers: [String]) {
+        public init(entry: Int, answers: [String], readOnly: Bool = false) {
             self.entry = entry
             self.answers = answers
+            self.readOnly = readOnly
         }
     }
 
@@ -178,11 +181,15 @@ public enum Chat {
         let newest = history.first(where: \.isAssistant)?.id
         for entry in kept {
             let current = live == nil && entry.id == newest && entry.id == choices?.entry && answerable(entry, now: now)
-            let offered = current ? choices?.answers : nil
+            let offered = current ? choices : nil
+            var reply = entry.answer.flatMap { $0.isEmpty ? nil : $0 }
+            if let offered, offered.readOnly, !offered.answers.isEmpty {
+                reply = ([reply].compactMap { $0 } + offered.answers).joined(separator: "\n")
+            }
             turns.append(
                 Turn(
                     id: "\(entry.id)", day: label(for: entry.date), request: entry.text, steps: entry.steps ?? [],
-                    reply: entry.answer.flatMap { $0.isEmpty ? nil : $0 }, choices: offered ?? [],
+                    reply: reply, choices: offered?.buttons ?? [],
                     fullTyping: entry.fullTyping ?? [:], corrections: entry.corrections ?? []))
         }
         if let live {

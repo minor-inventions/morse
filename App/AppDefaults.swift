@@ -15,16 +15,19 @@ enum AppDefaults {
         #else
             let testingBuild = false
         #endif
-        let environment = ProcessInfo.processInfo.environment
-        let capture =
-            environment["MORSE_SNAPSHOTS"] != nil || environment["MORSE_SNAPSHOT_FILM"] != nil
-            || environment["MORSE_PILL_STAGE"] == "1"
+        let capture = captureRequested
         return AppLaunch(
             bundleID: Bundle.main.bundleIdentifier, testingBuild: testingBuild, snapshot: capture,
             releaseRunning: !capture
                 && !NSRunningApplication.runningApplications(
                     withBundleIdentifier: AppIdentity.release.bundleID
                 ).isEmpty)
+    }()
+
+    static let captureRequested: Bool = {
+        let environment = ProcessInfo.processInfo.environment
+        return environment["MORSE_SNAPSHOTS"] != nil || environment["MORSE_SNAPSHOT_FILM"] != nil
+            || environment["MORSE_PILL_STAGE"] == "1"
     }()
 
     static let snapshotting = launch == .snapshot

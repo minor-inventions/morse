@@ -296,7 +296,7 @@ It touches nothing else; if a removal fails, it tries again at the next two laun
 An assistant set to Codex, which used OpenAI, moves at that launch to the ChatGPT plan you
 signed in to in Morse, with the recommended model. One set to Claude Code or Antigravity
 stays off, as does Codex without a ChatGPT plan or with Assistant turned off, and
-**Settings → Assistant** says that it is no longer supported, so you choose what's next.
+**Settings → Assistant** lets you choose what to use next.
 
 With Assistant on and at least two assistants configured, click the Morse menu bar
 icon and use **Assistant** below recent dictations to switch. The row is disabled
@@ -315,9 +315,27 @@ A direct correction like “Old.swift, no, New.swift” can keep just the replac
 
 **Choose an assistant model (optional, off by default).** In **Settings → Assistant**, pick
 your ChatGPT plan or an OpenAI, Anthropic or OpenRouter API key (shared with cleanup).
-[Do it](#do-it) plans with it. Those are the only choices: a server on your Mac or the
-downloaded model can't plan, and an assistant an earlier Morse had set to either is off until
-you pick one. Voice and dictation cleanup keep their own settings.
+[Do it](#do-it) plans with it. A server on your Mac or the downloaded model can't plan.
+Voice and dictation cleanup keep their own settings.
+
+**Claude Code (Beta or standalone Debug builds of Morse Dev).** The installed app
+offers this connection while **Settings → Updates → Beta** is selected. Joining Beta
+doesn’t run Claude Code. Switching to Stable stops any Claude Code request, removes
+the connection and leaves Assistant off if it was using Claude Code. This applies
+even while you’re still on the same build. Other providers keep their settings.
+
+If Claude Code is installed and signed in,
+open **Settings → Assistant → Other providers… → Claude Code → Choose assistant model…**.
+Check the installation path, click **Load models** and check the sign-in method reported
+by Claude Code. Pick a model, click **Continue**, review what it receives and click
+**Use for Assistant**. In **Assistant → Open Chat**, send a self-contained request.
+Morse remembers the model, but Assistant stays off after restarting until you reload
+models and confirm. Use Settings to switch away. Claude Code is excluded from quick
+switching, Cleanup, Live Mode and the decision model. The separate Anthropic API choice keeps its key.
+
+While Claude Code is selected, hold the shortcut for one request and release to send.
+Morse keeps your Live Mode preference. If Live was on, switching back to a compatible
+assistant restores it. The next shortcut press starts sharing your mic and screen.
 
 **OpenRouter.** Save the key once under Providers. Under Cleanup or Assistant, choose
 **Search models…**, then **Load models**. Search the list and review your choice.
@@ -434,8 +452,10 @@ people named Priya, say), it asks, and the card shows the answers it found as bu
 question. Click one within 10 minutes, or type or say your answer. If you sent a request
 from the card in Drive, the message field comes back when Morse asks a question, even
 when there are no buttons.
-A request within 10 minutes of the last one is a
-follow-up ("now send it"): see Privacy for what goes with it. Change the key in **Settings → Shortcuts**.
+Outside Live, a request within 10 minutes of the last one is a
+follow-up ("now send it"), except with Claude Code. With Claude Code selected, the card shows
+choices as text. Include the full request again when answering a question after a task ends. See Privacy for what goes
+with it. Change the key in **Settings → Shortcuts**.
 
 How it works: Morse looks at the screen (a picture of the whole display and the controls of
 the app it works in, numbered: the app in front, or the one it just opened) while you talk,
@@ -448,11 +468,12 @@ command left out), the clicks, typing and keys after it wait for the next look. 
 that changes the screen, Morse waits for the screen to settle (at most 1.5 s) and looks again,
 up to 10 times per request. A turn interrupted by your correction gets another look.
 A reply that comes back empty or cut off before anything ran is
-asked again, once per request.
+asked again, once per request, except with Claude Code, which stops on an interrupted stream.
 After steps ran, an empty reply once that retry is used ends the request as failed ("The planner
 stopped replying"), never as done, since the task may or may not have finished. The planner is
 the assistant's model (Settings → Assistant): your ChatGPT plan or OpenAI, Anthropic or OpenRouter with your
-key. A local model can't plan these yet. Outside Live, a request that only opens something ("open Gmail",
+key. Beta and standalone Debug builds of Morse Dev also offer Claude Code for single requests. A local model
+can't plan these yet. Outside Live, a request that only opens something ("open Gmail",
 "go to example.com", "open Safari", "search the web for …") opens it at once: the look Morse
 started when you pressed the key is dropped unused, and nothing goes to the planner. A web search said this way opens Google
 in your browser. With a password showing, nothing opens.
@@ -651,7 +672,21 @@ like Raycast, Maccy and Paste don't keep it, and never sent to your other device
 Universal Clipboard. After a private paste Morse restores the previous clipboard
 on this Mac only, or clears it if it was marked as a password too. A newer copy wins.
 
-It goes online for these, and nothing else:
+The Anthropic API connection uses the key you choose in Morse. On Beta and in standalone Debug builds of Morse Dev,
+**Claude Code** uses the installed program’s own sign-in and configured provider.
+Morse passes your Mac account name to the local CLI through the `USER` environment
+variable so it can find your saved login. Morse leaves that name out of the task prompt.
+Its sign-in method alone cannot tell you how a request will be charged.
+
+Morse goes online for these purposes:
+- **Load models** for Claude Code runs the CLI to check sign-in and available models.
+  No task goes with that check. When you send a task, Claude Code receives the Do it
+  context below, including the screen if available. Morse uses a fresh temporary
+  folder per task and requests no session persistence. It keeps its usual local chat
+  history. Claude Code reports active tools and skills after the first input. Morse
+  rejects unexpected capabilities but cannot verify which plugins ran or what the CLI
+  or its provider logs, retains or shares. Check the [Claude Code data
+  policies](https://code.claude.com/docs/en/data-usage) and your provider’s settings.
 - Downloading models: the speech models, Gemma 4 E2B (by itself if cleanup
   still uses Qwen3, which it replaces), EmbeddingGemma 2 (on request) and the Kokoro voice, each from a fixed version on
   Hugging Face, checked against hashes built into Morse.
@@ -673,9 +708,9 @@ It goes online for these, and nothing else:
   controls (their names, values and places; a password field's place only, never its name or
   contents) and the steps taken so far, once per look, only while the request runs.
   If you choose a thinking effort, Morse sends that level with each planning request to
-  your selected provider. Changing the level itself sends nothing. Outside Live, a request
-  within 10 minutes of the one before also carries the earlier requests of that conversation
-  (up to 3), your corrections and Morse's replies as text. Steps and screens stay out of
+  your selected provider. Changing the level itself sends nothing. Outside Live, a
+  follow-up within 10 minutes carries up to three earlier requests, your corrections
+  and Morse’s replies as text. Claude Code receives only the current task. Steps and screens stay out of
   follow-ups. For a single spoken request, Morse starts its first look when you press the key and sends it once
   you let go. If no request comes of it, Morse drops the look. A typed
   request is looked at once you send it. Outside Live, it never looks between requests. It sends nothing

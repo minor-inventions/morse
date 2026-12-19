@@ -12,6 +12,21 @@ folder=$2
 shift 2
 mkdir -p "$folder"
 folder=$(cd "$folder" && pwd -P)
+# Exercise the Dev binary under this lock, without relaunching or quitting
+# anyone's running copy. Only the embedded fake can run in this mode.
+if [[ -n ${MORSE_SNAPSHOT_CLAUDE+x} ]]; then
+    set -- "MORSE_SNAPSHOT_CLAUDE=$MORSE_SNAPSHOT_CLAUDE" "$@"
+fi
+if [[ "$*" == *MORSE_SNAPSHOT_CLAUDE=* ]]; then
+    [[ $# == 1 && $1 == MORSE_SNAPSHOT_CLAUDE=1 ]] || exit 2
+    scratch=$(mktemp -d /tmp/morse-claude.XXXXXXXX)
+    trap 'rm -rf "$scratch"' EXIT
+    env -i PATH=/usr/bin:/bin HOME="$scratch" CFFIXED_USER_HOME="$scratch" TMPDIR="$scratch" \
+        MORSE_SNAPSHOTS="$folder" MORSE_SNAPSHOT_CLAUDE=1 "$app/Contents/MacOS/Morse Dev" \
+        > "$folder/claude-code.txt"
+    cat "$folder/claude-code.txt"
+    exit 0
+fi
 started=$(date '+%Y-%m-%d %H:%M:%S')
 "$(dirname "$0")/relaunch.sh" "$app" "MORSE_SNAPSHOTS=$folder" "$@"
 echo "snapshots: running into $folder"

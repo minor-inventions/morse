@@ -19,6 +19,23 @@ import SwiftUI
 @main
 enum MorseMain {
     @MainActor static func main() {
+        #if DEBUG && !LIVE_TEST
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_CLAUDE"] == "1" {
+                guard AppDefaults.snapshotting, Bundle.main.bundleIdentifier == AppIdentity.dev.bundleID else {
+                    exit(EXIT_FAILURE)
+                }
+                Task { @MainActor in
+                    do {
+                        try await ClaudeCodeTrial.run()
+                        exit(EXIT_SUCCESS)
+                    } catch {
+                        print("Claude Code fixture failed.")
+                        exit(EXIT_FAILURE)
+                    }
+                }
+                dispatchMain()
+            }
+        #endif
         #if DEBUG
             if AppDefaults.snapshotting {
                 guard SnapshotApplication.shared is SnapshotApplication else { exit(EXIT_FAILURE) }
@@ -39,8 +56,25 @@ struct MorseApp: App {
             AppDefaults.launch == .installed || AppDefaults.snapshotting || AppIdentity.current.isDev
         else { exit(EXIT_FAILURE) }
         let retiring = Self.settleCopies()
-        _updates = State(initialValue: Updates())
+        let updates = Updates()
+        _updates = State(initialValue: updates)
         let model = AppModel()
+        #if !LIVE_TEST
+            #if DEBUG
+                let debug = true
+            #else
+                let debug = false
+            #endif
+            let environment = ProcessInfo.processInfo.environment
+            let testing =
+                AppDefaults.captureRequested || environment["MORSE_LIVE_TEST"] == "1"
+                || environment["MORSE_SNAPSHOT_CLAUDE"] != nil
+            updates.followChannel { [weak model] status in
+                let available = status.offersClaudeCode(
+                    launch: AppDefaults.launch, debug: debug, testing: testing)
+                model?.providers.setClaudeCodeAvailable(available)
+            }
+        #endif
         _model = State(initialValue: model)
         // Quit is asynchronous. Carbon may have refused a combination while
         // Dev still held it, even though KeyboardShortcuts cached it as registered.

@@ -220,7 +220,7 @@ extension ProviderSettings {
             if provider.catalog == .openRouter { return [] }
             models = provider.models
         case .chatGPT: models = CleanupProvider.openAI.models
-        case .onDevice: return []
+        case .claudeCLI, .onDevice: return []
         }
         // A successful API catalog constrains recommendations. An explicit
         // manual choice can still use an unlisted deployment ID.

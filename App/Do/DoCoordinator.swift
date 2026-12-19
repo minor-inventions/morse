@@ -198,6 +198,7 @@ final class DoCoordinator {
     /// The assistant's model or the decision model changed: a request under way stops, so
     /// nothing more goes where the user just turned off.
     func settingsChanged() {
+        if model?.assistant.cloud == .claudeCLI { choices = nil }
         endLive()
         follow(take.drop())
         session.stop("Stopped: the settings changed")
@@ -209,6 +210,7 @@ final class DoCoordinator {
         follow(take.drop())
         quiet()
         session.dismiss()
+        await model?.assistant.stopClaudeCode()
         await cua?.stop()
     }
 
@@ -248,6 +250,16 @@ final class DoCoordinator {
         if session.phase.isRunning { session.stop("Stopped for a new request") }
     }
 
+    static func singleRequest(
+        _ task: String, answering: Bool, planner: any Planner, history: @autoclosure () -> [RecentDictations.Entry]
+    ) -> (text: String, local: Bool) {
+        if !answering {
+            if FileRequest.parse(task) != nil { return (task, true) }
+            if QuickCommand.parse(task) != nil { return (task, false) }
+        }
+        return (planner.task(task, withHistory: Chat.task(task, history: history())), false)
+    }
+
     func start(_ task: String, released: ContinuousClock.Instant, answering: Bool = false) {
         guard let model, let planner else { return }
         guide.end()
@@ -263,15 +275,17 @@ final class DoCoordinator {
         lastSaid = nil
         choices = nil
         let shortcuts = !answering && call == nil
-        let local = shortcuts && FileRequest.parse(task) != nil
-        record =
-            call == nil && !local
-            ? (Chat.Live(id: model.recent.nextID, request: task, steps: []), FrontApp.current()) : nil
-        let quick = local || (shortcuts && QuickCommand.parse(task) != nil)
-        let asked =
-            call == nil
-            ? (quick ? task : Chat.task(task, history: model.recent.entries))
-            : liveContext.request(task)
+        let asked: String
+        if call != nil {
+            record = nil
+            asked = liveContext.request(task)
+        } else {
+            let request = Self.singleRequest(
+                task, answering: answering, planner: planner, history: model.recent.entries)
+            record =
+                request.local ? nil : (Chat.Live(id: model.recent.nextID, request: task, steps: []), FrontApp.current())
+            asked = request.text
+        }
         let opener = model.opener()
         let trace = call == nil ? liveTrace() : nil
         let observer: any Observer = lookAhead ?? MacObserver()
@@ -321,7 +335,8 @@ final class DoCoordinator {
             remember(reply: result)
             finishLiveRequest(result)
             if call == nil, let offered = session.choices, let model, let entry = model.recent.entries.first?.id {
-                choices = Chat.Choices(entry: entry, answers: offered)
+                // An answer button alone would send an instruction without its question.
+                choices = Chat.Choices(entry: entry, answers: offered, readOnly: model.assistant.cloud == .claudeCLI)
                 // Drive gave the keyboard back to the app. Return it only to a card still following this run.
                 if model.chatFollowsRun { model.chatOpen = true }
             }

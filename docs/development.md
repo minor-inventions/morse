@@ -145,6 +145,83 @@ milliseconds, never text.
 
 ## Tests and evals
 
+`just test --filter ClaudeCLI` exercises the Assistant prototype offline. Tests inject a
+fake executable, temporary home and synthetic launch environment. The Claude Code
+connection runs [`claude auth status`](https://code.claude.com/docs/en/cli-reference)
+with closed stdin at discovery and before each observation is sent. The picker shows
+the sign-in method reported by Claude Code. A saved login and an API key can coexist
+when the CLI identifies the key as active. Morse does not read credential files or
+initiate login. An unsuccessful status check, an unknown method or a change in the
+reported identity stops the request before the next text or image is written.
+
+Model discovery sends no task. Each new streaming process must agree with the status
+check on provider and compatible authentication sources. A first-party Claude.ai
+login can omit both source fields in the session when the email matches the status
+check, neither side reports a key and there is no conflicting credential or custom
+endpoint in the launch environment. An explicit null, `none` or unknown token source
+cannot establish this login. Morse also checks hook policy,
+tool servers and the selected model. These are separate checks. They cannot detect a
+change hidden behind identical metadata or prove which account will be charged.
+
+An explicit Assistant request starts a child on its first observation. It keeps the
+conversation in one private working directory across turns. A refused step or correction
+that interrupts a reply discards that stream before the next look. The child receives the
+fixed grammar as an argument and task text, controls, corrections and optional JPEG on
+stdin. Morse reads streamed commands and owns Guide, Drive, permissions and execution.
+Completion, failure or cancellation closes the pipes and removes the temporary directory.
+There is no standby process, Cleanup or Decisions adapter. Latency and eligibility for
+automatic calls are unverified.
+
+The installed app follows the configured Beta update channel, including on restart.
+A build number cannot distinguish Beta from Stable. Leaving Beta cancels discovery
+and requests, clears the active account and catalog from Morse and keeps the saved
+model name for a future review. The CLI’s sign-in is unchanged. A standalone Debug
+build of Morse Dev also offers this connection. Release builds with the Dev bundle ID,
+companions, snapshots and live-test runs skip it. Morse looks for an executable at
+`~/.local/bin/claude`, `/opt/homebrew/bin/claude`, `/usr/local/bin/claude`, then
+`~/.local/share/mise/installs/claude/latest/claude`. It never searches the shell path.
+The first match stays pinned until restart or leaving Beta. Rejoining discovers the
+executable again. Loading models is explicit. Each new task
+omits earlier chat, including the text of a completed task when answering a question.
+The provider and model choice are stored separately from the Anthropic API connection.
+After a restart, the model needs a fresh catalog and confirmation. Tests inject their
+own installation roots.
+
+For an isolated smoke test of the Debug Morse Dev executable, run
+`just snapshots /tmp/morse-trial --here MORSE_SNAPSHOT_CLAUDE=1 --no-wait`.
+The locked snapshot recipe runs only this fixture in the foreground, with a
+temporary home and synthetic sign-in. It exits before opening windows or
+registering shortcuts, leaving any running copy alone. Check `claude-code.txt`
+in the output folder for model selection, a synthetic chat reply, prior-chat
+exclusion and the restored preference check. This exercises the app’s request
+builder, planner, dry-run executor and chat history. It does not test clicking
+the UI, real accounts, screen access or microphone input.
+
+`just test --filter LiveModeTests` covers the independent Live call path. Claude
+Code suspends Live while selected, preserving the user's saved preference.
+
+[Anthropic’s terms for running Claude
+Code](https://code.claude.com/docs/en/legal-and-compliance) describe hosting the unmodified
+binary with all sign-in choices and direct billing. Anthropic describes
+[`claude -p`](https://code.claude.com/docs/en/headless) as an Agent SDK interface.
+[SDK guidance](https://platform.claude.com/docs/en/agent-sdk/overview) restricts offering
+Claude login or plan limits without prior approval. Here the user explicitly runs
+a task through their own local installation. Morse offers no login, credential relay,
+hosted service or plan entitlement. The CLI handles authentication and payment choices.
+These sources do not specifically address repeated observations inside one local
+planner task. Distribution is subject to [Anthropic’s Commercial
+Terms](https://www.anthropic.com/legal/commercial-terms) or another applicable agreement.
+The tests exercise selected auth and provider settings
+with fakes. They cannot verify every login method, actual billing, managed settings,
+attachment handling, logs, history or remote sharing.
+
+Safe mode can still list bundled plugins. Morse ignores the plugin inventory and
+checks hook policy and MCP servers before sending input. Claude Code sends its
+startup event after the first input. Before forwarding a reply, Morse checks the
+model, requires empty tool, skill and MCP server lists and rejects plugin errors.
+It also refuses tool calls and permission requests. These checks cannot establish
+which plugins ran or protect input already sent to the CLI.
+
 `just test` runs the unit tests in a few seconds and needs no permissions. While working on
 one area, run one suite: `just test --filter <Name>`.
 
