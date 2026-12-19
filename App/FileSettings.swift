@@ -37,6 +37,7 @@ struct FileSettings: View {
 
     var body: some View {
         SearchSwitch(model: model, showLink: false)
+            .labeledContentStyle(RowLabeledContentStyle())
         if files.enabled {
             if files.configured {
                 HStack(spacing: Look.Space.x12) {
@@ -113,6 +114,7 @@ struct FileSettings: View {
             locations("Developer projects", icon: "chevron.left.forwardslash.chevron.right", urls: files.projects)
             locations("Excluded folders", icon: "folder.badge.minus", urls: files.exclusions, excluded: true)
             SwitchRow("Apple Photos", isOn: Binding(get: { files.includesPhotos }, set: files.includePhotos))
+                .labeledContentStyle(RowLabeledContentStyle())
             Hairline()
             if files.invalidFolder {
                 Text("Choose a specific local folder. Exclusions must be inside a searchable folder.").settingsNote()
@@ -137,9 +139,12 @@ struct FileSettings: View {
                     }
                 }
             } label: {
-                Label(title, systemImage: icon).font(Look.rowTitle)
-                Spacer()
-                Text("\(urls.count)").font(Look.callout).foregroundStyle(Look.windowHint)
+                HStack(spacing: Look.Space.x8) {
+                    Label(title, systemImage: icon).font(Look.rowTitle)
+                    Spacer(minLength: 0)
+                    Text("\(urls.count)").font(Look.callout).monospacedDigit().foregroundStyle(Look.windowHint)
+                }
+                .frame(maxWidth: .infinity)
             }
             Hairline()
         }

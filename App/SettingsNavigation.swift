@@ -45,6 +45,8 @@ final class SettingsNavigation {
     }
 
     func push(_ screen: Screen) {
+        // The two pages link to each other. Return to the caller instead of growing the stack.
+        if (screen == .local || screen == .search), stack.dropLast().last == screen { return back() }
         // Back from review should restore the model ID the user typed. Keep this
         // only on the editor's navigation entry, never in saved settings.
         if case .review(let draft) = screen, case .editor(let task, let item, _) = stack.last {
