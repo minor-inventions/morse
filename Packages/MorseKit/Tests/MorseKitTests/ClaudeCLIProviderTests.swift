@@ -100,6 +100,37 @@ import Testing
         #expect(!assistant.liveEnabled)
     }
 
+    @Test("A failed refresh keeps the selected row visible and a paused model cannot bypass review")
+    func paused() async throws {
+        let fixture = ProviderFixture()
+        let settings = fixture.providers
+        let scratch = TestFolder()
+        defer { _ = scratch }
+        let cli = try ClaudeFixture(scratch)
+        try cli.install(in: scratch)
+        settings.assistant.offerInstalledClaudeCode(home: scratch.url, systemRoot: scratch.url, environment: [:])
+        try await settings.load(.claudeCLI)
+        let choice = try #require(settings.assistantOptions(.claudeCLI).first)
+        try #require(settings.select(choice))
+        let status = cli.root.appending(path: "newStatus")
+        try Data("{}".utf8).write(to: status)
+        await #expect(throws: AssistantError.self) { try await settings.load(.claudeCLI) }
+        #expect(settings.assistant.selection == choice)
+        #expect(settings.visibleProviders.contains(.claudeCLI))
+        #expect(settings.claudeSignInMethod == nil)
+        #expect(settings.assistantOptions(.claudeCLI).isEmpty)
+        settings.assistant.pause()
+        #expect(settings.assistant.pausedSelection == nil)
+        let reopened = fixture.reopen()
+        try FileManager.default.removeItem(at: status)
+        reopened.assistant.offerInstalledClaudeCode(home: scratch.url, systemRoot: scratch.url, environment: [:])
+        try await reopened.load(.claudeCLI)
+        #expect(reopened.assistant.pausedSelection == nil)
+        #expect(!reopened.assistant.isOn)
+        #expect(reopened.assistant.model(for: .claudeCLI) == choice.modelID)
+        #expect(try cli.userFrames().isEmpty)
+    }
+
     @Test("Claude Code needs an installation, a fresh catalog and explicit selection after each launch")
     func selection() async throws {
         let fixture = ProviderFixture()

@@ -70,7 +70,7 @@ extension ProviderSettings {
         all.filter { item in
             if item == .onDevice || item == .chatGPT(nil) { return false }
             if case .chatGPT = item { return true }
-            if item == .claudeCLI { return catalogs[.claudeCLI] != nil }
+            if item == .claudeCLI { return catalogs[.claudeCLI] != nil || !usedFor(item).isEmpty }
             if case .api(let provider) = item, provider.editableAddress {
                 // Keys are scoped to a host. An optional localhost key doesn't
                 // mean every suggested port on that host is configured.

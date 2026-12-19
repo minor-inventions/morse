@@ -144,6 +144,9 @@ final class ClaudeSession {
                 confirmed = true
             case "assistant":
                 if let error = message["error"] as? String { throw Self.failure(error) }
+                if let reply = message["message"] as? Object, let actual = reply["model"] as? String, actual != model {
+                    throw AssistantError.badModel
+                }
                 if let reply = message["message"] as? Object, let blocks = reply["content"] as? [Object],
                     blocks.contains(where: { ($0["type"] as? String)?.hasSuffix("tool_use") == true })
                 {
@@ -159,9 +162,8 @@ final class ClaudeSession {
                 {
                     throw AssistantError.refused
                 }
-                guard event["type"] as? String == "content_block_delta", let delta = event["delta"] as? Object,
-                    delta["type"] as? String == "text_delta", let text = delta["text"] as? String, !text.isEmpty
-                else { continue }
+                guard let text = try AnthropicPlanner.event(event)?.text, !text.isEmpty else { continue }
+                if bytes == 0, event["type"] as? String == "content_block_start" { continue }
                 bytes += text.utf8.count
                 guard bytes <= 128 * 1024 else { throw AssistantError.cutOff }
                 receive(text)

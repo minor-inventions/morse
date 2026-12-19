@@ -87,8 +87,17 @@ final class ClaudeCLI: Sendable {
         try await ClaudeTask(client: self).models()
     }
 
-    func plan(_ turn: PlannerTurn, model: String, receive: @escaping @Sendable (String) -> Void) async throws {
-        try await ClaudeTask(client: self, model: model).reply(turn, once: true, receive: receive)
+    // The app can quit while a catalog loads or between observations. Close admission
+    // first, then interrupt all readers before awaiting any on their shared serial queue.
+    fileprivate let active = Mutex<[ClaudeTask]?>([])
+
+    func stop() async {
+        let tasks = active.withLock { active in
+            defer { active = nil }
+            return active ?? []
+        }
+        for task in tasks { task.interrupt() }
+        for task in tasks { await task.close() }
     }
 
     /// Pin only the reported account metadata in memory. A refresh must never silently
@@ -245,6 +254,10 @@ private actor ClaudeTask: PlannerSession {
                 try session.pipe.beginRequest(timeout: client.timeout)
                 return session
             }
+            try client.active.withLock { active in
+                guard active != nil else { throw CancellationError() }
+                active?.append(self)
+            }
             let manager = FileManager.default
             let folder = manager.temporaryDirectory.appending(path: UUID().uuidString)
             try manager.createDirectory(
@@ -268,8 +281,10 @@ private actor ClaudeTask: PlannerSession {
         }
     }
 
+    nonisolated func interrupt() { job.cancel() }
+
     nonisolated func close() async {
-        job.cancel()
+        interrupt()
         await shutdown()
     }
 
@@ -280,5 +295,6 @@ private actor ClaudeTask: PlannerSession {
         pipe = nil
         if let workspace { try? FileManager.default.removeItem(at: workspace) }
         workspace = nil
+        client.active.withLock { $0?.removeAll { $0 === self } }
     }
 }

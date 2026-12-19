@@ -210,6 +210,7 @@ final class DoCoordinator {
         follow(take.drop())
         quiet()
         session.dismiss()
+        await model?.assistant.stopClaudeCode()
         await cua?.stop()
     }
 

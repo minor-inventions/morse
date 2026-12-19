@@ -3,6 +3,12 @@ import Testing
 
 @testable import MorseModels
 
+extension ClaudeCLI {
+    func plan(_ turn: PlannerTurn, model: String, receive: @Sendable (String) -> Void) async throws {
+        for try await piece in ClaudeCLIPlanner(client: self, model: model).plan(turn) { receive(piece) }
+    }
+}
+
 /// A fake executable with real process launch and JSON pipes.
 struct ClaudeFixture {
     let root: URL

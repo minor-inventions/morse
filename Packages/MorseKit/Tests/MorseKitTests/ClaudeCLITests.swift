@@ -64,6 +64,25 @@ import Testing
         #expect(try cli.requests().filter { $0["subtype"] == "set_model" }.count == 2)
     }
 
+    @Test("Distinct text blocks cannot join into a different control number")
+    func textBlocks() async throws {
+        let cli = try ClaudeFixture(
+            scratch,
+            answer: #"""
+                \#(Self.start)
+                echo '{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"text"}}}'
+                echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"press #1"}}}'
+                echo '{"type":"stream_event","event":{"type":"content_block_start","index":1,"content_block":{"type":"text"}}}'
+                echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"2"}}}'
+                echo '{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn"}'
+                """#)
+        _ = try await cli.client.models()
+        let planner = ClaudeCLIPlanner(client: cli.client, model: "claude-test")
+        var reply = ""
+        for try await piece in planner.plan(Self.turn) { reply += piece }
+        #expect(reply == "press #1\n2")
+    }
+
     @Test("Chat, Guide and Drive reach Morse’s command reader in order with no duplicate final message")
     func stream() async throws {
         let cli = try ClaudeFixture(
@@ -147,6 +166,12 @@ import Testing
             ),
             (#"{"type":"assistant","message":{"content":[{"type":"tool_use"}]}}"#, .refused),
             (#"{"type":"assistant","parent_tool_use_id":"child"}"#, .refused),
+            (#"{"type":"assistant","message":{"model":"other","content":[]}}"#, .badModel),
+            (
+                #"{"type":"stream_event","event":{"type":"message_delta","delta":{"stop_reason":"max_tokens"}}}"#,
+                .cutOff
+            ),
+            (#"{"type":"stream_event","event":{"type":"message_delta","delta":{"stop_reason":"refusal"}}}"#, .refused),
             ("not-json", .cutOff),
             (#"{"type":"stream_event","session_id":"another","event":{}}"#, .refused),
             (#"{"type":"system","subtype":"init","model":"claude-test","tools":["Read"],"mcp_servers":[]}"#, .refused),
@@ -291,6 +316,27 @@ import Testing
             try await cli.client.plan(Self.turn, model: "claude-test") { _ in }
         }
         #expect(try cli.requests().last?["subtype"] == "interrupt")
+    }
+
+    @Test("Quitting waits for the interrupted CLI and its workspace, and refuses new discovery")
+    func quit() async throws {
+        let cli = try ClaudeFixture(
+            scratch,
+            answer: """
+                \(Self.start)
+                echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"First."}}}'
+                receive
+                receive || touch "$dir/closed"
+                """)
+        _ = try await cli.client.models()
+        let session = ClaudeCLIPlanner(client: cli.client, model: "claude-test").openSession()
+        var iterator = session.plan(Self.turn).makeAsyncIterator()
+        try #require(try await iterator.next() == "First.")
+        await cli.client.stop()
+        #expect(FileManager.default.fileExists(atPath: cli.root.appending(path: "closed").path))
+        #expect(try cli.lines("workspace").allSatisfy { !FileManager.default.fileExists(atPath: $0) })
+        await #expect(throws: CancellationError.self) { _ = try await cli.client.models() }
+        #expect(try cli.lines("workspace").count == 2)
     }
 
     @Test("Interrupting an answer closes the streaming session and releases the CLI for the next request")

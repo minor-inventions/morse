@@ -173,6 +173,10 @@ public final class AssistantSettings {
         providers.claudeCLI = .installed(home: home, systemRoot: systemRoot, environment: environment)
     }
 
+    public func stopClaudeCode() async {
+        await providers.claudeCLI?.stop()
+    }
+
     public var claudeCodePath: String? { providers.claudeCLI?.installationURL.path }
 
     private func saveDestination() {
@@ -228,7 +232,10 @@ public final class AssistantSettings {
     }
 
     public var pausedSelection: ModelSelection? {
-        guard brain == .off, let mode = defaults.string(forKey: Keys.brain), mode.hasPrefix("paused.") else {
+        // Claude Code always needs the sign-in and destination review, even after a pause.
+        guard brain == .off, cloud != .claudeCLI,
+            let mode = defaults.string(forKey: Keys.brain), mode.hasPrefix("paused.")
+        else {
             return nil
         }
         let name = String(mode.dropFirst("paused.".count))

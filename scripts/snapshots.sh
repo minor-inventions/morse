@@ -14,6 +14,9 @@ mkdir -p "$folder"
 folder=$(cd "$folder" && pwd -P)
 # Exercise the Dev binary under this lock, without relaunching or quitting
 # anyone's running copy. Only the embedded fake can run in this mode.
+if [[ -n ${MORSE_SNAPSHOT_CLAUDE+x} ]]; then
+    set -- "MORSE_SNAPSHOT_CLAUDE=$MORSE_SNAPSHOT_CLAUDE" "$@"
+fi
 if [[ "$*" == *MORSE_SNAPSHOT_CLAUDE=* ]]; then
     [[ $# == 1 && $1 == MORSE_SNAPSHOT_CLAUDE=1 ]] || exit 2
     scratch=$(mktemp -d /tmp/morse-claude.XXXXXXXX)
