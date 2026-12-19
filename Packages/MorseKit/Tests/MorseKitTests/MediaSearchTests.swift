@@ -73,6 +73,8 @@ import Testing
         #expect(FileQuery("the meeting where we discussed pricing").terms == ["pricing"])
         #expect(FileQuery("the podcast where they talked about sleep").terms == ["sleep"])
         #expect(FileQuery("screen recording showing error").terms == ["error"])
+        #expect(FileQuery("the screenshot showing a screen recording").kind == "screenshot")
+        #expect(FileQuery("the video about a voice memo").kind == "video")
     }
 
     #if os(macOS)

@@ -19,19 +19,21 @@ public struct FileRequest: Sendable, Equatable {
         else { return nil }
         guard let verb = ["find ", "show me ", "locate ", "open "].first(where: text.hasPrefix) else { return nil }
         text.removeFirst(verb.count)
+        if text.hasSuffix(" please") { text.removeLast(" please".count) }
         let words = Set(FileQuery.words(text))
         // A bare "open Photos" or "open Google Photos" is still an app request.
+        let file = !words.isDisjoint(with: FileQuery.fileKinds.keys)
         let image = !words.isDisjoint(with: FileQuery.imageWords)
         let media =
             !words.isDisjoint(with: FileQuery.mediaWords.keys) || text.contains("voice memo")
             || !words.isDisjoint(with: ["meeting", "meetings"])
-        if media {
+        if !file && media {
             guard words.isDisjoint(with: ["youtube", "netflix", "spotify", "vimeo", "calendar", "web"]),
                 !text.contains("in apple podcasts"), !text.contains("on apple podcasts"),
                 !text.hasSuffix(" player")
             else { return nil }
         }
-        if image || media {
+        if !file && (image || media) {
             guard !text.contains("google photos"), !text.contains("google images"),
                 !text.contains(" on google"), !text.contains(" online"), !text.contains(" in the browser")
             else { return nil }
@@ -39,7 +41,6 @@ public struct FileRequest: Sendable, Equatable {
                 return nil
             }
         }
-        let explicit = image || media || !words.isDisjoint(with: FileQuery.fileKinds.keys)
         let owned =
             text.hasSuffix(" on my mac")
             || ((text.hasPrefix("my ") || text.hasPrefix("that "))
@@ -47,7 +48,7 @@ public struct FileRequest: Sendable, Equatable {
                     "invoice", "invoices", "receipt", "receipts", "lease", "resume", "notes",
                     "report", "contract", "proposal", "spreadsheet", "presentation", "download",
                 ]))
-        guard explicit || (verb == "find " && owned) else { return nil }
+        guard file || image || media || (verb == "find " && owned) else { return nil }
         if text.hasSuffix(" on my mac") { text.removeLast(" on my mac".count) }
         if (image || media) && (text.contains(" of ") || text.contains(" showing ") || text.contains(" where ")) {
             return Self(text: text)
@@ -74,7 +75,6 @@ struct FileQuery {
     static let mediaWords = [
         "video": "video", "videos": "video", "clip": "video", "clips": "video", "movie": "video", "movies": "video",
         "audio": "audio", "podcast": "audio", "podcasts": "audio", "recording": "media", "recordings": "media",
-
     ]
     let terms: [String]
     let kind: String?
@@ -117,9 +117,9 @@ struct FileQuery {
         let media = subject.compactMap { mediaKinds[$0] }.first
         if let last = subject.last, let explicit = Self.fileKinds[last], explicit != "file" {
             kind = explicit
-        } else if words.joined(separator: " ").contains("screen recording") {
+        } else if subject.joined(separator: " ").contains("screen recording") {
             kind = "video"
-        } else if words.contains("voice") && (words.contains("memo") || words.contains("memos")) {
+        } else if subject.contains("voice") && (subject.contains("memo") || subject.contains("memos")) {
             kind = "audio"
         } else {
             kind = media ?? subject.compactMap { kinds[$0] }.first
