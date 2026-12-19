@@ -124,14 +124,19 @@ public final class LocalFiles {
         var next = scope
         next.folders.removeAll { $0 == url }
         next.exclusions.removeAll { FileScope.contains(url, $0) }
-        change(next.isEmpty ? FileScope(enabled: enabled && keepApps) : next)
+        updateSources(next, keepApps: keepApps)
     }
 
     public func includePhotos(_ enabled: Bool, keepApps: Bool = false) {
         guard includesPhotos != enabled else { return }
         var next = scope
         next.photos = enabled
-        change(next.isEmpty ? FileScope(enabled: self.enabled && keepApps) : next)
+        updateSources(next, keepApps: keepApps)
+    }
+
+    private func updateSources(_ next: FileScope, keepApps: Bool) {
+        // Only Clear forgets setup. No locations means apps only, or off without the model.
+        change(next.isEmpty ? FileScope(enabled: enabled && keepApps) : next)
     }
 
     public func recheckPhotoAccess() {

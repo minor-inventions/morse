@@ -144,7 +144,7 @@ public final class LocalLibrary {
     }
     public private(set) var active: LocalAsset?
     public private(set) var progress: Double?
-    public private(set) var unfinishedRemovals: Set<LocalAsset> = []
+    private var unfinishedRemovals: Set<LocalAsset> = []
     public private(set) var failure: LocalAsset?
     private var generation = 0
     private var transfer: Task<Void, Never>?
@@ -239,10 +239,14 @@ public final class LocalLibrary {
         return job
     }
 
-    func canRemove(_ asset: LocalAsset, inUse: LocalModelUse) -> Bool {
+    public func hasDownload(_ asset: LocalAsset) -> Bool {
         LocalAsset.all.contains(asset) && asset != .text(.apple)
-            && (ready.contains(asset) || unfinishedRemovals.contains(asset)) && active == nil
-            && !inUse.protected.contains(asset) && (asset != .appSearch || !searchEnabled)
+            && (ready.contains(asset) || unfinishedRemovals.contains(asset))
+    }
+
+    func canRemove(_ asset: LocalAsset, inUse: LocalModelUse) -> Bool {
+        hasDownload(asset) && active == nil && !inUse.protected.contains(asset)
+            && (asset != .appSearch || !searchEnabled)
     }
 
     /// Selection and download state must still permit removal when the dialog is confirmed.

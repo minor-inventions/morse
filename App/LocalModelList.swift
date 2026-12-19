@@ -76,14 +76,15 @@ struct LocalModelList: View {
             DownloadControl(model: model, asset: asset)
         } else if !model.ready(asset) {
             DownloadControl(model: model, asset: asset)
-            if library.unfinishedRemovals.contains(asset) { menu(option) }
+            if library.hasDownload(asset) { menu(option) }
         } else {
             HStack(spacing: Look.Space.x12) {
                 if option == .search && model.localFiles.enabled {
                     SearchIndexControl(index: library.appIndex)
                 } else if option == .search {
-                    Button(model.localFiles.hasSetup ? "Turn on search" : "Set up…") {
-                        if model.localFiles.hasSetup { model.localFiles.setEnabled(true) } else { setup = true }
+                    let resume = model.localFiles.canResume(hasModel: true)
+                    Button(resume ? "Turn on search" : "Set up…") {
+                        if resume { model.localFiles.setEnabled(true) } else { setup = true }
                     }.morseButton()
                 } else if case .voice = option {
                     if model.assistant.isOn {
@@ -128,9 +129,7 @@ struct LocalModelList: View {
             } else {
                 Button("Delete model…", role: .destructive) {
                     deleting = asset
-                }.disabled(
-                    library.active != nil
-                        || !(library.ready.contains(asset) || library.unfinishedRemovals.contains(asset)))
+                }.disabled(library.active != nil || !library.hasDownload(asset))
             }
         } label: {
             Image(systemName: "ellipsis").frame(width: Look.Space.x20, height: Look.Space.x20)
