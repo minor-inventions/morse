@@ -8,6 +8,7 @@ import Testing
     import CoreGraphics
     import CoreText
     import ImageIO
+    import Vision
 
     /// Control the pixels and keep all search terms out of the filename.
     enum ImageFixture {
@@ -93,6 +94,16 @@ import Testing
     }
 
     #if os(macOS)
+        @Test("Vision can recover screenshot words with the CPU recognizer")
+        func cpuRecognition() throws {
+            try ImageFixture.message.write("message.png", in: store)
+            let url = store.url.appending(path: "message.png")
+            let source = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
+            let pixels = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+            let words = try FileImage(pixels: pixels).recognizeText(.fast)
+            #expect(words.localizedCaseInsensitiveContains("payment declined"))
+        }
+
         @Test("Vision reads screenshot words offline and drops them when the image changes")
         func screenshot() async throws {
             try ImageFixture.message.write("Docs/Screenshot 1.png", in: store)

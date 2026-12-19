@@ -1,6 +1,7 @@
 import Foundation
 
 #if os(macOS)
+    import CoreML
     import Darwin
     import ImageIO
     import UniformTypeIdentifiers
@@ -66,18 +67,36 @@ public struct FileImage: Sendable {
             let preview =
                 item.isPhoto ? await photos?.image(item, maxSide: 3072) : await read(item, in: scope, maxSide: 3072)
             guard let image = preview, !Task.isCancelled else { return nil }
-            return autoreleasepool {
-                let request = VNRecognizeTextRequest()
-                request.recognitionLevel = .accurate
-                request.automaticallyDetectsLanguage = true
-                do {
-                    try VNImageRequestHandler(cgImage: image.pixels, options: [:]).perform([request])
-                } catch { return "" }
-                let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
-                return String(lines.joined(separator: " ").prefix(65_536))
+            do {
+                return try image.recognizeText(.accurate)
+            } catch {
+                // If the accurate recognizer can't run, try Vision's simpler CPU path.
+                guard !Task.isCancelled else { return nil }
+                return (try? image.recognizeText(.fast)) ?? ""
             }
         #else
             return ""
         #endif
     }
+
+    #if os(macOS)
+        func recognizeText(_ level: VNRequestTextRecognitionLevel) throws -> String {
+            try autoreleasepool {
+                let request = VNRecognizeTextRequest()
+                request.recognitionLevel = level
+                if level == .accurate {
+                    request.automaticallyDetectsLanguage = true
+                } else {
+                    for (stage, devices) in try request.supportedComputeStageDevices {
+                        for case .cpu(let cpu) in devices {
+                            request.setComputeDevice(.cpu(cpu), for: stage)
+                        }
+                    }
+                }
+                try VNImageRequestHandler(cgImage: pixels, options: [:]).perform([request])
+                let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+                return String(lines.joined(separator: " ").prefix(65_536))
+            }
+        }
+    #endif
 }
