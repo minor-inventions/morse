@@ -1,4 +1,4 @@
-#import "ChatLens.h"
+#import "Glass.h"
 
 // Restrict undocumented KVC to the chat's own glass. Swift cannot catch an
 // Objective-C exception if a system update removes a key or makes it read-only.
@@ -40,4 +40,21 @@ MorseLensResult MorseApplyChatLens(CALayer *layer, NSDictionary<NSString *, NSNu
     } @catch (NSException *exception) {
         return MorseLensResultUnsupported;
     }
+}
+
+// On macOS 27 the undocumented Inspector preset keeps a warm gray over white windows.
+// A rejected write can leave the view partially configured, so fall back to fresh regular glass.
+NSGlassEffectView *MorseMakeInspectorGlass(void) {
+    NSGlassEffectView *glass = [NSGlassEffectView new];
+    @try {
+        if ([glass respondsToSelector:NSSelectorFromString(@"set_variant:")] &&
+            [glass respondsToSelector:NSSelectorFromString(@"_variant")]) {
+            NSNumber *inspector = @18;
+            [glass setValue:inspector forKey:@"_variant"];
+            if ([inspector isEqual:[glass valueForKey:@"_variant"]]) return glass;
+        }
+    } @catch (NSException *exception) {
+        // AppKit can reject an undocumented key even when the selectors exist.
+    }
+    return [NSGlassEffectView new];
 }

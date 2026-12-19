@@ -1,3 +1,4 @@
+#import <AppKit/AppKit.h>
 #import <QuartzCore/QuartzCore.h>
 
 typedef NS_ENUM(NSInteger, MorseLensResult) {
@@ -8,3 +9,5 @@ typedef NS_ENUM(NSInteger, MorseLensResult) {
 
 /// A failed write can leave partial changes. Discard the view on unsupported.
 MorseLensResult MorseApplyChatLens(CALayer * _Nonnull layer, NSDictionary<NSString *, NSNumber *> * _Nonnull profile);
+
+NSGlassEffectView * _Nonnull MorseMakeInspectorGlass(void) API_AVAILABLE(macos(27.0));
