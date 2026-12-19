@@ -6,9 +6,9 @@ import MorseVoice
 public enum LocalModelOption: Hashable, Sendable {
     case speech(SpeechModel), cleanup(LocalTextModel), voice(LocalVoice), search
 
-    public static let speechOptions: [Self] = [
-        .speech(.clean), .speech(.verbatim), .speech(.multilingual), .speech(.ultra), .speech(.cohereNano),
-    ]
+    public static func speechOptions(ultraMode: UltraMode) -> [Self] {
+        [.speech(.clean), .speech(.verbatim), .speech(ultraMode.model), .speech(.cohereNano)]
+    }
 
     public var choice: ProviderChoice? {
         switch self {
@@ -21,10 +21,7 @@ public enum LocalModelOption: Hashable, Sendable {
 
     public var asset: LocalAsset { choice?.asset ?? .appSearch }
 
-    public var title: String {
-        if case .speech(let model) = self { return model.name }
-        return asset.name
-    }
+    public var title: String { asset.name }
 }
 
 /// Rebuild at confirmation time. An active engine can differ from the saved selection mid-switch.

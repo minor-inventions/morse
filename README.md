@@ -92,9 +92,10 @@ Code's folder, the shell's git repository, or the file an editor's window shows)
 code names near your cursor. Add your own in **Dictionary**, or right-click a dictation and
 choose **Fix a Word…** to correct one.
 
-**Two speech models, both on your Mac.** Parakeet Clean runs on the Neural Engine and is
+**Speech models on your Mac.** Parakeet Clean runs on the Neural Engine and is
 the default. Cohere Nano (a 570 MB download, only if you pick it) keeps up better when you
-talk fast. Parakeet Ultra is there on trial.
+talk fast. Parakeet Verbatim keeps fillers and repeats. Parakeet Ultra includes English and
+Multilingual modes in one download.
 
 **Cleanup, if you want it.** Off by default. In **Settings → Cleanup**, choose Apple
 Intelligence where available, download Gemma 4 E2B (about 3.6 GB), or connect a provider.

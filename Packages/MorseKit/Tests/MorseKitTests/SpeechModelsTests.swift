@@ -230,7 +230,7 @@ import Testing
         #expect(models.engine?.name == "Parakeet Clean")
         #expect(
             models.failure
-                == "Couldn't load Parakeet Multilingual: The Parakeet Multilingual download didn't match the copy Morse expects, so it wasn't used."
+                == "Couldn't load Parakeet Ultra: The Parakeet Ultra download didn't match the copy Morse expects, so it wasn't used."
         )
     }
 }
@@ -341,7 +341,9 @@ actor FakeLoader {
 
     private func run(_ model: SpeechModel) async throws {
         if failing.contains(model.id) { throw Failed() }
-        if mismatched.contains(model.id) { throw ModelDidntMatch(model: model.name, files: ["vocab.json"]) }
+        if mismatched.contains(model.id) {
+            throw ModelDidntMatch(model: model.downloadModel.name, files: ["vocab.json"])
+        }
         if holding.contains(model.id) {
             await withCheckedContinuation { continuation in
                 held[model.id] = continuation

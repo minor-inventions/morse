@@ -61,7 +61,13 @@ public final class SpeechModels {
     public static let key = "speechModel"
 
     /// What dictation transcribes with right now. Nil until the first model loads.
-    public private(set) var engine: (any SpeechToText)?
+    public var engine: (any SpeechToText)? {
+        guard let loaded, let mode = active?.ultraMode else { return loaded }
+        return UltraSpeech(base: loaded, mode: mode)
+    }
+    private var loaded: (any SpeechToText)?
+    private static let modeKey = "parakeetUltraMode"
+    public private(set) var ultraMode: UltraMode
     /// The model `engine` runs.
     public private(set) var active: SpeechModel?
     /// What the user picked. Saved, so it survives a restart.
@@ -93,7 +99,26 @@ public final class SpeechModels {
         self.defaults = defaults
         self.sleeper = sleeper
         self.loader = loader
-        chosen = defaults.string(forKey: Self.key).flatMap(SpeechModel.init(id:)) ?? .standard
+        let saved = defaults.string(forKey: Self.key).flatMap(SpeechModel.init(id:)) ?? .standard
+        chosen = saved
+        ultraMode =
+            saved.ultraMode ?? defaults.string(forKey: Self.modeKey).flatMap(UltraMode.init(rawValue:)) ?? .english
+    }
+
+    /// An inactive model can be configured without selecting or loading it.
+    public func setUltraMode(_ mode: UltraMode) {
+        guard loading == nil, mode != ultraMode else { return }
+        if chosen.ultraMode != nil {
+            save(mode.model)
+            if active?.ultraMode != nil { active = mode.model }
+        } else {
+            remember(mode)
+        }
+    }
+
+    private func remember(_ mode: UltraMode) {
+        ultraMode = mode
+        defaults.set(mode.rawValue, forKey: Self.modeKey)
     }
 
     /// Loads the saved choice. Call once at launch. If the user picks another
@@ -120,6 +145,10 @@ public final class SpeechModels {
         loading = nil
         generation += 1
         guard model != active else { return }
+        if active?.ultraMode != nil, model.ultraMode != nil {
+            active = model
+            return
+        }
 
         let mine = generation
         loading = Loading(model: model, progress: 0)
@@ -142,7 +171,7 @@ public final class SpeechModels {
         do {
             let engine = try await task.value
             guard generation == mine else { return }
-            self.engine = engine
+            loaded = engine
             active = model
             loading = nil
             self.task = nil
@@ -156,7 +185,7 @@ public final class SpeechModels {
             self.task = nil
             slow?.cancel()
             slow = nil
-            failure = "Couldn't load \(model.name): \(error.localizedDescription)"
+            failure = "Couldn't load \(model.downloadModel.name): \(error.localizedDescription)"
             failedCheck = error is ModelDidntMatch
             log.error("couldn't load \(model.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
             if let active { save(active) }
@@ -183,6 +212,21 @@ public final class SpeechModels {
 
     private func save(_ model: SpeechModel) {
         chosen = model
+        if let mode = model.ultraMode { remember(mode) }
         defaults.set(model.id, forKey: Self.key)
+    }
+}
+
+/// Each take retains its formatting even if the mode changes while audio is being processed.
+private struct UltraSpeech: SpeechToText {
+    let base: any SpeechToText
+    let mode: UltraMode
+    var name: String { mode.model.name }
+    var style: TextRules { ParakeetSpeech.style(of: mode.model) }
+
+    func prepare(words: WordList) async { await base.prepare(words: words) }
+    func transcribe(_ samples: [Float]) async throws -> String { try await base.transcribe(samples) }
+    func transcribe(_ samples: [Float], words: WordList) async throws -> String {
+        try await base.transcribe(samples, words: words)
     }
 }

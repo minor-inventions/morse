@@ -42,7 +42,7 @@ public actor ParakeetSpeech: SpeechToText {
         guard let version = version(of: model) else { throw Unsupported(model: model.name) }
         let share = boosting ? 0.8 : 1
         let report: ProgressHandler = { progress(step($0, from: 0, width: share, last: !boosting)) }
-        let directory = try await download(version, name: model.name, report: report)
+        let directory = try await download(version, name: model.downloadModel.name, report: report)
         let models = try await AsrModels.load(from: directory, version: version, progressHandler: report)
         let manager = AsrManager(config: .default)
         try await manager.loadModels(models)
@@ -69,7 +69,9 @@ public actor ParakeetSpeech: SpeechToText {
 
     static func download(_ model: SpeechModel, progress: @escaping @Sendable (LoadStep) -> Void) async throws {
         guard let version = version(of: model) else { throw Unsupported(model: model.name) }
-        _ = try await download(version, name: model.name) { progress(step($0, from: 0, width: 1, last: true)) }
+        _ = try await download(version, name: model.downloadModel.name) {
+            progress(step($0, from: 0, width: 1, last: true))
+        }
     }
 
     private static func download(_ version: AsrModelVersion, name: String, report: @escaping ProgressHandler)

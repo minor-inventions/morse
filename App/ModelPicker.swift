@@ -29,7 +29,7 @@ struct ModelPicker: View {
                 if case .chatGPT = item, settings.profile(item)?.status != .ready {
                     ChatGPTAccountField(model: model, item: item, show: navigation.connected, compact: true)
                 } else {
-                    let choices = settings.options(item, for: task)
+                    let choices = settings.options(item, for: task, ultraMode: model.speechModels.ultraMode)
                     if settings.connection(item)?.usesPublicCatalog == true {
                         if let active = choices.first(where: { $0 == model.current(task) }) { row(active) }
                     } else {
@@ -88,6 +88,9 @@ struct ModelPicker: View {
                         .accessibilityLabel("Retry loading " + title)
                 }
             }
+            if case .speech(let speech) = choice, speech.ultraMode != nil, missing == nil {
+                UltraModePicker(models: model.speechModels)
+            }
             if selected, case .assistant(let selection) = choice {
                 EffortPicker(
                     choice: selection,
@@ -108,7 +111,7 @@ struct ModelPicker: View {
 
     private func detail(_ choice: ProviderChoice) -> String {
         if case .speech(let speech) = choice, let asset = choice.asset {
-            let description = speech == .ultra ? "English. Tuned for code words." : speech.purpose
+            let description = speech.downloadModel.purpose
             return model.ready(asset) ? description : description + " " + model.detail(for: asset)
         }
         if let asset = choice.asset { return model.detail(for: asset) }

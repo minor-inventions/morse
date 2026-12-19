@@ -10,13 +10,12 @@ public enum LocalAsset: Hashable, Sendable {
     case speech(SpeechModel), text(LocalTextModel), voice(LocalVoice), appSearch
 
     public static var all: [LocalAsset] {
-        SpeechModel.all.filter { $0 != .ultra }.map(Self.speech)
+        SpeechModel.all.filter { $0 == $0.downloadModel }.map(Self.speech)
             + LocalTextModel.allCases.map(Self.text) + LocalVoice.allCases.map(Self.voice) + [.appSearch]
     }
 
     public var name: String {
         switch self {
-        case .speech(.multilingual): "Parakeet Multilingual & Ultra"
         case .speech(let model): model.name
         case .text(let model): model.name
         case .voice(let voice): voice.name
@@ -84,7 +83,7 @@ public enum LocalAsset: Hashable, Sendable {
 extension ProviderChoice {
     public var asset: LocalAsset? {
         switch self {
-        case .speech(let model): return .speech(model == .ultra ? .multilingual : model)
+        case .speech(let model): return .speech(model.downloadModel)
         case .voice(let voice): return .voice(voice)
         case .localCleanup(let model): return .text(model)
         default: return nil

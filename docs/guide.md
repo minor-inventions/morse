@@ -36,8 +36,10 @@ Contrast in macOS gives you a solid background.
 
 **Settings → Speech to text** also offers Cohere Nano, which keeps up better when you talk fast
 and mishears fewer code words. It downloads (about 570 MB) only if you pick it, and runs on
-this Mac like Parakeet. Parakeet Ultra is there too, on trial: English with the same files as
-Parakeet Multilingual (about 630 MB), and Morse's rules for how it writes numbers.
+this Mac like Parakeet. Parakeet Ultra has two modes in one download (about 630 MB).
+**English** applies English formatting rules for numbers and code. **Multilingual** supports
+25 languages including English and keeps digits as transcribed. If you previously picked
+Parakeet Multilingual, Morse keeps that selection as Ultra’s Multilingual mode.
 
 ## Beta updates
 
@@ -261,8 +263,9 @@ don’t want. You can review the old and new models before you apply them.
 Connecting a provider or downloading a model leaves your choices alone.
 
 **Local** lists downloads by task. Choose **Download**, then **Use** to switch speech or cleanup models.
-A checkmark shows the current model. Parakeet Multilingual and Ultra have separate **Use** buttons
-and share one download. The total counts it once. Open the **•••** menu to delete a download or open its source on Hugging Face in your browser. Switch away from a model first, or turn off Assistant to remove its voice.
+A checkmark shows the current model. Pick the mode under **Parakeet Ultra** here or in
+**Speech to text**. Switching modes takes effect on the next dictation without another download.
+If another model is in use, choosing a mode saves it for the next time you use Ultra. Open the **•••** menu to delete a download or open its source on Hugging Face in your browser. Switch away from a model first, or turn off Assistant to remove its voice.
 Apple Intelligence is part of macOS and has no download to remove.
 
 **Settings → Assistant → Search this Mac** lets you find apps, documents, pictures and recordings.

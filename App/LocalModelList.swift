@@ -22,7 +22,7 @@ struct LocalModelList: View {
         }
         if let problem { Text(problem).settingsNote() }
         if let error = model.speechModels.failure { Text(error).settingsNote() }
-        group("Speech to text", "waveform", LocalModelOption.speechOptions)
+        group("Speech to text", "waveform", LocalModelOption.speechOptions(ultraMode: model.speechModels.ultraMode))
         group(
             "Cleanup", "sparkles",
             LocalTextModel.appleAvailable ? [.cleanup(.apple), .cleanup(.downloaded)] : [.cleanup(.downloaded)])
@@ -46,9 +46,14 @@ struct LocalModelList: View {
             Label(title, systemImage: icon).font(Look.groupLabel).accessibilityAddTraits(.isHeader)
                 .padding(.bottom, Look.Space.x6)
             Hairline()
-            ForEach(options, id: \.self) { option in
-                ModelLine(title: option.title, detail: detail(option)) {
+            ForEach(options, id: \.asset) { option in
+                let showModes = option.asset == .speech(.ultra) && model.ready(option.asset)
+                ModelLine(title: option.title, detail: detail(option), showsDivider: !showModes) {
                     controls(option)
+                }
+                if showModes {
+                    UltraModePicker(models: model.speechModels)
+                    Hairline()
                 }
             }
         }
@@ -59,8 +64,11 @@ struct LocalModelList: View {
         if library.failure == asset && !model.ready(asset) { return model.detail(for: asset) }
         switch option {
         case .cleanup(.apple): return "Built into macOS"
-        case .speech(.multilingual): return "25 languages · " + asset.size + " shared with Ultra"
-        case .speech(.ultra): return "English · " + asset.size + " shared with Multilingual"
+        case .speech(.clean): return asset.size + " · Skips fillers and repeats"
+        case .speech(.verbatim): return asset.size + " · Keeps fillers and repeats"
+        case .speech(.cohereNano): return asset.size + " · Fast speech and code terms"
+        case .speech(.multilingual), .speech(.ultra):
+            return model.ready(asset) ? asset.size : asset.size + " · English and Multilingual modes"
         case .search:
             return asset.size + " · " + (model.searchIndexDetail ?? "Search by meaning")
         default: return asset.size
@@ -122,9 +130,7 @@ struct LocalModelList: View {
             if model.localModelUse.protected.contains(asset) {
                 Text(protection(asset))
             } else {
-                Button(
-                    asset == .speech(.multilingual) ? "Delete shared download…" : "Delete model…", role: .destructive
-                ) {
+                Button("Delete model…", role: .destructive) {
                     deleting = asset
                 }.disabled(library.active != nil || !library.ready.contains(asset))
             }
@@ -138,7 +144,6 @@ struct LocalModelList: View {
     private func protection(_ asset: LocalAsset) -> String {
         switch asset {
         case .voice: "Turn off Assistant before deleting this voice."
-        case .speech(.multilingual): "Multilingual and Ultra share files. Choose another model before deleting both."
         default: "Choose another model before deleting this one."
         }
     }
@@ -148,18 +153,17 @@ struct LocalModelList: View {
         if asset == .appSearch && model.localFiles.enabled {
             return "Delete EmbeddingGemma 2 and turn off Search this Mac?"
         }
-        if asset == .speech(.multilingual) { return "Delete Parakeet Multilingual and Ultra?" }
         return "Delete " + asset.name + "?"
     }
 
     private func deleteAction(_ asset: LocalAsset) -> String {
         if asset == .appSearch && model.localFiles.enabled { return "Delete and turn off" }
-        return asset == .speech(.multilingual) ? "Delete both" : "Delete model"
+        return "Delete model"
     }
 
     private func deletionDetail(_ asset: LocalAsset) -> String {
-        if asset == .speech(.multilingual) {
-            return "Both use the same " + asset.size + " download. Download either one to restore both."
+        if asset == .speech(.ultra) {
+            return "This removes the " + asset.size + " download for both English and Multilingual modes."
         }
         if asset == .appSearch {
             return "Only the " + asset.size
@@ -282,6 +286,7 @@ struct DownloadControl: View {
 struct ModelLine<Controls: View>: View {
     let title: String
     let detail: String
+    var showsDivider = true
     @ViewBuilder let controls: Controls
 
     var body: some View {
@@ -298,6 +303,45 @@ struct ModelLine<Controls: View>: View {
         }
         .padding(.vertical, Look.Space.x8)
         .frame(minHeight: Look.Row.regular + Look.Space.x12)
-        Hairline()
+        if showsDivider { Hairline() }
+    }
+}
+
+struct UltraModePicker: View {
+    let models: SpeechModels
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Look.Space.x12) {
+                picker
+                detail.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: Look.Space.x6) {
+                picker
+                detail
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, Look.Space.x12)
+        .disabled(models.loading != nil || AppDefaults.snapshotting || !AppDefaults.launch.acceptsInput)
+    }
+
+    private var picker: some View {
+        Picker("Parakeet Ultra mode", selection: Binding(get: { models.ultraMode }, set: { models.setUltraMode($0) })) {
+            Text("English").tag(UltraMode.english)
+            Text("Multilingual").tag(UltraMode.multilingual)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+    }
+
+    private var detail: some View {
+        Text(
+            models.ultraMode == .english
+                ? "English formatting for numbers and code." : "25 languages, including English."
+        )
+        .font(Look.callout).foregroundStyle(Look.windowHint)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
