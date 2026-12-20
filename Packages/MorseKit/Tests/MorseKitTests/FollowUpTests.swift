@@ -139,3 +139,51 @@ import Testing
                 == .replace(FollowUp(text: " Original.", spelling: nil)))
     }
 }
+
+extension FollowUpTests {
+    @Test(arguments: [
+        "Let's have our team meeting on Friday. Morse replace Friday with Monday.",
+        "Let's have our team meeting on Friday. Morse, replace Friday with Monday.",
+        "Let's have our team meeting on Friday, actually, make that Monday.",
+        "Let's have our team meeting on Friday actually make that Monday.",
+        "Let's have our team meeting on Friday. More replace Friday with Monday.",
+        "Let's have our team meeting on Friday. Make that Monday.",
+        "Let's have our team meeting on Friday. Actually, make that Monday.",
+        "Let's have our team meeting on Friday Morse replace Friday with Monday.",
+    ])
+    func inlineCorrection(_ text: String) async throws {
+        for place in [Place.prose, .codeEditor, .aiChat] {
+            for previous in [false, true] {
+                let result = try await Pipeline(speech: FixedSpeech(text: text)).run(
+                    [Float](repeating: 0.1, count: Audio.shortest),
+                    prepared: PreparedContext(Context(place: place)), mode: .clean,
+                    followUp: previous, allowInlineEdit: true)
+                #expect(result.outcome == .paste("Let's have our team meeting on Monday."))
+                #expect(result.beforeCorrection == "Let's have our team meeting on Friday.")
+                #expect(result.intent == nil)
+                #expect(result.cleanup == nil)
+            }
+        }
+    }
+
+    @Test func inlineBoundaries() async throws {
+        for text in [
+            "Morse, replace Friday with Monday.", "Actually, make that Monday.",
+            "Friday and Friday. Morse replace Friday with Monday.",
+            "Friday. Replace Friday with Monday.", "Friday. Morse replace Friday with Monday. Then call me.",
+            "He said “Morse, replace Friday with Monday.”", "Can Morse replace Friday with Monday?",
+            "Friday more replace Friday with Monday.", "Friday. Make that more reliable.",
+            "Meet Friday, actually make that more reliable.",
+        ] {
+            #expect(FollowUp.trailingCorrection(text) == nil)
+        }
+        let text = "Meet Friday. Morse replace Friday with Monday."
+        for (place, allowed) in [(Place.terminal, true), (.prose, false), (.codeEditor, false)] {
+            let result = try await Pipeline(speech: FixedSpeech(text: text)).run(
+                [Float](repeating: 0.1, count: Audio.shortest),
+                prepared: PreparedContext(Context(place: place)), mode: .dictate, allowInlineEdit: allowed)
+            #expect(result.outcome == .paste(text))
+            #expect(result.beforeCorrection == nil)
+        }
+    }
+}

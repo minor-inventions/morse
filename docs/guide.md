@@ -107,6 +107,14 @@ sentence break in the transcript. If the model can’t produce a usable edit,
 Morse keeps the full dictation. This skips terminals, private fields and Morse’s
 own assistant draft.
 
+**Correct yourself in one recording.** Say “Let’s meet on Friday. Morse, replace
+Friday with Monday” or “Let’s meet on Friday, actually make that Monday” before
+releasing the shortcut. Morse applies the correction locally before pasting.
+“Replace” needs a unique whole phrase and the Morse cue. “Actually make that”
+works for a final weekday or time. If the target is unclear, the full utterance
+can remain. The same exclusions as formatting apply. Say “Morse, undo that”
+on the next take within 45 seconds to restore the original draft.
+
 **Continue or correct a thought.** In a supported text field, leave the cursor
 at the end of your last dictation and dictate again within 45 seconds. Morse
 adds a space between takes where needed. In recognized code editors (including T3 Code)

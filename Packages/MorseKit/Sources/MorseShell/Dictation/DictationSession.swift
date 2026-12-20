@@ -264,7 +264,7 @@ public final class DictationSession {
                 showResult(status: why == .silence ? "Didn't hear anything. \(howTo)" : "Didn't catch any words.")
             case .paste(let draft):
                 var text = draft
-                var original: String?
+                var original = result.beforeCorrection
                 var intent = result.intent
                 if intent == .undo {
                     guard let original = previous?.original else { return showResult(problem: .noEdit) }

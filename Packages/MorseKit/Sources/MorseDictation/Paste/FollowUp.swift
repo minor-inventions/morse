@@ -108,6 +108,40 @@ public struct FollowUp: Equatable, Sendable {
         }
     }
 
+    /// Split only a final literal correction. A spoken instruction by itself
+    /// belongs to the previous-take path. Never search model-generated text.
+    static func trailingCorrection(_ heard: String) -> (draft: String, intent: Intent)? {
+        guard heard.utf16.count <= 4096,
+            heard.localizedCaseInsensitiveContains("replace") || heard.localizedCaseInsensitiveContains("make that")
+        else { return nil }
+        let text = heard.trimmingCharacters(in: .whitespaces)
+        // Speech recognition sometimes drops "actually" or hears "More".
+        // Accept those variants only after a sentence break, with a matching draft.
+        let cue =
+            #"(?:\s+(?:morse[,.:]?\s+replace|(?:actually|morse)[,.:]?\s+make that)|(?<=\.)\s+(?:more replace|make that))\s+[^.!?;\n]+[.!?]?$"#
+        guard let range = text.range(of: cue, options: [.regularExpression, .caseInsensitive]) else { return nil }
+        var command = String(text[range]).trimmingCharacters(in: .whitespaces)
+        if command.lowercased().hasPrefix("more replace ") {
+            command = "Morse " + command.dropFirst(5)
+        } else if command.lowercased().hasPrefix("make that ") {
+            command = "Actually " + command
+        }
+        guard let intent = Intent.parse(command) else { return nil }
+        var draft = String(text[..<range.lowerBound])
+        guard draft.contains(where: { $0.isLetter || $0.isNumber }) else { return nil }
+        if let last = draft.last, ",;:—–".contains(last) {
+            draft.removeLast()
+            draft = draft.trimmingCharacters(in: .whitespaces)
+        }
+        if let end = text.last, ".!?".contains(end), let last = draft.last, !".!?".contains(last) {
+            draft.append(end)
+        }
+        // Without a unique match, leave the utterance intact. It may be a
+        // question about Morse or a request meant for another application.
+        guard correction(previous: draft, intent: intent) != nil else { return nil }
+        return (draft, intent)
+    }
+
     public static func correction(previous: String, spoken: String) -> Self? {
         guard let intent = Intent.parse(spoken) else { return nil }
         return correction(previous: previous, intent: intent)
