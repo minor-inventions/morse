@@ -1,4 +1,5 @@
 import AppKit
+import MorseDesign
 import MorseShell
 import SwiftUI
 
@@ -18,11 +19,12 @@ enum Look {
     // MARK: Color roles. Light, dark, and each with Increase Contrast.
 
     /// The base tint and the opaque accessibility fallback.
-    static let paper = color(Tone(0xFBFAF8), Tone(0x1F1E1C))
+    static let paper = color(Tone(MorsePalette.Desktop.paper), Tone(MorsePalette.Desktop.darkPaper))
     /// An object on the page: cards, tips, key caps, fields.
     static let paper2 = color(Tone(0xF0EFED), Tone(0x2B2A28), Tone(0xE8E7E4), Tone(0x353431))
     /// Text people read.
-    static let ink = color(Tone(0x21201E), Tone(0xF2F1EE), Tone(0x0E0D0B), Tone(0xFFFFFF))
+    static let ink = color(
+        Tone(MorsePalette.Desktop.ink), Tone(MorsePalette.Desktop.darkInk), Tone(0x0E0D0B), Tone(0xFFFFFF))
     /// Metadata, notes, hints, placeholders, inactive symbols.
     static let quiet = color(Tone(0x6C6964), Tone(0xA6A39D), Tone(0x4A4742), Tone(0xD8D5CF))
     /// Slightly stronger contrast against the desktop tint behind a window.
@@ -31,7 +33,8 @@ enum Look {
     static let now = color(Tone(0xD63F26), Tone(0xFF5A3D))
     /// The tape's other days: ink, dimmed in dark so the numbers stay crisper than the marks.
     static let tapeMark = color(Tone(0x21201E), Tone(0xD6D2CA), Tone(0x0E0D0B), Tone(0xFFFFFF))
-    static let windowLink = color(Tone(0x21201E), Tone(0xF2F1EE), Tone(0x0E0D0B), Tone(0xFFFFFF))
+    static let windowLink = color(
+        Tone(MorsePalette.Desktop.ink), Tone(MorsePalette.Desktop.darkInk), Tone(0x0E0D0B), Tone(0xFFFFFF))
     /// Hairlines and edges. Solid with Increase Contrast.
     static let rule = color(Tone(0x21201E, 0.10), Tone(0xF2F1EE, 0.10), Tone(0x4A4742), Tone(0xD8D5CF))
     /// A row or plain button under the pointer.
@@ -61,11 +64,7 @@ enum Look {
         static let room: CGFloat = 28
     }
     /// The 36 pt sidebar mark. Its two shapes stay fixed for every expression.
-    enum Companion {
-        static let dot: CGFloat = 8
-        static let gap: CGFloat = 3
-        static let head = CGSize(width: 25, height: 18.5)
-    }
+    typealias Companion = MorseBrand
 
     enum Voice {
         static let listening = CGSize(width: 72, height: 30)
@@ -73,8 +72,8 @@ enum Look {
     }
     /// The dark capsule, opaque: the pill's solid surface (Reduce Transparency, Increase
     /// Contrast); with some transparency, the pill's pre-26 fallback and the label under a mark.
-    static let capsule = color(Tone(0x211F1B), Tone(0x211F1B))
-    static let capsuleInk = Color.white
+    static let capsule = color(Tone(MorsePalette.Desktop.capsule), Tone(MorsePalette.Desktop.capsule))
+    static let capsuleInk = MorsePalette.capsuleInk
     /// The one forward action's fill, ink until Morse's color work; `onAccent` on it is 16:1 or more.
     static let accent = color(Tone(0x21201E), Tone(0xFFFFFF), Tone(0x0E0D0B), Tone(0xFFFFFF))
     static let onAccent = color(Tone(0xFFFFFF), Tone(0x21201E), Tone(0xFFFFFF), Tone(0x0E0D0B))
@@ -117,7 +116,6 @@ enum Look {
         }
     }
 
-    static let wordmark = TypeStyle(.title, 21, rounded: 500)
     static let navigation = TypeStyle(.body, 14, rounded: 450)
     static let currentPage = TypeStyle(.body, 14, rounded: 530)
     static let hero = TypeStyle(.largeTitle, 26, rounded: 550)

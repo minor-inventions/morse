@@ -38,6 +38,10 @@ let layered = services + features.sorted { $0.key < $1.key }.flatMap(\.value) + 
 // The benchmark module contains no declarations in Release.
 let app = layered + ["MorseBenchmarks"]
 
+let modelCore = Target.Dependency.product(name: "MorseModelCore", package: "MorseShared")
+let chatGPT = Target.Dependency.product(name: "MorseChatGPT", package: "MorseShared")
+let safety = Target.Dependency.product(name: "MorseSafety", package: "MorseShared")
+
 let package = Package(
     name: "MorseKit",
     platforms: [.macOS(.v15)],
@@ -47,6 +51,7 @@ let package = Package(
         .library(name: "MorseEval", targets: ["MorseEval"]),
     ],
     dependencies: [
+        .package(path: "../MorseShared"),
         .package(url: "https://github.com/stasel/WebRTC.git", exact: "159.0.0"),
         .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.18.4"),
         // Cohere Transcribe 2 Nano runs on MLX. Exact
@@ -63,7 +68,8 @@ let package = Package(
         .target(
             name: "MorseSpeech",
             dependencies: [
-                "MorseCore", "MorseModels", "MorseVoice", .product(name: "FluidAudio", package: "FluidAudio"),
+                "MorseCore", "MorseModels", "MorseVoice", modelCore,
+                .product(name: "FluidAudio", package: "FluidAudio"),
                 .product(name: "MLXAudioSTT", package: "mlx-audio-swift"), .product(name: "MLX", package: "mlx-swift"),
                 .product(name: "MLXVLM", package: "mlx-swift-lm"),
                 .product(name: "MLXLLM", package: "mlx-swift-lm"),
@@ -73,7 +79,9 @@ let package = Package(
         .target(name: "MorseContext"),
         .target(name: "MorseSearch"),
         .target(name: "MorseKeys"),
-        .target(name: "MorseModels", dependencies: ["MorseCore", "MorseContext", "MorseVoice", "WebRTC"]),
+        .target(
+            name: "MorseModels",
+            dependencies: ["MorseCore", "MorseContext", "MorseVoice", "WebRTC", modelCore, chatGPT]),
         .target(
             name: "MorseDictation",
             dependencies: ["MorseAudio", "MorseCore", "MorseSpeech", "MorseContext", "MorseModels"],
@@ -94,7 +102,7 @@ let package = Package(
             name: "MorseDo", dependencies: ["MorseSearch", "MorseContext", "MorseCore", "MorseDecide", "MorseModels"]),
         // The assistant's quick typed questions (is this risky, did that step work): rules
         // first, a decision model only for what they're unsure of.
-        .target(name: "MorseDecide", dependencies: ["MorseCore", "MorseModels"]),
+        .target(name: "MorseDecide", dependencies: ["MorseCore", "MorseModels", safety]),
         .target(
             name: "MorseBenchmarks",
             dependencies: [
@@ -113,6 +121,10 @@ let package = Package(
         // The decision judgment set's runner (`just decide-eval`).
         .executableTarget(name: "morse-decide", dependencies: ["MorseDecide", "MorseModels"]),
         .testTarget(
-            name: "MorseKitTests", dependencies: layered.map { .target(name: $0) } + ["MorseEval", "MorseBenchmarks"]),
+            name: "MorseKitTests",
+            dependencies: layered.map { .target(name: $0) } + [
+                "MorseEval", "MorseBenchmarks", modelCore, chatGPT,
+                .product(name: "MorseCompanion", package: "MorseShared"),
+            ]),
     ]
 )

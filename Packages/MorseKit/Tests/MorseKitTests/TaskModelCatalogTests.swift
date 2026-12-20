@@ -2,6 +2,7 @@ import Foundation
 import MorseCore
 import Testing
 
+@testable import MorseChatGPT
 @testable import MorseModels
 @testable import MorseSpeech
 

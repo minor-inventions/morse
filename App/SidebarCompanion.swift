@@ -1,3 +1,4 @@
+import MorseCompanion
 import MorseShell
 import SwiftUI
 
@@ -12,7 +13,6 @@ struct SidebarCompanion: View {
 
     @State private var greeting: Date?
     @State private var clicks = 0
-    @State private var blinking = false
     @State private var greetings = 0
     @State private var signal: CompanionSignal?
     @State private var nextSignal = 0
@@ -24,41 +24,9 @@ struct SidebarCompanion: View {
     private enum WordReaction { case none, glance, nod }
     @State private var wordReaction = WordReaction.none
 
-    private struct Beat {
-        var dot: CGFloat = 0
-        var lift: CGFloat = 0
-        var tilt: Double = 0
-        var wink: CGFloat = 1
-        var spin: Double?
-    }
-
-    // The dot goes first. The face dips, follows it up, then holds the wink through landing.
+    private typealias Beat = CompanionBeat
     private static let hello = KeyframeTimeline(initialValue: Beat()) {
-        KeyframeTrack(\.dot) {
-            CubicKeyframe(1.5, duration: 0.07)
-            CubicKeyframe(-7, duration: 0.15)
-            CubicKeyframe(0.6, duration: 0.15)
-            CubicKeyframe(-1.5, duration: 0.08)
-            CubicKeyframe(0, duration: 0.11)
-        }
-        KeyframeTrack(\.lift) {
-            CubicKeyframe(1.5, duration: 0.13)
-            CubicKeyframe(-3, duration: 0.17)
-            CubicKeyframe(0.5, duration: 0.16)
-            CubicKeyframe(0, duration: 0.13)
-        }
-        KeyframeTrack(\.tilt) {
-            CubicKeyframe(3, duration: 0.13)
-            CubicKeyframe(-11, duration: 0.19)
-            CubicKeyframe(-8, duration: 0.21)
-            CubicKeyframe(0, duration: 0.21)
-        }
-        KeyframeTrack(\.wink) {
-            LinearKeyframe(1, duration: 0.18)
-            LinearKeyframe(0, duration: 0.07)
-            LinearKeyframe(0, duration: 0.26)
-            CubicKeyframe(1, duration: 0.13)
-        }
+        Beat.greeting()
     }
 
     // Three clicks during one wink. Let the wobble finish even if the clicks keep coming.
@@ -164,18 +132,6 @@ struct SidebarCompanion: View {
             try? await Task.sleep(for: .seconds(duration))
             if !Task.isCancelled { greeting = nil }
         }
-        .task(id: atRest) {
-            blinking = false
-            guard atRest else { return }
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(Double.random(in: 5...10)))
-                guard !Task.isCancelled else { return }
-                withAnimation(.easeIn(duration: 0.065)) { blinking = true }
-                try? await Task.sleep(for: .milliseconds(85))
-                guard !Task.isCancelled else { return }
-                withAnimation(.easeOut(duration: 0.11)) { blinking = false }
-            }
-        }
     }
 
     private func beat(at date: Date) -> Beat {
@@ -204,14 +160,13 @@ struct SidebarCompanion: View {
                 .opacity(signal == nil || lit ? 1 : 0.2)
                 .animation(.easeOut(duration: 0.05), value: lit)
                 .offset(y: beat.dot + (squish ? -3 : sleepy ? 2 : 0))
-            Capsule()
-                .frame(width: Look.Companion.head.width, height: Look.Companion.head.height)
-                .overlay { eyes(beat).blendMode(.destinationOut) }
-                .compositingGroup()
+            MorseFace(beat: beat, pose: pose, blinks: atRest)
+                .animation(.spring(duration: 0.23, bounce: 0.25), value: gaze.lag)
+                .animation(reduceMotion || !active ? nil : .smooth(duration: Look.Motion.hover), value: gaze.pose)
                 .scaleEffect(x: squish ? 1.13 : 1, y: squish ? 0.63 : 1, anchor: .bottom)
-                .rotationEffect(.degrees(beat.tilt + lean * 7 + (sleepy ? -9 : happy ? 7 : 0)))
+                .rotationEffect(.degrees(lean * 7 + (sleepy ? -9 : happy ? 7 : 0)))
                 .offset(y: interactive && wordReaction == .nod && selection == .words ? 2.5 : 0)
-                .offset(x: lean * 2, y: beat.lift + (sleepy ? 2 : happy ? -1.5 : 0))
+                .offset(x: lean * 2, y: sleepy ? 2 : happy ? -1.5 : 0)
                 .onGeometryChange(for: CGPoint.self) { geometry in
                     let rect = geometry.frame(in: .named(SidebarGaze.space))
                     return CGPoint(x: rect.midX, y: rect.midY)
@@ -227,66 +182,30 @@ struct SidebarCompanion: View {
         .transaction { if reduceMotion || !active { $0.animation = nil } }
     }
 
-    private func eyes(_ beat: Beat) -> some View {
-        let pose = active && !reduceMotion && !copied ? gaze.pose : nil
-        return Group {
-            if copied || (interactive && contented) {
-                Path { path in
-                    for x: CGFloat in [4, 11] {
-                        path.move(to: CGPoint(x: x - 2, y: 6))
-                        path.addQuadCurve(to: CGPoint(x: x + 2, y: 6), control: CGPoint(x: x, y: 1.5))
-                    }
-                }
-                .stroke(style: StrokeStyle(lineWidth: 1.9, lineCap: .round))
-                .frame(width: 15, height: 10)
-            } else if let spin = beat.spin {
-                HStack(spacing: 2) {
-                    ForEach(0..<2) { _ in
-                        Path { path in
-                            path.move(to: CGPoint(x: 3, y: 3))
-                            for step in 1...40 {
-                                let angle = Double(step) * .pi / 16
-                                let radius = Double(step) * 0.075
-                                path.addLine(to: CGPoint(x: 3 + radius * cos(angle), y: 3 + radius * sin(angle)))
-                            }
-                        }
-                        .stroke(style: StrokeStyle(lineWidth: 1.35, lineCap: .round))
-                        .frame(width: 6, height: 6)
-                        .rotationEffect(.radians(spin))
-                    }
-                }
-            } else {
-                let closed = interactive && (gaze.asleep || held)
-                let width = closed ? 4.5 : 2.5
-                let height = closed || (interactive && blinking) ? 1.6 : 5.75 * (pose?.openness ?? 1)
-                let towardWord = interactive && wordReaction != .none && selection == .words
-                let looking = interactive && gaze.lag != .zero ? gaze.lag : pose?.offset ?? resting
-                HStack(spacing: 0) {
-                    Capsule().frame(width: width, height: height).frame(width: 7)
-                    Capsule()
-                        .frame(
-                            width: 4.5 + (width - 4.5) * beat.wink,
-                            height: 1.7 + (height - 1.7) * beat.wink
-                        )
-                        .frame(width: 7)
-                }
-                .scaleEffect(x: greeting != nil && greetings.isMultiple(of: 7) ? -1 : 1, y: 1)
-                .offset(
-                    signal != nil
-                        ? CGSize(width: -2.8, height: 0)
-                        : closed ? .zero : towardWord ? CGSize(width: 2.6, height: 1.5) : looking
-                )
-                .animation(.spring(duration: 0.23, bounce: 0.25), value: gaze.lag)
-                .animation(reduceMotion || !active ? nil : .smooth(duration: Look.Motion.hover), value: pose)
-            }
+    private var pose: CompanionPose {
+        let pointer = active && !reduceMotion && !copied ? gaze.pose : nil
+        var face = CompanionPose()
+        face.smiling = copied || (interactive && contented)
+        face.closed = interactive && (gaze.asleep || held)
+        face.mirrored = greeting != nil && greetings.isMultiple(of: 7)
+        face.openness = pointer?.openness ?? 1
+        if signal != nil {
+            face.gaze = CGSize(width: -2.8, height: 0)
+        } else if face.closed {
+            face.gaze = .zero
+        } else if interactive && wordReaction != .none && selection == .words {
+            face.gaze = CGSize(width: 2.6, height: 1.5)
+        } else {
+            face.gaze = interactive && gaze.lag != .zero ? gaze.lag : pointer?.offset ?? resting
         }
+        return face
     }
 
     /// Navigation itself is instant. Rest just above the selected page's icon.
     private var resting: CGSize {
         guard !reduceMotion else { return .zero }
         switch selection {
-        case .home: return CGSize(width: -0.5, height: 0.5)
+        case .home: return CompanionExpression.rest.gaze
         case .assistant: return CGSize(width: -0.7, height: 0.75)
         case .words: return CGSize(width: -0.9, height: 1)
         case .insights: return CGSize(width: -1.15, height: 1.35)

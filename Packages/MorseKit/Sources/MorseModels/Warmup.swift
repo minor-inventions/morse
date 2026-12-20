@@ -1,4 +1,5 @@
 import Foundation
+import MorseModelCore
 
 /// Opens the connection to the planner's host while the user is still talking, so the
 /// request doesn't pay for DNS, TCP and TLS after they stop.

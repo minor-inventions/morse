@@ -2,6 +2,7 @@ import Foundation
 import Synchronization
 import Testing
 
+@testable import MorseChatGPT
 @testable import MorseModels
 
 /// A provider that can take its time, like a real token endpoint.

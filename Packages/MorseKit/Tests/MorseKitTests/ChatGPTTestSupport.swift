@@ -3,6 +3,7 @@ import Security
 import Synchronization
 import Testing
 
+@testable import MorseChatGPT
 @testable import MorseModels
 
 /// Generate one in-memory key per fake issuer. Generating one per login

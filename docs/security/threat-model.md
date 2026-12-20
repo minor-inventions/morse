@@ -188,7 +188,7 @@ or been recovered, so pastes never overlap. A slow recipient can still read late
 
 **How it works.** Keys are generic passwords in the login Keychain, service
 `fyi.savi.morse.cleanup`, one item per provider and one per server for OpenAI-style servers
-(`Packages/MorseKit/Sources/MorseModels/Keychain.swift`,
+(`Packages/MorseShared/Sources/MorseModelCore/Keychain.swift`,
 `Packages/MorseKit/Sources/MorseModels/CleanupSettings.swift`, `account(for:server:)`). They're never in a file,
 preferences or logs. Cloud presets have fixed addresses, so a Groq key can't be sent to
 another host by editing a field (`CleanupProvider.swift`, `editableAddress`). Plain http is

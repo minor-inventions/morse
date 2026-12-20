@@ -1,3 +1,4 @@
+import MorseDesign
 import SwiftUI
 
 /// Shared parts built only from `Look`'s tokens.
@@ -28,10 +29,8 @@ struct SidebarLayout<Sidebar: View, Page: View>: View {
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: Look.Space.x8) {
+                MorseWordmark {
                     SidebarCompanion(gaze: gaze, selection: selection, copied: copied)
-                    Text("Morse").tracking(Look.displayTracking).font(Look.wordmark)
-                        .accessibilityAddTraits(.isHeader)
                 }
                 .foregroundStyle(Look.ink)
                 .padding(.leading, Look.Space.x16 + Look.Space.x2)

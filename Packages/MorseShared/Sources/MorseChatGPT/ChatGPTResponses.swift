@@ -1,4 +1,5 @@
 import Foundation
+import MorseModelCore
 
 extension HTTP {
     /// A ChatGPT plan's (or an API key's) streamed Responses reply, for cleanup and Do it's
@@ -7,7 +8,7 @@ extension HTTP {
     /// throw: the plan's, unless the request went with an API key. `separateParts` starts
     /// each output part (a model's preamble, then its answer) on a new line, where the
     /// service would join them with nothing between.
-    func planResponse(
+    public func planResponse(
         _ request: URLRequest,
         reject: (_ status: Int?, _ body: Data) throws -> Never = { try ChatGPTError.reject(status: $0, body: $1) },
         separateParts: Bool = false,
@@ -53,7 +54,7 @@ extension HTTP {
 extension ChatGPTError {
     /// Responses errors can arrive before the stream or inside a failed terminal event.
     /// Never show the service's raw message. It may contain part of the question.
-    static func reject(status: Int? = nil, body: Data) throws -> Never {
+    public static func reject(status: Int? = nil, body: Data) throws -> Never {
         let event = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
         let response = event?["response"] as? [String: Any] ?? event
         let error = response?["error"] as? [String: Any] ?? response
@@ -70,7 +71,7 @@ extension ChatGPTError {
         default: break
         }
         // In the middle of a reply: classified as a key's would be (a limit is busy, not cut off).
-        guard let status else { throw ResponsesPlanner.streamFailure(body) }
+        guard let status else { throw AssistantError.streamFailure(body) }
         let failure: AssistantError =
             switch status {
             case 401: .notSetUp("Check your ChatGPT sign-in in Settings.")
@@ -80,5 +81,20 @@ extension ChatGPTError {
             default: .server(status)
             }
         throw failure
+    }
+}
+
+extension AssistantError {
+    /// An error event in the middle of a reply: a quota or rate limit is busy and a refusal
+    /// is a refusal, never worth asking again; a server error, or none named, is a cut-off.
+    public static func streamFailure(_ body: Data) -> AssistantError {
+        let event = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
+        let response = event?["response"] as? [String: Any] ?? event
+        let error = response?["error"] as? [String: Any] ?? response
+        switch error?["code"] as? String {
+        case nil, "server_error": return .cutOff
+        case "rate_limit_exceeded", "insufficient_quota": return .busy
+        default: return .refused
+        }
     }
 }

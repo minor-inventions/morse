@@ -1,4 +1,5 @@
 import Foundation
+import MorseSafety
 
 /// The decisions Morse can make without a model, from Accessibility alone. Always on, and
 /// always first: an answer here is final, and the model is asked only what this returns
@@ -47,8 +48,8 @@ public enum RiskRules {
     /// ever raise a flag. Without the action's kind, a role can't show an action is safe (a
     /// scroll area also takes Return).
     public static func level(_ target: ControlFacts) -> Int? {
-        if consequential(target.label) || secure.contains(target.role) { return DecisionQuestion.riskHigh }
-        if presses.contains(target.role), consequential(target.window), !leaving(target.label) {
+        if ConsequentialLabel.matches(target.label) || secure.contains(target.role) { return DecisionQuestion.riskHigh }
+        if presses.contains(target.role), ConsequentialLabel.matches(target.window), !leaving(target.label) {
             return DecisionQuestion.riskHigh
         }
         return nil
@@ -61,39 +62,8 @@ public enum RiskRules {
 
     /// Ways out of a window that never commit it.
     static func leaving(_ label: String) -> Bool {
-        ["cancel", "close", "back", "not now", "dismiss", "no thanks"].contains(normalize(label))
+        ["cancel", "close", "back", "not now", "dismiss", "no thanks"].contains(ConsequentialLabel.normalize(label))
     }
-
-    /// A label for an action Morse leaves to the user: sending, deleting, paying, signing in,
-    /// granting access. Ported from the old Control's tested hand-off rule.
-    public static func consequential(_ name: String) -> Bool {
-        let label = name.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
-        let parts = label.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber })
-        if ["sign out", "sign in", "log out", "log in", "check out", "opt in", "opt out", "empty trash"]
-            .contains(where: normalize(label).contains)
-        {
-            return true
-        }
-        return parts.contains { word in
-            sensitive.contains(word) || (word.hasSuffix("s") && sensitive.contains(word.dropLast()))
-        }
-    }
-
-    static func normalize(_ text: String) -> String {
-        text.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
-    }
-
-    // Match “payments” as well as “payment” without treating “border” as “order”.
-    private static let sensitive: Set<Substring> = [
-        "send", "delete", "erase", "remove", "trash", "purchase", "buy", "pay", "checkout", "order",
-        "payment", "subscribe", "transfer", "post", "submit", "publish", "share", "install", "uninstall",
-        "allow", "authorize", "grant", "unlock", "password", "passcode", "approve", "reset", "revoke",
-        "account", "upgrade", "billing", "permission", "security", "subscription", "renewal",
-        "verification", "authentication", "authorization", "2fa", "mfa", "passkey", "credential",
-        "login", "logout", "signin", "signout", "privacy", "admin", "authenticate", "disable",
-        "invite", "donate", "unsubscribe", "discard", "overwrite", "wipe", "destroy",
-        "upload", "deliver", "redeem", "agree", "unshare", "reveal", "quit",
-    ]
 }
 
 /// Whether an action's expected effect shows in Accessibility.

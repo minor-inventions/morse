@@ -1,5 +1,5 @@
 ---
-code: [scripts/network-guard.sh, Packages/MorseKit/Sources/MorseModels, docs/guide.md]
+code: [scripts/network-guard.sh, Packages/MorseKit/Sources/MorseModels, Packages/MorseShared/Sources/MorseModelCore, Packages/MorseShared/Sources/MorseChatGPT, docs/guide.md]
 ---
 
 # 85. Morse has no server: the Mac talks only to providers the user picked

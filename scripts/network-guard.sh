@@ -2,7 +2,7 @@
 # Fails when a change adds a network call without updating the privacy list.
 #
 # Every call Morse makes, and what it sends, is listed in docs/guide.md, "## Privacy"
-# (ADR 0085). This makes that checkable. It looks at lines added in App/ and Packages/
+# (ADR 0085). This makes that checkable. It looks at lines added in App/, iPhone/ and Packages/
 # since this branch left origin/main (committed, staged, unstaged and new files) and
 # flags URL literals and network APIs. If any are found and no line in that section
 # changed, it fails and lists them.
@@ -56,13 +56,13 @@ while IFS= read -r line; do
             [[ -n "$file" ]] && ! skip_path "$file" && flag "$file" "${line#+}"
             ;;
     esac
-done < <(git diff --unified=0 --no-color --src-prefix=a/ --dst-prefix=b/ "$base" -- App Packages)
+done < <(git diff --unified=0 --no-color --src-prefix=a/ --dst-prefix=b/ "$base" -- App Packages iPhone/Sources iPhone/Shared iPhone/Activity)
 
 # New files git doesn't track yet count as all added.
 while IFS= read -r new; do
     skip_path "$new" && continue
     while IFS= read -r line; do flag "$new" "$line"; done <"$new"
-done < <(git ls-files --others --exclude-standard -- App Packages)
+done < <(git ls-files --others --exclude-standard -- App Packages iPhone/Sources iPhone/Shared iPhone/Activity)
 
 [[ -z "$findings" ]] && exit 0
 

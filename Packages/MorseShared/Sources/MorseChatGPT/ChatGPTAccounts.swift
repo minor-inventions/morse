@@ -1,4 +1,5 @@
 import Foundation
+import MorseModelCore
 
 /// The only part of an account the picker sees. Workspaces can share an email.
 public struct ChatGPTAccount: Identifiable, Equatable, Sendable {
@@ -36,15 +37,22 @@ public actor ChatGPTAccounts {
     }
 
     private let keys: any KeyStore
-    private let oauth: ChatGPTOAuth
+    let oauth: ChatGPTOAuth
     nonisolated let renewal: ChatGPTRenewalLock?
     private let changed: @MainActor @Sendable (ChatGPTAccount) -> Void
     private var refreshes: [UUID: Task<String, any Error>] = [:]
     private var requests: [UUID: [UUID: @Sendable () -> Void]] = [:]
     private var signingOut = Set<UUID>()
 
+    public init(
+        keys: any KeyStore, http: any HTTP = URLSession.cleanup,
+        changed: @escaping @MainActor @Sendable (ChatGPTAccount) -> Void = { _ in }
+    ) {
+        self.init(keys: keys, http: http, renewal: nil, changed: changed)
+    }
+
     init(
-        keys: any KeyStore, http: any HTTP, renewal: ChatGPTRenewalLock? = nil,
+        keys: any KeyStore, http: any HTTP, renewal: ChatGPTRenewalLock?,
         changed: @escaping @MainActor @Sendable (ChatGPTAccount) -> Void = { _ in }
     ) {
         self.keys = keys
@@ -55,7 +63,7 @@ public actor ChatGPTAccounts {
     }
 
     /// The Keychain item holding an account's sign-in.
-    static func account(_ id: UUID) -> String { "chatgpt.\(id.uuidString)" }
+    public static func account(_ id: UUID) -> String { "chatgpt.\(id.uuidString)" }
 
     private static func load(_ id: UUID, keys: any KeyStore) throws -> Record {
         guard let value = keys.key(for: account(id)) else { throw ChatGPTError.signIn }
@@ -65,7 +73,7 @@ public actor ChatGPTAccounts {
         return record
     }
 
-    static func savedProfile(_ id: UUID, keys: any KeyStore) -> ChatGPTAccount? {
+    public static func savedProfile(_ id: UUID, keys: any KeyStore) -> ChatGPTAccount? {
         try? load(id, keys: keys).profile(id)
     }
 
@@ -136,7 +144,7 @@ public actor ChatGPTAccounts {
     /// `renew: false` (a process other than the app, which may not write the Keychain item)
     /// uses the current token only and never rotates it (a rotation it couldn't save would
     /// sign the app out), nor marks the account blocked.
-    func withAccess<Value: Sendable>(
+    public func withAccess<Value: Sendable>(
         to id: UUID, renew: Bool = true, _ operation: @escaping @Sendable (String) async throws -> Value
     ) async throws -> Value {
         try Task.checkCancellation()

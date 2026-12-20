@@ -4,6 +4,7 @@ import MorseCore
 import Synchronization
 import Testing
 
+@testable import MorseChatGPT
 @testable import MorseModels
 
 /// A ChatGPT plan behind Do it's planner: its models, its stream, and what its failures do to the account.

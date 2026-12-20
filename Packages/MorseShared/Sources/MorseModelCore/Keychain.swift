@@ -1,8 +1,7 @@
 import Foundation
-import MorseCore
 import Security
 
-/// Where API keys live. The real one is the macOS Keychain; tests use a fake.
+/// Where API keys live. The real one is the Keychain; tests use a fake.
 public protocol KeyStore: Sendable {
     func key(for account: String) -> String?
     /// Whether a key is saved, without reading it.
@@ -21,8 +20,7 @@ extension KeyStore {
 public struct Keychain: KeyStore {
     public let service: String
 
-    /// `fyi.savi.morse.cleanup`, or Morse Dev's own (`AppIdentity`).
-    public init(service: String = AppIdentity.current.keychainService) {
+    public init(service: String) {
         self.service = service
     }
 
@@ -66,8 +64,13 @@ public struct Keychain: KeyStore {
 
         var item = base(account)
         item[kSecValueData as String] = data
-        item[kSecAttrLabel as String] = "Morse cleanup key (\(account))"
-        item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlocked
+        #if os(iOS)
+            item[kSecAttrLabel as String] = "Morse ChatGPT"
+            item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        #else
+            item[kSecAttrLabel as String] = "Morse cleanup key (\(account))"
+            item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlocked
+        #endif
         let added = SecItemAdd(item as CFDictionary, nil)
         guard added == errSecSuccess else { throw Failure(status: added) }
     }

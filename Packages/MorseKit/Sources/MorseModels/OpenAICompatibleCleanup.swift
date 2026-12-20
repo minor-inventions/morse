@@ -1,4 +1,5 @@
 import Foundation
+import MorseModelCore
 
 /// Cleanup through the Chat Completions API: OpenAI, or any server that
 /// speaks it (OpenRouter, Gemini, Groq, Ollama or LM Studio on this Mac).

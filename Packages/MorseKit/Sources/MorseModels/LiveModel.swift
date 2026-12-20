@@ -1,4 +1,5 @@
 import Foundation
+import MorseModelCore
 
 /// Only an explicitly enabled Live session uses these independent API credentials.
 public enum LiveModel: String, CaseIterable, Sendable {

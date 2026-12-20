@@ -1,4 +1,5 @@
 import Foundation
+import MorseModelCore
 
 /// Token rotation and revocation are independent of which Morse feature uses an account.
 struct ChatGPTOAuth: Sendable {

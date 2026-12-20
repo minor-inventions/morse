@@ -3,6 +3,7 @@ import Foundation
 import MLX
 import MLXLMCommon
 import MLXVLM
+import MorseModelCore
 import MorseModels
 
 /// EmbeddingGemma 2 shares one text, image and audio model. Only the download button calls download.
