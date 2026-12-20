@@ -317,8 +317,8 @@ Parakeet Clean, the native window watcher and a fresh Chrome profile. Keep the t
 windows in front. The pages use fictional data and have no submission endpoints.
 
 `just planner-workflows` runs all nine cases with live Terra at each of `none`,
-`low` and `medium` on the signed-in ChatGPT plan (27 trials, up to six planner
-requests each). The order rotates within each workflow. All rows count. Timing
+`low` and `medium` on the signed-in ChatGPT plan (27 trials, six turns per
+attempt plus one possible retry for an unusable reply). The order rotates within each workflow. All rows count. Timing
 starts at simulated key release after Chrome opens and the planner warms up.
 `first_ms` is the first visible state change, including a conflict. `draft_ms` is
 the first correct draft and `end_ms` includes the planner's final response.

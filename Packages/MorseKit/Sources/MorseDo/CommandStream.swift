@@ -78,6 +78,7 @@ struct ReplyTally {
     func held(_ command: AgentCommand) -> String? {
         if command.looks { return stale }
         if case .done = command { return doubt ?? unverified }
+        if case .say = command { return unverified }
         if case .ask = command { return doubt }
         return nil
     }

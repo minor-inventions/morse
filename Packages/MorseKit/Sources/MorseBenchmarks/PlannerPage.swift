@@ -183,7 +183,11 @@
                 guard flow.allows(command, on: seen) else {
                     throw StepRefusal("Only use the visible test controls and numeric amounts.")
                 }
-                let effect = try await gate.perform(command, on: seen)
+                let effect: String
+                do { effect = try await gate.perform(command, on: seen) } catch let refusal as StepRefusal {
+                    if refusal.inputPosted { clarification?.edited("unverified") }
+                    throw refusal
+                }
                 // Only successful digit-only edits allowed by the synthetic ledger above.
                 if flow.kind.multiApp {
                     switch command {

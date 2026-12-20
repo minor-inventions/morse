@@ -106,9 +106,9 @@ public actor CuaInput: InputDriver {
                 case .key(let name): try await press(KeyChord([], name), pid: pid)
                 case .text(let chunk): try call("type_text", Self.background(["pid": pid, "text": chunk]), posts: true)
                 }
-            } catch let refusal as StepRefusal where landed && !refusal.reason.hasPrefix(Self.partly) {
+            } catch let refusal as StepRefusal where landed && !refusal.inputPosted {
                 // Some of it went in (maybe a return that sent): never typed again whole.
-                throw StepRefusal("\(Self.partly) (\(refusal.reason)): look before doing it again")
+                throw StepRefusal("\(Self.partly) (\(refusal.reason)): look before doing it again", inputPosted: true)
             }
             landed = true
         }
@@ -209,7 +209,7 @@ public actor CuaInput: InputDriver {
             if retrying, refusal.code == Self.lostPicture { throw refusal }
             // "type_text_incomplete": some of it was typed. The next look shows how much.
             if refusal.code.hasSuffix("_incomplete") {
-                throw StepRefusal("\(Self.partly) (\(refusal.code)): look before doing it again")
+                throw StepRefusal("\(Self.partly) (\(refusal.code)): look before doing it again", inputPosted: true)
             }
             throw StepRefusal("Cua Driver refused it (\(refusal.code))")
         } catch let refusal as StepRefusal {

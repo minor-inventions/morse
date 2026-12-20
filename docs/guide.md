@@ -517,7 +517,7 @@ in a new tab, not over the page you have in front. A line Morse can't read is sk
 guessed at; when it was meant as a step (a command with something wrong, or `#39` with its
 command left out), the clicks, typing and keys after it wait for the next look. After a step
 that changes the screen, Morse waits for the screen to settle (at most 1.5 s) before the
-next look, up to 10 looks per request. If you ask for a pause after a step, Morse checks
+next look. Each request has a budget of 10 turns. If you ask for a pause after a step, Morse checks
 for changes during the pause. In Background mode, Morse can watch the front window briefly
 between steps and the next look. It compares small grayscale images locally and stops
 watching before taking the next display picture. When you switch apps or the window moves

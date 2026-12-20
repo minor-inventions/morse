@@ -97,17 +97,30 @@
             try require(!existing.contains(pid))
             do {
                 let deadline = ContinuousClock.now + .seconds(12)
+                var activated = false
                 while ContinuousClock.now < deadline {
-                    if FrontApp.current()?.pid == pid,
-                        let editor = MacWindows().front(of: pid), !editor.isPrivate,
+                    if let editor = MacWindows().front(of: pid), !editor.isPrivate,
                         ScreenReader.windowFrame(pid: pid) == editor.bounds,
                         ScreenReader.windowTitle(pid: pid)?.contains(name) == true
                     {
-                        return (FinanceMemo(editor: editor, name: name, body: flow.memo), process)
+                        if FrontApp.current()?.pid == pid {
+                            return (FinanceMemo(editor: editor, name: name, body: flow.memo), process)
+                        }
+                        // Request focus once, only for our new instance showing the generated memo.
+                        if !activated {
+                            activated = true
+                            process.activate()
+                        }
                     }
                     try await Task.sleep(for: .milliseconds(60))  // timing-ok: bounded document load
                 }
-                throw BenchmarkIssue("The temporary TextEdit memo did not open.")
+                let front = FrontApp.current()?.pid == pid
+                let window = MacWindows().front(of: pid)
+                let focused = window != nil && ScreenReader.windowFrame(pid: pid) == window?.bounds
+                let titled = ScreenReader.windowTitle(pid: pid)?.contains(name) == true
+                throw BenchmarkIssue(
+                    "The temporary TextEdit memo was unavailable (front \(front), focused \(focused), title \(titled))."
+                )
             } catch {
                 await close(process)
                 throw error

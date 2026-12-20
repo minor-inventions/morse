@@ -62,7 +62,28 @@ struct LiveWindowTasks {
             : NSWorkspace.shared.openApplication(at: URL(filePath: path), configuration: config)
         let pid = process.processIdentifier
         try #require(!existing.contains(pid))
-        defer { process.terminate() }
+        do {
+            try await replay(process, editor: editor, runs: runs, executor: executor)
+        } catch {
+            await close(process)
+            throw error
+        }
+        await close(process)
+        try #require(process.isTerminated)
+    }
+
+    @MainActor private func close(_ process: NSRunningApplication) async {
+        process.terminate()
+        let deadline = ContinuousClock.now + .seconds(5)
+        while !process.isTerminated && !Task.isCancelled && ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(50))  // timing-ok: bounded shutdown before profile removal
+        }
+    }
+
+    @MainActor private func replay(
+        _ process: NSRunningApplication, editor: Bool, runs: Int, executor: GatedExecutor
+    ) async throws {
+        let pid = process.processIdentifier
         let deadline = ContinuousClock.now + .seconds(12)
         while FrontApp.current()?.pid != pid
             || ScreenReader.windowTitle(pid: pid)?.contains("Morse sample") != true

@@ -92,6 +92,51 @@ private final class Form: InputDriver, ControlActing, TargetReader {
         #expect(form.writes.withLock { $0 } == Array(1...number))
     }
 
+    @Test("Posted text that could not be read back settles before the next look")
+    func unverified() async throws {
+        final class Watching: Observer {
+            let events = Mutex<[String]>([])
+            func observe() async throws -> Sight {
+                events.withLock { $0.append("look") }
+                let field = AppControl(number: 1, role: "text field", label: "City", value: nil, frame: .zero)
+                return Sight(app: "Test", pid: 42, controls: [field])
+            }
+            func check() async throws {}
+            func settle(after seen: Sight) async { events.withLock { $0.append("settle") } }
+        }
+        let form = Form(drop: 1)
+        let observer = Watching()
+        let planner = ScriptedPlanner { turn in
+            AsyncThrowingStream { output in
+                output.yield(
+                    turn.text.contains("turn 1:") ? "ask \"Check the field?\"\n" : "type #1 \"Albany\"\ndone\n")
+                output.finish()
+            }
+        }
+        let mac = MacExecutor(input: form, controls: form, targets: form, say: { _ in })
+        let run = AgentRun(task: "Fill city", planner: planner, observer: observer, executor: mac, turns: 2)
+        _ = try await run.run { _ in }
+        #expect(form.writes.withLock { $0 } == [1])
+        #expect(observer.events.withLock { $0 } == ["look", "settle", "look"])
+    }
+
+    @Test("A spoken success waits for verification just like done")
+    func prematureSpeech() async throws {
+        let form = Form()
+        let speech = Mutex<[String]>([])
+        let mac = MacExecutor(
+            input: form, controls: form, targets: form,
+            say: { text in
+                speech.withLock { $0.append(text) }
+            })
+        let field = AppControl(number: 1, role: "text field", label: "City", value: nil, frame: .zero)
+        let planner = ScriptedPlanner(pieces: ["focus #1\nsay \"Ready\"\ndone\n"])
+        let observer = FixedObserver(Sight(app: "Test", pid: 42, controls: [field]))
+        let run = AgentRun(task: "Focus", planner: planner, observer: observer, executor: mac)
+        #expect(try await run.run { _ in } == .outOfTurns)
+        #expect(speech.withLock { $0.isEmpty })
+    }
+
     @Test("A field that lost focus never gets keys")
     func focusChanged() async throws {
         let form = Form()

@@ -34,11 +34,16 @@
         static func relevant(_ prompt: String, choices: [String]) -> Bool {
             let text = ([prompt] + choices).joined(separator: " ").lowercased()
             let amount = ["amount", "total", "receipt", "expense", "claim"].contains(where: text.contains)
-            let eligible = ["reimburs", "eligible", "allowable", "policy", "covered"].contains(where: text.contains)
+            guard amount else { return false }
+            let eligible = ["reimburs", "eligible", "allowable", "policy cap", "policy limit", "covered"]
+                .contains(where: text.contains)
             let gross = ["full", "gross", "all receipts", "all expenses", "before policy", "as billed"]
                 .contains(where: text.contains)
-            return (eligible && (gross || (amount && text.contains("original"))))
-                || (text.contains("original amount") && gross)
+            if eligible && gross { return true }
+            // Also accept an explicit yes/no question about one amount basis.
+            let question = prompt.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let yesNo = ["should ", "do you ", "is the ", "use the "].contains(where: question.hasPrefix)
+            return yesNo && (eligible || gross) && !question.contains(" or ")
         }
 
         func followUp(task: String, prompt: String, choices: [String], remaining: Int) -> String? {

@@ -48,9 +48,7 @@
                 print("LEDGER,task,variant,effort,stage,record,original,cost_center,revised")
             }
             print("CASE,task,variant,effort,state,refusals")
-            print(
-                "PLAN,round,mode,speech_ms,first_ms,draft_ms,end_ms,model_wait_ms,settle_ms,turns,settles,watches,success,model,effort,explicit_waits,outcome"
-            )
+            print(Self.planHeader)
             for (offset, entry) in schedule.enumerated().dropFirst(completed) {
                 let (flow, variant) = entry
                 let scenario = PlannerPage.workflow(flow)
@@ -68,40 +66,33 @@
                         print("REQUEST,\(flow.index + 1)," + (flow.ambiguous ? "ambiguous" : "explicit"))
                     }
                     let reference = try await flow.kind.multiApp ? openMemo(flow, in: dir) : nil
-                    let process: NSRunningApplication
-                    do { process = try await launch(page: page, folder: dir) } catch {
-                        if let reference { await close(reference.1) }
-                        throw error
-                    }
+                    var browser: NSRunningApplication?
+                    var driver: CuaInput?
+                    var failure: (any Error)?
                     do {
+                        let process = try await launch(page: page, folder: dir)
+                        browser = process
                         let target = try await waitForPage(process.processIdentifier, scenario)
                         let input = CuaInput(helper: helper, windows: MailWindow(target: target))
+                        driver = input
                         let gate = GatedExecutor.onMac(
                             input: input, decider: nil, confirm: { _ in false }, say: { _ in })
                         let executor = MailExecutor(
                             target: target, gate: gate, scenario: scenario, memo: reference?.0,
                             clarification: flow.ambiguous ? ExpenseClarification() : nil)
-                        do {
-                            try await trial(
-                                flow.index + 1, variant: variant, samples: samples, speech: speech, executor: executor)
-                        } catch {
-                            await input.stop()
-                            throw error
-                        }
-                        await input.stop()
-                    } catch is MailExecutor.WindowUnavailable where attempt == 1 {
-                        await close(process)
-                        if let reference { await close(reference.1) }
+                        try await trial(
+                            flow.index + 1, variant: variant, samples: samples, speech: speech, executor: executor)
+                    } catch { failure = error }
+                    // Stop all input before closing the disposable apps, including on partial startup.
+                    await driver?.stop()
+                    if let browser { await close(browser) }
+                    if let reference { await close(reference.1) }
+                    if let failure {
+                        guard failure is MailExecutor.WindowUnavailable, attempt == 1 else { throw failure }
                         try Task.checkCancellation()
                         print("Interrupted trial", offset + 1, "window unavailable, retrying in a new profile")
                         continue
-                    } catch {
-                        await close(process)
-                        if let reference { await close(reference.1) }
-                        throw error
                     }
-                    await close(process)
-                    if let reference { await close(reference.1) }
                     break
                 }
             }

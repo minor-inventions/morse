@@ -376,7 +376,7 @@ public struct AgentRun: Sendable {
                     marks(gate, verb: command.verb)
                     record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
                     remember(text + " (refused: \(refusal.reason))")
-                    // The lines after it may count on it (a focus, then typing): look again.
+                    if refusal.inputPosted { tally.ran(command, live: true, on: observation) }
                     return .lookAgain
                 } catch {
                     // Esc during the countdown: the gate's times still count.

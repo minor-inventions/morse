@@ -55,30 +55,52 @@ final class WindowWatch: NSObject, SCStreamOutput, SCStreamDelegate, Sendable {
             try stream.addStreamOutput(
                 watch, type: .screen, sampleHandlerQueue: DispatchQueue(label: "fyi.savi.morse.watch"))
             guard !Task.isCancelled, ContinuousClock.now - start < Settle.longest else { return false }
-            try await withTaskCancellationHandler {
-                try await stream.startCapture()
-            } onCancel: {
-                watch.discard()
-            }
         } catch { return false }
-        // Also stop a late start or a stream whose AX validation is still blocked.
-        let running = Mutex<SCStream?>(stream)
+
+        let capture = Mutex(stream)
+        return await watch.capturing(
+            start: { ready in capture.withLock { $0.startCapture { ready($0 == nil) } } },
+            stop: { done in capture.withLock { $0.stopCapture { _ in done() } } }
+        ) {
+            await watch.sample(target, observer, before, start)
+        }
+    }
+
+    /// Cancel even when capture startup or an Accessibility read is suspended. A late
+    /// successful start needs a second stop if the first came before the stream was ready.
+    func capturing(
+        start: (@escaping @Sendable (Bool) -> Void) -> Void,
+        stop: @Sendable (@escaping @Sendable () -> Void) -> Void,
+        sample: () async -> Bool
+    ) async -> Bool {
         let (stopped, completion) = AsyncStream<Void>.makeStream()
-        @Sendable func stop() {
-            watch.discard()
-            running.withLock { active in
-                active?.stopCapture { _ in completion.finish() }
-                active = nil
+        let stopping = Mutex(false)
+        @Sendable func finish() {
+            discard()
+            if stopping.withLock({ already in
+                defer { already = true }
+                return !already
+            }) {
+                stop { completion.finish() }
             }
         }
         return await withTaskCancellationHandler {
-            let used = await watch.sample(target, observer, before, start)
-            stop()
-            // Let Window Server restore its ordering before the next look, within the same budget.
+            guard !Task.isCancelled else { return false }
+            let started = await withCheckedContinuation { ready in
+                start { ready.resume(returning: $0) }
+            }
+            guard started else { return false }
+            guard !Task.isCancelled else {
+                stop {}
+                return false
+            }
+            let used = await sample()
+            finish()
+            // Allow Window Server to restore ordering within the same settling budget.
             for await _ in stopped {}
             return used
         } onCancel: {
-            stop()
+            finish()
         }
     }
 
@@ -93,7 +115,9 @@ final class WindowWatch: NSObject, SCStreamOutput, SCStreamDelegate, Sendable {
         }
         var valid = latest != nil && !Task.isCancelled
         if valid {
-            await Settle.wait(from: before, clock: RealSleeper(), since: start) {
+            // End the capture immediately when validation fails. Only the display fallback
+            // may wait for missing glances after the stream has stopped.
+            await Settle.wait(from: before, clock: RealSleeper(), since: start, missingDelay: .zero) {
                 guard !Task.isCancelled, await Self.current(target, observer), let frame = latest else {
                     valid = false
                     return nil

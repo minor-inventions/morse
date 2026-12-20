@@ -188,7 +188,8 @@ public struct MacExecutor: CommandExecutor {
             }
             if attempt == 0 { try await Task.sleep(for: .milliseconds(150)) }  // timing-ok: delayed field update
         }
-        throw StepRefusal("typed once into #\(number) but unverified. Check the new picture before repeating.")
+        throw StepRefusal(
+            "typed once into #\(number) but unverified. Check the new picture before repeating.", inputPosted: true)
     }
 
     /// The app keys go to, checked right before they're sent: never into a password field,

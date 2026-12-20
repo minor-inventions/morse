@@ -192,11 +192,12 @@ public enum PlannerPrompt {
             lines.append("Steps so far, oldest first:")
             lines += steps
         }
-        if let field = observation.controls.first(where: needsBasisCheck) {
+        let fields = observation.controls.filter(needsBasisCheck).map { "#\($0.number)" }
+        if !fields.isEmpty {
             lines.append(
                 """
 
-                Before filling #\(field.number): if the full total and the eligible or adjusted total differ, \
+                Before filling \(fields.joined(separator: ", ")): if the full total and the eligible or adjusted total differ, \
                 which did the user request? Repeating the field label or specifying the stage (original, initial) \
                 alone leaves both possible. Unless the request, prior answer or field definition selects one, \
                 ask now, before typing. Example: ask "Which amount?" "Full total" "Policy-eligible total"

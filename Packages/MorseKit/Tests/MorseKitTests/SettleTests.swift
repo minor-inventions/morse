@@ -324,3 +324,51 @@ extension SettleTests {
         #expect(target([hidden]) == nil)
     }
 }
+
+extension SettleTests {
+    @Test("Invalidating the first window glance ends capture without a missing-display delay")
+    func privateWindow() async {
+        let clock = SkippingClock()
+        let watch = WindowWatch()
+        let stops = Mutex(0)
+        let used = await watch.capturing(
+            start: { $0(true) },
+            stop: { done in
+                stops.withLock { $0 += 1 }
+                done()
+            }
+        ) {
+            await Settle.wait(from: glance(0), clock: clock, missingDelay: .zero) { nil }
+            return false
+        }
+        #expect(!used)
+        #expect(stops.withLock { $0 } == 1)
+        #expect(clock.elapsed.withLock { $0 } == .zero)
+    }
+
+    @Test("Cancellation interrupts startup and shuts down a late capture")
+    func lateStream() async throws {
+        let watch = WindowWatch()
+        let (starts, signal) = AsyncStream<@Sendable (Bool) -> Void>.makeStream()
+        let stops = Mutex(0)
+        let task = Task {
+            await watch.capturing(
+                start: { signal.yield($0) },
+                stop: { done in
+                    stops.withLock { $0 += 1 }
+                    done()
+                }
+            ) {
+                Issue.record("Cancelled stream sampled a frame")
+                return true
+            }
+        }
+        var iterator = starts.makeAsyncIterator()
+        let ready = try #require(await iterator.next())
+        task.cancel()
+        #expect(stops.withLock { $0 } == 1)
+        ready(true)
+        #expect(await task.value == false)
+        #expect(stops.withLock { $0 } == 2)
+    }
+}

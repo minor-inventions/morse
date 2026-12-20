@@ -48,13 +48,14 @@ public enum Settle {
     /// already under way. Without glances (no Screen Recording, or a password in front) it waits
     /// three gaps.
     public static func wait(
-        from before: Glance?, clock: any Sleeper, since: ContinuousClock.Instant? = nil, glance: () async -> Glance?
+        from before: Glance?, clock: any Sleeper, since: ContinuousClock.Instant? = nil,
+        missingDelay: Duration = gap * 3, glance: () async -> Glance?
     ) async {
         let start = since ?? clock.now
         guard clock.now - start < longest, !Task.isCancelled else { return }
         guard var last = await glance() else {
             let left = longest - (clock.now - start)
-            if left > .zero { try? await clock.sleep(for: min(gap * 3, left)) }
+            if left > .zero, missingDelay > .zero { try? await clock.sleep(for: min(missingDelay, left)) }
             return
         }
         var moved = before.map { last.differs(from: $0) } ?? true

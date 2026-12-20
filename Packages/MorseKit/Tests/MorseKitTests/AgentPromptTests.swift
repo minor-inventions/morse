@@ -22,6 +22,15 @@ import Testing
         #expect(!prompt("Street address").contains("Before filling"))
     }
 
+    @Test("The clarification cue covers all relevant fields")
+    func multipleAmounts() {
+        let fields = ["Total", "City", "Estimated hours"].enumerated().map { i, label in
+            AppControl(number: i + 1, role: "text field", label: label, value: "", frame: .zero)
+        }
+        let prompt = PlannerPrompt.turn(task: "Fill both", observation: Sight(app: "Test", controls: fields), steps: [])
+        #expect(prompt.contains("Before filling #1, #3"))
+    }
+
     @Test("Drive and Background show valid clarification choices for different meanings of a field")
     func clarificationExamples() throws {
         for prompt in [PlannerPrompt.instructions, PlannerPrompt.backgroundInstructions] {

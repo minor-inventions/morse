@@ -11,6 +11,8 @@
     import MorseModels
 
     final class LivePlannerTasks: Sendable {
+        static let planHeader =
+            "PLAN,round,mode,speech_ms,first_ms,draft_ms,end_ms,model_wait_ms,settle_ms,turns,settles,watches,success,model,effort,explicit_waits,outcome"
         let failures = Mutex(0)
 
         @MainActor func tasks(_ mode: BenchmarkMode, runs: Int) async throws {
@@ -109,9 +111,7 @@
             let gate = GatedExecutor.onMac(input: input, decider: nil, confirm: { _ in false }, say: { _ in })
             let executor = MailExecutor(target: target, gate: gate, scenario: scenario)
             do {
-                print(
-                    "PLAN,round,mode,speech_ms,first_ms,draft_ms,end_ms,model_wait_ms,settle_ms,turns,settles,watches,success,model,effort,explicit_waits,outcome"
-                )
+                print(Self.planHeader)
                 let completed = try require(Int(ProcessInfo.processInfo.environment["MORSE_PLANNER_COMPLETED"] ?? "0"))
                 let schedule = PlannerVariant.schedule(variants, runs: runs)
                 try require(schedule.indices.contains(completed))
@@ -302,7 +302,7 @@
         let mac: MacObserver
         let executor: MailExecutor
         let metrics: Metrics
-        private let local = Mutex<Sight?>(nil)
+        private let local = Mutex<Sight.Picture?>(nil)
 
         init(mac: MacObserver, executor: MailExecutor, metrics: Metrics) {
             self.mac = mac
@@ -329,7 +329,7 @@
                 let geometry = seen.geometry
             else { throw AgentError.privateScreen }
             // Settle against the actual display on both paths. Only the isolated picture goes online.
-            local.withLock { $0 = seen }
+            local.withLock { $0 = seen.picture }
             seen.picture = try await isolated
             guard seen.geometry == geometry else { throw AgentError.privateScreen }
             seen.controls = seen.controls.filter {
@@ -351,7 +351,10 @@
             // cannot tell us when the new app is ready.
             guard await FrontApp.current()?.pid == seen.pid, let original = local.withLock({ $0 }) else { return }
             let start = ContinuousClock.now
-            let used = await mac.waitForChanges(after: original)
+            // Keep the executor's decision to fall back to the display after leaving a window.
+            var target = seen
+            target.picture = original
+            let used = await mac.waitForChanges(after: target)
             let elapsed = milliseconds(.now - start)
             print("SETTLE,\(elapsed),\(used)")
             metrics.sample.withLock {

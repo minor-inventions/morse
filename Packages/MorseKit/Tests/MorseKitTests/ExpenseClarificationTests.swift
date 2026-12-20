@@ -67,6 +67,13 @@
             #expect(test.remaining == 0)
         }
 
+        @Test func amountChoice() {
+            #expect(!ExpenseClarification.relevant("Which policy applies to the original expense?", choices: []))
+            #expect(!ExpenseClarification.relevant("Should I use the full policy?", choices: []))
+            #expect(ExpenseClarification.relevant("Should I use the reimbursable amount?", choices: []))
+            #expect(ExpenseClarification.relevant("Which amount?", choices: ["Full total", "Eligible only"]))
+        }
+
         @Test func guardrails() {
             let question = "Should the original amount be the full total or only eligible expenses?"
             let late = ExpenseClarification()
