@@ -38,7 +38,7 @@ runs:
       env:
         STAGE: ${{ inputs.stage }}
         # What decides our targets; scripts/package-pins.sh, the third-party packages.
-        MANIFESTS: ${{ hashFiles('Packages/MorseKit/Package.swift', 'project.yml') }}
+        MANIFESTS: ${{ hashFiles('Packages/MorseKit/Package.swift', 'Packages/MorseShared/Package.swift', 'project.yml') }}
       run: |
         case $STAGE in
           tests)

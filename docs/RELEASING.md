@@ -52,7 +52,7 @@ workflow. A quick Linux job fails, shipping nothing, if the queue's checks didn'
 that commit (`scripts/beta_publish.py checked`), and it skips (`scripts/beta-ship.sh`) when a later
 commit on `main` also changes the app (that commit's beta ships it; `just beta` doesn't wait
 for checks, and a stable release takes only a beta whose commit passed them), or when only docs,
-research, skills, evals, `Tools/` or Markdown changed since the beta in
+research, skills, evals, `Tools/`, `iPhone/` or Markdown changed since the beta in
 `beta/appcast.xml`. Otherwise the run signs, submits the app and disk image to Apple for
 notarization, checks the stapled tickets, Gatekeeper, the update key, the feed signature and
 the download signature, and then publishes. One builds at a time, and a newer one replaces

@@ -839,7 +839,7 @@ Morse goes online for these purposes:
   account’s model list, as can the launch that moves a Codex assistant to ChatGPT (and the
   next two, if the list didn’t load). Morse also contacts OpenAI to sign in to ChatGPT, renew that sign-in
   and sign out.
-  The browser returns to a temporary address on this Mac. Credentials stay in Keychain.
+  The browser returns to a temporary address on this Mac. Credentials stay in Keychain. The local iPhone version signs in separately and never receives the Mac’s credentials. What it sends is in `iPhone/README.md`.
 - For single requests, once Morse knows a request is coming (the do-it key with any planner, your ChatGPT plan
   included, except OpenRouter which loads public lists as above), one empty request to that provider's address opens the connection early. It
   carries no key, request, screen or cookie, and goes even if you then don't ask.

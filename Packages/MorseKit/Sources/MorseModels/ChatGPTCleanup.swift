@@ -1,4 +1,6 @@
 import Foundation
+import MorseChatGPT
+import MorseModelCore
 
 /// One text-only request on a user-authorized plan. No Codex session, tools or assistant context.
 extension ModelProviders {

@@ -1,4 +1,5 @@
 import Foundation
+import MorseModelCore
 
 /// How a decision model's request goes out: one JSON body POSTed with the user's key to the
 /// provider they picked, through the session cleanup uses (no cache, no cookies, no

@@ -3,6 +3,7 @@ import MLX
 import MLXLLM
 import MLXLMCommon
 import MorseCore
+import MorseModelCore
 import MorseModels
 import Synchronization
 import Tokenizers

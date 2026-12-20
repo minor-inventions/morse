@@ -1,4 +1,5 @@
 import Foundation
+import MorseModelCore
 import Observation
 
 /// A settings row. Fixed APIs have exactly one credential each.

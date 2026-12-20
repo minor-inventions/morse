@@ -6,7 +6,7 @@
 #    as vendor SDKs here too: engines go behind SpeechToText or Cleanup in MorseKit.
 # 2. Only MorseSpeech imports a speech runtime: FluidAudio, or MLX and the packages that
 #    come with mlx-audio-swift.
-# 3. Network APIs appear only in MorseModels (App/ and the other MorseKit targets).
+# 3. Network APIs appear only in MorseModels, MorseModelCore and MorseChatGPT.
 # 4. Every `@unchecked Sendable` has a `// @unchecked: <why it's safe>` comment on the
 #    line above, the same line or the line below.
 # 5. Views take their look from `Look`.
@@ -106,20 +106,25 @@ done < <(code_matches '^[[:space:]]*(@[A-Za-z_]+[[:space:]]+)*import[[:space:]]'
 
 # 2. Speech runtimes outside MorseSpeech
 others=()
-while IFS= read -r f; do [[ $f == Packages/MorseKit/Sources/MorseSpeech/* ]] || others+=("$f"); done < <(swift_files App Packages/MorseKit/Sources)
+while IFS= read -r f; do [[ $f == Packages/MorseKit/Sources/MorseSpeech/* ]] || others+=("$f"); done < <(swift_files App Packages/MorseKit/Sources Packages/MorseShared/Sources iPhone/Sources iPhone/Shared iPhone/Activity)
 runtimes='FluidAudio|MLX[A-Za-z]*|Cmlx|HuggingFace|Hub|Transformers|Tokenizers'
 bad=$(code_matches "^[[:space:]]*(@[A-Za-z_]+[[:space:]]+)*import[[:space:]]+([a-z]+[[:space:]]+)?($runtimes)\\b" ${others[@]+"${others[@]}"})
 [[ -n "$bad" ]] && fail "a speech runtime (FluidAudio, MLX) is imported outside MorseSpeech. Speech engines live in MorseSpeech, behind SpeechToText." \
     "move the code into Packages/MorseKit/Sources/MorseSpeech and expose what you need through SpeechToText or a MorseSpeech type." \
     "$bad"
 
-# 3. Network APIs outside MorseModels
+# 3. Network APIs outside the provider targets
 others=()
-while IFS= read -r f; do [[ $f == Packages/MorseKit/Sources/MorseModels/* ]] || others+=("$f"); done < <(swift_files App Packages/MorseKit/Sources)
+while IFS= read -r f; do
+    case "$f" in
+        Packages/MorseKit/Sources/MorseModels/*|Packages/MorseShared/Sources/MorseModelCore/*|Packages/MorseShared/Sources/MorseChatGPT/*) ;;
+        *) others+=("$f") ;;
+    esac
+done < <(swift_files App Packages/MorseKit/Sources Packages/MorseShared/Sources iPhone/Sources iPhone/Shared iPhone/Activity)
 network='\bURLSession\b|\bURLRequest\b|\bNWConnection\b|\bNWListener\b|\bNWBrowser\b|\bNWPathMonitor\b|^[[:space:]]*import[[:space:]]+Network\b|\bNSURLConnection\b|\bCFSocket|\bCFStream(Create|Pair)|\bgetaddrinfo\(|\bWKWebView\b|\bURLSessionWebSocketTask\b|\bNSURLDownload\b'
 bad=$(code_matches "$network" ${others[@]+"${others[@]}"})
-[[ -n "$bad" ]] && fail "a network API outside MorseModels. Only model downloads and the providers the user chose go online, and those calls live in MorseModels." \
-    "do the request in MorseModels (through its HTTP protocol) and call that. A new kind of call also goes in the privacy list in docs/guide.md (scripts/network-guard.sh)." \
+[[ -n "$bad" ]] && fail "a network API outside MorseModels, MorseModelCore or MorseChatGPT. Only model downloads and the providers the user chose go online." \
+    "do the request in MorseModels, MorseModelCore or MorseChatGPT (through HTTP) and call that. A new kind of call also goes in the privacy list in docs/guide.md (scripts/network-guard.sh)." \
     "$bad"
 
 # 4. @unchecked Sendable without a reason
@@ -272,9 +277,11 @@ fi
 # 11. Every target of ours is named Morse* or morse-*: CI rebuilds our own code by that name
 # (.github/actions/check-stage), so a removed target can't leave a module an import still finds.
 bad=$( {
-    tr -d '\n' <Packages/MorseKit/Package.swift |
-        grep -oE '\.(target|executableTarget|testTarget|macro|plugin|systemLibrary|binaryTarget)\( *name: *"[^"]+"' |
-        sed -E 's/.*"([^"]+)"/Packages\/MorseKit\/Package.swift: \1/'
+    for manifest in Packages/{MorseKit,MorseShared}/Package.swift; do
+        tr -d '\n' <"$manifest" |
+            grep -oE '\.(target|executableTarget|testTarget|macro|plugin|systemLibrary|binaryTarget)\( *name: *"[^"]+"' |
+            sed -E "s|.*\"([^\"]+)\"|$manifest: \\1|"
+    done
     sed -n '/^targets:/,/^[^ #]/p' project.yml | grep -E '^  [A-Za-z0-9_-]+:' | sed -E 's/^  ([^:]+):.*/project.yml: \1/'
 } | grep -vE ': (Morse|morse-)' || true)
 [[ -n "$bad" ]] && fail "a target isn't named Morse* or morse-*." \

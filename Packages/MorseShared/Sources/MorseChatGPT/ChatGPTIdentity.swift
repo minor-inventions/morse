@@ -1,4 +1,5 @@
 import Foundation
+import MorseModelCore
 import Security
 
 /// Verify the OpenID token before using even the email for a label. The token cannot

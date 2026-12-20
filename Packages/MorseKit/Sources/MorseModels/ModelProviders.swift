@@ -1,4 +1,5 @@
 import Foundation
+import MorseModelCore
 import Synchronization
 
 /// A destination, independent of the job using it. API key connections use the same

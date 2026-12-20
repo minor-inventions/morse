@@ -319,8 +319,20 @@ do *args:
 
 # Fix formatting
 format:
-    swift format --in-place --recursive App Packages/MorseKit/Sources Packages/MorseKit/Tests
+    swift format --in-place --recursive App Packages/MorseKit/Sources Packages/MorseKit/Tests Packages/MorseShared/Sources
 
 # Stream Morse's logs: Morse and Morse Dev share the subsystem; the process name tells them apart.
 logs:
     log stream --level debug --style compact --predicate 'subsystem == "fyi.savi.morse"'
+
+# Test the local iPhone prototype's command handling without an iOS runtime.
+phone-test:
+    mkdir -p .build
+    swiftc -swift-version 6 -parse-as-library -emit-module -emit-library -static -module-name MorseSafety -emit-module-path .build/MorseSafety.swiftmodule -o .build/libMorseSafety.a Packages/MorseShared/Sources/MorseSafety/*.swift
+    swiftc -swift-version 6 -I .build -L .build -lMorseSafety Packages/MorseShared/Sources/MorseCompanion/VoiceLevels.swift iPhone/Sources/Command.swift iPhone/Sources/Exchange.swift iPhone/Sources/SpeechTurn.swift iPhone/Sources/PhoneApp.swift iPhone/Sources/PhoneScreen.swift iPhone/Sources/PhoneStep.swift iPhone/Sources/PhonePrompt.swift iPhone/Sources/PhoneRun.swift Packages/MorseShared/Sources/MorseChatGPT/PlanCatalog.swift iPhone/Tests/*.swift -o .build/phone-commands
+    .build/phone-commands
+    if [ "$(uname -s)" = Darwin ]; then xcrun clang -fobjc-arc -fblocks -framework Foundation -framework CoreGraphics iPhone/Tests/PhoneControlTests.m -o .build/phone-control && .build/phone-control; fi
+
+# Generate the local iPhone development project on a Mac with XcodeGen.
+phone-gen:
+    cd iPhone && xcodegen generate --quiet

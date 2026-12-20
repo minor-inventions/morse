@@ -15,11 +15,10 @@ including "no". Explain results to Savi in plain language with proof (screenshot
   queue, and that's the gate. While working, run only what proves your change
   (`just test --filter`, `just build`, `just snapshots`). CI builds unsigned, so a change to
   signing, entitlements or permissions also gets one signed `just run` or `just install`.
-- To ship: push a branch and open a pull request; its body follows
-  `.github/pull_request_template.md`. `gh pr merge --auto --squash` adds it to the merge queue
-  once its checks pass; the queue checks it again together with what's ahead of it, then merges.
-- `App/` is the thin macOS app. Logic lives in `Packages/MorseKit/Sources/<Target>/`, each target
-  testable alone with Swift Testing. Keep logic out of `App/`.
+- Push a branch and open a PR using `.github/pull_request_template.md`. `gh pr merge --auto --squash`
+  queues it after checks pass. The queue retests it with earlier changes before merging.
+- Keep `App/` thin. Mac logic lives in `Packages/MorseKit/Sources/`. Swift Testing can test each target alone.
+- `iPhone/README.md` covers the local iPhone experiment. `Packages/MorseShared/` also ships on Mac.
 - Each target is a shared service or part of one feature (dictation, the assistant), listed at the
   top of `Packages/MorseKit/Package.swift`. Features share only services, never each other;
   `MorseShell` holds the app's own take logic. `scripts/boundaries.py` checks it.

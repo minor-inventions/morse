@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 
+@testable import MorseChatGPT
 @testable import MorseModels
 
 @MainActor @Suite struct ThinkingEffortTests {

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 
+@testable import MorseChatGPT
 @testable import MorseModels
 
 /// An assistant saved as Codex, Claude Code or Antigravity before they were cut.

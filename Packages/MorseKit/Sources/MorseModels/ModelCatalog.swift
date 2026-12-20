@@ -1,4 +1,5 @@
 import Foundation
+import MorseChatGPT
 
 public struct ProviderModel: Identifiable, Equatable, Sendable {
     public let id: String
@@ -19,10 +20,8 @@ extension ModelProviders {
             guard let claudeCLI else { throw AssistantError.notSetUp("Claude Code is unavailable.") }
             return try await claudeCLI.models()
         case .chatGPT(let id):
-            return try await chatGPT.withAccess(to: id) { token in
-                var request = URLRequest(url: OpenAICompatibleCleanup.openAI.appending(path: "models"))
-                request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-                return try await fetch(request, for: connection)
+            return try await chatGPT.models(for: id).map {
+                ProviderModel(id: $0.slug, name: $0.displayName ?? $0.slug)
             }
         case .api(let provider):
             switch provider.catalog {
@@ -54,12 +53,6 @@ extension ModelProviders {
             try Task.checkCancellation()
             let decoder = JSONDecoder()
             decoder.keyDecodingStrategy = .convertFromSnakeCase
-            if case .chatGPT = connection {
-                guard response.statusCode == 200 else {
-                    try ChatGPTError.reject(status: response.statusCode, body: data)
-                }
-                return try decoder.decode(PlanCatalog.self, from: data).visible
-            }
             try URLSession.check(response.statusCode, data, refine: { _, _ in nil })
             let catalog = try decoder.decode(Catalog.self, from: data)
             return catalog.models(for: connection)
@@ -95,24 +88,6 @@ private struct Catalog: Decodable {
                 else { return nil }
             }
             return ProviderModel(id: id, name: entry.displayName ?? id)
-        }
-    }
-}
-
-/// The plan endpoint returns an ordered list specific to the signed-in workspace.
-private struct PlanCatalog: Decodable {
-    struct Entry: Decodable {
-        let slug: String
-        let displayName: String?
-        let visibility: String?
-    }
-    let models: [Entry]
-
-    var visible: [ProviderModel] {
-        var seen = Set<String>()
-        return models.compactMap { entry in
-            guard entry.visibility == "list", !entry.slug.isEmpty, seen.insert(entry.slug).inserted else { return nil }
-            return ProviderModel(id: entry.slug, name: entry.displayName ?? entry.slug)
         }
     }
 }

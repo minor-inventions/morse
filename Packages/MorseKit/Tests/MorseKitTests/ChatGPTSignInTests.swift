@@ -1,7 +1,9 @@
 import CryptoKit
 import Foundation
+import MorseModelCore
 import Testing
 
+@testable import MorseChatGPT
 @testable import MorseDictation
 @testable import MorseModels
 

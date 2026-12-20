@@ -1,4 +1,5 @@
 import Foundation
+import MorseModelCore
 
 /// Public metadata only. OpenRouter's zdr flag alone follows the account's Safety
 /// Retention preference. Also pin routes explicitly listed without Safety Retention.

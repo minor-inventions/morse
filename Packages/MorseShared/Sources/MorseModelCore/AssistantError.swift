@@ -17,7 +17,7 @@ public enum AssistantError: Error, Sendable, Equatable {
     case cutOff
     case server(Int)
 
-    init(_ error: CleanupError) {
+    public init(_ error: CleanupError) {
         switch error {
         case .planAccess, .planLimit, .localUnavailable: self = .notSetUp(error.message(provider: "Cleanup"))
         case .noKey: self = .notSetUp("Add a key for the assistant in Settings.")

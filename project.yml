@@ -29,6 +29,8 @@ settings:
     MORSE_APP_NAME: "Morse Dev"
     MORSE_BUNDLE_ID: fyi.savi.morse.dev
 packages:
+  MorseShared:
+    path: Packages/MorseShared
   MorseKit:
     path: Packages/MorseKit
   KeyboardShortcuts:
@@ -52,6 +54,10 @@ targets:
         type: file
         buildPhase: resources
     dependencies:
+      - package: MorseShared
+        product: MorseCompanion
+      - package: MorseShared
+        product: MorseDesign
       - package: MorseKit
         product: MorseKit
       - package: KeyboardShortcuts

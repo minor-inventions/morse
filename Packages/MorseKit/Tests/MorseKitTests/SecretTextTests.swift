@@ -2,6 +2,7 @@ import AppKit
 import Testing
 
 @testable import MorseDictation
+@testable import MorseModelCore
 @testable import MorseModels
 
 /// What Morse does with text going into a password field, or said while macOS had
