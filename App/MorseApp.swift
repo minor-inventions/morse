@@ -140,7 +140,7 @@ struct MorseApp: App {
         Window("Morse", id: MainWindow.id) {
             MainView(model: model, updates: updates)
         }
-        .commands { SettingsCommand() }
+        .commands { MorseCommands(updates: updates) }
         // Room for the weekly summary beside the dictations, while still fitting
         // a 13" MacBook Air (1470x956 points) with the Dock showing.
         .defaultSize(width: 1100, height: 720)
@@ -150,13 +150,24 @@ struct MorseApp: App {
     }
 }
 
-/// Opening Morse while it runs (from Finder, Spotlight or Launchpad) shows the main
-/// window. Morse has no Dock icon, and its mark can be hidden: behind the notch when the
-/// menu bar is full, or turned off in System Settings. Without this, a second open did
-/// nothing and left no way in.
+/// Reopening from Finder or Spotlight brings back the main window even when
+/// the status item is hidden and there is no Dock icon.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     weak var model: AppModel?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(windowWillClose(_:)), name: NSWindow.willCloseNotification, object: nil)
+    }
+
+    // Hiding, minimizing and switching apps all leave the main window open.
+    @objc private func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow,
+            window.identifier?.rawValue.hasPrefix(MainWindow.id) == true
+        else { return }
+        NSApp.setActivationPolicy(.accessory)
+    }
 
     func applicationDidBecomeActive(_ notification: Notification) {
         model?.localFiles.recheckPhotoAccess()
