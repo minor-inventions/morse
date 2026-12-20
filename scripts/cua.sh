@@ -5,8 +5,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 prepared="$PWD/.build/cua"
-version=0.79.0
-source_url="https://raw.githubusercontent.com/trycua/cua/04de46ae4e3cba2807b107f4cf40903d6aba5bd8"
+version=0.81.1
+source_url="https://raw.githubusercontent.com/trycua/cua/feb50f0db82006a4253d083696acafbe4ed3af5b"
 archive="cua-driver-rs-$version-darwin-universal-binary.tar.gz"
 url="https://github.com/trycua/cua/releases/download/cua-driver-rs-v$version/$archive"
 
@@ -19,7 +19,7 @@ verify() {
 check_bundle() {
     local resources=${2:-$1}
     [[ ! -L "$1" && ! -L "$resources" && -x "$1/cua-driver" ]] || exit 1
-    verify "$1/cua-driver" 2d51a8699ef1a8967d56f5dbd77b8f6e940762e0e70ac6cd16e7f3eb561886fb
+    verify "$1/cua-driver" ac5b528fca6bb68f48549f5c26e2fb59b3576f67e558e87ccc0a2ce71e7cee2b
     codesign --verify --strict "$1/cua-driver"
     local signature
     signature=$(codesign -dv --verbose=4 "$1/cua-driver" 2>&1)
@@ -43,7 +43,7 @@ prepare)
     temp=$(mktemp -d "$PWD/.build/prepare-cua.XXXXXXXX")
     trap 'rm -rf "$temp"' EXIT
     curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 "$url" -o "$temp/$archive"
-    verify "$temp/$archive" 46d11a0f95e3e98d5292c381924e0eb1f767860f20eaf36cae9de8387f22d852
+    verify "$temp/$archive" 34c931d2bc803cdc64ecc989844c1ee2775ab1591d4636aa69697b39211ffe67
     tar -xzf "$temp/$archive" -C "$temp" cua-driver
     curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 "$source_url/LICENSE.md" -o "$temp/Cua-LICENSE.md"
     curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 "$source_url/libs/cua-driver/rust/THIRD_PARTY_NOTICES.md" -o "$temp/Cua-NOTICES.md"
