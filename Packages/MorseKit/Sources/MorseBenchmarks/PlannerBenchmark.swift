@@ -63,7 +63,11 @@
             // Give even a cancelled trial a bounded shutdown. Never retry over a live profile.
             let closed = await Task { @MainActor in
                 let deadline = ContinuousClock.now + .seconds(5)
-                while apps.contains(where: { !$0.isTerminated }) {
+                // A command-line test can miss Workspace's termination notification.
+                // Signal zero only checks whether the process still exists.
+                while apps.contains(where: {
+                    !$0.isTerminated && (kill($0.processIdentifier, 0) == 0 || errno != ESRCH)
+                }) {
                     guard ContinuousClock.now < deadline else { return false }
                     try? await Task.sleep(for: .milliseconds(50))  // timing-ok: bounded shutdown before profile removal
                 }

@@ -1,7 +1,7 @@
 #if DEBUG
     import AppKit
+    import MorseClips
     import MorseCore
-    import MorseEval
     import MorseSpeech
 
     import MorseDo

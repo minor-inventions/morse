@@ -19,22 +19,18 @@ final class WindowWatch: NSObject, SCStreamOutput, SCStreamDelegate, Sendable {
     /// A selection panel can sit above TextEdit's focused document at the same window level.
     /// Only for settling, match the unique window at the focused Accessibility frame.
     static func focused(
-        pid: Int32, frame: CGRect, among windows: [CuaWindowRef] = MacWindows().visible
+        pid: Int32, frame: CGRect, among windows: [CuaWindowRef] = MacWindows().ordinary
     ) -> CuaWindowRef? {
         let matches = windows.filter { $0.pid == pid && $0.bounds == frame }
         guard matches.count == 1, let window = matches.first, !window.isPrivate else { return nil }
-        // The reference crop includes panels above the document. An isolated frame
-        // would mistake their absence for the change we are waiting to see.
-        let above = windows.prefix { $0.id != window.id }
-        return above.contains { $0.bounds.intersects(frame) } ? nil : window
+        return window
     }
 
     static func settle(
         _ target: CuaWindowRef, after seen: Sight, observer: MacObserver, since start: ContinuousClock.Instant
     ) async -> Bool {
         guard !Task.isCancelled, !target.isPrivate, target.pid == seen.pid, ScreenFrame.isAllowed,
-            let jpeg = seen.frame, let geometry = seen.geometry, geometry.display.contains(target.bounds),
-            let crop = geometry.pixelRect(of: target.bounds), let before = Glance(jpeg: jpeg, crop: crop),
+            seen.frame != nil, seen.geometry?.display.contains(target.bounds) == true,
             (try? await observer.check()) != nil,
             let available = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
             !Task.isCancelled, ContinuousClock.now - start < Settle.longest,
@@ -71,7 +67,7 @@ final class WindowWatch: NSObject, SCStreamOutput, SCStreamDelegate, Sendable {
             },
             stop: { done in capture.withLock { $0.stopCapture { _ in done() } } }
         ) {
-            await watch.sample(target, observer, before, start)
+            await watch.sample(target, observer, start)
         }
     }
 
@@ -114,7 +110,7 @@ final class WindowWatch: NSObject, SCStreamOutput, SCStreamDelegate, Sendable {
     }
 
     private func sample(
-        _ target: CuaWindowRef, _ observer: MacObserver, _ before: Glance, _ start: ContinuousClock.Instant
+        _ target: CuaWindowRef, _ observer: MacObserver, _ start: ContinuousClock.Instant
     ) async -> Bool {
         // A missing first frame, a stopped stream or a change of target falls back to
         // display glances with whatever remains of the same settling budget.
@@ -122,17 +118,17 @@ final class WindowWatch: NSObject, SCStreamOutput, SCStreamDelegate, Sendable {
         while latest == nil && !Task.isCancelled && ContinuousClock.now < ready {
             do { try await Task.sleep(for: .milliseconds(10)) } catch { break }
         }
-        var valid = latest != nil && !Task.isCancelled
-        if valid {
-            // End the capture immediately when validation fails. Only the display fallback
-            // may wait for missing glances after the stream has stopped.
-            await Settle.wait(from: before, clock: RealSleeper(), since: start, missingDelay: .zero) {
-                guard !Task.isCancelled, await Self.current(target, observer), let frame = latest else {
-                    valid = false
-                    return nil
-                }
-                return frame
+        // An isolated stream never includes panels or alerts covering the document.
+        // Compare only frames from that stream. If the app already repainted before
+        // the first frame, wait out the usual quiet interval within the same budget.
+        guard let before = latest, !Task.isCancelled else { return false }
+        var valid = true
+        await Settle.wait(from: before, clock: RealSleeper(), since: start, missingDelay: .zero) {
+            guard !Task.isCancelled, await Self.current(target, observer), let frame = latest else {
+                valid = false
+                return nil
             }
+            return frame
         }
         return valid
     }

@@ -1,8 +1,8 @@
 #if DEBUG
     import AppKit
+    import MorseClips
     import MorseContext
     import MorseCore
-    import MorseEval
     import MorseSpeech
     import ScreenCaptureKit
     import Synchronization

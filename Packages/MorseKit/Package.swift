@@ -27,7 +27,8 @@ let features = [
 let shell = ["MorseShell"]
 // Tools and tests may use anything. MorseBenchmarks runs only in Debug Morse Dev.
 let tools = [
-    "MorseBenchmarks", "MorseEval", "morse-eval", "morse-record", "morse-do", "morse-decide", "MorseKitTests",
+    "MorseBenchmarks", "MorseClips", "MorseEval", "morse-eval", "morse-record", "morse-do", "morse-decide",
+    "MorseKitTests",
 ]
 // A feature-to-feature dependency allowed for now, as "From -> To", each with the change
 // that removes it. The check fails on one that no longer exists, so the list only shrinks.
@@ -97,9 +98,10 @@ let package = Package(
         .target(
             name: "MorseBenchmarks",
             dependencies: [
-                "MorseCore", "MorseContext", "MorseDo", "MorseModels", "MorseSpeech", "MorseEval", "MorseShell",
+                "MorseCore", "MorseContext", "MorseDo", "MorseModels", "MorseSpeech", "MorseClips", "MorseShell",
             ]),
-        .target(name: "MorseEval", dependencies: ["MorseCore"]),
+        .target(name: "MorseClips", dependencies: ["MorseCore"]),
+        .target(name: "MorseEval", dependencies: ["MorseCore", "MorseClips"]),
         .executableTarget(
             name: "morse-eval",
             dependencies: [

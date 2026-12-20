@@ -1,4 +1,4 @@
-import AppKit
+import CoreGraphics
 import Foundation
 import MorseCore
 import Synchronization
@@ -139,23 +139,6 @@ private final class Glances: Sendable {
 }
 
 extension SettleTests {
-    @Test("The reference glance samples the window alone and rejects a clipped crop")
-    func windowCrop() throws {
-        let context = try #require(
-            CGContext(
-                data: nil, width: 128, height: 80, bitsPerComponent: 8, bytesPerRow: 128,
-                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
-        context.setFillColor(gray: 1, alpha: 1)
-        context.fill(CGRect(x: 0, y: 0, width: 64, height: 80))
-        let image = try #require(context.makeImage())
-        let jpeg = try #require(NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [:]))
-        let left = CGRect(x: 0, y: 0, width: 64, height: 80)
-        let window = try #require(Glance(jpeg: jpeg, crop: left))
-        #expect(!window.differs(from: glance(255)))
-        #expect(Glance(jpeg: jpeg, crop: left.offsetBy(dx: -1, dy: 0)) == nil)
-        #expect(Glance(jpeg: jpeg, crop: left.offsetBy(dx: 65, dy: 0)) == nil)
-    }
-
     @Test("The window watch and display fallback share one deadline")
     func sharedBudget() async {
         let clock = SkippingClock()
@@ -318,10 +301,7 @@ extension SettleTests {
         func target(_ windows: [CuaWindowRef]) -> CuaWindowRef? {
             WindowWatch.focused(pid: 42, frame: frame, among: windows)
         }
-        let beside = CuaWindowRef(pid: 42, id: 6, bounds: CGRect(x: 0, y: 50, width: 100, height: 100))
-        #expect(target([beside, document, panel]) == document)
-        #expect(target([panel, document]) == nil)
-        #expect(target([other, document]) == nil)
+        #expect(target([panel, other, document]) == document)
         #expect(target([panel, other]) == nil)
         #expect(target([document, duplicate]) == nil)
         #expect(target([hidden]) == nil)

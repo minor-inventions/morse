@@ -103,22 +103,10 @@ public struct Glance: Sendable, Equatable {
 
     /// A picture Morse already has (a turn's JPEG), glanced at the same way.
     public init?(jpeg: Data) {
-        self.init(jpeg: jpeg, crop: nil)
-    }
-
-    /// A window in the planner's picture, in image pixels. A clipped window isn't comparable.
-    package init?(jpeg: Data, crop: CGRect?) {
         guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil),
             let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
         else { return nil }
-        if let crop {
-            guard CGRect(x: 0, y: 0, width: image.width, height: image.height).contains(crop),
-                let part = image.cropping(to: crop)
-            else { return nil }
-            self.init(part)
-        } else {
-            self.init(image)
-        }
+        self.init(image)
     }
 
     package init?(_ image: CGImage) {

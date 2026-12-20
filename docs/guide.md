@@ -519,9 +519,9 @@ command left out), the clicks, typing and keys after it wait for the next look. 
 that changes the screen, Morse waits for the screen to settle (at most 1.5 s) before the
 next look. Each request has a budget of 10 turns. If you ask for a pause after a step, Morse checks
 for changes during the pause. In Background mode, Morse can watch the front window briefly
-between steps and the next look. It compares small grayscale images locally and stops
-watching before taking the next display picture. When you switch apps or the window moves,
-closes or is covered, Morse checks the display instead. A turn interrupted by your correction gets
+between steps and the next look. It compares small grayscale images of that window locally and stops
+watching before taking the next display picture. When you switch apps or the window moves
+or closes, Morse checks the display instead. A turn interrupted by your correction gets
 another look.
 A reply that comes back empty or cut off before anything ran is
 asked again, once per request, except with Claude Code, which stops on an interrupted stream.
