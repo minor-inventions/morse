@@ -1134,6 +1134,7 @@ static BOOL EmptyField(PhoneItem *field) {
         PhoneResult clear = self.clear;
         if (clear != PhoneResultDone) return clear;
         NSArray<PhoneItem *> *items = [self read];
+        if (!items) return PhoneResultUnreadable;
         ready = Editing(item, items) != nil;
         return ready ? PhoneResultDone : [self touch:item];
     }];
@@ -1145,6 +1146,7 @@ static BOOL EmptyField(PhoneItem *field) {
             PhoneResult clear = self.clear;
             if (clear != PhoneResultDone) return clear;
             NSArray<PhoneItem *> *items = [self read];
+            if (!items) return PhoneResultUnreadable;
             if (Focused(items).type == ElementSecureField) return PhoneResultMissing;
             ready = Editing(item, items) != nil;
             return PhoneResultDone;
@@ -1157,10 +1159,7 @@ static BOOL EmptyField(PhoneItem *field) {
         if (result != PhoneResultDone) return result;
     }
     if (!text.length) return PhoneResultDone;
-    BOOL erased = replacing && _touched;
-    result = [self write:text into:item];
-    // Neither the driver nor the planner may repeat a replacement after deleting the original.
-    return erased && (result == PhoneResultPrompt || result == PhoneResultMissing) ? PhoneResultUncertain : result;
+    return [self write:text into:item afterErasing:replacing && _touched];
 }
 
 // Puts the cursor after the last character, then deletes back to the start.
@@ -1169,6 +1168,7 @@ static BOOL EmptyField(PhoneItem *field) {
         PhoneResult clear = self.clear;
         if (clear != PhoneResultDone) return clear;
         NSArray<PhoneItem *> *items = [self read];
+        if (!items) return PhoneResultUnreadable;
         PhoneItem *field = Editing(item, items);
         if (!field) return PhoneResultMissing;
         if (EmptyField(field)) return PhoneResultDone;
@@ -1191,20 +1191,24 @@ static BOOL EmptyField(PhoneItem *field) {
     }];
 }
 
-- (PhoneResult)write:(NSString *)text into:(PhoneItem *)item {
-    return [self act:^PhoneResult {
+- (PhoneResult)write:(NSString *)text into:(PhoneItem *)item afterErasing:(BOOL)erased {
+    PhoneResult (^write)(void) = ^PhoneResult {
         PhoneResult clear = self.clear;
         if (clear != PhoneResultDone) return clear;
         NSArray<PhoneItem *> *items = [self read];
+        if (!items) return PhoneResultUnreadable;
         PhoneItem *field = Editing(item, items);
         if (!field) return PhoneResultMissing;
         self->_touched = YES;
         [self->_app typeText:text];
         return PhoneResultDone;
-    }];
+    };
+    if (!erased) return [self act:write];
+    // Deletion already landed. An interrupted write must never look untouched or be retried.
+    return [self once:write] == PhoneResultDone ? PhoneResultDone : PhoneResultUncertain;
 }
 
-- (PhoneResult)pressReturnIn:(PhoneItem *)item { return [self write:@"\n" into:item]; }
+- (PhoneResult)pressReturnIn:(PhoneItem *)item { return [self write:@"\n" into:item afterErasing:NO]; }
 
 - (PhoneResult)scrollDown:(BOOL)down {
     return [self act:^PhoneResult {

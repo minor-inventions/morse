@@ -594,12 +594,42 @@ static void CheckDriver(void) {
     field.hasKeyboardFocus = YES;
     last.hasKeyboardFocus = NO;
     [touches removeAllObjects];
-    onType = ^{ field.hasKeyboardFocus = NO; last.hasKeyboardFocus = YES; };
-    NSCAssert([driver type:@"milk" into:items[5] replacing:YES] == PhoneResultUncertain
-              && [touches isEqual:(@[@"396,536", @"\b\b\b"])], @"partial replacement must not be retried");
-    onType = nil;
-    field.hasKeyboardFocus = YES;
-    last.hasKeyboardFocus = NO;
+    FakeElement *originalScreen = shown;
+    shown = nil;
+    NSCAssert([driver pressReturnIn:items[5]] == PhoneResultUnreadable && !touches.count,
+              @"a missing snapshot is not a missing field");
+    shown = originalScreen;
+
+    // Interrupt the write after the empty field has been verified. Even a brief prompt
+    // must not replay the replacement, and nothing can report the original text untouched.
+    for (void (^interrupt)(void) in @[
+        ^{ field.hasKeyboardFocus = NO; last.hasKeyboardFocus = YES; },
+        ^{ front = 3; },
+        ^{ prompts = 1; },
+        ^{ shown = nil; }
+    ]) {
+        [touches removeAllObjects];
+        field.value = @"egg";
+        onType = ^{
+            field.value = @"";
+            // The first check precedes the empty-field snapshot, the second precedes writing.
+            __block int checks = 0;
+            onPrompted = ^{
+                if (++checks == 2) {
+                    interrupt();
+                    onPrompted = nil;
+                }
+            };
+            onType = nil;
+        };
+        NSCAssert([driver type:@"milk" into:items[5] replacing:YES] == PhoneResultUncertain
+                  && !onPrompted && [touches isEqual:(@[@"396,536", @"\b\b\b"])], @"partial replacement");
+        shown = originalScreen;
+        front = 4;
+        prompts = 0;
+        field.hasKeyboardFocus = YES;
+        last.hasKeyboardFocus = NO;
+    }
     field.value = field.placeholderValue = @"Title";
     [touches removeAllObjects];
     NSCAssert([driver type:@"milk" into:[driver look:&result][6] replacing:YES] == PhoneResultDone && [touches isEqual:@[@"milk"]],
