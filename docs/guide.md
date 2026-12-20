@@ -35,6 +35,11 @@ Choose **Open Morse** from the menu bar. The sidebar has five tabs for
 Dictation, Assistant, Dictionary, Insights and Settings.
 Can’t see Morse in the menu bar? If the notch hides the icon, open Morse
 again from Applications or Spotlight and the same window comes up.
+
+While the window is open, Morse appears in the Dock and **⌘Tab**. Close the
+window with **⌘W** to keep dictating in the background. To stop Morse completely,
+choose **Morse → Quit Morse** or press **⌘Q** while Morse is in front.
+
 Press **⌘,** or choose **Settings…** in the menu bar to open Settings in the same
 window. Use the sidebar to return to your place. Inside Settings, click the back
 arrow or press **⌘[** to return to the previous page.

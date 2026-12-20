@@ -33,7 +33,7 @@
             try? await Task.sleep(for: .seconds(1))
             guard let main = MainWindow.window else { return ["no main window"] }
             let frame = main.frame
-            var results: [String] = []
+            var results = [menuState()]
             for section in SettingsView.Section.allCases {
                 MainWindow.openSettings(with: openWindow, at: section)
                 try? await Task.sleep(for: .milliseconds(300))
@@ -44,13 +44,33 @@
                 let pass = same && !separate && AppDefaults.shared.string(forKey: MainWindow.pageKey) == "settings"
                 results.append("\(section.rawValue) \(pass ? "same window" : "FAILED") \(NSStringFromRect(main.frame))")
             }
+            if let close = NSApp.mainMenu?.items.compactMap(\.submenu).flatMap(\.items).first(where: {
+                $0.keyEquivalent == "w" && $0.keyEquivalentModifierMask == .command
+            }), let menu = close.menu {
+                menu.performActionForItem(at: menu.index(of: close))
+            }
+            try? await Task.sleep(for: .milliseconds(400))
+            let closed = MainWindow.window == nil && NSApp.activationPolicy() == .accessory
+            results.append(closed ? "closed to menu bar" : "FAILED closing to menu bar")
+            MainWindow.open(with: openWindow)
+            try? await Task.sleep(for: .seconds(1))
+            results.append("reopened " + menuState())
             return results
+        }
+
+        private func menuState() -> String {
+            let menus = NSApp.mainMenu?.items ?? []
+            let quit = menus.first?.submenu?.items.contains { $0.keyEquivalent == "q" } == true
+            let pass =
+                NSApp.activationPolicy() == .regular && NSApp.isActive && MainWindow.window?.isKeyWindow == true && quit
+            return "main menu \(pass ? "ready" : "FAILED") \(menus.map(\.title))"
         }
 
         /// The popover open while a dictation runs: the header comes and goes, the window
         /// grows and shrinks. Its top should stay against the menu bar the whole time.
         private func popover() async -> [String] {
             MainWindow.window?.close()
+            try? await Task.sleep(for: .milliseconds(500))
             guard let button = MenuBarPopover.statusButton, let bar = button.window else { return ["no status item"] }
             let real = model.recent
             defer { model.showForSnapshot(recent: real) }
@@ -117,9 +137,9 @@
 
     /// The menu bar popover and the status item that opens it.
     @MainActor enum MenuBarPopover {
-        /// A panel of SwiftUI's own subclass, not the pill's plain one.
+        /// Exclude the floating pill when looking for SwiftUI's popover.
         static var window: NSWindow? {
-            NSApp.windows.first { $0.isVisible && $0 is NSPanel && type(of: $0) != NSPanel.self }
+            NSApp.windows.first { $0.isVisible && $0 is NSPanel && !($0 is PillWindow) && type(of: $0) != NSPanel.self }
         }
 
         static var statusButton: NSStatusBarButton? {

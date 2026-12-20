@@ -18,10 +18,14 @@ enum MainWindow {
 
     static func open(with openWindow: OpenWindowAction, at page: MainView.Page? = nil) {
         if let page { AppDefaults.shared.set(page.rawValue, forKey: pageKey) }
-        if AppDefaults.snapshotting {
-            openWindow(id: id)
-            return
-        }
+        #if DEBUG
+            if AppDefaults.snapshotting && !WindowTrace.on {
+                openWindow(id: id)
+                return
+            }
+        #endif
+        // Become a regular app before activation so macOS installs the SwiftUI menus.
+        if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
         NSApplication.shared.activate()
         openWindow(id: id)
         // As a menu bar app Morse can otherwise wind up behind the foreground app.
@@ -30,21 +34,27 @@ enum MainWindow {
             guard let window else { return }
             window.makeKeyAndOrderFront(nil)
             window.orderFrontRegardless()
-            NSApplication.shared.activate()
+            // A background launch can leave the previous app active after activate().
+            if !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
         }
     }
 }
 
-/// ⌘, from Morse's own menu, when one of its windows is in front.
-struct SettingsCommand: Commands {
+/// A single-window scene needs a File command for SwiftUI to include File and its native Close item.
+struct MorseCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
+    let updates: Updates
+
     var body: some Commands {
-        CommandGroup(replacing: .appSettings) { SettingsMenuItem() }
-    }
-
-    private struct SettingsMenuItem: View {
-        @Environment(\.openWindow) private var openWindow
-
-        var body: some View {
+        CommandGroup(after: .appInfo) {
+            if updates.isAvailable {
+                Button("Check for Updates…") { updates.checkNow() }
+            }
+        }
+        CommandGroup(replacing: .newItem) {
+            Button("Open Morse") { MainWindow.open(with: openWindow, at: .home) }
+        }
+        CommandGroup(replacing: .appSettings) {
             Button("Settings…") { MainWindow.openSettings(with: openWindow) }
                 .keyboardShortcut(",")
         }
