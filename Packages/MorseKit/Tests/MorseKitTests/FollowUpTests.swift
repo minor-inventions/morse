@@ -60,7 +60,6 @@ import Testing
         ("Meet Thursday.", "Actually make that shorter"),
         ("Meet Thursday.", "Make that Friday."),
         ("Please replace Sara.", "Replace Sara with Sarah."),
-        ("New\nline", "Morse replace line with text"),
         ("Ask Sam.", "Morse replace Sam with Alex with Robin"),
     ])
     func ambiguous(previous: String, spoken: String) {
@@ -99,5 +98,44 @@ import Testing
             FollowUp.Intent.parse("Morse, new paragraph. Here’s the second point.")
                 == .paragraph("Here’s the second point."))
         if case .failed = result.cleanup { Issue.record("Cue reached cleanup") }
+    }
+
+    @Test func safeReplacement() {
+        let command = "Morse, replace Sara with Sarah."
+        #expect(FollowUp.correction(previous: "- Sara\n- Sarasota", spoken: command)?.text == "- Sarah\n- Sarasota")
+        #expect(FollowUp.correction(previous: "Sara\nSara", spoken: command) == nil)
+        #expect(FollowUp.correction(previous: "Call Sarah.", spoken: "Morse replace Sarah with Sarah") == nil)
+        #expect(FollowUp.Intent.route("Morse replace Sarah", in: .codeEditor) == .invalidReplacement)
+        #expect(FollowUp.Intent.invalidReplacement.editsPrevious)
+    }
+
+    @Test(arguments: [Place.codeEditor, .aiChat])
+    func promptsStayPrompts(_ place: Place) async throws {
+        for text in [
+            "Make it more reliable.", "Make this more accessible.", "Remove the last line of the file.",
+            "Change the first sentence in the README.", "Can you turn this into a PR?", "Undo that.",
+        ] {
+            let result = try await Pipeline(speech: FixedSpeech(text: text)).run(
+                [Float](repeating: 0.1, count: Audio.shortest), prepared: PreparedContext(Context(place: place)),
+                mode: .dictate, followUp: true, allowInlineEdit: true)
+            #expect(result.intent == nil)
+            #expect(result.inlineRequest == nil)
+            #expect(result.outcome == .paste(text))
+        }
+        #expect(FollowUp.Intent.route("Morse make that shorter.", in: place) == .request("make that shorter."))
+        #expect(FollowUp.Intent.route("Morse, undo that.", in: place) == .undo)
+    }
+
+    @Test func undo() {
+        #expect(FollowUp.Intent.route("Undo that.", in: .prose) == .undo)
+        #expect(FollowUp.Intent.route("Morse undo my last edit.", in: .terminal) == nil)
+        #expect(FollowUp.Intent.route("Undo that deployment.", in: .prose) == nil)
+        let restore = FollowUp.Intent.revision(" Original.")
+        #expect(
+            FollowUp.plan(previous: " Edited.", spoken: "Undo that", intent: restore, verified: false)
+                == .copy(" Original."))
+        #expect(
+            FollowUp.plan(previous: " Edited.", spoken: "Undo that", intent: restore, verified: true)
+                == .replace(FollowUp(text: " Original.", spelling: nil)))
     }
 }

@@ -7,7 +7,8 @@ extension DictationSession {
         let app: FrontApp
         let start: DictationCursor?
         let text: String
-        let take: Int
+        var take: Int
+        let original: String?
         let expires = ContinuousClock.now.advanced(by: .seconds(45))
     }
 
@@ -17,9 +18,10 @@ extension DictationSession {
         expiry = nil
     }
 
-    private func remember(_ text: String, at start: DictationCursor?, app: FrontApp, take: Int) {
+    private func remember(_ text: String, at start: DictationCursor?, app: FrontApp, take: Int, original: String? = nil)
+    {
         guard text.utf16.count <= 4096 else { return }
-        previous = Previous(app: app, start: start, text: text, take: take)
+        previous = Previous(app: app, start: start, text: text, take: take, original: original)
         expiry = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(45)) } catch { return }
             self?.forgetPrevious()
@@ -54,26 +56,34 @@ extension DictationSession {
         let result: PasteTarget.Decision
         let text: String
         var spelling: FollowUp.Spelling?
+        var revision = false
     }
 
     func deliver(
-        _ text: String, job: ReleasedTake, target: PasteTarget, cursor: DictationCursor?, intent: FollowUp.Intent?
+        _ text: String, job: ReleasedTake, target: PasteTarget, cursor: DictationCursor?, intent: FollowUp.Intent?,
+        original: String?
     )
         -> Delivery
     {
         let last = previous
-        forgetPrevious()
         let frontPID = FrontApp.current()?.pid
-        if case .revision(let revised) = intent {
+        if let intent, intent.editsPrevious {
             guard !job.privacy.secret, let last, last.app == job.front, last.take + 1 == job.id,
                 last.expires > .now, frontPID == last.app.pid
             else {
                 return Delivery(result: .discard(.editFailed), text: text)
             }
+            guard let revised = FollowUp.correction(previous: last.text, intent: intent)?.text else {
+                // Allow a more specific correction without extending the original expiry.
+                previous?.take = job.id
+                return Delivery(result: .discard(.replacementFailed), text: text)
+            }
             guard case .paste(_, false) = target.decision(frontPID: last.app.pid, allowed: true) else {
+                forgetPrevious()
                 return copyRevision(revised)
             }
         }
+        forgetPrevious()
         guard !job.privacy.secret, let app = job.front, let pid = app.pid,
             Place(app) != .terminal,
             case .paste(_, false) = target.decision(frontPID: frontPID, allowed: true)
@@ -92,7 +102,7 @@ extension DictationSession {
             let result = Inserter.paste(prefix + body, target: target)
             // T3 can expose only a web area. Keep the last take for clipboard-only edits.
             if case .paste(_, false) = result, cursor != nil || app.bundleID == "com.t3tools.t3code" {
-                remember(prefix + body, at: cursor, app: app, take: job.id)
+                remember(prefix + body, at: cursor, app: app, take: job.id, original: original.map { prefix + $0 })
             }
             return Delivery(result: result, text: body)
         case .copy(let revised):
@@ -103,12 +113,14 @@ extension DictationSession {
             guard !job.privacy.refresh() else { return Delivery(result: .discard(.privatePasteStopped), text: text) }
             guard replaced else { return copyRevision(edit.text) }
             Inserter.copy(edit.text)
-            remember(edit.text, at: last.start, app: app, take: job.id)
+            remember(
+                edit.text, at: last.start, app: app, take: job.id,
+                original: edit.text == last.original ? nil : last.text)
             return Delivery(result: .paste(pid, concealed: false), text: edit.text, spelling: edit.spelling)
         }
     }
 
     private func copyRevision(_ text: String) -> Delivery {
-        Delivery(result: Inserter.copy(text) ? .copyForLater : .copyFailed, text: text)
+        Delivery(result: Inserter.copy(text) ? .copyForLater : .copyFailed, text: text, revision: true)
     }
 }

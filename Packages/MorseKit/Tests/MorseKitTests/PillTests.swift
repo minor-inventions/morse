@@ -9,6 +9,7 @@ import Testing
 struct PillTests {
     @Test func copiedPreview() {
         let preview = Pill(.idle, handsFree: false, hint: "Fn", copied: "A sentence.")
+        #expect(Pill(.idle, handsFree: false, copied: "Draft", revision: true) == .copied("Draft", revision: true))
         #expect(preview == .copied("A sentence."))
         #expect(preview.face(hovering: true) == .copied)
         #expect(Pill.clickArea(preview, panel: .zero, drawn: .zero) == nil)

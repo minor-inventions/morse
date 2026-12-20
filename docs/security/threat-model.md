@@ -62,6 +62,9 @@ only the code names in it for that one dictation, and never does in a password f
 under the app's secure input (`NearbyText.swift`). On the next take within 45 seconds, even in a prose app, Morse can also
 read the exact range of a prior nonprivate insertion (at most 4,096 UTF-16 units).
 It checks process, field identity, cursor position and secure input before using that text locally.
+For one-step voice undo, the same short-lived record can hold the pre-edit draft.
+Restoring it requires the same checks as any other edit. An unverified replacement
+can only go to the clipboard in a nonprivate destination.
 A spoken correction selects the expected range, verifies selection and text, then sets
 the selected text directly. Accessibility offers no atomic compare-and-replace, so an
 edit racing the final check remains possible. No background keyboard observation is involved.

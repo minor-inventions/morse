@@ -19,7 +19,7 @@ public protocol DictationHost: AnyObject {
     func showPill()
     func fail(_ problem: Problem, detail: String?)
     func suggestSpelling(_ spelling: FollowUp.Spelling?)
-    func showCopied(_ text: String)
+    func showCopied(_ text: String, revision: Bool)
     func showResult(problem: Problem?, status: String, landed: Bool)
     func askForAccessibilityOnce()
     func writeDraft(_ text: String, from recording: Chat.Draft.Recording)
@@ -264,14 +264,19 @@ public final class DictationSession {
                 showResult(status: why == .silence ? "Didn't hear anything. \(howTo)" : "Didn't catch any words.")
             case .paste(let draft):
                 var text = draft
+                var original: String?
                 var intent = result.intent
-                if let request = result.inlineRequest {
+                if intent == .undo {
+                    guard let original = previous?.original else { return showResult(problem: .noEdit) }
+                    intent = .revision(original)
+                } else if let request = result.inlineRequest {
                     // Never replace an earlier take. Keep the full utterance if a rewrite fails.
                     text = draft + " " + request
                     if !job.privacy.refresh(),
                         let revised = try? await LocalRevision.revise(
                             draft, request: request, in: prepared.context.place, engine: cleanup.revisionEngine)
                     {
+                        original = draft
                         text = revised
                     }
                     guard isCurrent(job) else { return }
@@ -287,7 +292,7 @@ public final class DictationSession {
                     cleanup: !job.withheldCleanup && job.sameDestination(cleanup) ? result.cleanup : nil,
                     by: pipeline.cleanup?.name,
                     backupSent: result.cleanupBackupSent,
-                    signals: result.cleanupSignals, intent: intent)
+                    signals: result.cleanupSignals, intent: intent, original: original)
             }
         } catch {
             guard isCurrent(job) else { return }

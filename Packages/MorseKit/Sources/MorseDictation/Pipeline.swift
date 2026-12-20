@@ -257,7 +257,7 @@ public struct Pipeline: Sendable {
         }
         // A cleanup model could erase the cue or manufacture an edit.
         if followUp,
-            let intent = FollowUp.Intent.parse(heard) ?? LocalRevision.request(heard).map(FollowUp.Intent.request)
+            let intent = FollowUp.Intent.route(heard, in: context.place)
         {
             var result = done(.paste(text))
             result.intent = intent

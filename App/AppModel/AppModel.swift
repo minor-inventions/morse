@@ -29,6 +29,7 @@ final class AppModel {
     /// What went wrong, while `phase` is `.problem`: shown in the pill with its fix.
     var currentProblem: Problem?
     @ObservationIgnored var copyPreview: String?
+    @ObservationIgnored var copiedRevision = false
     @ObservationIgnored var copyExpiry: Task<Void, Never>?
     /// The front app's name while it has Secure Keyboard Entry on ("" if unknown):
     /// macOS then hides key presses from Morse, so the pill shows a lock.
