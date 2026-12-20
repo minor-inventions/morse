@@ -98,7 +98,9 @@ public enum Pill: Equatable, Sendable {
     }
 
     /// What the first-run hint says.
-    public static func hintMessage(key: String) -> String { "Hold \(key) and talk" }
+    public static func hintMessage(key: String, tapKey: String = "") -> String {
+        tapKey.isEmpty ? "Hold \(key) and talk" : "Tap \(tapKey) to talk · Tap again to finish"
+    }
 
     /// What a slow cleanup says.
     public static func cleaningMessage(provider: String) -> String { "Cleaning up with \(provider)…" }

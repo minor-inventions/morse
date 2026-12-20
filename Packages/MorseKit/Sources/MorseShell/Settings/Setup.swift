@@ -1,25 +1,15 @@
-/// The first-launch setup screen: two permissions, then words on the try-it page.
-/// Built from what macOS says now, so each line ticks itself off once allowed.
+/// The next prompt follows the current macOS grants, including after a visit to System Settings.
 public struct Setup: Equatable, Sendable {
     public enum Mic: Equatable, Sendable { case notAsked, allowed, denied }
 
     public var mic: Mic
     public var accessibility: Bool
-    /// A dictation landed on the try-it page.
-    public var landed: Bool
-
-    public init(mic: Mic, accessibility: Bool, landed: Bool) {
+    public init(mic: Mic, accessibility: Bool) {
         self.mic = mic
         self.accessibility = accessibility
-        self.landed = landed
     }
 
     public var micDone: Bool { mic == .allowed }
-    public var accessibilityDone: Bool { accessibility }
-    /// Both allowed and the words landed: the heading changes and Done shows.
-    public var finished: Bool { micDone && accessibilityDone && landed }
-
-    public var heading: String { finished ? "That’s it." : "Two things, then talk." }
 
     /// Only for someone who has never dictated, and only the first time:
     /// closing it early never brings it back.
@@ -27,22 +17,27 @@ public struct Setup: Equatable, Sendable {
         !hasDictated && !shown
     }
 
-    public func practicePrompt(key: String?, download: Pill.Download?) -> String {
-        switch mic {
-        case .notAsked: return "Allow microphone access to try dictation."
-        case .denied: return "Turn on Microphone for Morse in System Settings."
-        case .allowed: break
-        }
-        guard accessibility else { return "Allow Accessibility so Morse can paste here." }
-        guard let key else { return "Set a shortcut above to try dictation." }
-        return Self.tryIt(key: key, download: download)
+    /// Practice follows the same tap/hold distinction as the global dictation trigger.
+    public static func tryIt(tap: String?, hold: String?, download: Pill.Download?) -> String {
+        if let download { return download.message }
+        if let tap { return "Tap \(tap) and say a few words. Tap again to finish." }
+        if let hold { return "Hold \(hold) and say a few words. Release to finish." }
+        return "Choose your dictation shortcut."
     }
 
-    /// What the try-it page says before anything is typed. While the speech model is still
-    /// arriving, the key would do nothing yet, so it says how far along it is first.
-    public static func tryIt(key: String?, download: Pill.Download?) -> String {
-        let key = key ?? "your key"
-        guard let download else { return "Hold \(key) and say anything." }
-        return "\(download.message). Then hold \(key) and say anything."
+    public static func listening(tap: String?, handsFree: Bool) -> String {
+        if handsFree, let tap { return "Tap \(tap) again to finish." }
+        return handsFree ? "Click the pill to finish." : "Release your shortcut to finish."
+    }
+}
+
+extension Setup {
+    public enum Page: Equatable, Sendable {
+        case welcome, microphone, accessibility, example, providers, practice, draft, result, confirm, finish, goodbye
+    }
+
+    public var nextPermission: Page {
+        if !micDone { return .microphone }
+        return accessibility ? .example : .accessibility
     }
 }

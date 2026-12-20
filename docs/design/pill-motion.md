@@ -94,7 +94,7 @@ ease-out at 150 ms. The old face always leaves in 100 ms. These are `MotionDurat
 | idle ↔ lock (secure input) | the faint capsule turns light and narrows around the lock | change shape |
 | lock ↔ hover | the lock grows into the sentence about secure input | hover |
 | download (first run) | grows into "Downloading… 42%"; the bar fills linearly, a quarter second behind; "Preparing" changes shape | grow, then change shape |
-| download → hint | the message changes shape into "Hold ⌥Space and talk" | change shape |
+| download → hint | the message changes shape into the tap or hold shortcut reminder | change shape |
 
 The pasted beat answers "did it land?" (the design audit's third gap) without words:
 a cancel or "nothing heard" goes straight back to faint, a paste lingers bright for half

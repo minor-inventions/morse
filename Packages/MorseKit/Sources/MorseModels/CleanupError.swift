@@ -51,7 +51,7 @@ public enum CleanupError: Error, Sendable, Equatable {
         }
     }
 
-    private func reason(provider: String) -> String {
+    public func reason(provider: String) -> String {
         switch self {
         case .noKey: "no key."
         case .planAccess: "check ChatGPT plan access in Settings."

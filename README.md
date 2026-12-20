@@ -52,6 +52,10 @@ speech model (Parakeet Clean, about 440 MB) and walks you through setup. It chec
 updates about once a day and asks before installing one. To get betas, pick **Beta**
 under **Settings → Updates** ([how](docs/guide.md#beta-updates)).
 
+Dictation is free and open source. No account or subscription is needed. During setup
+you can try polishing a practice draft locally or use your own ChatGPT plan or API key.
+Online providers may charge for usage. You choose whether to enable cleanup afterward.
+
 Setup asks for two permissions:
 
 | Permission | Why |

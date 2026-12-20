@@ -21,6 +21,7 @@ extension DictationSession {
     final class ReleasedTake {
         let id: Int
         let trace = Trace()
+        let practice: SetupDraft?
         let chat: Chat.Draft.Recording?
         let privacy: TakePrivacy
         var front: FrontApp? { privacy.front }
@@ -32,6 +33,7 @@ extension DictationSession {
         init(_ model: DictationSession) {
             id = model.takes.lastID
             chat = model.chatTake
+            practice = model.practiceTake
             privacy = model.privacy
             lookup = model.preparedContext
             let settings = model.cleanup
@@ -108,7 +110,7 @@ private struct TakeCleanup: Cleanup {
 extension DictationSession {
     func cleanupForTake(_ job: ReleasedTake) -> (any Cleanup)? {
         // A correction is between the user and the running planner.
-        if job.chat?.skipsCleanup == true { return nil }
+        if job.practice != nil || job.chat?.skipsCleanup == true { return nil }
         guard job.maySend(cleanup) else { return nil }
         let allowed: @MainActor @Sendable () -> Bool = { [weak self] in
             guard let self, isCurrent(job) else { return false }

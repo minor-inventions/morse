@@ -214,8 +214,9 @@ private struct PillFace: View {
             if case .problem(let problem) = pill { ProblemFace(problem: problem, model: model) }
         case .hint:
             let key: String = if case .hint(let key) = pill { key } else { model.key }
+            let message = Pill.hintMessage(key: key, tapKey: model.key)
             Button(action: model.click) {
-                Text(Pill.hintMessage(key: key))
+                Text(message)
                     .font(Look.callout)
                     .foregroundStyle(.white.opacity(0.9))
                     .padding(.horizontal, PillInset.text)
@@ -223,7 +224,7 @@ private struct PillFace: View {
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Pill.hintMessage(key: key))
+            .accessibilityLabel(message)
             .accessibilityHint("Click to talk to Morse")
         case .download:
             if case .download(let download) = pill { DownloadFace(download: download) }

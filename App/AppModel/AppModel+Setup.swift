@@ -24,6 +24,12 @@ extension AppModel {
         guard AppDefaults.launch.acceptsInput else { return false }
         logGrants()
         removeLeftovers()
+        #if DEBUG
+            if ProcessInfo.processInfo.environment["MORSE_SHOW_SETUP"] == "1" {
+                setupOpen = true
+                return true
+            }
+        #endif
         let shown = AppDefaults.shared.bool(forKey: Self.setupShownKey)
         guard Setup.opensAtLaunch(hasDictated: hasDictated, shown: shown) else { return false }
         AppDefaults.shared.set(true, forKey: Self.setupShownKey)
@@ -170,11 +176,21 @@ extension AppModel {
         privacyHelper.show(page, line: page.line(forgotOld: forgot), granted: granted, then: then)
     }
 
-    /// The key to hold, for the first-run hint ("Hold ⌥Space and talk"); nil once the
-    /// first dictation lands. The hold key, where hovering the line names the tap key.
+    /// Bring the real pill into the handoff, even when replaying setup.
+    func highlightDictationPill() {
+        guard phase == .idle else { return }
+        setupReminder?.cancel()
+        setupReminder = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(6)) } catch { return }
+            self?.setupReminder = nil
+            self?.showPill()
+        }
+        showPill()
+    }
+
     var hint: String? {
-        guard !hasDictated else { return nil }
-        return holdKey
+        guard (!setupOpen && !hasDictated) || setupReminder != nil else { return nil }
+        return holdKey ?? activeKeys.tapKey?.label
     }
 
     /// The first dictation landed (pasted or copied): the hint goes for good.

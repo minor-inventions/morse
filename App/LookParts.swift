@@ -347,3 +347,18 @@ extension View {
         buttonStyle(MorseButtonStyle(primary: primary))
     }
 }
+
+extension Look {
+    static let setupPaper = Color(
+        nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                ? NSColor(srgbRed: 0.13, green: 0.13, blue: 0.12, alpha: 1)
+                : NSColor(srgbRed: 0.98, green: 0.97, blue: 0.94, alpha: 1)
+        })
+    static let setupGold = Color(red: 0.94, green: 0.79, blue: 0.47)
+    static let setupBody = TypeStyle(.title3, 18)
+    static let setupButton = TypeStyle(.headline, 16, .semibold)
+    static func setupTitle(_ compact: Bool) -> Font {
+        .custom("Georgia", size: compact ? 32 : 46, relativeTo: .largeTitle)
+    }
+}

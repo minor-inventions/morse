@@ -21,7 +21,11 @@ final class AppModel {
     var phase = Pill.Phase.loading {
         didSet {
             if phase != .problem { currentProblem = nil }
-            if phase != .idle { clearCopyPreview() }
+            if phase != .idle {
+                setupReminder?.cancel()
+                setupReminder = nil
+                clearCopyPreview()
+            }
             dictation.phaseChanged(to: phase)
             showPill()
         }
@@ -306,7 +310,11 @@ final class AppModel {
     /// Preferences key: the setup screen has opened once, so it never opens by itself again.
     static let setupShownKey = "setupShown"
     /// Setup temporarily replaces the sidebar and its pages in the Morse window.
-    var setupOpen = false
+    var setupReminder: Task<Void, Never>?
+    var setupOpen = false {
+        didSet { if !AppDefaults.snapshotting { showPill() } }
+    }
+    var setupDraft: SetupDraft?
 
     #if DEBUG
         /// Snapshots only: a dictation to show, and words already picked to fix.
@@ -320,7 +328,7 @@ final class AppModel {
         /// or opens to fix a word.
         @ObservationIgnored var snapshotPopoverRow: (index: Int, copied: Bool, fixing: Bool)?
         /// Snapshots only: the setup screen's state, and what's on its try-it page.
-        var snapshotSetup: Setup?
+        var snapshotSetup: Setup.Page?
         var snapshotTried: String?
         /// Snapshots only: the speech model download the setup screen waits on.
         var snapshotDownload: Pill.Download?

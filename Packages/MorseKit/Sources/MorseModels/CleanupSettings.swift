@@ -10,11 +10,11 @@ import Observation
 public final class CleanupSettings {
     /// Only eligible, non-private dictations that need an edit reach this stage.
     public var enabled: Bool {
-        didSet { defaults.set(enabled, forKey: Keys.enabled) }
+        didSet { defaults?.set(enabled, forKey: Keys.enabled) }
     }
     /// Unknown provider IDs fail closed in older builds. A plan never shares an API key's slot.
     public private(set) var source: ProviderItem? {
-        didSet { defaults.set(slot, forKey: Keys.provider) }
+        didSet { defaults?.set(slot, forKey: Keys.provider) }
     }
 
     public var provider: CleanupProvider? {
@@ -40,11 +40,11 @@ public final class CleanupSettings {
     /// The model picked or typed for each provider, by provider id, so
     /// switching provider and back keeps each one's choice.
     private var models: [String: String] {
-        didSet { defaults.set(models, forKey: Keys.models) }
+        didSet { defaults?.set(models, forKey: Keys.models) }
     }
     /// The address typed for each provider whose address can change.
     private var addresses: [String: String] {
-        didSet { defaults.set(addresses, forKey: Keys.addresses) }
+        didSet { defaults?.set(addresses, forKey: Keys.addresses) }
     }
     /// Track replacements by account, even while another server is selected.
     private var revisions: [String: Int] = [:]
@@ -65,7 +65,7 @@ public final class CleanupSettings {
         static let baseURL = "cleanupBaseURL"
     }
 
-    private let defaults: UserDefaults
+    private let defaults: UserDefaults?
     private let keys: any KeyStore
 
     package let providers: ModelProviders
@@ -88,6 +88,18 @@ public final class CleanupSettings {
         client.router = providers.router
         client.allowed = allowed
         return client
+    }
+
+    /// A single practice request shares the connection but never writes a selection.
+    package init(practice source: ProviderItem, model: String, copying saved: CleanupSettings) {
+        defaults = nil
+        keys = saved.keys
+        providers = saved.providers
+        addresses = saved.addresses
+        enabled = true
+        self.source = source
+        models = [:]
+        if let slot { models[slot] = model }
     }
 
     public init(
@@ -115,6 +127,7 @@ public final class CleanupSettings {
     /// server that matches a preset becomes that preset, and keys stay where
     /// they are (they're saved per server, which hasn't changed).
     private func migrate() {
+        guard let defaults else { return }
         if models[CleanupProvider.anthropic.id] == nil, let old = defaults.string(forKey: Keys.anthropicModel) {
             models[CleanupProvider.anthropic.id] = old
         }
