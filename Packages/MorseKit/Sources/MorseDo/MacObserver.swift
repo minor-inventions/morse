@@ -16,7 +16,10 @@ public struct MacObserver: Observer {
         let app = Mutex<String?>(nil)
     }
 
-    public init(target: String? = nil) {
+    let watchWindows: Bool
+
+    public init(target: String? = nil, watchWindows: Bool = false) {
+        self.watchWindows = watchWindows
         self.target = target
     }
 
@@ -70,17 +73,27 @@ public struct MacObserver: Observer {
         }
         try Task.checkCancellation()
         _ = try await privacyCheck(target)
+        var candidate: CuaWindowRef?
+        if watchWindows, let pid = app?.pid, let windowFrame {
+            candidate = WindowWatch.focused(pid: pid, frame: windowFrame)
+        }
         let frame = await ScreenFrame.capture(showing: windowFrame.map { CGPoint(x: $0.midX, y: $0.midY) })
         try Task.checkCancellation()
         let (front, _) = try await privacyCheck(target)
         if frame == nil { gaps.append(ScreenFrame.isAllowed ? "the screen capture failed" : "no Screen Recording") }
-        return Sight(
+        var sight = Sight(
             app: app?.name, pid: app?.pid, window: window, windowFrame: windowFrame,
             front: Self.elsewhere(app: app, front: front),
             picture: frame.map {
                 Sight.Picture(jpeg: $0.jpeg, geometry: FrameGeometry(pixels: $0.pixels, display: $0.display))
             },
             controls: controls, gaps: gaps, handles: controls.isEmpty ? nil : handles)
+        if let candidate, !candidate.isPrivate, candidate.bounds == windowFrame,
+            candidate.pid == front?.pid, frame?.display.contains(candidate.bounds) == true
+        {
+            sight.settleWindow = candidate
+        }
+        return sight
     }
 
     /// Where keys and typing go when it isn't `app`, the controls' owner, as last seen: the

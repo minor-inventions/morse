@@ -7,6 +7,33 @@ import Testing
 @testable import MorseDo
 
 @Suite struct AgentPromptTests {
+    @Test("The calculation reminder follows an empty amount field and ignores unrelated or private inputs")
+    func basisCheck() {
+        func prompt(_ label: String, value: String? = nil, secure: Bool = false) -> String {
+            let control = AppControl(
+                number: 7, role: "text field", label: label, value: value, frame: .zero, secure: secure)
+            return PlannerPrompt.turn(
+                task: "Fill the form", observation: Sight(app: "Forms", controls: [control]), steps: [])
+        }
+        #expect(prompt("Estimated TOTAL ($)").contains("Before filling #7"))
+        #expect(prompt("Hours", value: "").contains("Before filling #7"))
+        #expect(!prompt("Gross amount", value: "172").contains("Before filling"))
+        #expect(!prompt("Balance", secure: true).contains("Before filling"))
+        #expect(!prompt("Street address").contains("Before filling"))
+    }
+
+    @Test("Drive and Background show valid clarification choices for different meanings of a field")
+    func clarificationExamples() throws {
+        for prompt in [PlannerPrompt.instructions, PlannerPrompt.backgroundInstructions] {
+            let examples = prompt.split(separator: "\n").drop(while: { $0 != "Examples:" })
+                .filter { $0.hasPrefix("ask \"") }
+            let commands = try examples.map { try AgentCommand.parse(String($0)) }
+            #expect(
+                commands.contains(
+                    .ask("Which order value should I enter?", choices: ["Before discount", "After discount"])))
+        }
+    }
+
     @Test("The planner gets the instructions, the frame, and the controls in picture pixels")
     func turn() async throws {
         let planner = ScriptedPlanner(pieces: ["done\n"])
@@ -67,5 +94,81 @@ import Testing
                     + "only where it's visible, and the picture may not show it at all: then work from its #N "
                     + "controls, never ask for it to come forward."))
         #expect(!text.contains("go to Terminal"))
+    }
+}
+
+extension AgentPromptTests {
+    private struct Background: CommandExecutor {
+        let reachesBehind = true
+        let isLive = true
+        func perform(_ command: AgentCommand, on observation: Sight) async throws -> String { "ran" }
+    }
+
+    @Test(
+        "Background input cannot announce success until the planner sees the result",
+        arguments: ["press #2", "click 10 10", "press return", "type \"value\"", "type #1 \"replacement\""])
+    func checkResult(_ line: String) async throws {
+        let observer = FixedObserver()
+        let planner = ScriptedPlanner { turn in
+            AsyncThrowingStream { output in
+                output.yield(turn.text.contains("turn 1:") ? "done \"Checked\"\n" : "\(line)\ndone \"Too soon\"\n")
+                output.finish()
+            }
+        }
+        let run = AgentRun(task: "Update", planner: planner, observer: observer, executor: Background(), turns: 2)
+        #expect(try await run.run { _ in } == .done("Checked"))
+        #expect(observer.looks.withLock { $0 } == 2)
+        #expect(planner.asked.withLock { $0.last?.text.contains("check the result") } == true)
+    }
+
+    @Test("A last-turn selection or a blank follow-up never implies success")
+    func unconfirmed() async throws {
+        let planner = ScriptedPlanner { turn in
+            AsyncThrowingStream { output in
+                output.yield(turn.text.contains("turn 1:") ? "  \n" : "press #2\ndone\n")
+                output.finish()
+            }
+        }
+        for turns in [1, 2] {
+            let run = AgentRun(
+                task: "Select", planner: planner, observer: FixedObserver(), executor: Background(), turns: turns)
+            if turns == 1 {
+                #expect(try await run.run { _ in } == .outOfTurns)
+            } else {
+                await #expect(throws: AgentError.plannerStopped) { try await run.run { _ in } }
+            }
+        }
+    }
+
+    @Test("A new turn retains the original target label even if the number gets reused")
+    func pastTarget() async throws {
+        let planner = ScriptedPlanner { turn in
+            AsyncThrowingStream { output in
+                output.yield(turn.text.contains("turn 1:") ? "done\n" : "press #2\n")
+                output.finish()
+            }
+        }
+        let run = AgentRun(
+            task: "Go back", planner: planner, observer: FixedObserver(), executor: Background(), turns: 2)
+        #expect(try await run.run { _ in } == .done(nil))
+        let text = try #require(planner.asked.withLock { $0.last?.text })
+        #expect(text.contains(#"turn 1: press #2 (target "Back")"#))
+        let sight = AgentFixtures.observation
+        #expect(PlannerPrompt.step("focus #3", .focus(3), sight, Background()) == "focus #3")
+        #expect(!PlannerPrompt.step("focus #1", .focus(1), sight, Background()).contains("apple.com"))
+    }
+
+    @Test("Duplicate table buttons keep one handle while distinct positions remain addressable")
+    func duplicates() throws {
+        var sight = AgentFixtures.observation
+        let back = try #require(sight.control(2))
+        for n in [4, 5] {
+            let frame = back.frame.offsetBy(dx: n == 4 ? 0 : 50, dy: 0)
+            sight.controls.append(AppControl(number: n, role: "button", label: "Back", value: nil, frame: frame))
+        }
+        let text = PlannerPrompt.turn(task: "Go back", observation: sight, steps: [], reachesBehind: true)
+        #expect(text.contains("#2 button"))
+        #expect(!text.contains("#4 button"))
+        #expect(text.contains("#5 button"))
     }
 }

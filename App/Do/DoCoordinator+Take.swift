@@ -28,7 +28,7 @@ extension DoCoordinator {
             // A look from a long hold may be stale: taken again, still while the speech model works.
             if let early = lookAhead, early.started.duration(to: .now) > LookAhead.freshest {
                 early.cancel()
-                lookAhead = LookAhead(MacObserver())
+                lookAhead = LookAhead(MacObserver(watchWindows: !drive))
             }
         case .drop:
             mic.cancel()

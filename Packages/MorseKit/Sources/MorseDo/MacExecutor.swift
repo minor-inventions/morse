@@ -42,6 +42,14 @@ public struct MacExecutor: CommandExecutor {
     public var isLive: Bool { true }
     public var reachesBehind: Bool { input.reachesBehind }
 
+    public func verifies(_ command: AgentCommand, on observation: Sight) -> Bool {
+        guard reachesBehind, case .typeInto(let number, let text) = command,
+            let control = observation.control(number)
+        else { return false }
+        return (control.value ?? "").isEmpty && ReadBack.plainly(text)
+            && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     public func prepare(_ observation: Sight) async {
         await input.prepare(pid: observation.pid)
     }
@@ -116,9 +124,18 @@ public struct MacExecutor: CommandExecutor {
                 // Cua's ⌘A selects nothing in a window behind others: the text would be added on.
                 selected = try await controls.selectAll(number, in: observation)
             }
+            // Another edit can autofill a later field in the same reply. Recheck the
+            // original handle after focus, even if it was blank in the planner's picture.
+            let verify = verifies(command, on: observation)
+            if verify, try await !controls.readyForTyping(number, in: observation) {
+                throw StepRefusal("#\(number) must be empty and focused. Look again before typing.")
+            }
             let pid = try await keys(observation)
             if !selected { try await input.press(KeyChord([.command], "a"), pid: pid) }
+            try Task.checkCancellation()
+            if RunReplies.current?.pending == true { throw StepRefusal("the user changed the request") }
             try await input.type(text, pid: pid)
+            if verify { try await verifyTyping(text, number, observation) }
             return "typed \(text.count) characters into #\(number)"
         case .open(let target):
             return try await opener.open(target)
@@ -160,6 +177,20 @@ public struct MacExecutor: CommandExecutor {
         input.reachesBehind ? windows.window(at: point) : windows.topmost(at: point)
     }
 
+    /// A posted keystroke can take a moment to appear. Retry the read only, never the input.
+    private func verifyTyping(_ text: String, _ number: Int, _ observation: Sight) async throws {
+        for attempt in 0..<2 {
+            try Task.checkCancellation()
+            do {
+                if try await controls.holds(number, text, in: observation) { return }
+            } catch is StepRefusal {
+                break
+            }
+            if attempt == 0 { try await Task.sleep(for: .milliseconds(150)) }  // timing-ok: delayed field update
+        }
+        throw StepRefusal("typed once into #\(number) but unverified. Check the new picture before repeating.")
+    }
+
     /// The app keys go to, checked right before they're sent: never into a password field,
     /// and in Drive mode, where keys go to the app in front, only while that's the app worked in.
     private func keys(_ observation: Sight) async throws -> Int32 {
@@ -199,6 +230,8 @@ public protocol ControlActing: Sendable {
     func set(_ number: Int, to text: String, in observation: Sight) async throws -> Bool
     /// Selects all of the field's text; false when it can't.
     func selectAll(_ number: Int, in observation: Sight) async throws -> Bool
+    /// Whether this exact field has focus and is still empty after taking focus.
+    func readyForTyping(_ number: Int, in observation: Sight) async throws -> Bool
     /// Whether the field reads as `text` now.
     func holds(_ number: Int, _ text: String, in observation: Sight) async throws -> Bool
 }
@@ -232,8 +265,32 @@ public struct AccessibilityControls: ControlActing {
         return try await Self.settles(Self.trimmed(text)) { ScreenReader.string(element, kAXValueAttribute) }
     }
 
+    public func readyForTyping(_ number: Int, in observation: Sight) async throws -> Bool {
+        // Chrome can acknowledge AXFocused before publishing the new focus.
+        // Poll just that flag. Never refocus or wait for existing text to go away.
+        let element = try handle(number, observation)
+        let deadline = ContinuousClock.now + .milliseconds(150)
+        while ScreenReader.Attributes(element, [kAXFocusedAttribute])?.focused != true {
+            guard ContinuousClock.now < deadline else { return false }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        return try fieldValue(handle(number, observation), number: number) == ""
+    }
+
     public func holds(_ number: Int, _ text: String, in observation: Sight) async throws -> Bool {
-        (ScreenReader.string(try handle(number, observation), kAXValueAttribute) ?? "") == Self.trimmed(text)
+        let element = try handle(number, observation)
+        return try fieldValue(element, number: number).map(Self.trimmed) == Self.trimmed(text)
+    }
+
+    private func fieldValue(_ element: AXUIElement, number: Int) throws -> String? {
+        guard let kind = ScreenReader.kind(of: element), !kind.secure, SafetyGate.textRoles.contains(kind.role) else {
+            throw StepRefusal("#\(number) is no longer a readable text field")
+        }
+        var raw: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &raw) == .success else {
+            return nil
+        }
+        return raw as? String
     }
 
     /// Reads until `read` gives `wanted`, `tries` times `every` apart: false if it never does.
@@ -284,6 +341,10 @@ public struct AccessibilityControls: ControlActing {
 }
 
 extension GatedExecutor {
+    public func verifies(_ command: AgentCommand, on observation: Sight) -> Bool {
+        inner.verifies(command, on: observation)
+    }
+
     /// Carries out steps on this Mac with `input`, behind the safety gate. Drive's real input,
     /// which doesn't reach behind other windows, is checked against what's on top there.
     public static func onMac(

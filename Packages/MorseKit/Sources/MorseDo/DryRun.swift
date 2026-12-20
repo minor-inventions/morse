@@ -10,12 +10,15 @@ public protocol CommandExecutor: Sendable {
     /// What the command did (or would do), for the person watching. Throws a `StepRefusal`
     /// for one that can't run against `observation`.
     func perform(_ command: AgentCommand, on observation: Sight) async throws -> String
+    /// True only if a successful perform checks the resulting state locally.
+    func verifies(_ command: AgentCommand, on observation: Sight) -> Bool
     /// Called after each look, while the planner writes; it never delays the run.
     func prepare(_ observation: Sight) async
 }
 
 extension CommandExecutor {
     public var reachesBehind: Bool { false }
+    public func verifies(_ command: AgentCommand, on observation: Sight) -> Bool { false }
     public func prepare(_ observation: Sight) async {}
 }
 

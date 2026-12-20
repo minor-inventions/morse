@@ -58,6 +58,42 @@ import Testing
         #expect(try effort(other) == nil)
     }
 
+    @Test("Terra defaults to Low on ChatGPT and OpenAI while preserving explicit None")
+    func terraDefault() async throws {
+        let auth = try ChatGPTFixture()
+        let settings = fixture.reopen(http: ProviderTestHTTP { try auth.respond($0) })
+        let providers = settings.assistant.providers
+        let account = try await providers.chatGPT.complete(auth.attempt, callback: auth.callback, returning: nil)
+        let terra = ModelSelection(connection: .chatGPT(account.id), modelID: CleanupModel.gptTerra.id)
+        try await settings.load(terra.connection) { [.init(id: terra.modelID, name: "Terra")] }
+        try #require(settings.select(terra))
+        func sent(_ planner: any Planner) throws -> String? {
+            let plan = try #require(planner as? ResponsesPlanner)
+            let turn = PlannerTurn(instructions: "test", text: "test", frame: nil)
+            let data = try #require(try plan.request(turn, token: "test").httpBody)
+            let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+            return (json["reasoning"] as? [String: String])?["effort"]
+        }
+        #expect(try sent(settings.assistant.makePlanner()) == "low")
+        #expect(try sent(providers.planner(chatGPT: account.id, model: terra.modelID, renew: false)) == "low")
+        settings.assistant.setEffort(ThinkingEffort.none, for: terra)
+        let reopened = fixture.reopen().assistant
+        #expect(try sent(reopened.makePlanner()) == "none")
+        reopened.setEffort(nil, for: terra)
+        #expect(try sent(reopened.makePlanner()) == "low")
+
+        try settings.saveKey("fixture", for: .api(.openAI))
+        let api = ModelSelection(connection: .openAI, modelID: terra.modelID)
+        try #require(settings.select(api))
+        #expect(try sent(settings.assistant.makePlanner()) == "low")
+        #expect(try sent(Planners.openAI(model: api.modelID, key: "fixture")) == "low")
+        settings.assistant.setEffort(ThinkingEffort.none, for: api)
+        #expect(try sent(settings.assistant.makePlanner()) == "none")
+        settings.assistant.setEffort(nil, for: api)
+        #expect(try sent(settings.assistant.makePlanner()) == "low")
+        #expect(CleanupModel.gptTerra.reasoningEffort == "none")
+    }
+
     @Test("Only the supported levels are offered and sent")
     func capabilities() throws {
         let account = UUID()

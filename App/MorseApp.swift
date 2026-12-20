@@ -4,6 +4,8 @@ import MorseCore
 import SwiftUI
 
 #if DEBUG
+    import MorseBenchmarks
+
     /// Discard physical input before it reaches capture windows, even a focused
     /// text field. Direct fixture actions on a view or window still work.
     final class SnapshotApplication: NSApplication {
@@ -20,6 +22,15 @@ import SwiftUI
 enum MorseMain {
     @MainActor static func main() {
         #if DEBUG && !LIVE_TEST
+            if CommandLine.arguments.dropFirst().first == "--planner-benchmark" {
+                let application = NSApplication.shared
+                Task { @MainActor in
+                    let passed = await PlannerBenchmark.run()
+                    exit(passed ? EXIT_SUCCESS : EXIT_FAILURE)
+                }
+                application.run()
+                return
+            }
             if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_CLAUDE"] == "1" {
                 guard AppDefaults.snapshotting, Bundle.main.bundleIdentifier == AppIdentity.dev.bundleID else {
                     exit(EXIT_FAILURE)

@@ -249,6 +249,174 @@ prints each reply and which check would refuse it.
 dictation prompts (`just eval --mine`), 40 questions for the assistant and 10 messy dictations
 (`just eval --mine messy`). The clips stay in Application Support and never go in the repo.
 
+`just window-tasks 5` compares the two ways Background mode waits for changes after input.
+It needs Screen Recording, Accessibility and Google Chrome. Leave the Mac free. It opens
+temporary documents in new TextEdit and Chrome instances and uses an isolated browser
+profile. It selects text, switches tabs and drafts a reply on the suite’s local mail page.
+No message is sent. The benchmark runs fixed commands through the safety gate without a
+model, checks the resulting selection, title or field, and alternates the order each round.
+Round zero warms both paths. Each `TASK` row gives the round, requested path, step,
+whether window capture actually ran, milliseconds through the next observation and the
+portion after input. The planner still gets the filtered display and fresh controls.
+
+The planner recipes below use `just live-test --here` to run inside signed Debug
+Morse Dev under the app lock. Quit any open copy of Dev first. Installed Morse can
+stay open. The benchmark bypasses normal startup, hotkeys and microphone capture.
+For live runs, choose ChatGPT for Assistant in Morse Dev and sign in there once.
+The app uses and renews its own session. The test runner never reads the installed
+app’s sign-in. `just planner-preflight` checks local permissions, Cua Driver and
+Terra availability with a ChatGPT catalog request. That request includes no screen or prompt.
+To use a different signing team for benchmarks, put `DEVELOPMENT_TEAM = YOUR_TEAM_ID`
+in the ignored `.build/benchmark-local.xcconfig`. An explicit `XCODE_XCCONFIG_FILE`
+takes precedence. Use the same team for every run to keep Keychain access stable.
+
+`just planner-tasks 6` adds Parakeet Clean and uses Morse Dev’s selected ChatGPT
+model and thinking effort. This uses plan quota.
+Only the disposable Chrome window, its test controls and the synthetic request go to the
+planner. Leave Chrome in front. The test opens Reply and drafts the restaurant name that
+appears. It checks the draft independently and refuses to send. Timing starts at simulated
+key release with warm speech and network connections. It excludes microphone hardware,
+the app shell and spoken feedback. Discard round zero. The `PLAN` rows measure transcription,
+first visible change, correct draft, run end, total wait for first tokens and settling in
+milliseconds. Each row also records turns, settles, native watches, success, model, reasoning
+effort, the number of explicit waits and the run outcome. Each `SETTLE` row gives the
+milliseconds for a single transition and whether the native window watch completed.
+The 1.5 second budget covers setup, sampling, shutdown and any display fallback together.
+The next full observation has its own cost. A missing page change reads as -1.
+Compare successful pairs and report failures separately.
+
+`just planner-models 6` uses the same task and sign-in. It keeps the window watcher on and
+compares GPT-6.1 Terra with the effort field omitted, Terra with `none`
+and GPT-6 Luna with `none`. These fixed comparisons bypass Terra’s `low` Assistant
+default. Omission lets the provider decide and does not guarantee
+reasoning is on. The benchmark leaves the app’s model choice unchanged. After one warm-up
+per configuration, six rounds cover all six orders. Each trial uses plan quota. Leave the
+test window in front for the entire comparison. Check that each settle used the watcher.
+The model wait column sums request-to-first-text times across all turns, including network
+time. The draft column measures the visible result independently of the final reply.
+A failed draft fails the test but the remaining trials continue. Report success counts for
+all measured attempts and compute draft latency only for verified successes.
+
+`just field-replay 3` compares one scripted planner reply against two on a form in
+disposable Chrome. Both paths use local speech recognition, real Background input
+and the safety gate. The replay needs no plan sign-in or quota. Its timing includes
+the test harness’s isolated screenshot on each observation. It measures the local
+cost of an extra turn. It cannot predict how often a model will batch edits.
+
+`just planner-fields 6` uses the same form and the signed-in ChatGPT plan to compare
+Terra at `none`, `low` and `medium`. Both fields are visible from the start. Only
+numbered edits with the expected values are allowed. The page updates its title on
+every edit. In both form tests, `first_ms` measures the first edit, `draft_ms` measures
+both correct values, and `turns` counts planner requests. Check the one-turn success
+rate alongside latency and overall success. Exclude round zero for both commands.
+
+`just workflow-replay` checks nine cases locally with scripted actions. It exercises
+calendar conflict recovery and room selection, flight comparison with baggage fees,
+and invoice selection and dispute arithmetic. Each trial uses synthetic speech,
+Parakeet Clean, the native window watcher and a fresh Chrome profile. Keep the test
+windows in front. The pages use fictional data and have no submission endpoints.
+
+`just planner-workflows` runs all nine cases with live Terra at each of `none`,
+`low` and `medium` on the signed-in ChatGPT plan (27 trials, up to six planner
+requests each). The order rotates within each workflow. All rows count. Timing
+starts at simulated key release after Chrome opens and the planner warms up.
+`first_ms` is the first visible state change, including a conflict. `draft_ms` is
+the first correct draft and `end_ms` includes the planner's final response.
+Missing observations are -1. Each `CASE` row reports the final state and refusal
+count for the following `PLAN` row. Success requires both the correct final
+selection and value and a completed run. A wrong draft fails the test but the
+remaining cases still run. Compare latency on cases all three completed correctly.
+If Chrome stays in front but its original test window cannot be verified, the
+workflow harness closes the disposable instance and retries that case once in
+a new profile. Report interrupted attempts separately. A loss of foreground
+focus stops the run.
+
+`just planner-dropped-selection` repeats the three calendar cases at each Terra
+effort (nine live trials). The page silently ignores the first room choice.
+Only the correct room in the final draft and a completed run count as success.
+A `room` failure with a `done` outcome means the planner claimed completion
+without the right room. This fixture edits a local draft and never sends an invite.
+
+`just ledger-replay` exercises six multi-app cases locally, three purchase orders
+and three expense reports. The planner starts in a fresh Chrome profile, switches
+to a new TextEdit instance to read approvals and policy, and returns to Chrome.
+It must choose the oldest open approval, calculate the initial amount, enter its
+cost center, review the draft and recalculate after a cancellation or rejected
+receipt. No submission endpoint exists. Only the two pinned app instances can
+be activated. TextEdit is read-only to the benchmark. Its focused text must
+exactly match the generated memo. The harness includes that verified memo on
+subsequent planner turns because the requests are stateless. No TextEdit image
+or other document is sent. This tests reconciliation with retained evidence.
+It does not measure general app discovery or unaided recall. Success requires a
+verified memo read, all four correct values and a completed run.
+
+`just planner-expenses` runs just the three expense reports with live Terra and
+reasoning off. `just planner-ledger none` also includes the three purchase orders.
+`just planner-ledger` runs all 18 matched trials with rotated reasoning levels.
+These live runs use plan quota and the ten-turn budget. All rows count. App startup
+is excluded. Switching between apps is timed, and `first_ms` is the first
+change to the Chrome draft. The same isolation and retry rules apply.
+
+In these synthetic ledger runs, `ENTRY` shows each executed numeric edit.
+Compare it with the `LEDGER` rows for the first observed review screen and
+the final draft, then compare both with the independent expected values.
+The columns are record ID, original amount, cost center and revised amount.
+Missing or malformed drafts produce no observation row. No raw window titles,
+planner responses or screenshots are logged.
+
+`just clarification-replay` scripts a question and reply on the same three
+expense reports. `just planner-clarification` runs nine live trials across
+Terra None, Low and Medium using plan quota. Both restore the ambiguous
+wording “Enter the original amount and cost center.” The page, finance memo
+and answer key stay the same as in `just planner-expenses`.
+
+`CLARIFY` reports the first explicit `ask` separately from draft correctness.
+An English keyword check looks for the gross versus eligible amount in the
+question and choices. It can miss paraphrases. An unrelated or late question
+gets no reply. Before any amount edit, a matching question earns a single
+synthetic answer to apply the policy before the update. The follow-up uses
+Morse's chat format with just that synthetic exchange. The ten-call budget
+includes both runs. Success requires the question, an independently verified
+draft and `done`. A correct guess alone fails. The timer includes the immediate
+scripted reply and excludes human response time.
+
+`just planner-clarification-pairs` uses plan quota for six live trials on Terra
+with reasoning off. Each report gets the ambiguous request and the explicit
+request for the policy-eligible amount, alternating which goes first. The
+`REQUEST` row identifies the wording. Only the ambiguous request gets a
+scripted reply and a `CLARIFY` row. On explicit requests, an `asked` outcome
+counts as an unnecessary question and ends the trial. Use
+`just planner-clarification-pairs reasoning` for Low and Medium (12 trials)
+or `just planner-clarification-pairs all` for all three efforts (18 trials).
+Resume with the same effort argument. Compare `PLAN` turns and timings
+within each wording against the corresponding previous run.
+
+`just planner-decisions` tests the first action on eight synthetic forms
+at each of the same three efforts. It uses the live planner and ChatGPT
+plan quota with a dry-run executor. It sends synthetic text and controls
+only, with no screen capture, microphone, personal history or app input.
+It checks whether a question concerns the choice at hand using topic
+keywords, or whether the planner types the expected value into the right
+field. These are decision checks, separate from the timed multi-app trials.
+
+If a window check interrupts a run, count the completed `PLAN` data rows including
+round zero and excluding the header. Resume with the same recipe and round count,
+for example `MORSE_PLANNER_COMPLETED=10 just planner-fields 6`. This skips the
+first ten trials in their original order. Save both logs and report the restart.
+The new Chrome session may affect timing, especially on its first trial.
+
+`just cua-bench 10` compares the original display path with a native ScreenCaptureKit window stream
+and Cua's PID-locked `computer` tool. It needs Accessibility and Screen Recording. Keep the
+counter window visible. Only that test window receives clicks. The current path captures
+the display, and all pictures stay in memory on the Mac. The test uses no model or API key.
+It times one click, four clicks and a button that updates after 250 ms. Each trial starts
+with a ready driver and ends when the picture shows the exact count. A stale picture
+gets another read without repeating the click. Round zero warms each block. The second
+half runs in reverse order. The `CUA` rows give version, mode, capture source, round, task,
+milliseconds to first picture and verified result, extra reads and input milliseconds
+(zero when Cua combines input and capture). A `sampled` source means Cua fell back to
+snapshots.
+
 `just do-suite` is Do it's task suite (`evals/do/suite.json`): each request is said to Morse
 Dev with `say` in place of the mic, three runs each, on the real screen with the planner picked
 in Settings. It prints whether each run ended as expected with the right page in front, and a

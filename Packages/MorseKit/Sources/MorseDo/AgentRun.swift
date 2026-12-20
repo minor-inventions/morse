@@ -108,8 +108,7 @@ public struct AgentRun: Sendable {
         {
             return ending
         }
-        // Once a run, a reply with nothing to run (empty, all junk, or cut off before any
-        // step ran) is asked again, with a note, without using up a turn.
+        // Retry an unusable reply once without charging a turn.
         var reasked = false
         var turn = 0
         var corrections: [String] = []
@@ -140,12 +139,13 @@ public struct AgentRun: Sendable {
                 state.performed = 0
             }
             let request = PlannerTurn(
-                instructions: PlannerPrompt.instructions,
+                instructions: executor.reachesBehind
+                    ? PlannerPrompt.backgroundInstructions : PlannerPrompt.instructions,
                 text: PlannerPrompt.turn(
                     task: task, observation: observation, steps: state.steps, reachesBehind: executor.reachesBehind),
                 frame: observation.frame, corrections: corrections)
             let reply = try await read(request, on: observation, state: &state)
-            acted = reply.tally.performed > 0 && executor.isLive ? observation : nil
+            acted = reply.tally.settleTarget(observation)
             if case .finished(let summary) = reply.outcome { return .done(summary) }
             if case .asked(let question, let choices) = reply.outcome { return .asked(question, choices: choices) }
             // A correction or refusal abandons the stream. Never reuse its tail on a fresh look.
@@ -156,7 +156,8 @@ public struct AgentRun: Sendable {
             state.record(.reply) { [turn] in .replyEnded(turn: turn, at: $0) }
             let tally = reply.tally
             let noLinesAfterSteps = reply.cut == nil && tally.lines == 0 && state.performed > 0
-            if noLinesAfterSteps, tally.text > 0, replies?.finishIfEmpty() != false { return .done(nil) }
+            let implicit = !executor.reachesBehind && noLinesAfterSteps && tally.text > 0
+            if implicit, replies?.finishIfEmpty() != false { return .done(nil) }
             // A change of plan gets a fresh look even on the last turn. Only the user
             // can extend the run this way, never a command from the planner.
             if replies?.pending == true {
@@ -361,7 +362,7 @@ public struct AgentRun: Sendable {
                 let gate = GateClock()
                 do {
                     let effect = try await GateClock.$current.withValue(gate) {
-                        try await run.executor.perform(command, on: observation)
+                        try await run.perform(command, on: observation, tally: tally)
                     }
                     // Measured before any timing is written, so a slow disk doesn't count.
                     let (took, finished) = (Self.ms(clock.now - starting - gate.held), at)
@@ -369,7 +370,7 @@ public struct AgentRun: Sendable {
                     record(.command, verb: command.verb, took: took, at: finished) {
                         .ran(command, line: text, effect: effect, at: $0)
                     }
-                    remember(run.executor.isLive ? text : text + " (dry run: not performed)")
+                    remember(PlannerPrompt.step(text, command, observation, run.executor))
                     if run.executor.isLive, case .open(let target) = command { await run.observer.follow(target) }
                 } catch let refusal as StepRefusal {
                     marks(gate, verb: command.verb)
@@ -384,7 +385,7 @@ public struct AgentRun: Sendable {
                 }
                 performed += 1
                 tally.performed += 1
-                tally.ran(command, live: run.executor.isLive)
+                tally.ran(command, by: run.executor, on: observation)
                 if case .done(let summary) = command { return .finished(summary) }
                 if case .ask(let question, let choices) = command { return .asked(question, choices) }
                 return .next

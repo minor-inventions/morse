@@ -614,9 +614,15 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   is sent; a take that ends without a request drops it, and a dropped look stops reading. Key
   down also sends public catalog requests for OpenRouter or one `HEAD` to the planner's provider root, for a ChatGPT plan as for a key,
   with no key, request, screen or cookie. A numbered control whose name changed since the look
-  is refused, since the gate judged it by the name it was read with. After steps, the next
-  look waits for the screen to settle (`Settle.swift`) by comparing glances: 64-pixel-wide grey
-  copies of the display, kept in memory for that wait only, none taken while a password shows. The planner's lines are
+  is refused, since the gate judged it by the name it was read with. After input, the next
+  look waits for the screen to settle (`Settle.swift`). In Background mode, `WindowWatch.swift`
+  can watch the same foreground window briefly. The fallback checks the display. Both compare
+  small grayscale samples locally, check for private screens and keep the samples in memory
+  only during settling. A 1.5 second deadline cancels the check and discards late results.
+  The next observation checks privacy again. A requested pause and this check can run together.
+  Background mode includes the original nonsecure control label with each successful
+  numbered action in the planner's in-memory history. Labels are untrusted screen content.
+  The planner's lines are
   untrusted: a hostile page can inject instructions. The grammar (`Grammar.swift`) is strict
   and refuses anything it can't read exactly; `open` takes only an installed app's name, an
   http(s) address or a `mailto:` draft, never a path or another scheme from the planner.
@@ -625,7 +631,13 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   reply is cut at 40 lines or 16 KB; a refused step, or one planned before an `open` changed
   the screen, ends the reply and the run looks again. Nothing is read from, captured in or
   sent to a password manager's or Morse's window, and typing into a password field is
-  refused (checked on the focus right before typing). Before every step that could commit (a
+  refused (checked on the focus right before typing). A single reply may fill multiple
+  fields. In Background mode, for plain text targeting an empty numbered field, Morse
+  checks the original Accessibility handle for focus and emptiness, then checks its
+  value after typing. A failed check discards the rest of that reply. In Background
+  mode a click, keystroke or other unverified input blocks `done` until the planner
+  receives a new observation. The planner judges the outcome and can be wrong.
+  Each command still goes through the gate. Before every step that could commit (a
   click or press on anything, Return, Space, Delete, a shortcut outside the everyday ones,
   typing outside a text field or ending in a return), the safety gate (`SafetyGate.swift`)
   reads what's under the point in the window that gets it, or focused, through Accessibility

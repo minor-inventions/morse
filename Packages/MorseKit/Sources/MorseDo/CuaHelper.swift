@@ -26,8 +26,8 @@ public struct CuaHelper: Sendable {
     /// `bundled.verified`, worked out once per launch (it hashes 50–60 MB and checks the
     /// signature): for the check at each key press. Starting the driver checks again.
     public static let bundledVerified = bundled.verified
-    static let version = "0.77.0"
-    static let pinned = "92877d1789ea74c397faea814e55fa72b9439755e7b77a39cc5a299ac3d76e09"
+    static let version = "0.79.0"
+    static let pinned = "2d51a8699ef1a8967d56f5dbd77b8f6e940762e0e70ac6cd16e7f3eb561886fb"
 
     public var present: Bool { FileManager.default.isExecutableFile(atPath: executable.path) }
 
@@ -114,7 +114,7 @@ final class CuaWire {
         return "error"
     }
 
-    private func request(_ method: String, _ params: Object, image: Bool = false) throws -> Object {
+    func request(_ method: String, _ params: Object, image: Bool = false) throws -> Object {
         sequence += 1
         try pipe.send(["jsonrpc": "2.0", "method": method, "id": sequence, "params": params])
         for _ in 0..<32 {

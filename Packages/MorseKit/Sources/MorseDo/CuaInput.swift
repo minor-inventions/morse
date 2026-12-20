@@ -334,8 +334,20 @@ public struct MacWindows: WindowFinder {
         }
     }
 
+    var ordinary: [CuaWindowRef] {
+        Self.windows(in: Self.list, ours: getpid(), isPrivate: Self.isPrivate)
+    }
+
     public func front(of pid: Int32) -> CuaWindowRef? {
-        Self.windows(in: Self.list, ours: getpid(), isPrivate: Self.isPrivate).first { $0.pid == pid }
+        ordinary.first { $0.pid == pid }
+    }
+
+    package func contains(_ target: CuaWindowRef) -> Bool {
+        guard let id = CGWindowID(exactly: target.id),
+            let entries = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]],
+            entries.first?[kCGWindowIsOnscreen as String] as? Bool == true
+        else { return false }
+        return Self.windows(in: entries, ours: getpid(), isPrivate: Self.isPrivate).contains(target)
     }
 
     private static var list: [[String: Any]] {

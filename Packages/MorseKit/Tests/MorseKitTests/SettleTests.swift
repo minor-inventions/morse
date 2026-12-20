@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 import Foundation
 import MorseCore
 import Synchronization
@@ -65,7 +65,7 @@ private final class Glances: Sendable {
             clock.elapsed.withLock { $0 += .milliseconds(70) }
             return flicker.next()
         }
-        #expect(clock.elapsed.withLock { $0 } == Settle.longest + .milliseconds(70))
+        #expect(clock.elapsed.withLock { $0 } == Settle.longest)
     }
 
     @Test("The turn's 1280-pixel picture and a 256-pixel capture of the same screen match, at any shape")
@@ -135,5 +135,192 @@ private final class Glances: Sendable {
             turns: 2)
         _ = try await again.run { _ in }
         #expect(dry.settled.withLock { $0 } == 0)
+    }
+}
+
+extension SettleTests {
+    @Test("The reference glance samples the window alone and rejects a clipped crop")
+    func windowCrop() throws {
+        let context = try #require(
+            CGContext(
+                data: nil, width: 128, height: 80, bitsPerComponent: 8, bytesPerRow: 128,
+                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        context.setFillColor(gray: 1, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 64, height: 80))
+        let image = try #require(context.makeImage())
+        let jpeg = try #require(NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [:]))
+        let left = CGRect(x: 0, y: 0, width: 64, height: 80)
+        let window = try #require(Glance(jpeg: jpeg, crop: left))
+        #expect(!window.differs(from: glance(255)))
+        #expect(Glance(jpeg: jpeg, crop: left.offsetBy(dx: -1, dy: 0)) == nil)
+        #expect(Glance(jpeg: jpeg, crop: left.offsetBy(dx: 65, dy: 0)) == nil)
+    }
+
+    @Test("The window watch and display fallback share one deadline")
+    func sharedBudget() async {
+        let clock = SkippingClock()
+        let start = clock.now
+        clock.elapsed.withLock { $0 = Settle.longest - .milliseconds(40) }
+        await Settle.wait(from: glance(0), clock: clock, since: start) { glance(0) }
+        #expect(clock.elapsed.withLock { $0 } == Settle.longest)
+        let unused = Glances([glance(0)])
+        await Settle.wait(from: nil, clock: clock, since: start) { unused.next() }
+        #expect(unused.taken.withLock { $0 } == 0)
+    }
+
+    @Test("A click outside the window or an open returns to display settling for the whole turn")
+    func leavesWindow() {
+        let display = CGRect(x: -1000, y: 0, width: 1000, height: 800)
+        let geometry = FrameGeometry(pixels: CGSize(width: 500, height: 400), display: display)
+        var sight = Sight(app: "Test", picture: .init(jpeg: Data(), geometry: geometry))
+        sight.settleWindow = CuaWindowRef(pid: 4, id: 2, bounds: CGRect(x: -900, y: 100, width: 600, height: 500))
+        var steps = ReplyTally()
+        steps.ran(.click(PixelPoint(100, 100), button: .left, count: 1), live: true, on: sight)
+        #expect(steps.settleTarget(sight)?.settleWindow == sight.settleWindow)
+        steps.ran(.scroll(at: PixelPoint(450, 100), dx: 0, dy: 1), live: true, on: sight)
+        steps.ran(.double(PixelPoint(100, 100)), live: true, on: sight)
+        #expect(steps.settleTarget(sight) != nil)
+        #expect(steps.settleTarget(sight)?.settleWindow == nil)
+        var opened = ReplyTally()
+        opened.ran(.open(.app("Test")), live: true, on: sight)
+        #expect(opened.settleTarget(sight) != nil)
+        #expect(opened.settleTarget(sight)?.settleWindow == nil)
+    }
+
+    @Test("Cancellation before settling takes no glances")
+    func cancelled() async {
+        let unused = Glances([glance(0)])
+        await Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            await Settle.wait(from: nil, clock: SkippingClock()) { unused.next() }
+        }.value
+        #expect(unused.taken.withLock { $0 } == 0)
+    }
+}
+
+extension SettleTests {
+    @Test("A pause overlaps the pending settle and the next look doesn't wait again")
+    func sharedPause() async throws {
+        final class Watching: Observer {
+            let clock = ManualClock()
+            let settles = Mutex(0)
+            func observe() async throws -> Sight { AgentFixtures.observation }
+            func settle(after seen: Sight) async {
+                let first = settles.withLock {
+                    $0 += 1
+                    return $0 == 1
+                }
+                if first { try? await clock.sleep(for: .milliseconds(250)) }
+            }
+        }
+        struct Live: CommandExecutor {
+            let clock: ManualClock
+            var isLive: Bool { true }
+            func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
+                if case .wait(let ms) = command { try await clock.sleep(for: .milliseconds(ms)) }
+                return "ran"
+            }
+        }
+        let observer = Watching()
+        let replies = Mutex(["press cmd+l\nwait 1000\n", "done\n"])
+        let planner = ScriptedPlanner { _ in
+            AsyncThrowingStream { output in
+                output.yield(replies.withLock { $0.removeFirst() })
+                output.finish()
+            }
+        }
+        let run = AgentRun(
+            task: "go", planner: planner, observer: observer, executor: Live(clock: observer.clock), turns: 2)
+        let task = Task { try await run.run { _ in } }
+        defer { task.cancel() }
+        try await observer.clock.waitForTimers(2)
+        observer.clock.advance(by: .milliseconds(250))
+        #expect(observer.clock.waiting == 1)
+        #expect(planner.asked.withLock { $0.count } == 1)
+        observer.clock.advance(by: .milliseconds(750))
+        #expect(try await task.value == .done(nil))
+        #expect(observer.settles.withLock { $0 } == 1)
+        #expect(planner.asked.withLock { $0.count } == 2)
+    }
+
+    @Test("Only live input needs settling, and further input after a pause needs its own check")
+    func needsSettle() {
+        var steps = ReplyTally()
+        let sight = AgentFixtures.observation
+        steps.ran(.say("looking"), live: true, on: sight)
+        steps.ran(.wait(100), live: true, on: sight)
+        #expect(steps.settleTarget(sight) == nil)
+        steps.ran(.pressControl(2), live: true, on: sight)
+        steps.ran(.say("looking"), live: true, on: sight)
+        #expect(steps.settleTarget(sight) != nil)
+        steps.ran(.wait(300), live: true, on: sight)
+        #expect(steps.settleTarget(sight) == nil)
+        steps.ran(.type("draft"), live: true, on: sight)
+        #expect(steps.settleTarget(sight) != nil)
+        #expect(steps.held(.done(nil)) != nil)
+    }
+}
+
+extension SettleTests {
+    @Test("A stalled capture cannot hold up the next observation or Escape", arguments: [true, false])
+    func blockedRead(cancel: Bool) async throws {
+        let clock = ManualClock()
+        let (started, ready) = AsyncStream<Void>.makeStream()
+        let (finished, end) = AsyncStream<Bool>.makeStream()
+        let blocked = Mutex<CheckedContinuation<Void, Never>?>(nil)
+        let result = Task {
+            await Settle.bounded(clock: clock) { _ in
+                await withCheckedContinuation { continuation in
+                    blocked.withLock { $0 = continuation }
+                    ready.finish()
+                }
+                end.yield(Task.isCancelled)
+                end.finish()
+                return true
+            }
+        }
+        defer { result.cancel() }
+        for await _ in started {}
+        defer { blocked.withLock { $0?.resume() } }
+        try await clock.waitForTimers()
+        if cancel {
+            result.cancel()
+        } else {
+            clock.advance(by: Settle.longest)
+        }
+        #expect(await result.value == nil)
+        blocked.withLock {
+            $0?.resume()
+            $0 = nil
+        }
+        var events = finished.makeAsyncIterator()
+        #expect(await events.next() == true)
+    }
+
+    @Test("Normal display fallback and window success both return without waiting out the deadline")
+    func fastPath() async {
+        for used in [false, true] {
+            let result = await Settle.bounded(clock: ManualClock()) { _ in used }
+            #expect(result == used)
+        }
+    }
+}
+
+extension SettleTests {
+    @Test("A floating selection panel never replaces the focused document for settling")
+    func focusedDocument() {
+        let frame = CGRect(x: 150, y: 70, width: 656, height: 422)
+        let document = CuaWindowRef(pid: 42, id: 1, bounds: frame)
+        let panel = CuaWindowRef(pid: 42, id: 2, bounds: CGRect(x: -15, y: 81, width: 280, height: 168))
+        let other = CuaWindowRef(pid: 43, id: 3, bounds: frame)
+        let duplicate = CuaWindowRef(pid: 42, id: 4, bounds: frame)
+        let hidden = CuaWindowRef(pid: 42, id: 5, bounds: frame, isPrivate: true)
+        func target(_ windows: [CuaWindowRef]) -> CuaWindowRef? {
+            WindowWatch.focused(pid: 42, frame: frame, among: windows)
+        }
+        #expect(target([panel, other, document]) == document)
+        #expect(target([panel, other]) == nil)
+        #expect(target([document, duplicate]) == nil)
+        #expect(target([hidden]) == nil)
     }
 }

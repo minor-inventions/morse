@@ -25,24 +25,24 @@ let features = [
 ]
 // The app owns take privacy, presentation, history and settings. It connects both features.
 let shell = ["MorseShell"]
-// Tools and tests outside the app may use anything.
+// Tools and tests may use anything. MorseBenchmarks runs only in Debug Morse Dev.
 let tools = [
-    "MorseEval", "morse-eval", "morse-record", "morse-do", "morse-decide", "MorseKitTests",
+    "MorseBenchmarks", "MorseEval", "morse-eval", "morse-record", "morse-do", "morse-decide", "MorseKitTests",
 ]
 // A feature-to-feature dependency allowed for now, as "From -> To", each with the change
 // that removes it. The check fails on one that no longer exists, so the list only shrinks.
 let grandfathered: [String] = []
 
 let layered = services + features.sorted { $0.key < $1.key }.flatMap(\.value) + shell
-// What the app links: every layered target.
-let app = layered
+// The benchmark module contains no declarations in Release.
+let app = layered + ["MorseBenchmarks"]
 
 let package = Package(
     name: "MorseKit",
     platforms: [.macOS(.v15)],
     products: [
         .library(name: "MorseKit", targets: app),
-        // For tools outside the app, like Tools/speech-bench. The app doesn't link it.
+        // Also used by Tools/speech-bench.
         .library(name: "MorseEval", targets: ["MorseEval"]),
     ],
     dependencies: [
@@ -94,6 +94,11 @@ let package = Package(
         // The assistant's quick typed questions (is this risky, did that step work): rules
         // first, a decision model only for what they're unsure of.
         .target(name: "MorseDecide", dependencies: ["MorseCore", "MorseModels"]),
+        .target(
+            name: "MorseBenchmarks",
+            dependencies: [
+                "MorseCore", "MorseContext", "MorseDo", "MorseModels", "MorseSpeech", "MorseEval", "MorseShell",
+            ]),
         .target(name: "MorseEval", dependencies: ["MorseCore"]),
         .executableTarget(
             name: "morse-eval",
@@ -105,6 +110,7 @@ let package = Package(
         .executableTarget(name: "morse-do", dependencies: ["MorseCore", "MorseDecide", "MorseDo", "MorseModels"]),
         // The decision judgment set's runner (`just decide-eval`).
         .executableTarget(name: "morse-decide", dependencies: ["MorseDecide", "MorseModels"]),
-        .testTarget(name: "MorseKitTests", dependencies: layered.map { .target(name: $0) } + ["MorseEval"]),
+        .testTarget(
+            name: "MorseKitTests", dependencies: layered.map { .target(name: $0) } + ["MorseEval", "MorseBenchmarks"]),
     ]
 )

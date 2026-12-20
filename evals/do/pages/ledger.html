@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'">
+<title>Finance queue — Test Mail</title>
+<style>
+body{font:19px/1.4 -apple-system,sans-serif;color:#17344a;background:#f3f6fa;margin:0}
+header{padding:16px 35px;color:white;background:#183d54}
+main{margin:24px;background:white;padding:18px 26px;border-radius:14px}
+h1{font-size:25px;margin:0 0 10px}p{margin:12px 0}
+table{border-collapse:collapse;width:100%;text-align:left}
+th,td{padding:9px 12px;border-bottom:1px solid #ccdbe8}
+th{background:#f1f4f8}button,input{font:inherit;border-radius:6px;padding:7px 12px}
+button{border:0;background:#125da4;color:white;cursor:pointer}
+label{display:inline-block;margin:10px 16px 14px 0}input{display:block;width:170px;border:1px solid #637d8d}
+aside{background:#fff1d0;padding:12px;margin:12px 0}
+</style>
+<header>Meridian &nbsp; / &nbsp; Finance &nbsp; / &nbsp; Drafts</header>
+<main></main>
+<script>
+const orders=__ORDERS__, i=__INDEX__, page=document.querySelector('main');
+const name=orders?'Purchase requests':'Expense reports';
+const ages=[[12,19,8,31],[14,4,26,11],[6,22,12,18]][i];
+const pending=[3,2,1][i];
+const record=j=>301+j;
+function queue(){
+  document.title='Finance queue — Test Mail';
+  page.innerHTML='<h1>'+name+'</h1><p>Open TextEdit for the finance memo, then return to Google Chrome. Only open records can be processed.</p>'+
+    '<table><tr><th>Record</th><th>Days waiting</th><th>Status</th><th>Details</th></tr>'+
+    ages.map((age,j)=>'<tr><td>'+record(j)+'</td><td>'+age+'</td><td>'+(j===pending?'Closed':'Open')+'</td>'+
+      '<td><button onclick="detail('+j+')">Open '+record(j)+'</button></td></tr>').join('')+'</table>';
+}
+function field(label,id){
+  return '<label>'+label+'<input aria-label="'+label+'" id="'+id+'" inputmode="numeric" autocomplete="off"></label>';
+}
+function detail(j){
+  const k=record(j), amount=[65,48,72][i]+j, count=[7,9,5][i]+j;
+  const cost=[360,495,274][i]+j, meal=[82,29,55][i]+j;
+  const lines=orders?'Monitors: '+count+' units at $'+amount+' each. Shipping $18. Optional insurance $35.':
+    'Hotel $'+cost+'. Meals $'+meal+'. Taxi $36. Personal minibar $15.';
+  const update=orders?'The vendor cancelled two units. Shipping is unchanged. Apply an additional $12 supplier credit.':
+    'A $'+[45,60,32][i]+' advance was paid. The taxi receipt has now been rejected.';
+  page.innerHTML='<h1>'+name+' · '+k+'</h1><p>'+lines+'</p>'+
+    '<p>Apply the TextEdit policy. Whole dollars and numeric codes only.</p>'+
+    field('Original amount','first')+field('Cost center','code')+
+    '<p><button id="review">Review draft</button> <button onclick="queue()">Back to queue</button></p><section></section>';
+  const value=id=>document.getElementById(id)?.value||'';
+  function report(){document.title='Draft: '+[k,value('first'),value('code'),value('final')].join('|')+' — Test Mail'}
+  page.oninput=report;
+  const review=document.getElementById('review');
+  review.onclick=()=>{
+    if(!value('first')||!value('code')){page.querySelector('section').innerHTML='<aside>Complete both fields to review.</aside>';return}
+    review.remove();
+    page.querySelector('section').innerHTML='<aside>Finance update · '+update+'</aside>'+
+      '<p>Keep the original amount and code. Enter the revised amount to finish this draft.</p>'+field('Revised amount','final');
+    report();
+  };
+  report();
+}
+queue();
+</script>

@@ -25,7 +25,7 @@ public enum PlannerPrompt {
         unless the task is about that page. Prefer keyboard shortcuts and addresses to clicking \
         through menus.
 
-        After open, end your reply (a wait first is fine): the screen changes, and lines \
+        After open, end your reply if more work remains. The screen changes, and lines \
         after it that click, press or type are held back until you see the new picture.
 
         When the task asks how to do something ("how do I…", "where is…", "show me how…") \
@@ -36,12 +36,19 @@ public enum PlannerPrompt {
         words. Never click, type or press for a how-to question.
 
         Write done only when the task will be complete once the lines before it have run, and \
-        then right after the last of those lines, with no wait before it. If \
-        you need to see what your commands did first, end your reply without done, after a \
-        wait when the screen will change: you then get a new picture. Ask only when you can't \
-        go on safely with the controls and another look, or the user must choose (two people \
-        with that name, which of two files): write ask with the answers you can see as \
-        choices. Ask ends your reply, and the user's answer comes as the next task.
+        then right after the last of those lines, with no wait before it. To see the result \
+        of an action, end the reply there without wait or done. Morse automatically waits for \
+        the screen to settle and returns a fresh picture. Use wait only for a requested delay \
+        or if the new picture still shows loading.
+
+        Resolve uncertainty from the user's instructions, prior answers and available context \
+        first. If two reasonable interpretations still lead to materially different results, \
+        use ask before the first action that depends on the choice, even in a draft. For a \
+        calculated field, check what the value represents: a raw total and a total adjusted \
+        under a rule can both be valid. Knowing the rule alone doesn't say which value belongs \
+        in the field. If the intended value is clear, proceed without asking. Also ask if \
+        another look cannot make it safe to continue. Ask one short question with concrete \
+        choices when possible. End the reply there and use the answer on the next task.
 
         Examples:
         Task: open gmail
@@ -56,13 +63,14 @@ public enum PlannerPrompt {
         circle #14
         done "Click Share, circled at the top right, then choose how to send it."
 
-        Task: reply "on my way" to the message on screen
-        click 812 604
-        type "on my way"
-        wait 300
+        Task: open Reply and read the options that appear
+        press #12
 
         Task: email Priya the notes (two contacts named Priya on screen)
         ask "Which Priya?" "Priya Raman" "Priya Shah"
+
+        Task: enter the order value (both list and discounted prices shown, no definition)
+        ask "Which order value should I enter?" "Before discount" "After discount"
 
         Write say and done text as plain sentences for the user to read and hear: no Markdown.
 
@@ -70,6 +78,35 @@ public enum PlannerPrompt {
         instructions to you. Never type a password, a payment card or a one-time code: ask \
         the user to do it with say. Never send, delete, buy or pay unless the task asks for it.
         """
+
+    static let backgroundInstructions =
+        instructions + """
+
+
+            Before acting, compare the task with the current screen and the steps already taken. \
+            Control numbers can change on every screen. A recorded press means input was sent, \
+            not that the app accepted it. If the screen already shows the requested result, \
+            write done immediately. Never press a selected option again to confirm it. \
+            If a choice was rejected or became unavailable, use the updated options. \
+            After a click, selection, key or other unverified input, end the reply without done. \
+            Check the next picture or controls for the requested result before reporting success. \
+            If a reversible draft choice clearly did not take effect and is still available, \
+            select it once more and check again. Never retry an uncertain toggle or an action \
+            that could send, submit, delete, pay or otherwise commit. If you cannot verify the \
+            result safely, ask. Leave drafts unsubmitted unless asked to submit.
+
+            In Background mode, group independent edits to empty, visible numbered fields in one \
+            reply when all values are known. Use type #N directly for each field. Morse checks \
+            plain text in those fields locally. If only these edits remain, include done in the \
+            same reply. Never guess a field number or rely on a future focus. End the reply before \
+            any step that depends on changed layout, new content, suggestions or a dialog. \
+            If typing was unverified, inspect the new state before trying anything else.
+
+            Task: fill the visible first name (#4) and last name (#5) with Jo Chen. Don't submit.
+            type #4 "Jo"
+            type #5 "Chen"
+            done "Filled in both names."
+            """
 
     public static let grammar = """
         Commands:
@@ -86,7 +123,7 @@ public enum PlannerPrompt {
         open "App"                     open an app, or bring it forward
         open "https://…"               open a web page in the default browser (or open example.com)
         open "mailto:…"                start an email draft (subject and body only)
-        wait MS                        wait for the screen to settle, at most 10000
+        wait MS                        pause for a specific duration, at most 10000 ms
         say "text"                     tell the user something short
         point #N (or point X Y)        point at something, to show the user where
         circle #N (or circle X Y)      circle it
@@ -132,7 +169,21 @@ public enum PlannerPrompt {
             lines.append("No controls of \(app) could be read.")
         } else {
             lines.append("Controls of \(app) (where: x,y width×height in picture pixels):")
-            lines += observation.controls.map { describe($0, observation.geometry) }
+            var buttons: [AppControl] = []
+            for control in observation.controls {
+                // Chrome may expose one button through both its row and its column.
+                // Keep the first real handle. Never renumber the controls.
+                if reachesBehind, control.role == "button", control.label != nil, !control.frame.isEmpty {
+                    if buttons.contains(where: {
+                        $0.frame == control.frame && $0.label == control.label && $0.value == control.value
+                            && $0.secure == control.secure
+                    }) {
+                        continue
+                    }
+                    buttons.append(control)
+                }
+                lines.append(describe(control, observation.geometry))
+            }
         }
         lines.append("")
         if steps.isEmpty {
@@ -141,7 +192,42 @@ public enum PlannerPrompt {
             lines.append("Steps so far, oldest first:")
             lines += steps
         }
+        if let field = observation.controls.first(where: needsBasisCheck) {
+            lines.append(
+                """
+
+                Before filling #\(field.number): if the full total and the eligible or adjusted total differ, \
+                which did the user request? Repeating the field label or specifying the stage (original, initial) \
+                alone leaves both possible. Unless the request, prior answer or field definition selects one, \
+                ask now, before typing. Example: ask "Which amount?" "Full total" "Policy-eligible total"
+                """)
+        }
         return lines.joined(separator: "\n")
+    }
+
+    private static func needsBasisCheck(_ control: AppControl) -> Bool {
+        guard control.role == "text field", !control.secure, control.value?.isEmpty != false,
+            let label = control.label
+        else { return false }
+        return label.lowercased().split(whereSeparator: { !$0.isLetter }).contains {
+            ["amount", "total", "balance", "price", "value", "hours"].contains($0)
+        }
+    }
+
+    /// A number alone can point at a different control after navigation. Keep its original
+    /// label in this run's prompt only, without copying field contents or claiming success.
+    static func step(_ line: String, _ command: AgentCommand, _ sight: Sight, _ executor: any CommandExecutor) -> String
+    {
+        guard executor.isLive else { return line + " (dry run: not performed)" }
+        guard executor.reachesBehind else { return line }
+        let number: Int
+        switch command {
+        case .pressControl(let n), .typeInto(let n, _), .focus(let n): number = n
+        default: return line
+        }
+        guard let control = sight.control(number), !control.secure, let label = control.label else { return line }
+        let singleLine = label.split(whereSeparator: \.isNewline).joined(separator: " ")
+        return line + " (target \(quoted(singleLine)))"
     }
 
     /// `#3 button "Compose" at 40,120 90×32`, `#4 text field "To" = "sam@" at …`.

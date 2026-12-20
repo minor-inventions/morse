@@ -9,6 +9,19 @@
 # Grant it once on the host: docs/check-host.md, "Live test".
 set -uo pipefail
 
+if [[ ${2:-} == --planner-benchmark ]]; then
+    app=$1
+    shift
+    . "$(dirname "$0")/dev-app.sh"
+    require_dev_app "$app" || exit 1
+    [[ $app == */Debug/* ]] || { echo "Planner benchmarks require Debug Morse Dev."; exit 1; }
+    if pgrep -x 'Morse Dev' >/dev/null; then
+        echo "Morse Dev is already running. Quit Dev before benchmarking to avoid simultaneous sign-in refreshes."
+        exit 1
+    fi
+    exec env MORSE_LIVE_TEST=1 NSUnbufferedIO=YES "$app/Contents/MacOS/Morse Dev" "$@"
+fi
+
 if [[ -z ${MORSE_HOST_OUT:-} ]]; then
     exec .build/live-test "$@"
 fi

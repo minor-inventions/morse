@@ -395,10 +395,14 @@ take longer and use more credits. Morse remembers the choice separately for each
 and connection, including each ChatGPT account. A change takes effect on your next request.
 It leaves dictation cleanup and the decision model alone.
 
-**Default** keeps Morse’s original behavior. For the built-in OpenAI API models it uses
-**None**, for the built-in Claude models it uses low effort with their existing thinking
-settings, and for ChatGPT plans and OpenRouter it lets the provider decide. If Morse doesn’t recognize
-a model’s effort levels, it leaves the control out and sends no effort override.
+Morse recommends **GPT-6.1 Terra** for the Assistant when your ChatGPT plan or OpenAI
+API account offers it. For Terra, **Default** sets thinking effort to **Low** on both
+connections. Choose **None** to turn reasoning off.
+
+For other models, **Default** uses **None** for the built-in OpenAI API models and low
+effort for the built-in Claude models. Other ChatGPT models and OpenRouter use the
+provider’s default. If Morse doesn’t recognize a model’s effort levels, it leaves the
+control out and sends no effort override.
 
 **Use your ChatGPT plan without an API key.** Open **Settings → Cleanup**, click
 **Continue with ChatGPT** and approve plan access in your browser. Choose one of
@@ -493,9 +497,10 @@ saved with only a preview can't expand.
 Type a request and press Return, or dictate into the card (its mic, or ⌥Space), and Morse
 carries it out like a spoken one. Click elsewhere to close the card, or use Esc while idle.
 Right-click it to clear the chat. In the pill a
-failure is one short line; the chat has the whole of it. When Morse needs you to choose (two
-people named Priya, say), it asks, and the card shows the answers it found as buttons under the
-question. Click one within 10 minutes, or type or say your answer. If you sent a request
+failure is one short line; the chat has the whole of it. Morse can ask you to choose
+when the context leaves two plausible answers, such as which Priya to email or
+whether a total includes a discount. The card shows suggested answers as buttons
+under the question. Click one within 10 minutes, or type or say your answer. If you sent a request
 from the card in Drive, the message field comes back when Morse asks a question, even
 when there are no buttons.
 Outside Live, a request within 10 minutes of the last one is a
@@ -511,8 +516,13 @@ scroll, wait, say something, point at something, ask you something, done. Each l
 in a new tab, not over the page you have in front. A line Morse can't read is skipped, never
 guessed at; when it was meant as a step (a command with something wrong, or `#39` with its
 command left out), the clicks, typing and keys after it wait for the next look. After a step
-that changes the screen, Morse waits for the screen to settle (at most 1.5 s) and looks again,
-up to 10 times per request. A turn interrupted by your correction gets another look.
+that changes the screen, Morse waits for the screen to settle (at most 1.5 s) before the
+next look, up to 10 looks per request. If you ask for a pause after a step, Morse checks
+for changes during the pause. In Background mode, Morse can watch the front window briefly
+between steps and the next look. It compares small grayscale images locally and stops
+watching before taking the next display picture. When you switch apps or the window moves
+or closes, Morse checks the display instead. A turn interrupted by your correction gets
+another look.
 A reply that comes back empty or cut off before anything ran is
 asked again, once per request, except with Claude Code, which stops on an interrupted stream.
 After steps ran, an empty reply once that retry is used ends the request as failed ("The planner
@@ -633,6 +643,16 @@ type into a password field, and tells the planner never to type a password, a ca
 one-time code but to ask you. After typing, Morse checks the field that has focus when
 Accessibility can read it (never a password field): if what it typed is missing, it stops and
 looks again before its next step.
+
+In Background mode, Morse can fill several empty fields in one planner reply when
+it can already see them and knows every value. For plain text entered by field number,
+Morse checks that the original empty field has focus and is still empty, then reads
+it back before continuing. If the check fails, it drops the remaining steps and
+looks again. When those verified edits are the only steps left, Morse can finish
+immediately. After a click, key press or selection, the planner gets another look
+before Morse accepts a completion command. Morse asks the planner to retry a reversible
+draft selection once if it clearly had no effect, and to ask for help if a retry could
+commit a change. The planner can still misread the result.
 
 **Background or Drive.** By default Morse works in the background through the bundled
 [Cua Driver](https://cua.ai/docs/cua-driver): clicks and keys go to the app under the step

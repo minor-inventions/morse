@@ -288,7 +288,7 @@ final class DoCoordinator {
         }
         let opener = model.opener()
         let trace = call == nil ? liveTrace() : nil
-        let observer: any Observer = lookAhead ?? MacObserver()
+        let observer: any Observer = lookAhead ?? MacObserver(watchWindows: !drive)
         lookAhead = nil
         session.start(task, released: released) { hooks in
             let say: @Sendable (String) -> Void = { [weak self] text in
