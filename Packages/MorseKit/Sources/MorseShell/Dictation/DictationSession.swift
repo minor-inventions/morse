@@ -18,6 +18,7 @@ public protocol DictationHost: AnyObject {
     func resetDictationKeys()
     func showPill()
     func fail(_ problem: Problem, detail: String?)
+    var suggestedSpelling: FollowUp.Spelling? { get }
     func suggestSpelling(_ spelling: FollowUp.Spelling?)
     func showCopied(_ text: String, revision: Bool)
     func showResult(problem: Problem?, status: String, landed: Bool)
@@ -266,6 +267,7 @@ public final class DictationSession {
                 var text = draft
                 var original = result.beforeCorrection
                 var intent = result.intent
+                if intent == .rememberSpelling { return rememberSpelling(job) }
                 if intent == .undo {
                     guard let original = previous?.original else { return showResult(problem: .noEdit) }
                     intent = .revision(original)

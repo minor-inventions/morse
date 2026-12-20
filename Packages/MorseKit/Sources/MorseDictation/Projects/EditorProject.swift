@@ -55,6 +55,15 @@ extension ProjectLookup {
         guard let window = window(app) else { return nil }
         var candidates: [URL] = []
         if let document = window.document { candidates.append(document.deletingLastPathComponent()) }
+        // T3 shows "project / thread". A thread title can contain arbitrary
+        // paths, so never use its contents as a directory hint.
+        if app.bundleID == "com.t3tools.t3code", let title = window.title,
+            let split = title.range(of: " / ")
+        {
+            if let document = candidates.first { return isScannable(document) ? document : nil }
+            return Self.t3Folder(
+                named: String(title[..<split.lowerBound]), home: FileManager.default.homeDirectoryForCurrentUser)
+        }
         if let title = window.title {
             candidates += Self.paths(in: title).map(Self.folder(of:))
             candidates += workspaces(of: app, namedIn: title)
@@ -62,6 +71,20 @@ extension ProjectLookup {
         return candidates.first(where: isScannable).map {
             URL(fileURLWithPath: $0.standardizedFileURL.path, isDirectory: true)
         }
+    }
+
+    /// Only an exact, unprotected Git root directly under home. Don't
+    /// enumerate the user's folders or follow a project label through a link.
+    static func t3Folder(named name: String, home: URL) -> URL? {
+        guard !name.isEmpty, name.count <= 120, !name.hasPrefix("."), !name.contains("/"),
+            !["desktop", "documents", "downloads", "library"].contains(name.lowercased())
+        else { return nil }
+        let folder = home.appendingPathComponent(name, isDirectory: true)
+        guard !ProjectScanner.isProtected(folder),
+            folder.resolvingSymlinksInPath().path == home.resolvingSymlinksInPath().appendingPathComponent(name).path,
+            FileManager.default.fileExists(atPath: folder.appendingPathComponent(".git").path)
+        else { return nil }
+        return folder
     }
 
     /// A path's folder: itself if it's one on disk, else the folder it's in.

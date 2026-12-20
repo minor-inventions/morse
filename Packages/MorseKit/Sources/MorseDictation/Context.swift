@@ -38,10 +38,21 @@ extension Context {
         async let nearbyText = Task.isCancelled ? nil : reading?().map(NearbyNames.words(in:))
         var project: WordList?
         if let front, ProjectLookup.looksUp(front) { project = await lookup.lookUp(front)?.words }
-        context.words = await nearbyText ?? .empty
-        // The project's names win over what happens to be on screen.
-        if let project { context.words = context.words.adding(project) }
+        context.words = Self.ranked(project: project ?? .empty, nearby: await nearbyText ?? .empty)
         return context
+    }
+
+    /// The speech checker keeps the tail. Move visible names there while
+    /// keeping the project's spelling on collisions. User entries come last
+    /// when the pipeline combines these with the dictionary.
+    static func ranked(project: WordList, nearby: WordList) -> WordList {
+        guard !nearby.entries.isEmpty, !project.entries.isEmpty else { return project.adding(nearby) }
+        var local = Dictionary(uniqueKeysWithValues: nearby.entries.map { ($0.said, $0) })
+        var rest: [WordList.Entry] = []
+        for entry in project.entries {
+            if local[entry.said] != nil { local[entry.said] = entry } else { rest.append(entry) }
+        }
+        return WordList(entries: rest + nearby.entries.compactMap { local[$0.said] })
     }
 
     /// `lookup`'s result if it's ready within `limit`, else nil. After a quick

@@ -144,7 +144,9 @@ still works as above. Try these English follow-ups:
   This works for a day, a time after “at”, or both at the end of a sentence.
 - Say “Morse, replace Sara with Sarah” to replace a unique word or phrase in
   the last take. After a short replacement, open the menu bar and choose Save
-  to remember that spelling in Dictionary. Dismiss it or dictate again to skip it.
+  to remember that spelling in Dictionary. You can also say “Morse, remember that
+  spelling” as your next dictation in the same app within 45 seconds while the offer
+  is available. This saves the offered change across apps. Dismiss the offer to skip it.
   Morse matches a unique whole phrase, including in lists. If the match is missing
   or ambiguous, try a longer phrase within the original 45 seconds.
 - Say “Morse, undo that” on the next take to restore the draft before the last
@@ -200,10 +202,15 @@ and the Claude and ChatGPT apps, “use effect” becomes `useEffect`. In prose,
 browsers, “use state funds” and “our local host” keep their ordinary spelling.
 When the terminal in front is in a project (Claude Code is working there,
 or the prompt sits in a git repository), a code editor's window shows a file or workspace in
-a git repository (Cursor, VS Code and Xcode; other editors when their window names the file), or the Claude app is in front with Code
+a git repository (Cursor, VS Code and Xcode; other editors when their window names the file),
+T3 Code shows a “project / thread” title matching a Git folder directly under your
+home folder, or the Claude app is in front with Code
 sessions open, it also learns that project's file and function names (in the Claude app, the two
 projects whose sessions worked most recently), and in code apps the code names on screen
-near the cursor. When the speech model nearly hears one of those names ("app modal dot
+near the cursor. In T3, a project label can match a different checkout with
+the same name. Morse skips hidden folders and symbolic links for this lookup.
+When space in the Parakeet word checker is limited, your own spellings get
+priority, then nearby identifiers, then other project names. When the speech model nearly hears one of those names ("app modal dot
 switch", or "app model docs work" said fast), Morse writes the real name
 (`AppModel.swift`). If Parakeet hears a listed filename like “core tests dot swift”,
 its word checker keeps it even if another file sounds similar. The list of names stays

@@ -41,6 +41,7 @@ public struct FollowUp: Equatable, Sendable {
         case replace(String, with: String)
         case reschedule(String)
         case invalidReplacement
+        case rememberSpelling
         case undo
         case paragraph(String)
         case request(String)
@@ -58,6 +59,13 @@ public struct FollowUp: Equatable, Sendable {
             let phrase = spoken.trimmingCharacters(in: .whitespaces)
             let addressed = phrase.range(of: #"^morse[,.:]?\s+"#, options: [.caseInsensitive, .regularExpression])
             if place == .terminal || ((place == .codeEditor || place == .aiChat) && addressed == nil) { return nil }
+            if let addressed,
+                phrase[addressed.upperBound...].range(
+                    of: #"^remember (?:that|this) spelling[.!?]?$"#, options: [.regularExpression, .caseInsensitive])
+                    != nil
+            {
+                return .rememberSpelling
+            }
             let literal = parse(phrase)
             // "Make that shorter" and "make that Friday" share a prefix.
             if case .reschedule = literal, let addressed,
@@ -166,7 +174,7 @@ public struct FollowUp: Equatable, Sendable {
         guard !base.isEmpty, previous.dropFirst(prefix.count).hasPrefix(base) else { return nil }
         let end = String(previous.dropFirst(prefix.count + base.count))
         switch intent {
-        case .invalidReplacement, .undo, .paragraph, .revision, .request: return nil
+        case .rememberSpelling, .invalidReplacement, .undo, .paragraph, .revision, .request: return nil
         case .replace(let old, let new):
             guard !old.isEmpty, !new.isEmpty, old != new else { return nil }
             // Count whole matches only, including across a multi-line draft.
