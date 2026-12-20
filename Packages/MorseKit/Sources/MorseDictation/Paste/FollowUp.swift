@@ -118,10 +118,13 @@ public struct FollowUp: Equatable, Sendable {
         // Speech recognition sometimes drops "actually" or hears "More".
         // Accept those variants only after a sentence break, with a matching draft.
         let cue =
-            #"(?:\s+(?:morse[,.:]?\s+replace|(?:actually|morse)[,.:]?\s+make that)|(?<=\.)\s+(?:more replace|make that))\s+[^.!?;\n]+[.!?]?$"#
+            #"(?:\s+(?:(?:morse[,.:]?\s+)?replace|(?:actually|morse)[,.:]?\s+make that)|(?<=\.)\s+(?:more replace|make that))\s+[^.!?;\n]+[.!?]?$"#
         guard let range = text.range(of: cue, options: [.regularExpression, .caseInsensitive]) else { return nil }
         var command = String(text[range]).trimmingCharacters(in: .whitespaces)
-        if command.lowercased().hasPrefix("more replace ") {
+        let bare = command.lowercased().hasPrefix("replace ")
+        if bare {
+            command = "Morse " + command
+        } else if command.lowercased().hasPrefix("more replace ") {
             command = "Morse " + command.dropFirst(5)
         } else if command.lowercased().hasPrefix("make that ") {
             command = "Actually " + command
@@ -129,6 +132,14 @@ public struct FollowUp: Equatable, Sendable {
         guard let intent = Intent.parse(command) else { return nil }
         var draft = String(text[..<range.lowerBound])
         guard draft.contains(where: { $0.isLetter || $0.isNumber }) else { return nil }
+        // Without punctuation, only accept an immediate repetition of the
+        // target. Keep instructions like “Can you replace Friday with Monday?”
+        // intact even when Friday appeared earlier in the prompt.
+        if bare, case .replace(let old, _) = intent, let last = draft.last, !".!,;:—–".contains(last) {
+            guard let target = draft.range(of: old, options: [.caseInsensitive, .anchored, .backwards]),
+                boundary(draft[..<target.lowerBound].last)
+            else { return nil }
+        }
         if let last = draft.last, ",;:—–".contains(last) {
             draft.removeLast()
             draft = draft.trimmingCharacters(in: .whitespaces)

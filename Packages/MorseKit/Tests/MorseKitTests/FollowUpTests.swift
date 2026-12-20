@@ -142,6 +142,9 @@ import Testing
 
 extension FollowUpTests {
     @Test(arguments: [
+        "Let's have our team meeting on Friday. Replace Friday with Monday.",
+        "Let's have our team meeting on Friday, replace Friday with Monday.",
+        "Let's have our team meeting on Friday replace Friday with Monday.",
         "Let's have our team meeting on Friday. Morse replace Friday with Monday.",
         "Let's have our team meeting on Friday. Morse, replace Friday with Monday.",
         "Let's have our team meeting on Friday, actually, make that Monday.",
@@ -166,11 +169,23 @@ extension FollowUpTests {
         }
     }
 
+    @Test func bareReplacementScope() {
+        let change = FollowUp.trailingCorrection("Email the red team. Replace red with blue.")
+        #expect(change?.draft == "Email the red team.")
+        #expect(change?.intent == .replace("red", with: "blue"))
+        for place in [Place.prose, .codeEditor, .aiChat] {
+            #expect(FollowUp.Intent.route("Replace Friday with Monday.", in: place) == nil)
+        }
+    }
+
     @Test func inlineBoundaries() async throws {
         for text in [
             "Morse, replace Friday with Monday.", "Actually, make that Monday.",
             "Friday and Friday. Morse replace Friday with Monday.",
-            "Friday. Replace Friday with Monday.", "Friday. Morse replace Friday with Monday. Then call me.",
+            "Replace Friday with Monday.", "Friday and Friday. Replace Friday with Monday.",
+            "Meet Friday. Replace Tuesday with Monday.", "Meet Friday. Can you replace Friday with Monday?",
+            "Review Friday and replace Friday with Monday.", "Friday. Replace Friday with Monday. Then call me.",
+            "Friday. Morse replace Friday with Monday. Then call me.",
             "He said “Morse, replace Friday with Monday.”", "Can Morse replace Friday with Monday?",
             "Friday more replace Friday with Monday.", "Friday. Make that more reliable.",
             "Meet Friday, actually make that more reliable.",

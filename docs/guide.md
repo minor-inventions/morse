@@ -110,7 +110,10 @@ own assistant draft.
 **Correct yourself in one recording.** Say “Let’s meet on Friday. Morse, replace
 Friday with Monday” or “Let’s meet on Friday, actually make that Monday” before
 releasing the shortcut. Morse applies the correction locally before pasting.
-“Replace” needs a unique whole phrase and the Morse cue. “Actually make that”
+You can also say “Let’s meet on Friday. Replace Friday with Monday.” The phrase
+must occur exactly once. Without a pause, repeat the phrase immediately before
+and after “replace”. A separate recording still needs “Morse, replace…”.
+“Actually make that”
 works for a final weekday or time. If the target is unclear, the full utterance
 can remain. The same exclusions as formatting apply. Say “Morse, undo that”
 on the next take within 45 seconds to restore the original draft.
