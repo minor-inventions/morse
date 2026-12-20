@@ -132,17 +132,21 @@ public enum MeaningGuard {
 
     /// Every number in `text`, by value: digits, ordinals and number words.
     static func numbers(in text: String) -> Set<Decimal> {
-        var found = Set<Decimal>()
+        Set(orderedNumbers(in: text))
+    }
+
+    static func orderedNumbers(in text: String) -> [Decimal] {
+        var found = [Decimal]()
         var spoken = SpokenNumber()
         for token in tokens(text) {
             if let value = spoken.add(token) {
-                if let finished = value { found.insert(finished) }
+                if let finished = value { found.append(finished) }
                 continue
             }
-            if let value = spoken.finish() { found.insert(value) }
-            found.formUnion(written(token))
+            if let value = spoken.finish() { found.append(value) }
+            found.append(contentsOf: written(token))
         }
-        if let value = spoken.finish() { found.insert(value) }
+        if let value = spoken.finish() { found.append(value) }
         return found
     }
 

@@ -102,8 +102,9 @@ it copied partial text. It never pastes the fragment, sends it to cleanup or add
 
 **Format as you speak.** Finish a dictation with a separate sentence such as
 “Can you turn that into bullet points?” or “Make that shorter.” Morse uses a
-local model to edit the words in that recording before pasting. It needs a
-sentence break in the transcript. If the model can’t produce a usable edit,
+local model to edit the words in that recording before pasting. Try “Make that a list”, “Bullet points please”
+or “Can you organize that into three points?” List requests can work without
+a sentence break. Tone changes still need one. If the model can’t produce a usable edit,
 Morse keeps the full dictation. This skips terminals, private fields and Morse’s
 own assistant draft.
 
@@ -117,6 +118,19 @@ and after “replace”. A separate recording still needs “Morse, replace…�
 works for a final weekday or time. If the target is unclear, the full utterance
 can remain. The same exclusions as formatting apply. Say “Morse, undo that”
 on the next take within 45 seconds to restore the original draft.
+
+**Change your mind as you speak.** In English, try “Send it to John, sorry, James”
+or “Meet at three, no, four thirty”. Morse can resolve one clear correction in a
+short recording locally, even with cleanup off. This covers common names, days,
+times and amounts. Keep the unit in both amounts. For example, say “fifteen
+thousand, actually fifty thousand”. Unrecognized wording follows your normal
+cleanup settings. Check names and figures before sending.
+
+**Clarify a spelling.** Finish with “My name is Savi, S-A-V-I”, “Email Sara,
+Sara with an H” or “Live Kit, one word, capital L and K”. This depends on
+the speech model hearing individual letters. When a spelling changes, the
+menu bar can offer to save it in Dictionary. Saving is optional. These
+corrections skip terminals, private fields and the assistant draft.
 
 **Continue or correct a thought.** In a supported text field, leave the cursor
 at the end of your last dictation and dictate again within 45 seconds. Morse

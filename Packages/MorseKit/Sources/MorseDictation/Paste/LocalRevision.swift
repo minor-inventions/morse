@@ -24,6 +24,7 @@ public enum LocalRevision {
         if let cue = phrase.range(of: #"^morse[,.:]\s+"#, options: [.regularExpression, .caseInsensitive]) {
             return String(phrase[cue.upperBound...])
         }
+        if phrase.range(of: "^" + list, options: [.regularExpression, .caseInsensitive]) != nil { return phrase }
         let lead = #"^(?:(?:actually|morse)[,.:]?\s+)?(?:(?:could|can|would) you\s+)?(?:please\s+)?"#
         let edit =
             #"(?:rewrite|rephrase|shorten|polish|summarize|simplify|turn|put|make|format|change|move|convert|split|remove|delete|drop|cut)\s+"#
@@ -39,27 +40,31 @@ public enum LocalRevision {
         return phrase
     }
 
-    /// A final, standalone formatting request applies only to the words in this take.
-    /// Leave quoted instructions, ordinary questions and prompts with extra clauses alone.
+    /// Only recognize a complete trailing request. Speech recognition often
+    /// loses the stop before a list request, so allow an explicit list cue.
+    private static let list =
+        #"(?:morse[,.:]?\s+)?(?:(?:can|could|would) you )?(?:please )?(?:(?:turn|put|convert|split|format|make|organize) (?:this|that|it) (?:(?:into|as|in) )?(?:a )?(?:bullet points|bullets|bulleted list|bullet list|list|(?:three|3) points)|bullet points,? please)(?:,? please)?[.!?]?$"#
+
     static func trailingRequest(_ text: String) -> (draft: String, request: String)? {
         guard text.utf16.count <= 2300,
-            let end = text.dropLast().lastIndex(where: { ".!?".contains($0) })
+            text.range(of: "^" + list, options: [.regularExpression, .caseInsensitive]) == nil
         else { return nil }
-        let tail = text[text.index(after: end)...]
-        guard tail.first?.isWhitespace == true else { return nil }
-        let request = tail.trimmingCharacters(in: .whitespacesAndNewlines)
-        let lead = #"^(?:morse[,.:]?\s+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?"#
-        let list =
-            #"(?:turn|put|convert|split|format|make) (?:this|that|it) (?:into|as|in) (?:a )?(?:bullet points|bullets|bulleted list|bullet list)"#
         let tone =
-            #"make (?:this|that|it) (?:sound )?(?:shorter|clearer|more concise|more professional|friendlier|more formal|more casual)"#
+            #"(?:morse[,.:]?\s+)?(?:(?:can|could|would) you )?(?:please )?make (?:this|that|it) (?:sound )?(?:shorter|clearer|more concise|more professional|friendlier|more formal|more casual)(?:,? please)?[.!?]?$"#
+        let options: String.CompareOptions = [.regularExpression, .caseInsensitive]
         guard
-            request.range(
-                of: lead + "(?:" + list + "|" + tone + #")(?:,? please)?[.!?]?$"#,
-                options: [.regularExpression, .caseInsensitive]) != nil
+            let split = text.range(of: #"\s+"# + list, options: options)
+                ?? text.range(of: #"(?<=[.!?])\s+"# + tone, options: options)
         else { return nil }
-        let draft = String(text[...end])
-        guard draft.contains(where: { $0.isLetter || $0.isNumber }) else { return nil }
+        let draft = String(text[..<split.lowerBound])
+        let request = text[split].trimmingCharacters(in: .whitespacesAndNewlines)
+        guard draft.contains(where: { $0.isLetter || $0.isNumber }),
+            !draft.hasSuffix("“"), !draft.hasSuffix("\""),
+            draft.range(
+                of:
+                    #"(?i)\b(?:can|could|would) you$|\b(?:to|please|and|should|said|say|asked|just|can|could|would|let’s|let's)$"#,
+                options: .regularExpression) == nil
+        else { return nil }
         return (draft, request)
     }
 
@@ -87,11 +92,15 @@ public enum LocalRevision {
             return remaining.isEmpty ? nil : String(prefix) + remaining
         }
         guard let engine else { throw CleanupError.localUnavailable }
+        let isList = request.range(of: "^" + list, options: [.regularExpression, .caseInsensitive]) != nil
+        let three = isList && request.range(of: #"(?i)\b(three|3) points"#, options: .regularExpression) != nil
+        let instruction =
+            isList ? (three ? "Turn that into exactly three dash bullets." : "Turn that into bullet points.") : request
         let reply = try await withTimeout(.seconds(8), .real) {
             let output = Mutex("")
             try await engine.generate(
                 instructions: instructions,
-                prompt: "Draft: \(draft)\nEdit request: \(request)\nRevised draft:", limit: 512
+                prompt: "Draft: \(draft)\nEdit request: \(instruction)\nRevised draft:", limit: 512
             ) { part in
                 output.withLock { $0 += part }
             }
@@ -99,7 +108,52 @@ public enum LocalRevision {
             return output.withLock { $0 }
         }
         guard let checked = validate(reply, draft: draft, request: request, place: place) else { return nil }
+        if isList {
+            let lines = checked.split(separator: "\n")
+            guard !lines.isEmpty, lines.allSatisfy({ $0.hasPrefix("- ") || $0.hasPrefix("• ") || $0.hasPrefix("* ") }),
+                !three || lines.count == 3
+            else { return nil }
+        }
         return String(prefix) + checked
+    }
+
+    /// A wording change cannot swap the endpoints of a range, lose a
+    /// recipient or change a day. Explicitly requested new values are allowed.
+    static func preservesFacts(_ draft: String, _ result: String, request: String) -> Bool {
+        let original = MeaningGuard.orderedNumbers(in: draft)
+        let revised = MeaningGuard.orderedNumbers(in: result)
+        if original != revised {
+            guard request.range(of: "^" + list, options: [.regularExpression, .caseInsensitive]) == nil else {
+                return false
+            }
+            let requested = MeaningGuard.numbers(in: request)
+            guard original.count == revised.count,
+                zip(original, revised).allSatisfy({
+                    $0 == $1 || requested.contains($1) && !original.contains($1)
+                })
+            else { return false }
+        }
+        let days = Set([
+            "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "today", "tomorrow",
+            "yesterday",
+        ])
+        func words(_ value: String) -> [String] {
+            value.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        }
+        let source = words(draft)
+        let output = words(result).map { $0.lowercased() }
+        let instruction = words(request)
+        let permitted = Set(instruction.map { $0.lowercased() })
+        let dates = source.map { $0.lowercased() }.filter(days.contains)
+        let changed = output.filter(days.contains)
+        guard dates.count == changed.count, zip(dates, changed).allSatisfy({ $0 == $1 || permitted.contains($1) })
+        else { return false }
+        let names = source.dropFirst().filter { word in
+            word.first?.isUppercase == true && word.count > 1 && !days.contains(word.lowercased())
+                && draft.range(of: #"(?:^|[.!?]\s+)"# + word + #"\b"#, options: .regularExpression) == nil
+        }
+        let protected = Set(names.map { $0.lowercased() }).subtracting(permitted)
+        return source.map { $0.lowercased() }.filter(protected.contains) == output.filter(protected.contains)
     }
 
     static func validate(_ raw: String, draft: String, request: String, place: Place) -> String? {
@@ -125,6 +179,7 @@ public enum LocalRevision {
             !Pipeline.addsHidden(text.replacingOccurrences(of: "\n", with: " "), to: draft),
             MeaningGuard.negations(in: draft) == MeaningGuard.negations(in: text)
         else { return nil }
+        guard preservesFacts(draft, text, request: request) else { return nil }
         let before = MeaningGuard.numbers(in: draft)
         let after = MeaningGuard.numbers(in: text)
         let requested = MeaningGuard.numbers(in: request)

@@ -10,7 +10,8 @@ extension DictationSession {
     func paste(
         _ spoken: String, samples: [Float], changes: [Change], job: ReleasedTake, cleanup report: CleanupReport?,
         by model: String?,
-        backupSent: Bool, signals: Set<CleanupGate.Signal>, intent: FollowUp.Intent? = nil, original: String? = nil
+        backupSent: Bool, signals: Set<CleanupGate.Signal>, intent: FollowUp.Intent? = nil, original: String? = nil,
+        spelling: FollowUp.Spelling? = nil
     ) {
         guard let host else { return }
         // What the popover says after: nothing new, unless cleanup failed. The timings
@@ -94,7 +95,7 @@ extension DictationSession {
         guard isCurrent(job) else { return }
         let secure = job.privacy.refresh(field: false)
         if secure { forgetPrevious() }
-        host.suggestSpelling(secure ? nil : delivery.spelling)
+        host.suggestSpelling(secure ? nil : (delivery.spelling ?? spelling))
         host.dictated()  // After the paste, so it adds nothing before it.
         if HistoryRule.mayList(secureInput: secure, passwordField: passwordField) {
             host.listDictation(text, front: frontApp)

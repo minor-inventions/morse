@@ -71,7 +71,8 @@ edit racing the final check remains possible. No background keyboard observation
 For recognized rewrite requests an installed local model can receive the previous
 take and the new request, even with cleanup disabled. No remote provider receives
 the earlier take through this path. A model can suggest text only. Its output
-is checked for hidden characters, negation changes, numeric changes and code tokens
+is checked for hidden characters, negation changes, number order, weekdays,
+likely names and code tokens
 before the normal focus and selection checks. These checks cannot guarantee that
 every fact or name survives a rewrite. Without a known insertion point in T3 Code,
 a proposed correction can only go to the clipboard. Without Accessibility, when a terminal is in front, it also scans the
