@@ -46,6 +46,14 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             }
             if snapshotSpelling(into: folder) { return log.notice("snapshots done") }
             if await model.snapshotPrivacy(into: folder, save: save) { return }
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_SETUP"] == "1" {
+                MainWindow.openSettings(with: openWindow)
+                try? await Task.sleep(for: .seconds(1))
+                MainWindow.settings.show(.shortcuts)
+                AppDefaults.shared.set(MainView.Page.home.rawValue, forKey: MainWindow.pageKey)
+                if let window = MainWindow.window { await shootSetup(window, into: folder) }
+                return log.notice("snapshots done")
+            }
             await shootPopover(folder.appendingPathComponent("popover.png"))
 
             MainWindow.openSettings(with: openWindow)
@@ -268,39 +276,6 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 }
                 model.showForSnapshot(recent: RecentDictations())
                 await shootPopover(folder.appendingPathComponent("popover-empty\(name).png"))
-            }
-        }
-
-        /// The first-launch setup screen: nothing allowed, the microphone allowed, and
-        /// done, in light and dark. Made-up states: nothing is asked of macOS.
-        private func shootSetup(_ window: NSWindow, into folder: URL) async {
-            defer {
-                model.setupOpen = false
-                model.snapshotSetup = nil
-                model.snapshotTried = nil
-                model.snapshotDownload = nil
-                NSApp.appearance = nil
-            }
-            let states: [(String, Setup, String?, Pill.Download?)] = [
-                ("downloading", Setup(mic: .notAsked, accessibility: false, landed: false), nil, .downloading(0.42)),
-                ("new", Setup(mic: .notAsked, accessibility: false, landed: false), nil, nil),
-                ("mic", Setup(mic: .allowed, accessibility: false, landed: false), nil, nil),
-                ("mic-off", Setup(mic: .denied, accessibility: false, landed: false), nil, nil),
-                (
-                    "done", Setup(mic: .allowed, accessibility: true, landed: true),
-                    "Hello, this is my first dictation.", nil
-                ),
-            ]
-            for (name, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
-                NSApp.appearance = appearance
-                for (state, setup, tried, download) in states {
-                    model.snapshotSetup = setup
-                    model.snapshotTried = tried
-                    model.snapshotDownload = download
-                    model.setupOpen = true
-                    try? await Task.sleep(for: .milliseconds(600))
-                    save(window, to: folder.appendingPathComponent("setup-\(state)\(name).png"))
-                }
             }
         }
 

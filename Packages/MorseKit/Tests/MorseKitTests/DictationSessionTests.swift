@@ -36,6 +36,18 @@ import Testing
         return try #require(recording).take
     }
 
+    @Test("Practice never inherits automatic cleanup, even when another model is enabled")
+    func practice() throws {
+        let session = session()
+        let draft = SetupDraft()
+        session.practiceTake = draft
+        let job = try release(session)
+        session.practiceTake = nil
+        #expect(job.practice === draft)
+        #expect(session.cleanup.enabled)
+        #expect(session.cleanupForTake(job) == nil)
+    }
+
     @Test("Replacing a credential after release withholds the transcript even at the same destination")
     func credential() throws {
         let session = session()

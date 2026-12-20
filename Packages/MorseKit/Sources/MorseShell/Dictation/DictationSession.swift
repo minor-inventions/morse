@@ -47,6 +47,7 @@ public final class DictationSession {
     var privacy = TakePrivacy(front: nil)
     var previous: Previous?
     var expiry: Task<Void, Never>?
+    var practiceTake: SetupDraft?
     var chatTake: Chat.Draft.Recording?
     var preparedContext: Task<PreparedContext, Never>?
     static let longestContextWait: Duration = .milliseconds(100)
@@ -84,13 +85,14 @@ public final class DictationSession {
         Pipeline(speech: speech, starter: .starter, words: words, cleanup: job.flatMap(cleanupForTake))
     }
 
-    public func listen(front: FrontApp?) -> Bool {
+    public func listen(front: FrontApp?, practice: SetupDraft? = nil) -> Bool {
         guard let host, let take = takes.begin() else { return false }
         guard host.micAllowed() else {
             takes.remove(take)
             return false
         }
         chatTake = host.beginDictation()
+        practiceTake = chatTake == nil ? practice : nil
         host.phase = .listening
         lookUpContext(front)
         if !privacy.secret && cleanup.enabled && cleanup.source == .onDevice {
@@ -179,6 +181,7 @@ public final class DictationSession {
         guard let take = takes.recording else { return }
         guard let host, host.phase == .listening else { return cancel() }
         let job = ReleasedTake(self)
+        practiceTake = nil
         let trace = job.trace
         takes.release(take)
         preparedContext = nil
@@ -253,7 +256,8 @@ public final class DictationSession {
             let mode = Mode.next(cleanupOn: pipeline.cleanup != nil, secret: secret)
             let result = try await pipeline.run(
                 samples, prepared: prepared, mode: mode, trace: trace,
-                followUp: !secret && previous?.take == job.id - 1, allowInlineEdit: !secret && job.chat == nil,
+                followUp: job.practice == nil && !secret && previous?.take == job.id - 1,
+                allowInlineEdit: job.practice == nil && !secret && job.chat == nil,
                 cleaningStarted: { [weak self] in Task { @MainActor in self?.cleaningStarted(job) } })
             guard isCurrent(job) else { return }
             switch result.outcome {
@@ -263,6 +267,13 @@ public final class DictationSession {
                 logUnanswered(recording, silence: why == .silence)
                 showResult(status: why == .silence ? "Didn't hear anything. \(howTo)" : "Didn't catch any words.")
             case .paste(let draft):
+                if let practice = job.practice {
+                    guard !job.privacy.refresh() else { return showResult(status: howTo) }
+                    practice.text = draft
+                    showResult(status: howTo, landed: true)
+                    host?.dictated()
+                    return
+                }
                 var text = draft
                 var original = result.beforeCorrection
                 var intent = result.intent

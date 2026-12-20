@@ -69,6 +69,10 @@ input and the mic off, including the hands-free example. The live runners
 (`live-test`, `live-test-release`, `live-do`, `do-suite`) need exclusive shortcuts
 and stop if Morse is running on the test Mac.
 
+To revisit first launch in a standalone Debug build without resetting the first-run flag,
+use `just run --here MORSE_SHOW_SETUP=1`. It uses real permissions and connections.
+For just the light and dark setup fixtures, use `just snapshots <folder> MORSE_SNAPSHOT_SETUP=1`.
+
 For unattended pill frames use `just snapshots <folder> MORSE_SNAPSHOT_FILM=only`.
 The helper opens Dev in the background. Full stills, popovers, sheets and window
 traces use native windows and can change focus. Run those only on a free desktop.

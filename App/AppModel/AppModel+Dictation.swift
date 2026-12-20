@@ -13,7 +13,8 @@ extension AppModel: DictationHost {
             return trigger.reset()
         }
         guard phase == .idle || phase == .problem || phase == .working,
-            dictation.listen(front: front)
+            dictation.listen(
+                front: front, practice: setupDraft != nil && MainWindow.window?.isKeyWindow == true ? setupDraft : nil)
         else { return trigger.reset() }
     }
 

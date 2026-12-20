@@ -244,6 +244,7 @@ struct PillHintTests {
     @Test("Ready and never dictated: says which key to hold")
     func shows() {
         #expect(Pill(.idle, handsFree: false, hint: "⌥Space") == .hint("⌥Space"))
+        #expect(Pill.hintMessage(key: "⌥Space", tapKey: "Right ⌥") == "Tap Right ⌥ to talk · Tap again to finish")
         #expect(Pill.hintMessage(key: "⌥Space") == "Hold ⌥Space and talk")
     }
 

@@ -23,7 +23,7 @@ extension DictationSession {
     /// cleanup provider, assistant, automatic paste, history or transcript log.
     func recoverInterrupted(_ samples: [Float], job: ReleasedTake) async {
         guard isCurrent(job) else { return }
-        guard !job.privacy.refresh(field: false),
+        guard job.practice == nil, !job.privacy.refresh(field: false),
             let speech = speechModels.engine, let engine = speechModels.active?.engine,
             engine == .parakeet || engine == .cohere
         else { return showResult(problem: .micInterrupted(copied: false)) }

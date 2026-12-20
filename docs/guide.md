@@ -19,6 +19,18 @@ macOS then compiles the model for your Mac's Neural Engine: up to two minutes
 on an M1 Pro. It compiles it again after a macOS update, or after it clears caches to free
 space on a nearly full disk, and the pill says "Preparing the speech model" until you can
 dictate. Updating Morse usually doesn't repeat this step.
+On first launch, allow Microphone and Accessibility, then try your shortcut. While you speak, the dot in the pill
+opens into bars that move with your voice. A practice
+recording started in the practice window stays in that window, out of the clipboard and
+history. **Set up polishing** lets you choose a local model, sign in with ChatGPT, or save
+a provider key in Keychain. You can skip this. Review the draft before clicking **Polish
+my words**. Only that text goes to the model you chose. A plan or API may charge for
+usage. **Just this once** leaves future dictations alone. **Use for dictation** lets you
+review and enable cleanup for future dictations. The optional GitHub link opens the public
+project in your browser. When you choose **Done**, look at the bottom center of your
+screen. The pill shows your shortcut. Tap it to start talking and tap again to finish,
+or hold your dictation shortcut and release to paste.
+
 Choose **Open Morse** from the menu bar. The sidebar has five tabs for
 Dictation, Assistant, Dictionary, Insights and Settings.
 Can’t see Morse in the menu bar? If the notch hides the icon, open Morse
