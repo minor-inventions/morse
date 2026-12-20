@@ -28,6 +28,37 @@ extension DictationSession {
         }
     }
 
+    /// Only the currently offered change may be saved. Dismissing the
+    /// suggestion, switching apps or entering a private field cancels it.
+    func rememberSpelling(_ job: ReleasedTake) {
+        guard let last = previous, last.app == job.front, last.take + 1 == job.id,
+            last.expires > .now, FrontApp.current()?.pid == last.app.pid,
+            !job.privacy.refresh(), let fix = host?.suggestedSpelling
+        else {
+            return showResult(status: "No recent spelling to save.")
+        }
+        let outcome = try? words.learn(heard: fix.heard, written: fix.written, replacing: fix.heard)
+        let message: String
+        let saved: Bool
+        switch outcome {
+        case .spelling:
+            message = "Saved in Dictionary."
+            saved = true
+        case .unchanged:
+            message = "Already in Dictionary."
+            saved = true
+        case .overridden:
+            message = "Edit this spelling in Dictionary."
+            saved = false
+        case .invalid, nil:
+            message = "Couldn’t save this spelling."
+            saved = false
+        }
+        if saved { host?.suggestSpelling(nil) }
+        previous?.take = job.id
+        showResult(status: message, landed: saved)
+    }
+
     func revisionRequest(_ intent: FollowUp.Intent?, spoken: String) -> String? {
         switch intent {
         case .request(let request): return request

@@ -68,6 +68,11 @@ can only go to the clipboard in a nonprivate destination.
 A spoken correction selects the expected range, verifies selection and text, then sets
 the selected text directly. Accessibility offers no atomic compare-and-replace, so an
 edit racing the final check remains possible. No background keyboard observation is involved.
+For a T3 Code window titled “project / thread”, a matching Git root directly under
+home can supply project names. The title is a hint and may name another checkout.
+Morse ignores the thread portion and skips protected, hidden and symlinked folders.
+An explicit “Morse, remember that spelling” can persist a pending spelling offer
+to the local dictionary during a follow-up.
 For recognized rewrite requests an installed local model can receive the previous
 take and the new request, even with cleanup disabled. No remote provider receives
 the earlier take through this path. A model can suggest text only. Its output

@@ -227,3 +227,11 @@ dot log -> .log
 dot scss -> .scss
 dot s c s s -> .scss
 dot m d x -> .mdx
+
+# Developer tools and model names
+t three code -> T3 Code
+t 3 code -> T3 Code
+t3 code -> T3 Code
+live kit -> LiveKit
+embedding gemma -> EmbeddingGemma
+embedding gema -> EmbeddingGemma

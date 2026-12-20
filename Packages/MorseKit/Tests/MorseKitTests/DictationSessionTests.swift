@@ -189,6 +189,7 @@ private final class DraftHost: DictationHost {
     func resetDictationKeys() { keyResets += 1 }
     func showPill() {}
     func fail(_ problem: Problem, detail: String?) { Issue.record("Unexpected failure") }
+    var suggestedSpelling: FollowUp.Spelling?
     func suggestSpelling(_ spelling: FollowUp.Spelling?) {}
     func showCopied(_ text: String, revision: Bool) { Issue.record("Unexpected clipboard preview") }
     func showResult(problem: Problem?, status: String, landed: Bool) {

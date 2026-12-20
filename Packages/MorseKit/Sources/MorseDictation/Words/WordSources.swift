@@ -10,6 +10,7 @@ extension WordList {
     }
 
     private static let codeOnly: Set<String> = [
+        "live kit", "embedding gemma", "embedding gema", "t three code", "t 3 code", "t3 code",
         "use effect", "use state", "use ref", "use memo", "use callback", "use reducer", "use layout effect",
         "on click", "on key up", "on key down", "local host", "type script", "sendable", "swift data", "app kit",
         "pi test", "pie test", "cherry pick", "home brew", "homebrew", "cube control", "pipe line",
