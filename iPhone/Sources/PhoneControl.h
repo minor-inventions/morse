@@ -14,7 +14,9 @@ typedef NS_ENUM(NSInteger, PhoneResult) {
     PhoneResultLaunchFailed, PhoneResultUnreadable,
     PhoneResultImageUnavailable, PhoneResultSessionUnavailable, PhoneResultSessionTimeout,
     PhoneResultUnsupported, PhoneResultNoCleanup, PhoneResultDenied, PhoneResultReopenFailed,
-    PhoneResultCleanupFailed
+    PhoneResultCleanupFailed,
+    // Another app came forward after a tap. Get consent before reading it.
+    PhoneResultChangedApp
 };
 
 NS_ASSUME_NONNULL_BEGIN
@@ -43,7 +45,7 @@ NS_SWIFT_SENDABLE
 - (PhoneResult)open:(NSString *)bundleID;
 /// Opens any installed app by its exact name, through iOS's own search. Missing if there's none.
 - (PhoneResult)find:(NSString *)name;
-/// The app being read and touched. It changes when Morse's own touch opens another app.
+/// The app being read and touched. Check for PhoneResultChangedApp before continuing in another app.
 @property (nonatomic, readonly, nullable, copy) NSString *bundleID;
 /// Whether iOS agreed to keep Morse running behind other apps until it stops.
 @property (nonatomic, readonly) BOOL staysAwake;
@@ -64,10 +66,13 @@ NS_SWIFT_SENDABLE
 /// A picker wheel to one of its values, or a slider to a percentage.
 - (PhoneResult)set:(PhoneItem *)item to:(NSString *)value;
 - (PhoneResult)type:(NSString *)text into:(PhoneItem *)item replacing:(BOOL)replacing;
-- (PhoneResult)pressReturn;
+- (PhoneResult)pressReturnIn:(PhoneItem *)item;
 - (PhoneResult)scrollDown:(BOOL)down;
+/// May be called from any thread. Prevents new input while the current call unwinds.
+/// The driver still needs stop on its queue to close the session.
+- (void)cancel;
 - (PhoneResult)stop;
-/// What iOS said when something last failed. Shown on this phone only.
+/// What iOS said when something last failed. Never include this in the planner, history or Live Activity.
 @property (nonatomic, readonly, nullable, copy) NSString *problem;
 /// How far the last app search got.
 @property (nonatomic, readonly, nullable, copy) NSString *stage;

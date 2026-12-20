@@ -157,7 +157,7 @@ final class Session {
         if phase != .ready { text = "" }
         phase = idle
         // Still waiting for an answer, so the task goes on.
-        guard answer == nil else { return status.show(.review(step)) }
+        guard answer == nil else { return status.show(.working(step)) }
         status.end()
         request?.cancel()
         request = nil
@@ -288,7 +288,7 @@ final class Session {
             case .step(let text): show(text)
             case .blocked(let text):
                 step = text
-                status.show(.review(text))
+                status.show(.working(text))
             case .expired: stop()
             case .confirm(let question): return await wait(for: question, .confirming)
             case .ask(let question):
@@ -351,7 +351,7 @@ final class Session {
     private func wait(for question: String, _ asking: Phase) async -> String? {
         guard !Task.isCancelled else { return nil }
         step = question
-        status.show(.review(question))
+        status.show(.working(question))
         phase = asking
         let late = Task { [weak self] in
             try await Task.sleep(for: .seconds(120))

@@ -49,6 +49,7 @@ that adds a doc.
 
 | Doc | What it's for | Read it when |
 |---|---|---|
+| [iPhone](../iPhone/README.md) | Local voice control experiment, permissions and test coverage | Before working on the iPhone app or its Live Activity |
 | [.agents/skills/](../.agents/skills/) | Commands a person starts by name: `/grill-me`, `/to-spec`, `/to-tickets`, `/concept-loop`, `/release`, `/qa` | Before a feature, a design or a release |
 | [evals/](../evals/) | Test sets for `just eval`: what `say` speaks and the expected text; `decisions/`, the decision model's labelled checks for `just decide-eval` | Before changing the pipeline, a word list or the decision rules |
 

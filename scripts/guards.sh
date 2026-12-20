@@ -277,9 +277,11 @@ fi
 # 11. Every target of ours is named Morse* or morse-*: CI rebuilds our own code by that name
 # (.github/actions/check-stage), so a removed target can't leave a module an import still finds.
 bad=$( {
-    tr -d '\n' <Packages/MorseKit/Package.swift |
-        grep -oE '\.(target|executableTarget|testTarget|macro|plugin|systemLibrary|binaryTarget)\( *name: *"[^"]+"' |
-        sed -E 's/.*"([^"]+)"/Packages\/MorseKit\/Package.swift: \1/'
+    for manifest in Packages/{MorseKit,MorseShared}/Package.swift; do
+        tr -d '\n' <"$manifest" |
+            grep -oE '\.(target|executableTarget|testTarget|macro|plugin|systemLibrary|binaryTarget)\( *name: *"[^"]+"' |
+            sed -E "s|.*\"([^\"]+)\"|$manifest: \\1|"
+    done
     sed -n '/^targets:/,/^[^ #]/p' project.yml | grep -E '^  [A-Za-z0-9_-]+:' | sed -E 's/^  ([^:]+):.*/project.yml: \1/'
 } | grep -vE ': (Morse|morse-)' || true)
 [[ -n "$bad" ]] && fail "a target isn't named Morse* or morse-*." \

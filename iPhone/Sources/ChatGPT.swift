@@ -30,7 +30,7 @@ final class ChatGPT {
     func signIn(open: @escaping @MainActor @Sendable (URL) -> Bool) async throws {
         let host = defaults.string(forKey: "planHost").flatMap(UUID.init(uuidString:)) ?? UUID()
         defaults.set(host.uuidString, forKey: "planHost")
-        let profile = try await accounts.signIn(hostID: host, returning: account?.id, open: open)
+        let profile = try await accounts.signIn(hostID: host, returning: signedIn ? account?.id : nil, open: open)
         defaults.set(profile.id.uuidString, forKey: "planAccount")
         account = profile
     }

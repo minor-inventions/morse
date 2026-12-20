@@ -29,8 +29,12 @@ import UIKit
 
     private func call<Value: Sendable>(_ work: @escaping @Sendable (PhoneDriver) -> Value) async -> Value {
         time?.advance()
-        return await withCheckedContinuation { [driver] done in
-            queue.async { done.resume(returning: work(driver)) }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { [driver] done in
+                queue.async { done.resume(returning: work(driver)) }
+            }
+        } onCancel: { [driver] in
+            driver.cancel()
         }
     }
 
@@ -59,11 +63,13 @@ import UIKit
 
     private func check(_ result: PhoneResult) throws {
         let reason: String
+        try Task.checkCancellation()
         switch result {
         case .done: return
         case .missing: throw PhoneFailure.missing
         case .hidden: throw PhoneFailure.hidden
         case .uncertain: throw PhoneFailure.uncertain
+        case .changedApp: reason = "Another app opened, so Morse stopped."
         case .left: reason = "You left \(name), so Morse stopped."
         case .prompt: reason = "iOS is asking you something in \(name). Answer it, then ask Morse again."
         case .launchFailed: reason = "Couldn’t bring \(name) to the front. Check that it’s installed."
@@ -78,7 +84,7 @@ import UIKit
         case .cleanupFailed: reason = "Morse couldn’t confirm automation stopped. Close Morse and check the phone."
         @unknown default: reason = "Something went wrong. Check \(name) before trying again."
         }
-        throw PhoneFailure.stopped(reason + (driver.problem.map { "\niOS said: \($0)" } ?? ""))
+        throw PhoneFailure.stopped(reason)
     }
 
     private func start() async throws {
@@ -99,8 +105,10 @@ import UIKit
         self.name = name
         await say("Opening \(name)")
         if !started { try await start() }
+        try Task.checkCancellation()
         var result = PhoneResult.launchFailed
         if let app = PhoneApp.named(name) { result = await call { $0.open(app.bundleID) } }
+        try Task.checkCancellation()
         if result == .launchFailed { result = await call { $0.find(name) } }
         guard [.missing, .hidden, .launchFailed].contains(result) else { return try check(result) }
         await comeForward()
@@ -109,17 +117,29 @@ import UIKit
     }
 
     func look() async throws -> [PhoneNode] {
+        func checkApp() throws {
+            if let app = PhoneApp.offLimits.first(where: { $0.bundleID == driver.bundleID }) {
+                throw PhoneFailure.stopped("\(app.name) opened. Only you use that app, so Morse stopped.")
+            }
+        }
+        try checkApp()
         // Runs on the driver's queue, and is read after it finishes.
         nonisolated(unsafe) var items: [PhoneItem]?
-        let result = try await waitOut { driver in
+        let read: @Sendable (PhoneDriver) -> PhoneResult = { driver in
             var result = PhoneResult.unreadable
             items = driver.look(&result)
             return result
         }
-        try check(result)
-        if let app = PhoneApp.offLimits.first(where: { $0.bundleID == driver.bundleID }) {
-            throw PhoneFailure.stopped("\(app.name) opened. Only you use that app, so Morse stopped.")
+        var result = try await waitOut(read)
+        if result == .changedApp, let id = driver.bundleID {
+            try checkApp()
+            let next = PhoneApp.all.first { $0.bundleID == id }?.name ?? id
+            guard try await confirm("Continue in \(next) and share its screen with ChatGPT?") else {
+                throw PhoneFailure.stopped("Stopped.")
+            }
+            result = try await waitOut(read)
         }
+        try check(result)
         if let label = items?.first?.label, !label.isEmpty { name = label }
         size = items?.first?.frame.size ?? .zero
         return (items ?? []).map { item in
@@ -161,7 +181,7 @@ import UIKit
             .uncertain
         {
             guard let why = driver.problem, why.contains("possible values") else { throw PhoneFailure.uncertain }
-            throw PhoneFailure.refused(why)
+            throw PhoneFailure.refused("Choose a value offered by the picker.")
         }
     }
     func type(_ text: String, into item: PhoneScreen.Item, replacing: Bool) async throws {
@@ -173,7 +193,9 @@ import UIKit
         try await act { $0.tap(CGPoint(x: x, y: y)) }
     }
 
-    func enter() async throws { try await act { $0.pressReturn() } }
+    func enter(in item: PhoneScreen.Item) async throws {
+        try await touch(item, "Pressing Return") { $0.pressReturn(in: $1) }
+    }
     func scroll(down: Bool) async throws {
         await say("Scrolling")
         try await act { $0.scrollDown(down) }

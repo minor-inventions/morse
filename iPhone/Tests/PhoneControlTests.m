@@ -133,7 +133,7 @@ static NSMutableArray<NSString *> *touches;
 static id underPoint;
 // Apps in front, newest first, and the one Morse is using.
 static NSArray<NSString *> *apps;
-static NSString *used, *gone;
+static NSString *gone;
 // Apps Morse told XCTest not to wait for.
 static NSMutableSet<NSString *> *quiet;
 @interface FakeFront : NSObject
@@ -206,7 +206,7 @@ static NSMutableArray<NSNumber *> *lit;
 @property (copy) NSString *name;
 @end
 @implementation FakeApp
-- (id)initWithBundleIdentifier:(NSString *)identifier { RequireMain(); used = self.name = identifier; return [super init]; }
+- (id)initWithBundleIdentifier:(NSString *)identifier { RequireMain(); self.name = identifier; return [super init]; }
 - (id)descendantsMatchingType:(NSUInteger)type { return [NSMutableString stringWithFormat:@"%lu", (unsigned long)type]; }
 - (void)activate { RequireMain(); activations++; front = 4; }
 - (NSUInteger)state { RequireMain(); return [gone isEqual:self.name] ? 3 : front; }
@@ -294,11 +294,22 @@ static void InBackground(void (^work)(void)) {
     if (failure) @throw failure;
 }
 
-static PhoneDriver *Drive(id session, Class app) {
-    PhoneDriver *driver = [[PhoneDriver alloc] initWithApplication:app state:Observe(session)];
+@interface TestDriver : PhoneDriver
+@end
+@implementation TestDriver
+- (BOOL)launch:(NSString *)bundleID { return NO; }
+@end
+
+static PhoneDriver *Prepared(Class app, PhoneSession *state) {
+    PhoneDriver *driver = [TestDriver new];
+    [driver setValue:app forKey:@"_appClass"];
+    [driver setValue:state forKey:@"_state"];
     driver.patience = 2;
-    driver.launch = ^(NSString *bundleID) { return NO; };
     return driver;
+}
+
+static PhoneDriver *Drive(id session, Class app) {
+    return Prepared(app, Observe(session));
 }
 
 static void CheckScreens(void) {
@@ -494,12 +505,28 @@ static void CheckDriver(void) {
     underPoint = nil;
     send.offscreen = NO;
 
+    PhoneDriver *cancelled = Drive([WithDirectStop new], FakeApp.class);
+    [cancelled cancel];
+    NSCAssert([cancelled start] == PhoneResultLeft, @"cancelled before startup");
+    WithDirectStop *waiting = [WithDirectStop new];
+    waiting.allow = YES;
+    cancelled = Drive(waiting, FakeApp.class);
+    NSCAssert([cancelled start] == PhoneResultDone && [cancelled open:@"test"] == PhoneResultDone, @"start before prompt");
+    prompts = 1;
+    onPrompted = ^{ [cancelled cancel]; onPrompted = nil; };
+    NSCAssert([cancelled tap:items[2]] == PhoneResultLeft && !touches.count, @"stop during prompt prevents retry");
+    NSCAssert([cancelled find:@"Mail"] == PhoneResultLeft && [cancelled stop] == PhoneResultDone && waiting.stops == 1,
+              @"cancel prevents search but keeps cleanup");
+    PhoneItem *hiddenCopy = [[PhoneItem alloc] initWithType:9 label:@"Send" hint:@"" identifier:@"" frame:CGRectZero];
+    PhoneItem *moved = [[PhoneItem alloc] initWithType:9 label:@"Send" hint:@"" identifier:@"" frame:CGRectMake(0, 600, 50, 30)];
+    NSCAssert(Find(hiddenCopy, @[hiddenCopy, moved]) == moved, @"prefer the active display's control");
+
     // A banner that leaves is waited out. A prompt that stays stops everything.
     prompts = 1;
     NSCAssert([driver tap:items[2]] == PhoneResultDone && touches.count == 1, @"wait for a banner");
     prompts = 100;
     NSCAssert([driver tap:items[2]] == PhoneResultPrompt && ![driver look:&result] && result == PhoneResultPrompt, @"prompt");
-    NSCAssert([driver pressReturn] == PhoneResultPrompt && [driver scrollDown:YES] == PhoneResultPrompt && touches.count == 1,
+    NSCAssert([driver pressReturnIn:items[5]] == PhoneResultPrompt && [driver scrollDown:YES] == PhoneResultPrompt && touches.count == 1,
               @"no input under a prompt");
     NSCAssert(![driver picture] && [driver tapPoint:CGPointMake(5, 6)] == PhoneResultPrompt && touches.count == 1,
               @"no picture of a prompt, and no tap");
@@ -539,6 +566,14 @@ static void CheckDriver(void) {
     [touches removeAllObjects];
     NSCAssert([driver type:@"milk" into:items[5] replacing:YES] == PhoneResultDone
                   && [touches isEqual:(@[@"396,536", @"\b\b\b", @"milk"])], @"replace");
+    [touches removeAllObjects];
+    onTap = ^{ field.hasKeyboardFocus = NO; last.hasKeyboardFocus = YES; };
+    NSCAssert([driver type:@"milk" into:items[5] replacing:YES] == PhoneResultUncertain && touches.count == 1,
+              @"never erase or type after the cursor moves to another field");
+    NSCAssert([driver pressReturnIn:items[5]] == PhoneResultMissing && touches.count == 1, @"Return needs the original field");
+    onTap = nil;
+    field.hasKeyboardFocus = YES;
+    last.hasKeyboardFocus = NO;
     field.value = field.placeholderValue = @"Title";
     [touches removeAllObjects];
     NSCAssert([driver type:@"milk" into:[driver look:&result][6] replacing:YES] == PhoneResultDone && [touches isEqual:@[@"milk"]],
@@ -578,9 +613,15 @@ static void CheckDriver(void) {
               @"stop when the user leaves");
     front = 4;
 
-    // Morse follows an app its own tap opened, once the last one is gone, and stops for anything else.
+    // Switching to another app after scrolling must not cause a read of that app.
+    NSCAssert([driver scrollDown:YES] == PhoneResultDone, @"scroll");
+    gone = @"test";
+    apps = @[@"mail"];
+    NSCAssert(![driver look:&result] && result == PhoneResultLeft && [driver.bundleID isEqual:@"test"], @"user switched");
+    gone = nil;
+    // Even after a tap, the next app needs approval before a read.
     apps = @[@"test"];
-    NSCAssert([driver look:&result] && [used isEqual:@"test"], @"stay");
+    NSCAssert([driver look:&result] && [driver.bundleID isEqual:@"test"], @"stay");
     [driver tap:items[2]];
     apps = @[@"browser", @"test"];
     onTap = nil;
@@ -589,33 +630,33 @@ static void CheckDriver(void) {
         gone = @"test";
         apps = @[@"browser"];
     });
-    NSCAssert([driver look:&result] && [driver.bundleID isEqual:@"browser"] && [used isEqual:@"browser"], @"follow");
+    NSCAssert(![driver look:&result] && result == PhoneResultChangedApp && [driver.bundleID isEqual:@"browser"], @"ask before reading the new app");
     // An app can be gone a moment before the list says what replaced it.
     apps = @[@"test"];
     [driver tap:items[2]];
     NSCAssert([driver open:@"test"] == PhoneResultLaunchFailed, @"still gone");
-    [driver setValue:NSDate.date forKey:@"_lastTouch"];
+    [driver setValue:NSDate.date forKey:@"_lastTap"];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
         [NSThread sleepForTimeInterval:0.3];
         apps = @[@"browser"];
     });
-    NSCAssert([driver look:&result] && [driver.bundleID isEqual:@"browser"], @"wait for the one that opened");
+    NSCAssert(![driver look:&result] && result == PhoneResultChangedApp && [driver.bundleID isEqual:@"browser"], @"wait for the one that opened");
     // iOS can take so long to answer that the touch looks old. That isn't the user leaving.
     gone = nil;
     apps = @[@"test"];
     front = 4;
     NSCAssert([driver open:@"test"] == PhoneResultDone, @"back");
-    [driver setValue:[NSDate dateWithTimeIntervalSinceNow:-7] forKey:@"_lastTouch"];
+    [driver setValue:[NSDate dateWithTimeIntervalSinceNow:-7] forKey:@"_lastTap"];
     onPrompted = ^{
         onPrompted = nil;
         [NSThread sleepForTimeInterval:1.5];
         gone = @"test";
         apps = @[@"browser"];
     };
-    NSCAssert([driver look:&result] && [driver.bundleID isEqual:@"browser"], @"a slow answer");
+    NSCAssert(![driver look:&result] && result == PhoneResultChangedApp && [driver.bundleID isEqual:@"browser"], @"a slow answer");
     // The list still has only the last app when this one has just opened.
     apps = @[@"test"];
-    [driver setValue:[NSDate dateWithTimeIntervalSinceNow:-20] forKey:@"_lastTouch"];
+    [driver setValue:[NSDate dateWithTimeIntervalSinceNow:-20] forKey:@"_lastTap"];
     NSCAssert([driver look:&result] && [driver.bundleID isEqual:@"browser"], @"not gone, only new");
     gone = @"browser";
     apps = @[@"com.apple.springboard"];
@@ -623,7 +664,7 @@ static void CheckDriver(void) {
     prompts = 100;
     NSCAssert(![driver look:&result] && result == PhoneResultPrompt, @"a prompt that puts the app behind it");
     prompts = 0;
-    [driver setValue:[NSDate dateWithTimeIntervalSinceNow:-20] forKey:@"_lastTouch"];
+    [driver setValue:[NSDate dateWithTimeIntervalSinceNow:-20] forKey:@"_lastTap"];
     apps = @[@"phone call"];
     NSCAssert(![driver look:&result] && result == PhoneResultLeft && [driver.bundleID isEqual:@"browser"], @"not Morse's doing");
     gone = nil;
@@ -730,7 +771,7 @@ void CheckPhoneControl(void) {
         void (^restore)(void) = Replace(TestSessions.class, (Class)FakeDevice.class, reopened);
         NSCAssert(restore && [TestSessions sharedSession] == client && deviceSession == client, @"correct session");
         NSCAssert(!Replace(TestSessions.class, (Class)FakeDevice.class, reopened), @"one replacement at a time");
-        PhoneDriver *driver = [[PhoneDriver alloc] initWithApplication:FakeApp.class state:reopened];
+        PhoneDriver *driver = Prepared(FakeApp.class, reopened);
         NSCAssert([driver start] == PhoneResultDone && [driver stop] == PhoneResultDone, @"run");
         NSCAssert(client.starts == 1 && client.connection.requests == 1 && reopened.invalidated, @"confirmed close");
         restore();
@@ -743,7 +784,7 @@ void CheckPhoneControl(void) {
     offered = silent;
     PhoneSession *timedOut = Connect((Class)[TestSessions class], &error);
     direct.invalidate();
-    PhoneDriver *open = [[PhoneDriver alloc] initWithApplication:FakeApp.class state:timedOut];
+    PhoneDriver *open = Prepared(FakeApp.class, timedOut);
     NSCAssert([open start] == PhoneResultDone && [open stop] == PhoneResultCleanupFailed,
               @"an old callback must not confirm a new close");
     NSCAssert(!Connect((Class)[TestSessions class], &error) && error == PhoneResultCleanupFailed, @"block until closed");

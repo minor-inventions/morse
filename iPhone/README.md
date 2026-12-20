@@ -48,9 +48,10 @@ Tap **Connect ChatGPT** → **Continue with ChatGPT** and grant access in Safari
 separately from the Mac. Morse saves tokens in this iPhone’s Keychain. Choose from the models your
 workspace lists, starting with the first one. Tap the model name to change it or sign out.
 
-Built-in commands below stay local. While connected, other requests go to OpenAI using your plan or
-credits. Each one sends what you asked, the date and time, up to five requests from the last hour with their results, and,
-while Morse uses an app, what’s on its screen: the text, a picture and the steps so far.
+Built-in commands run locally unless Calculator needs the ChatGPT fallback described below.
+While connected, other requests go to OpenAI using your plan or credits. Each includes your request,
+the date and time, and up to five requests from the last hour, including local commands, answers and results.
+While using an app, Morse also sends the screen text, a picture and the steps so far.
 Speech is turned into text on the phone. Requests use `store: false`.
 There is no API key fallback.
 
@@ -66,7 +67,7 @@ picker wheels and sliders.
   or searches Spotlight for an exact match. It waits for keyboard focus and clears any previous query before typing.
   On a rotated Duo it swipes down on the right to open Spotlight because Home Screen taps can miss.
   Wallet and Passwords are left to you.
-- When a tap opens another app, such as a link, Morse carries on there.
+- If another app opens after a tap, Morse asks before reading its screen and continuing there.
 - When it needs something only you know, it comes forward and asks. If you spoke the request it listens for the answer,
   then goes back and continues. It waits two minutes.
 - Morse asks before it taps anything that sends, deletes, buys, shares or signs in, anything that neither
@@ -103,8 +104,9 @@ and rebuilds the local test device so it uses the new connection.
 Morse also turns on XCTest's UI testing configuration in its own process, and reads and taps
 only from the main thread. XCTest refuses both without them. It turns off XCTest’s habit of
 tapping through permission prompts, and won’t run if it can’t.
-Before each tap Morse looks again, finds the same control by its kind and name, and checks with iOS that a tap
-there would reach it. If it’s gone, covered or scrolled away, nothing is touched. Home Screen icons are the exception: XCTest
+For a tap by name Morse looks again, finds the same control by its kind and name, and checks with iOS that a tap
+there would reach it. If it’s gone, covered or scrolled away, nothing is touched.
+For a spot in a picture, Morse checks that the screen’s readable contents and layout still match. Home Screen icons are the exception: XCTest
 calls them all unreachable, so Morse goes by the exact name and its place on the screen. XCTest normally waits for an app to
 go quiet around every touch, which can take a minute or more when a tap opens another app, and gives it five seconds to confirm
 each touch. Morse skips the first wait and shortens the second to a fifth of a second. It looks until two looks agree, and for up to
@@ -126,7 +128,8 @@ twice, returning to Morse between attempts. Check the result on the
 phone each time and confirm the automation indicator goes away.
 
 Run `just phone-test` for the command checks. On a Mac it also tests shutdown and reopening
-with simulated sessions. On omarsree, `x86sim dev build iPhone` builds for the simulator.
+with simulated sessions. For changes to `Packages/MorseShared`, also run `just test` for the Mac
+and build the iPhone app and widget in Xcode after `just phone-gen`.
 The loop that uses apps (`PhoneRun`) and what it reads (`PhoneScreen`) have no iPhone dependencies, so the checks run them
 against a pretend phone. A simulator can check shortcut launch, permission errors and typed commands. It has no
 `/System/Developer` image, so this build can't control other apps there. Test actual voice capture and cross-app control on a development phone.

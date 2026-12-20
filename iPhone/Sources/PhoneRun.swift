@@ -15,7 +15,7 @@ import MorseSafety
     func swipe(_ item: PhoneScreen.Item, left: Bool) async throws
     func set(_ item: PhoneScreen.Item, to value: String) async throws
     func type(_ text: String, into item: PhoneScreen.Item, replacing: Bool) async throws
-    func enter() async throws
+    func enter(in item: PhoneScreen.Item) async throws
     func scroll(down: Bool) async throws
     /// Ask in Morse, then bring the app back. False if the user says no.
     func confirm(_ question: String) async throws -> Bool
@@ -70,6 +70,7 @@ enum PhoneFailure: Error, Equatable {
         var taken = 0
         var still = 0
         for _ in 0..<turns {
+            try Task.checkCancellation()
             let reply = try await plan(
                 PhonePrompt.turn(
                     task: task, now: now, earlier: earlier, screen: screen, steps: steps, unchanged: still > 0), picture
@@ -132,6 +133,8 @@ enum PhoneFailure: Error, Equatable {
                     steps.append("nothing is open yet")
                     break
                 }
+                // A previous step can move the cursor to a field where Return sends.
+                if acted, case .enter = step { break lines }
                 do {
                     switch try await take(step, on: screen, in: app) {
                     case .did(let note):
@@ -216,14 +219,24 @@ enum PhoneFailure: Error, Equatable {
             let found = screen.item(x: x, y: y)
             guard found?.secure != true else { return .couldNot("that's a password field") }
             // Believe the worse of the two names: the screen's own, and what ChatGPT saw.
+            guard found?.node.enabled != false else { return .couldNot("that control is turned off") }
             let risk = Self.risky(what) || found.map { !$0.label.isEmpty && Self.risky($0) } == true
-            let name = what.isEmpty ? "something unnamed" : "“\(what)”"
+            let description = what.isEmpty ? "something unnamed" : "“\(what)”"
+            let name =
+                if let found, !found.label.isEmpty, found.label != what {
+                    what.isEmpty ? found.name : "\(found.name) (described as \(description))"
+                } else {
+                    description
+                }
             if risk, try await !hands.confirm("Tap \(name) in \(app)?") {
                 return .refused("Stopped before tapping \(name).")
             }
-            if let found, found.node.enabled, !["text", "image", "item"].contains(found.kind) {
+            if let found, !["text", "image", "item"].contains(found.kind) {
                 try await hands.tap(found)
             } else {
+                // A point has no stable control identifier. Discard it if the screen moved.
+                let current = try await hands.look()
+                guard PhoneScreen(app: app, nodes: current) == screen else { throw PhoneFailure.missing }
                 try await hands.tap(x: x, y: y)
             }
             return .did("tapped \(name) at \(x) \(y)")
@@ -256,13 +269,15 @@ enum PhoneFailure: Error, Equatable {
             return .did(
                 replacing ? "replaced what was in \(item.name) with \"\(text)\"" : "typed \"\(text)\" in \(item.name)")
         case .enter:
-            let field = screen.items.first { $0.node.focused && $0.editable }
-            if field?.node.type != 45, field?.node.type != 52,
+            guard let field = screen.items.first(where: { $0.node.focused && $0.editable && !$0.secure }) else {
+                return .couldNot("no editable field is focused")
+            }
+            if field.node.type != 45, field.node.type != 52,
                 try await !hands.confirm("Press Return in \(app)?")
             {
                 return .refused("Stopped before pressing Return.")
             }
-            try await hands.enter()
+            try await hands.enter(in: field)
             return .did("pressed return")
         case .scroll(let down):
             try await hands.scroll(down: down)

@@ -55,7 +55,7 @@ import Foundation
         log.append("ask \(question)")
         return answers.removeFirst()
     }
-    func enter() { log.append("enter") }
+    func enter(in item: PhoneScreen.Item) { log.append("enter") }
     func scroll(down: Bool) { log.append(down ? "down" : "up") }
     func confirm(_ question: String) -> Bool {
         log.append("confirm \(question)")
@@ -142,7 +142,8 @@ extension Commands {
         for (line, step) in good { precondition((try? PhoneStep(line)) == step, line) }
         for line in [
             "", "tap 12", "tap at 12 13", "tap at x 13 \"a\"", "tap by 1 2 \"a\"", "tap \"#12\"", "tap #12 #13",
-            "tap #x", "type milk", "type #4 \"milk", "scroll left",
+            "tap #0", "tap #-1", "tap #+3", "tap #-9223372036854775808", "tap #x", "type milk", "type #4 \"milk",
+            "scroll left",
             "hold 2", "swipe up #2", "swipe left", "replace \"a\"", "set #5 30", "wait 90000", "wait -1", "delete #4",
             "press #", "open", "Sure! tap #4", "done yes",
         ] {
@@ -237,7 +238,10 @@ extension Commands {
         // It asks when either the screen or ChatGPT says it matters. A name from the picture is enough for an unnamed button.
         for (node, what, log) in [
             (button("", 9, 100), "Send", ["confirm Tap “Send” in Photos?", "tap "]),
-            (button("Delete", 9, 100), "Arrow", ["confirm Tap “Arrow” in Photos?", "tap Delete"]),
+            (
+                button("Delete", 9, 100), "Arrow",
+                ["confirm Tap “Delete” (described as “Arrow”) in Photos?", "tap Delete"]
+            ),
             (button("", 9, 100), "Filter", ["tap "]),
             (button("", 9, 100), "", ["confirm Tap something unnamed in Photos?", "tap "]),
         ] {
@@ -255,8 +259,11 @@ extension Commands {
         let (returned, _) = try await go(form, ["open \"Contacts\"", "press return"])
         precondition(returned == .review("Stopped before pressing Return."))
         let search = phone([button("Search", 45, focused: true)])
-        _ = try await go(search, ["open \"Maps\"", "type \"cafe\"\npress return", "done"])
+        _ = try await go(search, ["open \"Maps\"", "type \"cafe\"\npress return", "press return", "done"])
         precondition(search.log == ["open Maps", "type cafe in Search", "enter"])
+        let changedFocus = phone([button("Search", 45, focused: true), button("Message", 49)])
+        _ = try await go(changedFocus, ["open \"Maps\"", "type #2 \"hi\"\npress return", "done"])
+        precondition(changedFocus.log == ["open Maps", "type hi in Message"])
         // So a line break can't stand in for Return.
         let line = phone([button("Message", 49)])
         _ = try await go(line, ["open \"Messages\"", "type #1 \"hi\\n\"", "done"])

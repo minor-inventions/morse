@@ -52,13 +52,20 @@ final class LiveStatus {
             }
         }
         // An app launch can background Morse immediately after this call.
-        let lease = UIApplication.shared.beginBackgroundTask(withName: "Morse status")
-        Task { [pending] in
-            defer {
-                if lease != .invalid { UIApplication.shared.endBackgroundTask(lease) }
-            }
+        var lease = UIBackgroundTaskIdentifier.invalid
+        func release() {
+            guard lease != .invalid else { return }
+            UIApplication.shared.endBackgroundTask(lease)
+            lease = .invalid
+        }
+        let ending = Task { [pending] in
+            defer { release() }
             await pending?.value
             await Self.finish(id, state: state, announcing: announcing)
+        }
+        lease = UIApplication.shared.beginBackgroundTask(withName: "Morse status") {
+            ending.cancel()
+            release()
         }
         pending = nil
     }
@@ -72,7 +79,7 @@ final class LiveStatus {
     private nonisolated static func finish(_ id: String, state: State, announcing: String? = nil) async {
         let activity = Activity<MorseActivity>.activities.first { $0.id == id }
         let content = ActivityContent(state: state, staleDate: nil)
-        if let announcing {
+        if let announcing, !Task.isCancelled {
             // An ended activity leaves the Dynamic Island at once. Open it with the result first.
             await activity?.update(
                 content, alertConfiguration: AlertConfiguration(title: "Morse", body: "\(announcing)", sound: .default))

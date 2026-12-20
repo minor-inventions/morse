@@ -112,7 +112,7 @@ no_audio() {
 
 if wants static; then
     run lint ok 'warning|error' \
-        swift format lint --strict --recursive App Packages/MorseKit/Sources Packages/MorseKit/Tests
+        swift format lint --strict --recursive App Packages/MorseKit/Sources Packages/MorseKit/Tests Packages/MorseShared/Sources
     run no-audio ok "" no_audio
     run network-guard ok "" scripts/network-guard.sh
     run adrs adr_summary "" scripts/adr-check.sh

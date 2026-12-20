@@ -319,7 +319,7 @@ do *args:
 
 # Fix formatting
 format:
-    swift format --in-place --recursive App Packages/MorseKit/Sources Packages/MorseKit/Tests
+    swift format --in-place --recursive App Packages/MorseKit/Sources Packages/MorseKit/Tests Packages/MorseShared/Sources
 
 # Stream Morse's logs: Morse and Morse Dev share the subsystem; the process name tells them apart.
 logs:

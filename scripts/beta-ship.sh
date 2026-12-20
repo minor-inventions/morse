@@ -13,7 +13,7 @@ set -euo pipefail
 
 source=$1 main=$2 last=${3:-}
 app=(. ':(exclude)docs' ':(exclude)research' ':(exclude).agents' ':(exclude).claude'
-     ':(exclude).out-of-scope' ':(exclude)evals' ':(exclude)Tools' ':(exclude,glob)**/*.md'
+     ':(exclude).out-of-scope' ':(exclude)evals' ':(exclude)Tools' ':(exclude)iPhone' ':(exclude,glob)**/*.md'
      ':(exclude)LICENSE')
 
 ship() { echo "ship=$1"; echo "beta: $2" >&2; exit 0; }

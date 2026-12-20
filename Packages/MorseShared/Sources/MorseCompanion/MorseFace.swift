@@ -76,14 +76,15 @@ public struct MorseFace: View {
                     .frame(width: 7)
             }
             .scaleEffect(x: pose.mirrored ? -1 : 1, y: 1)
-            .offset(pose.gaze ?? (reduced ? .zero : expression.gaze))
-            .animation(reduced ? nil : gazeMotion, value: expression)
+            .offset(pose.gaze ?? (reduced ? .zero : gaze.gaze))
+            .animation(
+                reduced ? nil : gaze == .thinking ? .easeOut(duration: 0.2) : .spring(duration: 0.35), value: gaze)
         }
     }
 
-    // Avoid a visible glance for a short wait.
-    private var gazeMotion: Animation {
-        expression == .thinking ? .easeOut(duration: 0.2).delay(0.55) : .spring(duration: 0.35)
+    // A widget needs the final pose immediately, even on its first frame.
+    private var gaze: CompanionExpression {
+        gestures && expression == .thinking && accent != .thinking ? .rest : expression
     }
 
     private var reduced: Bool { reduceOverride ?? reduceMotion }
@@ -118,7 +119,14 @@ public struct MorseFace: View {
             }
             .task(id: gestures ? cue : .rest) {
                 accent = .rest
-                guard gestures, cue == .listening || cue == .landed else { return }
+                guard gestures else { return }
+                if cue == .thinking {
+                    // Ignore short waits even when the view first appears while thinking.
+                    try? await Task.sleep(for: .milliseconds(550))
+                    if !Task.isCancelled { accent = .thinking }
+                    return
+                }
+                guard cue == .listening || cue == .landed else { return }
                 if cue == .landed { try? await Task.sleep(for: .milliseconds(90)) }
                 guard !Task.isCancelled else { return }
                 withAnimation(.easeOut(duration: cue == .landed ? 0.09 : 0.13)) { accent = cue }

@@ -516,7 +516,10 @@ static void Aim(NSArray<PhoneItem *> *items, NSArray *elements) {
 static PhoneItem *Find(PhoneItem *wanted, NSArray<PhoneItem *> *items) {
     PhoneItem *best = nil;
     for (PhoneItem *item in items) {
-        if (Same(item, wanted) && (!best || Distance(item, wanted) < Distance(best, wanted))) best = item;
+        if (!Same(item, wanted)) continue;
+        // A hidden copy on the other display has no frame. Keep it only if there's no visible match.
+        if (!best || (CGRectIsEmpty(best.frame) != CGRectIsEmpty(item.frame)
+            ? !CGRectIsEmpty(item.frame) : Distance(item, wanted) < Distance(best, wanted))) best = item;
     }
     return best.enabled ? best : nil;
 }
@@ -559,8 +562,7 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
 @interface PhoneDriver ()
 // Half seconds to wait for a prompt to go, and seconds for a slow app to open.
 @property (nonatomic) int patience;
-// Tests replace this so they never open anything.
-@property (nonatomic, copy) BOOL (^launch)(NSString *bundleID);
+@property (atomic) BOOL cancelled;
 @end
 @implementation PhoneDriver {
     Class<Application> _appClass;
@@ -572,28 +574,25 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
     NSArray *_elements;
     NSArray<PhoneItem *> *_items;
     BOOL _touched;
-    NSDate *_lastTouch;
+    NSDate *_lastTap;
     // Another app that stays in front with this one, like the other half of a split screen.
     NSString *_beside;
 }
 
-- (instancetype)init { return [self initWithApplication:nil state:nil]; }
-
-// Tests pass a pretend application and session.
-- (instancetype)initWithApplication:(Class)appClass state:(PhoneSession *)state {
-    if ((self = [super init])) {
-        _appClass = appClass;
-        _state = state;
-        _patience = 16;
-        _launch = ^(NSString *bundleID) { return OpenPhoneApp(bundleID); };
-    }
+- (instancetype)init {
+    if ((self = [super init])) _patience = 16;
     return self;
 }
+
+- (void)cancel { self.cancelled = YES; }
+
+- (BOOL)launch:(NSString *)bundleID { return OpenPhoneApp(bundleID); }
 
 - (void)note:(NSString *)problem { _problem = [problem copy]; }
 
 - (PhoneResult)start {
     @try {
+        if (self.cancelled) return PhoneResultLeft;
         if (!_state) {
             if (!LoadImage()) return PhoneResultImageUnavailable;
             Class sessionClass = NSClassFromString(@"XCTRunnerDaemonSession");
@@ -608,6 +607,7 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
                 if (!_restore) return PhoneResultReopenFailed;
             }
         }
+        if (self.cancelled) return [self giveUp:PhoneResultLeft];
         BOOL (^shutdown)(void) = Shutdown(_state);
         if (!shutdown) return [self giveUp:PhoneResultNoCleanup];
         NSError *error = nil;
@@ -650,15 +650,17 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
 // One thing at a time on the main thread. `_touched` says whether an exception could have
 // come after a touch landed.
 - (PhoneResult)once:(PhoneResult (^)(void))work {
+    if (self.cancelled) return PhoneResultLeft;
     if (!_shutdown || _state.invalidated) return PhoneResultSessionUnavailable;
     __block PhoneResult result = PhoneResultUnreadable;
+    _problem = nil;
     _touched = NO;
     @try {
-        OnMain(^{ @autoreleasepool { result = work(); } });
-        if (_touched) _lastTouch = NSDate.date;
+        OnMain(^{ @autoreleasepool { result = self.cancelled ? PhoneResultLeft : work(); } });
+        if (_touched) _lastTap = nil;
     } @catch (NSException *exception) {
         [self note:exception.reason];
-        if (_touched) _lastTouch = NSDate.date;
+        if (_touched) _lastTap = nil;
         return _touched ? PhoneResultUncertain : PhoneResultUnreadable;
     }
     return result;
@@ -713,6 +715,7 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
     [app setDoesNotHandleUIInterruptions:YES];
     _app = app;
     _bundleID = [bundleID copy];
+    _lastTap = nil;
     _beside = nil;
     return PhoneResultDone;
 }
@@ -730,7 +733,7 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
     return apps;
 }
 
-// One app can open another. Go along when Morse's own touch just did it. Otherwise the user took over.
+// A recent tap may have opened another app. Ask before reading it, since the user could have switched.
 // iOS can take many seconds to answer while an app opens, so count from when this look began.
 - (PhoneResult)followSince:(NSDate *)began {
     NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:2.5];
@@ -754,9 +757,10 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
             [NSThread sleepForTimeInterval:0.5];
             continue;
         }
-        if (!_lastTouch || [began timeIntervalSinceDate:_lastTouch] > 8 || [first isEqualToString:HomeScreen]
+        if (!_lastTap || [began timeIntervalSinceDate:_lastTap] > 8 || [first isEqualToString:HomeScreen]
             || [first isEqualToString:Search]) return PhoneResultLeft;
-        return [self act:^PhoneResult { return [self use:first]; }];
+        PhoneResult result = [self act:^PhoneResult { return [self use:first]; }];
+        return result == PhoneResultDone ? PhoneResultChangedApp : result;
     }
 }
 
@@ -816,6 +820,7 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
     // Some apps stay black for several seconds first.
     NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:self.patience];
     while (limit.timeIntervalSinceNow > 0) {
+        if (self.cancelled) return PhoneResultLeft;
         NSString *opened = self.front.firstObject;
         if (opened && ![@[HomeScreen, Search] containsObject:opened]) {
             result = [self act:^PhoneResult { return [self use:opened]; }];
@@ -849,7 +854,7 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
 - (BOOL)waitForSearch {
     NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:self.patience / 4.0];
     while (![self.front containsObject:Search]) {
-        if (limit.timeIntervalSinceNow < 0) return NO;
+        if (self.cancelled || limit.timeIntervalSinceNow < 0) return NO;
         [NSThread sleepForTimeInterval:0.1];
     }
     return YES;
@@ -931,7 +936,7 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
     __block BOOL requested = NO;
     PhoneResult result = [self act:^PhoneResult {
         // The same launch as a plain "Open Notes". iOS takes it only while Morse is in front.
-        requested = self.launch(bundleID);
+        requested = [self launch:bundleID];
         return [self use:bundleID];
     }];
     if (result != PhoneResultDone) return result == PhoneResultUnreadable ? PhoneResultLaunchFailed : result;
@@ -969,6 +974,7 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
     __block NSArray *items = nil;
     NSDate *began = NSDate.date;
     for (int tries = 1;; tries++) {
+        if (self.cancelled) { *result = PhoneResultLeft; return nil; }
         *result = [self followSince:began];
         if (*result != PhoneResultDone) return nil;
         *result = [self act:^PhoneResult {
@@ -997,7 +1003,7 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
 }
 
 - (PhoneResult)tapPoint:(CGPoint)point {
-    return [self act:^PhoneResult {
+    PhoneResult result = [self act:^PhoneResult {
         PhoneResult clear = self.clear;
         if (clear != PhoneResultDone) return clear;
         id<Coordinate> spot = [[self->_app coordinateWithNormalizedOffset:CGVectorMake(0, 0)]
@@ -1006,6 +1012,8 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
         [spot tap];
         return PhoneResultDone;
     }];
+    if (result == PhoneResultDone) _lastTap = NSDate.date;
+    return result;
 }
 
 - (id<Coordinate>)point:(CGPoint)point in:(PhoneItem *)root {
@@ -1015,7 +1023,9 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
 
 // Look again right before touching, so a screen that moved is never tapped blindly.
 - (PhoneResult)tap:(PhoneItem *)item {
-    return [self act:^PhoneResult { return [self touch:item]; }];
+    PhoneResult result = [self act:^PhoneResult { return [self touch:item]; }];
+    if (result == PhoneResultDone) _lastTap = NSDate.date;
+    return result;
 }
 
 - (PhoneResult)touch:(PhoneItem *)item {
@@ -1107,13 +1117,13 @@ static PhoneItem *Focused(NSArray<PhoneItem *> *items) {
 
 - (PhoneResult)type:(NSString *)text into:(PhoneItem *)item replacing:(BOOL)replacing {
     __block BOOL ready = NO;
-    __block PhoneItem *before = nil;
     PhoneResult result = [self act:^PhoneResult {
         PhoneResult clear = self.clear;
         if (clear != PhoneResultDone) return clear;
         NSArray<PhoneItem *> *items = [self read];
-        before = Focused(items);
-        ready = before && before == Find(item, items);
+        if (item.type == ElementSecureField) return PhoneResultMissing;
+        PhoneItem *focused = Focused(items);
+        ready = focused && focused == Find(item, items);
         return ready ? PhoneResultDone : [self touch:item];
     }];
     if (result != PhoneResultDone) return result;
@@ -1123,51 +1133,57 @@ static PhoneItem *Focused(NSArray<PhoneItem *> *items) {
         result = [self act:^PhoneResult {
             PhoneResult clear = self.clear;
             if (clear != PhoneResultDone) return clear;
-            PhoneItem *focused = Focused([self read]);
+            NSArray<PhoneItem *> *items = [self read];
+            PhoneItem *focused = Focused(items);
             if (focused.type == ElementSecureField) return PhoneResultMissing;
-            // A search button can open a field with another name. But if the cursor never left
-            // the last field, the text would land there.
-            ready = focused && (Same(focused, item) || !before || !Same(focused, before));
+            ready = focused && focused == Find(item, items);
             return PhoneResultDone;
         }];
         if (result != PhoneResultDone) return result;
     }
     if (!ready) return PhoneResultUncertain;
     if (replacing) {
-        result = [self clearField];
+        result = [self clearField:item];
         if (result != PhoneResultDone) return result;
     }
-    return text.length ? [self write:text] : PhoneResultDone;
+    return text.length ? [self write:text into:item] : PhoneResultDone;
 }
 
 // Puts the cursor after the last character, then deletes back to the start.
-- (PhoneResult)clearField {
+- (PhoneResult)clearField:(PhoneItem *)item {
     return [self act:^PhoneResult {
         PhoneResult clear = self.clear;
         if (clear != PhoneResultDone) return clear;
         NSArray<PhoneItem *> *items = [self read];
         PhoneItem *field = Focused(items);
-        if (!field || field.type == ElementSecureField) return PhoneResultMissing;
+        if (!field || field.type == ElementSecureField || field != Find(item, items)) return PhoneResultMissing;
         // An empty field can give its placeholder as its value.
         if (!field.value.length || [field.value isEqualToString:field.hint]) return PhoneResultDone;
         self->_touched = YES;
         [[self point:CGPointMake(CGRectGetMaxX(field.frame) - 4, CGRectGetMaxY(field.frame) - 4) in:items[0]] tap];
+        if (self.cancelled || self.clear != PhoneResultDone) return PhoneResultUncertain;
+        NSArray<PhoneItem *> *after = [self read];
+        PhoneItem *cursor = Focused(after);
+        if (!cursor || cursor != Find(item, after)) return PhoneResultUncertain;
         [self->_app typeText:[@"" stringByPaddingToLength:MIN(field.value.length, 2000) withString:@"\b" startingAtIndex:0]];
         return PhoneResultDone;
     }];
 }
 
-- (PhoneResult)write:(NSString *)text {
+- (PhoneResult)write:(NSString *)text into:(PhoneItem *)item {
     return [self act:^PhoneResult {
         PhoneResult clear = self.clear;
         if (clear != PhoneResultDone) return clear;
+        NSArray<PhoneItem *> *items = [self read];
+        PhoneItem *field = Focused(items);
+        if (!field || field.type == ElementSecureField || field != Find(item, items)) return PhoneResultMissing;
         self->_touched = YES;
         [self->_app typeText:text];
         return PhoneResultDone;
     }];
 }
 
-- (PhoneResult)pressReturn { return [self write:@"\n"]; }
+- (PhoneResult)pressReturnIn:(PhoneItem *)item { return [self write:@"\n" into:item]; }
 
 - (PhoneResult)scrollDown:(BOOL)down {
     return [self act:^PhoneResult {

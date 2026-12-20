@@ -97,7 +97,11 @@ enum PhoneStep: Equatable, Sendable {
         }
         var number: Int? {
             guard case .bare(let text) = self, text.hasPrefix("#") else { return nil }
-            return Int(text.dropFirst())
+            let digits = text.dropFirst()
+            guard digits.allSatisfy({ $0.isASCII && $0.isNumber }), let index = Int(digits), index > 0 else {
+                return nil
+            }
+            return index
         }
     }
 
