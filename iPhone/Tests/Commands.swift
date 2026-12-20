@@ -62,7 +62,51 @@ struct Commands {
         precondition(values == ["first": 10, "middle": 5, "last": 0])
     }
 
+    @MainActor static func checkPointTaps() async throws {
+        let window = PhoneNode(type: 2, width: 400, height: 800)
+        let disabled = PhoneNode(type: 9, label: "Play", y: 100, enabled: false)
+        let other = PhoneNode(type: 2, label: "Photos", identifier: "other.app", width: 400, height: 800)
+        let changed = [window, PhoneNode(type: 9, label: "Delete", y: 100)]
+        for after in [[window, disabled], changed, [other]] {
+            let phone = PretendPhone()
+            let moved = after.last != disabled
+            phone.screens["home"] = moved ? [window] : after
+            var turns = 0
+            let run = PhoneRun(hands: phone) { turn, _ in
+                turns += 1
+                switch turns {
+                case 1: return "open \"Photos\""
+                case 2:
+                    phone.screens["home"] = after
+                    return "tap at 5 105 \"Play\""
+                default:
+                    precondition(turn.contains(moved ? "was gone" : "turned off"), turn)
+                    return "done"
+                }
+            }
+            _ = try await run.run("Play")
+            precondition(turns == 3 && phone.log == ["open Photos"])
+        }
+    }
+
     static func main() async throws {
+        try await checkPointTaps()
+        let mail = PretendPhone()
+        mail.screens["home"] = [PhoneNode(type: 75, label: "Draft")]
+        mail.allow = false
+        var steps = ["open \"Mail\"", "swipe left #1", "done"]
+        let run = PhoneRun(hands: mail) { _, _ in steps.removeFirst() }
+        let outcome = try await run.run("Read mail")
+        precondition(outcome == .review("Stopped before swiping.") && mail.log.count == 2)
+        let personal = UUID(), work = UUID()
+        let entries = [
+            Exchange(request: "private", accountID: personal), Exchange(request: "signed out"),
+            Exchange(request: "work", accountID: work), Exchange(request: "old", accountID: work, date: .distantPast),
+        ]
+        let saved = try JSONEncoder().encode(entries)
+        let history = try JSONDecoder().decode([Exchange].self, from: saved)
+        precondition(history.filter { $0.canShare(with: work) }.map(\.request) == ["work"])
+        precondition(!history.contains { $0.canShare(with: nil) })
         try checkMeter()
         checkVoice()
         let sample = Calculation(left: 47, operation: .multiply, right: 83)

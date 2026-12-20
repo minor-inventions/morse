@@ -11,7 +11,7 @@ struct VoiceFace: View {
 
     private var resting: Bool { face == .mark }
     private var listening: Bool { face == .voice }
-    private var symbolCenter: CGFloat { resting ? -6 : -11.5 }
+    private var symbolCenter: CGFloat { resting ? -6 : -10 }
     private var size: CGSize {
         resting ? Look.Voice.resting : Look.Voice.listening
     }
@@ -24,13 +24,12 @@ struct VoiceFace: View {
         ZStack {
             PillCompanion(
                 expression: listening ? .listening : bright ? .landed : .rest,
-                meterPeak: listening ? peak : nil,
                 reduceOverride: model.reduceOverride
             )
             .offset(x: 3.75)
             .frame(width: 22, height: peak)
             .scaleEffect(resting ? 0.75 : 1)
-            .offset(x: resting ? 0 : 16)
+            .offset(x: resting ? 0 : 14)
             ForEach(levels.indices, id: \.self) { index in
                 let level = levels[index]
                 let distance = index - levels.count / 2
@@ -80,13 +79,11 @@ struct VoiceFace: View {
 /// Keep the pill footprint fixed while the companion takes a breath or nods.
 struct PillCompanion: View {
     let expression: CompanionExpression
-    var meterPeak: CGFloat?
     var reduceOverride: Bool?
 
     var body: some View {
-        let height = meterPeak.map { MorseFace.height(matchingMeter: $0) } ?? 11
-        MorseFace(height: height, expression: expression, reduceOverride: reduceOverride)
-            .frame(width: meterPeak == nil ? 14.5 : nil)
+        MorseFace(height: 11, expression: expression, reduceOverride: reduceOverride)
+            .frame(width: 14.5)
             .accessibilityHidden(true)
     }
 }

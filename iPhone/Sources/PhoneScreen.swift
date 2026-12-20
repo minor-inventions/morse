@@ -36,6 +36,8 @@ struct PhoneScreen: Equatable, Sendable {
     /// In points, the same as the picture's pixels.
     let width, height: Double
     private let left, top: Double
+    // Include the app in equality even when two screens have the same title and no controls.
+    private let appIdentifier: String?
 
     static let most = 120
 
@@ -51,8 +53,10 @@ struct PhoneScreen: Equatable, Sendable {
     private static let switches = [40, 41]
 
     init(app: String, nodes: [PhoneNode]) {
-        self.app = app
         let root = nodes.first
+        let application = root?.type == 2 ? root : nil
+        self.app = application.flatMap { $0.label.isEmpty ? nil : $0.label } ?? app
+        appIdentifier = application?.identifier
         left = root?.x ?? 0
         top = root?.y ?? 0
         width = root?.width ?? 0

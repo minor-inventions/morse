@@ -1003,7 +1003,8 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
 }
 
 - (PhoneResult)tapPoint:(CGPoint)point {
-    PhoneResult result = [self act:^PhoneResult {
+    // A prompt can change the layout. Discard this point instead of retrying it when the prompt leaves.
+    PhoneResult result = [self once:^PhoneResult {
         PhoneResult clear = self.clear;
         if (clear != PhoneResultDone) return clear;
         id<Coordinate> spot = [[self->_app coordinateWithNormalizedOffset:CGVectorMake(0, 0)]
@@ -1012,6 +1013,7 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
         [spot tap];
         return PhoneResultDone;
     }];
+    if (result == PhoneResultPrompt) return PhoneResultHidden;
     if (result == PhoneResultDone) _lastTap = NSDate.date;
     return result;
 }
@@ -1115,15 +1117,24 @@ static PhoneItem *Focused(NSArray<PhoneItem *> *items) {
     return nil;
 }
 
+static PhoneItem *Editing(PhoneItem *item, NSArray<PhoneItem *> *items) {
+    PhoneItem *field = Focused(items);
+    return field && field.type != ElementSecureField && field == Find(item, items) ? field : nil;
+}
+
+static BOOL EmptyField(PhoneItem *field) {
+    return !field.value.length || [field.value isEqualToString:field.hint];
+}
+
 - (PhoneResult)type:(NSString *)text into:(PhoneItem *)item replacing:(BOOL)replacing {
+    if (item.type == ElementSecureField) return PhoneResultMissing;
+    if (replacing && item.type != ElementSearchField && item.type != ElementTextField) return PhoneResultUnsupported;
     __block BOOL ready = NO;
     PhoneResult result = [self act:^PhoneResult {
         PhoneResult clear = self.clear;
         if (clear != PhoneResultDone) return clear;
         NSArray<PhoneItem *> *items = [self read];
-        if (item.type == ElementSecureField) return PhoneResultMissing;
-        PhoneItem *focused = Focused(items);
-        ready = focused && focused == Find(item, items);
+        ready = Editing(item, items) != nil;
         return ready ? PhoneResultDone : [self touch:item];
     }];
     if (result != PhoneResultDone) return result;
@@ -1134,9 +1145,8 @@ static PhoneItem *Focused(NSArray<PhoneItem *> *items) {
             PhoneResult clear = self.clear;
             if (clear != PhoneResultDone) return clear;
             NSArray<PhoneItem *> *items = [self read];
-            PhoneItem *focused = Focused(items);
-            if (focused.type == ElementSecureField) return PhoneResultMissing;
-            ready = focused && focused == Find(item, items);
+            if (Focused(items).type == ElementSecureField) return PhoneResultMissing;
+            ready = Editing(item, items) != nil;
             return PhoneResultDone;
         }];
         if (result != PhoneResultDone) return result;
@@ -1146,7 +1156,11 @@ static PhoneItem *Focused(NSArray<PhoneItem *> *items) {
         result = [self clearField:item];
         if (result != PhoneResultDone) return result;
     }
-    return text.length ? [self write:text into:item] : PhoneResultDone;
+    if (!text.length) return PhoneResultDone;
+    BOOL erased = replacing && _touched;
+    result = [self write:text into:item];
+    // Neither the driver nor the planner may repeat a replacement after deleting the original.
+    return erased && (result == PhoneResultPrompt || result == PhoneResultMissing) ? PhoneResultUncertain : result;
 }
 
 // Puts the cursor after the last character, then deletes back to the start.
@@ -1155,17 +1169,24 @@ static PhoneItem *Focused(NSArray<PhoneItem *> *items) {
         PhoneResult clear = self.clear;
         if (clear != PhoneResultDone) return clear;
         NSArray<PhoneItem *> *items = [self read];
-        PhoneItem *field = Focused(items);
-        if (!field || field.type == ElementSecureField || field != Find(item, items)) return PhoneResultMissing;
-        // An empty field can give its placeholder as its value.
-        if (!field.value.length || [field.value isEqualToString:field.hint]) return PhoneResultDone;
+        PhoneItem *field = Editing(item, items);
+        if (!field) return PhoneResultMissing;
+        if (EmptyField(field)) return PhoneResultDone;
+        CGPoint end = CGPointMake(CGRectGetMaxX(field.frame) - 4, CGRectGetMaxY(field.frame) - 4);
+        if (field.value.length > 2000 || !CGRectContainsPoint(field.frame, end)
+            || !CGRectContainsPoint(items.firstObject.frame, end) || CGRectContainsPoint(Keyboard(items).frame, end)
+            || !Reaches(self->_elements[[items indexOfObjectIdenticalTo:field]], self->_elements[0], end)) {
+            return PhoneResultHidden;
+        }
         self->_touched = YES;
-        [[self point:CGPointMake(CGRectGetMaxX(field.frame) - 4, CGRectGetMaxY(field.frame) - 4) in:items[0]] tap];
+        [[self point:end in:items[0]] tap];
         if (self.cancelled || self.clear != PhoneResultDone) return PhoneResultUncertain;
-        NSArray<PhoneItem *> *after = [self read];
-        PhoneItem *cursor = Focused(after);
-        if (!cursor || cursor != Find(item, after)) return PhoneResultUncertain;
-        [self->_app typeText:[@"" stringByPaddingToLength:MIN(field.value.length, 2000) withString:@"\b" startingAtIndex:0]];
+        PhoneItem *cursor = Editing(item, [self read]);
+        if (![cursor.value isEqualToString:field.value]) return PhoneResultUncertain;
+        [self->_app typeText:[@"" stringByPaddingToLength:field.value.length withString:@"\b" startingAtIndex:0]];
+        if (self.cancelled || self.clear != PhoneResultDone) return PhoneResultUncertain;
+        PhoneItem *cleared = Editing(item, [self read]);
+        if (!cleared || !EmptyField(cleared)) return PhoneResultUncertain;
         return PhoneResultDone;
     }];
 }
@@ -1175,8 +1196,8 @@ static PhoneItem *Focused(NSArray<PhoneItem *> *items) {
         PhoneResult clear = self.clear;
         if (clear != PhoneResultDone) return clear;
         NSArray<PhoneItem *> *items = [self read];
-        PhoneItem *field = Focused(items);
-        if (!field || field.type == ElementSecureField || field != Find(item, items)) return PhoneResultMissing;
+        PhoneItem *field = Editing(item, items);
+        if (!field) return PhoneResultMissing;
         self->_touched = YES;
         [self->_app typeText:text];
         return PhoneResultDone;

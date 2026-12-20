@@ -46,6 +46,7 @@ import UIKit
             _ = await report(.blocked("Answer iOS to go on in \(name)"))
             result = await call(work)
         }
+        try Task.checkCancellation()
         return result
     }
 
@@ -110,8 +111,10 @@ import UIKit
         if let app = PhoneApp.named(name) { result = await call { $0.open(app.bundleID) } }
         try Task.checkCancellation()
         if result == .launchFailed { result = await call { $0.find(name) } }
+        try Task.checkCancellation()
         guard [.missing, .hidden, .launchFailed].contains(result) else { return try check(result) }
         await comeForward()
+        try Task.checkCancellation()
         let stage = driver.stage.map { " (stopped while \($0))" } ?? ""
         throw result == .launchFailed ? PhoneFailure.refused("it didn’t open in time\(stage)") : .missing
     }
@@ -145,7 +148,8 @@ import UIKit
         return (items ?? []).map { item in
             PhoneNode(
                 type: Int(item.type), label: item.label, value: item.value, hint: item.hint,
-                identifier: item.identifier, x: item.frame.minX, y: item.frame.minY, width: item.frame.width,
+                identifier: item.type == 2 ? driver.bundleID ?? item.identifier : item.identifier,
+                x: item.frame.minX, y: item.frame.minY, width: item.frame.width,
                 height: item.frame.height, enabled: item.enabled, selected: item.selected, focused: item.focused,
                 parent: item.parent < 0 ? nil : item.parent)
         }
@@ -261,7 +265,6 @@ import UIKit
     private var lease = UIBackgroundTaskIdentifier.invalid
     private var task: BGContinuedProcessingTask?
     private var ended = false
-    private var refusal: String?
     /// The testing service is keeping Morse running.
     var unlimited = false
     private let expired: (String) -> Void
@@ -272,9 +275,7 @@ import UIKit
             MainActor.assumeIsolated {
                 guard let self else { return }
                 if self.task == nil, !self.unlimited {
-                    self.expired(
-                        "iOS gave Morse only a short time in the background. Check how far it got.\niOS said: "
-                            + (self.refusal ?? "no continued task"))
+                    self.expired("iOS gave Morse only a short time in the background. Check how far it got.")
                 }
                 self.release()
             }
@@ -298,10 +299,7 @@ import UIKit
                 }
             }
         }
-        guard known else {
-            refusal = "not registered"
-            return
-        }
+        guard known else { return }
         let request = BGContinuedProcessingTaskRequest(
             identifier: id, title: "Morse", subtitle: "Working on your command")
         request.strategy = .fail
@@ -311,8 +309,8 @@ import UIKit
             } else {
                 try BGTaskScheduler.shared.submit(request)
             }
-        } catch { refusal = error.localizedDescription }
-        for _ in 0..<40 where task == nil && refusal == nil { try? await Task.sleep(for: .milliseconds(50)) }
+        } catch { return }
+        for _ in 0..<40 where task == nil && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
     }
 
     func show(_ step: String) { task?.updateTitle("Morse", subtitle: step) }

@@ -50,7 +50,8 @@ workspace lists, starting with the first one. Tap the model name to change it or
 
 Built-in commands run locally unless Calculator needs the ChatGPT fallback described below.
 While connected, other requests go to OpenAI using your plan or credits. Each includes your request,
-the date and time, and up to five requests from the last hour, including local commands, answers and results.
+the date and time, and up to five requests made in the last hour while signed in to this account.
+These can include local commands, answers and results. Older entries and requests made while signed out stay on this phone.
 While using an app, Morse also sends the screen text, a picture and the steps so far.
 Speech is turned into text on the phone. Requests use `store: false`.
 There is no API key fallback.
@@ -60,7 +61,7 @@ There is no API key fallback.
 Ask for something, like “Add milk to my reminders” or “Put Kate’s number from Contacts in a note”. Morse knows
 nothing about these apps. It opens one, reads the names of everything on screen and takes a picture, asks ChatGPT for the
 next steps, acts, and looks again until the screen shows it’s done. It finds things by name, or by a spot in the picture
-when an app doesn’t name its controls. It can tap, hold, swipe, scroll, type, replace text, press Return, and turn
+when an app doesn’t name its controls. It can tap, hold, swipe, scroll, type, replace text in single-line fields, press Return, and turn
 picker wheels and sliders.
 
 - The common apps in `Sources/PhoneApp.swift` open straight away. For the rest Morse tries the Home Screen icon
@@ -70,6 +71,7 @@ picker wheels and sliders.
 - If another app opens after a tap, Morse asks before reading its screen and continuing there.
 - When it needs something only you know, it comes forward and asks. If you spoke the request it listens for the answer,
   then goes back and continues. It waits two minutes.
+- Morse asks before a horizontal swipe because some apps use it to archive or delete a row.
 - Morse asks before it taps anything that sends, deletes, buys, shares or signs in, anything that neither
   the app nor ChatGPT can name, and Return outside a search or text area. It comes forward with **Stop** and **Continue**.
 - It never types in a password field, and never answers a permission prompt. If iOS asks you something,
@@ -113,14 +115,16 @@ each touch. Morse skips the first wait and shortens the second to a fifth of a s
 about two seconds if nothing has changed yet.
 XCTest calls a folding iPhone's cover its main screen even while the phone is open. The Home Screen can list
 both displays' icons and report the cover's dimensions. Morse checks which display most windows fill and
-ignores controls on the other display. It types only once the cursor is in the right field. Morse never repeats a tap that may have landed.
+ignores controls on the other display. If an unnamed field moves when the keyboard appears and Morse can’t identify it again, it leaves the text alone. Morse never repeats a tap that may have landed.
 
 ## What’s been tested
 
 On the iOS 27.1 Duo simulator, a separate test harness opened Spotlight, replaced a previous query
 and launched Safari with the phone folded and open. We also checked rotated search and the Dynamic
 Island layout with Morse alone and alongside another activity. A spoken command through ChatGPT
-and cross-app control on a physical Duo still need verification.
+and cross-app control on a physical Duo still need verification. On the phone, follow a link into
+another app and check that Morse asks before reading the new screen. Choose Stop and verify that
+the automation indicator disappears.
 
 Local commands need no connection to a Mac or a VPN while running. On a prepared phone, test with
 USB unplugged, Wi-Fi off and Tailscale connected. Open Notes, then try the Calculator example

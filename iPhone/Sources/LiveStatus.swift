@@ -17,8 +17,8 @@ final class LiveStatus {
         }
     }
 
-    func show(_ state: State) {
-        let content = ActivityContent(state: state, staleDate: Date.now.addingTimeInterval(60))
+    func show(_ state: State, staleAfter: TimeInterval = 60) {
+        let content = ActivityContent(state: state, staleDate: Date.now.addingTimeInterval(staleAfter))
         guard let id else {
             guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
             self.id = try? Activity.request(

@@ -106,6 +106,8 @@ enum PhoneFailure: Error, Equatable {
                     break lines
                 default: break
                 }
+                // A previous step can move the cursor to a field where Return sends.
+                if acted, case .enter = step { break lines }
                 guard taken < most else { return .review("That took too many steps, so Morse stopped.") }
                 taken += 1
                 if case .open(let name) = step {
@@ -133,8 +135,6 @@ enum PhoneFailure: Error, Equatable {
                     steps.append("nothing is open yet")
                     break
                 }
-                // A previous step can move the cursor to a field where Return sends.
-                if acted, case .enter = step { break lines }
                 do {
                     switch try await take(step, on: screen, in: app) {
                     case .did(let note):
@@ -196,8 +196,15 @@ enum PhoneFailure: Error, Equatable {
         case .hold(let number), .swipe(_, let number):
             guard let item = screen.item(number) else { return .couldNot("#\(number) isn't on the list") }
             if case .swipe(let left, _) = step {
+                let direction = left ? "left" : "right"
+                guard
+                    try await hands.confirm(
+                        "Swipe \(direction) on \(item.name) in \(app)? This can archive or delete it.")
+                else {
+                    return .refused("Stopped before swiping.")
+                }
                 try await hands.swipe(item, left: left)
-                return .did("swiped \(left ? "left" : "right") on \(item.name)")
+                return .did("swiped \(direction) on \(item.name)")
             }
             if Self.risky(item), try await !hands.confirm("Hold \(item.name) in \(app)?") {
                 return .refused("Stopped before holding \(item.name).")
@@ -218,8 +225,8 @@ enum PhoneFailure: Error, Equatable {
             }
             let found = screen.item(x: x, y: y)
             guard found?.secure != true else { return .couldNot("that's a password field") }
-            // Believe the worse of the two names: the screen's own, and what ChatGPT saw.
             guard found?.node.enabled != false else { return .couldNot("that control is turned off") }
+            // Ask if either name suggests the action has consequences.
             let risk = Self.risky(what) || found.map { !$0.label.isEmpty && Self.risky($0) } == true
             let description = what.isEmpty ? "something unnamed" : "“\(what)”"
             let name =
@@ -261,6 +268,9 @@ enum PhoneFailure: Error, Equatable {
                 return .refused("Morse doesn’t type passwords. Enter it yourself, then try again.")
             }
             guard item.editable else { return .couldNot("\(item.name) isn't a field") }
+            if replacing && ![45, 49].contains(item.node.type) {
+                return .couldNot("Morse can only replace text in a single-line field")
+            }
             // A line break in a one-line field presses Return, which can send.
             guard item.node.type == 52 || !text.contains(where: \.isNewline) else {
                 return .couldNot("\(item.name) takes one line")
@@ -318,10 +328,7 @@ enum PhoneFailure: Error, Equatable {
     /// the screen is still what it was before Morse touched it.
     private func settle(_ app: String, changed before: PhoneScreen?) async throws -> PhoneScreen {
         func look() async throws -> PhoneScreen {
-            let nodes = try await hands.look()
-            // An app's own label is its name. A tap may have opened another one.
-            let name = nodes.first.flatMap { $0.type == 2 && !$0.label.isEmpty ? $0.label : nil }
-            return PhoneScreen(app: name ?? app, nodes: nodes)
+            PhoneScreen(app: app, nodes: try await hands.look())
         }
         var last = try await look()
         for tries in 0..<10 {

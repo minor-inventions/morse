@@ -15,7 +15,7 @@ enum PhonePrompt {
         swipe left #N       swipe across item N, for the buttons behind it or the next page (or swipe right #N)
         tap at X Y "what"   tap a spot in the picture, in pixels from its top left, saying what's there
         type #N "text"      add text to field N
-        replace #N "text"   put text in field N in place of what's there
+        replace #N "text"   replace the contents of single-line field N
         set #N "value"      turn picker N to a value it offers, or slider N to a percentage such as "50"
         type "text"         type into the focused field
         press return        press the keyboard's return key

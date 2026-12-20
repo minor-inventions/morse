@@ -329,7 +329,7 @@ logs:
 phone-test:
     mkdir -p .build
     swiftc -swift-version 6 -parse-as-library -emit-module -emit-library -static -module-name MorseSafety -emit-module-path .build/MorseSafety.swiftmodule -o .build/libMorseSafety.a Packages/MorseShared/Sources/MorseSafety/*.swift
-    swiftc -swift-version 6 -I .build -L .build -lMorseSafety Packages/MorseShared/Sources/MorseCompanion/VoiceLevels.swift iPhone/Sources/Command.swift iPhone/Sources/SpeechTurn.swift iPhone/Sources/PhoneApp.swift iPhone/Sources/PhoneScreen.swift iPhone/Sources/PhoneStep.swift iPhone/Sources/PhonePrompt.swift iPhone/Sources/PhoneRun.swift Packages/MorseShared/Sources/MorseChatGPT/PlanCatalog.swift iPhone/Tests/*.swift -o .build/phone-commands
+    swiftc -swift-version 6 -I .build -L .build -lMorseSafety Packages/MorseShared/Sources/MorseCompanion/VoiceLevels.swift iPhone/Sources/Command.swift iPhone/Sources/Exchange.swift iPhone/Sources/SpeechTurn.swift iPhone/Sources/PhoneApp.swift iPhone/Sources/PhoneScreen.swift iPhone/Sources/PhoneStep.swift iPhone/Sources/PhonePrompt.swift iPhone/Sources/PhoneRun.swift Packages/MorseShared/Sources/MorseChatGPT/PlanCatalog.swift iPhone/Tests/*.swift -o .build/phone-commands
     .build/phone-commands
     if [ "$(uname -s)" = Darwin ]; then xcrun clang -fobjc-arc -fblocks -framework Foundation -framework CoreGraphics iPhone/Tests/PhoneControlTests.m -o .build/phone-control && .build/phone-control; fi
 

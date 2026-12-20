@@ -29,6 +29,7 @@ final class Session {
     @ObservationIgnored private var speech = SpeechTurn()
     private var capture: Capture?
     private var timeout: Task<Void, Never>?
+    private let answerTimeout: TimeInterval = 120
     private var generation = 0
     /// Whether the last words were spoken. Morse listens for an answer only when they were.
     private var spoken = false
@@ -157,7 +158,7 @@ final class Session {
         if phase != .ready { text = "" }
         phase = idle
         // Still waiting for an answer, so the task goes on.
-        guard answer == nil else { return status.show(.working(step)) }
+        guard answer == nil else { return status.show(.working(step), staleAfter: answerTimeout) }
         status.end()
         request?.cancel()
         request = nil
@@ -199,7 +200,7 @@ final class Session {
             notice = chat.signedIn ? "Check your ChatGPT connection." : "Connect ChatGPT for that, or try “Open Notes”."
             return
         }
-        current = Exchange(request: words)
+        current = Exchange(request: words, accountID: chat.signedIn ? chat.account?.id : nil)
         save()
         switch command {
         case .calculate(let math, false):
@@ -235,7 +236,7 @@ final class Session {
 
     private func plan(_ question: String, with phone: PhoneDriving) async throws -> PhoneRun.Outcome {
         // The last few, so “now do 3x3” makes sense.
-        let recent = history.filter { $0.date.timeIntervalSinceNow > -3600 }.suffix(5).map { past in
+        let recent = history.filter { $0.canShare(with: chat.account?.id) }.suffix(5).map { past in
             let asides = past.asides.map { " You asked “\($0.question)” and they said “\($0.answer)”." }.joined()
             return "- “\(past.request)”:\(asides) \(past.reply.prefix(300))"
         }
@@ -351,10 +352,10 @@ final class Session {
     private func wait(for question: String, _ asking: Phase) async -> String? {
         guard !Task.isCancelled else { return nil }
         step = question
-        status.show(.working(question))
+        status.show(.working(question), staleAfter: answerTimeout)
         phase = asking
-        let late = Task { [weak self] in
-            try await Task.sleep(for: .seconds(120))
+        let late = Task { [weak self, answerTimeout] in
+            try await Task.sleep(for: .seconds(answerTimeout))
             self?.stop()
         }
         let given = await withCheckedContinuation { waiting in

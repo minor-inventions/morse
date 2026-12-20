@@ -126,7 +126,7 @@ static CGFloat swipeX;
 static NSUInteger front;
 static NSInteger prompts, activations;
 static BOOL skipsInterruptions, tapThrows, unreadable;
-static void (^onTap)(void), (^onPrompted)(void);
+static void (^onTap)(void), (^onPrompted)(void), (^onType)(void);
 static NSMutableArray<NSString *> *touches;
 
 // What iOS says is at a point. Stands in for XCTest's own device class, which isn't loaded here.
@@ -249,6 +249,7 @@ static NSMutableArray<NSNumber *> *lit;
         }
     }
     [touches addObject:text];
+    if (onType) onType();
 }
 @end
 
@@ -528,8 +529,10 @@ static void CheckDriver(void) {
     NSCAssert([driver tap:items[2]] == PhoneResultPrompt && ![driver look:&result] && result == PhoneResultPrompt, @"prompt");
     NSCAssert([driver pressReturnIn:items[5]] == PhoneResultPrompt && [driver scrollDown:YES] == PhoneResultPrompt && touches.count == 1,
               @"no input under a prompt");
-    NSCAssert(![driver picture] && [driver tapPoint:CGPointMake(5, 6)] == PhoneResultPrompt && touches.count == 1,
+    NSCAssert(![driver picture] && [driver tapPoint:CGPointMake(5, 6)] == PhoneResultHidden && touches.count == 1,
               @"no picture of a prompt, and no tap");
+    prompts = 1;
+    NSCAssert([driver tapPoint:CGPointMake(5, 6)] == PhoneResultHidden && touches.count == 1, @"discard a point even for a brief prompt");
     prompts = 0;
     [touches removeAllObjects];
     NSCAssert([[driver picture] isEqual:@"image"], @"picture");
@@ -564,14 +567,37 @@ static void CheckDriver(void) {
     field.hasKeyboardFocus = YES;
     field.value = @"egg";
     [touches removeAllObjects];
+    CGRect original = field.frame;
+    field.frame = CGRectMake(0, 100, 400, 650);
+    field.elementType = 52;
+    NSCAssert([driver type:@"milk" into:[driver look:&result][6] replacing:YES] == PhoneResultUnsupported
+              && !touches.count, @"never erase a multiline draft");
+    field.elementType = 49;
+    underPoint = field;
+    NSCAssert([driver type:@"milk" into:items[5] replacing:YES] == PhoneResultHidden && !touches.count,
+              @"the keyboard covers the end of the field");
+    field.frame = original;
+    NSCAssert([driver type:@"milk" into:items[5] replacing:YES] == PhoneResultUncertain
+              && [touches isEqual:(@[@"396,536", @"\b\b\b"])], @"no new text when the old value remains");
+    [touches removeAllObjects];
+    onType = ^{ field.value = @""; };
     NSCAssert([driver type:@"milk" into:items[5] replacing:YES] == PhoneResultDone
                   && [touches isEqual:(@[@"396,536", @"\b\b\b", @"milk"])], @"replace");
     [touches removeAllObjects];
+    onType = nil;
+    field.value = @"egg";
     onTap = ^{ field.hasKeyboardFocus = NO; last.hasKeyboardFocus = YES; };
     NSCAssert([driver type:@"milk" into:items[5] replacing:YES] == PhoneResultUncertain && touches.count == 1,
               @"never erase or type after the cursor moves to another field");
     NSCAssert([driver pressReturnIn:items[5]] == PhoneResultMissing && touches.count == 1, @"Return needs the original field");
     onTap = nil;
+    field.hasKeyboardFocus = YES;
+    last.hasKeyboardFocus = NO;
+    [touches removeAllObjects];
+    onType = ^{ field.hasKeyboardFocus = NO; last.hasKeyboardFocus = YES; };
+    NSCAssert([driver type:@"milk" into:items[5] replacing:YES] == PhoneResultUncertain
+              && [touches isEqual:(@[@"396,536", @"\b\b\b"])], @"partial replacement must not be retried");
+    onType = nil;
     field.hasKeyboardFocus = YES;
     last.hasKeyboardFocus = NO;
     field.value = field.placeholderValue = @"Title";
@@ -580,6 +606,7 @@ static void CheckDriver(void) {
               @"a placeholder isn't text");
     field.hasKeyboardFocus = NO;
     field.value = field.placeholderValue = nil;
+    underPoint = nil;
 
     [touches removeAllObjects];
     NSCAssert([driver hold:items[2]] == PhoneResultDone && [driver swipe:items[2] left:YES] == PhoneResultDone

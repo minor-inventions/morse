@@ -317,7 +317,7 @@ extension Commands {
         precondition(
             alarm.log == [
                 "open Clock", "set picker to 6", "replace Gym in Label", "set slider to 50", "hold Label",
-                "swipe left Label",
+                "confirm Swipe left on “Label” in Clock? This can archive or delete it.", "swipe left Label",
                 "confirm Hold “Delete” in Clock?", "hold Delete",
             ], "\(alarm.log)")
 
