@@ -82,6 +82,7 @@ public struct Dictation: Sendable, Equatable {
     public let outcome: Outcome
     /// Only set before cleanup. Generated prose can never become an editing command.
     public var intent: FollowUp.Intent? = nil
+    package var spelling: FollowUp.Spelling? = nil
     package var beforeCorrection: String? = nil
     package var inlineRequest: String? = nil
     /// Time from reading the word list to the text being ready, or nil if the clip never reached the model.
@@ -266,6 +267,12 @@ public struct Pipeline: Sendable {
         if let inline {
             var result = done(.paste(text))
             result.inlineRequest = inline.request
+            return result
+        }
+        if allowsEdits, let repair = SpokenRepair.apply(text) {
+            var result = done(.paste(repair.text))
+            result.beforeCorrection = repair.draft
+            result.spelling = repair.spelling
             return result
         }
         // A cleanup model could erase the cue or manufacture an edit.

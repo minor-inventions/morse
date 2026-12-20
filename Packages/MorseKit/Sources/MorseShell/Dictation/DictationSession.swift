@@ -292,7 +292,7 @@ public final class DictationSession {
                     cleanup: !job.withheldCleanup && job.sameDestination(cleanup) ? result.cleanup : nil,
                     by: pipeline.cleanup?.name,
                     backupSent: result.cleanupBackupSent,
-                    signals: result.cleanupSignals, intent: intent, original: original)
+                    signals: result.cleanupSignals, intent: intent, original: original, spelling: result.spelling)
             }
         } catch {
             guard isCurrent(job) else { return }

@@ -1,0 +1,79 @@
+import MorseCore
+import MorseSpeech
+import Testing
+
+@testable import MorseDictation
+
+@Suite struct SpokenRepairTests {
+    @Test(arguments: [
+        ("Book the flight for Monday. Scratch that, Tuesday.", "Book the flight for Tuesday."),
+        ("Book the flight for Monday. Scratch that, book it for Tuesday.", "Book the flight for Tuesday."),
+        ("Book the room for Monday, I meant Thursday morning.", "Book the room for Thursday morning."),
+        ("Invite Dana and Lee, no, Dana and Sam to the review.", "Invite Dana and Sam to the review."),
+        ("We'll launch in March, or rather early April.", "We'll launch in early April."),
+        ("Send it to John, sorry, James.", "Send it to James."),
+        ("Let's meet at three, no, four thirty.", "Let's meet at four thirty."),
+        ("The budget is fifteen thousand, actually fifty thousand.", "The budget is fifty thousand."),
+        ("Book the flight for Monday. Scratch that, book the flight for Tuesday.", "Book the flight for Tuesday."),
+        ("Meet Tuesday, no, on Wednesday at ten.", "Meet Wednesday at ten."),
+        ("Order twelve, no, twenty boxes of paper.", "Order twenty boxes of paper."),
+        ("Send the draft to Priya, no, to Marcus before lunch.", "Send the draft to Marcus before lunch."),
+        ("Don't send 5 files to Alex, sorry, Alexis.", "Don't send 5 files to Alexis."),
+        ("email Sarah Sarah with an age", "email Sarah"),
+        ("my name is Savik S A V I.", "my name is Savi."),
+        ("use live kit one word capital l and k", "use LiveKit"),
+        ("Use LiveKit, one word, capital L and K.", "Use LiveKit."),
+        ("the budget is fifteen thousand actually fifty thousand", "the budget is fifty thousand"),
+        ("send it to John Sorry, James.", "send it to James."),
+        ("My name is Savi, S-A-V-I.", "My name is Savi."),
+        ("Email Sara, Sara with an H.", "Email Sarah."),
+        ("Use Live Kit, one word, capital L and K.", "Use LiveKit."),
+        ("Set the timeout to five seconds, actually ten seconds.", "Set the timeout to ten seconds."),
+        ("Open the red folder, sorry, the blue folder.", "Open the blue folder."),
+    ])
+    func literal(_ input: String, _ expected: String) async throws {
+        let result = try await Pipeline(speech: FixedSpeech(text: input)).run(
+            [Float](repeating: 0.1, count: Audio.shortest), prepared: PreparedContext(Context(place: .prose)),
+            mode: .clean, allowInlineEdit: true)
+        #expect(result.outcome == .paste(expected))
+        #expect(result.beforeCorrection != nil)
+        #expect(result.cleanup == nil)
+    }
+    @Test func untouched() async throws {
+        let text = "Email Sara, Sara with an H."
+        for (place, allowed) in [(Place.terminal, true), (.prose, false)] {
+            let result = try await Pipeline(speech: FixedSpeech(text: text)).run(
+                [Float](repeating: 0.1, count: Audio.shortest), prepared: PreparedContext(Context(place: place)),
+                mode: .dictate, allowInlineEdit: allowed)
+            #expect(result.outcome == .paste(text))
+        }
+        #expect(SpokenRepair.apply(text)?.spelling?.written == "Sarah")
+        for input in [
+            "No, don't send that.", "I have no cash.", "Send $50, no, 90.", "Use Live Kit, one word, capital A and B.",
+            "She said “Meet Monday, no, Tuesday.”",
+        ] {
+            #expect(SpokenRepair.apply(input) == nil)
+        }
+    }
+    @Test func lists() {
+        for phrase in [
+            "make that a list", "bullet points please", "can you organize that into three points?",
+            "turn that into bullet points",
+        ] {
+            #expect(
+                LocalRevision.trailingRequest("Call Sam and email Pat " + phrase)?.draft == "Call Sam and email Pat")
+            #expect(LocalRevision.trailingRequest(phrase) == nil)
+        }
+    }
+    @Test func facts() {
+        for (draft, bad) in [
+            ("Send the draft to Priya by Friday.", "Send the draft to Marcus by Friday."),
+            ("Send the draft to Priya by Friday.", "Send the draft to Priya by Thursday."),
+            ("Invite Sara, Max and Priya.", "Invite Sara and Max."),
+            ("Send from Priya to Alex.", "Send from Alex to Priya."),
+            ("Move the call from 3 to 4.", "Move the call from 4 to 3."),
+        ] {
+            #expect(LocalRevision.validate(bad, draft: draft, request: "Make that shorter.", place: .prose) == nil)
+        }
+    }
+}
