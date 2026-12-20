@@ -59,11 +59,16 @@ extension AppModel: DictationHost {
         suggestedSpelling = spelling
     }
 
-    func showCopied(_ text: String) {
+    func showCopied(_ text: String, revision: Bool) {
         clearCopyPreview()
         copyPreview = text
+        copiedRevision = revision
         showResult(problem: nil, status: "Ready. \(howTo)", landed: false)
-        AccessibilityNotification.Announcement("Dictation copied to the clipboard. Press Command V to paste.").post()
+        let message =
+            revision
+            ? "Revision copied. Select the original and press Command V."
+            : "Dictation copied to the clipboard. Press Command V to paste."
+        AccessibilityNotification.Announcement(message).post()
         copyExpiry = Task { [weak self] in
             try? await Task.sleep(for: .seconds(5))
             guard !Task.isCancelled, let self else { return }

@@ -184,7 +184,7 @@ private struct PillFace: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(pill == .working ? "Morse is working" : cleaningLabel(pill))
         case .copied:
-            if case .copied(let text) = pill {
+            if case .copied(let text, let revision) = pill {
                 CopiedLayout {
                     VStack(spacing: Look.Space.x6) {
                         Text(verbatim: text)
@@ -197,9 +197,9 @@ private struct PillFace: View {
                             Image(systemName: "checkmark.circle.fill")
                                 .foregroundStyle(Look.success)
                                 .accessibilityHidden(true)
-                            Text("Copied")
+                            Text(revision ? "Revision copied" : "Copied")
                             Text("·").accessibilityHidden(true)
-                            Text("⌘V to paste")
+                            Text(revision ? "Select original, then ⌘V" : "⌘V to paste")
                         }
                         .font(Look.callout)
                         .foregroundStyle(Look.capsuleInk.opacity(0.76))

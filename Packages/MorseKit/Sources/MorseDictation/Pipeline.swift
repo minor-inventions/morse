@@ -82,6 +82,7 @@ public struct Dictation: Sendable, Equatable {
     public let outcome: Outcome
     /// Only set before cleanup. Generated prose can never become an editing command.
     public var intent: FollowUp.Intent? = nil
+    package var beforeCorrection: String? = nil
     package var inlineRequest: String? = nil
     /// Time from reading the word list to the text being ready, or nil if the clip never reached the model.
     public let took: Duration?
@@ -232,8 +233,10 @@ public struct Pipeline: Sendable {
         // ("the speech to text protocol" → SpeechToText), then cleanup.
         let said = try await trace.measure("transcribe") { try await speech.transcribe(samples, words: list) }
         let heard = self.heard(said, place: context.place)
-        let inline = allowInlineEdit && context.place != .terminal ? LocalRevision.trailingRequest(heard) : nil
-        let spelled = trace.measure("spelling") { list.revise(inline?.draft ?? heard) }
+        let allowsEdits = allowInlineEdit && context.place != .terminal
+        let inline = allowsEdits ? LocalRevision.trailingRequest(heard) : nil
+        let correction = allowsEdits && inline == nil ? FollowUp.trailingCorrection(heard) : nil
+        let spelled = trace.measure("spelling") { list.revise(correction?.draft ?? inline?.draft ?? heard) }
         let rulesStarted = ContinuousClock.now
         // Real names the model almost heard ("app modal dot switch" → AppModel.swift), from
         // the context's names only: never the starter list's or the user's.
@@ -250,6 +253,16 @@ public struct Pipeline: Sendable {
             Dictation(outcome: outcome, took: took, cleanup: cleanup, changes: revision.changes, rulesTook: rulesTook)
         }
         guard !text.isEmpty else { return done(.skip(.noWords)) }
+        if let correction {
+            // Spelling rules can change the target. Preserve the full utterance
+            // if the corrected draft no longer has a unique match.
+            guard let edit = FollowUp.correction(previous: text, intent: correction.intent) else {
+                return done(.paste(heard))
+            }
+            var result = done(.paste(edit.text))
+            result.beforeCorrection = text
+            return result
+        }
         if let inline {
             var result = done(.paste(text))
             result.inlineRequest = inline.request
@@ -257,7 +270,7 @@ public struct Pipeline: Sendable {
         }
         // A cleanup model could erase the cue or manufacture an edit.
         if followUp,
-            let intent = FollowUp.Intent.parse(heard) ?? LocalRevision.request(heard).map(FollowUp.Intent.request)
+            let intent = FollowUp.Intent.route(heard, in: context.place)
         {
             var result = done(.paste(text))
             result.intent = intent

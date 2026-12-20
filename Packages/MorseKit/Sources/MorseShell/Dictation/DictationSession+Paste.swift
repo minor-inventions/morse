@@ -10,7 +10,7 @@ extension DictationSession {
     func paste(
         _ spoken: String, samples: [Float], changes: [Change], job: ReleasedTake, cleanup report: CleanupReport?,
         by model: String?,
-        backupSent: Bool, signals: Set<CleanupGate.Signal>, intent: FollowUp.Intent? = nil
+        backupSent: Bool, signals: Set<CleanupGate.Signal>, intent: FollowUp.Intent? = nil, original: String? = nil
     ) {
         guard let host else { return }
         // What the popover says after: nothing new, unless cleanup failed. The timings
@@ -65,7 +65,7 @@ extension DictationSession {
             pid: job.privacy.pastePID, secureInput: privatePaste, passwordField: passwordField,
             focus: focus, app: frontApp)
         let delivery = trace.measure("paste") {
-            deliver(spoken, job: job, target: target, cursor: cursor, intent: intent)
+            deliver(spoken, job: job, target: target, cursor: cursor, intent: intent, original: original)
         }
         let result = delivery.result
         let text = delivery.text
@@ -85,7 +85,7 @@ extension DictationSession {
             // Keep ordinary text available in Dictation even if the clipboard refused it.
             showResult(problem: .copyFailed)
         case .copyForLater, .copy(.pasteAppUnknown):
-            host.showCopied(text)
+            host.showCopied(text, revision: delivery.revision)
         case .copy(let reason), .discard(let reason):
             if reason.fix?.action == .accessibility { host.askForAccessibilityOnce() }
             showResult(problem: reason)

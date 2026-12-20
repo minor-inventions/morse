@@ -1,4 +1,5 @@
 import Foundation
+import MorseSpeech
 
 /// Local, literal edits. Only interpret correction cues in a fresh, verified field.
 public struct FollowUp: Equatable, Sendable {
@@ -39,13 +40,50 @@ public struct FollowUp: Equatable, Sendable {
     public enum Intent: Equatable, Sendable {
         case replace(String, with: String)
         case reschedule(String)
+        case invalidReplacement
+        case undo
         case paragraph(String)
         case request(String)
         case revision(String)
 
+        package var editsPrevious: Bool {
+            switch self {
+            case .invalidReplacement, .replace, .reschedule, .revision: true
+            default: false
+            }
+        }
+
+        /// A second take in an agent composer is usually another prompt.
+        package static func route(_ spoken: String, in place: Place) -> Self? {
+            let phrase = spoken.trimmingCharacters(in: .whitespaces)
+            let addressed = phrase.range(of: #"^morse[,.:]?\s+"#, options: [.caseInsensitive, .regularExpression])
+            if place == .terminal || ((place == .codeEditor || place == .aiChat) && addressed == nil) { return nil }
+            let literal = parse(phrase)
+            // "Make that shorter" and "make that Friday" share a prefix.
+            if case .reschedule = literal, let addressed,
+                let request = LocalRevision.request(String(phrase[addressed.upperBound...]))
+            {
+                return .request(request)
+            }
+            if let literal { return literal }
+            if let addressed {
+                let body = String(phrase[addressed.upperBound...])
+                if body.lowercased().hasPrefix("replace ") { return .invalidReplacement }
+                if let request = LocalRevision.request(body) { return .request(request) }
+            }
+            return LocalRevision.request(phrase).map(Self.request)
+        }
+
         public static func parse(_ spoken: String) -> Self? {
             guard spoken.utf16.count <= 180, !spoken.contains(where: \.isNewline) else { return nil }
             let phrase = spoken.trimmingCharacters(in: .whitespaces)
+            if phrase.range(
+                of:
+                    #"^(?:morse[,.:]?\s+)?(?:undo (?:that|(?:that|the last|my last) edit)|restore the original)[.!?]?$"#,
+                options: [.caseInsensitive, .regularExpression]) != nil
+            {
+                return .undo
+            }
             guard
                 let prefix = phrase.range(
                     of: #"^(?:actually|morse)[,.:]?\s+"#,
@@ -70,6 +108,51 @@ public struct FollowUp: Equatable, Sendable {
         }
     }
 
+    /// Split only a final literal correction. A spoken instruction by itself
+    /// belongs to the previous-take path. Never search model-generated text.
+    static func trailingCorrection(_ heard: String) -> (draft: String, intent: Intent)? {
+        guard heard.utf16.count <= 4096,
+            heard.localizedCaseInsensitiveContains("replace") || heard.localizedCaseInsensitiveContains("make that")
+        else { return nil }
+        let text = heard.trimmingCharacters(in: .whitespaces)
+        // Speech recognition sometimes drops "actually" or hears "More".
+        // Accept those variants only after a sentence break, with a matching draft.
+        let cue =
+            #"(?:\s+(?:(?:morse[,.:]?\s+)?replace|(?:actually|morse)[,.:]?\s+make that)|(?<=\.)\s+(?:more replace|make that))\s+[^.!?;\n]+[.!?]?$"#
+        guard let range = text.range(of: cue, options: [.regularExpression, .caseInsensitive]) else { return nil }
+        var command = String(text[range]).trimmingCharacters(in: .whitespaces)
+        let bare = command.lowercased().hasPrefix("replace ")
+        if bare {
+            command = "Morse " + command
+        } else if command.lowercased().hasPrefix("more replace ") {
+            command = "Morse " + command.dropFirst(5)
+        } else if command.lowercased().hasPrefix("make that ") {
+            command = "Actually " + command
+        }
+        guard let intent = Intent.parse(command) else { return nil }
+        var draft = String(text[..<range.lowerBound])
+        guard draft.contains(where: { $0.isLetter || $0.isNumber }) else { return nil }
+        // Without punctuation, only accept an immediate repetition of the
+        // target. Keep instructions like “Can you replace Friday with Monday?”
+        // intact even when Friday appeared earlier in the prompt.
+        if bare, case .replace(let old, _) = intent, let last = draft.last, !".!,;:—–".contains(last) {
+            guard let target = draft.range(of: old, options: [.caseInsensitive, .anchored, .backwards]),
+                boundary(draft[..<target.lowerBound].last)
+            else { return nil }
+        }
+        if let last = draft.last, ",;:—–".contains(last) {
+            draft.removeLast()
+            draft = draft.trimmingCharacters(in: .whitespaces)
+        }
+        if let end = text.last, ".!?".contains(end), let last = draft.last, !".!?".contains(last) {
+            draft.append(end)
+        }
+        // Without a unique match, leave the utterance intact. It may be a
+        // question about Morse or a request meant for another application.
+        guard correction(previous: draft, intent: intent) != nil else { return nil }
+        return (draft, intent)
+    }
+
     public static func correction(previous: String, spoken: String) -> Self? {
         guard let intent = Intent.parse(spoken) else { return nil }
         return correction(previous: previous, intent: intent)
@@ -80,18 +163,23 @@ public struct FollowUp: Equatable, Sendable {
         let trim = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ".!?"))
         let prefix = previous.prefix(while: { $0.isWhitespace })
         let base = previous.trimmingCharacters(in: trim)
-        guard !base.isEmpty, !base.contains(where: \.isNewline)
-        else { return nil }
-        guard previous.dropFirst(prefix.count).hasPrefix(base) else { return nil }
+        guard !base.isEmpty, previous.dropFirst(prefix.count).hasPrefix(base) else { return nil }
         let end = String(previous.dropFirst(prefix.count + base.count))
         switch intent {
-        case .paragraph, .revision, .request: return nil
+        case .invalidReplacement, .undo, .paragraph, .revision, .request: return nil
         case .replace(let old, let new):
-            guard !old.isEmpty, !new.isEmpty,
-                let range = base.range(of: old, options: .caseInsensitive),
-                range == base.range(of: old, options: [.caseInsensitive, .backwards]),
-                boundary(base[..<range.lowerBound].last), boundary(base[range.upperBound...].first)
-            else { return nil }
+            guard !old.isEmpty, !new.isEmpty, old != new else { return nil }
+            // Count whole matches only, including across a multi-line draft.
+            var match: Range<String.Index>?
+            var start = base.startIndex
+            while let candidate = base.range(of: old, options: .caseInsensitive, range: start..<base.endIndex) {
+                if boundary(base[..<candidate.lowerBound].last), boundary(base[candidate.upperBound...].first) {
+                    guard match == nil else { return nil }
+                    match = candidate
+                }
+                start = base.index(after: candidate.lowerBound)
+            }
+            guard let range = match else { return nil }
             let original = String(base[range])
             guard original != new else { return nil }
             let short = [original, new].allSatisfy { $0.count <= 40 && $0.split(separator: " ").count <= 3 }
@@ -99,6 +187,7 @@ public struct FollowUp: Equatable, Sendable {
                 text: String(prefix) + base.replacingCharacters(in: range, with: new) + end,
                 spelling: short ? Spelling(heard: original, written: new) : nil)
         case .reschedule(let replacement):
+            guard !base.contains(where: \.isNewline) else { return nil }
             return reschedule(base, replacement: replacement, prefix: String(prefix), end: end)
         }
     }

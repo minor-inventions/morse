@@ -23,7 +23,7 @@ public enum Pill: Equatable, Sendable {
     /// What went wrong, with its one fix. Stays until dismissed, fixed, or the next dictation.
     case problem(Problem)
     /// Ordinary speech only, for a short, noninteractive clipboard confirmation.
-    case copied(String)
+    case copied(String, revision: Bool = false)
     /// First run, once ready: which key to hold (its name), until the first dictation.
     case hint(String)
     /// The speech model is downloading, or being made ready: after the download, or when
@@ -79,7 +79,7 @@ public enum Pill: Equatable, Sendable {
     /// has been slow: the name of the model it waits on.
     public init(
         _ phase: Phase, handsFree: Bool, problem: Problem? = nil, download: Download? = nil, hint: String? = nil,
-        blockedBy: String? = nil, cleaningWith: String? = nil, copied: String? = nil
+        blockedBy: String? = nil, cleaningWith: String? = nil, copied: String? = nil, revision: Bool = false
     ) {
         let idle = blockedBy.map { Pill.locked($0.isEmpty ? nil : $0) } ?? .idle
         switch phase {
@@ -89,7 +89,7 @@ public enum Pill: Equatable, Sendable {
         case .loading: self = download.map(Pill.download) ?? idle
         case .idle:
             if blockedBy == nil, let copied {
-                self = .copied(copied)
+                self = .copied(copied, revision: revision)
                 return
             }
             // The lock beats the hint: the key it names wouldn't work.

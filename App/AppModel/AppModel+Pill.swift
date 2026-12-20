@@ -21,7 +21,7 @@ extension AppModel {
         pill.opensChat = assistant.isOn
         let dictationPill = Pill(
             phase, handsFree: trigger.isHandsFree, problem: currentProblem, download: download, hint: hint,
-            blockedBy: blockedBy, cleaningWith: dictation.cleaningWith, copied: copyPreview)
+            blockedBy: blockedBy, cleaningWith: dictation.cleaningWith, copied: copyPreview, revision: copiedRevision)
         // A request sent from the card keeps the chat up while it runs and ends.
         if chatFollowsRun, !doing.visible { chatFollowsRun = false }
         pill.showsChat = chatOpen || chatFollowsRun

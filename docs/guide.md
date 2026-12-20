@@ -107,9 +107,23 @@ sentence break in the transcript. If the model can’t produce a usable edit,
 Morse keeps the full dictation. This skips terminals, private fields and Morse’s
 own assistant draft.
 
+**Correct yourself in one recording.** Say “Let’s meet on Friday. Morse, replace
+Friday with Monday” or “Let’s meet on Friday, actually make that Monday” before
+releasing the shortcut. Morse applies the correction locally before pasting.
+You can also say “Let’s meet on Friday. Replace Friday with Monday.” The phrase
+must occur exactly once. Without a pause, repeat the phrase immediately before
+and after “replace”. A separate recording still needs “Morse, replace…”.
+“Actually make that”
+works for a final weekday or time. If the target is unclear, the full utterance
+can remain. The same exclusions as formatting apply. Say “Morse, undo that”
+on the next take within 45 seconds to restore the original draft.
+
 **Continue or correct a thought.** In a supported text field, leave the cursor
 at the end of your last dictation and dictate again within 45 seconds. Morse
-adds a space between takes where needed. Try these English follow-ups:
+adds a space between takes where needed. In recognized code editors (including T3 Code)
+and AI chat apps, start a separate edit with “Morse” so ordinary instructions like
+“Make it more reliable” go to your agent. Formatting at the end of a single recording
+still works as above. Try these English follow-ups:
 
 - Say “Morse, new paragraph. Here’s the next point.” to start a paragraph.
 - After “Let’s meet Thursday at three”, say “Actually, make that Friday at four.”
@@ -117,6 +131,11 @@ adds a space between takes where needed. Try these English follow-ups:
 - Say “Morse, replace Sara with Sarah” to replace a unique word or phrase in
   the last take. After a short replacement, open the menu bar and choose Save
   to remember that spelling in Dictionary. Dismiss it or dictate again to skip it.
+  Morse matches a unique whole phrase, including in lists. If the match is missing
+  or ambiguous, try a longer phrase within the original 45 seconds.
+- Say “Morse, undo that” on the next take to restore the draft before the last
+  voice edit, including formatting in one recording. This keeps one previous version
+  in memory for up to 45 seconds. It never invokes the app’s Undo command.
 - Try “Make that sound more professional”, “Turn that into bullet points” or
   “Actually, move that meeting to Friday”. For a free-form edit, address Morse
   directly, for example “Morse, give the opening a warmer tone”. The transcript
@@ -132,7 +151,8 @@ leaves the text alone. Review edits before sending, since models can change mean
 
 Morse checks the field, cursor position and previous text before editing.
 If it recognizes a correction to a tracked take but can’t verify or edit the
-text, it can copy the revised sentence instead. This includes T3 Code when it
+text, it can copy the revised sentence instead. When you see “Revision copied”,
+select the original text before pressing ⌘V. This includes T3 Code when it
 reports only a web view. In terminals, private fields,
 and other editors that never report a cursor, dictation works as usual and you may
 get the literal words. A follow-up edits text only. It doesn't change a calendar.
@@ -682,7 +702,8 @@ press the key, for code names; never in a password field, and nothing of it is k
 code editor (including T3 Code) it also reads which file or workspace the front window shows, to find the project.
 For up to 45 seconds, Morse can keep a local reference to the last nonprivate
 insertion point and up to 4,096 UTF-16 units of dictated text for follow-ups.
-Only during the next dictation, it can compare that range of the same field
+After a voice edit it can also keep one pre-edit draft in memory for undo.
+During a follow-up or retry, it can compare that range of the same field
 with the previous text, including in prose apps. The comparison stays on your Mac.
 Morse never monitors typing. Saving a suggested spelling writes it to Dictionary.
 What it pastes stays on the clipboard, so ⌘V pastes it again, marked so clipboard managers

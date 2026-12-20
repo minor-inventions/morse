@@ -178,7 +178,7 @@ private final class DraftHost: DictationHost {
     func showPill() {}
     func fail(_ problem: Problem, detail: String?) { Issue.record("Unexpected failure") }
     func suggestSpelling(_ spelling: FollowUp.Spelling?) {}
-    func showCopied(_ text: String) { Issue.record("Unexpected clipboard preview") }
+    func showCopied(_ text: String, revision: Bool) { Issue.record("Unexpected clipboard preview") }
     func showResult(problem: Problem?, status: String, landed: Bool) {
         #expect(problem == nil && !landed)
         phase = .idle

@@ -60,7 +60,6 @@ import Testing
         ("Meet Thursday.", "Actually make that shorter"),
         ("Meet Thursday.", "Make that Friday."),
         ("Please replace Sara.", "Replace Sara with Sarah."),
-        ("New\nline", "Morse replace line with text"),
         ("Ask Sam.", "Morse replace Sam with Alex with Robin"),
     ])
     func ambiguous(previous: String, spoken: String) {
@@ -99,5 +98,107 @@ import Testing
             FollowUp.Intent.parse("Morse, new paragraph. Here’s the second point.")
                 == .paragraph("Here’s the second point."))
         if case .failed = result.cleanup { Issue.record("Cue reached cleanup") }
+    }
+
+    @Test func safeReplacement() {
+        let command = "Morse, replace Sara with Sarah."
+        #expect(FollowUp.correction(previous: "- Sara\n- Sarasota", spoken: command)?.text == "- Sarah\n- Sarasota")
+        #expect(FollowUp.correction(previous: "Sara\nSara", spoken: command) == nil)
+        #expect(FollowUp.correction(previous: "Call Sarah.", spoken: "Morse replace Sarah with Sarah") == nil)
+        #expect(FollowUp.Intent.route("Morse replace Sarah", in: .codeEditor) == .invalidReplacement)
+        #expect(FollowUp.Intent.invalidReplacement.editsPrevious)
+    }
+
+    @Test(arguments: [Place.codeEditor, .aiChat])
+    func promptsStayPrompts(_ place: Place) async throws {
+        for text in [
+            "Make it more reliable.", "Make this more accessible.", "Remove the last line of the file.",
+            "Change the first sentence in the README.", "Can you turn this into a PR?", "Undo that.",
+        ] {
+            let result = try await Pipeline(speech: FixedSpeech(text: text)).run(
+                [Float](repeating: 0.1, count: Audio.shortest), prepared: PreparedContext(Context(place: place)),
+                mode: .dictate, followUp: true, allowInlineEdit: true)
+            #expect(result.intent == nil)
+            #expect(result.inlineRequest == nil)
+            #expect(result.outcome == .paste(text))
+        }
+        #expect(FollowUp.Intent.route("Morse make that shorter.", in: place) == .request("make that shorter."))
+        #expect(FollowUp.Intent.route("Morse, undo that.", in: place) == .undo)
+    }
+
+    @Test func undo() {
+        #expect(FollowUp.Intent.route("Undo that.", in: .prose) == .undo)
+        #expect(FollowUp.Intent.route("Morse undo my last edit.", in: .terminal) == nil)
+        #expect(FollowUp.Intent.route("Undo that deployment.", in: .prose) == nil)
+        let restore = FollowUp.Intent.revision(" Original.")
+        #expect(
+            FollowUp.plan(previous: " Edited.", spoken: "Undo that", intent: restore, verified: false)
+                == .copy(" Original."))
+        #expect(
+            FollowUp.plan(previous: " Edited.", spoken: "Undo that", intent: restore, verified: true)
+                == .replace(FollowUp(text: " Original.", spelling: nil)))
+    }
+}
+
+extension FollowUpTests {
+    @Test(arguments: [
+        "Let's have our team meeting on Friday. Replace Friday with Monday.",
+        "Let's have our team meeting on Friday, replace Friday with Monday.",
+        "Let's have our team meeting on Friday replace Friday with Monday.",
+        "Let's have our team meeting on Friday. Morse replace Friday with Monday.",
+        "Let's have our team meeting on Friday. Morse, replace Friday with Monday.",
+        "Let's have our team meeting on Friday, actually, make that Monday.",
+        "Let's have our team meeting on Friday actually make that Monday.",
+        "Let's have our team meeting on Friday. More replace Friday with Monday.",
+        "Let's have our team meeting on Friday. Make that Monday.",
+        "Let's have our team meeting on Friday. Actually, make that Monday.",
+        "Let's have our team meeting on Friday Morse replace Friday with Monday.",
+    ])
+    func inlineCorrection(_ text: String) async throws {
+        for place in [Place.prose, .codeEditor, .aiChat] {
+            for previous in [false, true] {
+                let result = try await Pipeline(speech: FixedSpeech(text: text)).run(
+                    [Float](repeating: 0.1, count: Audio.shortest),
+                    prepared: PreparedContext(Context(place: place)), mode: .clean,
+                    followUp: previous, allowInlineEdit: true)
+                #expect(result.outcome == .paste("Let's have our team meeting on Monday."))
+                #expect(result.beforeCorrection == "Let's have our team meeting on Friday.")
+                #expect(result.intent == nil)
+                #expect(result.cleanup == nil)
+            }
+        }
+    }
+
+    @Test func bareReplacementScope() {
+        let change = FollowUp.trailingCorrection("Email the red team. Replace red with blue.")
+        #expect(change?.draft == "Email the red team.")
+        #expect(change?.intent == .replace("red", with: "blue"))
+        for place in [Place.prose, .codeEditor, .aiChat] {
+            #expect(FollowUp.Intent.route("Replace Friday with Monday.", in: place) == nil)
+        }
+    }
+
+    @Test func inlineBoundaries() async throws {
+        for text in [
+            "Morse, replace Friday with Monday.", "Actually, make that Monday.",
+            "Friday and Friday. Morse replace Friday with Monday.",
+            "Replace Friday with Monday.", "Friday and Friday. Replace Friday with Monday.",
+            "Meet Friday. Replace Tuesday with Monday.", "Meet Friday. Can you replace Friday with Monday?",
+            "Review Friday and replace Friday with Monday.", "Friday. Replace Friday with Monday. Then call me.",
+            "Friday. Morse replace Friday with Monday. Then call me.",
+            "He said “Morse, replace Friday with Monday.”", "Can Morse replace Friday with Monday?",
+            "Friday more replace Friday with Monday.", "Friday. Make that more reliable.",
+            "Meet Friday, actually make that more reliable.",
+        ] {
+            #expect(FollowUp.trailingCorrection(text) == nil)
+        }
+        let text = "Meet Friday. Morse replace Friday with Monday."
+        for (place, allowed) in [(Place.terminal, true), (.prose, false), (.codeEditor, false)] {
+            let result = try await Pipeline(speech: FixedSpeech(text: text)).run(
+                [Float](repeating: 0.1, count: Audio.shortest),
+                prepared: PreparedContext(Context(place: place)), mode: .dictate, allowInlineEdit: allowed)
+            #expect(result.outcome == .paste(text))
+            #expect(result.beforeCorrection == nil)
+        }
     }
 }

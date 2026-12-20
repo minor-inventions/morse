@@ -29,6 +29,8 @@ public enum Problem: Equatable, Sendable {
     /// A downloaded speech model's files didn't match the hashes Morse ships, so it wasn't
     /// loaded.
     case modelDidntMatch
+    case replacementFailed
+    case noEdit
     case editFailed
     case transcribeFailed
     /// Cleanup needs the user, with the provider's own words (a refused key, no key).
@@ -71,6 +73,8 @@ public enum Problem: Equatable, Sendable {
         case .micInterrupted(false): "Microphone disconnected. Nothing copied."
         case .modelFailed: "Couldn't load the speech model."
         case .modelDidntMatch: "The speech model download didn't match, so it wasn't used."
+        case .replacementFailed: "No unique match. Try a longer phrase."
+        case .noEdit: "No recent voice edit to undo."
         case .editFailed: "Couldn’t verify the edit. Your text is unchanged."
         case .transcribeFailed: "Couldn't transcribe that."
         case .cleanup(let message): message
@@ -84,7 +88,8 @@ public enum Problem: Equatable, Sendable {
         case .noSound, .micNotAllowed: ("Open Settings", .microphone)
         case .modelFailed, .modelDidntMatch: ("Settings…", .morseSettings("speech"))
         case .cleanup: ("Settings…", .morseSettings("cleanup"))
-        case .editFailed, .notInApplications, .askedForMic, .micWontStart, .micInterrupted, .transcribeFailed,
+        case .replacementFailed, .noEdit, .editFailed, .notInApplications, .askedForMic, .micWontStart, .micInterrupted,
+            .transcribeFailed,
             .pasteAppChanged,
             .pasteAppUnknown, .copyFailed,
             .privatePasteStopped:
