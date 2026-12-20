@@ -70,7 +70,15 @@
         @Test func amountChoice() {
             #expect(!ExpenseClarification.relevant("Which policy applies to the original expense?", choices: []))
             #expect(!ExpenseClarification.relevant("Should I use the full policy?", choices: []))
+            let unclear = ExpenseClarification()
+            #expect(
+                unclear.followUp(
+                    task: "", prompt: "Should I open the oldest eligible expense report?", choices: [], remaining: 3)
+                    == nil)
+            #expect(unclear.result == .unrelated)
             #expect(ExpenseClarification.relevant("Should I use the reimbursable amount?", choices: []))
+            #expect(ExpenseClarification.relevant("Which amount?", choices: ["Before policy", "After policy"]))
+            #expect(ExpenseClarification.relevant("Which amount?", choices: ["Full total", "Policy-adjusted total"]))
             #expect(ExpenseClarification.relevant("Which amount?", choices: ["Full total", "Eligible only"]))
         }
 

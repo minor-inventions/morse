@@ -42,6 +42,40 @@
         }
     }
 
+    /// Only remove synthetic documents and profiles after their new app instances have quit.
+    @MainActor final class BenchmarkWorkspace {
+        nonisolated init() {}
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        private var removable = true
+
+        func create() throws {
+            try FileManager.default.createDirectory(
+                at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        }
+
+        func remove() {
+            if removable { try? FileManager.default.removeItem(at: folder) }
+        }
+
+        func close(_ processes: NSRunningApplication?...) async throws {
+            let apps = processes.compactMap { $0 }
+            for app in apps { app.terminate() }
+            // Give even a cancelled trial a bounded shutdown. Never retry over a live profile.
+            let closed = await Task { @MainActor in
+                let deadline = ContinuousClock.now + .seconds(5)
+                while apps.contains(where: { !$0.isTerminated }) {
+                    guard ContinuousClock.now < deadline else { return false }
+                    try? await Task.sleep(for: .milliseconds(50))  // timing-ok: bounded shutdown before profile removal
+                }
+                return true
+            }.value
+            guard closed else {
+                removable = false
+                throw BenchmarkIssue("A test app did not quit. Preserved its temporary workspace.")
+            }
+        }
+    }
+
     struct BenchmarkIssue: Error {
         let message: String
         init(_ message: String) { self.message = message }

@@ -122,7 +122,7 @@
                     "The temporary TextEdit memo was unavailable (front \(front), focused \(focused), title \(titled))."
                 )
             } catch {
-                await close(process)
+                try await workspace.close(process)
                 throw error
             }
         }

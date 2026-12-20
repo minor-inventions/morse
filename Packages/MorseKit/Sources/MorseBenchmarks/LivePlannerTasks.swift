@@ -14,6 +14,7 @@
         static let planHeader =
             "PLAN,round,mode,speech_ms,first_ms,draft_ms,end_ms,model_wait_ms,settle_ms,turns,settles,watches,success,model,effort,explicit_waits,outcome"
         let failures = Mutex(0)
+        let workspace = BenchmarkWorkspace()
 
         @MainActor func tasks(_ mode: BenchmarkMode, runs: Int) async throws {
             let root = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../..")
@@ -23,10 +24,9 @@
             guard AXIsProcessTrusted(), ScreenFrame.isAllowed else {
                 throw BenchmarkIssue("Morse Dev needs Accessibility and Screen Recording for planner benchmarks.")
             }
-            let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-            try FileManager.default.createDirectory(
-                at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-            defer { try? FileManager.default.removeItem(at: folder) }
+            let folder = workspace.folder
+            try workspace.create()
+            defer { workspace.remove() }
             if mode == .workflows || mode == .droppedSelection || mode == .workflowReplay || mode.multiApp {
                 try await workflows(root: root, folder: folder, helper: helper, mode: mode)
                 return
@@ -70,10 +70,10 @@
                     target: target, runs: runs, helper: helper, samples: samples, speech: speech, variants: variants,
                     scenario: scenario)
             } catch {
-                await close(process)
+                try await workspace.close(process)
                 throw error
             }
-            await close(process)
+            try await workspace.close(process)
         }
 
         @MainActor func launch(page: URL, folder: URL) async throws -> NSRunningApplication {
@@ -91,15 +91,6 @@
             let pid = process.processIdentifier
             try require(!existing.contains(pid))
             return process
-        }
-
-        // Chrome keeps writing its profile after terminate() returns. Let it quit before removing the folder.
-        @MainActor func close(_ process: NSRunningApplication) async {
-            process.terminate()
-            let deadline = ContinuousClock.now + .seconds(5)
-            while !process.isTerminated && ContinuousClock.now < deadline && !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(50))  // timing-ok: bounded wait for profile shutdown
-            }
         }
 
         @MainActor private func compare(

@@ -318,7 +318,10 @@ extension SettleTests {
         func target(_ windows: [CuaWindowRef]) -> CuaWindowRef? {
             WindowWatch.focused(pid: 42, frame: frame, among: windows)
         }
-        #expect(target([panel, other, document]) == document)
+        let beside = CuaWindowRef(pid: 42, id: 6, bounds: CGRect(x: 0, y: 50, width: 100, height: 100))
+        #expect(target([beside, document, panel]) == document)
+        #expect(target([panel, document]) == nil)
+        #expect(target([other, document]) == nil)
         #expect(target([panel, other]) == nil)
         #expect(target([document, duplicate]) == nil)
         #expect(target([hidden]) == nil)
@@ -344,6 +347,20 @@ extension SettleTests {
         #expect(!used)
         #expect(stops.withLock { $0 } == 1)
         #expect(clock.elapsed.withLock { $0 } == .zero)
+    }
+
+    @Test("A cancelled watch cannot start capture")
+    func cancelledWindow() async {
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await WindowWatch().capturing(
+                start: { ready in
+                    Issue.record("Started a cancelled capture")
+                    ready(false)
+                }, stop: { done in done() }
+            ) { true }
+        }
+        #expect(await task.value == false)
     }
 
     @Test("Cancellation interrupts startup and shuts down a late capture")

@@ -329,9 +329,13 @@ public struct MacWindows: WindowFinder {
     }
 
     public func topmost(at point: CGPoint) -> CuaWindowRef? {
-        Self.windows(in: Self.list, ours: getpid(), isPrivate: Self.isPrivate, anyLayer: true).first {
+        visible.first {
             $0.bounds.contains(point)
         }
+    }
+
+    var visible: [CuaWindowRef] {
+        Self.windows(in: Self.list, ours: getpid(), isPrivate: Self.isPrivate, anyLayer: true)
     }
 
     var ordinary: [CuaWindowRef] {

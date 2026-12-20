@@ -275,7 +275,14 @@ public struct AccessibilityControls: ControlActing {
             guard ContinuousClock.now < deadline else { return false }
             try await Task.sleep(for: .milliseconds(10))
         }
-        return try fieldValue(handle(number, observation), number: number) == ""
+        return try Self.isBlank(fieldValue(handle(number, observation), number: number))
+    }
+
+    static func isBlank(_ value: String?) throws -> Bool {
+        guard let value else {
+            throw StepRefusal("unable to confirm this field is empty. Do not repeat the same edit. Ask for help.")
+        }
+        return trimmed(value).isEmpty
     }
 
     public func holds(_ number: Int, _ text: String, in observation: Sight) async throws -> Bool {

@@ -19,11 +19,14 @@ final class WindowWatch: NSObject, SCStreamOutput, SCStreamDelegate, Sendable {
     /// A selection panel can sit above TextEdit's focused document at the same window level.
     /// Only for settling, match the unique window at the focused Accessibility frame.
     static func focused(
-        pid: Int32, frame: CGRect, among windows: [CuaWindowRef] = MacWindows().ordinary
+        pid: Int32, frame: CGRect, among windows: [CuaWindowRef] = MacWindows().visible
     ) -> CuaWindowRef? {
         let matches = windows.filter { $0.pid == pid && $0.bounds == frame }
         guard matches.count == 1, let window = matches.first, !window.isPrivate else { return nil }
-        return window
+        // The reference crop includes panels above the document. An isolated frame
+        // would mistake their absence for the change we are waiting to see.
+        let above = windows.prefix { $0.id != window.id }
+        return above.contains { $0.bounds.intersects(frame) } ? nil : window
     }
 
     static func settle(
@@ -59,7 +62,13 @@ final class WindowWatch: NSObject, SCStreamOutput, SCStreamDelegate, Sendable {
 
         let capture = Mutex(stream)
         return await watch.capturing(
-            start: { ready in capture.withLock { $0.startCapture { ready($0 == nil) } } },
+            start: { ready in
+                capture.withLock { stream in
+                    // Cancellation may have already stopped the idle stream under this lock.
+                    guard !Task.isCancelled else { return ready(false) }
+                    stream.startCapture { ready($0 == nil) }
+                }
+            },
             stop: { done in capture.withLock { $0.stopCapture { _ in done() } } }
         ) {
             await watch.sample(target, observer, before, start)

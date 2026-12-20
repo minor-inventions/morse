@@ -85,8 +85,7 @@
                     } catch { failure = error }
                     // Stop all input before closing the disposable apps, including on partial startup.
                     await driver?.stop()
-                    if let browser { await close(browser) }
-                    if let reference { await close(reference.1) }
+                    try await workspace.close(browser, reference?.1)
                     if let failure {
                         guard failure is MailExecutor.WindowUnavailable, attempt == 1 else { throw failure }
                         try Task.checkCancellation()

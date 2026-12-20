@@ -48,6 +48,13 @@ private final class Form: InputDriver, ControlActing, TargetReader {
 }
 
 @Suite struct FieldBatchTests {
+    @Test func blankField() throws {
+        #expect(try AccessibilityControls.isBlank("\n "))
+        #expect(try AccessibilityControls.isBlank(""))
+        #expect(try !AccessibilityControls.isBlank(" 1 "))
+        #expect(throws: StepRefusal.self) { try AccessibilityControls.isBlank(nil) }
+    }
+
     private func run(_ form: Form) async throws -> AgentRun.Ending {
         let fields = ["City", "State"].enumerated().map { index, label in
             AppControl(number: index + 1, role: "text field", label: label, value: nil, frame: .zero)
