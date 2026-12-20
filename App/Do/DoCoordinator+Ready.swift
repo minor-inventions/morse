@@ -45,7 +45,7 @@ extension DoCoordinator {
     /// neither waits until they let go.
     func getReady() {
         lookAhead?.cancel()
-        lookAhead = LookAhead(MacObserver())
+        lookAhead = LookAhead(MacObserver(watchWindows: !drive))
         guard let planner else { return }
         let log = log
         Task.detached {

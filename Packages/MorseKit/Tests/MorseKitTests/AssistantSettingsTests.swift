@@ -66,12 +66,14 @@ import Testing
     @Test("OpenAI uses the key cleanup already saved for OpenAI: one key, one Keychain item")
     func sharesCleanupKey() throws {
         test.providers.cleanup.provider = .openAI
+        test.providers.cleanup.model = CleanupModel.gptLuna.id
         try test.providers.saveKey("sk-openai", for: .api(.openAI))
         settings.brain = .cloud
         settings.cloud = .openAI
         let planner = try #require(try settings.makePlanner() as? ResponsesPlanner)
         #expect(planner.key == "sk-openai")
-        #expect(planner.model == "gpt-6-luna")
+        #expect(planner.model == "gpt-6.1-terra")
+        #expect(test.providers.cleanup.model == CleanupModel.gptLuna.id)
         #expect(test.keys.accounts == ["openai-compatible:api.openai.com"])
     }
 

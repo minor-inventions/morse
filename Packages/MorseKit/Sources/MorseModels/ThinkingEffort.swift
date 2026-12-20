@@ -1,5 +1,5 @@
-/// An explicit override for the assistant's next task. No override keeps Morse's
-/// existing request for each provider, including omission on ChatGPT plans.
+/// An explicit override for the assistant's next task. No override uses the
+/// planner default for the selected provider and model.
 public enum ThinkingEffort: String, CaseIterable, Sendable {
     case none, minimal, low, medium, high, xhigh, max
 

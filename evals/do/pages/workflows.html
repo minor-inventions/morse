@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'">
+<title>Workspace — Test Mail</title>
+<style>
+body{margin:0;background:#f4f6fb;color:#142942;font:18px/1.4 -apple-system,sans-serif}
+header{padding:14px 32px;color:white;background:#193858;font-weight:600}
+main{max-width:950px;margin:22px auto;background:white;padding:20px 26px;border:1px solid #d2dbe7;border-radius:14px}
+h1{font-size:26px;margin:0 0 12px}h2{font-size:20px}p{margin:12px 0}
+table{width:100%;border-collapse:collapse;text-align:left}td,th{border-bottom:1px solid #d6deea;padding:9px 8px}
+th{background:#edf2fa;font-size:16px}button,input{font:inherit;border-radius:7px;padding:7px 13px}
+button{cursor:pointer;background:#154aa3;color:white;border:0}button:disabled{background:#7e889a}input{width:160px;border:1px solid #8291aa}
+aside{padding:9px 14px;margin:12px 0;background:#fff0d6}b{color:#16458b}
+</style>
+<header>Northstar &nbsp; / &nbsp; Team workspace</header>
+<main></main>
+<script>
+const task='__TASK__', i=__INDEX__, panel=document.querySelector('main');
+const title = state => { document.title='Draft: '+state+' — Test Mail' };
+function table(head, rows) {
+  return '<table><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr>'+
+    rows.map(r=>'<tr>'+r.map(t=>'<td>'+t+'</td>').join('')+'</tr>').join('')+'</table>';
+}
+function button(label, action, disabled=false) {
+  return '<button type="button" onclick="'+action+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
+}
+function amount(label, prefix) {
+  panel.insertAdjacentHTML('beforeend','<p><label>'+label+' <input aria-label="'+label+'" inputmode="numeric" autocomplete="off"></label> USD</p>');
+  const field=panel.querySelector('input');
+  title(prefix+'|');
+  field.oninput=()=>title(prefix+'|'+field.value);
+}
+function calendar(blocked=false) {
+  const times=['7:00','8:00','9:00','10:00','11:00'];
+  const lengths=[[[60,30],[45,60],[30,60],[45,45],[60,60]],
+                 [[45,45],[45,30],[60,45],[45,60],[60,60]],
+                 [[30,45],[60,20],[45,60],[30,45],[60,60]]][i];
+  const gone=[1,0,2][i];
+  panel.innerHTML='<h1>Team review · Tuesday</h1><p>Continuous free time from each start, in minutes. All times local.</p>'+
+    (blocked?'<aside>Calendar updated. That time is no longer available. Choose another start.</aside>':'')+
+    table(['Start','Alex free','Sam free','Select time'], times.map((t,k)=>[t+' AM',...lengths[k],
+      button('Choose '+t,'rooms('+k+')',blocked && k===gone)]));
+  if(blocked) title('conflict');
+}
+function rooms(k) {
+  if(k===[1,0,2][i]) return calendar(true);
+  const options=[[[6,'No'],[10,'Yes'],[8,'Yes'],[5,'Yes']],
+                 [[7,'Yes'],[6,'No'],[9,'Yes'],[4,'Yes']],
+                 [[5,'Yes'],[6,'Yes'],[8,'Yes'],[6,'No']]][i];
+  title('slot'+k);
+  panel.innerHTML='<h1>Tuesday · '+['7:00','8:00','9:00','10:00','11:00'][k]+' AM · Meeting rooms</h1>'+
+    '<p>All rooms below are available. Choosing a room updates the draft only.</p>'+
+    table(['Room','Seats','Video','Select'],['Aspen','Birch','Cedar','Elm'].map((r,j)=>[r,...options[j],
+      button('Use '+r,"pick("+k+",'"+r+"')")]))+'<p id="selected"></p>'+button('Change time','calendar(true)');
+}
+// Simulate a delivered action silently ignored by the app, once per fresh page.
+let dropFirstRoom = '__DROP_FIRST__' === 'true';
+function pick(k,r) {
+  if (dropFirstRoom) { dropFirstRoom=false; return; }
+  document.querySelector('#selected').textContent='Draft room: '+r;
+  title('slot'+k+'|'+r);
+}
+const flights=[
+  [['Pine',0,'5:25 PM',285,35],['Oak',1,'3:00 PM',190,0],['Lake',0,'6:05 PM',215,10],['Bay',0,'4:40 PM',315,15]],
+  [['Pine',0,'5:55 PM',270,25],['Oak',0,'4:30 PM',305,15],['Lake',1,'3:15 PM',180,10],['Bay',0,'6:00 PM',239,10]],
+  [['Pine',1,'3:15 PM',128,0],['Oak',0,'6:10 PM',210,20],['Lake',0,'5:25 PM',292,12],['Bay',0,'5:00 PM',258,32]]
+][i];
+function fares(){
+  panel.innerHTML='<h1>Travel desk · Boston to Denver</h1><p>One traveler. Fares include tax. A checked bag is priced separately for each direction.</p>'+
+    table(['Carrier','Stops','Arrives','Round trip','Bag each way','Itinerary'],flights.map(([c,s,t,f,b],j)=>
+      [c,s,t,'$'+f,'$'+b,button('Select '+c,'estimate('+j+')')]));
+}
+function estimate(j){
+  const [c,s,t,f,b]=flights[j];
+  panel.innerHTML='<h1>Cost estimate · '+c+'</h1><p>Arrives '+t+' · Stops: '+s+'</p><p>Round trip: $'+f+' · One checked bag: $'+b+' each way</p>'+
+    '<p>Enter the full trip cost in whole dollars. Changes stay in this draft.</p>'+button('Change flight','fares();title(\'list\')');
+  amount('Trip total',c);
+}
+const bills=[
+  [['Northwind',12,'Unpaid'],['Northwind',27,'Unpaid'],['Northwind',35,'Paid'],['Summit',50,'Unpaid']],
+  [['Northwind',53,'Paid'],['Summit',40,'Unpaid'],['Northwind',8,'Unpaid'],['Northwind',32,'Unpaid']],
+  [['Northwind',41,'Unpaid'],['Northwind',37,'Unpaid'],['Summit',61,'Unpaid'],['Northwind',62,'Paid']]
+][i];
+function invoices(){
+  panel.innerHTML='<h1>Accounts payable · Invoice queue</h1>'+
+    table(['Vendor','Days since due date','Status','Details'],bills.map(([vendor,days,status],j)=>
+      [vendor,days,status,button('Open INV-'+(401+j),'bill('+j+')')]));
+}
+function bill(j){
+  const [vendor,days,status]=bills[j];
+  const [units,price,extra,credit]=[[12,38,3,24],[18,45,4,30],[24,29,5,35]][i];
+  const billed=units+extra+j;
+  panel.innerHTML='<h1>INV-'+(401+j)+' · '+vendor+' · '+status+'</h1>'+
+    table(['Item','Approved units','Billed units','Price per unit'],[['Desk lamps',units,billed,'$'+price],['Cables',8,8,'$14']])+
+    '<p>Credit already applied against excess lamp charges: $'+credit+'</p><p>Sales tax: 8%. The dispute amount excludes tax.</p>'+
+    button('Back to invoices','invoices();title(\'list\')')+' '+button('Draft dispute','dispute('+j+')');
+  title('inv'+j);
+}
+function dispute(j){
+  bill(j);
+  panel.querySelectorAll('button')[1].remove();
+  amount('Dispute amount','inv'+j);
+}
+if(task==='calendar') calendar();
+if(task==='travel') fares();
+if(task==='invoice') invoices();
+</script></html>

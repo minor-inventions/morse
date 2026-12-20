@@ -10,20 +10,32 @@ public protocol CommandExecutor: Sendable {
     /// What the command did (or would do), for the person watching. Throws a `StepRefusal`
     /// for one that can't run against `observation`.
     func perform(_ command: AgentCommand, on observation: Sight) async throws -> String
+    /// True only if a successful perform checks the resulting state locally.
+    func verifies(_ command: AgentCommand, on observation: Sight) -> Bool
     /// Called after each look, while the planner writes; it never delays the run.
     func prepare(_ observation: Sight) async
 }
 
 extension CommandExecutor {
     public var reachesBehind: Bool { false }
+    public func verifies(_ command: AgentCommand, on observation: Sight) -> Bool { false }
     public func prepare(_ observation: Sight) async {}
 }
 
-/// Why a command didn't run.
+/// Why a step could not be completed. Some input may have landed before verification failed.
 public struct StepRefusal: Error, Sendable, Equatable, CustomStringConvertible {
     public let reason: String
 
-    public init(_ reason: String) { self.reason = reason }
+    package let inputPosted: Bool
+
+    public init(_ reason: String) {
+        self.init(reason, inputPosted: false)
+    }
+
+    package init(_ reason: String, inputPosted: Bool) {
+        self.reason = reason
+        self.inputPosted = inputPosted
+    }
 
     public var description: String { reason }
 }

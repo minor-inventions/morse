@@ -68,9 +68,14 @@ public enum Planners {
         }
     }
 
+    /// Shared by ChatGPT and OpenAI Assistant requests. Dictation cleanup has its own defaults.
+    package static func openAIEffort(model: String, override: ThinkingEffort? = nil) -> ThinkingEffort? {
+        override ?? (model == CleanupModel.gptTerra.id ? .low : nil)
+    }
+
     /// OpenAI's Responses API, with the user's API key.
     public static func openAI(model: String, key: String, http: any HTTP = URLSession.cleanup) -> any Planner {
-        ResponsesPlanner(model: model, access: .key(key), http: http)
+        ResponsesPlanner(model: model, access: .key(key), http: http, effort: openAIEffort(model: model))
     }
 
     /// Anthropic's Messages API, with the user's API key.
@@ -84,7 +89,22 @@ extension ModelProviders {
     /// instructions in `instructions` (no system-role input). `renew: false` for a process
     /// other than the app, which uses the current token and never rotates it.
     public func planner(chatGPT id: UUID, model: String, renew: Bool = true) -> any Planner {
-        ResponsesPlanner(model: model, access: .plan(id, chatGPT, renew: renew), http: http)
+        chatGPTPlanner(id, model: model, renew: renew, effort: nil)
+    }
+
+    #if DEBUG
+        /// The model comparison includes omitting effort entirely, even on Terra.
+        package func benchmarkPlanner(_ id: UUID, model: String, effort: ThinkingEffort?) -> any Planner {
+            ResponsesPlanner(model: model, access: .plan(id, chatGPT, renew: true), http: http, effort: effort)
+        }
+    #endif
+
+    private func chatGPTPlanner(
+        _ id: UUID, model: String, renew: Bool, effort: ThinkingEffort?
+    ) -> ResponsesPlanner {
+        ResponsesPlanner(
+            model: model, access: .plan(id, chatGPT, renew: renew), http: http,
+            effort: Planners.openAIEffort(model: model, override: effort))
     }
 }
 
@@ -99,7 +119,7 @@ extension ModelProviders {
             guard let claudeCLI else { throw AssistantError.notSetUp("Claude Code is unavailable.") }
             return ClaudeCLIPlanner(client: claudeCLI, model: model)
         case .chatGPT(let id):
-            return ResponsesPlanner(model: model, access: .plan(id, chatGPT, renew: true), http: http, effort: override)
+            return chatGPTPlanner(id, model: model, renew: true, effort: override)
         case .api(let provider):
             guard provider.assistant != nil else { throw AssistantError.badModel }
             let key = try apiKey(for: selection.connection)
@@ -109,7 +129,8 @@ extension ModelProviders {
             case .chatGPT, .claudeCLI, nil: throw AssistantError.badModel
             case .openAI:
                 return ResponsesPlanner(
-                    model: model, access: .key(key), http: http, effort: override)
+                    model: model, access: .key(key), http: http,
+                    effort: Planners.openAIEffort(model: model, override: override))
             case .anthropic:
                 return AnthropicPlanner(
                     model: model, key: key, http: http, effort: override)
@@ -179,7 +200,8 @@ struct ResponsesPlanner: Planner {
         }
     }
 
-    /// With no override only API keys use the listed low-latency default.
+    /// ChatGPT effort is resolved when the planner is created. API keys also
+    /// use the model catalog's low-latency defaults.
     func request(_ turn: PlannerTurn, token: String) throws -> URLRequest {
         var content: [[String: Any]] = [["type": "input_text", "text": turn.text]]
         if let frame = turn.frame {

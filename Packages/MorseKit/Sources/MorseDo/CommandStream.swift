@@ -77,16 +77,53 @@ struct ReplyTally {
     /// Why `command` must wait for a new look, or nil when it can run now.
     func held(_ command: AgentCommand) -> String? {
         if command.looks { return stale }
-        if case .done = command { return doubt }
+        if case .done = command { return doubt ?? unverified }
+        if case .say = command { return unverified }
         if case .ask = command { return doubt }
         return nil
     }
 
+    /// A later verified field edit cannot prove an earlier selection took effect.
+    private var unverified: String?
+
+    mutating func ran(_ command: AgentCommand, by executor: any CommandExecutor, on sight: Sight) {
+        ran(command, live: executor.isLive, on: sight)
+        guard executor.isLive, executor.reachesBehind, command.acts,
+            !executor.verifies(command, on: sight)
+        else { return }
+        unverified = "check the result on the new screen before claiming success"
+    }
+
+    private var needsSettle = false
+
+    func settleTarget(_ sight: Sight) -> Sight? {
+        guard needsSettle else { return nil }
+        var target = sight
+        if leftWindow { target.settleWindow = nil }
+        return target
+    }
+
+    /// Opening another app or acting outside the window needs the whole display to settle.
+    private var leftWindow = false
+
     /// What a step that ran says about the lines after it.
-    mutating func ran(_ command: AgentCommand, live: Bool) {
+    mutating func ran(_ command: AgentCommand, live: Bool, on sight: Sight) {
+        if live && command.acts { needsSettle = true }
         switch command {
-        case .wait: doubt = doubt ?? "it came after a wait"
-        case .open where live: stale = "open changed the screen"
+        case .wait:
+            // Any pending settle ran during this pause. A later action starts a new one.
+            needsSettle = false
+            doubt = doubt ?? "it came after a wait"
+        case .open where live:
+            needsSettle = true
+            stale = "open changed the screen"
+            leftWindow = true
+        case .click(let p, _, _), .double(let p), .drag(let p, _), .scroll(let p, _, _):
+            if let window = sight.settleWindow, let point = sight.geometry?.point(p),
+                !window.bounds.contains(point)
+            {
+                leftWindow = true
+            }
         default: break
         }
     }

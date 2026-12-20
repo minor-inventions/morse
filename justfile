@@ -156,6 +156,81 @@ test *args:
 prepare-cua:
     scripts/cua.sh prepare
 
+# Background clicks in a disposable window, including the next picture. Needs Screen Recording and Accessibility.
+cua-bench runs="10":
+    scripts/cua.sh ensure
+    swiftc -swift-version 6 scripts/cua-bench/main.swift -o .build/CuaCounter
+    MORSE_CUA_BENCH="$PWD/.build" MORSE_CUA_RUNS={{quote(runs)}} scripts/app-lock.sh just test --filter LiveCuaTests
+
+# Replay local tasks in new TextEdit and Chrome instances, alternating display and window settling.
+window-tasks runs="5":
+    scripts/cua.sh ensure
+    MORSE_WINDOW_TASKS="$PWD" MORSE_WINDOW_RUNS={{quote(runs)}} scripts/app-lock.sh just test --filter LiveWindowTasks
+
+# Local signing overrides apply to the Dev benchmark build only.
+_planner mode runs:
+    if [[ -f .build/benchmark-local.xcconfig && -z "${XCODE_XCCONFIG_FILE:-}" ]]; then export XCODE_XCCONFIG_FILE="$PWD/.build/benchmark-local.xcconfig"; fi; just live-test --here --planner-benchmark {{quote(mode)}} {{quote(runs)}}
+
+# Compare Background paths with real local transcription and Morse Dev's ChatGPT plan.
+planner-tasks runs="6":
+    just _planner tasks {{quote(runs)}}
+
+# Verify the signed Dev app, privacy grants and account selection without a planner request.
+planner-preflight:
+    just _planner preflight 1
+
+# Same live task and native watcher across Terra with effort omitted, Terra none and Luna none.
+planner-models runs="6":
+    just _planner models {{quote(runs)}}
+
+# Replay split and batched field edits through Cua in disposable Chrome, without a cloud planner.
+field-replay runs="3":
+    just _planner fieldReplay {{quote(runs)}}
+
+# Compare Terra with reasoning off, low and medium on a form with two visible fields (uses plan quota).
+planner-fields runs="6":
+    just _planner fields {{quote(runs)}}
+
+# Nine realistic workflow cases with scripted replies, no cloud planner.
+workflow-replay:
+    just _planner workflowReplay 3
+
+# Matched workflow cases on live Terra with reasoning off, low and medium (uses plan quota).
+planner-workflows:
+    just _planner workflows 3
+
+# Acknowledge the first room click but leave the draft unchanged. Nine live Terra trials.
+planner-dropped-selection:
+    just _planner droppedSelection 3
+
+# Script six approval and reimbursement cases across fresh TextEdit and Chrome instances.
+ledger-replay:
+    just _planner ledgerReplay 3
+
+# Live Terra comparison on six multi-app cases. Pass none for just the six baseline trials.
+planner-ledger effort="all":
+    just _planner {{ if effort == "all" { "ledger" } else if effort == "none" { "ledgerNone" } else { error("Use all or none") } }} 3
+
+# Diagnose the three expense reports with live Terra and reasoning off (uses plan quota).
+planner-expenses:
+    just _planner expensesNone 3
+
+# Three scripted ask-and-resume cases, no cloud planner.
+clarification-replay:
+    just _planner clarificationReplay 3
+
+# Nine ambiguous expense trials across Terra none, low and medium (uses plan quota).
+planner-clarification:
+    just _planner clarification 3
+
+# Six matched requests per effort. Use none, reasoning (Low and Medium) or all. Uses plan quota.
+planner-clarification-pairs effort="none":
+    just _planner {{ if effort == "none" { "clarificationPairs" } else if effort == "reasoning" { "clarificationReasoning" } else if effort == "all" { "clarificationAll" } else { error("Use none, reasoning or all") } }} 3
+
+# Eight synthetic forms across three live planner efforts. No UI or input. Uses plan quota.
+planner-decisions:
+    just _planner fieldDecisions 1
+
 # Verify the helper and bundled notices offline. Needs just prepare-cua.
 test-cua-package:
     scripts/test-cua.sh

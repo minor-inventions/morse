@@ -25,7 +25,10 @@ public final class AssistantSettings {
         package var preset: CleanupProvider? { CleanupProvider.all.first { $0.assistant == self } }
         public var name: String { self == .claudeCLI ? ProviderConnection.claudeCLI.name : preset?.name ?? "ChatGPT" }
         var apiConnection: ProviderConnection? { preset.map(ProviderConnection.api) }
-        public var suggestedModel: String { preset?.models.first?.id ?? "" }
+        public var suggestedModel: String {
+            if self == .openAI { return CleanupModel.gptTerra.id }
+            return preset?.models.first?.id ?? ""
+        }
 
         // Older versions default unknown cloud IDs to OpenAI. Store new destinations
         // as distinct brain modes so downgrading switches them off.

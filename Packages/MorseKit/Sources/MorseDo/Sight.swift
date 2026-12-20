@@ -17,6 +17,8 @@ public struct Sight: Sendable {
     public var front: String?
     /// The display's picture, or nil when Morse may not capture it.
     public var picture: Picture?
+    /// Only for local settling. Never used to target input or sent to the planner.
+    var settleWindow: CuaWindowRef?
     public var controls: [AppControl]
     /// Why something is missing, for the person running it: "no Screen Recording".
     public var gaps: [String]

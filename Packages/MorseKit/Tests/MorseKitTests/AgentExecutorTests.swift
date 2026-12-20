@@ -57,6 +57,11 @@ private final class RecordedControls: ControlActing, Sendable {
         return selects
     }
 
+    func readyForTyping(_ number: Int, in observation: Sight) async throws -> Bool {
+        Issue.record("Drive mode should not use the Background field check")
+        return false
+    }
+
     func holds(_ number: Int, _ text: String, in observation: Sight) async throws -> Bool {
         calls.withLock { $0.append("read #\(number)") }
         return holds

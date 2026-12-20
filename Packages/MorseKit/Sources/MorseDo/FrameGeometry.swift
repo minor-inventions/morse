@@ -32,8 +32,12 @@ public struct FrameGeometry: Sendable, Equatable {
         else { return nil }
         let sx = pixels.width / display.width
         let sy = pixels.height / display.height
+        guard pixels.width >= 1, pixels.height >= 1 else { return nil }
+        // Rounding origin and size independently can extend an edge-aligned crop by one pixel.
+        let x = min(pixels.width - 1, ((visible.minX - display.minX) * sx).rounded())
+        let y = min(pixels.height - 1, ((visible.minY - display.minY) * sy).rounded())
         return CGRect(
-            x: ((visible.minX - display.minX) * sx).rounded(), y: ((visible.minY - display.minY) * sy).rounded(),
-            width: max(1, (visible.width * sx).rounded()), height: max(1, (visible.height * sy).rounded()))
+            x: x, y: y, width: min(pixels.width - x, max(1, (visible.width * sx).rounded())),
+            height: min(pixels.height - y, max(1, (visible.height * sy).rounded())))
     }
 }

@@ -11,7 +11,7 @@ public struct ProviderModel: Identifiable, Equatable, Sendable {
 }
 
 extension ModelProviders {
-    /// Requested from Settings only. Catalogs carry no question, screen, or conversation.
+    /// Requested by Settings and the explicit Morse Dev planner preflight. Catalogs carry no question, screen, or conversation.
     public func models(for connection: ProviderConnection) async throws -> [ProviderModel] {
         var request: URLRequest
         switch connection {

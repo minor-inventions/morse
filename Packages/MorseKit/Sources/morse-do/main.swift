@@ -15,7 +15,7 @@ import MorseModels
 //   morse-do --live --cua <path to cua-driver> --text "…"
 //   morse-do --drive --text "…"
 //
-// `--provider openai|anthropic[:model]` (default: openai:gpt-6-luna, or anthropic with only
+// `--provider openai|anthropic[:model]` (default: openai:gpt-6.1-terra, or anthropic with only
 // its key set), `--app <name or bundle ID>` to work in a running app that isn't in front,
 // `--turns N` (1 to 20) to look again after a turn without `done` (default 1 for a dry run, 10 live), `--log <full
 // path>` to add the timings to a file of yours (default: agent-steps.jsonl in ~/Library/Application
@@ -44,7 +44,7 @@ let task = options.task
     switch choice.kind {
     case .openai:
         guard let key = key("OPENAI_API_KEY") else { fail("Set OPENAI_API_KEY, or pick another --provider.") }
-        return Planners.openAI(model: choice.model ?? CleanupModel.gptLuna.id, key: key)
+        return Planners.openAI(model: choice.model ?? AssistantSettings.Cloud.openAI.suggestedModel, key: key)
     case .anthropic:
         guard let key = key("ANTHROPIC_API_KEY") else { fail("Set ANTHROPIC_API_KEY, or pick another --provider.") }
         return Planners.anthropic(model: choice.model ?? CleanupModel.claudeHaiku.id, key: key)
@@ -66,7 +66,8 @@ let log = options.noLog ? nil : options.log.map { StepLog(url: URL(fileURLWithPa
 let live = liveExecutor(options, decisionKey: key("OPENAI_API_KEY"))
 let executor = live?.executor ?? DryRunExecutor()
 let run = AgentRun(
-    task: task, planner: chosen, observer: MacObserver(target: options.app), executor: executor,
+    task: task, planner: chosen, observer: MacObserver(target: options.app, watchWindows: options.mode == .background),
+    executor: executor,
     turns: options.turns, log: log)
 
 let how =

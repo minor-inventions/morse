@@ -109,7 +109,7 @@ public struct Glance: Sendable, Equatable {
         self.init(image)
     }
 
-    init?(_ image: CGImage) {
+    package init?(_ image: CGImage) {
         let (width, height) = (Self.width, Self.height)
         var levels = [UInt8](repeating: 0, count: width * height)
         let drawn = levels.withUnsafeMutableBytes { bytes -> Bool in

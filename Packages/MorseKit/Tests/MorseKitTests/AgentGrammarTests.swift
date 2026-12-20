@@ -215,6 +215,18 @@ import Testing
         #expect(FrameGeometry(pixels: .zero, display: .zero).point(PixelPoint(0, 0)) == nil)
     }
 
+    @Test("An edge-aligned crop stays inside the picture when two half-pixels round up")
+    func alignedCrop() {
+        let display = CGRect(x: -2560, y: 0, width: 2560, height: 1440)
+        let frame = FrameGeometry(pixels: CGSize(width: 1280, height: 720), display: display)
+        #expect(
+            frame.pixelRect(of: CGRect(x: -2535, y: 25, width: 2535, height: 1415))
+                == CGRect(x: 13, y: 13, width: 1267, height: 707))
+        #expect(
+            frame.pixelRect(of: CGRect(x: -1, y: 1439, width: 1, height: 1))
+                == CGRect(x: 1279, y: 719, width: 1, height: 1))
+    }
+
     @Test("A control's frame becomes picture pixels, clipped to the display")
     func rects() {
         #expect(
