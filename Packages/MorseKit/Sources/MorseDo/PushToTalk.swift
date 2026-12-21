@@ -13,6 +13,20 @@ public struct PushToTalk: Equatable, Sendable {
         case transcribing(released: ContinuousClock.Instant)
     }
 
+    public enum Failure: Equatable, Sendable {
+        case recording(SpokenTask.Problem), tooLong, recognition
+
+        public var line: String {
+            switch self {
+            case .recording(.tooShort): "Hold the shortcut while you speak, then release it."
+            case .recording(.quiet), .recording(.nothingHeard): "Didn't catch that."
+            case .recording(.interrupted): "The microphone stopped. Try again."
+            case .recognition: "Couldn't transcribe that. Try again."
+            case .tooLong: "That went past \(Int(PushToTalk.longest)) seconds, so Morse did nothing. Say it shorter."
+            }
+        }
+    }
+
     public enum Step: Equatable, Sendable {
         /// Turn the mic on, dropping any earlier take.
         case listen
@@ -23,7 +37,7 @@ public struct PushToTalk: Equatable, Sendable {
         /// Carry out what was said; `released` is when the key went up.
         case run(String, released: ContinuousClock.Instant)
         /// Nothing runs, and why.
-        case fail(String)
+        case fail(Failure)
     }
 
     /// Seconds: a take that goes past this is dropped, never carried out cut short.
@@ -57,7 +71,7 @@ public struct PushToTalk: Equatable, Sendable {
     public mutating func tooLong() -> Step? {
         guard case .held = state else { return nil }
         state = .idle
-        return .fail("That went past \(Int(Self.longest)) seconds, so Morse did nothing. Say it shorter.")
+        return .fail(.tooLong)
     }
 
     /// The mic's answer: the take's words once the key is up, or why there are none (the mic
@@ -69,8 +83,8 @@ public struct PushToTalk: Equatable, Sendable {
             return .run(text, released: released)
         case (.held, .failure(let error)), (.transcribing, .failure(let error)):
             state = .idle
-            let nothing = error as? SpokenTask.Problem == .nothingHeard
-            return .fail(nothing ? "Didn't catch that." : "The microphone stopped. Try again.")
+            if let problem = error as? SpokenTask.Problem { return .fail(.recording(problem)) }
+            return .fail(.recognition)
         default:
             return nil
         }

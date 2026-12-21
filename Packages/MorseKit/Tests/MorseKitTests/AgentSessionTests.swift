@@ -387,7 +387,7 @@ private struct NoPosting: InputDriver {
         }
         #expect(text == "open gmail" && sent.withLock { $0 } == take.count)
         let silence = [Float](repeating: 0, count: Audio.sampleRate)
-        await #expect(throws: SpokenTask.Problem.nothingHeard) {
+        await #expect(throws: SpokenTask.Problem.quiet) {
             _ = try await SpokenTask.text(silence, interrupted: false) { _ in "x" }
         }
         await #expect(throws: SpokenTask.Problem.interrupted) {

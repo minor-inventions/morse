@@ -444,7 +444,8 @@ you to choose a model; continue with ChatGPT again or pick another account.
 
 ## Do it
 
-By default, hold **⌃⇧Space**, say what you want done, and let go. Morse does it on your Mac. "Open
+By default, hold **⌃⇧Space**, say what you want done, and let go. If Morse captures less than
+a quarter second of audio, it reminds you to hold the shortcut and skips transcription. "Open
 gmail" opens Gmail in your browser; "reply on my way to this message" clicks, types and sends.
 The words show in the pill at the bottom of the screen, the one dictation uses, as you say
 them, then each step as Morse takes it. What Morse says about the request is written there and

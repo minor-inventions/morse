@@ -6,7 +6,8 @@ public enum SpokenTask {
     public enum Problem: Error, Equatable, Sendable {
         /// The mic stopped mid-take.
         case interrupted
-        /// Too short or too quiet to be speech, or the speech model heard no words.
+        case tooShort, quiet
+        /// The speech model ran but returned no words.
         case nothingHeard
     }
 
@@ -17,9 +18,8 @@ public enum SpokenTask {
     ) async throws -> String {
         try Task.checkCancellation()
         guard !interrupted else { throw Problem.interrupted }
-        guard samples.count >= Audio.shortest, Audio.loudness(samples) >= Audio.silence else {
-            throw Problem.nothingHeard
-        }
+        guard samples.count >= Audio.shortest else { throw Problem.tooShort }
+        guard Audio.loudness(samples) >= Audio.silence else { throw Problem.quiet }
         let heard = try await transcribe(samples).trimmingCharacters(in: .whitespacesAndNewlines)
         try Task.checkCancellation()
         guard !heard.isEmpty else { throw Problem.nothingHeard }
