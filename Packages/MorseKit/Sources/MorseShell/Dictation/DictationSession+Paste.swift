@@ -72,6 +72,7 @@ extension DictationSession {
             deliver(spoken, job: job, target: target, cursor: cursor, intent: intent, original: original)
         }
         let result = delivery.result
+        job.pasteReason = Self.pasteReason(result)
         let text = delivery.text
         if case .failed(.badKey) = report, job.matchesCleanup(cleanup), let provider = cleanup.provider {
             providers.rejectKey(.api(provider))

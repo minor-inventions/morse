@@ -371,3 +371,13 @@ health *args:
 [positional-arguments]
 regressions *args:
     @python3 scripts/diagnostics.py regressions "$@"
+
+# Group likely causes with evidence and optionally save synthetic regression cases.
+[positional-arguments]
+investigate *args:
+    @python3 scripts/diagnostics.py investigate "$@"
+
+# Exercise generated cases against MorseKit using synthetic inputs.
+[positional-arguments]
+eval-cases *args:
+    @python3 scripts/diagnostics.py eval-cases "$@"

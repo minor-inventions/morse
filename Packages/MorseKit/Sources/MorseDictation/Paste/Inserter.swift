@@ -41,8 +41,13 @@ public enum Inserter {
     /// after the switch was removed, a running Morse kept "pasting" while macOS refused every
     /// ⌘V). Whether macOS will take a pressed key is asked fresh each time, and never prompts.
     public static func isAllowed(prompt: Bool) -> Bool {
-        AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": prompt] as CFDictionary)
-            && CGPreflightPostEventAccess()
+        canPaste(
+            trusted: AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": prompt] as CFDictionary),
+            postEvents: CGPreflightPostEventAccess())
+    }
+
+    static func canPaste(trusted: Bool, postEvents: @autoclosure () -> Bool) -> Bool {
+        trusted && postEvents()
     }
 
     /// The two answers apart, for the launch log.

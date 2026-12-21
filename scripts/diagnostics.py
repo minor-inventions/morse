@@ -14,6 +14,7 @@ import uuid
 import zipfile
 
 import diagnostic_health as health
+import diagnostic_investigation as investigation
 
 UTC = dt.timezone.utc
 BAD = {"failed", "degraded", "interrupted"}
@@ -29,7 +30,7 @@ HINTS = {
     "renderer": "GeneratedRenderer.swift", "selection": "GeneratedScene.swift",
     "delivery": "DoCoordinator+Visual.swift", "spatial": "GeneratedScene.swift",
 }
-ERRORS = set("failed denied mismatch interrupted noWords digitalSilence copyFailed copied discarded inputUnconfirmed noProgress unavailable blocked stale invalid incomplete limit amounts rejected displayFailed notSetUp badKey badModel busy offline unreachable timeout refused cutOff server unknown".split())
+ERRORS = set("permissionMissing appChanged appUnknown copyForLater failed denied mismatch interrupted noWords digitalSilence copyFailed copied discarded inputUnconfirmed noProgress unavailable blocked stale invalid incomplete limit amounts rejected displayFailed notSetUp badKey badModel busy offline unreachable timeout refused cutOff server unknown".split())
 
 
 def require(condition, message="Invalid diagnostic data"):
@@ -130,6 +131,11 @@ def inspect(args):
         rows = [r for r in rows if stamp(r["started"]) >= cutoff]
     rows.reverse()  # Records started in the same exported second retain insertion order.
     rows.sort(key=lambda r: r["started"], reverse=True)
+    if args.command == "investigate":
+        if args.build:
+            rows = [r for r in rows if r.get("build") == args.build]
+            require(rows, "No records for that build")
+        return investigation.display(investigation.investigate(rows, finding), args.json, args.save_cases)
     if args.command in ("health", "regressions"):
         previous = records(read(Path(args.id))) if args.command == "regressions" else None
         def sample(items, build):
@@ -232,7 +238,8 @@ def replay(args):
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["diagnose","failures","trace","replay","eval-add","health","regressions"])
+    parser.add_argument("command", choices=["diagnose","failures","trace","replay","eval-add","health","regressions","investigate","eval-cases"])
+    parser.add_argument("--save-cases", action="store_true")
     parser.add_argument("id", nargs="?")
     parser.add_argument("source", nargs="?")
     parser.add_argument("--build")
@@ -249,11 +256,15 @@ def main():
     else:
         require(not args.dev and not args.last, "Use a saved capture for replay")
         require(not args.baseline or args.command == "replay", "Only replay accepts a baseline")
-    require(not args.build or args.command in ("health", "regressions"), "Build filters require health or regressions")
+    require(not args.save_cases or args.command == "investigate", "Use --save-cases with investigate")
+    require(not args.build or args.command in ("health", "regressions", "investigate"), "Unsupported build filter")
     require(not args.base_build or args.command == "regressions", "Use --base-build with regressions")
     if args.command == "regressions":
         require(args.id and args.source and not args.last and not args.dev, "Use regressions BASE CURRENT")
-    if args.command in ("diagnose", "failures", "health"):
+    if args.command == "eval-cases":
+        require(args.id and not args.source and not args.dev and not args.last, "Use eval-cases FILE")
+        return investigation.run(Path(args.id))
+    if args.command in ("diagnose", "failures", "health", "investigate"):
         require(not args.source, "Use one source")
         args.source = args.id
     if args.command in ("replay", "eval-add"):
