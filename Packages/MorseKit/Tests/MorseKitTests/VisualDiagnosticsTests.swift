@@ -26,6 +26,25 @@ import Testing
         #expect(store.records.isEmpty)
     }
 
+    @Test func onboarding() {
+        let store = VisualDiagnostics()
+        for page in [Setup.Page.welcome, .microphone, .accessibility, .practice, .draft, .goodbye] {
+            store.setupPage(page)
+        }
+        #expect(store.records.map { $0.events.last?.code } == [.waiting, .waiting, .practice, .completed])
+        #expect(store.records.allSatisfy { $0.outcome == .passedThrough && $0.feature == .onboarding })
+    }
+
+    @Test func systemSignals() throws {
+        let store = VisualDiagnostics()
+        store.signal(.permissions, .accessibility, .blocked)
+        store.begin(feature: .assistant).assistantFailed("AgentError.inputUnconfirmed")
+        store.begin(feature: .assistant).assistantFailed("AssistantError.timeout")
+        store.begin(feature: .assistant).assistantFailed("private request text")
+        #expect(store.records.map { $0.events.last?.code } == [.blocked, .inputUnconfirmed, .timeout, .unknown])
+        #expect(!String(decoding: try store.report(), as: UTF8.self).contains("private request"))
+    }
+
     @Test func diskAndPrivacy() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }

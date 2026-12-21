@@ -2,6 +2,7 @@ import AppKit
 import MorseContext
 import MorseDo
 import MorseModels
+import MorseShell
 import os
 
 extension DoCoordinator {
@@ -9,8 +10,10 @@ extension DoCoordinator {
         do {
             planner = try model.assistant.makePlanner()
         } catch let error as AssistantError {
+            model.diagnostics.signal(.assistant, .planner, .failure(error))
             return Refusal(error.spoken(provider: model.assistant.cloud.name))
         } catch {
+            model.diagnostics.signal(.assistant, .planner, .notSetUp)
             return Refusal(
                 "Pick a model for the assistant in Settings",
                 detail: "Pick a model in Settings → Assistant before using Do it.")
@@ -21,17 +24,20 @@ extension DoCoordinator {
 
     func computerReady(_ model: AppModel) -> Refusal? {
         if !drive, !CuaHelper.bundledVerified {
+            model.diagnostics.signal(.assistant, .control, .unavailable)
             return Refusal(
                 "Background mode needs Cua Driver",
                 detail: "Background mode needs Morse's Cua Driver helper: turn on Drive mode instead.")
         }
         guard AXIsProcessTrusted() else {
+            model.diagnostics.signal(.assistant, .accessibility, .blocked)
             return Refusal("Allow Accessibility in System Settings")
         }
         // Asked once, before the first request, so no run overlaps System Settings. Without
         // it the planner works from the app's controls. Morse reopens once it's switched on.
         if !ScreenFrame.isAllowed, !AppDefaults.shared.bool(forKey: Self.askedScreenKey) {
             AppDefaults.shared.set(true, forKey: Self.askedScreenKey)
+            model.diagnostics.signal(.assistant, .screen, .blocked)
             model.openScreenRecording()
             return Refusal(
                 "Allow Screen Recording, then try again",

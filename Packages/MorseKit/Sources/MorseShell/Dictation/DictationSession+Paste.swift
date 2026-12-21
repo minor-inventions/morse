@@ -18,6 +18,7 @@ extension DictationSession {
         // are in the log line below.
         var summary = "Ready. \(howTo)"
         var problem: String?
+        job.backup = backupSent
         switch report {
         case .cleaned(let cleanTook, let run):
             // Times and names only: when the model started writing, and
@@ -32,6 +33,7 @@ extension DictationSession {
             log.info("cleanup skipped: nothing to clean, nothing sent")
         case .failed(.badKey) where !job.matchesCleanup(cleanup): break
         case .failed(let error):
+            job.cleanupFailed = true
             // The plain text is pasted either way; say why it wasn't cleaned up.
             if error.needsAttention {
                 problem = error.message(provider: cleanup.destination)
@@ -50,6 +52,7 @@ extension DictationSession {
         if let recording = job.chat {
             host.writeDraft(spoken, from: recording)
             trace.finish()
+            job.result = .completed
             showResult(status: summary)
             host.dictated()
             let seconds = Double(samples.count) / Double(Audio.sampleRate)
@@ -76,6 +79,7 @@ extension DictationSession {
         switch result {
         case .paste:
             trace.finish()
+            job.result = .completed
             if let problem {
                 showResult(problem: .cleanup(problem))
             } else {
@@ -83,11 +87,14 @@ extension DictationSession {
                 showResult(status: summary, landed: true)
             }
         case .copyFailed:
+            job.result = .copyFailed
             // Keep ordinary text available in Dictation even if the clipboard refused it.
             showResult(problem: .copyFailed)
         case .copyForLater, .copy(.pasteAppUnknown):
+            job.result = .copied
             host.showCopied(text, revision: delivery.revision)
         case .copy(let reason), .discard(let reason):
+            if case .discard = result { job.result = .discarded } else { job.result = .copied }
             if reason.fix?.action == .accessibility { host.askForAccessibilityOnce() }
             showResult(problem: reason)
         }

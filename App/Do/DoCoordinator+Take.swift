@@ -30,6 +30,7 @@ extension DoCoordinator {
         case .run(let task, let released):
             start(task, released: released)
         case .fail(let why):
+            model?.diagnostics.signal(.assistant, .transcribe, .failed)
             mic.cancel()
             session.couldNotStart(why)
         }
@@ -43,9 +44,11 @@ extension DoCoordinator {
         // Spoken, it isn't the chat's: the chat stays down.
         model.chatFollowsRun = false
         guard let engine = model.speechModels.engine else {
+            model.diagnostics.signal(.assistant, .modelLoad, .unavailable)
             return Refusal("The speech model isn't ready yet")
         }
         guard model.micAccess == .allowed else {
+            model.diagnostics.signal(.assistant, .microphone, .blocked)
             if model.micAccess == .notAsked { Task { await model.askForMic() } }
             return Refusal("Allow the microphone in System Settings")
         }

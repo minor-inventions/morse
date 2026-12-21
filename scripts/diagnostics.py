@@ -13,17 +13,23 @@ import tempfile
 import uuid
 import zipfile
 
+import diagnostic_health as health
+
 UTC = dt.timezone.utc
 BAD = {"failed", "degraded", "interrupted"}
 OUTCOMES = BAD | set("running playback passedThrough clarification committed recovered stopped".split())
 EXPECT = "rendered invalid incomplete limit control stages visibility motion slider assembly joint rewind".split()
 HINTS = {
+    "audio": "DictationSession.swift", "transcribe": "Pipeline.swift", "cleanup": "Pipeline.swift",
+    "paste": "DictationSession+Paste.swift", "modelLoad": "SpeechModels.swift", "download": "LocalLibrary.swift",
+    "microphone": "AppModel+Setup.swift", "accessibility": "AppModel+Setup.swift", "screen": "AppModel+Setup.swift",
+    "control": "DoCoordinator+Ready.swift", "planner": "AgentSession.swift",
     "privacy": "VisualSession.swift", "routing": "VisualRoute.swift",
     "generation": "VisualSession.swift", "validation": "Flow.swift",
     "renderer": "GeneratedRenderer.swift", "selection": "GeneratedScene.swift",
     "delivery": "DoCoordinator+Visual.swift", "spatial": "GeneratedScene.swift",
 }
-ERRORS = set("blocked stale invalid incomplete limit amounts rejected displayFailed notSetUp badKey badModel busy offline unreachable timeout refused cutOff server unknown".split())
+ERRORS = set("failed denied mismatch interrupted noWords digitalSilence copyFailed copied discarded inputUnconfirmed noProgress unavailable blocked stale invalid incomplete limit amounts rejected displayFailed notSetUp badKey badModel busy offline unreachable timeout refused cutOff server unknown".split())
 
 
 def require(condition, message="Invalid diagnostic data"):
@@ -66,16 +72,19 @@ def records(data):
         row["started"] = stamp(row["started"]).isoformat()
         require(row["route"] in ("draw", "edit", "guide", "act", "local", "clarify"))
         require(type(row["chat"]) is bool and isinstance(row["events"], list) and len(row["events"]) <= 80)
-        require(set(row) <= set("id chat durationMS events model outcome provider route started kind".split()))
+        require(set(row) <= set("id chat durationMS events model outcome provider route started kind feature build".split()))
+        require(row.get("feature", "visual") in ("visual", "dictation", "practice", "assistant", "onboarding",
+                                                  "permissions", "speechModel", "download"))
+        require(re.fullmatch(r"[0-9.]{1,32}", row.get("build", "0")))
         for name in ["model", "provider", "kind"]:
             require(re.fullmatch(r"[a-zA-Z0-9 ./_+-]{1,100}", row.get(name, "other")))
-        require(type(row.get("durationMS", 0)) is int)
+        require(type(row.get("durationMS", 0)) is int and row.get("durationMS", 0) >= 0)
         for event in row["events"]:
-            require(set(event) <= set("ms stage code quality attempt bytes".split()))
+            require(set(event) <= set("ms stage code quality attempt bytes spanMS".split()))
             for name in ("stage", "code", "quality"):
                 require(re.fullmatch("[A-Za-z]{1,32}", event.get(name, "none")))
-            for name in ("ms", "attempt", "bytes"):
-                require(type(event.get(name, 0)) is int)
+            for name in ("ms", "attempt", "bytes", "spanMS"):
+                require(type(event.get(name, 0)) is int and event.get(name, 0) >= 0)
             require("stage" in event and "code" in event and "ms" in event)
     return rows
 
@@ -88,7 +97,7 @@ def select(rows, prefix):
 
 
 def finding(row):
-    if row["outcome"] == "interrupted":
+    if row["outcome"] == "interrupted" and not any(e["code"] == "interrupted" for e in row["events"]):
         return "interrupted", "VisualDiagnostics.swift"
     events = row["events"]
     issues = [e for e in events if e["code"] in ERRORS and e["stage"] not in ("delivery", "selection")]
@@ -98,6 +107,8 @@ def finding(row):
         return row["outcome"], "DoCoordinator+Visual.swift"
     e = issues[-1]
     code = e.get("quality", e["code"])
+    if row.get("feature") == "assistant" and e["stage"] == "privacy":
+        return "privacy." + code, "AgentRun.swift"
     source = "SpatialQuality.swift" if "quality" in e else HINTS.get(e["stage"], "DoCoordinator+Visual.swift")
     return e["stage"] + "." + code, source
 
@@ -119,15 +130,31 @@ def inspect(args):
         rows = [r for r in rows if stamp(r["started"]) >= cutoff]
     rows.reverse()  # Records started in the same exported second retain insertion order.
     rows.sort(key=lambda r: r["started"], reverse=True)
+    if args.command in ("health", "regressions"):
+        previous = records(read(Path(args.id))) if args.command == "regressions" else None
+        def sample(items, build):
+            if build:
+                items = [r for r in items if r.get("build") == build]
+                require(items, "No records for that build")
+            builds = sorted({r.get("build", "legacy") for r in items})
+            require(previous is None or len(builds) <= 1, "Mixed builds. Specify --base-build and/or --build.")
+            return items, builds
+        rows, builds = sample(rows, args.build)
+        base_builds = []
+        if previous is not None:
+            previous, base_builds = sample(previous, args.base_build)
+        result = health.report(rows, finding, previous)
+        result.update(builds=builds, baselineBuilds=base_builds)
+        return health.display(result, args.json)
     if args.command == "trace":
         row = select(rows, args.id)[0]
         if args.json:
             print(json.dumps(row))
         else:
-            print(row["id"], row["started"], row["provider"], row["model"], row["route"], row["outcome"])
+            print(row["id"], row["started"], row.get("feature","visual"), row.get("provider","other"), row.get("model","other"), row["route"], row["outcome"])
             for event in row["events"]:
                 print(f'{event["ms"]:>7} ms', event["stage"], event["code"],
-                      " ".join(f"{k}={event[k]}" for k in ("attempt","quality","bytes") if k in event))
+                      " ".join(f"{k}={event[k]}" for k in ("attempt","quality","bytes","spanMS") if k in event))
         return
     failures = []
     for row in rows:
@@ -142,7 +169,7 @@ def inspect(args):
     if args.command == "diagnose":
         print(dict(collections.Counter(r["outcome"] for r in rows)))
         for row in rows[:5]:
-            print(row["started"], row["id"][:8], row["route"], row["outcome"], row.get("durationMS", "-"), "ms")
+            print(row["started"], row["id"][:8], row.get("feature","visual"), row["route"], row["outcome"], row.get("durationMS", "-"), "ms")
         print("Failure signals", dict(collections.Counter(f["signal"] for f in failures)))
     for item in failures:
         print(item["started"], item["id"][:8], item["outcome"], item["signal"], item["inspect"])
@@ -205,9 +232,11 @@ def replay(args):
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["diagnose","failures","trace","replay","eval-add"])
+    parser.add_argument("command", choices=["diagnose","failures","trace","replay","eval-add","health","regressions"])
     parser.add_argument("id", nargs="?")
     parser.add_argument("source", nargs="?")
+    parser.add_argument("--build")
+    parser.add_argument("--base-build")
     parser.add_argument("--last")
     parser.add_argument("--dev", action="store_true")
     parser.add_argument("--json", action="store_true")
@@ -220,7 +249,11 @@ def main():
     else:
         require(not args.dev and not args.last, "Use a saved capture for replay")
         require(not args.baseline or args.command == "replay", "Only replay accepts a baseline")
-    if args.command in ("diagnose", "failures"):
+    require(not args.build or args.command in ("health", "regressions"), "Build filters require health or regressions")
+    require(not args.base_build or args.command == "regressions", "Use --base-build with regressions")
+    if args.command == "regressions":
+        require(args.id and args.source and not args.last and not args.dev, "Use regressions BASE CURRENT")
+    if args.command in ("diagnose", "failures", "health"):
         require(not args.source, "Use one source")
         args.source = args.id
     if args.command in ("replay", "eval-add"):

@@ -214,6 +214,8 @@ final class AppModel {
         scheduleHistoryExpiry()
         keyMonitor.onEvent = { [weak self] event, action in self?.handle(event, for: action) }
         dictation.host = self
+        dictation.diagnostics = diagnostics
+        observeModelLoads()
         doing.model = self
         library.searchEnabled = localFiles.enabled
         localFiles.onEnabledChange = { [weak self] enabled in

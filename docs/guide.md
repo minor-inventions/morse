@@ -857,11 +857,14 @@ entries hidden by an app filter. Clearing history leaves a running task alone. I
 corrections, steps and reply become a new entry when the task ends. These controls only affect Morse’s
 own history.
 
-**Export Diagnostics…** in the menu bar saves a ZIP for troubleshooting drawings.
-It contains the last 100 routing and drawing traces at most, including timestamps,
-chat or shortcut entry, known provider and model names, timing, validation and recovery
-codes, and app and Mac configuration. Unknown model IDs are withheld. These traces
-exclude prompts, replies, generated code, screenshots, credentials and audio. Morse
+**Export Diagnostics…** in the menu bar saves a ZIP with up to 100 recent traces.
+It covers dictation and paste, setup and permissions, model loads and downloads,
+assistant steps and drawings. It includes timestamps, chat or shortcut entry,
+known provider and model names, timings, diagnostic codes, app build and Mac
+configuration. Codes can indicate silence, possible clipping, a clipboard fallback,
+permission status or the type of app signature. Unknown model IDs are withheld.
+The traces exclude dictated text, prompts, replies, action contents, generated
+code, screenshots, credentials and audio. Morse
 doesn't upload the file. Choose a local folder if you don't want your cloud storage
 provider to sync it. Review the ZIP before sharing.
 

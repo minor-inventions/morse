@@ -219,6 +219,8 @@ import Testing
     @Test("A download that didn't match Morse's hashes is told apart, and says so plainly")
     func downloadDidntMatch() async {
         let models = makeModels()
+        var results: [SpeechModels.LoadResult] = []
+        models.onLoad = { _ in { results.append($0) } }
         await models.start()
         await loader.fail(.verbatim)
         await models.choose(.verbatim)
@@ -227,6 +229,7 @@ import Testing
         await loader.failCheck(.multilingual)
         await models.choose(.multilingual)
         #expect(models.failedCheck)
+        #expect(results.suffix(2) == [.failed, .mismatch])
         #expect(models.engine?.name == "Parakeet Clean")
         #expect(
             models.failure

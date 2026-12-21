@@ -21,6 +21,12 @@ extension DictationSession {
     final class ReleasedTake {
         let id: Int
         let trace = Trace()
+        let released = Date()
+        let epoch: Int?
+        var result: VisualDiagnostics.Code = .cancelled
+        var cleanupFailed = false
+        var backup = false
+        var speechID = "other"
         let practice: SetupDraft?
         let chat: Chat.Draft.Recording?
         let privacy: TakePrivacy
@@ -31,6 +37,7 @@ extension DictationSession {
         private(set) var withheldCleanup = false
 
         init(_ model: DictationSession) {
+            epoch = model.diagnostics?.epoch
             id = model.takes.lastID
             chat = model.chatTake
             practice = model.practiceTake
@@ -74,11 +81,13 @@ extension DictationSession {
         Task {
             let job = recording.take
             if recording.interrupted {
+                job.result = .interrupted
                 await recoverInterrupted(recording.samples, job: job)
             } else {
                 await transcribe(recording)
             }
             takes.remove(job.id)
+            await diagnose(recording)
         }
     }
 

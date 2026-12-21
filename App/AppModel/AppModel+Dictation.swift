@@ -9,6 +9,7 @@ extension AppModel: DictationHost {
     func listen(front: FrontApp?) {
         guard dictationEnabled else { return trigger.reset() }
         guard speechModels.engine != nil else {
+            diagnostics.signal(.dictation, .modelLoad, .unavailable)
             status = "Still getting ready. Try again in a moment."
             return trigger.reset()
         }

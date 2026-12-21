@@ -127,6 +127,8 @@ public struct ModelPlan: Sendable {
 
 @Observable @MainActor
 public final class LocalLibrary {
+    public enum TransferResult { case ready, failed, cancelled }
+    @ObservationIgnored public var onDownload: ((LocalAsset) -> (@MainActor (TransferResult) -> Void))?
     public let appIndex: AppIndex?
     public var searchEnabled = true {
         didSet {
@@ -209,6 +211,7 @@ public final class LocalLibrary {
         }
         progress = nil
         failure = nil
+        let finish = onDownload?(asset)
         active = asset
         generation += 1
         let mine = generation
@@ -230,7 +233,9 @@ public final class LocalLibrary {
                 try Task.checkCancellation()
                 unfinishedRemovals.remove(asset)
                 ready.insert(asset)
+                finish?(.ready)
             } catch {
+                finish?(Task.isCancelled ? .cancelled : .failed)
                 ready.remove(asset)
                 if !Task.isCancelled { failure = asset }
             }

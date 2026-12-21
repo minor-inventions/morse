@@ -337,7 +337,7 @@ phone-test:
 phone-gen:
     cd iPhone && xcodegen generate --quiet
 
-# Summarize local drawing traces or a diagnostic ZIP (--last 1h, --json, --dev).
+# Summarize local traces or a diagnostic ZIP (--last 1h, --json, --dev).
 [positional-arguments]
 diagnose *args:
     @python3 scripts/diagnostics.py diagnose "$@"
@@ -361,3 +361,13 @@ replay *args:
 [positional-arguments]
 eval-add *args:
     @python3 scripts/diagnostics.py eval-add "$@"
+
+# Summarize outcomes and latency by feature, route and model.
+[positional-arguments]
+health *args:
+    @python3 scripts/diagnostics.py health "$@"
+
+# Compare two diagnostic exports. Exit 1 for an alert, 3 for insufficient data.
+[positional-arguments]
+regressions *args:
+    @python3 scripts/diagnostics.py regressions "$@"
