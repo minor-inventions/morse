@@ -60,6 +60,12 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: python3 scripts/beta_publish.py promote ".build/stable/$VERSION" "$BETA" "$RUNNER_TEMP/notes.md"
 
+      - name: Request Homebrew sync after publication
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_DISPATCH_TOKEN }}
+        run: bash scripts/notify-homebrew.sh
+
   # Its own job, so the token that can write to this repository never meets the build tools.
   tag:
     needs: stable

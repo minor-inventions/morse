@@ -79,6 +79,20 @@ stable build containing the setting. Pick **Beta** in **Settings → Updates**.
 Picking **Stable** resumes stable checks; Sparkle never downgrades an installed build, so the
 page says the beta stays until a newer stable release.
 
+## Homebrew delivery
+
+After publication, each workflow requests `update-morse.yml` on the
+[Homebrew tap](https://github.com/minor-inventions/homebrew-tap). Configure
+`HOMEBREW_DISPATCH_TOKEN` in the `beta-release` environment with a fine-grained token
+scoped to **only** `minor-inventions/homebrew-tap` with Actions read and write.
+Keep the release publisher's token scoped to the releases repository.
+
+The tap resolves both channels itself. The stable cask follows the latest stable
+release and `morse@beta` follows the beta appcast. Check **Update Morse casks**
+in the tap's Actions history to confirm delivery. If dispatch fails or the token
+is absent, the publisher warns and the tap still runs daily. Retry the tap workflow
+directly without republishing Morse.
+
 ## Each stable release
 
 1. Pick the beta: one testers have been running. The list is

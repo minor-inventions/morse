@@ -47,10 +47,20 @@ open it and drag Morse to Applications. Or with Homebrew:
 brew install --cask minor-inventions/tap/morse
 ```
 
+For the latest published beta, use this command instead once the
+[tap](https://github.com/minor-inventions/homebrew-tap) lists `morse@beta`:
+
+```bash
+brew install --cask minor-inventions/tap/morse@beta
+```
+
+Both casks install the same app. If Homebrew manages your current copy, quit Morse
+and uninstall that cask before switching. Pick **Beta** in **Settings → Updates**
+to keep receiving beta builds.
+
 You need macOS 15 (Sequoia) or later on Apple Silicon. On first launch Morse downloads its
 speech model (Parakeet Clean, about 440 MB) and walks you through setup. It checks for
-updates about once a day and asks before installing one. To get betas, pick **Beta**
-under **Settings → Updates** ([how](docs/guide.md#beta-updates)).
+updates about once a day and asks before installing one ([update channels](docs/guide.md#beta-updates)).
 
 Dictation is free and open source. No account or subscription is needed. During setup
 you can try polishing a practice draft locally or use your own ChatGPT plan or API key.

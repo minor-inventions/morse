@@ -63,3 +63,17 @@ refuses "is Morse Dev, not Morse:" "$(fake_app dev-name/Morse.app fyi.savi.morse
 grep -q '^    MORSE_BUNDLE_ID: fyi.savi.morse.dev$' project.yml || { echo "project.yml's default build isn't Morse Dev"; exit 1; }
 python3 scripts/test-beta-publish.py
 scripts/test-beta-ship.sh
+
+# Exercise the post-publication hook without GitHub credentials or network access.
+cat > "$fake/gh" <<'STUB'
+#!/usr/bin/env bash
+[[ "$*" == 'workflow run update-morse.yml --repo minor-inventions/homebrew-tap --ref main' ]] || exit 1
+echo dispatched
+exit "${dispatch_status:-0}"
+STUB
+chmod +x "$fake/gh"
+export PATH="$fake:$PATH"
+[[ "$(GH_TOKEN='' bash scripts/notify-homebrew.sh)" == ::warning::* ]]
+[[ "$(GH_TOKEN='test' bash scripts/notify-homebrew.sh)" == dispatched ]]
+[[ "$(dispatch_status=1 GH_TOKEN='test' bash scripts/notify-homebrew.sh)" == *::warning::* ]]
+echo "Homebrew notifications: 3 cases pass"

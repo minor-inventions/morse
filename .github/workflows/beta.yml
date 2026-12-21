@@ -190,3 +190,9 @@ jobs:
           # Reads whether the merge queue's checks passed on this commit, before publishing.
           CHECKS_TOKEN: ${{ github.token }}
         run: python3 scripts/beta_publish.py publish "$VERSION"
+
+      - name: Request Homebrew sync after publication
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_DISPATCH_TOKEN }}
+        run: bash scripts/notify-homebrew.sh
