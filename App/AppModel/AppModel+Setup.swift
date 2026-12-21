@@ -32,6 +32,7 @@ extension AppModel {
         #endif
         if Setup.takeResume(in: AppDefaults.shared) {
             log.notice("setup: resuming after Accessibility restart")
+            diagnostics.signal(.onboarding, .accessibility, .resumed, outcome: .passedThrough)
             resumingAccessibility = true
             setupOpen = true
             return true
@@ -83,6 +84,7 @@ extension AppModel {
     private func logGrants() {
         let mic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized ? "allowed" : "not allowed"
         let grants = Inserter.grants
+        recordGrants(trusted: grants.trusted, keys: grants.postEvents)
         let paste = grants.trusted && grants.postEvents ? "allowed" : "not allowed"
         log.notice(
             "launch: microphone \(mic, privacy: .public), accessibility \(paste, privacy: .public) (trusted \(grants.trusted, privacy: .public), keys \(grants.postEvents, privacy: .public))"
@@ -101,7 +103,9 @@ extension AppModel {
     /// Setup's Allow: macOS's microphone dialog, only from this button.
     func askForMic() async {
         guard AppDefaults.launch.acceptsInput else { return }
-        _ = await AVCaptureDevice.requestAccess(for: .audio)
+        let allowed = await AVCaptureDevice.requestAccess(for: .audio)
+        diagnostics.signal(
+            .permissions, .microphone, allowed ? .granted : .denied, outcome: allowed ? .committed : .failed)
     }
 
     /// Setup's Open Accessibility, and the pill's Allow…: the page, with Morse's icon beside
@@ -179,7 +183,17 @@ extension AppModel {
         _ page: PrivacyPage, granted: @escaping @MainActor () -> Bool, then: (@MainActor () -> Void)? = nil
     ) {
         NSWorkspace.shared.open(page.url)
-        privacyHelper.show(page, granted: granted, then: then)
+        let stage: VisualDiagnostics.Stage =
+            switch page {
+            case .accessibility: .accessibility
+            case .screenRecording: .screen
+            case .microphone: .microphone
+            }
+        diagnostics.signal(.permissions, stage, .requested, outcome: .passedThrough)
+        privacyHelper.show(page, granted: granted) { [weak self] in
+            self?.diagnostics.signal(.permissions, stage, .granted, outcome: .committed)
+            then?()
+        }
     }
 
     /// Bring the real pill into the handoff, even when replaying setup.
@@ -219,6 +233,8 @@ extension AppModel {
             fail(.askedForMic)
             Task { [weak self] in
                 let allowed = await AVCaptureDevice.requestAccess(for: .audio)
+                self?.diagnostics.signal(
+                    .permissions, .microphone, allowed ? .granted : .denied, outcome: allowed ? .committed : .failed)
                 guard let self, currentProblem == .askedForMic else { return }
                 if allowed { dismissProblem() } else { fail(.micNotAllowed) }
             }

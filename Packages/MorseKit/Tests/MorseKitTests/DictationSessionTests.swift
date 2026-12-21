@@ -155,9 +155,57 @@ import Testing
         #expect(mic.stops.withLock { $0 } == 1)
     }
 
-    @Test("A released reply reaches the original draft without touching history")
-    func draftDelivery() throws {
+    @Test func emptyAudioVersusNoWords() async throws {
+        for amplitude: Float in [0, 0.25] {
+            let session = session()
+            await session.speechModels.start()
+            let job = try release(session)
+            let samples = [Float](repeating: amplitude, count: 16000)
+            await session.transcribe(
+                .init(take: job, samples: samples, interrupted: false, levels: TakeLevels(samples)))
+            #expect(job.result == (amplitude == 0 ? .digitalSilence : .noWords))
+        }
+    }
+
+    @Test func diagnosticsPrivacyAndFailures() async throws {
         let session = session()
+        let store = VisualDiagnostics()
+        session.diagnostics = store
+        let job = try release(session)
+        let samples: [Float] = [0, 1, -1, 1]
+        let recording = DictationSession.Recording(
+            take: job, samples: samples, interrupted: false, levels: TakeLevels(samples))
+        job.trace.measure("transcribe") {}
+        job.trace.measure("sensitive arbitrary label") {}
+        job.result = .noWords
+        await session.diagnose(recording)
+        let row = try #require(store.records.last)
+        #expect(row.events.last?.code == .noWords)
+        #expect(row.events.contains { $0.code == .nearFullScale })
+        #expect(row.events.contains { $0.stage == .transcribe && $0.spanMS != nil })
+        #expect(!String(decoding: try store.report(), as: UTF8.self).contains("sensitive"))
+        job.result = .completed
+        job.cleanupFailed = true
+        await session.diagnose(recording)
+        #expect(store.records.last?.outcome == .degraded)
+        job.result = .interrupted
+        await session.diagnose(recording)
+        #expect(store.records.last?.outcome == .interrupted)
+        store.clear()
+        await session.diagnose(recording)
+        #expect(store.records.isEmpty)
+        let secret = DictationSession.ReleasedTake(session)
+        secret.result = .completed
+        _ = secret.privacy.check(current: nil, passwordField: true) { _ in false }
+        await session.diagnose(.init(take: secret, samples: samples, interrupted: false, levels: nil))
+        #expect(store.records.isEmpty)
+    }
+
+    @Test("A released reply reaches the original draft without touching history")
+    func draftDelivery() async throws {
+        let session = session()
+        let diagnostics = VisualDiagnostics()
+        session.diagnostics = diagnostics
         let host = DraftHost()
         session.host = host
         let run = UUID()
@@ -169,6 +217,11 @@ import Testing
             "keep going", samples: [], changes: [], job: job, cleanup: nil, by: nil, backupSent: false, signals: [])
         #expect(host.draft.destination == .reply(run))
         #expect(host.draft.text == "keep going")
+        await session.diagnose(.init(take: job, samples: [], interrupted: false, levels: nil))
+        let row = try #require(diagnostics.records.first)
+        #expect(row.chat && row.outcome == .committed && row.feature == .dictation)
+        #expect(row.durationMS == job.trace.total?.milliseconds)
+        #expect(!String(decoding: try diagnostics.report(), as: UTF8.self).contains("keep going"))
         #expect(host.phase == .idle)
     }
 }

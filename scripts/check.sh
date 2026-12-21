@@ -121,6 +121,7 @@ if wants static; then
     run package-resolved ok "" scripts/resolved-guard.sh
     if ((script_tests)); then
         run boundaries-tests ok "" python3 scripts/test-boundaries.py
+        run diagnostics-tests ok "" python3 scripts/test_diagnostics.py
         run guardrails ok "" scripts/test-guardrails.sh
         run checks-scope ok "" scripts/test-checks-scope.sh
         run ci-mtimes ok "" scripts/test-ci-mtimes.sh
@@ -129,7 +130,7 @@ if wants static; then
         run beta ok "" scripts/test-beta.sh
         run beta-symbols ok "" scripts/test-beta-symbols.sh
     else
-        echo "script tests skipped: boundaries-tests, guardrails, checks-scope, ci-mtimes, ci-rebuild, dev-launch, beta, beta-symbols"
+        echo "script tests skipped: boundaries-tests, diagnostics-tests, guardrails, checks-scope, ci-mtimes, ci-rebuild, dev-launch, beta, beta-symbols"
     fi
 fi
 # A fresh worktree borrows the package downloads another checkout already has (no network).

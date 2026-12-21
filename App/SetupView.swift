@@ -129,6 +129,7 @@ struct SetupView: View {
         polishing = false
         if next == .practice { draft = SetupDraft(); polished = "" }
         model.setupDraft = next == .practice ? draft : nil
+        if next != step, !AppDefaults.snapshotting { model.diagnostics.setupPage(next) }
         step = next
     }
 

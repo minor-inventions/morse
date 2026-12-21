@@ -696,7 +696,7 @@ unzip -p "Morse Diagnostics.zip" manifest.json
 unzip -p "Morse Diagnostics.zip" traces.json
 ```
 
-Schema 1 lists records oldest first. Start with the last relevant UTC timestamp and
+Schema 1 lists records in recorder insertion order. Dictation is added after delivery. Start with the last relevant UTC timestamp and
 trace UUID. Each event has elapsed milliseconds from the request start. For 3D,
 attempts 0 and 1 are primary and repair, 2 and 3 are alternate and repair. The native
 path starts again at 0 after a format switch. Look for the earliest rejection on
@@ -738,6 +738,55 @@ signals point to code to inspect, not a proven root cause. A successful request
 may include a rejected candidate. Inspect the full trace for parallel attempts.
 The CLI uses Python 3's standard library. Run `python3 scripts/test_diagnostics.py`
 for reader tests.
+
+### Local health and build comparisons
+
+Run these from the checkout. No tracing service or separate UI is required.
+
+```sh
+just health --dev --last 1h
+just health "Morse Diagnostics.zip" --json
+just regressions before.zip after.zip --json
+just regressions combined.zip combined.zip --base-build 301 --build 302
+```
+
+A missing feature means a legacy visual trace. The launch observation separates
+microphone authorization, Accessibility trust and permission to post keys.
+The signing flag describes the running signature, without verifying its identity.
+Setup records waits, resumes, practice and completion. Repeated requests can
+indicate a permission loop. A request alone doesn't establish denial.
+Model switches distinguish a verification mismatch from other load failures.
+Assistant step events carry no action text. Check the first failed stage with
+`just trace` and the ID from the health report.
+
+For dictation, `spanMS` is time spent in a stage. The successful total uses the
+existing key-release-to-paste or draft-delivery clock. Clipboard fallbacks count
+toward degraded results but are excluded from paste latency. Secure takes skip
+the post-processing report. A zero-valued audio window or three consecutive
+near-full-scale samples are hints. They don't prove lost samples, clipping or
+missing words. No transcript is available for measuring word accuracy.
+Visual time to first text uses the first observed token across attempts.
+Assistant release to first action can include speech recognition before planning.
+
+Compare independent samples on comparable hardware and workloads. The report
+groups by feature, route, chat entry, provider and model. Unknown values share
+`other`. Prefer known models for comparisons. Use build filters on mixed archives.
+Development builds can reuse the same build number. Keep separate exports and
+check sample counts. Both sides exclude shared IDs. Only committed, recovered,
+degraded, failed and interrupted records count. Failures include interruptions.
+Fallback rate measures degraded outcomes. Stages count at most once per trace.
+
+The initial alert rules require ten samples per side. A rate must rise by at
+least ten percentage points with at least two affected requests. Median latency
+needs ten timed samples per side and p95 needs twenty. Either must increase by
+at least 25% and 100 ms. These are triage thresholds, not significance tests.
+The JSON includes a representative trace ID and before/after values for each
+alert. Use a separately captured replay with `just eval-add` for executable
+visual cases. Metadata alone cannot reproduce a user's request.
+
+The Python command exits 1 for a regression, 2 for invalid input, 3 if no group
+has enough comparable samples, and 0 for no alerts in eligible groups. Inspect
+individual group statuses for gaps. Script tests run in the CI script suite.
 
 ### Capturing a new reproduction
 

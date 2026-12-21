@@ -15,6 +15,8 @@ import Testing
             for await _ in verification.stream {}
             throw CleanupError.localUnavailable
         }
+        var results: [LocalLibrary.TransferResult] = []
+        library.onDownload = { _ in { results.append($0) } }
         defer { verification.continuation.finish() }
         let job = try #require(library.download(asset))
         await library.refresh { [asset, .voice(.kokoro)] }
@@ -25,6 +27,7 @@ import Testing
         #expect(!library.ready.contains(asset))
         let retry = try #require(library.download(asset))
         await retry.value
+        #expect(results == [.failed, .failed])
     }
 
     @Test("A failed text load is evicted even after its only waiter leaves")

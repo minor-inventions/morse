@@ -35,6 +35,7 @@ public protocol DictationHost: AnyObject {
 /// cleanup choice on release. The assistant uses only the shared audio queue and models.
 @MainActor
 public final class DictationSession {
+    public weak var diagnostics: VisualDiagnostics?
     public weak var host: (any DictationHost)?
     let audio: DispatchQueue
     let recorder = Recorder()
@@ -89,6 +90,7 @@ public final class DictationSession {
     public func listen(front: FrontApp?, practice: SetupDraft? = nil) -> Bool {
         guard let host, let take = takes.begin() else { return false }
         guard host.micAllowed() else {
+            diagnostics?.signal(.dictation, .microphone, .blocked)
             takes.remove(take)
             return false
         }
@@ -161,6 +163,7 @@ public final class DictationSession {
             guard takes.awaitingAudio(take) else { return }
         }
         takes.remove(take)
+        diagnostics?.signal(.dictation, .audio, .unavailable)
         host?.fail(.micWontStart, detail: message)
     }
 
@@ -250,7 +253,11 @@ public final class DictationSession {
             }
             // A password, or anything said under the front app's secure input, never goes to a provider.
             guard isCurrent(job) else { return }
-            guard let speech = speechModels.engine else { return showResult(problem: .modelFailed) }
+            guard let speech = speechModels.engine else {
+                job.result = .unavailable
+                return showResult(problem: .modelFailed)
+            }
+            job.speechID = speechModels.active?.id ?? "other"
             let secret = job.privacy.refresh(field: false)
             let samples = recording.samples
             let pipeline = pipeline(speech: speech, job: job)
@@ -263,13 +270,17 @@ public final class DictationSession {
             guard isCurrent(job) else { return }
             switch result.outcome {
             case .skip(.micBlocked):
+                job.result = .digitalSilence
                 showResult(problem: .noSound)
             case .skip(let why):
+                job.result =
+                    recording.levels?.digitalSilence == true ? .digitalSilence : (why == .silence ? .silence : .noWords)
                 logUnanswered(recording, silence: why == .silence)
                 showResult(status: why == .silence ? "Didn't hear anything. \(howTo)" : "Didn't catch any words.")
             case .paste(let draft):
                 if let practice = job.practice {
                     guard !job.privacy.refresh() else { return showResult(status: howTo) }
+                    job.result = .completed
                     practice.text = draft
                     showResult(status: howTo, landed: true)
                     host?.dictated()
@@ -309,6 +320,7 @@ public final class DictationSession {
             }
         } catch {
             guard isCurrent(job) else { return }
+            job.result = .failed
             showResult(problem: .transcribeFailed)
         }
     }

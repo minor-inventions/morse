@@ -8,7 +8,7 @@ extension AppModel {
         panel.allowedContentTypes = [.zip]
         panel.nameFieldStringValue = "Morse Diagnostics.zip"
         panel.message =
-            "Save up to 100 recent routing and drawing traces with timings, model and system details. No prompts, drawings or screenshots. Nothing is uploaded."
+            "Save up to 100 recent traces for dictation, assistant, drawings, permissions and models. Includes timings and system details. No audio, messages, drawings or screenshots. Nothing is uploaded."
         NSApp.activate(ignoringOtherApps: true)
         panel.begin { [weak self] response in
             guard response == .OK, let url = panel.url, let self else { return }

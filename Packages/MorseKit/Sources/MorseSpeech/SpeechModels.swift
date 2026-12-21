@@ -15,6 +15,10 @@ public final class SpeechModels {
         @Sendable (SpeechModel, _ progress: @escaping @MainActor @Sendable (LoadStep) -> Void) async throws ->
         any SpeechToText
 
+    /// Observe a load without exposing the loader's error description.
+    public enum LoadResult { case ready, failed, mismatch, cancelled }
+    @ObservationIgnored public var onLoad: ((SpeechModel) -> (@MainActor (LoadResult) -> Void))?
+
     public struct Loading: Equatable, Sendable {
         public var model: SpeechModel
         /// 0...1, for the whole load: download (if any) and getting the model ready.
@@ -150,6 +154,9 @@ public final class SpeechModels {
             return
         }
 
+        let finish = onLoad?(model)
+        var result = LoadResult.cancelled
+        defer { finish?(result) }
         let mine = generation
         loading = Loading(model: model, progress: 0)
         let loader = loader
@@ -171,6 +178,7 @@ public final class SpeechModels {
         do {
             let engine = try await task.value
             guard generation == mine else { return }
+            result = .ready
             loaded = engine
             active = model
             loading = nil
@@ -187,6 +195,7 @@ public final class SpeechModels {
             slow = nil
             failure = "Couldn't load \(model.downloadModel.name): \(error.localizedDescription)"
             failedCheck = error is ModelDidntMatch
+            result = failedCheck ? .mismatch : .failed
             log.error("couldn't load \(model.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
             if let active { save(active) }
             settle()

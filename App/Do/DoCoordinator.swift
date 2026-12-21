@@ -59,6 +59,7 @@ final class DoCoordinator {
     @ObservationIgnored var drive = false
     /// Drive mode: the user's own input stops the task.
     @ObservationIgnored private lazy var takeover = DoTakeover { [weak self] in self?.session.takeOver() }
+    @ObservationIgnored var assistantTrace: VisualDiagnostics.Trace?
     @ObservationIgnored var loggedFirst = false
     @ObservationIgnored let log = Log.make("do")
     /// Set once Morse has asked macOS for Screen Recording, so it never asks again.
@@ -109,7 +110,10 @@ final class DoCoordinator {
         let standard = KeyBindings(one: .assistantDefault)
         shortcut = KeyBindings.load(from: AppDefaults.shared, key: Self.keyPreference, default: standard).one
         session.onChange = { [weak self] phase in self?.changed(phase) }
-        session.onStep = { [weak self] step, progress in self?.record?.turn.record(step, progress: progress) }
+        session.onStep = { [weak self] step, progress in
+            self?.assistantTrace?.event(.control, .step)
+            self?.record?.turn.record(step, progress: progress)
+        }
         session.onShow = { [weak self] pointing in self?.guide.show(pointing) }
         watch()
     }
@@ -284,6 +288,7 @@ final class DoCoordinator {
         let opener = model.opener()
         let trace = call == nil ? liveTrace() : nil
         let observer = MacObserver(watchWindows: !drive)
+        beginAssistantTrace(model, fromChat: fromChat, planner: planner)
         session.start(task, released: released) { hooks in
             let say: @Sendable (String) -> Void = { [weak self] text in
                 hooks.say(text)
