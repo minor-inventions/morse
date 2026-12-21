@@ -122,6 +122,7 @@ if wants static; then
     if ((script_tests)); then
         run boundaries-tests ok "" python3 scripts/test-boundaries.py
         run diagnostics-tests ok "" python3 scripts/test_diagnostics.py
+        run quality-tests ok "" python3 scripts/test_quality.py
         run guardrails ok "" scripts/test-guardrails.sh
         run checks-scope ok "" scripts/test-checks-scope.sh
         run ci-mtimes ok "" scripts/test-ci-mtimes.sh
@@ -130,7 +131,7 @@ if wants static; then
         run beta ok "" scripts/test-beta.sh
         run beta-symbols ok "" scripts/test-beta-symbols.sh
     else
-        echo "script tests skipped: boundaries-tests, diagnostics-tests, guardrails, checks-scope, ci-mtimes, ci-rebuild, dev-launch, beta, beta-symbols"
+        echo "script tests skipped: boundaries-tests, diagnostics-tests, quality-tests, guardrails, checks-scope, ci-mtimes, ci-rebuild, dev-launch, beta, beta-symbols"
     fi
 fi
 # A fresh worktree borrows the package downloads another checkout already has (no network).
@@ -139,8 +140,11 @@ if wants tests; then
     # CI builds from a cache and never reads the index, so it writes none.
     index=""
     [[ $ci == true ]] && index=--disable-index-store
+    # Require actual results from every quality suite in the existing test pass.
+    rm -f "$logs/quality.xml" "$logs/quality-swift-testing.xml"
     run tests tests_summary '^✘|: error:|^error:|fatal error|Fatal error' \
-        bash -c "cd Packages/MorseKit && swift test --force-resolved-versions $index"
+        bash -c 'cd Packages/MorseKit && swift test --force-resolved-versions --xunit-output "$1" $2' _ "$logs/quality.xml" "$index"
+    run quality-coverage ok "" python3 scripts/quality.py --ci-results "$logs/quality.xml"
 fi
 if wants build; then
     run build ok 'error:|warning:|BUILD FAILED' just "$build_recipe"

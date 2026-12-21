@@ -1,0 +1,7 @@
+interface:
+  display_name: "Morse Debug"
+  short_description: "Investigate Morse traces and verify fixes"
+  default_prompt: "Use $morse-debug to investigate a Morse failure and verify the fix."
+
+policy:
+  allow_implicit_invocation: false

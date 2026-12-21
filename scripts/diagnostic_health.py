@@ -122,7 +122,7 @@ def report(rows, finding, baseline=None):
                                        checks=[e["stage"] + "." + e["code"] for e in grants["events"][1:]]))
 
 
-def display(result, as_json):
+def display(result, as_json, *, exit_on_alert=True):
     if as_json:
         print(json.dumps(result, sort_keys=True))
     else:
@@ -145,6 +145,8 @@ def display(result, as_json):
                         print("   ", stage, stats["p50MS"], stats["p95MS"], "ms")
                     for signal, example in p["examples"].items():
                         print("   ", signal, example["trace"][:8], example["inspect"])
+    if not exit_on_alert:
+        return
     if result["status"] == "regression":
         raise SystemExit(1)
     if result["status"] == "insufficient":
