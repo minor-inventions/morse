@@ -39,6 +39,7 @@ final class PillPanel {
         var opensChat = false
         /// The chat above the card, oldest first.
         var chat: [Chat.Turn] = []
+        var canvas: VisualPanel?
         var expansion = Chat.Expansion()
         var canExpand: Bool {
             if case .assistant(.confirming) = chatPill { return false }

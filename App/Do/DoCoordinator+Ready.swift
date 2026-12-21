@@ -4,13 +4,8 @@ import MorseDo
 import MorseModels
 import os
 
-/// Getting ready for a request: whether it can run, and, while the user talks, the planner's
-/// connection and the first look, so the first step doesn't wait for them.
 extension DoCoordinator {
-    /// Whether a request can run now (a planner, the driver, Accessibility, Screen Recording
-    /// asked once), or why not, said before the user speaks or sends.
-    func ready(_ model: AppModel) -> Refusal? {
-        // What can't work is said before the user speaks, not after.
+    func ready(_ model: AppModel, computer: Bool = true) -> Refusal? {
         do {
             planner = try model.assistant.makePlanner()
         } catch let error as AssistantError {
@@ -21,6 +16,10 @@ extension DoCoordinator {
                 detail: "Pick a model in Settings → Assistant before using Do it.")
         }
         drive = AppDefaults.shared.bool(forKey: Self.driveKey)
+        return computer ? computerReady(model) : nil
+    }
+
+    func computerReady(_ model: AppModel) -> Refusal? {
         if !drive, !CuaHelper.bundledVerified {
             return Refusal(
                 "Background mode needs Cua Driver",
@@ -41,11 +40,8 @@ extension DoCoordinator {
         return nil
     }
 
-    /// While the user talks: the planner's connection opens and the first look starts, so
-    /// neither waits until they let go.
+    /// Warm only the provider connection. The words decide whether we need a screen.
     func getReady() {
-        lookAhead?.cancel()
-        lookAhead = LookAhead(MacObserver(watchWindows: !drive))
         guard let planner else { return }
         let log = log
         Task.detached {
@@ -56,13 +52,7 @@ extension DoCoordinator {
         }
     }
 
-    func dropLook() {
-        lookAhead?.cancel()
-        lookAhead = nil
-    }
-
-    /// `just live-do` launches Morse with MORSE_LIVE_TRACE naming a file in its own temporary
-    /// folder, for each request's steps in words (`LiveTrace`). Debug and live-test builds only.
+    /// Debug and live-test traces only.
     func liveTrace() -> LiveTrace? {
         #if DEBUG || LIVE_TEST
             let environment = ProcessInfo.processInfo.environment

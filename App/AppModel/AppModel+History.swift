@@ -33,6 +33,8 @@ extension AppModel {
     func clearHistory() {
         dictation.forgetPrevious()
         suggestedSpelling = nil
+        doing.resetVisuals()
+        doing.visualPacing.clear()
         recent.removeAll()
         if chatFollowsRun && doing.showsEnding { doing.dismissEnding() }
         if pill.showsChat { showPill() }

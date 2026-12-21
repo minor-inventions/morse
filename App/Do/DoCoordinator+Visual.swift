@@ -1,0 +1,195 @@
+import Foundation
+import MorseModels
+import MorseShell
+
+extension DoCoordinator {
+    /// Never forward a saved drawing after a relaunch, a credential change or Clear.
+    func resetVisuals() {
+        refinement?.cancel()
+        editableRevision = nil
+        canvas.close()
+        if drawing {
+            record = nil
+            visuals.stop()
+            session.dismiss()
+        }
+    }
+
+    func startVisual(
+        _ text: String, fromChat: Bool, model: AppModel, planner: any Planner,
+        allowed: @escaping @MainActor () -> Bool = VisualSession.maySend
+    ) -> Bool {
+        refinement?.cancel()
+        let history = model.recent
+        let context = VisualRoute.context(history: history.entries)
+        let last = history.entries.first(where: \.isAssistant)?.visual
+        let inline = context == .drawing && last?.flow.revision == editableRevision ? last?.flow : nil
+        if let response = canvas.command(text, fromChat: fromChat, inline: inline) {
+            quiet()
+            lastSaid = nil
+            choices = nil
+            drawing = true
+            record = nil
+            let generation = model.assistant.selectionRevision
+            let ticket = canvas.cue
+            session.answer(text) { [weak self, weak model] in
+                guard let canvas = self?.canvas, canvas.askingWhy, let flow = canvas.current,
+                    let last, last.flow.revision == flow.revision, flow.revision == self?.editableRevision,
+                    last.provider == planner.provider, last.model == planner.model,
+                    let stages = flow.scene?.narration, let index = canvas.frame.focus
+                else { return response }
+                var context = stages
+                if let sim = flow.scene?.simulation {
+                    context.append(canvas.readout(sim))
+                }
+                let answer = await VisualSession.explain(
+                    text, title: flow.title, stages: context,
+                    selected: index, planner: planner
+                ) {
+                    canvas.cue == ticket && canvas.current?.revision == flow.revision
+                        && model?.assistant.selectionRevision == generation && allowed()
+                }
+                guard canvas.cue == ticket, canvas.current?.revision == flow.revision else { return "Stopped" }
+                canvas.frame.explanation = answer
+                return answer ?? response
+            }
+            return true
+        }
+        let entry: VisualRoute.Entry = fromChat ? .chat : .shortcut
+        let route = VisualRoute.choose(text, context: context, entry: entry)
+        guard route == .draw || route == .edit || route == .clarify else { return false }
+        drive = false
+        choices = nil
+        lastSaid = nil
+        drawing = true
+        record = (Chat.Live(id: history.nextID, request: text, steps: []), nil)
+        let generation = model.assistant.selectionRevision
+        session.answer(text) { [weak self, weak model] in
+            guard let self, let model, model.assistant.selectionRevision == generation else { return "Stopped" }
+            if route == .clarify { return "Do you mean the drawing or an action on your Mac? Please name the target." }
+            if route == .edit && (last == nil || last?.flow.revision != editableRevision) {
+                return "Please describe a new diagram. I can’t send this saved drawing to the current model."
+            }
+            let (updates, sender) = AsyncStream<VisualSession.Result>.makeStream()
+            let race = GeneratedScene.Race { item in sender.yield(.answer(item)) }
+            let draft =
+                route == .draw && SpatialProgram.requested(text)
+                ? canvas.beginDraft(id: history.nextID, inline: fromChat) : nil
+            defer {
+                race.stopPreviews()
+                if let draft { canvas.endDraft(draft) }
+            }
+            if let draft {
+                race.pacing = visualPacing
+                race.persist = model.keepHistory
+                race.onPreview = { [weak self, weak model, weak draft] data in
+                    guard let self, let draft, self.canvas.draft === draft,
+                        model?.assistant.selectionRevision == generation, allowed()
+                    else { return }
+                    draft.show(data)
+                }
+            }
+            let work = Task { @MainActor [self] () -> VisualSession.Result in
+                let result = await GeneratedScene.resolve(
+                    text, route: route, last: last, planner: planner,
+                    allowed: { model.assistant.selectionRevision == generation && allowed() },
+                    progress: { [weak self] title in
+                        guard !Task.isCancelled, model.assistant.selectionRevision == generation else { return }
+                        self?.session.answerPreview("Drawing " + title + "…")
+                    }, race: race
+                ) {
+                    guard !Task.isCancelled, model.assistant.selectionRevision == generation else { return .stopped }
+                    return await visuals.respond(
+                        text, entry: entry, context: context, history: history, planner: planner, allowed: allowed
+                    ) { [weak self] summary in
+                        self?.session.answerPreview(summary)
+                    }
+                }
+                sender.yield(result)
+                sender.finish()
+                return result
+            }
+            let result = await withTaskCancellationHandler {
+                var iterator = updates.makeAsyncIterator()
+                return await iterator.next() ?? .stopped
+            } onCancel: {
+                work.cancel()
+            }
+            guard !Task.isCancelled, model.assistant.selectionRevision == generation else {
+                work.cancel(); return "Stopped"
+            }
+            switch result {
+            case .answer(let visual):
+                guard visual.commit(text, into: &model.recent) else {
+                    work.cancel(); return "The drawing changed. Please try again."
+                }
+                record = nil
+                editableRevision = visual.flow.revision
+                if model.keepHistory { model.saveHistory() }
+                if route == .edit, canvas.current?.revision == last?.flow.revision {
+                    canvas.update(visual.flow)
+                    if !fromChat && canvas.window == nil { canvas.present(visual.flow, fromChat: false) }
+                } else if !fromChat {
+                    canvas.present(visual.flow, fromChat: false)
+                } else {
+                    canvas.close()
+                }
+                let playback = canvas.cue
+                refinement = Task { @MainActor [weak self, weak model] in
+                    let final = await withTaskCancellationHandler {
+                        await work.value
+                    } onCancel: {
+                        work.cancel()
+                    }
+                    guard case .answer(let selected) = final, let self, let model,
+                        !Task.isCancelled, model.assistant.selectionRevision == generation,
+                        self.editableRevision == visual.flow.revision,
+                        race.mayUpdate(visual, originalCue: playback, currentCue: self.canvas.cue),
+                        allowed()
+                    else { return }
+                    if selected != visual {
+                        guard model.recent.selectVisual(visual, with: selected) else { return }
+                        self.editableRevision = selected.flow.revision
+                        if model.keepHistory { model.saveHistory() }
+                        if self.canvas.current?.revision == visual.flow.revision { self.canvas.update(selected.flow) }
+                        self.refresh()
+                    }
+                    let visual = selected
+                    let samples = visual.flow.scene?.program.flatMap { race.frames[$0] }
+                    race.frames.removeAll()
+                    let canReview = { @MainActor [weak self, weak model] in
+                        guard let self, let model, !Task.isCancelled,
+                            model.assistant.selectionRevision == generation,
+                            self.editableRevision == visual.flow.revision,
+                            model.recent.entries.first(where: \.isAssistant)?.visual == visual,
+                            visual.flow.scene?.program == nil || self.canvas.cue == playback
+                        else { return false }
+                        return allowed()
+                    }
+                    let replacement: VisualAttachment?
+                    if visual.flow.scene?.program != nil {
+                        replacement = await SceneCritic.refine(
+                            visual, request: text, planner: planner, allowed: canReview, cached: samples)
+                    } else {
+                        replacement = await VisualSession.refine(
+                            visual, request: text, planner: planner, allowed: canReview,
+                            assess: { await VisualReview.assess($0, request: text) })
+                    }
+                    guard let improved = replacement, canReview(),
+                        model.recent.refineVisual(visual, with: improved)
+                    else { return }
+                    self.editableRevision = improved.flow.revision
+                    if model.keepHistory { model.saveHistory() }
+                    if self.canvas.current?.revision == visual.flow.revision, self.canvas.frame.image == nil {
+                        self.canvas.update(improved.flow)
+                    }
+                }
+                return visual.flow.summary
+            case .fallback(let why): return why
+            case .route: return "Please describe a new diagram. This model can’t use the previous drawing."
+            case .stopped: return "Stopped"
+            }
+        }
+        return true
+    }
+}

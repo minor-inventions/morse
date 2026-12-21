@@ -30,6 +30,21 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
         }
 
         private func run(into folder: URL) async {
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_MECHANISMS"] == "1" {
+                do { try await mechanisms(folder) } catch {
+                    try? Data(String(describing: error).utf8).write(to: folder.appendingPathComponent("error.txt"))
+                    log.error("snapshot failed for mechanisms")
+                }
+                return log.notice("snapshots done")
+            }
+            if let source = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_REPLAY"] {
+                await replay(folder, source: URL(fileURLWithPath: source))
+                return log.notice("snapshots done")
+            }
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_VISUALS"] == "1" {
+                await shootVisuals(folder)
+                return log.notice("snapshots done")
+            }
             let page = AppDefaults.shared.string(forKey: MainWindow.pageKey)
             let speechModel = model.speechModels.chosen
             let keys = model.keys

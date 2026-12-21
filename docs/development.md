@@ -121,6 +121,229 @@ milliseconds, never text.
   `MorseShell/Dictation/DictationSession.swift`. The session runs each take, checks
   privacy and routes the result to the chat draft or the original app. `App/Do/` wires ⌃⇧Space to the agent: push-to-talk, its capsule and countdown,
   Settings → Assistant → Computer use.
+- For the simulation and narration evals, use empty local directories and
+  wait for `done` in each report before the next launch. The first run sends
+  six synthetic prompts to the selected planner and can incur provider charges.
+  Replays use the resulting synthetic programs. Never use private conversations
+  for these debug fixtures. The tour replay records the local voice buffers
+  and rendered frames, with muted speaker output and no microphone.
+  Keep the local output out of git.
+
+  ```sh
+  mkdir -p .context/{models,simulation,tour}
+  just run --here MORSE_VISUAL_EVAL="$PWD/.context/models" MORSE_SIMULATION=live
+  # After models/live.txt completes
+  just run --here MORSE_VISUAL_EVAL="$PWD/.context/simulation" MORSE_SIMULATION_REPLAY="$PWD/.context/models"
+  # After simulation/results.txt completes
+  just run --here MORSE_VISUAL_EVAL="$PWD/.context/tour" MORSE_TOUR_REPLAY="$PWD/.context/models"
+  # After tour/tour.txt completes
+  just run --here
+  ```
+
+- `MorseVisuals` validates diagram streams and lays out the graph. MorseShell routes
+  requests and attaches validated revisions to chat history. Run `just test --filter Visual`
+  and `just snapshots .context/visuals MORSE_SNAPSHOT_VISUALS=1` for the scripted diagram,
+  expanded panel, edited companion and exported PNG. Use an empty output folder.
+  For generated Three.js, create an empty folder at `.context/programs` and
+  run `just run --here MORSE_VISUAL_EVAL="$PWD/.context/programs" MORSE_WORKER_TEST=1`.
+  This Debug evaluation sends six synthetic prompts to the selected planner
+  and can incur charges. Review live.txt, worker.txt, the saved frame samples,
+  restored previews and engine GIF. Add `MORSE_ALL_GIFS=1` for six-second
+  GIFs of all six programs, including during offline replay. Use `MORSE_RETRY=4`
+  to rerun only the city prompt live. Add `MORSE_EXPLORATION=1 MORSE_ALL_GIFS=1`
+  to the live command for a fresh engine and three independent edits from that
+  same revision. Inspect the four clips, stage focus PNGs, notes and live.txt.
+  This run briefly opens a drawing window. Use those flags with offline replay
+  to retest playback and stage selection on the saved synthetic programs.
+  For the live speed comparison, use `MORSE_WORKER_TEST=1 MORSE_SPEED=1 MORSE_ALL_GIFS=1`
+  with a fresh evaluation folder. This sends eight synthetic tasks plus any repairs.
+  Case 0 creates the shared engine. Cases 1–3 rewrite it for explosion, transparency
+  and failure. Cases 4–6 request the same edits with the current edit policy.
+  Structural edits such as exploded views use a full rewrite.
+  Case 7 draws a new engine with concise generation instructions. After case 0,
+  requests run concurrently. Compare live.txt header_ms (first valid model title)
+  and ready_ms (through local validation, including retries, before export).
+  These single samples include provider and queue variability.
+  For a mixed quality run use `MORSE_WORKER_TEST=1 MORSE_QUALITY=1 MORSE_ALL_GIFS=1`.
+  This runs the four exploration cases and five independent subjects. The engine
+  is the parent for all three edits. Inspect live.txt for retries, check the
+  numbered notes against the animations and compare slider names. Use
+  `MORSE_WORKER_TEST=offline MORSE_QUALITY=1` with `MORSE_PROGRAM_REPLAY` set to
+  that live folder to rerun the nine local checks without model calls.
+  The 960×480 probe samples two times at 35% and 100%. Each frame needs 2,304
+  pixels different from the corner. At least 96 pixels must change with time
+  at 35% and with the slider at either time. Both tests use an absolute RGB
+  difference sum above 36. The thresholds screen out very small changes.
+  Inspect the actual output for fidelity, framing and mechanical correctness.
+  For the custom 3D vision review benchmark use an empty folder and
+  `just run --here MORSE_VISUAL_EVAL="$PWD/.context/critic" MORSE_CRITIC=1`.
+  This sends 20 synthetic prompts to the selected planner with up to one
+  generation retry and two additional review calls per case. Seven requests
+  can run concurrently. Use `MORSE_RETRY=3,4` to select cases. Inspect live.txt
+  for generation and background review milliseconds and planner call counts.
+  Numbered JPEGs show originals (a) and available candidates (b), in order
+  of start, 1.37 s, maximum, 1.37 s at maximum, left, right, elevated,
+  3.14 s and 1.37 s at minimum. In review.json
+  the anonymous judge's A is the candidate only when candidateFirst is true.
+  The judge must prefer the candidate, neither 0–10 score may decrease and
+  the combined gain must be at least two. Scores are not independent validation.
+  imageBytes counts JPEG inputs before transport encoding, not billed tokens.
+  To compare generation latency use a new directory and
+  `just run --here MORSE_VISUAL_EVAL="$PWD/.context/latency" MORSE_CRITIC=1 MORSE_LATENCY=1`.
+  This debug run rotates four first attempts per subject across eight concurrent lanes.
+  The baseline uses the current primary prompt. A adds a 650-token target, B adds
+  reusable geometry helpers to A, and C adds a parallel four-color palette request
+  to B. There are 80 scene requests, 20 palette requests and up to 60 blind comparisons.
+  No retries or second drafts. In live.txt firstText, header, code and ready are
+  cumulative milliseconds. Assembly and render are incremental. Bytes measures
+  assembled JS, not token cost. Use `python3 scripts/visual_latency.py .context/latency`
+  after completion. Median timings include only validated scenes. within25 counts
+  successes in 25 seconds or less out of all 20. Scores are mean paired differences
+  from baseline on the same subject. Check failures and missing votes separately.
+  For the shorter scene contract with lathe, tube and radial instancing, switch
+  to `MORSE_LATENCY=2` in a fresh folder. The selected assistant handles both
+  arms and the randomized review. Keep the same provider and model throughout.
+  This runs 20 baseline and 20 experimental attempts plus at most 20 reviews.
+  The summary also reports paired timings for subjects that passed both arms.
+  Compare results per model. A text-only provider may yield no image votes.
+  The shorter contract is experimental and excludes edits and repairs.
+  For progressive rendering use `MORSE_LATENCY=3` with a new folder. This
+  compares the default single-attempt prompt against the same prompt with
+  two optional `// @view` markers inside build. Each complete marker line
+  allows a new offline worker to render a static copy of the preceding
+  statements. Only the full program receives the usual final checks.
+  N-preview-K.jpg and .ms contain each captured draft and elapsed milliseconds.
+  The summary counts early drafts only for valid scenes, before validation.
+  Inspect images for recognizability. The blind judge sees final views only.
+  For the model pacing benchmark use `MORSE_LATENCY=4` in a fresh folder.
+  The control requests two checkpoints and E requests one early silhouette.
+  Both use the selected model and the full validation path. N-arm-preview-K.ms
+  records wall time to each still. The summary reports firstVisual as the first
+  draft or the validated drawing when no earlier draft rendered. usefulLead
+  counts drafts at least three seconds ahead of validation. Compare valid counts
+  and randomized final-scene votes alongside timing. Each subject runs once per arm.
+  For a renderer-only comparison use `MORSE_CRITIC=1` with
+  `MORSE_RENDER_BASE` pointing to a previous latency run containing the
+  synthetic N-base.txt and N-base.jpg files. Use a fresh output folder.
+  This replays the same 20 programs and sends their old and new nine-view
+  sheets to the selected model for up to 20 randomized comparisons. The
+  original headers are unavailable, so this checks motion and basic
+  visibility but cannot revalidate named controls or required labels.
+  Never use private scenes or other input folders for this debug recipe.
+  Add `MORSE_GEAR_STUDY=1` to the live direct run for one explicit 24/36
+  tooth pair and camera arc study. Check the generated code for helper
+  usage. The ordinary clock prompt leaves that choice to the model.
+  For the six manipulation cases run the live worker eval with `MORSE_DIRECT=1`.
+  To evaluate progressive selection, add `MORSE_CHOICE=1` to the live direct
+  run. Three prompts run at once. Each requests two independent drafts.
+  N-blind.json records time to each validated draft in milliseconds, selected
+  branch, and the comparison when available. The attempts array records each
+  draft and repair with timestamps relative to request start, including first
+  nonempty text, complete title, parsed code and successful validation.
+  Missing timestamps indicate a stage was not reached. In the choice run
+  header_ms is the first valid title from either branch. The app announces
+  only one title and still requires a validated scene before publication.
+  The primary draft alone requests checkpoints. Choice runs use an isolated
+  profile. Set `MORSE_PACING_SEED` to the absolute path of a previous standard
+  six-scene choice run for the same provider and model to replay its timings
+  before the run. Each blind JSON records the chosen mode. No evaluation
+  updates the user’s profile. previewMS records the
+  transient stills delivered before either branch validated a scene.
+  No checkpoint adds a provider request. Edits and repairs skip them. In N-blind.jpg the alternate is
+  the upper three rows if candidateFirst is true. firstReadyMS measures
+  validation through the first publish callback, excluding UI composition.
+  ready_ms in live.txt measures completed selection. retriesSkipped counts
+  repairs avoided after either draft passed. Set MORSE_SCENE_KIT=1 in a
+  separate debug run to evaluate the optional fifth argument to build,
+  with metal, mesh, radial and part helpers. The same model judges its own
+  work. This run stops at selection and skips background revision. Use a
+  separate run for the baseline comparison below.
+  For a randomized comparison, also set `MORSE_BLIND_BASELINE` to an earlier
+  direct run's absolute directory containing six synthetic numbered programs.
+  Use a different empty output folder. This mode runs background review and
+  one additional anonymous model vote per case. It re-renders both programs
+  with the current renderer by default. To measure a renderer change, first
+  replay the synthetic programs on the old build with `MORSE_WORKER_TEST=offline`,
+  `MORSE_PROGRAM_REPLAY` pointing to their directory and `MORSE_FREEZE_VIEWS=1`.
+  Check replay.txt for six passes. On the new build use that output folder
+  as the blind baseline with `MORSE_FREEZE_VIEWS=1`. This sends the nine saved
+  JPEG frames per case in the comparison sheet. Use only the unmodified
+  synthetic replay output. In N-blind.jpg the top three rows are A and
+  the bottom three B. N-blind.json records the vote and whether A is the new
+  scene (candidateFirst). Check for comparison failures separately from PASS,
+  which covers generation, archive, rendering and playback. Use only synthetic
+  inputs that may be shared as renders with the selected provider.
+  To replay the generated files, create a separate empty output folder and run
+  `just run --here MORSE_VISUAL_EVAL="$PWD/.context/interaction" MORSE_INTERACTION_REPLAY="$PWD/.context/programs"`.
+  This offline run opens synthetic test windows, records only those windows and
+  scene frames, and writes interaction.txt. The program can declare up to two
+  additional slider names in `extras`. Its update function receives an array
+  of two normalized numbers as the third argument, each initially 0.5. Probe
+  checks vary each named control independently. Set `userData.part` on a mesh
+  or its ancestor to the corresponding stage name. `userData.label` can sit on
+  a separate anchor. A solo render must differ by at least 32 pixels from
+  the same view with all geometry hidden, excluding annotations. Optional
+  `userData.joint` strings identify pairs of markers on different parents.
+  At each probe sample both world positions must agree to within 0.1% of
+  the first marker’s camera distance. Joint names, parent objects and marker
+  positions relative to the parent must remain stable. For marked linkages
+  the probe rejects a continuous high-contrast run at an edge of a normal
+  view as a possible crop. It ignores alternate angles and viewer zoom.
+  For a planar piston, the optional fourth argument to `build` is
+  `sliderCrank(crank, rod, piston, radius, length)`. Pass three sibling
+  groups at the origin, with a local crank pin at (0, radius, 0) and rod
+  ends at ±length/2 on Y. Call the returned function with radians in the
+  update. It places the groups and supplies the joint markers. The generated
+  program still builds all visible geometry.
+  Click tests return a stage index in the range −1 through 3.
+  SpatialDirection supplies art direction by subject.
+  The Three.js worker supports optional `scene.userData.studio` lighting,
+  `scene.userData.orbit` for a slider-driven camera around the origin and up to
+  four projected `object.userData.label` callouts (24 characters each). A scene
+  can set `scene.userData.autoFit=false` to keep an intentional camera crop.
+  Check studio.jpg for legible labels and compare small.jpg to unfitted.jpg.
+  Only this diagnostic run writes generated
+  source to text files. Treat them as untrusted. Set `MORSE_WORKER_TEST=offline`
+  instead for the local cube, timeout, frame, geometry, fallback and panel
+  checks. The offline variant briefly opens a drawing window and writes panel.txt.
+  To replay the six synthetic programs with the current renderer, point
+  `MORSE_PROGRAM_REPLAY` to the previous live run's directory in offline mode.
+  This executes the numbered text files in the same isolated workers.
+  Restart with `just run --here`.
+  For a live refinement check, create an empty folder and run
+  `just run --here MORSE_VISUAL_EVAL="$PWD/.context/refine" MORSE_REFINEMENT=1`
+  with that folder as the evaluation path. Six synthetic scenes exercise the
+  selected provider, local renderer and history replacement, including one
+  clean case. Inspect results.txt and the numbered JPEGs in that folder.
+  Run `just run --here` afterward to return to normal mode.
+  For a live model check, create an empty folder with `mkdir -p .context/visual-eval`
+  and run `just run --here MORSE_VISUAL_EVAL="$PWD/.context/visual-eval"`.
+  This Debug-only evaluation runs 19 fixed cases through VisualSession. Eligible
+  requests go to the selected provider and can incur charges. It uses synthetic
+  history and skips the foreground privacy check. It does not exercise microphone
+  input or the computer driver. A route to another handler is recorded and stops
+  there. Wait for `done` in `results.txt`. Review all PNGs including failed cases.
+  Check the requested format first, then content, arrow direction, legibility
+  and whether controls actually work. Five graph cases check relationships.
+  The other cases check the scene type, samples of data and changes in the PNG
+  after adjusting a control. Artwork still needs a visual review. The native
+  snapshots exercise the airplane slider through its AppKit target and action.
+  Use `MORSE_EVAL_STUDIES=1` for the six interactive studies instead.
+  Use `MORSE_MECHANISMS=1` for six live mechanical prompts including two
+  expanded WebGL comparisons. They briefly open local panels. For offline
+  3D checks run `just snapshots "$PWD/.context/mechanisms" --here MORSE_SNAPSHOT_MECHANISMS=1`.
+  Review the three angles, two animated GIFs and timings. The spatial
+  resources include the unmodified npm three@0.160.1 build/three.min.js
+  and its MIT license. Update both together and retest the offline viewer.
+  Add `MORSE_BENCHMARK=0` or `MORSE_BENCHMARK=1` to the live command for
+  the even or odd half of VisualBenchmark. Use distinct folders. Each half
+  runs up to six requests concurrently. Safety prompts only check routing.
+  `MORSE_RETRY=8,18` limits the run to those IDs within that half. Wait for
+  `done` in each report.txt. Copy the numbered JSON files to a common folder.
+  Run `just snapshots "$PWD/.context/replay" --here MORSE_SNAPSHOT_REPLAY="$PWD/.context/benchdata"`
+  with those files in .context/benchdata. Review report.tsv and the PNGs.
+  A changed PNG proves a redraw. Verify its meaning separately. Missing files
+  include clarifications and failures. Keep first attempts separate from reruns.
 - `Packages/MorseKit/Sources/MorseDo/` is the computer-use agent behind ⌃⇧Space: the line
   command grammar and its streaming parser, the planner's turn, the run, the dry run, the
   live executor (Background mode through Cua Driver, Drive mode with real input, `open`) and

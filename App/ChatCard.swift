@@ -80,6 +80,11 @@ private struct TurnView: View {
                 Request(text: segment.request).frame(maxWidth: .infinity, alignment: .trailing)
                 steps(segment).frame(maxWidth: .infinity, alignment: .leading)
             }
+            if turn.live, let draft = model.canvas?.draft, draft.inline, draft.turn == turn.id {
+                DraftCard(draft: draft)
+            } else if let visual = turn.visual, let canvas = model.canvas {
+                InlineVisual(visual: visual, canvas: canvas, latest: turn.id == model.chat.last?.id)
+            }
             if let message { MessageRow(turn: turn, message: message, model: model) }
             if !answers.isEmpty {
                 Answers(answers: answers, choose: model.answer)

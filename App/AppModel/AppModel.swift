@@ -81,6 +81,7 @@ final class AppModel {
     var keepHistory: Bool {
         didSet {
             guard keepHistory != oldValue else { return }
+            doing.visualPacing.clear()
             AppDefaults.shared.set(keepHistory, forKey: Self.historyKey)
             if keepHistory {
                 saveHistory()
@@ -236,6 +237,8 @@ final class AppModel {
         }
         pill.onEndLive = { [weak self] in self?.doing.endLive() }
         pill.onClick = { [weak self] in self?.pillClicked() }
+        doing.canvas.model = self
+        pill.model.canvas = doing.canvas
         pill.onSend = { [weak self] text in self?.sendChat(text) }
         pill.onAnswer = { [weak self] text in self?.answerChat(text) }
         pill.onClose = { [weak self] in self?.closeChat() }
@@ -251,6 +254,9 @@ final class AppModel {
             if AppDefaults.launch.acceptsInput { watchLiveTest() }
         #endif
         #if DEBUG
+            if AppDefaults.launch.acceptsInput, let path = ProcessInfo.processInfo.environment["MORSE_VISUAL_EVAL"] {
+                Task { await evaluateVisuals(in: URL(fileURLWithPath: path)) }
+            }
             testReopen()
             watchPillStage()
         #endif

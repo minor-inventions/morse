@@ -361,3 +361,36 @@ extension Look {
         .custom("Georgia", size: compact ? 32 : 46, relativeTo: .largeTitle)
     }
 }
+
+// Fixed illustration inks in the exported coordinate space, independent of window appearance.
+extension Look {
+    static let visualSurface = Color(white: 0.105)
+    static let visualLine = Color(red: 0.56, green: 0.894, blue: 0.788)
+    static let visualOffline = Color(red: 1, green: 0.702, blue: 0.545)
+
+    enum Artwork {
+        static let sky = Color(red: 0.53, green: 0.77, blue: 1)
+        static let sea = Color(red: 0.39, green: 0.9, blue: 0.78)
+        static let gold = Color(red: 1, green: 0.72, blue: 0.36)
+        static let airflow = Color(red: 0.4, green: 0.72, blue: 1)
+        static let shade = Color(red: 0.22, green: 0.37, blue: 0.52)
+        static let wing = Color(white: 0.94)
+        static let graphite = Color(white: 0.1)
+        static let night = Color(white: 0.07)
+        static let oak = Color(red: 0.58, green: 0.43, blue: 0.32)
+        static let paper = Color(red: 0.85, green: 0.8, blue: 0.73)
+        static let water = Color.teal
+        static let rod = Color.brown
+        static let flame = Color.orange
+        static let posters = [
+            [0x102542, 0xff7644, 0xfff0c8], [0xf1dec4, 0xb63232, 0x191f32], [0x222524, 0xb6d762, 0xfdf7de],
+            [0x2b1648, 0xff88b8, 0xffe08c],
+        ]
+        static func rgb(_ n: Int) -> Color {
+            Color(red: Double(n >> 16) / 255, green: Double(n >> 8 & 255) / 255, blue: Double(n & 255) / 255)
+        }
+        static func font(_ size: CGFloat, weight: Font.Weight) -> Font {
+            .system(size: size, weight: weight, design: .rounded)
+        }
+    }
+}
