@@ -720,6 +720,54 @@ Run `just test --filter VisualDiagnostics` for privacy, persistence and failure 
 The visual snapshots recipe also produces a synthetic diagnostics ZIP. The offline
 worker eval writes `fallback.json` alongside `panel.txt` and `worker.txt`.
 
+## Quality checks and agent debugging
+
+Run `just quality` for a local check of dictation and paste, drawings and edits,
+assistant execution, setup, permissions and diagnostics. Add `--json` for agents.
+The default runs selected MorseKit tests and CLI tests with synthetic inputs.
+It doesn't take the keyboard, launch the app, send prompts to providers or read
+your recorder. It checks behavior such as handling a denied permission and
+preserving a drawing on edit. It cannot judge artistic quality or establish a
+real-world task completion rate.
+
+```sh
+just quality --json
+just quality --accuracy
+just quality --scoreboard-dir .build/scoreboard/RUN --model parakeet-clean
+just quality --visual-results .context/visual-eval/results.txt
+just quality --dev
+just quality after.zip --baseline before.zip --json
+```
+
+Combine options to check a release. The speech options use the same budgets
+as `just scoreboard`. `--accuracy` runs the local speech evaluation, which can
+download the selected model. It skips live keyboard and provider cleanup runs.
+Use `--scoreboard-dir` to recheck an existing complete run against today's
+budgets, with the matching model. Check the list of unmeasured metrics in JSON.
+Transcription time covers recognition alone. A release needs separate
+[scoreboard](quality/scoreboard.md) measurements for end-to-end paste latency
+and cleanup quality. The standard visual results file checks all 19 case
+outcomes including edits, content validation and rendering. It does not
+start a new provider evaluation. Review the images separately for legibility.
+
+A single export or `--dev` adds health observations. This doesn't fail a build
+for a historical incident. Comparisons use the same sample limits, exclusions
+and model groups as `just regressions`. Use `--base-build` and `--build` for
+mixed exports. Inspect individual groups for gaps even if other groups had
+enough samples. JSON sections marked `not_run` contributed no evidence.
+Exit 1 means a failed check or regression, 2 means invalid input or a missing
+measurement required by the requested evaluation, and 3 means no comparable
+groups. Failures take precedence over inconclusive comparisons.
+
+CI checks coverage from the existing Swift Testing XML in the tests job.
+A missing suite or one with no passing tests fails the check. The static job
+runs quality report tests alongside the other script tests. CI needs no
+private exports, model downloads or recorded audio for these checks.
+
+For a reported incident, explicitly invoke the repository's
+[`$morse-debug` skill](../.agents/skills/morse-debug/SKILL.md). It covers
+evidence selection, diagnosis, safe reproduction and verification.
+
 ## Agent diagnostics and offline regression cases
 
 Run `just diagnose` for the installed app (Morse Dev is the fallback), or use

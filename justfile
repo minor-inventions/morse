@@ -381,3 +381,8 @@ investigate *args:
 [positional-arguments]
 eval-cases *args:
     @python3 scripts/diagnostics.py eval-cases "$@"
+
+# Run deterministic quality checks. Optionally add accuracy, visual results and diagnostic exports.
+[positional-arguments]
+quality *args:
+    @python3 scripts/quality.py "$@"

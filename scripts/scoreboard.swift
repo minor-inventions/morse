@@ -163,6 +163,14 @@ for name in budgets.keys.sorted() {
     }
 }
 print("")
+if ProcessInfo.processInfo.environment["MORSE_QUALITY_METRICS"] == "1" {
+    let report: [String: Any] = [
+        "metrics": metrics.compactMapValues { $0 }, "unmeasured": unmeasured, "violations": over,
+        "model": model,
+    ]
+    let data = try JSONSerialization.data(withJSONObject: report, options: [.sortedKeys])
+    print("MORSE_METRICS=" + String(decoding: data, as: UTF8.self))
+}
 if !unmeasured.isEmpty {
     print("Not measured this run, so not checked: \(unmeasured.joined(separator: ", ")).")
     print("A release row needs `just scoreboard --live --cleanup`.")
