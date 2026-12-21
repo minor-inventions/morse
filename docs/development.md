@@ -324,7 +324,10 @@ milliseconds, never text.
   and run `just run --here MORSE_VISUAL_EVAL="$PWD/.context/visual-eval"`.
   This Debug-only evaluation runs 19 fixed cases through VisualSession. Eligible
   requests go to the selected provider and can incur charges. It uses synthetic
-  history and skips the foreground privacy check. It does not exercise microphone
+  history and skips the foreground privacy check. Its isolated recorder writes
+  `diagnostics.zip` beside `results.txt`. The report checks visual correctness
+  separately from delivery, so a committed drawing can still fail a content check.
+  It does not exercise microphone
   input or the computer driver. A route to another handler is recorded and stops
   there. Wait for `done` in `results.txt`. Review all PNGs including failed cases.
   Check the requested format first, then content, arrow direction, legibility

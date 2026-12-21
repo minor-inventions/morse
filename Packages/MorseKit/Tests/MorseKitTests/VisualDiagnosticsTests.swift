@@ -52,6 +52,42 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: url.path))
     }
 
+    @Test func bundleRoundTrip() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let archive = folder.appendingPathComponent("Diagnostic bundle.zip")
+        let recorder = VisualDiagnostics()
+        let trace = begin(recorder)
+        trace.event(.privacy, .blocked)
+        trace.finish(.failed)
+        let report = try recorder.report()
+        try DiagnosticBundle.write(report: report, to: archive)
+        let mode = try FileManager.default.attributesOfItem(atPath: archive.path)[.posixPermissions] as? Int
+        #expect(mode == 0o600)
+
+        func unzip(_ arguments: [String]) throws -> Data {
+            let command = Process()
+            let output = Pipe()
+            command.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+            command.environment = [:]
+            command.arguments = arguments
+            command.standardOutput = output
+            try command.run()
+            let data = output.fileHandleForReading.readDataToEndOfFile()
+            command.waitUntilExit()
+            try #require(command.terminationStatus == 0)
+            return data
+        }
+        let names = String(decoding: try unzip(["-Z1", archive.path]), as: UTF8.self)
+        #expect(names.split(separator: "\n").sorted() == ["manifest.json", "traces.json"])
+        #expect(try unzip(["-p", archive.path, "traces.json"]) == report)
+        let manifest = try JSONDecoder().decode(
+            [String: String].self, from: unzip(["-p", archive.path, "manifest.json"]))
+        #expect(manifest["schema"] == "1")
+        #expect(Set(manifest.keys) == ["schema", "version", "build", "macOS", "architecture", "ramGiB"])
+    }
+
     @Test func displayLossAndAlternate() throws {
         let store = VisualDiagnostics()
         let trace = begin(store)
