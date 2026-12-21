@@ -336,6 +336,7 @@ final class AppModel {
         @ObservationIgnored var snapshotPopoverRow: (index: Int, copied: Bool, fixing: Bool)?
         /// Snapshots only: the setup screen's state, and what's on its try-it page.
         var snapshotSetup: Setup.Page?
+        var snapshotAccess: SetupView.Access?
         var snapshotTried: String?
         /// Snapshots only: the speech model download the setup screen waits on.
         var snapshotDownload: Pill.Download?

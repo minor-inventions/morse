@@ -13,8 +13,16 @@ struct SetupView: View {
     @State private var step = Setup.Page.welcome
     @State private var mic = Setup.Mic.notAsked
     @State private var accessibility = false
-    @State private var openedAccessibility = false
-    @State private var resumed = false
+    enum Access { case initial, waiting, resumed }
+    @State private var access = Access.initial
+
+    private var accessStep: Access {
+        #if DEBUG
+            if let snapshot = model.snapshotAccess { return snapshot }
+        #endif
+        return access
+    }
+
     @State private var returning = Setup.Page.practice
     @State private var back = false
     @State private var starHovered = false
@@ -83,8 +91,7 @@ struct SetupView: View {
                 accessibility = Inserter.isAllowed(prompt: false)
                 if model.resumingAccessibility {
                     model.resumingAccessibility = false
-                    resumed = true
-                    openedAccessibility = true
+                    access = .resumed
                     advance()
                 }
                 if page == .microphone && grants.micDone || page == .accessibility && accessibility {
@@ -251,8 +258,9 @@ struct SetupView: View {
         case .accessibility:
             heading("Right at your cursor.", compact)
             let app = AppIdentity.current.name
+            let openedAccessibility = accessStep != .initial
             let instruction =
-                if resumed {
+                if accessStep == .resumed {
                     "Still waiting for access. If \(app) is already on, select it, click −, then drag it back and turn it on."
                 } else if openedAccessibility {
                     "Waiting for access. If \(app) is already on, reopen it to check again. Setup will continue here."
@@ -262,9 +270,9 @@ struct SetupView: View {
             note(instruction).frame(minHeight: 94, alignment: .topLeading)
             HStack(spacing: 16) {
                 primary(openedAccessibility ? "Back to Accessibility" : "Open Accessibility") {
-                    openedAccessibility = model.openAccessibility()
+                    if model.openAccessibility(), access == .initial { access = .waiting }
                 }
-                if openedAccessibility && !resumed {
+                if accessStep == .waiting {
                     Button("Reopen \(app)") { model.reopenWhenIdle(resumeSetup: true) }.buttonStyle(.plain)
                 }
             }

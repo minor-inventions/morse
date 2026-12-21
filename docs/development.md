@@ -71,7 +71,11 @@ and stop if Morse is running on the test Mac.
 
 To revisit first launch in a standalone Debug build without resetting the first-run flag,
 use `just run --here MORSE_SHOW_SETUP=1`. It uses real permissions and connections.
-For just the light and dark setup fixtures, use `just snapshots <folder> MORSE_SNAPSHOT_SETUP=1`.
+For the light and dark setup fixtures, including permission recovery, use
+`just snapshots <folder> MORSE_SNAPSHOT_SETUP=1`. To test a real restart without changing
+any permissions, run `just run --here MORSE_TEST_REOPEN=setup`. The new process should
+resume setup once using the current grants. Use `MORSE_TEST_REOPEN=1` instead to exercise
+the Screen Recording restart without resuming setup.
 
 For unattended pill frames use `just snapshots <folder> MORSE_SNAPSHOT_FILM=only`.
 The helper opens Dev in the background. Full stills, popovers, sheets and window

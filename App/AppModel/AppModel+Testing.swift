@@ -37,7 +37,13 @@ extension AppModel {
         /// `just run MORSE_TEST_REOPEN=1`: reopen once, as switching Screen Recording on does,
         /// to check Morse comes back. The copy it opens has no such setting, so it stays.
         func testReopen() {
-            guard ProcessInfo.processInfo.environment["MORSE_TEST_REOPEN"] == "1" else { return }
+            let mode = ProcessInfo.processInfo.environment["MORSE_TEST_REOPEN"]
+            if mode == "setup" {
+                log.notice("test: reopening from Accessibility setup")
+                reopenWhenIdle(resumeSetup: true)
+                return
+            }
+            guard mode == "1" else { return }
             log.notice("test: reopening as Screen Recording would")
             reopenWhenIdle()
         }

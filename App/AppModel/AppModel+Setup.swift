@@ -31,6 +31,7 @@ extension AppModel {
             }
         #endif
         if Setup.takeResume(in: AppDefaults.shared) {
+            log.notice("setup: resuming after Accessibility restart")
             resumingAccessibility = true
             setupOpen = true
             return true
@@ -162,7 +163,9 @@ extension AppModel {
                 return log.error("couldn't reopen: \(error.localizedDescription, privacy: .public)")
             }
             if resumeSetup { Setup.requestResume(in: AppDefaults.shared) }
-            NSApp.terminate(nil)
+            // AppKit waits in a nested run loop for our delegate's async cleanup.
+            // Leave this main-queue task first so the cleanup can run.
+            NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0)
         }
     }
 
