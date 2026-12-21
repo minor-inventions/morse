@@ -719,3 +719,57 @@ codes only. Cap each request at 80 events and never add raw errors, URLs or mode
 Run `just test --filter VisualDiagnostics` for privacy, persistence and failure cases.
 The visual snapshots recipe also produces a synthetic diagnostics ZIP. The offline
 worker eval writes `fallback.json` alongside `panel.txt` and `worker.txt`.
+
+## Agent diagnostics and offline regression cases
+
+Run `just diagnose` for the installed app (Morse Dev is the fallback), or use
+`--dev` to select the development build. With saving off, export from the menu bar.
+Pass the same ZIP or trace JSON to each command. No command reads chat history.
+
+```sh
+just diagnose "Morse Diagnostics.zip" --json
+just failures "Morse Diagnostics.zip" --last 1h
+just trace 1234abcd "Morse Diagnostics.zip" --json
+```
+
+The time window uses the current clock and accepts minutes, hours or days.
+Trace IDs accept an unambiguous prefix of at least four characters. Failure
+signals point to code to inspect, not a proven root cause. A successful request
+may include a rejected candidate. Inspect the full trace for parallel attempts.
+The CLI uses Python 3's standard library. Run `python3 scripts/test_diagnostics.py`
+for reader tests.
+
+### Capturing a new reproduction
+
+In a Debug build of Morse Dev, choose **Capture Visuals for Replay…** and confirm.
+Reproduce the issue and choose **Save Visual Replay…** before ten minutes elapse.
+This is a separate, sensitive JSON file. Keep it out of git. The memory buffer
+holds up to 20 items, including parsed 3D attempts before rendering, the delivered
+drawing and its latest replacement. Saving, discarding, clearing chat or history,
+changing history retention, timeout and quitting end capture. Requests started
+before capture are excluded. No scene is available when generation failed before
+a usable artifact existed. Ordinary ZIPs cannot reconstruct a scene.
+
+```sh
+just replay "Morse Replay.json"
+just replay 1234abcd "Morse Replay.json"
+just replay 1234abcd "Morse Replay.json" --attempt 0 --expect visibility
+just eval-add 1234abcd "Morse Replay.json" --attempt 0 --expect visibility
+```
+
+The first command lists IDs and attempts without printing content. For a single
+trace, replay prefers the final scene. Choose an attempt to examine an earlier
+failure. Replay launches a signed local Debug snapshot via the app lock, replacing
+the running Morse Dev session. Save work first. No planner call is made. Native
+flows use the archive decoder. Generated programs run through the offline worker
+and renderer checks. This tests a scene, not prompt routing or model behavior.
+The JSON result names a private temporary output directory. It contains images
+when available. Delete it when finished.
+
+`eval-add` creates a single-case JSON under the ignored `.context/visual-regressions/`.
+It never overwrites a fixture. Run `just replay ID FIXTURE` to check it again.
+The expected outcome defaults to rendered. An unmet expectation exits nonzero.
+Use `--baseline PREVIOUS_OUTPUT_DIRECTORY` to list byte changes separately from
+the expected outcome. Pixel differences can reflect platform or rendering changes.
+Review and anonymize any private case before deliberately promoting it into
+a shared test. A saved replay, fixture or rendered image survives history deletion.

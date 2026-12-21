@@ -996,7 +996,13 @@ Morse goes online for these purposes:
   neither version clearly wins. These judgments are model estimates.
   Failed validation can cause one more generation request before the
   standard drawing fallback. History on disk stores a JPEG preview and text.
-  Generated scene source stays in memory during the session.
+  Generated scene source stays in memory during the session. Debug builds of
+  Morse Dev also offer a separate **Capture Visuals for Replay…** action. After
+  confirmation, it keeps up to 20 visual artifacts in memory for ten minutes,
+  including failed 3D attempts. **Discard Visual Capture** clears them early.
+  **Save Visual Replay…** writes a separate file that can contain private labels
+  and executable scene code. It stays on disk until you remove it. Regular
+  diagnostic exports never include those artifacts.
   No desktop screenshot, user-added image or list of Mac controls goes
   with a diagram request. Drawings follow chat
   history controls. Copies on the clipboard and exported files survive Clear Chat.

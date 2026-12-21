@@ -62,6 +62,20 @@ struct StatusView: View {
             MenuItem("Export Diagnostics…") {
                 dismiss(); model.exportDiagnostics()
             }
+            #if DEBUG
+                if model.diagnostics.capture.session != nil {
+                    if !model.diagnostics.capture.items.isEmpty {
+                        MenuItem("Save Visual Replay…") {
+                            dismiss(); model.saveReplay()
+                        }
+                    }
+                    MenuItem("Discard Visual Capture") { model.diagnostics.capture.clear() }
+                } else {
+                    MenuItem("Capture Visuals for Replay…") {
+                        dismiss(); model.confirmCapture()
+                    }
+                }
+            #endif
             MenuItem("Settings…", shortcut: "⌘,") { MainWindow.openSettings(with: openWindow) }
                 .keyboardShortcut(",")
             if updates.isAvailable {

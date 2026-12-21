@@ -37,6 +37,7 @@
         }
 
         func shootVisuals(_ folder: URL) async {
+            model.diagnostics.capture.start()
             let canvas = model.doing.canvas
             defer { canvas.close() }
             do {
@@ -132,6 +133,7 @@
                 }
                 try await Task.sleep(for: .milliseconds(300))
                 save(panel, to: folder.appendingPathComponent("flight-adjusted.png"))
+                try model.diagnostics.capture.save(to: folder.appendingPathComponent("capture.json"))
                 let traces = model.diagnostics.records
                 guard traces.map(\.outcome) == [.committed, .failed, .committed, .committed, .committed],
                     traces[1].events.contains(where: { $0.code == .blocked })

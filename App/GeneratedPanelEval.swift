@@ -53,6 +53,7 @@
             let request = "Draw a 3D cube"
             let bad = ProgramFixture(valid: false)
             let recorder = VisualDiagnostics()
+            recorder.capture.start()
             let trace = recorder.begin(route: .draw, chat: true, provider: bad.provider, model: bad.model)
             let fallbackRace = GeneratedScene.Race()
             fallbackRace.trace = trace
@@ -64,6 +65,7 @@
                     trace: trace)
             }
             guard case .answer(let fallback) = native, fallback.flow.scene?.kind == .orbit else { return }
+            trace.capture(fallback.flow)
             trace.finish(.committed, kind: fallback.flow.scene?.kind)
             guard recorder.records.first?.outcome == .degraded,
                 recorder.records.first?.events.contains(where: { $0.stage == .renderer && $0.code == .rejected })
@@ -118,6 +120,12 @@
                 request, route: .draw, last: nil, planner: ProgramFixture(valid: true), allowed: { true }
             ) { .stopped }
             guard case .answer(let original) = generated, original.flow.scene?.program != nil else { return }
+            let accepted = recorder.begin(route: .draw, chat: true, provider: "local", model: "fixture")
+            accepted.capture(original.flow)
+            accepted.finish(.committed, kind: .generated)
+            do {
+                try recorder.capture.save(to: folder.appendingPathComponent("capture.json"))
+            } catch { return }
             let ready = GeneratedScene.Race()
             ready.receive(original, samples: [], start: .now)
             let invalid = try? await GeneratedScene.draw(

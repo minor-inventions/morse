@@ -30,6 +30,10 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
         }
 
         private func run(into folder: URL) async {
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_CASE"] == "1" {
+                await replayCase(folder)
+                return log.notice("snapshots done")
+            }
             if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_MECHANISMS"] == "1" {
                 do { try await mechanisms(folder) } catch {
                     try? Data(String(describing: error).utf8).write(to: folder.appendingPathComponent("error.txt"))
