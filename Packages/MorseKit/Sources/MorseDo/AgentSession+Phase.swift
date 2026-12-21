@@ -1,0 +1,56 @@
+import Foundation
+
+extension AgentSession {
+    public enum Phase: Equatable, Sendable {
+        case idle
+        /// The key is held: what's been heard so far.
+        case listening(String)
+        /// Looking and asking the planner, before the first step.
+        case thinking(String)
+        /// Carrying out steps: the latest, as the user reads it ("Opening mail.google.com").
+        case acting(String)
+        /// A step that could send, delete or pay, about to run unless stopped.
+        case confirming(Countdown)
+        /// The planner wrote `done`, with its summary.
+        case finished(String?)
+        case failed(String)
+        /// Stopped by the user, and how.
+        case stopped(String)
+
+        public var isRunning: Bool {
+            switch self {
+            case .thinking, .acting, .confirming: true
+            default: false
+            }
+        }
+    }
+
+    public struct Countdown: Equatable, Sendable {
+        /// What the step acts on: "Send".
+        public var target: String
+        /// Whole seconds left.
+        public var remaining: Int
+        /// Where the target is on screen (global points, top left), when known: the
+        /// countdown shows there as well as in the pill.
+        public var place: CGRect?
+        public var action: Confirmation.Action
+
+        /// The app that owns the target, when known.
+        public var app: String
+
+        public init(
+            target: String, remaining: Int, place: CGRect? = nil, action: Confirmation.Action = .named, app: String = ""
+        ) {
+            self.target = target
+            self.remaining = remaining
+            self.place = place
+            self.action = action
+            self.app = app
+        }
+
+        /// The same countdown at the same second. Where it shows is only for drawing.
+        public static func == (a: Self, b: Self) -> Bool {
+            a.target == b.target && a.remaining == b.remaining && a.action == b.action && a.app == b.app
+        }
+    }
+}

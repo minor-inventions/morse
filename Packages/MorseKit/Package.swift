@@ -17,6 +17,7 @@ let services = [
     "MorseContext",  // What's on screen and in front: Accessibility, the screen picture, privacy.
     "MorseSearch",  // Search the folders a user chooses on this Mac.
     "MorseOverlay",  // Drawing over the screen.
+    "MorseVisuals",  // Validated visual answers and layout.
 ]
 // Features use shared services, never another feature or the shell.
 let features = [
@@ -77,6 +78,7 @@ let package = Package(
                 .product(name: "Tokenizers", package: "swift-transformers"),
             ]),
         .target(name: "MorseContext"),
+        .target(name: "MorseVisuals"),
         .target(name: "MorseSearch"),
         .target(name: "MorseKeys"),
         .target(
@@ -91,6 +93,7 @@ let package = Package(
             name: "MorseShell",
             dependencies: [
                 "MorseAudio", "MorseContext", "MorseCore", "MorseDictation", "MorseDo", "MorseModels", "MorseSpeech",
+                "MorseVisuals", "MorseSearch",
             ]),
         // The assistant's voice.
         .target(name: "MorseVoice", dependencies: ["MorseCore"]),

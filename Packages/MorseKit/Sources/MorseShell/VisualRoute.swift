@@ -1,0 +1,109 @@
+import Foundation
+import MorseDo
+import MorseSearch
+
+/// Local policy for new requests only. The caller owns active tasks and Live.
+/// Both entry points use the same final words. No speculative observation.
+public enum VisualRoute: Sendable, Equatable {
+    case draw, edit, guide, act, local, clarify
+    public enum Context: Sendable { case fresh, drawing, ambiguous }
+    public enum Entry: Sendable { case chat, shortcut }
+
+    private static func normalized(_ request: String) -> String {
+        var text = request.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        for prefix in ["can you ", "could you ", "would you ", "please "] where text.hasPrefix(prefix) {
+            text.removeFirst(prefix.count)
+        }
+        return text
+    }
+
+    public static func context(history: [RecentDictations.Entry], now: Date = .now) -> Context {
+        guard let last = history.first(where: \.isAssistant), last.visual != nil else { return .fresh }
+        return Chat.answerable(last, now: now) ? .drawing : .ambiguous
+    }
+
+    public static func choose(_ request: String, context: Context, entry: Entry) -> Self {
+        let text = normalized(request)
+        if FileRequest.parse(text) != nil { return .local }
+        // Don't interpret quoted labels as a destination or a second command.
+        let command = String(text.prefix { !"\"“".contains($0) })
+        let words = command.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+        guard let verb = words.first else { return .clarify }
+        let explanation =
+            ["help", "explain", "teach", "describe", "show"].contains(verb)
+            && ["and draw", "and sketch", "and illustrate", "with a diagram"].contains(where: command.contains)
+        let creative =
+            [
+                "make", "create", "generate", "show", "give", "teach", "explain", "build", "design", "animate",
+                "compare", "help",
+            ].contains(verb)
+            && [
+                "visual", "poster", "illustration", "interactive", "animation", "slider", "chart", "graph",
+                "3d ", "three.js", "threejs", "exploded view", "cutaway", "infographic", "floor plan", "pulse button",
+                "stepper",
+                "simulation", "diagram", "drawing",
+                "sketch",
+            ].contains(where: command.contains)
+            && !command.hasPrefix("show me where")
+            && !(verb == "show" && command.contains(" button") && !command.contains("interactive"))
+        let study =
+            ["show me how ", "explain how ", "teach me how "].contains(where: command.hasPrefix)
+            && [
+                "jet engine", "turbofan", "airplane", "airfoil", "wing generates lift", "inner planets", "slider crank",
+                "piston", "gears", "turbine",
+            ].contains(
+                where: command.contains)
+        let drawing =
+            study || explanation || creative || verb == "animate"
+            || (verb == "simulate" && !command.hasPrefix("simulate a failure"))
+            || command.hasPrefix("teach me to clap ")
+            || ["draw", "diagram", "chart", "plot", "illustrate", "map", "sketch"].contains(verb)
+            || (["show", "make", "create", "generate", "visualize", "give"].contains(verb)
+                && (words.contains("diagram") || words.contains("flowchart") || words.contains("visual")
+                    || verb == "visualize"))
+        if context == .ambiguous, !drawing, !["open", "click", "press", "type"].contains(verb) {
+            return .clarify
+        }
+        if drawing || context == .drawing {
+            if [" then ", " and open ", " and click ", " and send ", " and delete "].contains(where: command.contains) {
+                return .clarify
+            }
+        }
+        if command.hasPrefix("draw attention") { return .guide }
+        if context == .drawing
+            && [
+                "explode ", "reassemble ", "separate the parts", "show an exploded view",
+                "show me an exploded view", "simulate a failure", "show me what happens if",
+                "show me what happens when",
+            ].contains(where: command.hasPrefix)
+        {
+            return .edit
+        }
+        if drawing {
+            if [" in keynote", " in numbers", " in pages"].contains(where: command.hasSuffix) { return .act }
+            return .draw
+        }
+        if ["click", "press", "type", "paste", "insert", "open", "launch"].contains(verb) {
+            return QuickCommand.parse(text) != nil ? .local : .act
+        }
+        if context == .drawing {
+            if [
+                "add", "take", "rename", "mark", "remove", "reverse", "put", "swap", "label", "delete", "change",
+                "move", "connect",
+            ].contains(verb)
+                || [
+                    "show traffic", "what if", "what happens if", "bring ", "put it back", "now ", "make ",
+                    "highlight ", "color ", "hide ", "show me what",
+                ].contains(where: command.hasPrefix)
+            {
+                return .edit
+            }
+        }
+        if ["where", "which", "point", "circle", "highlight", "show"].contains(verb) { return .guide }
+        if context == .drawing || words.contains("diagram") || words.contains("draw") || words.contains("flowchart") {
+            return .clarify
+        }
+        if QuickCommand.parse(text) != nil { return .local }
+        return .act
+    }
+}
