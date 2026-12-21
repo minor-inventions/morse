@@ -14,7 +14,8 @@ stands; update it in the PR that changes it.
 - **Mac interface.** Dictation, Assistant, Dictionary, Insights and Settings share a glass window.
   Dictation and Assistant share a shortcut editor and on/off switch. Assistant has
   model setup, thinking effort for supported models and Open Chat. Conversations
-  stay in the floating chat.
+  stay in the floating chat. Diagrams, illustrations and interactive answers appear inline and can expand or float
+  independently. Single spoken requests route after transcription before any screen capture.
   Morse bundles Allo for its interface and dictations.
 - **Week 1, the Swift rebuild:** shipped (#2). GitHub Actions ships a beta after each merge that changes
   the app and runs `just check --unsigned` on every pull request, as three

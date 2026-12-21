@@ -38,7 +38,8 @@ import Testing
     }
 
     @MainActor @Test func cancelledAnswerCannotFinish() async throws {
-        let session = AgentSession()
+        let session = AgentSession(clock: ManualClock())
+        defer { session.dismiss() }
         let (events, output) = AsyncStream<String>.makeStream()
         let (gate, release) = AsyncStream<Void>.makeStream()
         session.answer("Draw traffic") {

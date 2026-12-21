@@ -17,7 +17,6 @@ extension DoCoordinator {
             // an earlier take still being transcribed goes with it.
             _ = take.drop()
             mic.cancel()
-            dropLook()
             if let refused {
                 session.couldNotStart(refused.line, detail: refused.detail)
                 model?.keyMonitor.catchEscape(holdsEscape)
@@ -25,20 +24,13 @@ extension DoCoordinator {
         case .finish(let held):
             log.notice("key up: held \(Int((held / .milliseconds(1)).rounded()), privacy: .public) ms")
             mic.finish()
-            // A look from a long hold may be stale: taken again, still while the speech model works.
-            if let early = lookAhead, early.started.duration(to: .now) > LookAhead.freshest {
-                early.cancel()
-                lookAhead = LookAhead(MacObserver(watchWindows: !drive))
-            }
         case .drop:
             mic.cancel()
-            dropLook()
             session.cancelListening()
         case .run(let task, let released):
             start(task, released: released)
         case .fail(let why):
             mic.cancel()
-            dropLook()
             session.couldNotStart(why)
         }
     }
@@ -57,7 +49,7 @@ extension DoCoordinator {
             if model.micAccess == .notAsked { Task { await model.askForMic() } }
             return Refusal("Allow the microphone in System Settings")
         }
-        if let refused = ready(model) { return refused }
+        if let refused = ready(model, computer: false) { return refused }
         session.listening("")
         var source: any AudioSource = Microphone()
         #if DEBUG || LIVE_TEST

@@ -22,7 +22,8 @@ it: its marks stay in `MorseOverlay` for a guide mode to reuse. Morse dropped th
 
 ## Stage 3, control this Mac
 
-Speak or type a request in a separate session. Start routine steps right away,
+Speak or type a request in a separate session. Outside Live the assistant can also
+draw diagrams, charts and illustrations with local controls and PNG export. Start routine steps right away,
 show progress by the target, check the results and stop when the user takes
 over. Ask when a match or effect is uncertain. Leave sending, buying, deleting
 and account changes to the user. Use Cua Driver to act and Accessibility to

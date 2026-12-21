@@ -614,10 +614,15 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   windows left out; Morse's capsule has `sharingType = .none`) and reads the controls of the
   app it works in (the front app, or the app its last `open` opened), never a secure field's
   name or value, and sends both with the request and steps to the assistant's model; outside Live Mode nothing
-  is captured between requests or while a password is in front. The first look starts at key
-  down (`LookAhead.swift`), with the same checks, which run again at release before anything
-  is sent; a take that ends without a request drops it, and a dropped look stops reading. Key
-  down also sends public catalog requests for OpenRouter or one `HEAD` to the planner's provider root, for a ChatGPT plan as for a key,
+  is captured between requests or while a password is in front. The first look waits for local routing after transcription.
+  Diagram generation has no observer or executor. It checks the front app, secure input
+  and focused role before sending text to the chosen provider. Edits require the current
+  in-memory revision and provider selection. Selection or credential changes invalidate
+  that revision. The bounded JSON decoder accepts graph records and native scene data.
+  Shapes and numeric controls cannot run code or load remote assets. A label never
+  reaches the command parser. Export renders the scene offscreen and sanitizes the file
+  name before an exclusive write. Clipboard and Desktop copies are outside retention.
+  Key down also sends public catalog requests for OpenRouter or one `HEAD` to the planner's provider root, for a ChatGPT plan as for a key,
   with no key, request, screen or cookie. A numbered control whose name changed since the look
   is refused, since the gate judged it by the name it was read with. After input, the next
   look waits for the screen to settle (`Settle.swift`). In Background mode, `WindowWatch.swift`
@@ -738,3 +743,24 @@ whose password fields aren't marked.
 upstream diff between the old and new pin, look for new network calls, new entitlements and
 new logging of strings, and record the review in the PR. Turn on GitHub's Dependabot alerts
 for the three packages. Done when the next bump follows it.
+
+
+### Custom 3D visualizations
+
+Treat the model output as untrusted executable input. The custom drawing path
+passes source as a WebKit argument, separate from page scripts. GeneratedRenderer.swift
+loads a memory-only page with no file URL or native message handlers. The page's
+content security policy blocks connections and external scripts. Spatial/generated.js
+creates a disposable blob worker containing bundled Three.js, worker.js and
+the generated function. The worker has no DOM. Only fixed-size RGBA buffers
+are accepted for display. Picking accepts only an integer part index or a miss.
+Navigation is restricted to the initial local document. The page encodes the pixels for export.
+
+SpatialProgram caps UTF-8 output at 24 KiB. The worker checks scene complexity
+and the page terminates stalled frames. These checks reduce accidental overload.
+They cannot establish a hard memory or GPU quota, guarantee correct geometry or
+protect against a WebKit vulnerability. A hostile script might exhaust resources
+before traversal or tamper with checks inside its own worker. The WebKit process
+boundary, inherited CSP and isolated storage are important even when model
+instructions are ignored. No generated source is decoded from chat archives.
+The Debug worker evaluation writes synthetic test programs locally for review.

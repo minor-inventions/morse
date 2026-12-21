@@ -45,7 +45,10 @@ targets:
     platform: macOS
     sources:
       - path: App
-        excludes: [AppIcon.icon, Fonts]
+        excludes: [AppIcon.icon, Fonts, Spatial]
+      - path: App/Spatial
+        type: folder
+        buildPhase: resources
       - path: App/Fonts
         type: folder
         buildPhase: resources

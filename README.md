@@ -120,6 +120,9 @@ text without a model download. With EmbeddingGemma 2, try “find a photo of a d
 or “find the recording where we discussed pricing”. Choose **Play at** to start
 a video or audio recording at the matching scene or sound segment.
 
+Outside Live, try “Draw three servers behind a load balancer”. Click the drawing in
+chat to expand it, drag its title to float it, or use **•••** to copy or save a PNG.
+
 For a task like “reply on my way to this message”, Morse looks at the screen,
 asks your assistant's model for the steps and carries each out as it
 arrives, in the background through the bundled

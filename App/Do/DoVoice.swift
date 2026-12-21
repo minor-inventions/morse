@@ -15,7 +15,29 @@ final class DoVoice {
     @ObservationIgnored private var latest = UUID()
 
     /// Reads `line` after whatever it's reading now.
-    func speak(_ line: String, with voice: any TextToSpeech) {
+    func speak(_ line: String, with voice: any TextToSpeech, canvas: VisualPanel? = nil) {
+        guard let canvas, let flow = canvas.current, let scene = flow.scene,
+            scene.program == nil
+                && (flow.summary == line
+                    || (canvas.frame.focus == 0 && line == scene.narration.joined(separator: "\n")))
+        else {
+            enqueue(line, with: voice) { true }
+            return
+        }
+        let cue = canvas.cue
+        let lines = scene.narration.isEmpty ? [line] : scene.narration
+        for (i, phrase) in lines.enumerated() {
+            enqueue(phrase, with: voice) { [weak canvas] in
+                guard let canvas, canvas.current?.revision == flow.revision, canvas.cue == cue else { return false }
+                if scene.kind == .engine { canvas.value = Double(i + 1) }
+                if !scene.narration.isEmpty { canvas.frame.focus = i }
+                if i == 0 && scene.program == nil { canvas.frame.origin = .now }
+                return true
+            }
+        }
+    }
+
+    private func enqueue(_ line: String, with voice: any TextToSpeech, start: @escaping @MainActor () -> Bool) {
         let speaker = self.speaker ?? Speaker()
         self.speaker = speaker
         speaking = true
@@ -25,7 +47,7 @@ final class DoVoice {
         reading = Task { [weak self] in
             await before?.value
             guard !Task.isCancelled, self?.speaker === speaker else { return }
-            if let audio = try? await voice.speak(line), !Task.isCancelled, self?.speaker === speaker {
+            if let audio = try? await voice.speak(line), !Task.isCancelled, self?.speaker === speaker, start() {
                 try? await speaker.play(audio)
                 await speaker.drain()
             }

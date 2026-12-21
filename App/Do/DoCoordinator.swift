@@ -16,8 +16,7 @@ import os
 
 /// ⌃⇧Space: hold it, say what you want done, let go, and Morse does it on screen. The mic
 /// for a single request runs only during the hold. With Live enabled, each press starts or ends a call.
-/// The screen is looked at from the key going down (that
-/// first look is dropped if no request comes of the take) until the task ends.
+/// Only computer tasks observe the screen, after transcription.
 /// The session shows in the pill dictation uses (`SharedPill`); what Morse says there is also
 /// read aloud, unless Speak replies is off.
 @MainActor
@@ -27,15 +26,15 @@ final class DoCoordinator {
     @ObservationIgnored weak var model: AppModel?
     @ObservationIgnored private let voice = DoVoice()
     /// Morse is reading its words aloud.
-    var speaking: Bool { voice.speaking }
+    var speaking: Bool { voice.speaking || canvas.tourOutput != nil }
     @ObservationIgnored private var ending = AgentSession.Phase.idle
-    @ObservationIgnored private var lastSaid: String?
+    @ObservationIgnored var lastSaid: String?
     /// The answers Morse's last question (`ask`) offers, for the chat's buttons, until the
     /// next request.
-    private(set) var choices: Chat.Choices?
+    var choices: Chat.Choices?
     /// The request under way, the steps shown for it, and the app in front when it began:
     /// for the chat's history once it ends.
-    private var record: (turn: Chat.Live, front: FrontApp?)?
+    var record: (turn: Chat.Live, front: FrontApp?)?
     /// The countdown's ring on screen, at what it's about to act on.
     @ObservationIgnored private let ring = CountdownRing()
     /// Guide mode's marks on screen, where a how-to answer shows the way.
@@ -50,8 +49,12 @@ final class DoCoordinator {
     @ObservationIgnored private var cua: CuaInput?
     /// The request's planner and mode, settled when the key goes down.
     @ObservationIgnored var planner: (any Planner)?
-    /// The first look, taken while the user talks.
-    @ObservationIgnored var lookAhead: LookAhead?
+    let visuals = VisualSession(inspect: VisualReview.inspect)
+    let canvas = VisualPanel()
+    let visualPacing = VisualPacing(defaults: AppDefaults.shared)
+    var drawing = false
+    @ObservationIgnored var refinement: Task<Void, Never>?
+    var editableRevision: UUID?
     /// Drive mode, for the request under way.
     @ObservationIgnored var drive = false
     /// Drive mode: the user's own input stops the task.
@@ -157,6 +160,7 @@ final class DoCoordinator {
     /// Esc: twice stops a task, once stops a countdown; over an ending (if Esc reaches Morse
     /// then), it clears it. While listening, or transcribing after the release, it drops the take.
     func escape() {
+        refinement?.cancel()
         guide.clear()
         if let drop = take.drop() { return follow(drop) }
         if session.phase.isRunning { return session.escape() }
@@ -198,6 +202,7 @@ final class DoCoordinator {
     /// The assistant's model or the decision model changed: a request under way stops, so
     /// nothing more goes where the user just turned off.
     func settingsChanged() {
+        resetVisuals()
         if model?.assistant.cloud == .claudeCLI { choices = nil }
         endLive()
         follow(take.drop())
@@ -206,6 +211,7 @@ final class DoCoordinator {
 
     /// Quitting: stop the task and the driver.
     func stop() async {
+        refinement?.cancel()
         endLive()
         follow(take.drop())
         quiet()
@@ -219,32 +225,9 @@ final class DoCoordinator {
         return call == nil && take.state == .idle && model.phase != .listening && model.phase != .working
     }
 
-    func reply(_ text: String, to id: UUID) -> Bool {
-        guard !drive, session.reply(text, to: id) else { return false }
-        quiet()
-        lastSaid = nil
-        record?.turn.correct(text)
-        return true
-    }
-
-    /// Keep the field open for Background. Drive needs the keyboard back.
-    func send(_ text: String, answering: Bool = false) {
-        guard AppDefaults.launch.acceptsInput else { return }
-        guard let model, takesRequests, !session.phase.isRunning else { return }
-        quiet()
-        if let refused = ready(model) {
-            let local = !answering && FileRequest.parse(text) != nil
-            record = local ? nil : (Chat.Live(id: model.recent.nextID, request: text, steps: []), FrontApp.current())
-            session.couldNotStart(refused.line, detail: refused.detail)
-            return refresh()
-        }
-        if drive { model.closeChat() }
-        model.chatFollowsRun = true
-        start(text, released: .now, answering: answering)
-    }
-
     /// A new request: what Morse was saying or doing stops, and the chat's card closes.
     func clearForRequest(_ model: AppModel) {
+        refinement?.cancel()
         quiet()
         model.closeChat()
         if session.phase.isRunning { session.stop("Stopped for a new request") }
@@ -260,9 +243,21 @@ final class DoCoordinator {
         return (planner.task(task, withHistory: Chat.task(task, history: history())), false)
     }
 
-    func start(_ task: String, released: ContinuousClock.Instant, answering: Bool = false) {
+    func start(_ task: String, released: ContinuousClock.Instant, answering: Bool = false, fromChat: Bool = false) {
+        refinement?.cancel()
         guard let model, let planner else { return }
         guide.end()
+        if call == nil {
+            if !answering, startVisual(task, fromChat: fromChat, model: model, planner: planner) { return }
+            canvas.close()
+            if let refused = computerReady(model) {
+                record =
+                    FileRequest.parse(task) == nil
+                    ? (Chat.Live(id: model.recent.nextID, request: task, steps: []), FrontApp.current()) : nil
+                return session.couldNotStart(refused.line, detail: refused.detail)
+            }
+            if fromChat && drive { model.closeChat(); model.chatFollowsRun = true }
+        }
         let input: any InputDriver
         if drive {
             input = guide.input(for: session)
@@ -288,8 +283,7 @@ final class DoCoordinator {
         }
         let opener = model.opener()
         let trace = call == nil ? liveTrace() : nil
-        let observer: any Observer = lookAhead ?? MacObserver(watchWindows: !drive)
-        lookAhead = nil
+        let observer = MacObserver(watchWindows: !drive)
         session.start(task, released: released) { hooks in
             let say: @Sendable (String) -> Void = { [weak self] text in
                 hooks.say(text)
@@ -312,17 +306,41 @@ final class DoCoordinator {
 
     /// Reads `line` aloud, unless Speak replies is off.
     private func speak(_ line: String) {
-        guard call == nil, let model, model.phase != .listening, Self.speaksReplies, !line.isEmpty,
+        guard call == nil, let model, model.phase != .listening, !line.isEmpty,
             !AppDefaults.snapshotting
         else {
             return
         }
-        voice.speak(line, with: model.macVoice)
+        if let scene = canvas.current?.scene, scene.program != nil, canvas.frame.focus == 0,
+            line == scene.narration.joined(separator: "\n")
+        {
+            canvas.startTour(voice: Self.speaksReplies ? model.macVoice : nil)
+        } else if Self.speaksReplies {
+            voice.speak(line, with: model.macVoice, canvas: canvas)
+        }
     }
 
-    func quiet() { voice.quiet() }
+    func toggleTour() {
+        if canvas.tour != nil {
+            _ = canvas.command("End walkthrough")
+        } else if !session.phase.isRunning, let line = canvas.command("Walk me through it") {
+            quiet()
+            speak(line)
+        }
+    }
+
+    func quiet() {
+        canvas.stopTour()
+        voice.quiet()
+    }
 
     private func changed(_ phase: AgentSession.Phase) {
+        let visualTurn = drawing
+        if drawing && !phase.isRunning {
+            drawing = false
+            visuals.stop()
+            if case .stopped = phase { record = nil }
+        }
         switch phase {
         case .idle:
             // Dictation can dismiss a run without an ending. Don't attach its text to a later failure.
@@ -332,7 +350,9 @@ final class DoCoordinator {
             if let summary, summary != lastSaid { speak(summary) }
             // A bare `done` after `say`: what was said is the reply, once.
             let result = summary ?? lastSaid ?? "Done"
-            remember(reply: result)
+            // Only validated drawings enter history. Keep a refusal visible until idle,
+            // without sending it or the blocked request along with a later turn.
+            if !visualTurn { remember(reply: result) }
             finishLiveRequest(result)
             if call == nil, let offered = session.choices, let model, let entry = model.recent.entries.first?.id {
                 // An answer button alone would send an instruction without its question.

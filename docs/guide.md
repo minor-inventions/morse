@@ -532,9 +532,146 @@ follow-up ("now send it"), except with Claude Code. With Claude Code selected, t
 choices as text. Include the full request again when answering a question after a task ends. See Privacy for what goes
 with it. Change the key in **Settings → Shortcuts**.
 
-How it works: Morse looks at the screen (a picture of the whole display and the controls of
-the app it works in, numbered: the app in front, or the one it just opened) while you talk,
-and when you let go it asks the planner, which writes one command
+**Draw a diagram.** Outside Live, try “Draw three servers behind a load balancer” or
+“Can you draw that?” after a discussion. In chat the drawing appears above the reply.
+Click it for a larger view. A single spoken shortcut request opens that view directly.
+Drag its title or use the arrow to float it beside your work. **Message Morse…** opens chat
+alongside it. The back arrow returns to the conversation if you came from chat.
+Earlier drawings stay available by title. Use **•••** to copy the image or save a PNG
+to the Desktop. The image includes the title, diagram and explanation. Existing files
+keep their names and the new file gets a number.
+
+For the latest diagram, try “What if B goes down?” within ten minutes. Edits depend
+on keeping the same model and credentials in this run of Morse. Claude Code needs
+a complete new description. Check the
+model’s labels and calculations before relying on them. Explicit requests to draw
+in Keynote, Numbers or Pages can use computer control instead.
+
+**Explore an answer.** Try “Draw how an airplane flies”, “Plot 4, 0, −2 and 4 kg”
+or “Illustrate a sailboat at night”. Morse can show native line and bar charts,
+vector illustrations, short text comparisons, proportional calculators, rhythm
+practice, star trails and a labeled airplane. Expand the picture for controls
+when available. Changing a control updates the drawing locally. Save from that
+window to capture its current setting. Reopening starts from the original value.
+The airplane is an illustration of the trend below stall at constant speed,
+not a flight simulator. Try “Show me how a jet engine works”, “Animate a
+pendulum” or “Draw a jazz poster with a saxophone”. With the drawing open,
+use the playback speed menu or say “Pause animation” or “Resume animation”.
+For the turbofan, “Next stage” and “Previous stage” move the highlight.
+With spoken replies enabled, a voice shortcut can narrate the stages in order.
+Creative drawings use shapes, gradients and text. Some requests
+can still produce a different format or an incomplete illustration.
+
+**Custom 3D scenes.** Try “Draw a 3D jet engine cutaway with spinning fans and
+a thrust slider” or “Make a 3D DNA helix with a twist slider”. Ask for short
+part labels to help identify moving parts, or ask to orbit a miniature city.
+As a new scene streams, Morse can show up to two stills marked **Draft**.
+These temporary images stay out of history. The model may skip a draft, and
+the finished drawing may come from a different composition. Playback, labels
+and export appear once a complete scene passes validation.
+Morse learns how quickly each provider and model draws. After four attempts
+it can request an earlier still or skip drafts for fast or unreliable models.
+It periodically checks again. This never changes your chosen model or the
+checks on the finished scene. With history enabled, Morse keeps timing, validation and
+comparison outcomes locally for up to 12 attempts per model and 12 provider/model
+pairs. Clearing history or turning it off clears these profiles. With history
+off, new timing data stays in memory only.
+Morse samples several poses to frame the scene and holds that zoom during playback.
+For a product view, try “Draw two meshing 3D spur gears with 24 and 36 teeth
+in brass and steel. Add a slow camera sweep and let me vary the speed.”
+The model can use a matched gear pair and a six-second camera arc. Ask for
+a fixed camera when you need to compare positions closely.
+For a custom
+version of a standard assembly, say “custom 3D” or “Three.js”. Expand the
+drawing for playback, up to three model-designed sliders and GIF export. Save the GIF
+before quitting if you want to keep the motion. Reopening saved history after
+a restart shows a still. Generated scenes are illustrative and can get the
+physics wrong. When generation fails, Morse can fall back to a standard drawing.
+A failed edit leaves the previous drawing intact.
+
+In the expanded 3D viewer, drag to orbit, scroll or pinch to zoom and
+double-click to reset the view. Drag the time slider to pause at a specific
+moment. Press Play to continue. If the drawing has labeled stages, click a
+part or its label for an explanation. The Parts menu also lets you select a
+stage, separate the groups with Explode, reassemble them or show all parts.
+Use Isolate or Hide on the selected group. Reset restores the camera and
+shows everything while keeping the slider values and playback position.
+Part boundaries depend on how the model grouped the geometry. In the floating
+viewer choose the slider name to switch between available controls.
+
+While the drawing is still the latest reply, try “Make the casing transparent”,
+“Explode the engine” or “Show me what happens when the turbine fails”.
+Morse shows the scene title as soon as it reads a valid heading. The animation
+appears after local checks. For edits the same model can send just the changed
+pieces of the scene. Morse checks that each piece matches exactly once and
+tests the complete animation before replacing the drawing. Morse checks
+for visible motion, a visible slider response and matching labels for the
+walkthrough. It keeps the slider name and units unless it recognizes a
+request to change them, such as “Change the slider to RPM”. It can try
+one repair. These checks cannot verify the underlying physics or guarantee
+that the slider has the intended effect. Larger changes can still require
+a full rewrite. Details can change between versions.
+In chat or in the viewer, “Set thrust to 80%” (use the primary slider's name), “Pause it”,
+“Resume it” and “Reset playback” work locally. For a scene with stage descriptions,
+try “Slow it down and explain each stage”. Morse highlights matching labels and
+reads the stages in order when spoken replies are on. Use “Next stage” or
+“Previous stage” to step through the captions yourself. “End walkthrough”
+clears the highlight.
+
+On a labeled custom 3D scene, say “Give me a guided tour” or use the
+walkthrough button in the expanded window. The camera moves in as each
+part is explained and pulls back between parts. With Speak replies off,
+captions advance silently. Reduce Motion keeps the camera still. Dragging
+the scene, choosing a different part or saying “Stop the tour” interrupts
+the walkthrough. GIF exports do not include narration.
+
+On a generated 3D drawing with labeled parts, try “Zoom into the compressor”,
+“Slow that down”, “Isolate it” and “Show all parts”. These controls run locally.
+Zoom follows the selected part as it moves. Showing all parts resets the camera
+and visibility while keeping your speed and sliders. If several labels match,
+use the full name.
+
+Select a part or name it in a question like “Why does the compressor spin?”
+For the latest live drawing, Morse can send the question, title, part notes
+and selection, including a simulation readout when present, to the same model for a short explanation. This sends no screen
+image or program. If the model cannot use that context or the drawing is from
+a previous session, Morse uses the existing caption. Explanations describe the
+mechanism from the notes and can miss differences in the animation.
+
+**Try a simulation.** Ask “Build an interactive simulation of a jet engine.
+Use airflow and fuel to control thrust. Include compressor failure.” Open the
+drawing to drag its sliders, or use their names in chat or by voice. Try
+“Double the airflow”, “Set fuel to 90%”, “What if the compressor fails?”,
+“Compare that with normal operation” and “Restore normal operation”.
+
+For these drawings the model supplies a rule relating up to three inputs to
+one output. Morse computes the result on your Mac and shows it beside the
+initial result. Normal means the starting settings. Percentages are relative
+to this illustration's scale. They are not measured values or predictions.
+Morse checks that each input changes the result and that changing the result
+affects the picture. It cannot verify the science or economics behind the rule.
+An optional failure stops the illustration and sets output to zero. Repair
+keeps your inputs, while Normal restores their defaults. The listed control
+commands work locally. Other requests can ask the selected model for an edit.
+Like other generated 3D drawings, reopening a saved conversation after a
+restart shows a still image.
+
+**Explore moving parts.** Try “Animate a 12-tooth gear driving a 36-tooth
+gear” or “Draw a slider crank”. Moving the angle slider pauses the linkage
+so you can examine a position. Resume to watch it turn. These are teaching
+models with simplified geometry.
+
+For “Show a 3D exploded view of a turbine and compressor on a shaft”, expand
+the inline diagram. Drag to rotate, click a part to identify it and move the
+slider to separate the parts. With the panel open try “Next part”, “Slow it
+down”, “Separate the parts” or “Reassemble it”. The standard assembly viewer supports parts
+on a common shaft. The inline drawing and fallback use a flat schematic.
+The expanded view’s image menu can save a six-second silent GIF of a moving
+scene. PNG includes the title and explanation. GIF contains the drawing alone.
+
+**Computer tasks.** After transcription or Send, Morse can look at the display and the
+numbered controls of the app in front or the one it just opened.
+It asks the planner, which writes one command
 per line: open an app or a web address, click, type, press a key or a numbered control,
 scroll, wait, say something, point at something, ask you something, done. Each line runs as soon as it's written; a web address opens
 in a new tab, not over the page you have in front. A line Morse can't read is skipped, never
@@ -554,8 +691,7 @@ stopped replying"), never as done, since the task may or may not have finished. 
 the assistant's model (Settings → Assistant): your ChatGPT plan or OpenAI, Anthropic or OpenRouter with your
 key. Beta and standalone Debug builds of Morse Dev also offer Claude Code for single requests. A local model
 can't plan these yet. Outside Live, a request that only opens something ("open Gmail",
-"go to example.com", "open Safari", "search the web for …") opens it at once: the look Morse
-started when you pressed the key is dropped unused, and nothing goes to the planner. A web search said this way opens Google
+"go to example.com", "open Safari", "search the web for …") opens it at once without sending a screen or a request to the planner. A web search said this way opens Google
 in your browser. With a password showing, nothing opens.
 
 **Opening apps.** “Open Claude Code” opens a blank Code composer in Claude Desktop.
@@ -799,7 +935,61 @@ Morse goes online for these purposes:
   with the same computer context and safety checks as Do it. The result goes back to the
   Live provider. Changing Drive mode, turning off Live or Assistant, starting dictation, or sleeping the display
   ends the session.
-- While a [Do it](#do-it) request runs, the assistant's model gets your request, any
+- For a diagram, Morse checks for secure input, a password manager and the kind of
+  focused field. If it cannot check the field, it can refuse the request. It sends
+  your words and eligible recent conversation text to your selected assistant.
+  An edit also sends the latest diagram including its labels, states, connections,
+  vector geometry and control definitions. Slider movements stay local.
+  On supported Macs the optional illustration button passes the title and
+  summary to Apple’s Image Playground. Review the choices there before creating
+  an image. Morse keeps the chosen image in the open drawing until you remove,
+  replace, edit or close it. It appears in exports from that window. Morse
+  excludes it from chat history and follow-up model requests.
+  For invalid diagrams, blank frames or ineffective controls, Morse can recheck
+  privacy and retry once before showing a result. After showing a custom drawing,
+  animated canvas or 3D assembly, Morse checks its layout locally. For problems
+  such as overlapping labels, a tiny subject, low contrast or missing animation,
+  it can send the request, generated scene data and three rendered views of that
+  drawing to the same assistant for a background revision. If problems remain,
+  it may try once more. Each pass rechecks privacy. Connections that exclude
+  previous content skip this review. The original stays visible while it runs.
+  A revision must reduce the detected problems to replace the current drawing.
+  Starting a new task or clearing chat cancels review.
+  Standard 3D assemblies use bundled scripts and model-supplied part data.
+  For custom 3D, the model writes a JavaScript scene for the bundled Three.js
+  library. Morse runs it locally in a separate WebKit worker with network
+  connections blocked. The worker receives playback and view settings, stage names
+  and clicks within the drawing. Selection returns only a bounded stage index.
+  Morse checks that each named part shows up in isolation. For scenes that
+  declare paired joint markers, it checks that the markers meet at sampled
+  times and slider settings. These checks cannot verify the physics.
+  Dragging, zooming, scrubbing and selecting parts stay local. Morse can send
+  generated source and scene descriptions back to the same planner for a repair or a requested
+  edit. For a new custom 3D drawing on a connection that permits review,
+  Morse sends the request twice in parallel. Each draft can get one repair.
+  Morse displays the first validated draft and makes chat available again.
+  It skips a new repair when a valid draft is already available. When both
+  pass, Morse can reuse nine local renders of each for a blind comparison
+  by the same assistant. The winner can update that same chat entry and its
+  caption. Opening, adjusting or exporting the drawing protects your view.
+  A new request cancels background work. Parallel generation can add
+  up to three calls and increase the wait and provider charges. Edits use
+  one draft. After a custom 3D drawing appears, Morse can ask the same assistant
+  to review the request, generated source and nine locally rendered views.
+  Six show different times and slider positions. Three show other camera angles.
+  If the assistant proposes a revision that passes local checks, Morse can send
+  both sets of views and the request for a second, anonymous comparison.
+  This can use up to two extra model calls and may incur provider charges.
+  Each call requires current context and privacy checks. The views exclude the
+  desktop and user-added images. Morse keeps the original if review fails or
+  neither version clearly wins. These judgments are model estimates.
+  Failed validation can cause one more generation request before the
+  standard drawing fallback. History on disk stores a JPEG preview and text.
+  Generated scene source stays in memory during the session.
+  No desktop screenshot, user-added image or list of Mac controls goes
+  with a diagram request. Drawings follow chat
+  history controls. Copies on the clipboard and exported files survive Clear Chat.
+- While a [Do it](#do-it) computer task runs, the assistant's model gets your request, any
   corrections you send, a picture of the whole display (password managers and Morse's own
   windows left out), the names of the app it works in and the app in front, that app's
   controls (their names, values and places; a password field's place only, never its name or
@@ -808,9 +998,8 @@ Morse goes online for these purposes:
   your selected provider. Changing the level itself sends nothing. Outside Live, a
   follow-up within 10 minutes carries up to three earlier requests, your corrections
   and Morse’s replies as text. Claude Code receives only the current task. Steps and screens stay out of
-  follow-ups. For a single spoken request, Morse starts its first look when you press the key and sends it once
-  you let go. If no request comes of it, Morse drops the look. A typed
-  request is looked at once you send it. Outside Live, it never looks between requests. It sends nothing
+  follow-ups. For a single spoken request, the first look waits for transcription
+  and the choice of a computer task. Typed requests wait for Send. Outside Live, it never looks between requests. It sends nothing
   while a password field is focused, secure typing is on or a password manager is in front.
 - Outside Live, when Do it handles an open locally, including with EmbeddingGemma 2, it sends no request
   or screenshot to the planner. App matching uses text only. The app inventory stays

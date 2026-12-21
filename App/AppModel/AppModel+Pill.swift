@@ -38,7 +38,8 @@ extension AppModel {
             doing.livePill
                 ?? SharedPill.shown(
                     dictation: snapshotQuestion ? .idle : dictationPill, session: session, chatOpen: chatOpen),
-            progress: progress, replyTo: doing.drive || doing.call != nil ? nil : doing.session.runningID)
+            progress: progress,
+            replyTo: doing.drawing || doing.drive || doing.call != nil ? nil : doing.session.runningID)
         if phase == .listening, AppDefaults.launch.acceptsInput {
             guard levels == nil else { return }
             levels = Task { [weak self] in
