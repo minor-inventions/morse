@@ -4,7 +4,7 @@ import MorseDictation
 
 /// A Privacy & Security page Morse opens for the user, with the one line the panel beside
 /// System Settings says there.
-public enum PrivacyPage: Sendable, Equatable, CaseIterable {
+public enum PrivacyPage: Sendable, Hashable, CaseIterable {
     case accessibility, screenRecording, microphone
 
     /// The address that opens it.
@@ -36,15 +36,12 @@ public enum PrivacyPage: Sendable, Equatable, CaseIterable {
     /// and macOS offers to Quit & Reopen.
     public var reopens: Bool { self == .screenRecording }
 
-    /// What the panel says. `forgotOld`: Morse cleared its own old row first. If it couldn't,
-    /// that row (switched on for another copy of Morse) has to go before the new one can work.
-    /// `app`: the name the list shows, "Morse Dev" for a build made on this Mac.
-    public func line(forgotOld: Bool, app: String = AppIdentity.current.name) -> String {
+    public func line(retry: Bool, app: String = AppIdentity.current.name) -> String {
         guard takesDrag else { return "Switch \(app) on." }
-        let then = reopens ? " \(app) will reopen." : ""
-        if !forgotOld { return "Remove \(app) with −, then drag it into the list above." + then }
-        return reopens
-            ? "Drag \(app) into the list above and switch it on." + then
-            : "Drag \(app) into the list above, then switch it on."
+        if retry {
+            return "Already on? Quit and reopen \(app). If it still asks, remove it with − and add it again."
+        }
+        let next = reopens ? " Choose Quit & Reopen if asked." : ""
+        return "Turn on \(app). If missing, drag it into the list above." + next
     }
 }

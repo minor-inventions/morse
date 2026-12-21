@@ -19,6 +19,7 @@ final class PrivacyHelper {
         @ObservationIgnored var close: () -> Void = {}
     }
 
+    private var entry = PrivacyEntry()
     private let model = Model()
     private let log = Log.make("app")
     private var panel: NSPanel?
@@ -26,11 +27,11 @@ final class PrivacyHelper {
 
     /// Shows the panel for `page` until `granted` says yes (then `then`), Settings goes, or ✕.
     func show(
-        _ page: PrivacyPage, line: String, granted: @escaping @MainActor () -> Bool,
+        _ page: PrivacyPage, line: String? = nil, granted: @escaping @MainActor () -> Bool,
         then: (@MainActor () -> Void)? = nil
     ) {
         model.page = page
-        model.line = line
+        model.line = line ?? entry.instructions(for: page, app: AppIdentity.current.name)
         model.close = { [weak self] in self?.close() }
         let panel = panel ?? makePanel()
         self.panel = panel
@@ -42,6 +43,7 @@ final class PrivacyHelper {
             let deadline = Date().addingTimeInterval(10)
             while !Task.isCancelled, let self {
                 if granted() {
+                    entry.granted(page)
                     close()
                     then?()
                     return
@@ -91,13 +93,13 @@ final class PrivacyHelper {
             )
             save(panel, folder.appendingPathComponent("privacy-docked.png"))
             let lines: [(String, PrivacyPage, Bool)] = [
-                ("accessibility", .accessibility, true), ("stale", .accessibility, false),
-                ("screen-recording", .screenRecording, true), ("microphone", .microphone, true),
+                ("accessibility", .accessibility, false), ("stale", .accessibility, true),
+                ("screen-recording", .screenRecording, false), ("microphone", .microphone, false),
             ]
             for (name, contrast, dark) in Look.snapshotLooks {
                 Look.snapshotLook(contrast: contrast, dark: dark)
-                for (kind, page, forgot) in lines {
-                    show(page, line: page.line(forgotOld: forgot)) { false }
+                for (kind, page, retry) in lines {
+                    show(page, line: page.line(retry: retry)) { false }
                     try? await Task.sleep(for: .milliseconds(600))
                     save(panel, folder.appendingPathComponent("privacy-\(kind)\(name).png"))
                 }

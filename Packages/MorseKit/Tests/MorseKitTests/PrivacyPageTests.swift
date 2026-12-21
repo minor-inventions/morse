@@ -14,35 +14,18 @@ struct PrivacyPageTests {
         #expect(PrivacyPage.accessibility.takesDrag)
         #expect(PrivacyPage.screenRecording.takesDrag)
         #expect(!PrivacyPage.microphone.takesDrag)
-        #expect(
-            PrivacyPage.accessibility.line(forgotOld: true, app: "Morse")
-                == "Drag Morse into the list above, then switch it on.")
-        #expect(PrivacyPage.microphone.line(forgotOld: true, app: "Morse") == "Switch Morse on.")
-        // Morse couldn't clear its old row itself: the user removes it first.
-        #expect(
-            PrivacyPage.accessibility.line(forgotOld: false, app: "Morse")
-                == "Remove Morse with −, then drag it into the list above.")
-        #expect(PrivacyPage.microphone.line(forgotOld: false, app: "Morse") == "Switch Morse on.")
-        // A build made on this Mac is its own row in the list, named Morse Dev.
-        #expect(
-            PrivacyPage.accessibility.line(forgotOld: true, app: "Morse Dev")
-                == "Drag Morse Dev into the list above, then switch it on.")
+        for retry in [true, false] {
+            #expect(PrivacyPage.microphone.line(retry: retry, app: "Morse") == "Switch Morse on.")
+            #expect(PrivacyPage.accessibility.line(retry: retry, app: "Morse Dev").contains("Morse Dev"))
+        }
+        #expect(PrivacyPage.accessibility.line(retry: false).contains("drag"))
     }
 
-    /// On macOS 26 a running app sees Accessibility and the microphone switched on at once
-    /// (on Savi's Mac the same Morse process pasted after the switch); Screen Recording only
-    /// after it reopens, and macOS asks to Quit & Reopen. The panel says so up front.
-    @Test("Only Screen Recording reopens Morse, and says so first")
+    @Test("Only Screen Recording prompts for Quit & Reopen on the first visit")
     func reopens() {
-        #expect(PrivacyPage.screenRecording.reopens)
-        #expect(!PrivacyPage.accessibility.reopens)
-        #expect(!PrivacyPage.microphone.reopens)
-        #expect(
-            PrivacyPage.screenRecording.line(forgotOld: true, app: "Morse")
-                == "Drag Morse into the list above and switch it on. Morse will reopen.")
-        #expect(
-            PrivacyPage.screenRecording.line(forgotOld: false, app: "Morse")
-                == "Remove Morse with −, then drag it into the list above. Morse will reopen.")
+        for page in PrivacyPage.allCases {
+            #expect(page.line(retry: false).contains("Quit & Reopen") == (page == .screenRecording))
+        }
     }
 
     @Test("Each page opens its own list")

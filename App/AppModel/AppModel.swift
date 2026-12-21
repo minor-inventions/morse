@@ -317,6 +317,7 @@ final class AppModel {
     static let setupShownKey = "setupShown"
     /// Setup temporarily replaces the sidebar and its pages in the Morse window.
     var setupReminder: Task<Void, Never>?
+    var resumingAccessibility = false
     var setupOpen = false {
         didSet { if !AppDefaults.snapshotting { showPill() } }
     }

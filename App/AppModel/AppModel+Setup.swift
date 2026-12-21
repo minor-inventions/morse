@@ -30,6 +30,11 @@ extension AppModel {
                 return true
             }
         #endif
+        if Setup.takeResume(in: AppDefaults.shared) {
+            resumingAccessibility = true
+            setupOpen = true
+            return true
+        }
         let shown = AppDefaults.shared.bool(forKey: Self.setupShownKey)
         guard Setup.opensAtLaunch(hasDictated: hasDictated, shown: shown) else { return false }
         AppDefaults.shared.set(true, forKey: Self.setupShownKey)
@@ -120,6 +125,10 @@ extension AppModel {
     @discardableResult
     func openScreenRecording() -> Bool {
         if ScreenFrame.isAllowed { return true }
+        if PrivacyEntry.isTranslocated(Bundle.main.bundlePath) {
+            fail(.notInApplications)
+            return false
+        }
         showPrivacyPage(.screenRecording, granted: { ScreenFrame.isAllowed }) { [weak self] in
             self?.reopenWhenIdle()
         }
@@ -129,14 +138,14 @@ extension AppModel {
     /// Screen Recording takes effect only in a new Morse. Once nothing is in progress (a take
     /// or a Do it request finishes first), Morse quits and opens itself again.
     /// Settings are already saved; macOS's own Quit & Reopen does the same if it comes first.
-    func reopenWhenIdle() {
+    func reopenWhenIdle(resumeSetup: Bool = false) {
         guard !AppDefaults.snapshotting else { return }
         Task { [weak self] in
             while let self, ![.idle, .problem, .loading].contains(phase) || doing.visible {
                 try? await Task.sleep(for: .milliseconds(500))
             }
             guard let self else { return }
-            log.notice("reopening so Screen Recording takes effect")
+            log.notice("reopening to refresh permissions")
             let path = Bundle.main.bundlePath
             let reopen = Process()
             reopen.executableURL = URL(fileURLWithPath: "/bin/sh")
@@ -152,6 +161,7 @@ extension AppModel {
             } catch {
                 return log.error("couldn't reopen: \(error.localizedDescription, privacy: .public)")
             }
+            if resumeSetup { Setup.requestResume(in: AppDefaults.shared) }
             NSApp.terminate(nil)
         }
     }
@@ -161,19 +171,12 @@ extension AppModel {
         showPrivacyPage(.microphone) { AVCaptureDevice.authorizationStatus(for: .audio) == .authorized }
     }
 
-    /// Opens `page` with the panel beside System Settings, until `granted`. Morse's own old row
-    /// in that list goes first: one switched on for a Morse signed differently (a development
-    /// build) keeps saying no however often it's switched (`PrivacyEntry`).
+    /// A pending grant may only become visible after relaunch. Leave the switch intact.
     private func showPrivacyPage(
         _ page: PrivacyPage, granted: @escaping @MainActor () -> Bool, then: (@MainActor () -> Void)? = nil
     ) {
-        var forgot = true
-        if let list = page.list {
-            forgot = PrivacyEntry.forget(list, bundleID: Bundle.main.bundleIdentifier)
-            log.notice("\(list.rawValue, privacy: .public): old row forgotten: \(forgot, privacy: .public)")
-        }
         NSWorkspace.shared.open(page.url)
-        privacyHelper.show(page, line: page.line(forgotOld: forgot), granted: granted, then: then)
+        privacyHelper.show(page, granted: granted, then: then)
     }
 
     /// Bring the real pill into the handoff, even when replaying setup.

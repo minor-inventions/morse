@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import MorseShell
@@ -9,6 +10,20 @@ struct SetupTests {
         arguments: [(false, false, true), (true, false, false), (false, true, false), (true, true, false)])
     func opensAtLaunch(hasDictated: Bool, shown: Bool, opens: Bool) {
         #expect(Setup.opensAtLaunch(hasDictated: hasDictated, shown: shown) == opens)
+    }
+
+    @Test("A permission restart resumes once and follows the current grants")
+    func resume() throws {
+        let name = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        #expect(!Setup.takeResume(in: defaults))
+        Setup.requestResume(in: defaults)
+        #expect(Setup.takeResume(in: defaults))
+        #expect(!Setup.takeResume(in: defaults))
+        #expect(Setup(mic: .allowed, accessibility: true).nextPermission == .example)
+        #expect(Setup(mic: .allowed, accessibility: false).nextPermission == .accessibility)
+        #expect(Setup(mic: .denied, accessibility: true).nextPermission == .microphone)
     }
 
     @Test("Practice uses the active shortcut and waits for speech recognition")

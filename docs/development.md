@@ -83,8 +83,8 @@ recording and speech model preparation. Quit Morse Dev after the check.
 
 Only `scripts/release.sh` builds Morse, and it refuses to ship Morse Dev. Tools run from the repo
 (`just eval --cleanup`, `just do`) read Morse Dev's settings and keys once it has run on this
-Mac, Morse's before that. If a switch is on but Morse still says no, Allow… clears its own
-entry and opens the page with the drag panel (`PrivacyEntry`, `PrivacyHelper`).
+Mac, Morse's before that. Allow… opens the drag panel without resetting any switches. If a switch is on
+but access is missing, reopen the app before manually replacing a stale entry (see the [guide](guide.md)).
 `MORSE_SNAPSHOT_PRIVACY=1 just snapshots <folder>` opens Screen Recording for real and
 pictures the panel beside System Settings. Debug builds transcribe 2–4× slower, so for daily
 use run `just install`, which puts a Release build in /Applications as `Morse Dev.app`.
