@@ -40,13 +40,16 @@ import MorseVisuals
         _ request: String, entry: VisualRoute.Entry, context: VisualRoute.Context,
         history: RecentDictations, planner: any Planner, now: Date = .now,
         allowed: @MainActor () -> Bool = VisualSession.maySend,
+        trace: VisualDiagnostics.Trace? = nil,
         preview: @escaping @MainActor @Sendable (String) -> Void = { _ in }
     ) async -> Result {
         stop()
         let route = VisualRoute.choose(request, context: context, entry: entry)
         guard route == .draw || route == .edit else { return .route(route) }
         guard !Task.isCancelled else { return .stopped }
-        guard allowed() else { return .fallback("Check the focused field before asking again.") }
+        guard allowed() else {
+            trace?.event(.privacy, .blocked); return .fallback("Check the focused field before asking again.")
+        }
         var base: Flow?
         var text = planner.task(request, withHistory: Chat.task(request, history: history.entries, now: now))
         if route == .edit {
@@ -90,11 +93,18 @@ import MorseVisuals
                 """
         }
         for attempt in 0...1 {
-            let result = await generate(turn, planner: planner, base: base, token: token, preview: preview)
+            trace?.event(graph ? .graph : .scene, attempt == 0 ? .start : .retry, attempt: attempt)
+            let result = await generate(
+                turn, planner: planner, base: base, token: token, trace: trace, attempt: attempt,
+                preview: { summary in
+                    trace?.event(.generation, .preview, attempt: attempt)
+                    preview(summary)
+                })
             guard active == token, !Task.isCancelled else { return .stopped }
             switch result {
             case .success(let flow):
                 if let scene = flow.scene, let issue = inspect(scene) {
+                    trace?.event(.renderer, .rejected, attempt: attempt)
                     guard attempt == 0, allowed() else {
                         return .fallback("I couldn’t verify the drawing’s visible content or motion.")
                     }
@@ -104,6 +114,7 @@ import MorseVisuals
                 if base == nil, let data = flow.scene, data.kind == .scale,
                     !Self.includesAmounts(request, values: data.values ?? [])
                 {
+                    trace?.event(.validation, .amounts, attempt: attempt)
                     guard attempt == 0, allowed() else {
                         return .fallback("I couldn’t verify all the ingredient amounts. Please check the quantities.")
                     }
@@ -111,10 +122,16 @@ import MorseVisuals
                         "\nRetry: include every supplied ingredient with its original quantity and unit. Use one label and one value per ingredient after the serving count."
                     continue
                 }
+                trace?.event(.validation, .accepted, attempt: attempt)
                 return .answer(
                     VisualAttachment(
                         flow: flow, provider: planner.provider, model: planner.model, parent: base?.revision))
             case .failure(let error):
+                if let failure = error as? Failure {
+                    trace?.event(.validation, failure.code, attempt: attempt)
+                } else {
+                    trace?.event(.generation, .failure(error), attempt: attempt)
+                }
                 if let providerError = error as? AssistantError {
                     return .fallback(providerError.spoken(provider: planner.provider))
                 }
@@ -138,20 +155,25 @@ import MorseVisuals
     private struct Failure: Error {
         let summary: String?
         let retryable: Bool
+        let code: VisualDiagnostics.Code
     }
 
     private func generate(
-        _ turn: PlannerTurn, planner: any Planner, base: Flow?, token: UUID,
+        _ turn: PlannerTurn, planner: any Planner, base: Flow?, token: UUID, trace: VisualDiagnostics.Trace?,
+        attempt: Int,
         preview: @escaping @MainActor @Sendable (String) -> Void
     ) async -> Swift.Result<Flow, Error> {
         let stream = planner.plan(turn)
         let work = Task.detached { [base, weak self] in
             var decoder = FlowStream(base: base)
             var sent = false
+            var bytes = 0
             do {
                 for try await piece in stream {
                     try Task.checkCancellation()
                     guard piece.utf8.count <= 65536 else { throw VisualError.limit }
+                    if bytes == 0 && !piece.isEmpty { await trace?.event(.generation, .firstText, attempt: attempt) }
+                    bytes += piece.utf8.count
                     try decoder.append(Data(piece.utf8))
                     if !sent, let summary = decoder.summary {
                         sent = true
@@ -159,10 +181,11 @@ import MorseVisuals
                     }
                 }
                 try Task.checkCancellation()
+                await trace?.event(.generation, .generated, attempt: attempt, bytes: bytes)
                 return try decoder.finish()
             } catch {
                 if error is AssistantError { throw error }
-                throw Failure(summary: decoder.summary, retryable: error is VisualError)
+                throw Failure(summary: decoder.summary, retryable: error is VisualError, code: .failure(error))
             }
         }
         running = work

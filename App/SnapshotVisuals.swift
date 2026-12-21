@@ -132,8 +132,16 @@
                 }
                 try await Task.sleep(for: .milliseconds(300))
                 save(panel, to: folder.appendingPathComponent("flight-adjusted.png"))
+                let traces = model.diagnostics.records
+                guard traces.map(\.outcome) == [.committed, .failed, .committed, .committed, .committed],
+                    traces[1].events.contains(where: { $0.code == .blocked })
+                else { throw VisualError.invalid }
+                try DiagnosticBundle.write(
+                    report: model.diagnostics.report(), to: folder.appendingPathComponent("diagnostics.zip"))
                 model.clearChat()
-                guard canvas.current == nil, model.recent.entries.isEmpty else { throw VisualError.invalid }
+                guard canvas.current == nil, model.recent.entries.isEmpty, model.diagnostics.records.isEmpty else {
+                    throw VisualError.invalid
+                }
             } catch { Log.make("snapshots").error("snapshot failed for visuals") }
         }
     }

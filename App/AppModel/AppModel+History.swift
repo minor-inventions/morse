@@ -34,6 +34,7 @@ extension AppModel {
         dictation.forgetPrevious()
         suggestedSpelling = nil
         doing.resetVisuals()
+        diagnostics.clear()
         doing.visualPacing.clear()
         recent.removeAll()
         if chatFollowsRun && doing.showsEnding { doing.dismissEnding() }

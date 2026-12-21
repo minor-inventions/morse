@@ -48,6 +48,7 @@
                 let planner = try assistant.makePlanner()
                 note(planner.provider + " " + planner.model)
                 let session = VisualSession(inspect: VisualReview.inspect)
+                let recorder = VisualDiagnostics()
                 var history = RecentDictations()
                 for (name, request, expected) in [
                     ("crank", "Draw a flywheel driving a piston through a connecting rod.", "mechanism"),
@@ -161,10 +162,15 @@
                     note("\(name) expects \(expected)")
                     let previous = history.entries.first?.visual?.flow
                     let start = ContinuousClock.now
+                    let context = VisualRoute.context(history: history.entries)
+                    let trace = recorder.begin(
+                        route: VisualRoute.choose(request, context: context, entry: .chat), chat: true,
+                        provider: planner.provider, model: planner.model)
+                    defer { trace.finish(.failed) }
                     let result = await session.respond(
-                        request, entry: .chat, context: VisualRoute.context(history: history.entries),
+                        request, entry: .chat, context: context,
                         history: history, planner: planner,
-                        allowed: { true })
+                        allowed: { true }, trace: trace)
                     switch result {
                     case .answer(let drawing):
                         if expected == "mechanism", name == "gears",
@@ -174,6 +180,8 @@
                         }
                         guard drawing.commit(request, into: &history), let png = VisualMenu.png(drawing.flow)
                         else { note(name + " render failed"); continue }
+                        trace.event(.delivery, .accepted)
+                        trace.finish(.committed, kind: drawing.flow.scene?.kind)
                         try VisualFile.save(png, title: name, in: folder)
                         if let scene = drawing.flow.scene {
                             guard Self.matches(name, scene) else {
@@ -213,10 +221,13 @@
                         }
                         note("\(name) rendered \(start.duration(to: .now))")
                     case .fallback: note(name + " generation failed")
-                    case .route(let route): note("\(name) routed to \(route), no action executed")
-                    case .stopped: note(name + " stopped")
+                    case .route(let route):
+                        trace.finish(.passedThrough); note("\(name) routed to \(route), no action executed")
+                    case .stopped: trace.finish(.stopped); note(name + " stopped")
                     }
                 }
+                try DiagnosticBundle.write(
+                    report: recorder.report(), to: folder.appendingPathComponent("diagnostics.zip"))
                 note("done")
             } catch { note("failed \(type(of: error))") }
         }

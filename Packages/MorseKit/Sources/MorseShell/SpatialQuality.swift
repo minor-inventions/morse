@@ -1,7 +1,7 @@
 import Foundation
 
 /// Fixed repair messages only. Never reflect arbitrary worker output into a planner request.
-public enum SpatialQuality: String, Error, Sendable {
+public enum SpatialQuality: String, Codable, Error, Sendable {
     case control, stages, visibility, motion, slider, assembly, joint, rewind
 
     public var guidance: String {

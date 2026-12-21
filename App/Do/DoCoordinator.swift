@@ -376,7 +376,7 @@ final class DoCoordinator {
         guide.update(phase)
         ring.show(phase)
         if phase.isRunning, drive { takeover.watch() } else { takeover.stop() }
-        logTimings(phase)
+        logTimings(phase, visual: visualTurn)
     }
 
     /// Only the request, corrections and answer go into a follow-up. Steps stay local.

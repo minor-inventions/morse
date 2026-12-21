@@ -1,3 +1,4 @@
+import MorseShell
 import MorseVisuals
 import SwiftUI
 import WebKit
@@ -10,8 +11,9 @@ typealias OfflineCanvasView = WKWebView  // guard-ok: offline WebGL renderer, no
     @ObservationIgnored var program: String?
     @ObservationIgnored var failureObservation: NSKeyValueObservation?
     @ObservationIgnored var parameters: [String: Any] = [:]
-    var ready = false
-    var failed = false
+    @ObservationIgnored var trace: VisualDiagnostics.Trace?
+    var ready = false { didSet { if ready && !oldValue { trace?.event(.renderer, .ready) } } }
+    var failed = false { didSet { if failed && !oldValue { trace?.displayFailed() } } }
     /// The initial document is either the bundled assembly or an in-memory
     /// canvas. Reject every subsequent navigation, including subframes.
     func webView(_ webView: OfflineCanvasView, decidePolicyFor action: WKNavigationAction) async
@@ -69,8 +71,10 @@ struct SpatialSurface: NSViewRepresentable {
     let scene: VisualScene
     let spread: Double
     let state: VisualFrame
+    let trace: VisualDiagnostics.Trace?
     @Environment(\.accessibilityReduceMotion) var reduced
     func makeNSView(context: Context) -> OfflineCanvasView {
+        host.trace = trace
         if let source = scene.program { return host.makeGeneratedView(source: source) }
         return host.makeView()
     }

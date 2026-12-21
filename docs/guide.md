@@ -857,6 +857,18 @@ entries hidden by an app filter. Clearing history leaves a running task alone. I
 corrections, steps and reply become a new entry when the task ends. These controls only affect Morse’s
 own history.
 
+**Export Diagnostics…** in the menu bar saves a ZIP for troubleshooting drawings.
+It contains the last 100 routing and drawing traces at most, including timestamps,
+chat or shortcut entry, known provider and model names, timing, validation and recovery
+codes, and app and Mac configuration. Unknown model IDs are withheld. These traces
+exclude prompts, replies, generated code, screenshots, credentials and audio. Morse
+doesn't upload the file. Choose a local folder if you don't want your cloud storage
+provider to sync it. Review the ZIP before sharing.
+
+With history saving on, the traces stay in a separate file on this Mac until replaced
+or cleared. Turning saving off removes the file and keeps new traces in memory only.
+Clearing chat or all history clears the recorder. Copies you've exported stay where you saved them.
+
 **File search** has separate storage. When you open setup, Morse checks which
 standard folders exist. It also looks for project markers up to two levels inside
 common development folders in your home directory, such as Developer, Projects

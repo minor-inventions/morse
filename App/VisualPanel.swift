@@ -25,6 +25,11 @@ import SwiftUI
     private(set) var floating = false
     private var returnToChat = false
 
+    @ObservationIgnored var diagnostic: (revision: UUID, trace: VisualDiagnostics.Trace)?
+    func trace(for flow: Flow) -> VisualDiagnostics.Trace? {
+        diagnostic?.revision == flow.revision ? diagnostic?.trace : nil
+    }
+
     var spatial = SpatialHost()
     var tour: Task<Void, Never>?
     var tourOutput: (any AudioOutput)?
