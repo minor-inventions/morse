@@ -9,6 +9,7 @@
             defer {
                 model.setupOpen = false
                 model.snapshotSetup = nil
+                model.snapshotAccess = nil
                 model.snapshotTried = nil
                 model.snapshotDownload = nil
                 NSApp.appearance = nil
@@ -16,7 +17,8 @@
             let draft = "Hey Sam um can we move dinner to seven I’m running late"
             let states: [(String, Setup.Page, String?, Pill.Download?)] = [
                 ("new", .welcome, nil, .downloading(0.42)), ("mic", .microphone, nil, nil),
-                ("access", .accessibility, nil, nil), ("example", .example, nil, .preparing),
+                ("access", .accessibility, nil, nil), ("access-waiting", .accessibility, nil, nil),
+                ("access-resumed", .accessibility, nil, nil), ("example", .example, nil, .preparing),
                 ("choices", .providers, nil, nil), ("practice", .practice, nil, nil),
                 ("draft", .draft, draft, nil), ("result", .result, draft, nil),
                 ("done", .finish, nil, nil), ("goodbye", .goodbye, nil, nil),
@@ -24,6 +26,12 @@
             for (name, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
                 NSApp.appearance = appearance
                 for (state, setup, tried, download) in states {
+                    model.snapshotAccess =
+                        switch state {
+                        case "access-waiting": .waiting
+                        case "access-resumed": .resumed
+                        default: nil
+                        }
                     model.snapshotSetup = setup
                     model.snapshotTried = tried
                     model.snapshotDownload = download

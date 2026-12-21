@@ -1,3 +1,5 @@
+import Foundation
+
 /// The next prompt follows the current macOS grants, including after a visit to System Settings.
 public struct Setup: Equatable, Sendable {
     public enum Mic: Equatable, Sendable { case notAsked, allowed, denied }
@@ -15,6 +17,19 @@ public struct Setup: Equatable, Sendable {
     /// closing it early never brings it back.
     public static func opensAtLaunch(hasDictated: Bool, shown: Bool) -> Bool {
         !hasDictated && !shown
+    }
+
+    /// Only an explicit restart from the permission step resumes setup, once.
+    private static let resumeKey = "resumeAccessibilitySetup"
+
+    public static func requestResume(in defaults: UserDefaults) {
+        defaults.set(true, forKey: resumeKey)
+    }
+
+    public static func takeResume(in defaults: UserDefaults) -> Bool {
+        guard defaults.bool(forKey: resumeKey) else { return false }
+        defaults.removeObject(forKey: resumeKey)
+        return true
     }
 
     /// Practice follows the same tap/hold distinction as the global dictation trigger.

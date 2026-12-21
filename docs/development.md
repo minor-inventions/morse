@@ -71,7 +71,11 @@ and stop if Morse is running on the test Mac.
 
 To revisit first launch in a standalone Debug build without resetting the first-run flag,
 use `just run --here MORSE_SHOW_SETUP=1`. It uses real permissions and connections.
-For just the light and dark setup fixtures, use `just snapshots <folder> MORSE_SNAPSHOT_SETUP=1`.
+For the light and dark setup fixtures, including permission recovery, use
+`just snapshots <folder> MORSE_SNAPSHOT_SETUP=1`. To test a real restart without changing
+any permissions, run `just run --here MORSE_TEST_REOPEN=setup`. The new process should
+resume setup once using the current grants. Use `MORSE_TEST_REOPEN=1` instead to exercise
+the Screen Recording restart without resuming setup.
 
 For unattended pill frames use `just snapshots <folder> MORSE_SNAPSHOT_FILM=only`.
 The helper opens Dev in the background. Full stills, popovers, sheets and window
@@ -83,8 +87,8 @@ recording and speech model preparation. Quit Morse Dev after the check.
 
 Only `scripts/release.sh` builds Morse, and it refuses to ship Morse Dev. Tools run from the repo
 (`just eval --cleanup`, `just do`) read Morse Dev's settings and keys once it has run on this
-Mac, Morse's before that. If a switch is on but Morse still says no, Allow… clears its own
-entry and opens the page with the drag panel (`PrivacyEntry`, `PrivacyHelper`).
+Mac, Morse's before that. Allow… opens the drag panel without resetting any switches. If a switch is on
+but access is missing, reopen the app before manually replacing a stale entry (see the [guide](guide.md)).
 `MORSE_SNAPSHOT_PRIVACY=1 just snapshots <folder>` opens Screen Recording for real and
 pictures the panel beside System Settings. Debug builds transcribe 2–4× slower, so for daily
 use run `just install`, which puts a Release build in /Applications as `Morse Dev.app`.
