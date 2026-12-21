@@ -351,6 +351,18 @@ milliseconds, never text.
   with those files in .context/benchdata. Review report.tsv and the PNGs.
   A changed PNG proves a redraw. Verify its meaning separately. Missing files
   include clarifications and failures. Keep first attempts separate from reruns.
+  For live drawing conversations, create a fresh output directory and run
+  `just run --here MORSE_VISUAL_EVAL="$PWD/.context/conversations" MORSE_CONVERSATIONS=all`.
+  This uses the selected account and model for 50 synthetic five-turn chats,
+  up to three at once. Budget for provider charges including retries. Use
+  `MORSE_CONVERSATIONS=0,10` for a subset. Wait for the done record in
+  conversation.jsonl. The output includes synthetic replies and before/after
+  PNGs. Run `just conversation-report .context/conversations` with one or more
+  separate run directories for per-model completion, routing and turn latency.
+  Inspect flagged cases by ID. Target-word matches can miss synonyms or accept
+  wrong answers. Pixel comparisons cover the middle half of the PNG and cannot
+  verify the right object changed or motion survived. Relaunch with `just run --here`
+  to leave evaluation mode.
 - `Packages/MorseKit/Sources/MorseDo/` is the computer-use agent behind ⌃⇧Space: the line
   command grammar and its streaming parser, the planner's turn, the run, the dry run, the
   live executor (Background mode through Cua Driver, Drive mode with real input, `open`) and

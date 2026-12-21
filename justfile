@@ -386,3 +386,8 @@ eval-cases *args:
 [positional-arguments]
 quality *args:
     @python3 scripts/quality.py "$@"
+
+# Compare live drawing conversations from one or more Debug evaluation folders.
+[positional-arguments]
+conversation-report +folders:
+    swift scripts/conversation-report.swift "$@"

@@ -5,7 +5,7 @@ extension Flow {
     /// Only a single closed chain qualifies. Preserve branches in the graph layout.
     var ring: [Node]? {
         guard (3...7).contains(nodes.count), nodes.count == edges.count,
-            nodes.allSatisfy({ $0.state == .normal && $0.label.count <= 20 }),
+            nodes.allSatisfy({ $0.state != .offline && $0.label.count <= 20 }),
             let first = nodes.first
         else { return nil }
         var ordered = [Node]()
@@ -39,7 +39,7 @@ struct CycleSurface: View {
                 arrow.g.translateBy(x: mid[0], y: mid[1])
                 arrow.g.rotate(by: .radians(atan2(125 * cos((a + b) / 2), -212 * sin((a + b) / 2))))
                 arrow.fill([-8, -7, 9, 0, -8, 7], Look.Artwork.sea)
-                pen.dot(p[0], p[1], 7, Look.Artwork.sea)
+                pen.dot(p[0], p[1], 7, node.state == .emphasized ? Look.Artwork.gold : Look.Artwork.sea)
                 let side = abs(sin(a)) < 0.42
                 let offset = side ? 0.0 : (sin(a) < 0 ? -26.0 : 26.0)
                 let x = side ? p[0] + (cos(a) < 0 ? -72 : 72) : p[0]

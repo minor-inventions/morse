@@ -634,7 +634,13 @@ use the full name.
 For ten minutes after a drawing, while it is still the latest assistant reply, ask
 “Tell me about server B” or “What does that arrow mean?” in chat or by voice.
 Morse can answer without changing the drawing. Up to four explanations stay
-visible in chat while that drawing is current. They are not saved with the drawing.
+visible in chat while that drawing is current. Try “Why is that one important?”,
+“Highlight it” and “What did we just change?” For questions and edits, Morse can
+send the last four drawing exchanges, the last named subject and the selected
+part to the same model. Name the part again if more than one could fit.
+An edit clears the visible explanations but keeps the discussion in memory.
+Starting a new drawing, switching providers or models, clearing history or
+relaunching resets it. Morse does not save these explanations with the drawing.
 
 Select a part or name it in a question like “Why does the compressor spin?”
 For the latest live drawing, Morse can send the question, title, summary, labels, values,

@@ -12,7 +12,7 @@ import diagnostic_health
 
 SUITES = {
     "dictation": ["WordErrorTests", "PipelineTests", "DictationSessionTests", "PasteTargetTests"],
-    "visuals": ["VisualRoutingTests", "VisualSessionTests", "VisualIntegrationTests", "VisualFlowTests",
+    "visuals": ["VisualConversationTests", "VisualBenchmarkTests", "VisualRoutingTests", "VisualSessionTests", "VisualIntegrationTests", "VisualFlowTests",
                 "VisualSceneTests", "VisualInteractionTests", "VisualQualityTests"],
     "assistant": ["AgentRunTests", "AgentSessionTests"],
     "setup": ["SetupTests", "SetupPracticeTests", "PrivacyEntryTests", "SpeechModelSwitchingTests"],

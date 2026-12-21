@@ -6,7 +6,7 @@ extension DoCoordinator {
     /// Never forward a saved drawing after a relaunch, a credential change or Clear.
     func resetVisuals() {
         refinement?.cancel()
-        editableRevision = nil
+        conversation = VisualConversation()
         canvas.diagnostic = nil
         canvas.close()
         if drawing {
@@ -19,9 +19,7 @@ extension DoCoordinator {
     private func showDrawingReply(_ question: String, _ reply: String, revision: UUID) {
         guard editableRevision == revision else { return }
         record = nil
-        drawingReplies.append(
-            Chat.Turn(id: UUID().uuidString, request: question, steps: [], reply: reply, aboutDrawing: revision))
-        if drawingReplies.count > Chat.shown - 2 { drawingReplies.removeFirst() }
+        conversation.record(question, answer: reply, revision: revision)
     }
 
     func startVisual(
@@ -46,19 +44,21 @@ extension DoCoordinator {
                 let trace = diagnostics.begin(
                     route: .local, chat: fromChat, provider: planner.provider, model: planner.model)
                 defer { trace.finish(Task.isCancelled ? .stopped : .playback) }
-                guard let canvas = self?.canvas, canvas.askingWhy, let flow = canvas.current,
+                guard context == .drawing, let canvas = self?.canvas, canvas.askingWhy, let flow = canvas.current,
                     let last, last.flow.revision == flow.revision, flow.revision == self?.editableRevision,
                     last.provider == planner.provider, last.model == planner.model,
                     let stages = flow.scene?.narration, let index = canvas.frame.focus
                 else { return response }
-                var context = stages
+                var notes = stages
                 if let sim = flow.scene?.simulation {
-                    context.append(canvas.readout(sim))
+                    notes.append(canvas.readout(sim))
                 }
                 trace.event(.generation, .start)
+                let followUp = self?.conversation.planner(
+                    planner, for: last, route: .explain, request: text, context: context, focus: index)
                 let answer = await VisualSession.explain(
-                    text, title: flow.title, stages: context,
-                    selected: index, planner: planner
+                    text, title: flow.title, stages: notes,
+                    selected: index, planner: followUp ?? planner
                 ) {
                     canvas.cue == ticket && canvas.current?.revision == flow.revision
                         && model?.assistant.selectionRevision == generation && allowed()
@@ -93,12 +93,14 @@ extension DoCoordinator {
                 trace.finish(.clarification);
                 return "Do you mean the drawing or an action on your Mac? Please name the target."
             }
+            let focus = canvas.current?.revision == last?.flow.revision ? canvas.frame.focus : nil
+            let followUp = conversation.planner(
+                planner, for: last, route: route, request: text, context: context, focus: focus)
             if route == .explain, let last {
                 let revision = last.flow.revision
-                let focus = canvas.current?.revision == revision ? canvas.frame.focus : nil
                 trace.event(.generation, .start)
                 let answer = await VisualSession.explainDrawing(
-                    text, visual: last, revision: editableRevision, selected: focus, planner: planner
+                    text, visual: last, revision: editableRevision, selected: focus, planner: followUp
                 ) {
                     model.assistant.selectionRevision == generation && self.editableRevision == revision && allowed()
                 }
@@ -137,7 +139,7 @@ extension DoCoordinator {
             }
             let work = Task { @MainActor [self] () -> VisualSession.Result in
                 let result = await GeneratedScene.resolve(
-                    text, route: route, last: last, planner: planner,
+                    text, route: route, last: last, planner: followUp,
                     allowed: { model.assistant.selectionRevision == generation && allowed() },
                     progress: { [weak self] title in
                         guard !Task.isCancelled, model.assistant.selectionRevision == generation else { return }
@@ -146,7 +148,7 @@ extension DoCoordinator {
                 ) {
                     guard !Task.isCancelled, model.assistant.selectionRevision == generation else { return .stopped }
                     return await visuals.respond(
-                        text, entry: entry, context: context, history: history, planner: planner, allowed: allowed,
+                        text, entry: entry, context: context, history: history, planner: followUp, allowed: allowed,
                         trace: trace
                     ) { [weak self] summary in
                         self?.session.answerPreview(summary)
@@ -177,7 +179,8 @@ extension DoCoordinator {
                 trace.finish(.committed, kind: visual.flow.scene?.kind)
                 record = nil
                 canvas.diagnostic = (visual.flow.revision, trace)
-                editableRevision = visual.flow.revision
+                conversation.bind(
+                    visual, replacing: route == .edit ? last?.flow.revision : nil, edit: route == .edit ? text : nil)
                 if model.keepHistory { model.saveHistory() }
                 if route == .edit, canvas.current?.revision == last?.flow.revision {
                     canvas.update(visual.flow)
@@ -205,7 +208,7 @@ extension DoCoordinator {
                         trace.capture(selected.flow)
                         trace.event(.selection, .replaced)
                         self.canvas.diagnostic = (selected.flow.revision, trace)
-                        self.editableRevision = selected.flow.revision
+                        self.conversation.bind(selected, replacing: visual.flow.revision)
                         if model.keepHistory { model.saveHistory() }
                         if self.canvas.current?.revision == visual.flow.revision { self.canvas.update(selected.flow) }
                         self.refresh()
@@ -238,7 +241,7 @@ extension DoCoordinator {
                     trace.capture(improved.flow)
                     trace.event(.refinement, .replaced)
                     self.canvas.diagnostic = (improved.flow.revision, trace)
-                    self.editableRevision = improved.flow.revision
+                    self.conversation.bind(improved, replacing: visual.flow.revision)
                     if model.keepHistory { model.saveHistory() }
                     if self.canvas.current?.revision == visual.flow.revision, self.canvas.frame.image == nil {
                         self.canvas.update(improved.flow)

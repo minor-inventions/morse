@@ -67,6 +67,7 @@ struct VisualDrawing: View {
         let names = Dictionary(uniqueKeysWithValues: flow.nodes.map { ($0.id, $0.label) })
         return
             ([flow.title] + flow.nodes.filter { $0.state == .offline }.map { $0.label + " offline" }
+            + flow.nodes.filter { $0.state == .emphasized }.map { $0.label + " highlighted" }
             + flow.edges.map { (names[$0.from] ?? "") + " to " + (names[$0.to] ?? "") }).joined(separator: ". ")
     }
 
@@ -116,8 +117,13 @@ struct VisualDrawing: View {
             }
             for node in flow.nodes {
                 guard let rect = layout.frames[node.id] else { continue }
-                let color = node.state == .offline ? Look.visualOffline : Look.visualLine
-                let hub = flow.edges.filter { $0.from == node.id }.count > 1 || node.state == .emphasized
+                let color: Color =
+                    switch node.state {
+                    case .normal: Look.visualLine
+                    case .offline: Look.visualOffline
+                    case .emphasized: Look.Artwork.gold
+                    }
+                let hub = flow.edges.filter { $0.from == node.id }.count > 1
                 let leaf = ends.contains(node.id)
                 let center = leaf ? CGPoint(x: rect.minX + 26, y: rect.midY) : CGPoint(x: rect.midX, y: rect.minY + 28)
                 if !flow.edges.contains(where: { $0.to == node.id }), !hub {
@@ -139,7 +145,8 @@ struct VisualDrawing: View {
                         context.stroke(tile, with: .color(color.opacity(0.9)), lineWidth: 1)
                     }
                 }
-                let label = Text(verbatim: node.label).font(Font(Self.font)).foregroundColor(Look.capsuleInk)
+                let label = Text(verbatim: node.label).font(Font(Self.font)).foregroundColor(
+                    node.state == .emphasized ? Look.Artwork.gold : Look.capsuleInk)
                 let resolved = context.resolve(label)
                 let width = leaf ? rect.width - 58 : rect.width - 16
                 let height = resolved.measure(in: CGSize(width: width, height: rect.height)).height

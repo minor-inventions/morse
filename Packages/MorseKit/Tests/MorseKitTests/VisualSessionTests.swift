@@ -233,6 +233,7 @@ import Testing
             let body = String(decoding: try #require(request.httpBody), as: UTF8.self)
             #expect(!body.contains("image_url") && !body.contains("input_image") && !body.contains("base64"))
             let question = body.contains("Talk about server B")
+            #expect(body.contains("previous drawing reply") == question)
             #expect(question ? body.contains("Balancer") : body.contains("Draw servers"))
             let encoded = question ? #""The balancer forwards traffic to B.""# : drawing
             if request.url?.host == "api.anthropic.com" {
@@ -272,9 +273,14 @@ import Testing
                 Issue.record("Adapter failed: \(planner.provider)"); continue
             }
             #expect(answer.flow.nodes.count == 4)
+            var memory = VisualConversation()
+            memory.bind(answer)
+            memory.record("Explain A", answer: "previous drawing reply", revision: answer.flow.revision)
+            let wrapped = memory.planner(
+                planner, for: answer, route: .explain, request: "Talk about server B", context: .drawing)
             let reply = await VisualSession.explainDrawing(
                 "Talk about server B", visual: answer, revision: answer.flow.revision,
-                selected: nil, planner: planner, allowed: { true })
+                selected: nil, planner: wrapped, allowed: { true })
             #expect(reply == "The balancer forwards traffic to B.")
         }
     }

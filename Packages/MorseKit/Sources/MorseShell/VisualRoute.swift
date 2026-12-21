@@ -119,6 +119,12 @@ public enum VisualRoute: String, Codable, Sendable, Equatable {
         if ["the drawing", "the diagram", "the animation", "in the drawing", "in the diagram"].contains(text) {
             return true
         }
+        if [
+            "that one", "the other one", "the other side", "and the other side", "and that one", "go on",
+            "and the other one", "say more", "why is that", "and then",
+        ].contains(text) {
+            return true
+        }
         if drawing && !reference { return false }
         if ["what if", "what happens if", "show me what happens"].contains(where: text.hasPrefix) {
             return false
@@ -134,7 +140,8 @@ public enum VisualRoute: String, Codable, Sendable, Equatable {
                 "talk about ", "talk to me about ", "talk me through ", "walk me through ",
                 "tell me ", "discuss ", "go into detail about ", "help me understand ", "elaborate on ", "expand on ",
                 "now explain ", "now tell me ", "now talk about ", "and what about ", "and why ",
-                "show me why ",
+                "show me why ", "and how ", "and the ", "does it ", "does that ", "is it ", "is that ",
+                "could it ", "would it ", "and what ", "where does it ", "which one ",
             ].contains(where: text.hasPrefix)
     }
 }
