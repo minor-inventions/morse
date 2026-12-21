@@ -631,9 +631,14 @@ Zoom follows the selected part as it moves. Showing all parts resets the camera
 and visibility while keeping your speed and sliders. If several labels match,
 use the full name.
 
+For ten minutes after a drawing, while it is still the latest assistant reply, ask
+“Tell me about server B” or “What does that arrow mean?” in chat or by voice.
+Morse can answer without changing the drawing. Up to four explanations stay
+visible in chat while that drawing is current. They are not saved with the drawing.
+
 Select a part or name it in a question like “Why does the compressor spin?”
-For the latest live drawing, Morse can send the question, title, part notes
-and selection, including a simulation readout when present, to the same model for a short explanation. This sends no screen
+For the latest live drawing, Morse can send the question, title, summary, labels, values,
+connections, part notes and selection, including a simulation readout when present, to the same model for a short explanation. This sends no screen
 image or program. If the model cannot use that context or the drawing is from
 a previous session, Morse uses the existing caption. Explanations describe the
 mechanism from the notes and can miss differences in the animation.

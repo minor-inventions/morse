@@ -16,6 +16,14 @@ extension DoCoordinator {
         }
     }
 
+    private func showDrawingReply(_ question: String, _ reply: String, revision: UUID) {
+        guard editableRevision == revision else { return }
+        record = nil
+        drawingReplies.append(
+            Chat.Turn(id: UUID().uuidString, request: question, steps: [], reply: reply, aboutDrawing: revision))
+        if drawingReplies.count > Chat.shown - 2 { drawingReplies.removeFirst() }
+    }
+
     func startVisual(
         _ text: String, fromChat: Bool, model: AppModel, planner: any Planner,
         allowed: @escaping @MainActor () -> Bool = VisualSession.maySend
@@ -57,6 +65,7 @@ extension DoCoordinator {
                 }
                 guard canvas.cue == ticket, canvas.current?.revision == flow.revision else { return "Stopped" }
                 trace.event(.generation, answer == nil ? .unavailable : .accepted)
+                if let answer { self?.showDrawingReply(text, answer, revision: flow.revision) }
                 canvas.frame.explanation = answer
                 return answer ?? response
             }
@@ -64,7 +73,7 @@ extension DoCoordinator {
         }
         let entry: VisualRoute.Entry = fromChat ? .chat : .shortcut
         let route = VisualRoute.choose(text, context: context, entry: entry)
-        guard route == .draw || route == .edit || route == .clarify else {
+        guard route == .draw || route == .edit || route == .explain || route == .clarify else {
             diagnostics.begin(route: route, chat: fromChat, provider: planner.provider, model: planner.model).finish(
                 .passedThrough)
             return false
@@ -83,6 +92,23 @@ extension DoCoordinator {
             if route == .clarify {
                 trace.finish(.clarification);
                 return "Do you mean the drawing or an action on your Mac? Please name the target."
+            }
+            if route == .explain, let last {
+                let revision = last.flow.revision
+                let focus = canvas.current?.revision == revision ? canvas.frame.focus : nil
+                trace.event(.generation, .start)
+                let answer = await VisualSession.explainDrawing(
+                    text, visual: last, revision: editableRevision, selected: focus, planner: planner
+                ) {
+                    model.assistant.selectionRevision == generation && self.editableRevision == revision && allowed()
+                }
+                guard !Task.isCancelled, model.assistant.selectionRevision == generation,
+                    model.recent.entries.first(where: \.isAssistant)?.visual?.flow.revision == revision
+                else { return "Stopped" }
+                trace.event(.generation, answer == nil ? .unavailable : .accepted)
+                trace.finish(answer == nil ? .degraded : .playback)
+                if let answer { showDrawingReply(text, answer, revision: revision) }
+                return answer ?? last.flow.summary
             }
             if route == .edit && (last == nil || last?.flow.revision != editableRevision) {
                 trace.event(.routing, .stale)

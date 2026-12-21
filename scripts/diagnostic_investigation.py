@@ -21,6 +21,7 @@ CASES = {
     "noWords": "An empty transcript from audible input must skip paste.",
     "cleanupOffline": "Offline cleanup must preserve the original dictation.",
     "modelFailure": "A failed speech model switch must preserve the working engine.",
+    "drawingQuestions": "Questions about the current drawing must answer without starting computer control.",
     "privacyBlock": "A blocked drawing must stop before generation.",
     "providerTimeout": "A timed-out visual planner must return a fallback.",
     "invalidDrawing": "Invalid drawing data must exhaust the bounded retry and fall back.",
@@ -98,6 +99,7 @@ def investigate(rows, finding):
     issues = {}
     permissions = None
     pending = {}
+    last_clarification = None
 
     def add(row, signal, source, explanation):
         message, case, confidence, related = explanation
@@ -119,6 +121,17 @@ def investigate(rows, finding):
 
     for row in reversed(rows):  # The caller sorts newest first, breaking ties by insertion order.
         feature = row.get("feature", "visual")
+        if feature in {"visual", "assistant"}:
+            previous = last_clarification
+            last_clarification = None
+            if feature == "visual" and row["route"] == "clarify" and row["outcome"] == "clarification":
+                last_clarification = row
+                if previous and previous.get("build") == row.get("build") and previous["chat"] == row["chat"]:
+                    delta = datetime.fromisoformat(row["started"]) - datetime.fromisoformat(previous["started"])
+                    if 0 <= delta.total_seconds() <= 60:
+                        add(row, "clarification.repeat", "VisualRoute.swift", (
+                            "Repeated drawing clarifications within a minute. Check follow-up routing.",
+                            "drawingQuestions", "medium", previous["id"]))
         checks = {e["stage"]: e["code"] for e in row["events"]}
         if feature == "permissions":
             if "setup" in checks:

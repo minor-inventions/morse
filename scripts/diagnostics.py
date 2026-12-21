@@ -71,7 +71,7 @@ def records(data):
         seen.add(key)
         row["id"] = key
         row["started"] = stamp(row["started"]).isoformat()
-        require(row["route"] in ("draw", "edit", "guide", "act", "local", "clarify"))
+        require(row["route"] in ("draw", "edit", "explain", "guide", "act", "local", "clarify"))
         require(type(row["chat"]) is bool and isinstance(row["events"], list) and len(row["events"]) <= 80)
         require(set(row) <= set("id chat durationMS events model outcome provider route started kind feature build".split()))
         require(row.get("feature", "visual") in ("visual", "dictation", "practice", "assistant", "onboarding",

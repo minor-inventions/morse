@@ -36,6 +36,41 @@ import Testing
         }
     }
 
+    @Test func diagramQuestionsKeepTheEditableDrawing() async throws {
+        let planner = ScriptedPlanner(pieces: ["B receives traffic."])
+        let flow = try F.decode(F.drawing)
+        let visual = VisualAttachment(flow: flow, provider: planner.provider, model: planner.model)
+        var history = RecentDictations()
+        #expect(visual.commit("Draw a load balancer", into: &history))
+        let question = "Can you talk about server B?"
+        func ask(_ item: VisualAttachment, _ revision: UUID?, _ allowed: Bool) async -> String? {
+            await VisualSession.explainDrawing(
+                question, visual: item, revision: revision, selected: nil, planner: planner, allowed: { allowed })
+        }
+        let other = VisualAttachment(flow: flow, provider: planner.provider, model: "other")
+        #expect(await ask(other, flow.revision, true) == nil)
+        #expect(await ask(visual, nil, true) == nil)
+        #expect(await ask(visual, UUID(), true) == nil)
+        #expect(await ask(visual, flow.revision, false) == nil)
+        #expect(planner.asked.withLock { $0.isEmpty })
+        let answer = await ask(visual, flow.revision, true)
+        #expect(answer == "B receives traffic.")
+        let turn = try #require(planner.asked.withLock { $0.first })
+        #expect(turn.frame == nil && turn.text.contains("lb → B") && turn.text.contains("Balancer"))
+        let replies = [
+            Chat.Turn(id: "question", request: question, steps: [], reply: answer, aboutDrawing: flow.revision)
+        ]
+        let turns = Chat.turns(history: history.entries, drawingReplies: replies)
+        #expect(turns.count == 2 && turns.first?.visual == visual && turns.last?.reply == answer)
+        let edit = await VisualSession().respond(
+            "Take B offline", entry: .chat, context: VisualRoute.context(history: history.entries),
+            history: history, planner: ScriptedPlanner(pieces: [F.update("offline")]), allowed: { true })
+        guard case .answer(let changed) = edit else { Issue.record("Lost drawing"); return }
+        #expect(changed.commit("Take B offline", into: &history))
+        #expect(Chat.turns(history: history.entries, drawingReplies: replies).last?.visual == changed)
+        #expect(VisualPlayback.parse("Explain it", control: nil, stages: ["B: Server"]) == nil)
+    }
+
     @Test func exchange() async throws {
         let session = VisualSession()
         var history = RecentDictations()
@@ -190,14 +225,16 @@ import Testing
     }
 
     @Test func adapters() async throws {
-        let encoded = String(decoding: try JSONEncoder().encode(F.drawing), as: UTF8.self)
+        let drawing = String(decoding: try JSONEncoder().encode(F.drawing), as: UTF8.self)
         let fixture = try ChatGPTFixture()
         let http = ProviderTestHTTP { request in
             if request.url?.host == "auth.openai.com" { return try fixture.respond(request) }
             if request.httpMethod == "GET" { return RouterFixture.catalog(request) }
             let body = String(decoding: try #require(request.httpBody), as: UTF8.self)
             #expect(!body.contains("image_url") && !body.contains("input_image") && !body.contains("base64"))
-            #expect(body.contains("Draw servers"))
+            let question = body.contains("Talk about server B")
+            #expect(question ? body.contains("Balancer") : body.contains("Draw servers"))
+            let encoded = question ? #""The balancer forwards traffic to B.""# : drawing
             if request.url?.host == "api.anthropic.com" {
                 return (
                     200,
@@ -235,6 +272,10 @@ import Testing
                 Issue.record("Adapter failed: \(planner.provider)"); continue
             }
             #expect(answer.flow.nodes.count == 4)
+            let reply = await VisualSession.explainDrawing(
+                "Talk about server B", visual: answer, revision: answer.flow.revision,
+                selected: nil, planner: planner, allowed: { true })
+            #expect(reply == "The balancer forwards traffic to B.")
         }
     }
     @Test func currentTaskOnly() async throws {

@@ -159,6 +159,17 @@ class DiagnosticsTests(unittest.TestCase):
         self.source.write_text(json.dumps(dict(schema=1, records=rows)))
         return self.run_cli("investigate", *args)
 
+    def test_repeated_drawing_clarifications(self):
+        def clarify(t):
+            return dict(self.incident("visual", "clarification", [("routing", "start")], started=t), route="clarify")
+        first, second, third = map(clarify, [1, 10, 21])
+        issue, = self.investigate([first, second, third])["issues"]
+        self.assertEqual((issue["signal"], issue["count"]), ("clarification.repeat", 2))
+        self.assertEqual(issue["scenario"], "drawingQuestions")
+        answer = dict(self.incident("visual", "playback", [], started=5), route="explain")
+        for rows in [[first], [first, clarify(62)], [first, answer, second], [first, dict(second, chat=False)]]:
+            self.assertFalse(self.investigate(rows)["issues"])
+
     def test_assistant_preflight(self):
         signals = {"audio.incomplete": "Hold the shortcut", "audio.limit": "shorter command",
                    "audio.interrupted": "Recording ended", "transcribe.noWords": "returned no words",

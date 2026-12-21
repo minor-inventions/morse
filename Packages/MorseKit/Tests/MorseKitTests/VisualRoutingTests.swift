@@ -2,6 +2,25 @@ import MorseShell
 import Testing
 
 @Suite struct VisualRoutingTests {
+    @Test func questionsAboutCurrentDrawing() {
+        for entry in [VisualRoute.Entry.chat, .shortcut] {
+            for question in [
+                "Can you talk about the compressor in that drawing?",
+                "Tell me more about server B", "What does that arrow mean?",
+                "How does the piston work?", "Explain the diagram", "Why is the left wing blue?",
+                "The drawing.", "Tell me what the third server does.",
+                "Talk me through it", "What about the tail?", "Explain how the engine works in this drawing",
+            ] {
+                #expect(VisualRoute.choose(question, context: .drawing, entry: entry) == .explain)
+                #expect(VisualRoute.choose(question, context: .fresh, entry: entry) != .explain)
+                #expect(VisualRoute.choose(question, context: .ambiguous, entry: entry) != .explain)
+            }
+            #expect(VisualRoute.choose("Explain it then open Mail", context: .drawing, entry: entry) == .clarify)
+            #expect(VisualRoute.choose("Where is the Save button?", context: .drawing, entry: entry) == .guide)
+            #expect(VisualRoute.choose("Open Safari", context: .drawing, entry: entry) == .local)
+        }
+    }
+
     @Test func explanatoryDrawings() {
         for request in [
             "can you help me underatand and draw how an airplane works?",

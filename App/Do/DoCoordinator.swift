@@ -54,7 +54,11 @@ final class DoCoordinator {
     let visualPacing = VisualPacing(defaults: AppDefaults.shared)
     var drawing = false
     @ObservationIgnored var refinement: Task<Void, Never>?
-    var editableRevision: UUID?
+    var editableRevision: UUID? {
+        didSet { if editableRevision != oldValue { drawingReplies.removeAll() } }
+    }
+    // Keep questions visible without replacing the editable history entry or forwarding them to computer tasks.
+    var drawingReplies: [Chat.Turn] = []
     /// Drive mode, for the request under way.
     @ObservationIgnored var drive = false
     /// Drive mode: the user's own input stops the task.

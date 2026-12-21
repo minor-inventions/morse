@@ -18,6 +18,7 @@ public enum Chat {
         /// Nil while it runs.
         public let reply: String?
         public let visual: VisualAttachment?
+        public let aboutDrawing: UUID?
         /// Under way: its steps show one by one as they happen. Once it ends they fold into
         /// one chip per message, with steps a countdown let through still in sight.
         public let live: Bool
@@ -28,7 +29,7 @@ public enum Chat {
 
         public init(
             id: String, day: String? = nil, request: String, steps: [String], reply: String?,
-            visual: VisualAttachment? = nil, live: Bool = false,
+            visual: VisualAttachment? = nil, aboutDrawing: UUID? = nil, live: Bool = false,
             progress: AgentSession.ChatProgress? = nil, choices: [String] = [],
             fullTyping: [Int: String] = [:], driving: Bool = false, corrections: [RecentDictations.Correction] = []
         ) {
@@ -38,6 +39,7 @@ public enum Chat {
             self.steps = steps
             self.reply = reply
             self.visual = visual
+            self.aboutDrawing = aboutDrawing
             self.live = live
             self.progress = progress
             self.choices = choices
@@ -170,7 +172,7 @@ public enum Chat {
     /// the one under way. `choices` go on their entry's turn when it's the newest and nothing runs.
     public static func turns(
         history: [RecentDictations.Entry], live: Live? = nil, choices: Choices? = nil, now: Date = .now,
-        calendar: Calendar = .current
+        calendar: Calendar = .current, drawingReplies: [Turn] = []
     ) -> [Turn] {
         var turns: [Turn] = []
         var day: Date?
@@ -195,6 +197,9 @@ public enum Chat {
                     reply: reply, visual: entry.visual, choices: offered?.buttons ?? [],
                     fullTyping: entry.fullTyping ?? [:], corrections: entry.corrections ?? []))
         }
+        if let revision = turns.last?.visual?.flow.revision {
+            turns += drawingReplies.filter { $0.aboutDrawing == revision }.suffix(shown - 2)
+        }
         if let live {
             turns.append(
                 Turn(
@@ -203,7 +208,7 @@ public enum Chat {
                     corrections: live.corrections)
             )
         }
-        return turns
+        return Array(turns.suffix(shown))
     }
 
     /// Whether a question's answers may still be clicked: while an answer would go as a
