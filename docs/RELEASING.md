@@ -83,7 +83,7 @@ page says the beta stays until a newer stable release.
 
 After publication, each workflow requests `update-morse.yml` on the
 [Homebrew tap](https://github.com/minor-inventions/homebrew-tap). Configure
-`HOMEBREW_DISPATCH_TOKEN` in the `beta-release` environment with a fine-grained token
+`HOMEBREW_DISPATCH_TOKEN` in the `homebrew-sync` environment restricted to the `main` branch. Use a fine-grained token
 scoped to **only** `minor-inventions/homebrew-tap` with Actions read and write.
 Keep the release publisher's token scoped to the releases repository.
 
