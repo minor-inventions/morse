@@ -30,9 +30,17 @@ extension DoCoordinator {
         case .run(let task, let released):
             start(task, released: released)
         case .fail(let why):
-            model?.diagnostics.signal(.assistant, .transcribe, .failed)
+            let diagnostics = model?.diagnostics
+            switch why {
+            case .recording(.tooShort): diagnostics?.signal(.assistant, .audio, .incomplete)
+            case .recording(.quiet): diagnostics?.signal(.assistant, .audio, .silence, outcome: .stopped)
+            case .recording(.interrupted): diagnostics?.signal(.assistant, .audio, .interrupted)
+            case .recording(.nothingHeard): diagnostics?.signal(.assistant, .transcribe, .noWords)
+            case .tooLong: diagnostics?.signal(.assistant, .audio, .limit)
+            case .recognition: diagnostics?.signal(.assistant, .transcribe, .failed)
+            }
             mic.cancel()
-            session.couldNotStart(why)
+            session.couldNotStart(why.line)
         }
     }
 

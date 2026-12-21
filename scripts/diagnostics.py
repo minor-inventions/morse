@@ -108,8 +108,13 @@ def finding(row):
         return row["outcome"], "DoCoordinator+Visual.swift"
     e = issues[-1]
     code = e.get("quality", e["code"])
-    if row.get("feature") == "assistant" and e["stage"] == "privacy":
-        return "privacy." + code, "AgentRun.swift"
+    if row.get("feature") == "assistant":
+        if e["stage"] == "privacy":
+            return "privacy." + code, "AgentRun.swift"
+        if e["stage"] in ("audio", "transcribe", "microphone"):
+            return e["stage"] + "." + code, "DoCoordinator+Take.swift"
+        if e["stage"] in ("screen", "accessibility"):
+            return e["stage"] + "." + code, "DoCoordinator+Ready.swift"
     source = "SpatialQuality.swift" if "quality" in e else HINTS.get(e["stage"], "DoCoordinator+Visual.swift")
     return e["stage"] + "." + code, source
 

@@ -1,4 +1,5 @@
 import Foundation
+import MorseCore
 import MorseDo
 import Testing
 
@@ -51,10 +52,36 @@ struct PushToTalkTests {
     func failures() {
         var take = PushToTalk()
         _ = take.keyDown(at: start)
-        #expect(take.heard(.failure(SpokenTask.Problem.interrupted)) == .fail("The microphone stopped. Try again."))
+        #expect(take.heard(.failure(SpokenTask.Problem.interrupted)) == .fail(.recording(.interrupted)))
         _ = take.keyDown(at: start)
         _ = take.keyUp(at: start + .seconds(1))
-        #expect(take.heard(.failure(SpokenTask.Problem.nothingHeard)) == .fail("Didn't catch that."))
+        #expect(take.heard(.failure(SpokenTask.Problem.nothingHeard)) == .fail(.recording(.nothingHeard)))
         #expect(take.state == .idle)
+    }
+
+    @Test("Short taps explain the hold gesture without invoking recognition", arguments: [55, 56, 249])
+    func taps(ms: Int) async {
+        var take = PushToTalk()
+        _ = take.keyDown(at: start)
+        _ = take.keyUp(at: start + .milliseconds(ms))
+        let samples = [Float](repeating: 0.2, count: Audio.sampleRate * ms / 1000)
+        do {
+            _ = try await SpokenTask.text(samples, interrupted: false) { _ in
+                Issue.record("Short audio reached recognition")
+                return "unexpected"
+            }
+            Issue.record("Expected a short recording")
+        } catch {
+            #expect(take.heard(.failure(error)) == .fail(.recording(.tooShort)))
+            #expect(take.state == .idle)
+            #expect(take.keyDown(at: start + .seconds(1)) == .listen)
+        }
+    }
+
+    @Test("At the minimum duration speech still runs")
+    func minimum() async throws {
+        let samples = [Float](repeating: 0.2, count: Audio.shortest)
+        let text = try await SpokenTask.text(samples, interrupted: false) { _ in "hello" }
+        #expect(text == "hello")
     }
 }

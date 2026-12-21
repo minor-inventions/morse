@@ -159,6 +159,19 @@ class DiagnosticsTests(unittest.TestCase):
         self.source.write_text(json.dumps(dict(schema=1, records=rows)))
         return self.run_cli("investigate", *args)
 
+    def test_assistant_preflight(self):
+        signals = {"audio.incomplete": "Hold the shortcut", "audio.limit": "shorter command",
+                   "audio.interrupted": "Recording ended", "transcribe.noWords": "returned no words",
+                   "transcribe.failed": "speech engine", "screen.blocked": "Screen Recording"}
+        rows = [self.incident("assistant", "failed", [signal.split(".")]) for signal in signals]
+        issues = self.investigate(rows)["issues"]
+        self.assertEqual(len(issues), len(signals))
+        for issue in issues:
+            self.assertIn(signals[issue["signal"]], issue["assessment"])
+            expected = "Ready" if issue["signal"] == "screen.blocked" else "Take"
+            self.assertEqual(issue["inspect"], f"DoCoordinator+{expected}.swift")
+            self.assertIsNone(issue["scenario"])
+
     def test_paste_evidence_is_local_to_launch(self):
         launch = self.incident("permissions", "passedThrough", [
             ("setup", "start"), ("accessibility", "granted"), ("postEvents", "blocked")], started=0)

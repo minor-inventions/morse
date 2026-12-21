@@ -65,6 +65,18 @@ def interpret(row, signal, permissions):
             if checks.get("accessibility") == "blocked":
                 return ("Accessibility was blocked at launch. Check whether it changed before paste.",
                         "accessibilityBlocked", "medium", launch["id"])
+    if feature == "assistant":
+        if signal == "transcribe.failed":
+            return ("Check the speech engine. Older builds also reported short or interrupted recordings here.",
+                    None, "low", None)
+        advice = {
+            "audio.incomplete": "Too little audio to transcribe. Hold the shortcut while speaking, then release it.",
+            "audio.limit": "The recording exceeded the assistant time limit. Try a shorter command.",
+            "transcribe.noWords": "Recognition ran but returned no words. Check the input and speech model.",
+            "screen.blocked": "Morse requested Screen Recording before computer control. Check the grant and retry.",
+        }
+        if signal in advice:
+            return advice[signal], None, "high", None
     if feature == "visual":
         if signal == "privacy.blocked":
             return "Privacy policy stopped the drawing. Verify the screen context.", "privacyBlock", "high", None
