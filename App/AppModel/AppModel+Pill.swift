@@ -27,7 +27,8 @@ extension AppModel {
         pill.showsChat = chatOpen || chatFollowsRun
         if pill.showsChat {
             pill.chat = Chat.turns(
-                history: recent.entries, live: chatFollowsRun ? doing.live : nil, choices: doing.choices)
+                history: recent.entries, live: chatFollowsRun ? doing.live : nil, choices: doing.choices,
+                drawingReplies: doing.drawingReplies)
             pill.dictationKey = activeKeys.holdKey?.label ?? dictationKey
         }
         let session = doing.shown

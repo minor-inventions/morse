@@ -5,7 +5,7 @@ import MorseSearch
 /// Local policy for new requests only. The caller owns active tasks and Live.
 /// Both entry points use the same final words. No speculative observation.
 public enum VisualRoute: String, Codable, Sendable, Equatable {
-    case draw, edit, guide, act, local, clarify
+    case draw, edit, explain, guide, act, local, clarify
     public enum Context: Sendable { case fresh, drawing, ambiguous }
     public enum Entry: Sendable { case chat, shortcut }
 
@@ -69,6 +69,9 @@ public enum VisualRoute: String, Codable, Sendable, Equatable {
                 return .clarify
             }
         }
+        if context == .drawing, !explanation, isQuestion(words, drawing: drawing) {
+            return .explain
+        }
         if command.hasPrefix("draw attention") { return .guide }
         if context == .drawing
             && [
@@ -105,5 +108,33 @@ public enum VisualRoute: String, Codable, Sendable, Equatable {
         }
         if QuickCommand.parse(text) != nil { return .local }
         return .act
+    }
+
+    private static func isQuestion(_ words: [String], drawing: Bool) -> Bool {
+        let text = words.joined(separator: " ")
+        let reference = [
+            "this drawing", "the drawing", "that drawing", "this diagram", "the diagram", "that diagram",
+            "this animation", "the animation", "that animation", "you drew", "you just drew",
+        ].contains(where: text.contains)
+        if ["the drawing", "the diagram", "the animation", "in the drawing", "in the diagram"].contains(text) {
+            return true
+        }
+        if drawing && !reference { return false }
+        if ["what if", "what happens if", "show me what happens"].contains(where: text.hasPrefix) {
+            return false
+        }
+        if !reference
+            && ["button", "menu", "mac", "screen", "click", "settings", "toolbar"].contains(where: words.contains)
+        {
+            return false
+        }
+        if reference && ["where", "which"].contains(words.first ?? "") { return true }
+        return ["explain", "describe", "why", "what", "how"].contains(words.first ?? "")
+            || [
+                "talk about ", "talk to me about ", "talk me through ", "walk me through ",
+                "tell me ", "discuss ", "go into detail about ", "help me understand ", "elaborate on ", "expand on ",
+                "now explain ", "now tell me ", "now talk about ", "and what about ", "and why ",
+                "show me why ",
+            ].contains(where: text.hasPrefix)
     }
 }

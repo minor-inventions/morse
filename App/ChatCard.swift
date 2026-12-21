@@ -83,7 +83,9 @@ private struct TurnView: View {
             if turn.live, let draft = model.canvas?.draft, draft.inline, draft.turn == turn.id {
                 DraftCard(draft: draft)
             } else if let visual = turn.visual, let canvas = model.canvas {
-                InlineVisual(visual: visual, canvas: canvas, latest: turn.id == model.chat.last?.id)
+                InlineVisual(
+                    visual: visual, canvas: canvas,
+                    latest: turn.id == model.chat.last?.id || model.chat.last?.aboutDrawing == visual.flow.revision)
             }
             if let message { MessageRow(turn: turn, message: message, model: model) }
             if !answers.isEmpty {

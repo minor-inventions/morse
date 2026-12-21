@@ -78,7 +78,10 @@ public enum VisualPlayback: Equatable, Sendable {
             }
         }
         if ["this", "it", "that", "this part", "that part"].contains(target) {
-            guard let selected, names.indices.contains(selected) else { return .clarify(names) }
+            guard let selected, names.indices.contains(selected) else {
+                // A question can refer to the whole drawing. Only commands require a target.
+                return mode == .why ? nil : .clarify(names)
+            }
             return .inspect(mode, selected)
         }
         guard !target.isEmpty else { return nil }

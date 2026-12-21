@@ -13,6 +13,7 @@ import Testing
     enum Scenario: String, CaseIterable, Codable {
         case appChanged, appUnknown, postBlocked, accessibilityBlocked, focusMissing, retryAccess
         case digitalSilence, noWords, cleanupOffline, modelFailure
+        case drawingQuestions
         case privacyBlock, providerTimeout, invalidDrawing, displayLoss, formatFallback, inputUnconfirmed
     }
 
@@ -75,6 +76,21 @@ import Testing
             await models.choose(.clean)
             await models.choose(.verbatim)
             #expect(models.active == .clean && models.failure != nil)
+        case .drawingQuestions:
+            var history = RecentDictations()
+            let planner = ScriptedPlanner(pieces: ["The balancer sends requests to B."])
+            let drawing = VisualAttachment(
+                flow: try VisualFixture.decode(VisualFixture.drawing), provider: planner.provider, model: planner.model)
+            #expect(drawing.commit("Draw three servers behind a load balancer", into: &history))
+            for question in ["Talk about server B", "What does that arrow mean?", "Explain the drawing"] {
+                let context = VisualRoute.context(history: history.entries)
+                #expect(VisualRoute.choose(question, context: context, entry: .chat) == .explain)
+                let reply = await VisualSession.explainDrawing(
+                    question, visual: drawing, revision: drawing.flow.revision, selected: nil, planner: planner,
+                    allowed: { true })
+                #expect(reply != nil)
+            }
+            #expect(planner.asked.withLock { $0.count == 3 && $0.allSatisfy { $0.frame == nil } })
         case .privacyBlock, .providerTimeout, .invalidDrawing:
             let trace = store.begin(route: .draw, chat: true)
             let planner = ScriptedPlanner { _ in
