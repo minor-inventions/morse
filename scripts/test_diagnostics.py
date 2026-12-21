@@ -151,6 +151,81 @@ class DiagnosticsTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cli.records(dict(schema=1, records=[dict(self.row, **extra)]))
 
+    def incident(self, feature, outcome, events, started=1, **kwargs):
+        return dict(self.row, id=str(uuid.uuid4()), feature=feature, started=started, outcome=outcome,
+                    events=[dict(stage=s, code=c, ms=0) for s, c in events], **kwargs)
+
+    def investigate(self, rows, *args):
+        self.source.write_text(json.dumps(dict(schema=1, records=rows)))
+        return self.run_cli("investigate", *args)
+
+    def test_paste_evidence_is_local_to_launch(self):
+        launch = self.incident("permissions", "passedThrough", [
+            ("setup", "start"), ("accessibility", "granted"), ("postEvents", "blocked")], started=0)
+        copies = [self.incident("dictation", "degraded", [("paste", "copied")]) for _ in range(2)]
+        ok = self.incident("dictation", "committed", [("paste", "completed")])
+        issue, = self.investigate([launch, *copies, ok])["issues"]
+        self.assertEqual((issue["count"], issue["sample"]), (2, 3))
+        self.assertEqual(issue["scenario"], "postBlocked")
+        self.assertEqual(issue["confidence"], "medium")
+        self.assertEqual(issue["evidence"], [launch["id"]])
+        grant = self.incident("permissions", "committed", [("accessibility", "granted")])
+        for rows in [[*copies, dict(launch, started=9)], [launch, grant, *copies],
+                     [dict(launch, build="53"), *copies], [launch, dict(copies[0], started=301)]]:
+            issue, = self.investigate(rows)["issues"]
+            self.assertEqual(issue["confidence"], "low")
+            self.assertEqual(issue["evidence"], [])
+
+    def test_delivery_evidence_overrides_launch(self):
+        launch = self.incident("permissions", "passedThrough", [
+            ("setup", "start"), ("accessibility", "granted"), ("postEvents", "blocked")], started=0)
+        for reason in ["appChanged", "appUnknown"]:
+            row = self.incident("dictation", "degraded", [("paste", "copied"), ("paste", reason)])
+            issue, = self.investigate([launch, row])["issues"]
+            self.assertEqual(issue["scenario"], reason)
+            self.assertEqual(issue["confidence"], "high")
+            self.assertFalse(issue["evidence"])
+
+    def test_permission_repeat_and_reset(self):
+        a, b = [self.incident("permissions", "passedThrough", [("accessibility", "requested")]) for _ in range(2)]
+        grant = self.incident("permissions", "committed", [("accessibility", "granted")])
+        self.assertEqual(self.investigate([a, b])["issues"][0]["scenario"], "retryAccess")
+        self.assertFalse(self.investigate([a, grant, b])["issues"])
+        self.assertFalse(self.investigate([a, dict(b, started=400)])["issues"])
+
+    def test_synthetic_case_export(self):
+        rows = [self.incident("dictation", "failed", [("audio", "digitalSilence")], model="private")
+                for _ in range(2)]
+        with patch("diagnostic_investigation.Path.cwd", return_value=self.source.parent):
+            with patch("diagnostic_investigation.CASE_ROOT", self.source.parent):
+                result = self.investigate(rows, "--save-cases")
+                path = self.source.parent / result["fixture"]
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(json.loads(path.read_text()), dict(caseSchema=1, scenarios=["digitalSilence"]))
+        self.assertIsNone(self.investigate([], "--save-cases")["fixture"])
+
+    def test_case_runner_rejects_unknown_or_missing_cases(self):
+        with patch("diagnostic_investigation.subprocess.run") as execute:
+            for selection in [[], ["unknown"], ["postBlocked", "postBlocked"], ["--help"]]:
+                self.source.write_text(json.dumps(dict(caseSchema=1, scenarios=selection)))
+                with self.assertRaises(ValueError):
+                    cli.investigation.run(self.source)
+            execute.assert_not_called()
+            self.source.write_text(json.dumps(dict(caseSchema=1, scenarios=["postBlocked"])))
+            execute.return_value.returncode = 0
+            execute.return_value.stdout = "No tests matched"
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    cli.investigation.run(self.source)
+
+    def test_renderer_evidence(self):
+        failed = self.incident("visual", "degraded", [("renderer", "rejected"), ("spatial", "switchedFormat")])
+        failed["events"][0].update(quality="visibility", attempt=2)
+        issue, = self.investigate([failed, dict(failed, id=str(uuid.uuid4()), outcome="recovered")])["issues"]
+        self.assertEqual(issue["signal"], "renderer.visibility")
+        self.assertEqual(issue["replay"], dict(id=failed["id"], attempt=2, expect="visibility"))
+        self.assertEqual(issue["count"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -21,6 +21,7 @@ import MorseVisuals
     public enum Code: String, Codable, Sendable {
         case silence, digitalSilence, noWords, nearFullScale, zeroGap, copied, copyFailed, discarded, interrupted
         case denied, notAsked, requested, granted, translocated, signed, adHoc, unverified, mismatch, step, confirm
+        case permissionMissing, appChanged, appUnknown, copyForLater
         case resumed, waiting, practice, measured, inputUnconfirmed, noProgress, failed, completed, backup
         case unchanged, ready, displayFailed, start, retry, preview, firstText, generated, accepted, rejected, blocked,
             stale, repair, switchedFormat

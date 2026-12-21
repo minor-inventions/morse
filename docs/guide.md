@@ -862,7 +862,10 @@ It covers dictation and paste, setup and permissions, model loads and downloads,
 assistant steps and drawings. It includes timestamps, chat or shortcut entry,
 known provider and model names, timings, diagnostic codes, app build and Mac
 configuration. Codes can indicate silence, possible clipping, a clipboard fallback,
-permission status or the type of app signature. Unknown model IDs are withheld.
+permission status or the type of app signature. A clipboard fallback can show
+that the destination changed, was unknown or lacked paste permission. The
+diagnostics exclude destination app names and process IDs. Unknown model IDs
+are withheld.
 The traces exclude dictated text, prompts, replies, action contents, generated
 code, screenshots, credentials and audio. Morse
 doesn't upload the file. Choose a local folder if you don't want your cloud storage

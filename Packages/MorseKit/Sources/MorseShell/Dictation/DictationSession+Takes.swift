@@ -24,6 +24,7 @@ extension DictationSession {
         let released = Date()
         let epoch: Int?
         var result: VisualDiagnostics.Code = .cancelled
+        var pasteReason: VisualDiagnostics.Code?
         var cleanupFailed = false
         var backup = false
         var speechID = "other"

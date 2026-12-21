@@ -1,8 +1,19 @@
 import Foundation
 import MorseAudio
 import MorseCore
+import MorseDictation
 
 extension DictationSession {
+    static func pasteReason(_ decision: PasteTarget.Decision) -> VisualDiagnostics.Code? {
+        switch decision {
+        case .copy(.pasteNotAllowed): .permissionMissing
+        case .copy(.pasteAppChanged): .appChanged
+        case .copy(.pasteAppUnknown): .appUnknown
+        case .copyForLater: .copyForLater
+        default: nil
+        }
+    }
+
     /// Build metadata only after processing. A clear during transcription invalidates the take.
     func diagnose(_ recording: Recording) async {
         let job = recording.take
@@ -47,6 +58,7 @@ extension DictationSession {
         default: outcome = .failed
         }
         trace.event(stage, job.result, elapsed: elapsed)
+        if let reason = job.pasteReason { trace.event(.paste, reason, elapsed: elapsed) }
         trace.finish(outcome, durationMS: elapsed)
     }
 

@@ -788,6 +788,48 @@ The Python command exits 1 for a regression, 2 for invalid input, 3 if no group
 has enough comparable samples, and 0 for no alerts in eligible groups. Inspect
 individual group statuses for gaps. Script tests run in the CI script suite.
 
+### Investigating a failure and generating offline tests
+
+Start with the affected Mac's export, or use the development recorder locally.
+
+```sh
+just investigate --dev --last 1h
+just investigate "Morse Diagnostics.zip" --json --save-cases
+just eval-cases .context/diagnostic-cases/FILE.json
+```
+
+Use the returned fixture path in place of the example. Add `--build 302` to
+limit an investigation to one build. The report groups failed, degraded and
+interrupted outcomes by feature, build, signal and scenario. Counts include
+each affected trace once per group. The denominator includes completed and
+recovered attempts for that feature and build. Setup repeats count extra
+visits within five minutes of the preceding request. A new launch or
+observed grant resets that sequence.
+
+Each finding includes trace IDs, code to inspect, an assessment and a
+confidence label. High confidence applies to an observed condition such as
+the destination app changing. Medium indicates related evidence, such as
+key posting being blocked at launch within five minutes before a clipboard
+fallback. Low indicates an ambiguous symptom. These are rules, not calibrated
+probabilities. A clipboard copy alone cannot establish a stale grant. The
+recorder never stores destination names or process IDs. Use `just trace`
+to check the events before changing code. Successful traces can't tell you
+whether the artwork looked good or a transcript missed a word.
+
+`--save-cases` writes only deduplicated scenario names and a schema version
+to an owner-only JSON file. If no supported scenario applies, the fixture
+path is null. The runner accepts only known names and checks that Swift
+ran every requested scenario. It exercises synthetic inputs against MorseKit
+without using real permissions, clipboard, microphone or providers. Run
+`just test --filter DiagnosticScenarioTests` for the whole catalog.
+
+The tests cover a failure class and its expected safe behavior. They cannot
+recover the original user request. Display loss, format changes and unconfirmed
+input exercise recorder classification only. For a rejected 3D candidate,
+the report also suggests an attempt and expected result for `just replay`
+when you have a matching opt-in capture. An investigation never executes
+code or reads a capture from the export.
+
 ### Capturing a new reproduction
 
 In a Debug build of Morse Dev, choose **Capture Visuals for Replay…** and confirm.
