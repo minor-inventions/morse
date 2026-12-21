@@ -634,7 +634,13 @@ use the full name.
 For ten minutes after a drawing, while it is still the latest assistant reply, ask
 “Tell me about server B” or “What does that arrow mean?” in chat or by voice.
 Morse can answer without changing the drawing. Up to four explanations stay
-visible in chat while that drawing is current. They are not saved with the drawing.
+visible in chat while that drawing is current. Try “Why is that one important?”,
+“Highlight it” and “What did we just change?” For questions and edits, Morse can
+send the last four drawing exchanges, the last named subject and the selected
+part to the same model. Name the part again if more than one could fit.
+An edit clears the visible explanations but keeps the discussion in memory.
+Starting a new drawing, switching providers or models, clearing history or
+relaunching resets it. Morse does not save these explanations with the drawing.
 
 Select a part or name it in a question like “Why does the compressor spin?”
 For the latest live drawing, Morse can send the question, title, summary, labels, values,
@@ -961,6 +967,8 @@ Morse goes online for these purposes:
 - For a diagram, Morse checks for secure input, a password manager and the kind of
   focused field. If it cannot check the field, it can refuse the request. It sends
   your words and eligible recent conversation text to your selected assistant.
+  For questions and edits on the active drawing, this can include the last
+  four drawing exchanges, the subject you named and the selected part’s notes.
   An edit also sends the latest diagram including its labels, states, connections,
   vector geometry and control definitions. Slider movements stay local.
   On supported Macs the optional illustration button passes the title and
@@ -986,7 +994,7 @@ Morse goes online for these purposes:
   Morse checks that each named part shows up in isolation. For scenes that
   declare paired joint markers, it checks that the markers meet at sampled
   times and slider settings. These checks cannot verify the physics.
-  Dragging, zooming, scrubbing and selecting parts stay local. Morse can send
+  Dragging, zooming, scrubbing and selecting parts do not trigger model calls. Morse can send
   generated source and scene descriptions back to the same planner for a repair or a requested
   edit. For a new custom 3D drawing on a connection that permits review,
   Morse sends the request twice in parallel. Each draft can get one repair.
