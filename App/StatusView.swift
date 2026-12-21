@@ -59,6 +59,9 @@ struct StatusView: View {
             }
             AssistantSwitchRow(model: model)
             MenuItem("Open Morse") { MainWindow.open(with: openWindow, at: .home) }
+            MenuItem("Export Diagnostics…") {
+                dismiss(); model.exportDiagnostics()
+            }
             MenuItem("Settings…", shortcut: "⌘,") { MainWindow.openSettings(with: openWindow) }
                 .keyboardShortcut(",")
             if updates.isAvailable {

@@ -52,12 +52,24 @@
             defer { try? Data(report.utf8).write(to: folder.appendingPathComponent("panel.txt"), options: .atomic) }
             let request = "Draw a 3D cube"
             let bad = ProgramFixture(valid: false)
-            let native = await GeneratedScene.resolve(request, route: .draw, last: nil, planner: bad, allowed: { true })
-            {
+            let recorder = VisualDiagnostics()
+            let trace = recorder.begin(route: .draw, chat: true, provider: bad.provider, model: bad.model)
+            let fallbackRace = GeneratedScene.Race()
+            fallbackRace.trace = trace
+            let native = await GeneratedScene.resolve(
+                request, route: .draw, last: nil, planner: bad, allowed: { true }, race: fallbackRace
+            ) {
                 await VisualSession().respond(
-                    request, entry: .chat, context: .fresh, history: .init(), planner: bad, allowed: { true })
+                    request, entry: .chat, context: .fresh, history: .init(), planner: bad, allowed: { true },
+                    trace: trace)
             }
             guard case .answer(let fallback) = native, fallback.flow.scene?.kind == .orbit else { return }
+            trace.finish(.committed, kind: fallback.flow.scene?.kind)
+            guard recorder.records.first?.outcome == .degraded,
+                recorder.records.first?.events.contains(where: { $0.stage == .renderer && $0.code == .rejected })
+                    == true
+            else { return }
+            try? recorder.report().write(to: folder.appendingPathComponent("fallback.json"))
             report = "fallback PASS\n"
             let draftPanel = VisualPanel()
             let old = draftPanel.beginDraft(id: 1, inline: true)

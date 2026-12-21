@@ -12,6 +12,7 @@ import MorseVisuals
     ) async -> VisualSession.Result {
         let custom = route == .edit ? last?.flow.scene?.program != nil : SpatialProgram.requested(request)
         guard custom else { return await standard() }
+        race?.trace?.event(.spatial, .start)
         do {
             return .answer(
                 try await select(
@@ -25,6 +26,7 @@ import MorseVisuals
             }
             guard route == .draw else { return .fallback("I couldn’t verify the revision. The original is unchanged.") }
             guard error is VisualError, allowed() else { return .fallback("I couldn’t finish that drawing.") }
+            race?.trace?.event(.spatial, .switchedFormat)
             return await standard()
         }
     }
@@ -58,6 +60,7 @@ import MorseVisuals
                     let onPreview = self.onPreview
                 else { return }
                 self.previewMS.append(Int(Date.now.timeIntervalSince(start) * 1000))
+                self.trace?.event(.renderer, .preview)
                 onPreview(data)
             }
         }
@@ -67,6 +70,7 @@ import MorseVisuals
             announced = true
             progress(title)
         }
+        var trace: VisualDiagnostics.Trace?
         var attempts = [Attempt]()
         var firstReadyMS: Int?
         var retriesSkipped = 0
@@ -118,10 +122,12 @@ import MorseVisuals
     ) async throws -> VisualAttachment {
         guard editing == nil, planner.task(request, withHistory: request + " review") == request + " review"
         else {
-            return try await draw(request, editing: editing, planner: planner, allowed: allowed, progress: progress)
+            return try await draw(
+                request, editing: editing, planner: planner, allowed: allowed, progress: progress,
+                diagnostics: supplied?.trace)
         }
         try Task.checkCancellation()
-        guard allowed() else { throw VisualError.invalid }
+        guard allowed() else { supplied?.trace?.event(.privacy, .blocked); throw VisualError.invalid }
         let start = Date.now
         var report = Selection(), sheet: Data?
         let race = supplied ?? Race()
@@ -147,6 +153,11 @@ import MorseVisuals
             report.attempts = race.attempts
             report.firstReadyMS = race.firstReadyMS
             report.retriesSkipped = race.retriesSkipped
+            race.trace?.event(
+                .selection,
+                report.selected == "failed"
+                    ? .rejected : (report.selected.hasPrefix("alternate") ? .alternate : .primary))
+            if report.selected.contains("unavailable") { race.trace?.event(.selection, .unavailable) }
             record(report, sheet)
         }
         async let alternative = alternate(
@@ -220,6 +231,7 @@ import MorseVisuals
         allowed: @MainActor () -> Bool, fast: Bool = true, alternate: Bool = false,
         progress: @MainActor @Sendable (String) -> Void = { _ in },
         race: Race? = nil, start: Date = .now,
+        diagnostics: VisualDiagnostics.Trace? = nil,
         onRetry: (String?, SpatialQuality?) -> Void = { _, _ in }
     ) async throws -> VisualAttachment {
         try Task.checkCancellation()
@@ -247,7 +259,11 @@ import MorseVisuals
         var issue: SpatialQuality?
         for attempt in 0...1 {
             try Task.checkCancellation()
-            guard allowed() else { throw VisualError.invalid }
+            let trace = race?.trace ?? diagnostics
+            guard allowed() else { trace?.event(.privacy, .blocked); throw VisualError.invalid }
+            let index = attempt + (alternate ? 2 : 0)
+            var stage = VisualDiagnostics.Stage.generation
+            trace?.event(stage, attempt == 0 ? .start : .repair, attempt: index)
             @MainActor func elapsed() -> Int { Int(Date.now.timeIntervalSince(start) * 1000) }
             var timing = Attempt(alternate: alternate, repair: attempt != 0, startMS: elapsed())
             defer { race?.attempts.append(timing) }
@@ -265,9 +281,13 @@ import MorseVisuals
                         guard allowed(), !Task.isCancelled else { return }
                         if let race { race.announce(title, progress: progress) } else { progress(title) }
                     },
-                    firstText: { timing.firstTextMS = elapsed() }, checkpoint: preview)
+                    firstText: {
+                        timing.firstTextMS = elapsed(); trace?.event(.generation, .firstText, attempt: index)
+                    }, checkpoint: preview)
                 timing.codeMS = elapsed()
                 timing.bytes = proposal.source.utf8.count
+                trace?.event(.generation, .generated, attempt: index, bytes: timing.bytes)
+                stage = .validation
                 if SpatialProgram.simulating(request) || editing?.flow.scene?.simulation != nil {
                     guard let model = proposal.simulation else { throw VisualError.invalid }
                     if ["failure", "fails", "stoppage"].contains(where: request.lowercased().contains),
@@ -282,17 +302,23 @@ import MorseVisuals
                 }
                 let labels = try SpatialQuality.check(
                     control: proposal.control, retained: retained, stages: proposal.stages)
+                stage = .renderer
+                trace?.event(.renderer, .start, attempt: index)
                 let result = try await validate(
                     proposal, labels: labels, editing: editing, planner: planner, review: race != nil)
                 try Task.checkCancellation()
-                guard allowed() else { throw VisualError.invalid }
+                guard allowed() else { trace?.event(.privacy, .blocked); throw VisualError.invalid }
                 timing.validatedMS = elapsed()
+                trace?.event(.renderer, .accepted, attempt: index)
                 race?.receive(result.visual, samples: result.samples, start: start)
                 return result.visual
             } catch let reason as SpatialQuality {
+                trace?.event(stage, .rejected, attempt: index, quality: reason)
                 guard attempt == 0 else { throw VisualError.invalid }
                 issue = reason
-            } catch is VisualError where attempt == 0 {
+            } catch {
+                trace?.event(stage, .failure(error), attempt: index)
+                guard error is VisualError, attempt == 0 else { throw error }
                 issue = nil
             }
             if let race, race.first != nil {

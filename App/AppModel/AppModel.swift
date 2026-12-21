@@ -18,6 +18,7 @@ import Observation
 @MainActor
 @Observable
 final class AppModel {
+    let diagnostics: VisualDiagnostics
     var phase = Pill.Phase.loading {
         didSet {
             if phase != .problem { currentProblem = nil }
@@ -82,6 +83,7 @@ final class AppModel {
         didSet {
             guard keepHistory != oldValue else { return }
             doing.visualPacing.clear()
+            diagnostics.clear(persist: keepHistory)
             AppDefaults.shared.set(keepHistory, forKey: Self.historyKey)
             if keepHistory {
                 saveHistory()
@@ -196,7 +198,11 @@ final class AppModel {
         dictation = DictationSession(
             audio: audio, speechModels: speechModels, providers: providers, words: AppDefaults.dictionary)
         keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
-        keepHistory = AppDefaults.shared.object(forKey: Self.historyKey) as? Bool ?? true
+        let retain = AppDefaults.shared.object(forKey: Self.historyKey) as? Bool ?? true
+        keepHistory = retain
+        diagnostics = VisualDiagnostics(
+            file: active ? AppIdentity.current.folder.appendingPathComponent("visual-diagnostics.json") : nil,
+            persist: retain)
         if AppDefaults.startupCheck { return }
         if keepHistory {
             recent = history.load { historyUpdateFailures += 1 }

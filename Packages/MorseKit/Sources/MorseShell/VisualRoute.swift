@@ -4,7 +4,7 @@ import MorseSearch
 
 /// Local policy for new requests only. The caller owns active tasks and Live.
 /// Both entry points use the same final words. No speculative observation.
-public enum VisualRoute: Sendable, Equatable {
+public enum VisualRoute: String, Codable, Sendable, Equatable {
     case draw, edit, guide, act, local, clarify
     public enum Context: Sendable { case fresh, drawing, ambiguous }
     public enum Entry: Sendable { case chat, shortcut }

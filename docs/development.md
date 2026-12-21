@@ -681,3 +681,38 @@ then [AGENTS.md](../AGENTS.md) for the rules and [SCOPE.md](../SCOPE.md) for wha
 now. Every pull request runs `just check --unsigned` on GitHub's Xcode 27 runner; a
 run from an outside contributor starts once a maintainer approves it. Eight tests that
 need a real Mac's speed or GPU (`.needsRealMac`) skip on that virtual runner.
+
+
+## Diagnosing a drawing
+
+Use **Export Diagnostics…** from the menu bar on the affected Mac. Read the two
+JSON members directly, without executing or extracting anything from the ZIP.
+
+```sh
+unzip -p "Morse Diagnostics.zip" manifest.json
+unzip -p "Morse Diagnostics.zip" traces.json
+```
+
+Schema 1 lists records oldest first. Start with the last relevant UTC timestamp and
+trace UUID. Each event has elapsed milliseconds from the request start. For 3D,
+attempts 0 and 1 are primary and repair, 2 and 3 are alternate and repair. The native
+path starts again at 0 after a format switch. Look for the earliest rejection on
+the branch that actually produced the result. A losing candidate may fail even
+when delivery succeeds.
+
+- `passedThrough` means the visual router handed off. It says nothing about the downstream task.
+- `committed` means a validated attachment reached history. It doesn't evaluate the artwork.
+- `recovered` means the first committed visual used a retry. `degraded` indicates a
+  format switch or a detected display failure. `failed` includes text-only fallback messages.
+- `durationMS` ends at the foreground outcome. Selection, display and refinement can
+  continue later. `interrupted` indicates a previous process recorded no final outcome.
+
+For local debugging with saved history the private file is
+`~/Library/Application Support/Morse/visual-diagnostics.json` (or `Morse Dev`).
+Its dates use Foundation reference seconds. Exported dates are ISO 8601.
+Do not read chat history to reconstruct a prompt. The recorder accepts fixed event
+codes only. Cap each request at 80 events and never add raw errors, URLs or model text.
+
+Run `just test --filter VisualDiagnostics` for privacy, persistence and failure cases.
+The visual snapshots recipe also produces a synthetic diagnostics ZIP. The offline
+worker eval writes `fallback.json` alongside `panel.txt` and `worker.txt`.

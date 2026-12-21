@@ -75,11 +75,14 @@ struct VisualWindowContent: View {
                 GeometryReader { proxy in
                     let drawing = VisualDrawing(flow, value: canvas.value, frame: canvas.frame)
                     if let scene = flow.scene, scene.renderer == .spatial, !canvas.spatial.failed {
-                        SpatialSurface(host: canvas.spatial, scene: scene, spread: canvas.value, state: canvas.frame)
-                            .id(flow.revision).aspectRatio(2, contentMode: .fit)
-                            .overlay { if scene.program != nil { SceneGestures(canvas: canvas) } }
-                            .frame(
-                                maxWidth: .infinity, maxHeight: .infinity)
+                        SpatialSurface(
+                            host: canvas.spatial, scene: scene, spread: canvas.value, state: canvas.frame,
+                            trace: canvas.trace(for: flow)
+                        )
+                        .id(flow.revision).aspectRatio(2, contentMode: .fit)
+                        .overlay { if scene.program != nil { SceneGestures(canvas: canvas) } }
+                        .frame(
+                            maxWidth: .infinity, maxHeight: .infinity)
                     } else if flow.scene == nil
                         && (drawing.size.width > proxy.size.width * 1.85
                             || drawing.size.height > proxy.size.height * 1.85)
@@ -194,9 +197,12 @@ struct InlineVisual: View {
                 } label: {
                     Group {
                         if let scene = flow.scene, scene.program != nil, !inlineHost.failed {
-                            SpatialSurface(host: inlineHost, scene: scene, spread: spread, state: playback)
-                                .id(flow.revision).allowsHitTesting(false)
-                                .frame(width: ChatCardGlass.textWidth, height: ChatCardGlass.textWidth / 2)
+                            SpatialSurface(
+                                host: inlineHost, scene: scene, spread: spread, state: playback,
+                                trace: canvas.trace(for: flow)
+                            )
+                            .id(flow.revision).allowsHitTesting(false)
+                            .frame(width: ChatCardGlass.textWidth, height: ChatCardGlass.textWidth / 2)
                         } else {
                             VisualDrawing(flow).fitted(in: CGSize(width: ChatCardGlass.textWidth, height: 180))
                         }

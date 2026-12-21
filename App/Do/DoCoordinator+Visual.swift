@@ -7,6 +7,7 @@ extension DoCoordinator {
     func resetVisuals() {
         refinement?.cancel()
         editableRevision = nil
+        canvas.diagnostic = nil
         canvas.close()
         if drawing {
             record = nil
@@ -24,6 +25,7 @@ extension DoCoordinator {
         let context = VisualRoute.context(history: history.entries)
         let last = history.entries.first(where: \.isAssistant)?.visual
         let inline = context == .drawing && last?.flow.revision == editableRevision ? last?.flow : nil
+        let diagnostics = model.diagnostics
         if let response = canvas.command(text, fromChat: fromChat, inline: inline) {
             quiet()
             lastSaid = nil
@@ -33,6 +35,9 @@ extension DoCoordinator {
             let generation = model.assistant.selectionRevision
             let ticket = canvas.cue
             session.answer(text) { [weak self, weak model] in
+                let trace = diagnostics.begin(
+                    route: .local, chat: fromChat, provider: planner.provider, model: planner.model)
+                defer { trace.finish(Task.isCancelled ? .stopped : .playback) }
                 guard let canvas = self?.canvas, canvas.askingWhy, let flow = canvas.current,
                     let last, last.flow.revision == flow.revision, flow.revision == self?.editableRevision,
                     last.provider == planner.provider, last.model == planner.model,
@@ -42,6 +47,7 @@ extension DoCoordinator {
                 if let sim = flow.scene?.simulation {
                     context.append(canvas.readout(sim))
                 }
+                trace.event(.generation, .start)
                 let answer = await VisualSession.explain(
                     text, title: flow.title, stages: context,
                     selected: index, planner: planner
@@ -50,6 +56,7 @@ extension DoCoordinator {
                         && model?.assistant.selectionRevision == generation && allowed()
                 }
                 guard canvas.cue == ticket, canvas.current?.revision == flow.revision else { return "Stopped" }
+                trace.event(.generation, answer == nil ? .unavailable : .accepted)
                 canvas.frame.explanation = answer
                 return answer ?? response
             }
@@ -57,7 +64,11 @@ extension DoCoordinator {
         }
         let entry: VisualRoute.Entry = fromChat ? .chat : .shortcut
         let route = VisualRoute.choose(text, context: context, entry: entry)
-        guard route == .draw || route == .edit || route == .clarify else { return false }
+        guard route == .draw || route == .edit || route == .clarify else {
+            diagnostics.begin(route: route, chat: fromChat, provider: planner.provider, model: planner.model).finish(
+                .passedThrough)
+            return false
+        }
         drive = false
         choices = nil
         lastSaid = nil
@@ -65,13 +76,22 @@ extension DoCoordinator {
         record = (Chat.Live(id: history.nextID, request: text, steps: []), nil)
         let generation = model.assistant.selectionRevision
         session.answer(text) { [weak self, weak model] in
+            let trace = diagnostics.begin(
+                route: route, chat: fromChat, provider: planner.provider, model: planner.model)
+            defer { trace.finish(.stopped) }
             guard let self, let model, model.assistant.selectionRevision == generation else { return "Stopped" }
-            if route == .clarify { return "Do you mean the drawing or an action on your Mac? Please name the target." }
+            if route == .clarify {
+                trace.finish(.clarification);
+                return "Do you mean the drawing or an action on your Mac? Please name the target."
+            }
             if route == .edit && (last == nil || last?.flow.revision != editableRevision) {
+                trace.event(.routing, .stale)
+                trace.finish(.failed)
                 return "Please describe a new diagram. I can’t send this saved drawing to the current model."
             }
             let (updates, sender) = AsyncStream<VisualSession.Result>.makeStream()
             let race = GeneratedScene.Race { item in sender.yield(.answer(item)) }
+            race.trace = trace
             let draft =
                 route == .draw && SpatialProgram.requested(text)
                 ? canvas.beginDraft(id: history.nextID, inline: fromChat) : nil
@@ -100,7 +120,8 @@ extension DoCoordinator {
                 ) {
                     guard !Task.isCancelled, model.assistant.selectionRevision == generation else { return .stopped }
                     return await visuals.respond(
-                        text, entry: entry, context: context, history: history, planner: planner, allowed: allowed
+                        text, entry: entry, context: context, history: history, planner: planner, allowed: allowed,
+                        trace: trace
                     ) { [weak self] summary in
                         self?.session.answerPreview(summary)
                     }
@@ -121,9 +142,14 @@ extension DoCoordinator {
             switch result {
             case .answer(let visual):
                 guard visual.commit(text, into: &model.recent) else {
+                    trace.event(.delivery, .stale)
+                    trace.finish(.failed)
                     work.cancel(); return "The drawing changed. Please try again."
                 }
+                trace.event(.delivery, .accepted)
+                trace.finish(.committed, kind: visual.flow.scene?.kind)
                 record = nil
+                canvas.diagnostic = (visual.flow.revision, trace)
                 editableRevision = visual.flow.revision
                 if model.keepHistory { model.saveHistory() }
                 if route == .edit, canvas.current?.revision == last?.flow.revision {
@@ -149,6 +175,8 @@ extension DoCoordinator {
                     else { return }
                     if selected != visual {
                         guard model.recent.selectVisual(visual, with: selected) else { return }
+                        trace.event(.selection, .replaced)
+                        self.canvas.diagnostic = (selected.flow.revision, trace)
                         self.editableRevision = selected.flow.revision
                         if model.keepHistory { model.saveHistory() }
                         if self.canvas.current?.revision == visual.flow.revision { self.canvas.update(selected.flow) }
@@ -166,6 +194,7 @@ extension DoCoordinator {
                         else { return false }
                         return allowed()
                     }
+                    trace.event(.refinement, .start)
                     let replacement: VisualAttachment?
                     if visual.flow.scene?.program != nil {
                         replacement = await SceneCritic.refine(
@@ -177,7 +206,9 @@ extension DoCoordinator {
                     }
                     guard let improved = replacement, canReview(),
                         model.recent.refineVisual(visual, with: improved)
-                    else { return }
+                    else { trace.event(.refinement, Task.isCancelled ? .cancelled : .unchanged); return }
+                    trace.event(.refinement, .replaced)
+                    self.canvas.diagnostic = (improved.flow.revision, trace)
                     self.editableRevision = improved.flow.revision
                     if model.keepHistory { model.saveHistory() }
                     if self.canvas.current?.revision == visual.flow.revision, self.canvas.frame.image == nil {
@@ -185,8 +216,10 @@ extension DoCoordinator {
                     }
                 }
                 return visual.flow.summary
-            case .fallback(let why): return why
-            case .route: return "Please describe a new diagram. This model can’t use the previous drawing."
+            case .fallback(let why): trace.event(.delivery, .rejected); trace.finish(.failed); return why
+            case .route:
+                trace.finish(.clarification);
+                return "Please describe a new diagram. This model can’t use the previous drawing."
             case .stopped: return "Stopped"
             }
         }
