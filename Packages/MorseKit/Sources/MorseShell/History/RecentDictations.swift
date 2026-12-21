@@ -25,7 +25,8 @@ public struct RecentDictations: Sendable, Equatable {
         /// For a question to the assistant: what it answered, and `text` is the question.
         /// Nil for a
         /// dictation. Never what was on screen. Absent in files written before the assistant.
-        public let answer: String?
+        public fileprivate(set) var answer: String?
+        public fileprivate(set) var visual: VisualAttachment?
         /// For a request Morse carried out (Do it): each step as the pill showed it, and
         /// `answer` is Morse's reply. Nil for a dictation or a question; absent in older files.
         public let steps: [String]?
@@ -37,7 +38,8 @@ public struct RecentDictations: Sendable, Equatable {
 
         public init(
             id: Int, text: String, app: String, bundleID: String?, date: Date, answer: String? = nil,
-            steps: [String]? = nil, fullTyping: [Int: String]? = nil, corrections: [Correction] = []
+            steps: [String]? = nil, fullTyping: [Int: String]? = nil, corrections: [Correction] = [],
+            visual: VisualAttachment? = nil
         ) {
             self.id = id
             self.text = text
@@ -45,6 +47,7 @@ public struct RecentDictations: Sendable, Equatable {
             self.bundleID = bundleID
             self.date = date
             self.answer = answer
+            self.visual = visual
             self.steps = steps
             self.corrections = corrections.isEmpty ? nil : corrections
             self.fullTyping = fullTyping?.isEmpty == false ? fullTyping : nil
@@ -110,14 +113,40 @@ public struct RecentDictations: Sendable, Equatable {
     /// did, when `text` was a request it carried out.
     public mutating func add(
         _ text: String, app: String, bundleID: String? = nil, at date: Date = .now, answer: String? = nil,
-        steps: [String]? = nil, fullTyping: [Int: String]? = nil, corrections: [Correction] = []
+        steps: [String]? = nil, fullTyping: [Int: String]? = nil, corrections: [Correction] = [],
+        visual: VisualAttachment? = nil
     ) {
         count += 1
         entries.insert(
             Entry(
                 id: count, text: text, app: app, bundleID: bundleID, date: date, answer: answer, steps: steps,
-                fullTyping: fullTyping, corrections: corrections), at: 0)
+                fullTyping: fullTyping, corrections: corrections, visual: visual), at: 0)
         prune(now: date)
+    }
+
+    /// Replace only the provisional drawing from this exact turn, including its inline caption.
+    public mutating func selectVisual(_ draft: VisualAttachment, with winner: VisualAttachment) -> Bool {
+        guard let i = entries.firstIndex(where: \.isAssistant), entries[i].visual == draft,
+            draft.parentRevision == nil, winner.parentRevision == nil,
+            draft.flow.scene?.program != nil, winner.flow.scene?.program != nil,
+            winner.provider == draft.provider, winner.model == draft.model,
+            winner.byteCount <= 32768
+        else { return false }
+        entries[i].visual = winner
+        entries[i].answer = winner.flow.summary
+        return true
+    }
+
+    /// Preserve turn identity, date and spoken reply when a background review wins.
+    public mutating func refineVisual(_ original: VisualAttachment, with improved: VisualAttachment) -> Bool {
+        guard let i = entries.firstIndex(where: \.isAssistant), entries[i].visual == original,
+            improved.parentRevision == original.flow.revision, improved.byteCount <= 32768,
+            improved.flow.summary == entries[i].answer, improved.provider == original.provider,
+            improved.model == original.model
+        else { return false }
+        entries[i].visual = improved
+        prune(now: .now)
+        return entries.contains { $0.visual == improved }
     }
 
     /// Home's Clear all keeps the next ID stable for a request still running.
@@ -134,5 +163,17 @@ public struct RecentDictations: Sendable, Equatable {
     public mutating func prune(now: Date = .now) {
         entries.removeAll { now.timeIntervalSince($0.date) > Self.maxAge }
         if entries.count > Self.limit { entries.removeLast(entries.count - Self.limit) }
+        var remaining = 4 * 1024 * 1024
+        for index in entries.indices {
+            guard let visual = entries[index].visual else { continue }
+            let size = visual.byteCount
+            guard size <= 32768 else { entries[index].visual = nil; continue }
+            guard size <= remaining else {
+                entries[index].visual = nil
+                remaining = 0
+                continue
+            }
+            remaining -= size
+        }
     }
 }

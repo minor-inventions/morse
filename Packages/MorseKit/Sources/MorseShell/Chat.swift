@@ -17,6 +17,7 @@ public enum Chat {
         public let driving: Bool
         /// Nil while it runs.
         public let reply: String?
+        public let visual: VisualAttachment?
         /// Under way: its steps show one by one as they happen. Once it ends they fold into
         /// one chip per message, with steps a countdown let through still in sight.
         public let live: Bool
@@ -26,7 +27,8 @@ public enum Chat {
         public let choices: [String]
 
         public init(
-            id: String, day: String? = nil, request: String, steps: [String], reply: String?, live: Bool = false,
+            id: String, day: String? = nil, request: String, steps: [String], reply: String?,
+            visual: VisualAttachment? = nil, live: Bool = false,
             progress: AgentSession.ChatProgress? = nil, choices: [String] = [],
             fullTyping: [Int: String] = [:], driving: Bool = false, corrections: [RecentDictations.Correction] = []
         ) {
@@ -35,6 +37,7 @@ public enum Chat {
             self.request = request
             self.steps = steps
             self.reply = reply
+            self.visual = visual
             self.live = live
             self.progress = progress
             self.choices = choices
@@ -189,7 +192,7 @@ public enum Chat {
             turns.append(
                 Turn(
                     id: "\(entry.id)", day: label(for: entry.date), request: entry.text, steps: entry.steps ?? [],
-                    reply: reply, choices: offered?.buttons ?? [],
+                    reply: reply, visual: entry.visual, choices: offered?.buttons ?? [],
                     fullTyping: entry.fullTyping ?? [:], corrections: entry.corrections ?? []))
         }
         if let live {
