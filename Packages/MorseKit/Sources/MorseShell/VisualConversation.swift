@@ -94,25 +94,27 @@ public struct VisualConversation: Sendable {
             visual.provider == provider, visual.model == model
         else { return base }
         var notes = exchanges
-        if let focus, let stages = visual.flow.scene?.narration, stages.indices.contains(focus) {
-            notes.append(Exchange(question: "Current selection", answer: stages[focus]))
+        let selected = focus.flatMap { index -> String? in
+            guard let stages = visual.flow.scene?.narration, stages.indices.contains(index) else { return nil }
+            return stages[index]
         }
+        if let selected { notes.append(Exchange(question: "Current selection", answer: selected)) }
 
         guard !notes.isEmpty, let bytes = try? JSONEncoder().encode(notes), bytes.count <= 16384 else { return base }
         let data = String(decoding: bytes, as: UTF8.self)
         guard base.task(request, withHistory: data) == data else { return base }
         let current = Self.subject(
             request.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)))
-        let subject = (current == nil ? topic : nil).flatMap { try? JSONEncoder().encode($0) }.map {
+        let subject = (current == nil && selected == nil ? topic : nil).flatMap { try? JSONEncoder().encode($0) }.map {
             String(decoding: $0, as: UTF8.self)
         }
-        return FollowUp(base: base, data: data, subject: subject)
+        return FollowUp(base: base, data: data, subject: subject, question: route == .explain ? request : nil)
     }
 
     private struct FollowUp: Planner {
         let base: any Planner
         let data: String
-        let subject: String?
+        let subject, question: String?
         var provider: String { base.provider }
         var model: String { base.model }
         func task(_ request: String, withHistory: @autoclosure () -> String) -> String {
@@ -132,6 +134,15 @@ public struct VisualConversation: Sendable {
             if let subject {
                 context += "\nLast subject named by the user (JSON data): " + subject
                 context += "\nResolve it or that one to this subject unless a different part is named or selected."
+                // Bind explicit anaphora in the question itself. Never rewrite the drawing or a program.
+                if let question, turn.text.hasSuffix(question),
+                    let reference = question.range(
+                        of: #"\bthat one\b|(?<=does )it\b|(?<=did )it\b"#,
+                        options: [.regularExpression, .caseInsensitive])
+                {
+                    turn.text.removeLast(question.count)
+                    turn.text += question.replacingCharacters(in: reference, with: "the part named " + subject)
+                }
             }
             turn.text = context + "\nCurrent turn:\n" + turn.text
             return base.plan(turn)

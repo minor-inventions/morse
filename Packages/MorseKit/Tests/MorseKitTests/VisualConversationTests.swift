@@ -75,6 +75,11 @@ import Testing
             return base.asked.withLock { $0[0].text }
         }
         #expect(prompt().contains("piston"))
+        let question = "Why is that one important?"
+        let base = ScriptedPlanner(pieces: [])
+        let follow = memory.planner(base, for: visual, route: .explain, request: question, context: .drawing)
+        _ = follow.plan(PlannerTurn(instructions: "", text: question, frame: nil))
+        #expect(base.asked.withLock { $0[0].text.hasSuffix(#"Why is the part named "piston" important?"#) })
         memory.record("What about the flywheel?", answer: "It stores energy.", revision: revision)
         #expect(!prompt().contains("piston") && prompt().contains("flywheel"))
         memory.record("And the other one?", answer: "The crank.", revision: revision)

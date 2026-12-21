@@ -11,8 +11,16 @@ struct Header: Decodable {
 struct Step: Decodable {
     let `case`, step, ms: Int
     let status, route, expected: String
-    let mentionsTarget: Bool?
-    let kind: String?
+    let target: String
+    let answer, kind: String?
+
+    // Require a whole term so “drawing” cannot count as a mention of “wing”.
+    var mentionsTarget: Bool? {
+        let term = NSRegularExpression.escapedPattern(for: target)
+        return answer.map {
+            $0.range(of: "\\b" + term + "s?\\b", options: [.regularExpression, .caseInsensitive]) != nil
+        }
+    }
 }
 
 struct Pixels {

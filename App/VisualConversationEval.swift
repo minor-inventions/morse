@@ -52,7 +52,6 @@
                                 allowed: allowed)
                         else { return }
                         row["answer"] = answer
-                        row["mentionsTarget"] = answer.localizedCaseInsensitiveContains(item.target)
                         memory.record(request, answer: answer, revision: last.flow.revision)
                     } else {
                         let result = await GeneratedScene.resolve(
