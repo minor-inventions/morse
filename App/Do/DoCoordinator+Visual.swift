@@ -146,6 +146,7 @@ extension DoCoordinator {
                     trace.finish(.failed)
                     work.cancel(); return "The drawing changed. Please try again."
                 }
+                trace.capture(visual.flow)
                 trace.event(.delivery, .accepted)
                 trace.finish(.committed, kind: visual.flow.scene?.kind)
                 record = nil
@@ -175,6 +176,7 @@ extension DoCoordinator {
                     else { return }
                     if selected != visual {
                         guard model.recent.selectVisual(visual, with: selected) else { return }
+                        trace.capture(selected.flow)
                         trace.event(.selection, .replaced)
                         self.canvas.diagnostic = (selected.flow.revision, trace)
                         self.editableRevision = selected.flow.revision
@@ -207,6 +209,7 @@ extension DoCoordinator {
                     guard let improved = replacement, canReview(),
                         model.recent.refineVisual(visual, with: improved)
                     else { trace.event(.refinement, Task.isCancelled ? .cancelled : .unchanged); return }
+                    trace.capture(improved.flow)
                     trace.event(.refinement, .replaced)
                     self.canvas.diagnostic = (improved.flow.revision, trace)
                     self.editableRevision = improved.flow.revision

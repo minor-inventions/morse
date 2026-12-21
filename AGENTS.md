@@ -8,11 +8,11 @@ including "no". Explain results to Savi in plain language with proof (screenshot
 
 ## Finding things
 
-- The `justfile` documents every recipe. `just test` runs MorseKit's tests (`--filter`);
-  `just check` runs what CI runs. Never a bare `swift test`: it drops the app's pins
+- Drawing issues: `just diagnose [ZIP]`, then `just trace ID [ZIP]`. See docs/development.md.
+- Recipes: `justfile`. MorseKit: `just test --filter`. Never a bare `swift test`: it drops the app's pins
   (Sparkle, KeyboardShortcuts) from Package.resolved.
-- Don't run `just check` on the Macs. GitHub runs it on every pull request and in the merge
-  queue, and that's the gate. While working, run only what proves your change
+- Never run `just check` on Macs. GitHub runs it on PRs and in the merge queue.
+  Run only what proves your change
   (`just test --filter`, `just build`, `just snapshots`). CI builds unsigned, so a change to
   signing, entitlements or permissions also gets one signed `just run` or `just install`.
 - Push a branch and open a PR using `.github/pull_request_template.md`. `gh pr merge --auto --squash`

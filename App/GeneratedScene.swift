@@ -285,6 +285,7 @@ import MorseVisuals
                         timing.firstTextMS = elapsed(); trace?.event(.generation, .firstText, attempt: index)
                     }, checkpoint: preview)
                 timing.codeMS = elapsed()
+                trace?.capture(proposal, attempt: index)
                 timing.bytes = proposal.source.utf8.count
                 trace?.event(.generation, .generated, attempt: index, bytes: timing.bytes)
                 stage = .validation

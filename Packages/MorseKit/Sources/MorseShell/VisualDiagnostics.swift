@@ -68,9 +68,34 @@ import MorseVisuals
         private weak var owner: VisualDiagnostics?
         private let start = ContinuousClock.now
         private let id: UUID
+        private let token: UUID?
         fileprivate init(_ owner: VisualDiagnostics, _ id: UUID) {
+            token = owner.capture.session
             self.owner = owner
             self.id = id
+        }
+        public func capture(_ flow: Flow) {
+            guard let buffer = owner?.capture, buffer.accepts(token) else { return }
+            if let scene = flow.scene, let source = scene.program, let control = scene.control {
+                guard
+                    let text = VisualCapture.program(
+                        source, title: flow.title, summary: flow.summary,
+                        control: control, stages: scene.narration, extras: scene.extraControls,
+                        simulation: scene.simulation)
+                else { return }
+                buffer.append(id: id, attempt: nil, flow: nil, program: text)
+            } else {
+                buffer.append(id: id, attempt: nil, flow: flow, program: nil)
+            }
+        }
+        public func capture(_ proposal: SpatialProgram, attempt: Int) {
+            guard let buffer = owner?.capture, buffer.accepts(token),
+                let text = VisualCapture.program(
+                    proposal.source, title: proposal.title, summary: proposal.summary,
+                    control: proposal.control, stages: proposal.stages, extras: proposal.extras,
+                    simulation: proposal.simulation)
+            else { return }
+            buffer.append(id: id, attempt: attempt, flow: nil, program: text)
         }
         private var ms: Int { Int((start.duration(to: .now) / .milliseconds(1)).rounded()) }
         public func event(
@@ -115,6 +140,7 @@ import MorseVisuals
         }
     }
 
+    public let capture = VisualCapture()
     public private(set) var records = [Record]()
     private let file: URL?
     private let io = DispatchQueue(label: "Morse.diagnostics", qos: .utility)
@@ -156,6 +182,7 @@ import MorseVisuals
 
     public func clear(persist enabled: Bool? = nil) {
         if let enabled { persist = enabled }
+        capture.clear()
         records.removeAll()
         if let file {
             io.sync {

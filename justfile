@@ -336,3 +336,28 @@ phone-test:
 # Generate the local iPhone development project on a Mac with XcodeGen.
 phone-gen:
     cd iPhone && xcodegen generate --quiet
+
+# Summarize local drawing traces or a diagnostic ZIP (--last 1h, --json, --dev).
+[positional-arguments]
+diagnose *args:
+    @python3 scripts/diagnostics.py diagnose "$@"
+
+# Show failed, degraded and interrupted requests.
+[positional-arguments]
+failures *args:
+    @python3 scripts/diagnostics.py failures "$@"
+
+# Inspect one trace by UUID or unique prefix.
+[positional-arguments]
+trace *args:
+    @python3 scripts/diagnostics.py trace "$@"
+
+# Replay a saved visual in the offline Debug renderer.
+[positional-arguments]
+replay *args:
+    @python3 scripts/diagnostics.py replay "$@"
+
+# Save one opt-in artifact as a local regression fixture with an expected outcome.
+[positional-arguments]
+eval-add *args:
+    @python3 scripts/diagnostics.py eval-add "$@"
