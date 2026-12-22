@@ -8,6 +8,9 @@ including "no". Explain results to Savi in plain language with proof (screenshot
 
 ## Finding things
 
+- To hunt for interaction bugs, use the `bug-hunt` skill. On a free local Mac run
+  `just hunt windows` or `just hunt composer`. See `docs/development.md` for offline checks.
+
 - Drawing issues: `just diagnose [ZIP]`, then `just trace ID [ZIP]`. See docs/development.md.
 - Recipes: `justfile`. MorseKit: `just test --filter`. Never a bare `swift test`: it drops the app's pins
   (Sparkle, KeyboardShortcuts) from Package.resolved.

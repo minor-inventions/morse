@@ -27,6 +27,11 @@ if [[ "$*" == *MORSE_SNAPSHOT_CLAUDE=* ]]; then
     cat "$folder/claude-code.txt"
     exit 0
 fi
+# Inside the app lock, before relaunch.sh can replace a developer's running app.
+if [[ " $* " == *" MORSE_HUNT=1 "* ]] && pgrep -x "$name" >/dev/null; then
+    echo "hunt: Morse Dev is already running. Leaving it alone." >&2
+    exit 75
+fi
 started=$(date '+%Y-%m-%d %H:%M:%S')
 "$(dirname "$0")/relaunch.sh" "$app" "MORSE_SNAPSHOTS=$folder" "$@"
 echo "snapshots: running into $folder"

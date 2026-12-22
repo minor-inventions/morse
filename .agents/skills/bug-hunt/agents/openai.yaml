@@ -1,0 +1,4 @@
+interface:
+  display_name: "Morse Bug Hunt"
+  short_description: "Find, reproduce and verify Morse interaction bugs"
+  default_prompt: "Use $bug-hunt to explore a recently changed Morse interaction, fix a confirmed bug and keep a regression test."

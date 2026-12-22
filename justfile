@@ -67,6 +67,11 @@ run *args:
 _run-here *args: build
     scripts/app-lock.sh scripts/relaunch.sh "{{app}}" "$@"
 
+# Check desktop interactions on a free local Mac. Use windows or composer, or --inspect with a suite.
+[positional-arguments]
+hunt *args:
+    @python3 scripts/hunt.py "$@"
+
 # Debug build, then the popover and every Settings section saved as PNGs into <folder>,
 # for PR evidence. Extra NAME=VALUE pairs go to the app (App/Snapshots.swift lists them).
 # Quits only Dev when done. Holds the app lock. On the check host when one answers, with the
