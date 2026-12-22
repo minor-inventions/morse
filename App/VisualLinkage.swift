@@ -101,10 +101,13 @@ extension ScenePen {
                 Path(roundedRect: CGRect(x: p - 39, y: 118, width: 91, height: 118), cornerRadius: Look.Radius.sm))
             if edits.styles[2]?.color != nil { styled(2).box(p - 39, 118, 91, 118, tint(2, sky).opacity(0.8)) }
             for k in [28.0, 38, 48] { styled(2).line([p + k, 119, p + k, 235], .black.opacity(0.8), 5) }
-            styled(1).line([x, y, p, 177], gold, 28)
-            styled(1).line([x, y, p, 177], tint(1, Look.Artwork.rod), 12)
+            let rod = scene.highlight == 1 ? gold : sky
+            styled(1).line([x, y, p, 177], rod, 28)
+            styled(1).line(
+                [x, y, p, 177], tint(1, scene.highlight == 1 ? Look.Artwork.rod : Look.Artwork.graphite.opacity(0.55)),
+                12)
             for (u, w) in [(x, y), (p, 177)] {
-                styled(1).dot(u, w, 22, gold); styled(1).dot(u, w, 17, .black)
+                styled(1).dot(u, w, 22, rod); styled(1).dot(u, w, 17, .black)
                 styled(1).metal(Path(ellipseIn: CGRect(x: u - 13, y: w - 13, width: 26, height: 26)))
             }
             switch scene.highlight.flatMap({ edits.styles[$0]?.opacity == 0 ? nil : $0 }) {
@@ -122,8 +125,8 @@ extension ScenePen {
             styled(0).label("Flywheel", 137, 28, 18, focus == 0 ? mint : .white)
             styled(3).label("Cylinder", 529, 57)
             styled(3).line([529, 72, 529, 90], sky, 1)
-            styled(1).line([261, 307, (x + p) / 2, (y + 177) / 2 + 10], gold, 1)
-            styled(1).label("Connecting rod", 261, 326, 17, focus == 1 ? mint : gold)
+            styled(1).line([261, 307, (x + p) / 2, (y + 177) / 2 + 10], rod, 1)
+            styled(1).label("Connecting rod", 261, 326, 17, focus == 1 ? mint : rod)
             styled(2).line([525, 307, p + 21, 222], sky, 1)
             styled(2).label("Piston", 525, 326, 17, focus == 2 ? mint : .white)
         }

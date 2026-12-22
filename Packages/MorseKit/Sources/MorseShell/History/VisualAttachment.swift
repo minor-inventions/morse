@@ -31,6 +31,25 @@ public struct VisualAttachment: Codable, Sendable, Equatable {
 
     public func encode(to encoder: Encoder) throws { try payload.encode(to: encoder) }
 
+    /// Only consecutive assistant edits from the same provider belong to this drawing.
+    /// No additional storage. A cleared or pruned parent ends the chain.
+    func ancestors(in history: [RecentDictations.Entry]) -> [VisualAttachment] {
+        var result: [VisualAttachment] = []
+        var expected = parentRevision
+        var seen: Set<UUID> = [flow.revision]
+        guard expected != nil else { return [] }
+        for entry in history.lazy.filter(\.isAssistant).dropFirst() {
+            guard let previous = entry.visual, previous.flow.revision == expected,
+                previous.provider == provider, previous.model == model,
+                seen.insert(previous.flow.revision).inserted
+            else { break }
+            result.append(previous)
+            expected = previous.parentRevision
+            if expected == nil || result.count == 7 { break }
+        }
+        return result.reversed()
+    }
+
     /// Check again at commit because a newer answer may have won while streaming.
     public func commit(_ request: String, into history: inout RecentDictations, at date: Date = .now) -> Bool {
         if let parent = payload.parent {

@@ -284,11 +284,13 @@ final class DoCoordinator {
         let visualTurn = drawing
         if drawing && !phase.isRunning {
             drawing = false
+            if !canvas.failedEdit { canvas.editing = nil }
             visuals.stop()
             if case .stopped = phase { record = nil }
         }
         switch phase {
         case .idle:
+            canvas.editing = nil
             // Dictation can dismiss a run without an ending. Don't attach its text to a later failure.
             record = nil
         case .finished(let summary):

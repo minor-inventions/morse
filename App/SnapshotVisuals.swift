@@ -147,8 +147,63 @@
                 guard canvas.current == nil, model.recent.entries.isEmpty, model.diagnostics.records.isEmpty else {
                     throw VisualError.invalid
                 }
+                try await inlineVersions(folder)
                 try await guidedAnswers(input, folder: folder)
             } catch { Log.make("snapshots").error("snapshot failed for visuals") }
+        }
+
+        private func inlineVersions(_ folder: URL) async throws {
+            model.clearChat()
+            defer { model.clearChat() }
+            let canvas = model.doing.canvas
+            let window = model.pill.window
+            model.chatOpen = true
+            func capture(_ name: String) async throws {
+                model.showPill()
+                try await Task.sleep(for: .milliseconds(600))
+                save(window, to: folder.appendingPathComponent("versions-" + name + ".png"))
+            }
+            let crank = try await fixtureTurn(
+                "Draw a moving piston and crankshaft",
+                records:
+                    #"{"kind":"crank","title":"Slider crank","summary":"The connecting rod turns the piston’s motion into rotation at the flywheel."}"#,
+                chat: true)
+            canvas.update(crank)
+            canvas.frame.changeSpeed(0.5)
+            canvas.frame.paused = 1.25
+            try await capture("initial")
+            let highlight = try await fixtureTurn("Highlight the connecting rod", records: "", chat: true)
+            guard highlight.scene?.highlight == 1, canvas.current == highlight,
+                canvas.frame.paused == 1.25, canvas.frame.speed == 0.5,
+                Chat.turns(history: model.recent.entries).last?.previousVisuals.first?.flow == crank
+            else { throw VisualError.invalid }
+            try await capture("edited")
+            canvas.comparison = InlineComparison(open: true, revision: crank.revision)
+            try await capture("compare")
+            let frame = canvas.frame.compared(with: nil)
+            guard canvas.current == highlight, frame.paused == 1.25, frame.speed == 0.5,
+                let png = VisualMenu.png(crank, value: canvas.value, frame: frame),
+                let changed = VisualMenu.png(highlight, value: canvas.value, frame: canvas.frame), png != changed
+            else { throw VisualError.invalid }
+            try changed.write(to: folder.appendingPathComponent("versions-export.png"))
+            canvas.comparison = InlineComparison()
+            let (stream, writer) = AsyncThrowingStream<String, any Error>.makeStream()
+            defer { writer.finish() }
+            guard
+                model.doing.startVisual(
+                    "Make the drawing more detailed", fromChat: true, model: model,
+                    planner: FixtureDrawingPlanner(records: "", stream: stream), allowed: { true }),
+                canvas.editing != nil
+            else { throw VisualError.invalid }
+            try await capture("working")
+            writer.finish(throwing: VisualError.invalid)
+            for _ in 0..<150 where model.doing.session.phase.isRunning {
+                try await Task.sleep(for: .milliseconds(10))  // timing-ok: capped wait for fixture failure
+            }
+            guard canvas.current == highlight, canvas.failedEdit,
+                model.recent.entries.first?.visual?.flow == highlight
+            else { throw VisualError.invalid }
+            try await capture("failure")
         }
 
         private func guidedAnswers(_ input: String, folder: URL) async throws {
