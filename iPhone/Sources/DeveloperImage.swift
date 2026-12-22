@@ -64,7 +64,8 @@ struct DeveloperImage {
             throw SetupFailure("Couldn’t reach Apple to approve its developer tools. Try again.", error)
         }
         guard let ticket = Self.ticket(in: reply) else {
-            guard let status = String(decoding: reply.prefix(20), as: UTF8.self).firstMatch(of: /^STATUS=(\d+)&/) else {
+            let start = String(decoding: reply.prefix(20), as: UTF8.self)
+            guard let status = start.firstMatch(of: /^STATUS=([1-9]\d*)&/) else {
                 throw SetupFailure(
                     "Couldn’t get Apple’s approval for its developer tools. Try again.",
                     detail: "HTTP \(http.statusCode)")

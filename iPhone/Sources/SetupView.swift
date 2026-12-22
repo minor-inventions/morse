@@ -34,8 +34,10 @@ struct SetupView: View {
                             Text(
                                 "Morse taps and types with Apple’s developer tools. Setup downloads them from GitHub (20 MB), and Apple approves them for this iPhone."
                             )
+                        }
+                        if setup.ready != true, !setup.pairing {
                             Text(
-                                "A VPN connects this iPhone to itself while Morse installs them, then turns off. It turns off any other VPN, so turn yours back on after."
+                                "A VPN connects this iPhone to itself while Morse installs the tools, then turns off. It turns off any other VPN, so turn yours back on after."
                             )
                             .foregroundStyle(.secondary)
                         }
