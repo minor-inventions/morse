@@ -115,8 +115,12 @@ private struct TurnView: View {
                 }
                 VStack(spacing: Look.Space.x8) {
                     if last, !turn.live, turn.visual == nil || model.canvas == nil, let message {
-                        if message.state == .saved && wasLive {
-                            ChatAnswer(text: AttributedString(message.text), animate: model.reduceOverride != true)
+                        if turn.choices.isEmpty, turn.interruption == nil,
+                            message.state == .saved || (message.state == .ended && model.composing)
+                        {
+                            RichChatAnswer(
+                                text: message.text,
+                                animate: (wasLive || message.state == .ended) && model.reduceOverride != true)
                         } else {
                             MessageRow(turn: turn, message: message, model: model)
                         }

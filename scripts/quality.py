@@ -14,7 +14,7 @@ SUITES = {
     "dictation": ["WordErrorTests", "PipelineTests", "DictationSessionTests", "PasteTargetTests"],
     "visuals": ["VisualConversationTests", "VisualBenchmarkTests", "VisualRoutingTests", "VisualSessionTests", "VisualIntegrationTests", "VisualFlowTests",
                 "VisualSceneTests", "VisualInteractionTests", "VisualQualityTests", "VisualGuideTests"],
-    "assistant": ["AgentRunTests", "AgentSessionTests"],
+    "assistant": ["AgentRunTests", "AgentSessionTests", "RichReplyTests"],
     "setup": ["SetupTests", "SetupPracticeTests", "PrivacyEntryTests", "SpeechModelSwitchingTests"],
     "diagnostics": ["VisualDiagnosticsTests", "DiagnosticScenarioTests"],
 }

@@ -19,22 +19,22 @@ public struct AgentRun: Sendable {
     public let trace: LiveTrace?
     /// A request `QuickCommand` reads ("open gmail") is opened at once, with no look or planner.
     public let quick: Bool
+    private let richAnswer: Bool
     private let appSearch: AppSearch?
     public typealias ShowFiles = @MainActor @Sendable (FileRequest) -> Void
     private let showFiles: ShowFiles?
-    /// Recent steps the planner is reminded of.
     static let remembered = 20
     /// Lines one reply may hold before the run stops it: a turn is a handful of commands,
     /// and a reply that repeats itself would otherwise go on costing (and, live, typing).
     public static let mostLines = 40
-    /// The same for a reply's text, which could otherwise run on without ever ending a line.
     public static let mostText = 16_000
 
     public init(
         task: String, planner: any Planner, observer: any Observer, executor: any CommandExecutor, turns: Int = 1,
         log: StepLog? = nil, released: ContinuousClock.Instant? = nil, trace: LiveTrace? = nil, quick: Bool = true,
-        appSearch: AppSearch? = nil, showFiles: ShowFiles? = nil
+        appSearch: AppSearch? = nil, richAnswer: Bool = false, showFiles: ShowFiles? = nil
     ) {
+        self.richAnswer = richAnswer
         self.task = task
         self.planner = planner
         self.observer = observer
@@ -139,8 +139,7 @@ public struct AgentRun: Sendable {
                 state.performed = 0
             }
             let request = PlannerTurn(
-                instructions: executor.reachesBehind
-                    ? PlannerPrompt.backgroundInstructions : PlannerPrompt.instructions,
+                instructions: PlannerPrompt.instructions(background: executor.reachesBehind, richAnswer: richAnswer),
                 text: PlannerPrompt.turn(
                     task: task, observation: observation, steps: state.steps, reachesBehind: executor.reachesBehind),
                 frame: observation.frame, corrections: corrections)
@@ -194,7 +193,7 @@ public struct AgentRun: Sendable {
     private func read(_ request: PlannerTurn, on observation: Sight, state: inout State) async throws -> Reply {
         let turn = state.turn
         state.record(.request) { .requested(turn: turn, at: $0) }
-        var lines = CommandStream()
+        var lines = CommandStream(richAnswer: richAnswer)
         var started = false
         var lined = false
         var tally = ReplyTally()

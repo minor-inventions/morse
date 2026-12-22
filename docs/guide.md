@@ -483,6 +483,11 @@ so check the reply for the outcome. Amber means Morse needs an answer. Stopped t
 stay gray and failures appear in red. With history on, new stopped and failed requests
 keep that status in local history.
 
+**Reading chat replies.** Morse can show numbered plans, code examples and tables.
+Click a numeric column heading to compare values with bars when the values share a unit.
+Code and example output come from the model. Displaying a code block never runs it.
+Morse asks before opening a web link in a formatted answer.
+
 **Reply while Morse works.** In Background mode the message field stays open. While
 the card is open, Morse asks apps it opens along the way to stay in the background.
 A direct command like “Open Gmail” still brings the app forward. Click the working pill to open the card. If you click away,
