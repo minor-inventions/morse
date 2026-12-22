@@ -483,6 +483,11 @@ so check the reply for the outcome. Amber means Morse needs an answer. Stopped t
 stay gray and failures appear in red. With history on, new stopped and failed requests
 keep that status in local history.
 
+**Reading chat replies.** Morse can show numbered plans, code examples and tables.
+Click a numeric column heading to compare values with bars when the values share a unit.
+Code and example output come from the model. Displaying a code block never runs it.
+Morse asks before opening a web link in a formatted answer.
+
 **Reply while Morse works.** In Background mode the message field stays open. While
 the card is open, Morse asks apps it opens along the way to stay in the background.
 A direct command like “Open Gmail” still brings the app forward. Click the working pill to open the card. If you click away,
@@ -879,6 +884,11 @@ dictation key never sends text to the assistant.
 Inside the card, dictation writes a draft. Closing the card stops its mic and keeps
 the draft. Dictating a correction to a running task skips cleanup. Morse sends the
 draft to your chosen assistant only when you send it.
+
+Displaying a formatted chat reply doesn’t contact the websites it links to.
+When you click a link, Morse shows the full HTTPS address. If you choose **Open**,
+Morse passes that address to your default browser, which requests the page from
+the site. Check the address for sensitive information before opening it.
 
 Morse keeps one local history of up to 500 entries from the last 7 days: your dictations, on
 the Dictation page, and your spoken or typed Do it requests in the card's chat. The chat

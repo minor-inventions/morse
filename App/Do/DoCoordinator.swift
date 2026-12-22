@@ -263,7 +263,7 @@ final class DoCoordinator {
                 executor: GatedExecutor.onMac(
                     input: input, decider: decider, opener: opener, confirm: hooks.confirm, say: say, show: hooks.show),
                 turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace,
-                quick: shortcuts, appSearch: model.appSearch(opener), showFiles: model.fileLookup)
+                quick: shortcuts, appSearch: model.appSearch(opener), richAnswer: fromChat, showFiles: model.fileLookup)
         }
     }
 

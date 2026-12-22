@@ -83,6 +83,18 @@ It captures drafts, waveform, activity, countdown and question states in both ap
 checks that expanding live and completed timelines keeps the step count in place, and
 sends synthetic keystrokes directly to the panel with a stubbed send action.
 
+The composer snapshots also include a comparison, code with sample output, a four-stop
+plan and a short answer. To check formatting with the selected assistant model, run
+
+```sh
+mkdir -p .context/rich-live
+just run --here MORSE_VISUAL_EVAL="$PWD/.context/rich-live" MORSE_EVAL_RICH=1
+```
+
+This sends four fixed examples to the selected provider, which may charge for them.
+The agent sees an empty desktop and uses a dry-run executor. Inspect `results.txt`
+and the returned answers in that folder. The checks cover structure, not factual accuracy.
+
 For unattended pill frames use `just snapshots <folder> MORSE_SNAPSHOT_FILM=only`.
 The helper opens Dev in the background. Full stills, popovers, sheets and window
 traces use native windows and can change focus. Run those only on a free desktop.

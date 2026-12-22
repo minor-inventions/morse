@@ -254,6 +254,7 @@
                         save(panel, "pill-chat-two-lines-later\(look)")
                     }
                 }
+                await snapshotRich(look, save: save)
                 // Use the session callback: forcing a ready composer would mask a missing field.
                 // Drive gives up the keyboard during the run. Background keeps the field open.
                 var history = recent

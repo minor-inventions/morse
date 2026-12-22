@@ -14,6 +14,10 @@ extension AgentCommand {
     /// Strict: anything it can't read exactly is an error, never a guess, since the line
     /// becomes input on the user's Mac.
     public static func parse(_ line: String) throws(LineError) -> AgentCommand {
+        try parse(line, richAnswer: false)
+    }
+
+    static func parse(_ line: String, richAnswer: Bool) throws(LineError) -> AgentCommand {
         let tokens = try Token.split(line)
         guard case .word(let first)? = tokens.first else { throw LineError("no command") }
         var arguments = Arguments(tokens.dropFirst())
@@ -76,7 +80,7 @@ extension AgentCommand {
         case "done":
             // `done` ends the run and posts nothing, so stray text after it (a model's trailing
             // token) doesn't keep a finished task from finishing. Only a quoted summary is kept.
-            let summary = arguments.optionalQuoted().map(plain)
+            let summary = arguments.optionalQuoted().map { richAnswer ? $0 : plain($0) }
             arguments = Arguments(ArraySlice<Token>())
             command = .done(summary)
         default:
@@ -88,8 +92,7 @@ extension AgentCommand {
         return command
     }
 
-    /// What Morse says, as plain words: the card and the voice show Markdown's `**bold**`,
-    /// `__bold__` and `` `code` `` marks as they are, so they're taken out.
+    /// Spoken responses and live captions use plain words.
     static func plain(_ text: String) -> String {
         ["**", "__", "`"].reduce(text) { $0.replacingOccurrences(of: $1, with: "") }
     }
