@@ -27,7 +27,8 @@
         self.connection = connection
         // One left on by an interrupted setup.
         await close()
-        self.connection = connection
+        // Closing waits even after Stop, and starting would replace the user's own VPN.
+        try Task.checkCancellation()
         do { try connection.startVPNTunnel() } catch { throw Self.failure(error) }
         for round in 0..<80 {
             try await Task.sleep(for: .milliseconds(150))
@@ -47,7 +48,6 @@
         await Task {
             for _ in 0..<50 where !Self.isOff(connection) { try? await Task.sleep(for: .milliseconds(100)) }
         }.value
-        self.connection = nil
     }
 
     private static let provider = "\(Bundle.main.bundleIdentifier ?? "").route"

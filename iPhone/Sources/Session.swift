@@ -295,7 +295,12 @@ final class Session {
             case .expired: stop()
             case .prepare:
                 show("Getting iPhone control ready")
-                return await setup.prepare()
+                let problem = await setup.prepare()
+                // It can take a minute. Never take over the phone after the user has left Morse.
+                guard problem != "" || UIApplication.shared.applicationState != .background else {
+                    return "iPhone control is ready, but you left Morse. Ask again."
+                }
+                return problem
             case .confirm(let question): return await wait(for: question, .confirming)
             case .ask(let question):
                 let answer = await wait(for: question, .answering)

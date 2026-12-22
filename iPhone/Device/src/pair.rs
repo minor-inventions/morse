@@ -14,6 +14,9 @@ fn host(name: &str) -> Option<(MorseHost, Vec<u8>, Vec<u8>)> {
     let mut info = PairableHostInfo::generate(name, "Mac17,7");
     // iOS 27's Settings approves a host on the same phone without a code.
     info.allows_pinless_pairing = true;
+    // iOS removes pairings that share these together, and every tool made with idevice starts with the same ones.
+    info.serial_number = "MORSE0000001".into();
+    info.mac = *b"\x02MORSE";
     let service = file.identifier().as_bytes().to_vec();
     let mut records = plist::Dictionary::new();
     for (key, value) in info.mdns_txt_records(file.identifier()) {

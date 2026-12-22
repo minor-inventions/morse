@@ -114,9 +114,7 @@ fn assets(directory: &Path) -> Option<Cryptex1Assets> {
         files.push(file);
     }
     let [image, trust, info, hash]: [Vec<u8>; 4] = files.try_into().ok()?;
-    let assets = Cryptex1Assets::from_parts(image, trust, info, hash, identity);
-    assets.cryptex1_properties().ok()?;
-    Some(assets)
+    Some(Cryptex1Assets::from_parts(image, trust, info, hash, identity))
 }
 
 /// idevice would send this over plain HTTP. The app sends it to Apple over HTTPS instead, with only
@@ -148,10 +146,10 @@ fn request(identity: &Dictionary, chip: &Dictionary, nonce: &[u8]) -> Option<Vec
     ] {
         out.insert(key.to_string(), request.remove(key)?);
     }
-    for (key, value) in identity.get("Manifest")?.as_dictionary()? {
-        let personal = value.as_dictionary()?.get("Info").and_then(|info| info.as_dictionary()?.get("Personalize"));
-        if key.starts_with("Cryptex1,") && personal.and_then(Value::as_boolean) == Some(true) {
-            out.insert(key.clone(), request.remove(key)?);
+    // idevice adds only the parts Apple signs for one phone.
+    for key in identity.get("Manifest")?.as_dictionary()?.keys() {
+        if let Some(part) = request.remove(key) {
+            out.insert(key.clone(), part);
         }
     }
     let mut body = Vec::new();

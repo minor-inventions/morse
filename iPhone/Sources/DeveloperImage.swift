@@ -58,14 +58,19 @@ struct DeveloperImage {
         post.httpBody = request
         post.setValue("text/xml; charset=\"utf-8\"", forHTTPHeaderField: "Content-Type")
         post.setValue("InetURL/1.0", forHTTPHeaderField: "User-Agent")
-        let reply: Data
-        do { reply = try await http.send(post).0 } catch {
+        let (reply, http): (Data, HTTPURLResponse)
+        do { (reply, http) = try await self.http.send(post) } catch {
             try Task.checkCancellation()
             throw SetupFailure("Couldn’t reach Apple to approve its developer tools. Try again.", error)
         }
         guard let ticket = Self.ticket(in: reply) else {
-            let status = String(decoding: reply.prefix(12), as: UTF8.self).prefix { $0 != "&" }
-            throw SetupFailure("Apple didn’t approve its developer tools for this iPhone.", detail: String(status))
+            guard let status = String(decoding: reply.prefix(20), as: UTF8.self).firstMatch(of: /^STATUS=(\d+)&/) else {
+                throw SetupFailure(
+                    "Couldn’t get Apple’s approval for its developer tools. Try again.",
+                    detail: "HTTP \(http.statusCode)")
+            }
+            throw SetupFailure(
+                "Apple didn’t approve its developer tools for this iPhone.", detail: "STATUS=\(status.1)")
         }
         return ticket
     }

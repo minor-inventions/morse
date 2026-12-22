@@ -92,14 +92,16 @@ private func checkSignature() async throws {
     precondition(DeveloperImage.ticket(in: reply(["Cryptex1,Ticket": Data([1, 2])])) == Data([1, 2]))
     precondition(DeveloperImage.ticket(in: reply(["ApImg4Ticket": Data([3])])) == Data([3]))
     precondition(DeveloperImage.ticket(in: reply(["Other": Data([3])])) == nil)
-    let refusal = Data("STATUS=94&MESSAGE=This device isn't eligible for the requested build.".utf8)
-    let apple = Mirror { _ in (refusal, 200) }
-    do {
-        _ = try await DeveloperImage(http: apple, folder: .temporaryDirectory).sign(Data("request".utf8))
-        preconditionFailure("Took a refusal for a signature")
-    } catch let failure as SetupFailure {
-        // Its own words can describe the phone, so only the number is shown.
-        precondition(failure.detail == "STATUS=94")
+    // Apple's own words can describe the phone, so only the number is shown.
+    let refusal = "STATUS=94&MESSAGE=This device isn't eligible for the requested build."
+    for (body, code, detail) in [
+        (refusal, 200, "STATUS=94"), ("<html>Busy</html>", 503, "HTTP 503"), ("STATUS=no&", 200, "HTTP 200"),
+    ] {
+        let apple = Mirror { _ in (Data(body.utf8), code) }
+        do {
+            _ = try await DeveloperImage(http: apple, folder: .temporaryDirectory).sign(Data("request".utf8))
+            preconditionFailure("Took \(body) for a signature")
+        } catch let failure as SetupFailure { precondition(failure.detail == detail) }
     }
 }
 

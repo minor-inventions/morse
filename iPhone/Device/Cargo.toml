@@ -9,17 +9,14 @@ description = "Pairs an iPhone with itself and mounts Apple's developer image"
 crate-type = ["staticlib"]
 
 [dependencies]
-idevice = { version = "=0.1.68", features = ["rsd", "remote_pairing", "tunnel_tcp_stack", "core_device_proxy", "cryptexd", "mobile_image_mounter"] }
+# 0.1.68 plus verifying the phone by the key it gave when it paired. Use a release once one has it.
+idevice = { git = "https://github.com/mh-mobile/idevice", rev = "89cdb2409643deabab99999286b4c4d091c7c068", features = ["rsd", "remote_pairing", "tunnel_tcp_stack", "cryptexd", "mobile_image_mounter"] }
 plist = "1"
 sha2 = "0.10"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "net", "time"] }
 
 [profile.release]
 opt-level = "s"
-
-# 0.1.68 plus verifying the phone by the key it gave when it paired. Drop when a release has it.
-[patch.crates-io]
-idevice = { git = "https://github.com/mh-mobile/idevice", rev = "89cdb2409643deabab99999286b4c4d091c7c068" }
 
 # Rust 1.95 strips host macros in a way macOS 27 can't load.
 [profile.release.build-override]
