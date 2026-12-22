@@ -46,11 +46,23 @@ import Testing
         #expect(VisualLesson.Command.parse("Resume the animation", active: true) == nil)
     }
 
+    @Test func beginAtSelectedPart() {
+        var lesson = VisualLesson(revision: UUID(), lines: ["Crank", "Rod", "Piston"], selected: 1)
+        let resumed = lesson.seek(.resume, hidden: [])
+        #expect(resumed)
+        #expect(lesson.index == 1)
+        let movedBack = lesson.seek(.previous, hidden: [])
+        #expect(movedBack)
+        #expect(lesson.index == 0)
+        #expect(VisualLesson(revision: UUID(), lines: ["Crank"], selected: 5).index == 0)
+    }
+
     @Test func checkpoints() {
         var lesson = VisualLesson(revision: UUID(), lines: ["Fan", "Compressor", "Turbine", "Outlet"])
         func seek(_ command: VisualLesson.Command, hidden: Set<Int>) -> Bool {
             lesson.seek(command, hidden: hidden)
         }
+        #expect(lesson.visibleSteps(hidden: [0, 2]) == [1, 3])
         #expect(seek(.restart, hidden: [0]))
         #expect(lesson.index == 1)
         #expect(seek(.next, hidden: [2]))

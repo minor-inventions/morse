@@ -573,7 +573,7 @@ match parts of the latest inline drawing, Morse can highlight them in order.
 Click an underlined phrase to keep its part highlighted. Click again to clear it.
 Reduce Motion skips the automatic highlights. These highlights stay out of exports.
 Click it for a larger view. A single spoken shortcut request opens that view directly.
-Drag its title or use the arrow to float it beside your work. **Message Morse…** opens chat
+Drag its title or use the arrow to float it beside your work. The speech bubble opens chat
 alongside it. The back arrow returns to the conversation if you came from chat.
 The most recent drawing stays inline as you send follow-ups, until it scrolls out of
 the conversation or a newer drawing takes its place. Earlier drawings stay available by title. In chat, use the copy and download buttons
@@ -670,8 +670,9 @@ Morse asks your selected assistant for a 3D drawing with ordered explanations.
 If the drawing has no usable stages, you may get a regular drawing instead.
 On an existing labeled 3D scene, crank, gear train, engine or assembly,
 say “Teach me how this works” or use the walkthrough button. Each step
-uses the drawing’s existing notes. Caption length sets the reading time
-for each step. In custom 3D scenes, the camera moves toward the current
+uses the drawing’s existing notes. Select a part before clicking **Walk me through it**
+to start there. Each written step waits for **Next** or **Back**. The play and
+pause buttons control the animation separately. In custom 3D scenes, the camera moves toward the current
 part while other labeled parts dim.
 Reduce Motion keeps the camera still.
 
@@ -701,8 +702,16 @@ require a simulation that models the named failure.
 These changes belong to the open drawing. Export a PNG or GIF to keep
 them before closing, replacing or regenerating the drawing.
 
+Use **+** and **−** in the expanded viewer to zoom. Click the percentage to reset.
+In a zoomed diagram, scroll to see other areas.
+
+**Ask Morse** opens a written conversation beside the drawing, or below it in a
+floating window. It sends drawing questions to the same assistant model without
+operating other apps. Use the speech bubble in the expanded viewer for regular chat
+and editing. **Resume walkthrough** returns you to the step you left.
+
 For ten minutes after a drawing, while it is still the latest assistant reply, ask
-“Tell me about server B” or “What does that arrow mean?” in chat or by voice.
+“Tell me about server B” or “What does that arrow mean?” in the viewer, in chat or by voice.
 Morse can answer without changing the drawing. Up to four explanations stay
 visible in chat while that drawing is current. Try “Why is that one important?”,
 “Highlight it” and “What did we just change?” For questions and edits, Morse can

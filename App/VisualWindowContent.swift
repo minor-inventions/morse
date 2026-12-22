@@ -4,6 +4,7 @@ import SwiftUI
 
 struct VisualWindowContent: View {
     let canvas: VisualPanel
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var dragOrigin: CGPoint?
     @Environment(\.accessibilityReduceTransparency) private var solid
 
@@ -19,6 +20,8 @@ struct VisualWindowContent: View {
                         .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle()).gesture(drag)
                     if !canvas.floating {
+                        Button(action: canvas.message) { Image(systemName: "bubble.left") }
+                            .help("Message Morse beside this drawing")
                         Button {
                             canvas.detach()
                         } label: {
@@ -27,16 +30,6 @@ struct VisualWindowContent: View {
                         .help("Float beside your work")
                     }
                     if let scene = flow.scene {
-                        if scene.hasMotion, scene.kind != .art, !scene.narration.isEmpty, let model = canvas.model {
-                            Button {
-                                model.doing.toggleTour()
-                            } label: {
-                                Image(systemName: canvas.tour == nil ? "play.rectangle" : "pause.circle")
-                            }.help(
-                                canvas.tour == nil
-                                    ? (canvas.lesson == nil ? "Walk through the parts" : "Resume walkthrough")
-                                    : "Pause walkthrough")
-                        }
                         if scene.hasMotion {
                             Menu {
                                 ForEach([0.25, 0.5, 1.0, 2.0], id: \.self) { speed in
@@ -47,7 +40,7 @@ struct VisualWindowContent: View {
                             }
                             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("Playback speed")
                             Button {
-                                canvas.cue = UUID(); canvas.frame.toggle()
+                                canvas.frame.toggle()
                             } label: {
                                 Image(systemName: canvas.frame.paused == nil ? "pause" : "play")
                             }.help("Pause or resume motion")
@@ -75,80 +68,82 @@ struct VisualWindowContent: View {
                         onExport: { canvas.cue = UUID() })
                     Button(action: canvas.close) { Image(systemName: "xmark") }.help("Close drawing")
                 }
-                GeometryReader { proxy in
-                    let drawing = VisualDrawing(flow, value: canvas.value, frame: canvas.frame)
-                    if let scene = flow.scene, scene.renderer == .spatial, !canvas.spatial.failed {
-                        SpatialSurface(
-                            host: canvas.spatial, scene: scene, spread: canvas.value, state: canvas.frame,
-                            trace: canvas.trace(for: flow)
-                        )
-                        .id(flow.revision).aspectRatio(2, contentMode: .fit)
-                        .overlay { if scene.program != nil { SceneGestures(canvas: canvas) } }
-                        .frame(
-                            maxWidth: .infinity, maxHeight: .infinity)
-                    } else if flow.scene == nil
-                        && (drawing.size.width > proxy.size.width * 1.85
-                            || drawing.size.height > proxy.size.height * 1.85)
-                    {
-                        ScrollView([.horizontal, .vertical]) {
-                            drawing.frame(minWidth: proxy.size.width, minHeight: proxy.size.height)
-                        }
-                    } else {
-                        if let scene = flow.scene, scene.kind == .art, !scene.objectNames.isEmpty,
-                            canvas.frame.image == nil
-                        {
-                            drawing.fitted(in: proxy.size).contentShape(Rectangle()).onTapGesture { point in
-                                let scale = min(proxy.size.width / 720, proxy.size.height / 360)
-                                guard scale > 0 else { return }
-                                let local = CGPoint(
-                                    x: (point.x - proxy.size.width / 2) / scale + 360,
-                                    y: (point.y - proxy.size.height / 2) / scale + 180)
-                                canvas.selectPart(
-                                    scene.object(at: local, value: canvas.value, hidden: canvas.frame.edits.hidden))
-                            }
-                        } else {
-                            drawing.fitted(in: proxy.size)
-                        }
-                    }
-                }
-                if let data = flow.scene, let range = data.range {
-                    if data.program != nil && !canvas.spatial.failed {
-                        InteractionControls(canvas: canvas, scene: data).id(flow.revision)
-                    } else {
-                        SceneControls(
-                            data: data, range: range, value: Binding(get: { canvas.value }, set: { canvas.adjust($0) }))
-                    }
-                }
-                if let doc = flow.scene?.document, doc.controls.count > 1 {
-                    ScrollView {
-                        ForEach(doc.controls.dropFirst(), id: \.id) { c in
-                            HStack {
-                                Text(c.label);
-                                Slider(
-                                    value: Binding(
-                                        get: { canvas.frame.values[c.id] ?? c.initial },
-                                        set: { canvas.frame.values[c.id] = $0 }), in: c.min...c.max
-                                ).accessibilityLabel(c.label)
+                HStack(spacing: Look.Space.x12) {
+                    VStack(spacing: Look.Space.x8) {
+                        GeometryReader { proxy in
+                            let drawing = VisualDrawing(flow, value: canvas.value, frame: canvas.frame)
+                            if let scene = flow.scene, scene.renderer == .spatial, !canvas.spatial.failed {
+                                SpatialSurface(
+                                    host: canvas.spatial, scene: scene, spread: canvas.value, state: canvas.frame,
+                                    trace: canvas.trace(for: flow)
+                                )
+                                .id(flow.revision).aspectRatio(2, contentMode: .fit)
+                                .overlay { if scene.program != nil { SceneGestures(canvas: canvas) } }
+                                .frame(
+                                    maxWidth: .infinity, maxHeight: .infinity)
+                            } else {
+                                let large =
+                                    flow.scene == nil
+                                    && (drawing.size.width > proxy.size.width * 1.85
+                                        || drawing.size.height > proxy.size.height * 1.85)
+                                let size = CGSize(
+                                    width: max(large ? drawing.size.width : 0, proxy.size.width) * canvas.zoom,
+                                    height: max(large ? drawing.size.height : 0, proxy.size.height) * canvas.zoom)
+                                ScrollView([.horizontal, .vertical]) {
+                                    drawing.fitted(in: size).contentShape(Rectangle()).onTapGesture { point in
+                                        guard let scene = flow.scene, scene.kind == .art,
+                                            !scene.objectNames.isEmpty, canvas.frame.image == nil
+                                        else { return }
+                                        let scale = min(size.width / 720, size.height / 360)
+                                        guard scale > 0 else { return }
+                                        let local = CGPoint(
+                                            x: (point.x - size.width / 2) / scale + 360,
+                                            y: (point.y - size.height / 2) / scale + 180)
+                                        canvas.selectPart(
+                                            scene.object(
+                                                at: local, value: canvas.value, hidden: canvas.frame.edits.hidden))
+                                    }
+                                }.defaultScrollAnchor(.center)
                             }
                         }
-                    }.frame(height: 40)
-                }
-                ScrollView {
-                    Text(
-                        verbatim: canvas.caption(flow)
-                    ).font(Look.reading).frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(height: canvas.floating ? 54 : 48)
-                if !canvas.floating {
-                    Divider()
-                    Button(action: canvas.message) {
-                        HStack {
-                            Text("Message Morse…"); Spacer(); Image(systemName: "bubble.left")
+                        .overlay(alignment: .bottomTrailing) {
+                            if !canvas.floating { CanvasZoom(canvas: canvas) }
                         }
-                        .contentShape(Rectangle()).font(Look.reading).opacity(0.8)
+                        if let data = flow.scene, let range = data.range {
+                            if data.program != nil && !canvas.spatial.failed {
+                                InteractionControls(canvas: canvas, scene: data).id(flow.revision)
+                            } else {
+                                SceneControls(
+                                    data: data, range: range,
+                                    value: Binding(get: { canvas.value }, set: { canvas.adjust($0) }))
+                            }
+                        }
+                        if let doc = flow.scene?.document, doc.controls.count > 1 {
+                            ScrollView {
+                                ForEach(doc.controls.dropFirst(), id: \.id) { c in
+                                    HStack {
+                                        Text(c.label);
+                                        Slider(
+                                            value: Binding(
+                                                get: { canvas.frame.values[c.id] ?? c.initial },
+                                                set: { canvas.frame.values[c.id] = $0 }), in: c.min...c.max
+                                        ).accessibilityLabel(c.label)
+                                    }
+                                }
+                            }.frame(height: 40)
+                        }
                     }
+                    if canvas.questions.open && !canvas.floating {
+                        CanvasAsk(canvas: canvas, questions: canvas.questions).frame(width: 278)
+                    }
+                }
+                if !canvas.questions.open {
+                    CanvasGuide(canvas: canvas, flow: flow)
+                } else if canvas.floating {
+                    CanvasAsk(canvas: canvas, questions: canvas.questions).frame(height: 170)
                 }
             }
+            .animation(reduced ? nil : .easeInOut(duration: 0.24), value: canvas.questions.open)
             .padding(Look.Space.x20)
             .foregroundStyle(Look.capsuleInk)
             .buttonStyle(.plain)

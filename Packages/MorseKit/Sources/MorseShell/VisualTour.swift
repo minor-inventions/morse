@@ -1,6 +1,6 @@
 import Foundation
 
-/// Keep each highlight visible long enough to read its caption.
+/// Duration controls the camera move, never advancement to another step.
 public struct VisualShot: Sendable, Equatable {
     public let index: Int
     public let duration: Double
@@ -50,13 +50,18 @@ public struct VisualLesson: Sendable {
     public let lines: [String]
     public private(set) var index = 0
 
-    public init(revision: UUID, lines: [String]) {
+    public init(revision: UUID, lines: [String], selected: Int? = nil) {
         self.revision = revision
         self.lines = lines
+        if let selected, lines.indices.contains(selected) { index = selected }
+    }
+
+    public func visibleSteps(hidden: Set<Int>) -> [Int] {
+        lines.indices.filter { !hidden.contains($0) }
     }
 
     public mutating func seek(_ command: Command, hidden: Set<Int>) -> Bool {
-        let visible = lines.indices.filter { !hidden.contains($0) }
+        let visible = visibleSteps(hidden: hidden)
         let destination: Int?
         switch command {
         case .restart: destination = visible.first

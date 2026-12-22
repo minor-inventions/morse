@@ -286,14 +286,6 @@ final class DoCoordinator {
         lastSaid = text
     }
 
-    func toggleTour() {
-        if canvas.tour != nil {
-            _ = canvas.prepareLesson(.pause)
-        } else if !session.phase.isRunning {
-            _ = canvas.prepareLesson(canvas.lesson == nil ? .restart : .resume)
-        }
-    }
-
     private func changed(_ phase: AgentSession.Phase) {
         let visualTurn = drawing
         stopNotice = nil

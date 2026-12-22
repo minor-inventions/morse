@@ -24,7 +24,7 @@
                 for _ in 0..<50 where panel.frame.shot == nil { try await Task.sleep(for: .milliseconds(10)) }
                 guard panel.frame.shot?.index == 1, panel.frame.focus == 1,
                     panel.command("Hold on", fromChat: true, inline: flow) != nil,
-                    panel.tour == nil, panel.lesson?.index == 1
+                    panel.frame.shot == nil, panel.lesson?.index == 1
                 else { throw VisualError.invalid }
             }
         }
@@ -73,12 +73,12 @@
                     guard
                         panel.command(
                             source == nil ? "Start the lesson" : "Give me a guided tour", fromChat: true, inline: flow)
-                            == lines.joined(separator: "\n")
+                            == lines.first
                     else { throw VisualError.invalid }
                     await Task.yield()
-                    guard panel.tour != nil else { throw VisualError.invalid }
+                    guard panel.frame.shot != nil else { throw VisualError.invalid }
                     panel.orbit(dx: 20, dy: 0)
-                    guard panel.tour == nil, panel.frame.shot == nil else { throw VisualError.invalid }
+                    guard panel.frame.shot == nil else { throw VisualError.invalid }
                     panel.present(flow, fromChat: false)
                     step = "worker"
                     // timing-ok: bounded wait for the expanded WebKit view.
@@ -92,7 +92,7 @@
                     var times = [Double](), indices = [Int]()
                     var starts = [Double](), durations = [Double]()
                     step = "record"
-                    while panel.tour != nil && -start.timeIntervalSinceNow < Double(lines.count * 12 + 5) {
+                    while panel.frame.shot != nil && -start.timeIntervalSinceNow < Double(lines.count * 12 + 5) {
                         let date = Date.now
                         if let shot = panel.frame.shot,
                             let settings = panel.spatial.parameters["interaction"] as? [String: Any],
@@ -113,11 +113,15 @@
                         else { throw VisualError.invalid }
                         try jpg.write(to: dir.appendingPathComponent("\(times.count).jpg"))
                         times.append(date.timeIntervalSince(start))
+                        // The recorder acts as the reader. Production waits for an explicit Next.
+                        if let shot = panel.frame.shot, date.timeIntervalSince(shot.start) >= shot.duration {
+                            _ = panel.prepareLesson(.next)
+                        }
                         // timing-ok: record at up to 15 frames per second.
                         try await Task.sleep(for: .seconds(max(0, 1.0 / 15 + date.timeIntervalSinceNow)))
                     }
                     guard indices == Array(lines.indices), panel.frame.focus == nil,
-                        panel.frame.shot == nil, panel.tour == nil
+                        panel.frame.shot == nil
                     else { throw VisualError.invalid }
                     let timeline: [String: Any] = [
                         "frames": times, "starts": starts,
@@ -142,8 +146,8 @@
                     _ = panel.prepareLesson(.restart)
                     // timing-ok: wait for the caption-only first shot.
                     for _ in 0..<20 where panel.frame.shot == nil { try await Task.sleep(for: .milliseconds(10)) }
-                    guard panel.frame.shot?.index == 0, panel.command("Stop the tour") != nil, panel.tour == nil,
-                        panel.frame.focus == nil, panel.frame.shot == nil
+                    guard panel.frame.shot?.index == 0, panel.command("Stop the tour") != nil, panel.frame.shot == nil,
+                        panel.frame.focus == nil
                     else { step = "stop"; throw VisualError.invalid }
                     step = "interruption"
                     guard lines.count > 1 else { throw VisualError.invalid }
@@ -161,7 +165,7 @@
                     }
                     panel.stopTour()
                     try issue("How does that work?")
-                    guard panel.tour == nil, panel.frame.shot == nil, panel.lesson?.index == 1 else {
+                    guard panel.frame.shot == nil, panel.lesson?.index == 1 else {
                         throw VisualError.invalid
                     }
                     guard panel.askingWhy, panel.frame.focus == 1 else { throw VisualError.invalid }
@@ -187,7 +191,7 @@
                     }
                     try issue("Pause the lesson")
                     try issue("Previous step")
-                    guard panel.frame.focus == 0, panel.tour != nil else { throw VisualError.invalid }
+                    guard panel.frame.focus == 0, panel.frame.shot != nil else { throw VisualError.invalid }
                     try issue("End the lesson")
                     guard panel.lesson == nil, panel.frame.focus == nil else { throw VisualError.invalid }
                     note(

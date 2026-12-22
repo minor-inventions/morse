@@ -43,7 +43,7 @@ import SwiftUI
     var guideStart: (revision: UUID, time: ContinuousClock.Instant)?
     var spatial = SpatialHost()
     var lesson: VisualLesson?
-    var tour: Task<Void, Never>?
+    let questions = CanvasQuestions()
     var cue = UUID() { didSet { stopTour() } }
     func adjust(_ number: Double) {
         cue = UUID()
@@ -201,6 +201,7 @@ import SwiftUI
             selectPart(0)
             return lines.joined(separator: "\n")
         case .step(let delta):
+            if lesson != nil { return prepareLesson(delta > 0 ? .next : .previous) }
             guard !lines.isEmpty else { return "This drawing has no stage descriptions." }
             let previous = scene.kind == .engine ? Int(value) - 1 : frame.focus ?? -1
             let index = min(lines.count - 1, max(0, previous + delta))
@@ -211,6 +212,7 @@ import SwiftUI
         }
     }
 
+    var zoom: CGFloat = 1
     var value = 0.0
     var frame = VisualFrame()
     func caption(_ flow: Flow) -> String {
@@ -224,6 +226,8 @@ import SwiftUI
     }
     func update(_ flow: Flow) {
         if flow.revision != current?.revision {
+            questions.close(self)
+            zoom = 1
             lesson = nil
             comparison = InlineComparison()
             localVersions = []
@@ -267,7 +271,7 @@ import SwiftUI
         if let retained { (frame, value, lesson, localVersions) = retained }
         returnToChat = fromChat
         if fromChat { model?.closeChat() }
-        open(height: flow.scene?.program == nil ? 490 : (flow.scene?.simulation == nil ? 598 : 638))
+        open(height: flow.scene?.program == nil ? 556 : (flow.scene?.simulation == nil ? 640 : 680))
     }
 
     private func open(height requestedHeight: CGFloat) {
@@ -293,8 +297,9 @@ import SwiftUI
     func detach(at origin: CGPoint? = nil) {
         guard let window, let screen = window.screen ?? NSScreen.main else { return }
         let area = screen.visibleFrame
-        let w = min(440, area.width), h = min(current?.scene?.program == nil ? 372 : 416, area.height)
+        let w = min(440, area.width), h = min(current?.scene?.program == nil ? 452 : 548, area.height)
         let target = origin ?? CGPoint(x: area.maxX - w - 20, y: area.midY - h / 2)
+        zoom = 1
         floating = true
         let rect = NSRect(
             x: min(max(target.x, area.minX), area.maxX - w),
@@ -304,6 +309,7 @@ import SwiftUI
     }
 
     func message() {
+        questions.close(self)
         returnToChat = true
         detach()
     }
@@ -321,6 +327,7 @@ import SwiftUI
     }
 
     func close() {
+        questions.close(self)
         comparison = InlineComparison()
         localVersions = []
         inlineStart = .now
