@@ -58,6 +58,20 @@ public struct PillHousing: Equatable, Sendable {
     /// Whether there's a real notch there, black before Morse draws anything.
     public let camera: Bool
 
+    /// The visible tab below a physical camera. The menu bar on either side stays available.
+    public private(set) var idleDepth: CGFloat = 0
+
+    public func presented(fullScreen: Bool, desktop: Bool) -> Self {
+        var result = self
+        result.idleDepth = camera && !fullScreen ? (desktop ? 18 : 16) : 0
+        return result
+    }
+
+    public var restingArea: CGRect {
+        guard camera else { return CGRect(x: rect.minX, y: rect.maxY - 2, width: rect.width, height: 4) }
+        return CGRect(x: rect.minX, y: rect.minY - idleDepth, width: rect.width, height: rect.height + idleDepth + 1)
+    }
+
     public static let leastHeight: CGFloat = 24
     static let width: CGFloat = 100
 
@@ -105,7 +119,7 @@ public struct PillPlacement: Sendable {
 /// What the notch shows. Everything the bottom pill can say has a face here, so Morse is
 /// only ever in one place.
 public enum NotchFace: Equatable, Sendable {
-    /// Just the camera's notch: nothing of Morse shows.
+    /// The idle face below the camera, tucked away when the housing has no idle depth.
     case resting
     /// The pointer is on the resting notch: what a click does.
     case offer
@@ -149,7 +163,7 @@ public enum NotchFace: Equatable, Sendable {
         }
     }
 
-    /// The pointer opens it: nothing shows yet but the camera, or the lock beside it.
+    /// Pausing the pointer here opens the offer or explains the lock.
     public var opens: Bool {
         switch self {
         case .resting, .locked(_, explains: false): true

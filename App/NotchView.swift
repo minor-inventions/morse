@@ -14,6 +14,7 @@ struct NotchView: View {
     private var face: NotchFace {
         model.atTop ? NotchFace(model.stage, chat: model.showsChat, camera: housing.camera) : .resting
     }
+    private var depth: CGFloat { model.atTop ? housing.idleDepth : 0 }
     private var camera: CGSize { housing.rect.size }
     private var strip: CGFloat { camera.width + 2 * NotchForm.side }
 
@@ -35,8 +36,8 @@ struct NotchView: View {
                 .offset(x: beside(face) ? -camera.width / 2 - (form.width < strip ? 14 : 22.5) : -40, y: middle)
                 .opacity(beside(face) ? 1 : 0)
                 .animation(motion, value: beside(face))
-            NotchCompanion(face: face, progress: model.progress, camera: camera, middle: middle)
-                .animation(motion, value: form.width)
+            NotchCompanion(face: face, progress: model.progress, camera: camera, middle: middle, depth: depth)
+                .animation(motion, value: form)
             if face == .handsFree(finish: true) {
                 Image(systemName: "stop.fill").font(Look.caption).foregroundStyle(.black)
                     .frame(width: 20, height: 20).background(.white, in: Circle())
@@ -54,7 +55,7 @@ struct NotchView: View {
         .accessibilityLabel(spoken(face))
         .accessibilityAddTraits(clicks(face) ? .isButton : [])
         .accessibilityAction { if clicks(face) { model.click() } }
-        .accessibilityHidden(face == .resting)
+        .accessibilityHidden(face == .resting && depth == 0)
     }
 
     private func motion(_ face: NotchFace) -> Animation? {
@@ -81,6 +82,7 @@ struct NotchView: View {
     /// A click anywhere on it does the one thing it offers.
     private func clicks(_ face: NotchFace) -> Bool {
         switch face {
+        case .resting: depth > 0
         case .offer, .locked, .hint, .handsFree, .assistant(.ended): true
         case .assistant(.working), .assistant(.saying): model.replyTo != nil
         default: false
@@ -96,8 +98,7 @@ struct NotchView: View {
 
     private func spoken(_ face: NotchFace) -> String {
         switch face {
-        case .resting: ""
-        case .offer: model.opensChat ? "Message Morse" : "Talk to Morse"
+        case .resting, .offer: model.opensChat ? "Message Morse" : "Talk to Morse"
         case .locked(let app, _): Pill.lockMessage(app: app, key: model.key)
         case .hint(let key): Pill.hintMessage(key: key, tapKey: model.key)
         case .download(let download): download.message
@@ -124,17 +125,20 @@ private struct NotchCompanion: View {
     let progress: Pill?
     let camera: CGSize
     let middle: CGFloat
+    let depth: CGFloat
 
     var body: some View {
         let card: Bool = if case .copied = face { true } else { false }
         let at =
             card
             ? CGPoint(x: -163, y: camera.height + 21)
-            : face == .resting ? CGPoint(x: 40, y: middle) : CGPoint(x: camera.width / 2 + 24, y: middle + 3)
+            : face == .resting
+                ? CGPoint(x: 0, y: camera.height + (depth - 13.5) / 2)
+                : CGPoint(x: camera.width / 2 + 24, y: middle + 3)
         var pose = CompanionPose()
         pose.smiling = happy
-        return MorseFace(height: 13.5, expression: expression, pose: pose)
-            .scaleEffect(card ? 1.5 : 1)
+        return MorseFace(height: 13.5, expression: expression, pose: pose, blinks: face == .resting && depth > 0)
+            .scaleEffect(card ? 1.5 : face == .resting && depth == 16 ? 0.86 : 1)
             .offset(x: at.x, y: at.y)
             .opacity(hidden ? 0 : 1)
             .accessibilityHidden(true)
@@ -142,7 +146,8 @@ private struct NotchCompanion: View {
 
     private var hidden: Bool {
         switch face {
-        case .resting, .locked, .handsFree(finish: true): true
+        case .resting: depth == 0
+        case .locked, .handsFree(finish: true): true
         default: false
         }
     }
@@ -171,11 +176,10 @@ private struct NotchCompanion: View {
     }
 }
 
-/// Morse's dot: it opens into seven bars while you talk, gathers into three dots while Morse
-/// works and closes to one again.
+/// A quiet signal on hover, live levels while listening and a pulse while working.
 private struct NotchMark: View {
     enum Shape: Equatable {
-        case dot, bars, dots
+        case dot, bars, dots, signal
         case symbol(String, Color)
 
         init(_ face: NotchFace, progress: Pill?) {
@@ -188,8 +192,9 @@ private struct NotchMark: View {
             case .chat(.chat(.listening)): self = .bars
             case .chat(.chat(.working)): self = .dots
             case .chat(let pill):
-                if case .assistant(let assist) = progress ?? pill { self = Shape(assist) } else { self = .dot }
-            case .resting, .offer, .hint, .download, .pasted, .copied: self = .dot
+                if case .assistant(let assist) = progress ?? pill { self = Shape(assist) } else { self = .signal }
+            case .offer: self = .signal
+            case .resting, .hint, .download, .pasted, .copied: self = .dot
             }
         }
 
@@ -215,7 +220,7 @@ private struct NotchMark: View {
 
     var body: some View {
         ZStack {
-            dots.opacity(symbol == nil ? 1 : 0)
+            dots.foregroundStyle(Look.visualLine).opacity(symbol == nil ? 1 : 0)
             if let symbol {
                 Image(systemName: symbol.name).font(Look.bodyMedium).foregroundStyle(symbol.color)
                     .transition(.scale(scale: 0.5).combined(with: .opacity))
@@ -229,26 +234,31 @@ private struct NotchMark: View {
     private var dots: some View {
         TimelineView(.animation(paused: shape != .dots || reduceMotion)) { tick in
             let time = tick.date.timeIntervalSinceReferenceDate
-            ZStack {
-                ForEach(levels.indices, id: \.self) { index in
-                    let place = index - levels.count / 2, side = place.signum()
-                    let width: CGFloat = shape == .bars ? 3 : shape == .dots ? 4.25 : 6
-                    // A fixed cell, so a bar grows from its middle however fast samples arrive.
-                    Color.clear.frame(width: 7, height: 20)
-                        .overlay {
-                            MeterBar(
-                                width: width, resting: width, range: shape == .bars ? 14 : 0, level: levels[index]
-                            )
-                            .animation(
-                                shape == .bars && !reduceMotion ? .linear(duration: 0.05) : nil, value: levels[index])
-                        }
-                        .geometryGroup()
-                        .offset(
-                            x: shape == .bars ? CGFloat(place) * 5 : shape == .dots ? CGFloat(side) * 7.5 : 0,
-                            y: shape == .dots && !reduceMotion
-                                ? -2.5 * pow(max(0, sin(time * 6.5 - Double(side) * 0.9)), 2) : 0
-                        )
-                        .animation(opening(abs(place)), value: shape)
+            if shape == .signal || shape == .dots {
+                HStack(spacing: Look.Space.x4) {
+                    ForEach(0..<3) { index in
+                        Capsule().frame(width: index == 1 ? 12 : 4, height: 4)
+                            .opacity(shape == .dots && !reduceMotion ? 0.72 + 0.28 * sin(time * 5 - Double(index)) : 1)
+                    }
+                }
+            } else {
+                ZStack {
+                    ForEach(levels.indices, id: \.self) { index in
+                        let place = index - levels.count / 2
+                        let width: CGFloat = shape == .bars ? 3 : 6
+                        Color.clear.frame(width: 7, height: 20)
+                            .overlay {
+                                MeterBar(
+                                    width: width, resting: width, range: shape == .bars ? 14 : 0, level: levels[index]
+                                )
+                                .animation(
+                                    shape == .bars && !reduceMotion ? .linear(duration: 0.05) : nil,
+                                    value: levels[index])
+                            }
+                            .geometryGroup()
+                            .offset(x: shape == .bars ? CGFloat(place) * 5 : 0)
+                            .animation(opening(abs(place)), value: shape)
+                    }
                 }
             }
         }

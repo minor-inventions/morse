@@ -21,9 +21,9 @@ final class NotchPanel {
         window.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
     }
 
-    /// At rest there's only the camera: the window leaves, and its view waits for the next take.
+    /// Only a physical camera has a visible target at rest, outside full screen.
     func place(_ housing: PillHousing) {
-        let rests = face(on: housing) == .resting
+        let rests = face(on: housing) == .resting && housing.idleDepth == 0
         if rests { hide() } else { closing?.cancel() }
         prepare(housing)
         guard !rests else { return }
@@ -64,6 +64,8 @@ final class NotchPanel {
         window.contentView = host
     }
 
+    var showsTab: Bool { isShown && (housing?.idleDepth ?? 0) > 0 && face == .resting }
+
     var face: NotchFace? { housing.map(face(on:)) }
 
     private func face(on housing: PillHousing) -> NotchFace {
@@ -77,9 +79,7 @@ final class NotchPanel {
         guard let housing else { return nil }
         let face = face(on: housing)
         if face.opens {
-            return housing.camera
-                ? housing.rect.insetBy(dx: 0, dy: -1)
-                : CGRect(x: housing.rect.minX, y: housing.rect.maxY - 2, width: housing.rect.width, height: 4)
+            return housing.restingArea
         }
         guard face != .pasted, model.stage.pill.takesClicks(canReply: model.replyTo != nil) else { return nil }
         let form = NotchForm(face, housing, card: model.cardHeight)

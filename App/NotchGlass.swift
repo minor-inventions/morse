@@ -35,18 +35,18 @@ nonisolated struct NotchForm: Equatable, Sendable {
         }
         switch face {
         case .resting:
-            // Exactly the camera, or tucked above the edge on a screen without one.
-            let height = housing.camera ? top : 0
+            let height = housing.camera ? top + housing.idleDepth : 0
             self.init(
-                width: housing.rect.width, height: height, corner: 9, solid: height, floor: 1, bend: 1, shoulder: 0)
+                width: housing.rect.width, height: height, corner: housing.idleDepth > 0 ? 16 : 9, solid: height,
+                floor: 1, bend: 1, shoulder: 0)
         case .locked(_, explains: false):
             // As deep as the camera: it stays up while the app holds the keyboard.
             self.init(
                 width: housing.rect.width + 60, height: top, corner: 11, solid: top, floor: 1, bend: 1, shoulder: 6)
-        case .listening, .handsFree, .working, .pasted, .assistant(.listening("")):
+        case .listening, .handsFree, .pasted, .assistant(.listening("")):
             self.init(
                 width: strip, height: top + 22, corner: 23, solid: top - 1, floor: 0.30, bend: 11, shoulder: 9)
-        case .offer, .cleaning: self = words(strip, 20)
+        case .offer, .working, .cleaning: self = words(strip, 20)
         case .hint, .download, .assistant(.listening), .assistant(.working), .assistant(.ended):
             self = words(max(strip, 360), 20)
         case .locked, .assistant(.saying): self = words(max(strip, 380), 38)
@@ -112,7 +112,7 @@ struct NotchGlass: View, Animatable {
         let shell = RoundedRectangle(cornerRadius: form.corner, style: .continuous)
         let glass = 1 - form.floor
         ZStack {
-            if !opaque {
+            if !opaque, glass > 0 {
                 if #available(macOS 26, *) {
                     ChatLens(radius: form.corner, profile: LensProfile.notch(bend: form.bend), fluid: true)
                         .environment(\.appearsActive, true)
