@@ -44,10 +44,9 @@ each input and force the result to zero with time and inputs fixed. These
 checks show visible dependence, without establishing physical accuracy.
 The optional failure state freezes playback and zeros the output.
 
-A walkthrough uses the scene's stage notes. Each caption stays visible for
-3 to 12 seconds depending on its length. The 3D camera eases toward the
+A walkthrough uses the scene's stage notes. Each written caption stays visible until the reader advances or exits. The 3D camera eases toward the
 selected geometry and back to the wide pose. Reduce Motion keeps the camera
-still. Interacting with the viewer stops the tour. Camera position and
+still. Interacting with the viewer pauses the walkthrough. Ask Morse keeps the current step for Resume. Camera position and
 selection stay out of the saved drawing.
 
 ## History and export
