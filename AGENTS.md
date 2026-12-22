@@ -8,6 +8,7 @@ including "no". Explain results to Savi in plain language with proof (screenshot
 
 ## Finding things
 
+- UI bugs: `bug-hunt` skill, `just hunt` on a free Mac.
 - Drawing issues: `just diagnose [ZIP]`, then `just trace ID [ZIP]`. See docs/development.md.
 - Recipes: `justfile`. MorseKit: `just test --filter`. Never a bare `swift test`: it drops the app's pins
   (Sparkle, KeyboardShortcuts) from Package.resolved.
