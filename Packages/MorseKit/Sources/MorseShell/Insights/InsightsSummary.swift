@@ -42,7 +42,8 @@ public struct InsightsSummary: Equatable, Sendable {
 
     /// "38 s so far", or nil with nothing timed.
     public static func progress(_ seconds: Double) -> String? {
-        seconds.rounded() < 1 ? nil : "\(length(seconds)) so far"
+        // Count completed seconds so 119.5 never reads as the two-minute threshold.
+        seconds < 1 ? nil : "\(length(seconds.rounded(.down))) so far"
     }
 
     /// "38 s", "2 min", "62 min 22 s".
@@ -78,10 +79,16 @@ public struct InsightsSummary: Equatable, Sendable {
         if startedToday { return thisWeek == 1 ? "word today" : "words today" }
         let noun = thisWeek == 1 ? "word this week" : "words this week"
         guard lastWeek > 0 else { return noun }
-        let change = Int((Double(thisWeek - lastWeek) / Double(lastWeek) * 100).rounded())
-        if change > 0 { return "\(noun), up \(change)%" }
-        if change < 0 { return "\(noun), down \(-change)%" }
-        return "\(noun), the same as the week before"
+        let comparison = Self.weekChange(thisWeek, from: lastWeek) ?? "the same as the week before"
+        return "\(noun), \(comparison)"
+    }
+
+    /// The caller handles a missing baseline. Only equal counts are unchanged.
+    static func weekChange(_ words: Int, from previous: Int) -> String? {
+        guard previous > 0, words != previous else { return nil }
+        let direction = words > previous ? "up" : "down"
+        let percent = Int((Double(abs(words - previous)) / Double(previous) * 100).rounded())
+        return percent == 0 ? "\(direction) less than 1%" : "\(direction) \(percent)%"
     }
 
     /// The menu bar's line beside this week's tape: "152 words a minute", or under 2 minutes
