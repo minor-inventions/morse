@@ -64,6 +64,20 @@ public final class DictationSession {
         self.words = words
     }
 
+    var processingTask: Task<Void, Never>?
+    public var activeTake: Int? { takes.isEmpty ? nil : takes.lastID }
+
+    /// Only the take shown when the user clicked. A late click must never touch a new recording.
+    public func discard(_ id: Int) {
+        guard activeTake == id else { return }
+        if takes.recording == id { return cancel() }
+        guard host?.phase == .working, takes.remove(id) else { return }
+        processingTask?.cancel()
+        processingTask = nil
+        clearCleanupNotice()
+        showResult(status: "Cancelled. \(howTo)")
+    }
+
     public var busy: Bool { !takes.isEmpty }
     public var recordingDraft: Bool { takes.recording != nil && chatTake != nil }
 

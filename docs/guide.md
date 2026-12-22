@@ -112,8 +112,8 @@ keeps the recording going. Esc still cancels.
 
 **Where the text goes.** For a modifier alone, Morse checks that the same app is
 still in front before recording. When Morse detects there’s no text field to paste
-into, it copies the full dictation and shows a preview in the pill
-for five seconds. Click a text field and press ⌘V to paste. Morse also copies
+into, it copies the full dictation. The bottom pill shows **Copied instead** and ⌘V
+for five seconds. The camera notch keeps a preview. Click a text field and press ⌘V to paste. Morse also copies
 ordinary dictation if you switch apps or it can’t verify the original app.
 In T3 Code and some other editors and terminals, Morse still tries to paste when
 focus is unclear because these apps can accept text without reporting a field. The check can’t tell
@@ -306,12 +306,14 @@ Mail, AirDrop and the rest, with Copy Image and Save Image… at the top). Esc c
 isn't there in a week you haven't dictated.
 
 Select a row, press ↑ or ↓ to move, then press ⌘C or Return to copy.
-When you dictate, the dot beside Morse’s face opens into seven
-bars that follow your voice. The rim lights up blue unless you use
-**Reduce transparency** or **Increase contrast**.
-In hands-free mode, hover to reveal **Finish**.
-Click the pill or tap your shortcut again to finish.
-On macOS 26 and later, the voice pill uses monochrome Liquid Glass. For a solid pill,
+Hover over the sleeping face to see **Message Morse** or your dictation shortcut.
+Move away to collapse the pill. A mint smile and checkmark briefly confirm insertion.
+The bottom pill shows a waveform and elapsed time while you dictate. Click the
+mint square to finish, release a held shortcut or tap again in hands-free mode.
+Click **×** while recording or transcribing to discard this take. This prevents
+delivery but can’t recall text already sent for cleanup. At the camera notch,
+hover during hands-free recording to reveal **Finish**.
+On macOS 26 and later, the voice pill uses dark Liquid Glass with a mint edge during recording. For a solid pill,
 turn on **Reduce transparency** or **Increase contrast** in System Settings →
 Accessibility → Display.
 
@@ -473,8 +475,20 @@ about a particular window, bring it forward and click the pill or hold the Assis
 shortcut. Morse doesn’t read its own windows. Above the
 message field you’ll see your recent requests, the steps Morse took (click to expand them)
 and its replies. A request sent from the card
-keeps the card in view until you click away or another app takes focus. The last message shows what Morse is doing or saying in softer
-text. Its reply appears in the same place in white.
+keeps the card in view until you click away or another app takes focus. A dot, dash and dot pulse while Morse
+thinks, then hold still beside the current action. If the model takes more than three
+seconds to start responding, you’ll see “Waiting for a response…”.
+In Background mode, click the step count to see earlier actions above it. Click again
+to fold them. When Morse replies, the steps fold into a gray activity line below the reply.
+Actions allowed through a countdown stay visible there. The countdown records an attempt,
+so check the reply for the outcome. Amber means Morse needs an answer. Stopped tasks
+stay gray and failures appear in red. With history on, new stopped and failed requests
+keep that status in local history.
+
+**Reading chat replies.** Morse can show numbered plans, code examples and tables.
+Click a numeric column heading to compare values with bars when the values share a unit.
+Code and example output come from the model. Displaying a code block never runs it.
+Morse asks before opening a web link in a formatted answer.
 
 **Reply while Morse works.** In Background mode the message field stays open. While
 the card is open, Morse asks apps it opens along the way to stay in the background.
@@ -494,8 +508,12 @@ When a typing step ends in “…” and the pointer becomes a hand, click to re
 text. Click again to fold it. This works during a Background task and after a task in
 either mode. In Drive, clicking while Morse works still stops the task. Older steps
 saved with only a preview can't expand.
-Type a request and press Return, or dictate into the card (its mic, or ⌥Space), and Morse
-carries it out like a spoken one. Click elsewhere to close the card, or use Esc while idle.
+Type a request and press Return or click the arrow to send. Shift-Return starts a new line.
+The field grows to five lines, then scrolls. To dictate, click the waveform or use ⌥Space.
+The draft stays visible above the waveform. Click the mint square to finish and
+append the transcript, or **×** to discard the take and keep your draft. If another
+task is running, this button leaves it running. Review the text before sending it.
+Click elsewhere to close the card, or use Esc while idle.
 Right-click it to clear the chat. In the pill a
 failure is one short line; the chat has the whole of it. Morse can ask you to choose
 when the context leaves two plausible answers, such as which Priya to email or
@@ -509,13 +527,26 @@ choices as text. Include the full request again when answering a question after 
 with it. Change the key in **Settings → Shortcuts**.
 
 **Draw a diagram.** Try “Draw three servers behind a load balancer” or
-“Can you draw that?” after a discussion. In chat the drawing appears above the reply.
+“Can you draw that?” after a discussion. In chat, the explanation appears above the drawing.
+When the model provides it early, you can read it while Morse draws.
+Try “How does a wing create lift? Can you draw it?” When words in the answer
+match parts of the latest inline drawing, Morse can highlight them in order.
+Click an underlined phrase to keep its part highlighted. Click again to clear it.
+Reduce Motion skips the automatic highlights. These highlights stay out of exports.
 Click it for a larger view. A single spoken shortcut request opens that view directly.
 Drag its title or use the arrow to float it beside your work. **Message Morse…** opens chat
 alongside it. The back arrow returns to the conversation if you came from chat.
-Earlier drawings stay available by title. Use **•••** to copy the image or save a PNG
-to the Desktop. The image includes the title, diagram and explanation. Existing files
+Earlier drawings stay available by title. In chat, use the copy and download buttons
+below the drawing to copy a frame or save a PNG to the Desktop. In the larger view,
+use **•••**. The image includes the title, diagram and explanation. Existing files
 keep their names and the new file gets a number.
+
+For moving drawings, pause or switch between normal and half speed below the drawing.
+After an edit, click the version count to compare earlier versions at the same playback
+time. Copy and save use the version in view. Follow-up requests use the latest version.
+Morse shows up to seven previous saved revisions from this drawing’s history. Local
+part changes stay in memory for the active drawing. If an edit fails, you can still
+use the last successful drawing.
 
 For the latest diagram, try “What if B goes down?” within ten minutes. Edits depend
 on keeping the same model and credentials in this run of Morse. Claude Code needs
@@ -866,6 +897,11 @@ dictation key never sends text to the assistant.
 Inside the card, dictation writes a draft. Closing the card stops its mic and keeps
 the draft. Dictating a correction to a running task skips cleanup. Morse sends the
 draft to your chosen assistant only when you send it.
+
+Displaying a formatted chat reply doesn’t contact the websites it links to.
+When you click a link, Morse shows the full HTTPS address. If you choose **Open**,
+Morse passes that address to your default browser, which requests the page from
+the site. Check the address for sensitive information before opening it.
 
 Morse keeps one local history of up to 500 entries from the last 7 days: your dictations, on
 the Dictation page, and your spoken or typed Do it requests in the card's chat. The chat

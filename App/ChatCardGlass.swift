@@ -1,7 +1,7 @@
 import MorseShell
 import SwiftUI
 
-/// The clear idle pill darkens as it opens, leaving the composer translucent.
+/// The clear idle pill darkens as it opens, keeping the composer legible.
 /// Reduce Transparency and Increase Contrast keep the entire card opaque.
 struct ChatCardGlass: View {
     nonisolated static let width: CGFloat = 400
@@ -53,19 +53,15 @@ struct ChatCardGlass: View {
     }
 
     private var tint: LinearGradient {
-        // Keep the transcript dark even when it fills the card without a composer.
-        let bottom = hasComposer ? 0.19 : 0.68
         func shade(_ opacity: CGFloat) -> Color {
             .black.opacity(pillTint + (opacity - pillTint) * reveal.tint)
         }
         return LinearGradient(
             stops: [
-                .init(color: shade(1), location: 0.51),
-                .init(color: shade(0.975), location: 0.67),
-                .init(color: shade(0.91), location: 0.78),
-                .init(color: shade(0.72), location: 0.88),
-                .init(color: shade(hasComposer ? 0.50 : 0.70), location: 0.95),
-                .init(color: shade(bottom), location: 1),
+                .init(color: shade(0.77), location: 0),
+                .init(color: shade(0.84), location: 0.52),
+                .init(color: shade(0.90), location: 0.82),
+                .init(color: shade(hasComposer ? 0.96 : 0.90), location: 1),
             ], startPoint: .top, endPoint: .bottom)
     }
 }

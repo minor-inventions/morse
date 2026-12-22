@@ -7,6 +7,27 @@ import Testing
 
 @Suite("The pill at the bottom of the screen")
 struct PillTests {
+    @Test func hoverUsesVisibleEndsAndIgnoresStaleMeasurements() {
+        for origin in [CGPoint.zero, CGPoint(x: -1440, y: 300)] {
+            let panel = CGRect(origin: origin, size: CGSize(width: 520, height: 500))
+            func over(_ x: CGFloat, _ y: CGFloat, expanded: Bool, width: CGFloat = 162) -> Bool {
+                Pill.idleContains(
+                    CGPoint(x: panel.midX + x, y: panel.minY + Pill.shadowRoom + y),
+                    panel: panel, drawn: CGSize(width: width, height: 37), expanded: expanded)
+            }
+            #expect(over(47, 12, expanded: false))
+            #expect(over(47, 12, expanded: true, width: 46))
+            for sign: CGFloat in [-1, 1] {
+                #expect(over(sign * 78, 18, expanded: true))
+                #expect(!over(sign * 78, 2, expanded: true))
+                #expect(!over(sign * 78, 18, expanded: false))
+                #expect(!over(sign * 82, 18, expanded: true))
+            }
+            #expect(!over(0, 38, expanded: true))
+            #expect(!over(0, -1, expanded: true))
+        }
+    }
+
     @Test func copiedPreview() {
         let preview = Pill(.idle, handsFree: false, hint: "Fn", copied: "A sentence.")
         #expect(Pill(.idle, handsFree: false, copied: "Draft", revision: true) == .copied("Draft", revision: true))
@@ -92,7 +113,7 @@ struct PillClickAreaTests {
     @Test(
         "Only states with something to click take clicks",
         arguments: [
-            (Pill.idle, true), (.handsFree, true), (.problem(.noSound), true), (.listening, false), (.working, false),
+            (Pill.idle, true), (.handsFree, true), (.problem(.noSound), true), (.listening, true), (.working, true),
         ])
     func clickable(pill: Pill, takesClicks: Bool) {
         let area = Pill.clickArea(pill, panel: CGRect(x: 0, y: 0, width: 520, height: 56), drawn: drawn)

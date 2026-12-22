@@ -21,6 +21,17 @@ import SwiftUI
         if !item.inline { close() }
     }
     private(set) var current: Flow?
+    var inlineStart = Date.now
+    var editing: (revision: UUID, turn: String)?
+    var failedEdit = false
+    var comparison = InlineComparison()
+    var localVersions: [InlineOverride] = []
+
+    func rememberView(before state: VisualFrame) {
+        localVersions.append(InlineOverride(edits: state.edits, focus: state.focus))
+        if localVersions.count > 7 { localVersions.removeFirst() }
+        comparison = InlineComparison()
+    }
     private(set) var floating = false
     private var returnToChat = false
 
@@ -29,6 +40,7 @@ import SwiftUI
         diagnostic?.revision == flow.revision ? diagnostic?.trace : nil
     }
 
+    var guideStart: (revision: UUID, time: ContinuousClock.Instant)?
     var spatial = SpatialHost()
     var lesson: VisualLesson?
     var tour: Task<Void, Never>?
@@ -89,6 +101,7 @@ import SwiftUI
             {
                 if !same { update(flow) }
                 if let index = state.edits.last, state.edits.styles != frame.edits.styles {
+                    rememberView(before: frame)
                     editedPart = parts[index]
                     if state.edits.hidden.contains(index), state.interaction.solo == index {
                         state.interaction.solo = nil
@@ -145,6 +158,7 @@ import SwiftUI
             return "Showing all parts."
         case .inspect(let mode, let index):
             guard lines.indices.contains(index) else { return nil }
+            if case .focus = mode, frame.focus != index { rememberView(before: frame) }
             selectPart(index)
             switch mode {
             case .zoom:
@@ -209,7 +223,11 @@ import SwiftUI
         return flow.summary
     }
     func update(_ flow: Flow) {
-        if flow.revision != current?.revision { lesson = nil }
+        if flow.revision != current?.revision {
+            lesson = nil
+            comparison = InlineComparison()
+            localVersions = []
+        }
         frame.edits = VisualPartEdits()
         stopTour()
         frame.explanation = nil
@@ -243,10 +261,10 @@ import SwiftUI
 
     func present(_ flow: Flow, fromChat: Bool) {
         stopTour()
-        let retained = current?.revision == flow.revision ? (frame, value, lesson) : nil
+        let retained = current?.revision == flow.revision ? (frame, value, lesson, localVersions) : nil
         close()
         update(flow)
-        if let retained { (frame, value, lesson) = retained }
+        if let retained { (frame, value, lesson, localVersions) = retained }
         returnToChat = fromChat
         if fromChat { model?.closeChat() }
         open(height: flow.scene?.program == nil ? 490 : (flow.scene?.simulation == nil ? 598 : 638))
@@ -293,14 +311,20 @@ import SwiftUI
     func back() {
         stopTour()
         let restore = returnToChat
-        let inline = lesson != nil || current?.scene?.program != nil || !frame.edits.styles.isEmpty ? current : nil
-        let state = (frame, value, lesson)
+        let inline =
+            returnToChat || lesson != nil || current?.scene?.program != nil || !frame.edits.styles.isEmpty
+            ? current : nil
+        let state = (frame, value, lesson, localVersions)
         close()
-        if let inline { update(inline); (frame, value, lesson) = state }
+        if let inline { update(inline); (frame, value, lesson, localVersions) = state }
         if restore && model?.chatOpen == false { model?.openChat() }
     }
 
     func close() {
+        comparison = InlineComparison()
+        localVersions = []
+        inlineStart = .now
+        guideStart = nil
         draft = nil
         lesson = nil
         cue = UUID()

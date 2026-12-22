@@ -108,7 +108,8 @@ public struct SpatialProgram: Sendable {
         efficient: Bool = false, previewMode: VisualPacing.Mode = .standard,
         progress: @MainActor @Sendable (String) -> Void = { _ in },
         firstText: (@MainActor @Sendable () -> Void)? = nil,
-        checkpoint: (@MainActor @Sendable (String) -> Void)? = nil
+        checkpoint: (@MainActor @Sendable (String) -> Void)? = nil,
+        summary: @MainActor @Sendable (String) -> Void = { _ in }
     )
         async throws -> Self
     {
@@ -297,6 +298,7 @@ public struct SpatialProgram: Sendable {
                 readHeader = true
                 if let header = try? decodeHeader(result[..<line]) {
                     await progress(header.title)
+                    await summary(header.summary)
                 }
             }
             if progressive, markers < markerLimit, piece.contains(where: \.isNewline) {

@@ -77,6 +77,28 @@ any permissions, run `just run --here MORSE_TEST_REOPEN=setup`. The new process 
 resume setup once using the current grants. Use `MORSE_TEST_REOPEN=1` instead to exercise
 the Screen Recording restart without resuming setup.
 
+For chat, use `just snapshots "$PWD/.context/composer" --here MORSE_SNAPSHOT_COMPOSER=1`.
+The `pill-dictation-*` frames cover the bottom pill and chat draft, transcription and
+reduced motion, insertion and clipboard fallback. A simulated pointer checks hover
+entry, immediate exit, rapid re-entry and a lost exit event without moving the Mac's
+cursor. Synthetic clicks exercise Finish and Cancel in the panel with stubbed
+actions and no microphone input. It saves paired frames 550 ms apart for thinking, working, waiting and reduced-motion thinking.
+It captures drafts, waveform, activity, countdown and question states in both appearances,
+checks that expanding live and completed timelines keeps the step count in place, and
+sends synthetic keystrokes directly to the panel with a stubbed send action.
+
+The composer snapshots also include a comparison, code with sample output, a four-stop
+plan and a short answer. To check formatting with the selected assistant model, run
+
+```sh
+mkdir -p .context/rich-live
+just run --here MORSE_VISUAL_EVAL="$PWD/.context/rich-live" MORSE_EVAL_RICH=1
+```
+
+This sends four fixed examples to the selected provider, which may charge for them.
+The agent sees an empty desktop and uses a dry-run executor. Inspect `results.txt`
+and the returned answers in that folder. The checks cover structure, not factual accuracy.
+
 For unattended pill frames use `just snapshots <folder> MORSE_SNAPSHOT_FILM=only`.
 The helper opens Dev in the background. Full stills, popovers, sheets and window
 traces use native windows and can change focus. Run those only on a free desktop.
@@ -154,7 +176,18 @@ milliseconds, never text.
 - `MorseVisuals` validates diagram streams and lays out the graph. MorseShell routes
   requests and attaches validated revisions to chat history. Run `just test --filter Visual`
   and `just snapshots .context/visuals MORSE_SNAPSHOT_VISUALS=1` for the scripted diagram,
-  expanded panel, edited companion and exported PNG. Use an empty output folder.
+  expanded panel, edited companion and exported PNG. Check the `versions-*` captures
+  for a paused slider crank, its highlighted connecting rod, the previous version,
+  a clean export and an interrupted edit. The fixture verifies playback time and speed
+  and checks that the failed edit leaves the latest drawing intact. It also holds back the body of a
+  streamed drawing, captures the answer before commit, checks an inline link with a
+  synthetic click in the panel and saves the wing highlights and text-only answer.
+  Use an empty output folder. To check guided answers against the selected provider,
+  use a separate empty folder and run
+  `just run --here MORSE_VISUAL_EVAL="$PWD/.context/guide-live" MORSE_EVAL_GUIDE=1`.
+  This sends four synthetic prompts (servers, airplane, wing and engine), which can incur
+  charges. Check results.txt for render outcomes, preview times when available and
+  linked part counts. A zero count means the explanation will stay plain.
   For generated Three.js, create an empty folder at `.context/programs` and
   run `just run --here MORSE_VISUAL_EVAL="$PWD/.context/programs" MORSE_WORKER_TEST=1`.
   This Debug evaluation sends six synthetic prompts to the selected planner

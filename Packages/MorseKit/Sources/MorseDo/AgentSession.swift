@@ -16,8 +16,19 @@ public final class AgentSession {
     /// The planner's latest `say`, shown under the step.
     public private(set) var said: String?
     /// The latest readable event in run order. Only typing keeps full words in local history.
-    public enum ChatProgress: Equatable, Sendable { case step(String), caption(String), typing(String) }
+    public enum ChatProgress: Equatable, Sendable {
+        case thinking, waiting, preview(String), step(String), caption(String), typing(String)
+    }
     public private(set) var chatProgress: ChatProgress?
+    @ObservationIgnored private var waitNotice: Task<Void, Never>?
+    public private(set) var waitingForResponse = false
+
+    private func clearWait() {
+        waitNotice?.cancel()
+        waitNotice = nil
+        waitingForResponse = false
+    }
+
     /// An `ask` offers buttons or an empty list for an open question. Nil means no question.
     /// The question itself is `.finished`'s text.
     public private(set) var choices: [String]?
@@ -45,6 +56,7 @@ public final class AgentSession {
     public static let linger: Duration = .seconds(3)
 
     private let clock: any Sleeper
+    private let responseClock: any Sleeper
     private var work: Task<Void, Never>?
     private var ending: Task<Void, Never>?
     private var disarm: Task<Void, Never>?
@@ -65,13 +77,15 @@ public final class AgentSession {
         guard !text.isEmpty, runningID == id, let replies else { return false }
         guard replies.submit(text) else { return false }
         tick?.cancel()
+        clearWait()
         chatProgress = nil
         said = nil
         phase = .thinking(text)
         return true
     }
 
-    public init(clock: any Sleeper = RealSleeper()) {
+    public init(clock: any Sleeper = RealSleeper(), responseClock: any Sleeper = RealSleeper()) {
+        self.responseClock = responseClock
         self.clock = clock
     }
 
@@ -118,7 +132,7 @@ public final class AgentSession {
     public func answerPreview(_ summary: String) {
         guard phase.isRunning, replies == nil, !escapeArmed else { return }
         said = summary
-        chatProgress = .caption(summary)
+        chatProgress = .preview(summary)
     }
 
     /// Carries out `task`, with the run `make` builds around the session's hooks. `released`
@@ -151,6 +165,14 @@ public final class AgentSession {
                 for await event in events {
                     guard let self, current == id else { continue }
                     switch event {
+                    case .requested:
+                        clearWait()
+                        waitNotice = Task { [weak self, responseClock] in
+                            try? await responseClock.sleep(for: .seconds(3))
+                            guard !Task.isCancelled, let self, self.current == id else { return }
+                            self.waitingForResponse = true
+                        }
+                    case .firstText, .replyEnded: clearWait()
                     case .observed(let seen, _, _, _): observation = seen
                     case .ran(.say(let words), _, _, _):
                         if !words.allSatisfy(\.isWhitespace) { chatProgress = .caption(words) }
@@ -266,6 +288,7 @@ public final class AgentSession {
     private func stopRun() {
         current = UUID()
         replies = nil
+        clearWait()
         chatProgress = nil
         work?.cancel()
         work = nil
@@ -358,6 +381,7 @@ public final class AgentSession {
         disarm?.cancel()
         escaped = nil
         escapeArmed = false
+        clearWait()
         chatProgress = nil
         phase = last
         ending = Task { [weak self, clock] in

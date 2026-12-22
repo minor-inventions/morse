@@ -36,6 +36,18 @@ final class PlaceWindow: PillWindow {
         ignoresMouseEvents = true
     }
 
+    // A multiline SwiftUI field still uses AppKit's field editor. Insert at the
+    // selection so Shift-Return neither submits the draft nor replaces the whole text.
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, event.keyCode == 36, event.modifierFlags.contains(.shift),
+            let editor = firstResponder as? NSTextView, editor.isFieldEditor, !editor.hasMarkedText()
+        {
+            editor.insertText("\n", replacementRange: editor.selectedRange())
+            return
+        }
+        super.sendEvent(event)
+    }
+
     // AppKit would push a window at the top of the screen below the menu bar.
     override func constrainFrameRect(_ rect: NSRect, to screen: NSScreen?) -> NSRect { rect }
 

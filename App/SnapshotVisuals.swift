@@ -10,8 +10,10 @@
         let provider = "Fixture"
         let model = "Fixture"
         let records: String
+        var stream: AsyncThrowingStream<String, any Error>? = nil
         func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error> {
-            AsyncThrowingStream { output in
+            if let stream { return stream }
+            return AsyncThrowingStream { output in
                 guard turn.frame == nil else { output.finish(throwing: VisualError.invalid); return }
                 output.yield(records)
                 output.finish()
@@ -134,17 +136,181 @@
                 try await Task.sleep(for: .milliseconds(300))
                 save(panel, to: folder.appendingPathComponent("flight-adjusted.png"))
                 try model.diagnostics.capture.save(to: folder.appendingPathComponent("capture.json"))
-                let traces = model.diagnostics.records
+                try DiagnosticBundle.write(
+                    report: model.diagnostics.report(), to: folder.appendingPathComponent("diagnostics.zip"))
+                // Startup can record model and permission events independently of these five drawings.
+                let traces = model.diagnostics.records.filter { $0.feature == .visual }
                 guard traces.map(\.outcome) == [.committed, .failed, .committed, .committed, .committed],
                     traces[1].events.contains(where: { $0.code == .blocked })
                 else { throw VisualError.invalid }
-                try DiagnosticBundle.write(
-                    report: model.diagnostics.report(), to: folder.appendingPathComponent("diagnostics.zip"))
                 model.clearChat()
                 guard canvas.current == nil, model.recent.entries.isEmpty, model.diagnostics.records.isEmpty else {
                     throw VisualError.invalid
                 }
+                try await inlineVersions(folder)
+                try await guidedAnswers(input, folder: folder)
             } catch { Log.make("snapshots").error("snapshot failed for visuals") }
+        }
+
+        private func inlineVersions(_ folder: URL) async throws {
+            model.clearChat()
+            defer { model.clearChat() }
+            let canvas = model.doing.canvas
+            let window = model.pill.window
+            model.chatOpen = true
+            func capture(_ name: String) async throws {
+                model.showPill()
+                try await Task.sleep(for: .milliseconds(600))
+                save(window, to: folder.appendingPathComponent("versions-" + name + ".png"))
+            }
+            let crank = try await fixtureTurn(
+                "Draw a moving piston and crankshaft",
+                records:
+                    #"{"kind":"crank","title":"Slider crank","summary":"The connecting rod turns the piston’s motion into rotation at the flywheel."}"#,
+                chat: true)
+            canvas.update(crank)
+            canvas.frame.changeSpeed(0.5)
+            canvas.frame.paused = 1.25
+            try await capture("initial")
+            let highlight = try await fixtureTurn("Highlight the connecting rod", records: "", chat: true)
+            guard highlight.scene?.highlight == 1, canvas.current == highlight,
+                canvas.frame.paused == 1.25, canvas.frame.speed == 0.5,
+                Chat.turns(history: model.recent.entries).last?.previousVisuals.first?.flow == crank
+            else { throw VisualError.invalid }
+            try await capture("edited")
+            canvas.comparison = InlineComparison(open: true, revision: crank.revision)
+            try await capture("compare")
+            let frame = canvas.frame.compared(with: nil)
+            guard canvas.current == highlight, frame.paused == 1.25, frame.speed == 0.5,
+                let png = VisualMenu.png(crank, value: canvas.value, frame: frame),
+                let changed = VisualMenu.png(highlight, value: canvas.value, frame: canvas.frame), png != changed
+            else { throw VisualError.invalid }
+            try changed.write(to: folder.appendingPathComponent("versions-export.png"))
+            canvas.comparison = InlineComparison()
+            let (stream, writer) = AsyncThrowingStream<String, any Error>.makeStream()
+            defer { writer.finish() }
+            guard
+                model.doing.startVisual(
+                    "Make the drawing more detailed", fromChat: true, model: model,
+                    planner: FixtureDrawingPlanner(records: "", stream: stream), allowed: { true }),
+                canvas.editing != nil
+            else { throw VisualError.invalid }
+            try await capture("working")
+            writer.finish(throwing: VisualError.invalid)
+            for _ in 0..<150 where model.doing.session.phase.isRunning {
+                try await Task.sleep(for: .milliseconds(10))  // timing-ok: capped wait for fixture failure
+            }
+            guard canvas.current == highlight, canvas.failedEdit,
+                model.recent.entries.first?.visual?.flow == highlight
+            else { throw VisualError.invalid }
+            try await capture("failure")
+        }
+
+        private func guidedAnswers(_ input: String, folder: URL) async throws {
+            defer { model.pill.reduceOverride = nil; model.clearChat() }
+            let session = model.doing.session
+            let (stream, writer) = AsyncThrowingStream<String, any Error>.makeStream()
+            defer { writer.finish() }
+            let planner = FixtureDrawingPlanner(records: "", stream: stream)
+            model.chatOpen = true
+            model.chatFollowsRun = true
+            guard
+                model.doing.startVisual(
+                    "Draw a load balancer", fromChat: true, model: model, planner: planner, allowed: { true }),
+                let split = input.firstIndex(of: "\n")
+            else { throw VisualError.invalid }
+            writer.yield(String(input[...split]))
+            for _ in 0..<100 {
+                if case .preview = session.chatProgress { break }
+                try await Task.sleep(for: .milliseconds(10))  // timing-ok: capped wait for the header
+            }
+            guard case .preview = session.chatProgress, model.recent.entries.isEmpty else { throw VisualError.invalid }
+            model.showPill()
+            let window = model.pill.window
+            try await Task.sleep(for: .milliseconds(600))
+            save(window, to: folder.appendingPathComponent("answer-before-drawing.png"))
+            writer.yield(String(input[input.index(after: split)...]))
+            writer.finish()
+            for _ in 0..<100 where session.phase.isRunning {
+                try await Task.sleep(for: .milliseconds(10))  // timing-ok: bounded completion
+            }
+            guard model.recent.entries.count == 1, model.recent.entries.first?.visual != nil else {
+                throw VisualError.invalid
+            }
+            model.clearChat()
+            model.chatOpen = true
+            let wing = try await fixtureTurn(
+                "How does a wing create lift? Can you draw it?",
+                records:
+                    #"{"kind":"airfoil","title":"Lift across a wing","summary":"Turning air downward pushes the wing upward. That’s lift."}"#,
+                chat: true)
+            guard wing.scene?.kind == .airfoil else { throw VisualError.invalid }
+            model.showPill()
+            for (name, delay) in [("airflow", 650), ("wing", 1750), ("lift", 1750), ("complete", 1750)] {
+                try await Task.sleep(for: .milliseconds(delay))
+                save(window, to: folder.appendingPathComponent("guide-\(name).png"))
+            }
+            let snapshot = folder.appendingPathComponent("pill-chat-guide-links.png")
+            save(window, to: snapshot)
+            let cue = model.doing.canvas.cue
+            try clickAirflow(snapshot, window: window)
+            try await Task.sleep(for: .milliseconds(300))
+            save(window, to: folder.appendingPathComponent("guide-selected.png"))
+            guard model.recent.entries.first?.visual?.flow == wing, model.doing.canvas.cue != cue else {
+                throw VisualError.invalid
+            }
+            model.clearChat()
+            model.chatOpen = true
+            model.pill.reduceOverride = true
+            _ = try await fixtureTurn(
+                "How does a wing create lift? Can you draw it?",
+                records:
+                    #"{"kind":"airfoil","title":"Lift across a wing","summary":"Turning air downward pushes the wing upward. That’s lift."}"#,
+                chat: true)
+            model.showPill()
+            try await Task.sleep(for: .milliseconds(650))
+            save(window, to: folder.appendingPathComponent("guide-reduced.png"))
+            model.clearChat()
+            model.pill.reduceOverride = nil
+            model.chatOpen = true
+            model.chatFollowsRun = true
+            model.doing.record = (
+                Chat.Live(id: model.recent.nextID, request: "How does a wing create lift?", steps: []), nil
+            )
+            session.preview(.thinking("How does a wing create lift?"))
+            model.showPill()
+            try await Task.sleep(for: .milliseconds(300))
+            session.preview(.finished("The wing turns air downward. The air pushes the wing upward. That’s lift."))
+            model.showPill()
+            try await Task.sleep(for: .milliseconds(600))
+            save(window, to: folder.appendingPathComponent("guide-text-only.png"))
+        }
+
+        // Click the first blue underline in this fixture, entirely inside our own window.
+        private func clickAirflow(_ url: URL, window: NSWindow) throws {
+            guard let pixels = NSBitmapImageRep(data: try Data(contentsOf: url)) else { throw VisualError.invalid }
+            let scale = CGFloat(pixels.pixelsWide) / window.frame.width
+            let length = Int(42 * scale)
+            for y in 0..<pixels.pixelsHigh {
+                var run = 0
+                for x in 0..<pixels.pixelsWide {
+                    guard let c = pixels.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+                    run = c.blueComponent > 0.65 && c.blueComponent - c.redComponent > 0.24 ? run + 1 : 0
+                    guard run >= length else { continue }
+                    let point = NSPoint(x: CGFloat(x) / scale - 20, y: window.frame.height - CGFloat(y) / scale + 6)
+                    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                        guard
+                            let event = NSEvent.mouseEvent(
+                                with: type, location: point, modifierFlags: [],
+                                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                context: nil, eventNumber: 1, clickCount: 1, pressure: 1)
+                        else { throw VisualError.invalid }
+                        window.sendEvent(event)
+                    }
+                    return
+                }
+            }
+            throw VisualError.invalid
         }
     }
 #endif

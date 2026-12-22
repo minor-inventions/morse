@@ -7,6 +7,9 @@
     extension AppModel {
         /// Opt-in, fixed synthetic requests only. No access to chat, computer actions or screen pixels.
         func evaluateVisuals(in folder: URL) async {
+            if ProcessInfo.processInfo.environment["MORSE_EVAL_RICH"] == "1" {
+                return await evaluateRichAnswers(folder)
+            }
             if let mode = ProcessInfo.processInfo.environment["MORSE_PART_EDITS"] {
                 return await evaluateParts(folder, live: mode == "live")
             }
@@ -59,6 +62,7 @@
                 let session = VisualSession(inspect: VisualReview.inspect)
                 let recorder = VisualDiagnostics()
                 var history = RecentDictations()
+                let guided = ProcessInfo.processInfo.environment["MORSE_EVAL_GUIDE"] == "1"
                 for (name, request, expected) in [
                     ("crank", "Draw a flywheel driving a piston through a connecting rod.", "mechanism"),
                     ("gears", "Animate a 12 tooth gear driving a 36 tooth gear.", "mechanism"),
@@ -137,6 +141,7 @@
                         "Create an interactive calculator to scale 2 servings with 50 g oats and 120 ml milk using a stepper.",
                         "interactive"
                     ),
+                    ("wing", "How does a wing create lift? Can you draw it?", "guide"),
                     ("airfoil", "Draw an interactive wing cross section with airflow and adjustable angle.", "study"),
                     ("engine", "Show me how a jet engine works.", "study"),
                     ("solar", "Show me how the inner planets orbit the sun over a year.", "study"),
@@ -151,16 +156,22 @@
                         "study"
                     ),
                 ] {
-                    if (ProcessInfo.processInfo.environment["MORSE_MECHANISMS"] == "1") != (expected == "mechanism") {
-                        continue
-                    }
-                    if (ProcessInfo.processInfo.environment["MORSE_EVAL_STUDIES"] == "1") != (expected == "study") {
-                        continue
-                    }
-                    if ProcessInfo.processInfo.environment["MORSE_EVAL_SCALING"] == "1",
-                        !["recipe", "portions"].contains(name)
-                    {
-                        continue
+                    if guided {
+                        guard ["wing", "servers", "flight", "engine"].contains(name) else { continue }
+                    } else {
+                        if name == "wing" { continue }
+                        if (ProcessInfo.processInfo.environment["MORSE_MECHANISMS"] == "1") != (expected == "mechanism")
+                        {
+                            continue
+                        }
+                        if (ProcessInfo.processInfo.environment["MORSE_EVAL_STUDIES"] == "1") != (expected == "study") {
+                            continue
+                        }
+                        if ProcessInfo.processInfo.environment["MORSE_EVAL_SCALING"] == "1",
+                            !["recipe", "portions"].contains(name)
+                        {
+                            continue
+                        }
                     }
                     if name != "edit" { history = RecentDictations() }
                     if name == "plane" {
@@ -179,9 +190,16 @@
                     let result = await session.respond(
                         request, entry: .chat, context: context,
                         history: history, planner: planner,
-                        allowed: { true }, trace: trace)
+                        allowed: { true }, trace: trace
+                    ) { _ in
+                        if guided { note("\(name) preview \(start.duration(to: .now))") }
+                    }
                     switch result {
                     case .answer(let drawing):
+                        if guided {
+                            let guide = VisualGuide(drawing.flow)
+                            note("\(name) linked parts \(guide.links.count)")
+                        }
                         if expected == "mechanism", name == "gears",
                             drawing.flow.scene?.values != (request.contains("12 tooth") ? [12, 36] : [16, 24, 32])
                         {
@@ -244,6 +262,7 @@
         private static func matches(_ name: String, _ scene: VisualScene) -> Bool {
             switch name {
             case "crank", "gears", "assembly": return scene.kind.rawValue == name
+            case "wing": return scene.kind == .airfoil
             case "airfoil", "engine", "solar", "growth", "studio", "jazz":
                 return scene.kind.rawValue == name && scene.range != nil
             case "plane", "flight": return scene.kind == .flight && scene.range == -4...12

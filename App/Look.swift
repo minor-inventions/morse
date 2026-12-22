@@ -67,8 +67,8 @@ enum Look {
     typealias Companion = MorseBrand
 
     enum Voice {
-        static let listening = CGSize(width: 72, height: 30)
-        static let resting = CGSize(width: 27, height: 16)
+        static let listening = CGSize(width: 268, height: 50)
+        static let resting = CGSize(width: 46, height: 25)
     }
     /// The dark capsule, opaque: the pill's solid surface (Reduce Transparency, Increase
     /// Contrast); with some transparency, the pill's pre-26 fallback and the label under a mark.

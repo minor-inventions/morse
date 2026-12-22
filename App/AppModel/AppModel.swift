@@ -242,6 +242,13 @@ final class AppModel {
         pill.onAnswer = { [weak self] text in self?.answerChat(text) }
         pill.onClose = { [weak self] in self?.closeChat() }
         pill.onClearChat = { [weak self] in self?.clearChat() }
+        pill.model.discardTake = { [weak self] id in self?.dictation.discard(id) }
+        pill.model.finishTake = { [weak self] id in
+            guard let self, self.phase == .listening, self.dictation.activeTake == id else { return }
+            let trim = self.trigger.isHandsFree
+            self.resetDictationKeys()
+            self.dictation.finish(trimQuiet: trim)
+        }
         pill.onDictate = { [weak self] in self?.handle(.click) }
         pill.onFix = { [weak self] in self?.fixProblem() }
         pill.onDismiss = { [weak self] in self?.dismissProblem() }

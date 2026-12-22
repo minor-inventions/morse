@@ -137,10 +137,24 @@ public enum Pill: Equatable, Sendable {
         case .idle, .locked: size = CGSize(width: max(drawn.width, 100), height: max(drawn.height, 30))
         // The card open: the whole panel, so a click beside it closes it.
         case .chat: return panel
+        // The bottom pill has explicit controls. The notch keeps its own hit policy.
+        case .listening, .working: break
         default: guard pill.takesClicks(canReply: canReply) else { return nil }
         }
         return CGRect(
             x: panel.midX - size.width / 2, y: panel.minY + shadowRoom, width: size.width, height: size.height)
+    }
+
+    /// The larger entry target makes the small mark easy to find. Never let the
+    /// previous face's measurement reopen it while the label is shrinking.
+    public static func idleContains(_ point: CGPoint, panel: CGRect, drawn: CGSize, expanded: Bool) -> Bool {
+        guard expanded, drawn.width >= 100 else {
+            return clickArea(.idle, panel: panel, drawn: .zero)?.contains(point) == true
+        }
+        let radius = drawn.height / 2
+        let dx = max(0, abs(point.x - panel.midX) - (drawn.width / 2 - radius))
+        let dy = point.y - (panel.minY + shadowRoom + radius)
+        return dx * dx + dy * dy <= radius * radius
     }
 
     /// The mic is on and the bars follow it.

@@ -155,6 +155,57 @@ import Testing
         #expect(mic.stops.withLock { $0 } == 1)
     }
 
+    @Test func cancelBeforeRecorderReturns() throws {
+        let session = session()
+        let host = DraftHost()
+        session.host = host
+        let started = session.takes.begin()
+        let id = try #require(started)
+        session.takes.release(id)
+        session.discard(id)
+        #expect(!session.busy)
+        #expect(!session.takes.awaitingAudio(id))
+        #expect(host.phase == .idle)
+        let next = session.takes.begin()
+        session.discard(id)
+        #expect(session.activeTake == next && next != nil)
+    }
+
+    @Test func cancelledTranscriptCannotOverwriteDraft() throws {
+        let session = session()
+        let host = DraftHost()
+        session.host = host
+        let run = UUID()
+        host.draft.edit("What should I pack", during: run)
+        session.chatTake = host.draft.recording(during: run)
+        let job = try release(session)
+        session.discard(job.id)
+        session.paste(
+            "for the hike?", samples: [], changes: [], job: job, cleanup: nil, by: nil,
+            backupSent: false, signals: [])
+        #expect(host.draft.text == "What should I pack")
+        #expect(host.draft.destination == .reply(run))
+        #expect(!session.isCurrent(job))
+    }
+
+    @Test func cancelDuringRecordingStopsOnce() throws {
+        let session = session()
+        let host = DraftHost()
+        session.host = host
+        let mic = SilentSource()
+        let started = session.takes.begin()
+        let id = try #require(started)
+        host.phase = .listening
+        try session.recorder.start(from: mic)
+        session.discard(id)
+        session.discard(id)
+        session.finish(trimQuiet: false)
+        session.audio.sync {}
+        #expect(mic.stops.withLock { $0 } == 1)
+        #expect(host.keyResets == 1 && host.phase == .idle)
+        #expect(!session.busy)
+    }
+
     @Test func emptyAudioVersusNoWords() async throws {
         for amplitude: Float in [0, 0.25] {
             let session = session()

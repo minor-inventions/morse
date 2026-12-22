@@ -17,17 +17,31 @@ public struct CommandStream: Sendable {
     private var pending = ""
     public private(set) var isDone = false
 
-    public init() {}
+    // Some planners put literal newlines inside the final quoted answer. From that
+    // point on, buffer only for EOF. Never parse the body as new computer commands.
+    private var collectingAnswer = false
+    private let richAnswer: Bool
+    public init(richAnswer: Bool = false) { self.richAnswer = richAnswer }
 
     /// The lines `text` completes.
     public mutating func feed(_ text: String) -> [PlannedLine] {
         guard !isDone else { return [] }
         pending += text
+        guard !collectingAnswer else { return [] }
         var lines: [PlannedLine] = []
         while !isDone, let newline = pending.firstIndex(where: \.isNewline) {
             let line = String(pending[..<newline])
             pending = String(pending[pending.index(after: newline)...])
-            if let read = read(line) { lines.append(read) }
+            if let read = read(line) {
+                if case .unreadable = read, richAnswer,
+                    line.split(whereSeparator: \.isWhitespace).first?.lowercased() == "done"
+                {
+                    collectingAnswer = true
+                    pending = line + "\n" + pending
+                    break
+                }
+                lines.append(read)
+            }
         }
         if isDone { pending = "" }
         return lines
@@ -43,9 +57,14 @@ public struct CommandStream: Sendable {
 
     private mutating func read(_ raw: String) -> PlannedLine? {
         let line = raw.trimmingCharacters(in: .whitespaces)
-        guard !line.isEmpty, !line.hasPrefix("```") else { return nil }
+        guard !line.isEmpty else { return nil }
+        if line.hasPrefix("```") {
+            // A raw chat example must never become computer input.
+            if richAnswer { isDone = true }
+            return nil
+        }
         do {
-            let command = try AgentCommand.parse(line)
+            let command = try AgentCommand.parse(line, richAnswer: richAnswer)
             // `done` and `ask` end the reply: nothing after them is read.
             switch command {
             case .done, .ask: isDone = true

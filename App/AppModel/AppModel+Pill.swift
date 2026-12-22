@@ -19,6 +19,11 @@ extension AppModel {
         pill.key = dictationKey
         // With the assistant on, a click opens the chat: hovering says so.
         pill.opensChat = assistant.isOn
+        let take = dictation.activeTake
+        if pill.model.takeID != take {
+            pill.model.takeID = take
+            if phase == .listening { pill.model.listeningSince = .now }
+        }
         let dictationPill = Pill(
             phase, handsFree: trigger.isHandsFree, problem: currentProblem, download: download, hint: hint,
             blockedBy: blockedBy, cleaningWith: dictation.cleaningWith, copied: copyPreview, revision: copiedRevision)

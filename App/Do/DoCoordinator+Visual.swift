@@ -7,6 +7,7 @@ extension DoCoordinator {
     func resetVisuals() {
         refinement?.cancel()
         conversation = VisualConversation()
+        canvas.editing = nil
         canvas.diagnostic = nil
         canvas.close()
         if drawing {
@@ -85,6 +86,17 @@ extension DoCoordinator {
         choices = nil
         lastSaid = nil
         drawing = true
+        canvas.failedEdit = false
+        if route == .edit, fromChat, let inline {
+            canvas.comparison = InlineComparison()
+            if canvas.window == nil && canvas.current?.revision != inline.revision {
+                canvas.update(inline)
+                canvas.frame.origin = canvas.inlineStart
+            }
+            canvas.editing = (inline.revision, String(history.nextID))
+        } else {
+            canvas.editing = nil
+        }
         record = (Chat.Live(id: history.nextID, request: text, steps: []), nil)
         let generation = model.assistant.selectionRevision
         session.answer(text) { [weak self, weak model] in
@@ -149,23 +161,24 @@ extension DoCoordinator {
                     draft.show(data)
                 }
             }
+            let requestID = session.runningID
+            let preview: @MainActor @Sendable (String) -> Void = { [weak self, weak model] summary in
+                guard !Task.isCancelled, let self, session.runningID == requestID,
+                    model?.assistant.selectionRevision == generation
+                else { return }
+                session.answerPreview(summary)
+            }
             let work = Task { @MainActor [self] () -> VisualSession.Result in
                 let result = await GeneratedScene.resolve(
                     text, route: route, last: last, planner: followUp,
                     allowed: { model.assistant.selectionRevision == generation && allowed() },
-                    progress: { [weak self] title in
-                        guard !Task.isCancelled, model.assistant.selectionRevision == generation else { return }
-                        self?.session.answerPreview("Drawing " + title + "…")
-                    }, race: race
+                    progress: preview, race: race
                 ) {
                     guard !Task.isCancelled, model.assistant.selectionRevision == generation else { return .stopped }
                     return await visuals.respond(
                         text, entry: entry, context: context, history: history, planner: followUp,
                         conversation: conversation, selectedPart: selectedPart, allowed: allowed,
-                        trace: trace
-                    ) { [weak self] summary in
-                        self?.session.answerPreview(summary)
-                    }
+                        trace: trace, preview: preview)
                 }
                 sender.yield(result)
                 sender.finish()
@@ -187,6 +200,7 @@ extension DoCoordinator {
                     trace.finish(.failed)
                     work.cancel(); return "The drawing changed. Please try again."
                 }
+                canvas.editing = nil
                 trace.capture(visual.flow)
                 trace.event(.delivery, .accepted)
                 trace.finish(.committed, kind: visual.flow.scene?.kind)
@@ -204,6 +218,7 @@ extension DoCoordinator {
                 } else {
                     canvas.close()
                 }
+                if fromChat { canvas.guideStart = (visual.flow.revision, .now) }
                 let playback = canvas.cue
                 refinement = Task { @MainActor [weak self, weak model] in
                     let final = await withTaskCancellationHandler {
@@ -269,7 +284,9 @@ extension DoCoordinator {
                     return response
                 }
                 return visual.flow.summary
-            case .fallback(let why): trace.event(.delivery, .rejected); trace.finish(.failed); return why
+            case .fallback(let why):
+                if canvas.editing?.revision == last?.flow.revision { canvas.failedEdit = true }
+                trace.event(.delivery, .rejected); trace.finish(.failed); return why
             case .route:
                 trace.finish(.clarification);
                 return "Please describe a new diagram. This model can’t use the previous drawing."

@@ -57,7 +57,7 @@
     extension AppModel {
         /// For `MORSE_SNAPSHOTS`: each assistant state in the pill, then the chat open over a
         /// made-up conversation, in light and dark, each handed to `save` with its name.
-        func snapshotAssistant(_ save: (NSWindow, String) -> Void) async {
+        func snapshotAssistant(composerOnly: Bool = false, _ save: (NSWindow, String) -> Void) async {
             let real = recent
             let originalDrive = doing.drive
             defer {
@@ -70,12 +70,14 @@
             }
             for (look, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
                 NSApp.appearance = appearance
-                for (name, session) in DoCoordinator.snapshotSessions {
+                for (name, session) in DoCoordinator.snapshotSessions where !composerOnly {
                     pill.reduceOverride = name.hasSuffix("-reduced")
                     let panel = snapshotPill(SharedPill.shown(dictation: .idle, session: session), level: 0.6)
                     try? await Task.sleep(for: .milliseconds(400))
                     save(panel, "pill-do-\(name)\(look)")
                 }
+                if composerOnly { _ = snapshotPill(.idle, level: 0) }
+                try? await Task.sleep(for: .milliseconds(600))
                 showForSnapshot(recent: Self.snapshotChat)
                 // Follow one request from its first step through a two-line message to the saved reply.
                 let midrun = SharedPill.Session(
@@ -94,7 +96,6 @@
                     id: recent.nextID, request: "When is my next meeting?", steps: ["Opening Calendar"])
                 let answer = "Your next meeting is the design sync with Priya at 11 tomorrow morning."
                 pill.dictationKey = "⌥Space"
-                pill.showsChat = true
                 for (name, shown, running) in [
                     ("chat", Pill.chat(.ready), false), ("chat-dictating", .chat(.listening), false),
                     ("chat-typing", .assistant(.saying(step: preview, words: "Opening Gmail")), true),
@@ -102,6 +103,10 @@
                     ("chat-typing-long-expanded", .assistant(.working(StepWords.describe(long, nil))), true),
                     ("chat-typing-chip", .assistant(.ended(.done, "Drafted.")), false),
                     ("chat-typing-chip-expanded", .assistant(.ended(.done, "Drafted.")), false),
+                    ("chat-thinking", .assistant(.working("Working on it…")), true),
+                    ("chat-checking", .assistant(.working("Checking availability")), true),
+                    ("chat-waiting", .assistant(.working("Checking availability")), true),
+                    ("chat-thinking-reduced", .assistant(.working("Working on it…")), true),
                     ("chat-working", .assistant(.working("Typing “see you at 1”")), true),
                     ("chat-midrun", SharedPill.shown(dictation: .idle, session: midrun), true),
                     // An unchanged turn must follow both a tick and a new action at the same second.
@@ -128,6 +133,8 @@
                         "chat-countdown-next-reduced", .assistant(.confirming(label: "Archive in Mail", remaining: 2)),
                         true
                     ),
+                    ("chat-stopped", .assistant(.ended(.stopped, "Stopped before sending.")), false),
+                    ("chat-failed", .assistant(.ended(.failed, "Mail lost its connection.")), false),
                     ("chat-finished", .assistant(.ended(.done, "Sent to Priya.")), false),
                     (
                         "chat-two-lines", .assistant(.saying(step: "Opening Calendar", words: answer)),
@@ -135,9 +142,36 @@
                     ),
                     ("chat-two-lines-finished", .assistant(.ended(.done, answer)), false),
                 ] {
+                    if composerOnly
+                        && ![
+                            "chat-thinking", "chat-thinking-reduced", "chat-checking", "chat-waiting",
+                            "chat", "chat-dictating", "chat-working", "chat-countdown",
+                            "chat-stopped", "chat-failed", "chat-finished", "chat-typing-long",
+                            "chat-typing-long-expanded",
+                            "chat-typing-chip-expanded",
+                        ].contains(name)
+                    {
+                        continue
+                    }
                     var history = recent
                     var request = name.hasPrefix("chat-two-lines") ? pair : live
-                    if name.hasPrefix("chat-typing") {
+                    let motion = name.hasPrefix("chat-thinking") || name == "chat-checking" || name == "chat-waiting"
+                    if motion {
+                        request = Chat.Live(
+                            id: recent.nextID, request: "Find a time for all four of us tomorrow. We need 30 minutes.",
+                            steps: [])
+                        if name.hasPrefix("chat-thinking") {
+                            request.progress = .thinking
+                        } else {
+                            request.steps = ["Opened Calendar", "Found all four attendees"]
+                            if name == "chat-checking" {
+                                request.steps.append("Checking availability")
+                                request.progress = .step("Checking availability")
+                            } else {
+                                request.progress = .waiting
+                            }
+                        }
+                    } else if name.hasPrefix("chat-typing") {
                         let command = name == "chat-typing" ? typing : long
                         request.steps = running ? ["Opening mail.google.com", "Clicking"] : []
                         request.progress = .typing(StepWords.describe(command, nil, preview: false))
@@ -151,13 +185,63 @@
                             request.request, app: sent ? "Mail" : "Calendar", answer: reply,
                             steps: request.steps + (sent ? ["Going ahead: Send"] : []), fullTyping: request.fullTyping)
                     }
+                    pill.showsChat = true
                     pill.chat = Chat.turns(history: history.entries, live: running ? request : nil)
                     let step = Chat.StepID(turn: String(request.id), index: request.steps.count - 1)
                     pill.expandForSnapshot(name.hasSuffix("-expanded") ? step : nil)
                     pill.reduceOverride = name.hasSuffix("-reduced")
-                    let panel = snapshotPill(shown, level: 0.6)
-                    try? await Task.sleep(for: .milliseconds(500))
+                    let panel = snapshotPill(motion ? .chat(.ready) : shown, level: 0.6)
+                    if motion { pill.show(.chat(.ready), progress: shown) }
+                    try? await Task.sleep(for: .milliseconds(name == "chat" ? 950 : 500))
                     save(panel, "pill-\(name)\(look)")
+                    if motion {
+                        try? await Task.sleep(for: .milliseconds(550))
+                        save(panel, "pill-\(name)-next\(look)")
+                    }
+                    if name == "chat-finished" {
+                        let anchor = pill.model.typingAreas.map(\.maxY).max()
+                        pill.model.expansion.toggleTimeline(
+                            .init(turn: step.turn, index: 0), steps: request.steps.indices)
+                        try? await Task.sleep(for: .milliseconds(400))
+                        save(panel, "pill-chat-finished-expanded\(look)")
+                        if abs((anchor ?? -100) - (pill.model.typingAreas.map(\.maxY).max() ?? 0)) >= 2 {
+                            Log.make("snapshots").error("snapshot failed for completed activity anchor")
+                        }
+                        pill.show(.chat(.ready))
+                        try? await Task.sleep(for: .milliseconds(500))
+                        save(panel, "pill-chat-completed-open\(look)")
+                    }
+                    if name == "chat-working" {
+                        // Open the composer during the same run, then expand above its live row.
+                        pill.show(.chat(.ready), progress: shown)
+                        try? await Task.sleep(for: .milliseconds(500))
+                        save(panel, "pill-chat-activity\(look)")
+                        let before = pill.model.typingAreas.map(\.maxY).max()
+                        pill.model.expansion.toggleTimeline(
+                            .init(turn: step.turn, index: 0), steps: request.steps.indices)
+                        try? await Task.sleep(for: .milliseconds(500))
+                        save(panel, "pill-chat-activity-expanded\(look)")
+                        if let before, let after = pill.model.typingAreas.map(\.maxY).max(), abs(before - after) < 2 {
+                            // The disclosure remains under the pointer.
+                        } else {
+                            Log.make("snapshots").error("snapshot failed for chat activity anchor")
+                        }
+                    }
+                    if name == "chat" {
+                        for (suffix, text) in [
+                            ("send", "Show me the moving parts."),
+                            (
+                                "multiline",
+                                "Can you show me the moving parts and explain how the turbine keeps the compressor spinning?"
+                            ),
+                            ("long-draft", String(repeating: "Explain how the compressor works. ", count: 14)),
+                        ] {
+                            pill.model.draft = text
+                            try? await Task.sleep(for: .milliseconds(300))
+                            save(panel, "pill-chat-\(suffix)\(look)")
+                        }
+                        pill.clearDraft()
+                    }
                     if case .assistant(let action) = shown, case .confirming = action,
                         Countdown.snapshotAction != action
                     {
@@ -170,6 +254,8 @@
                         save(panel, "pill-chat-two-lines-later\(look)")
                     }
                 }
+                await snapshotDictation(look, save: save)
+                await snapshotRich(look, save: save)
                 // Use the session callback: forcing a ready composer would mask a missing field.
                 // Drive gives up the keyboard during the run. Background keeps the field open.
                 var history = recent
@@ -183,8 +269,10 @@
                     doing.session.preview(.finished(question), choices: ["Priya Raman", "Priya Shah"])
                     try? await Task.sleep(for: .milliseconds(500))
                     save(pill.window, "pill-\(name)\(look)")
+                    await SnapshotAnswers.checkKeys(pill)
                     closeChat()
                     doing.session.dismiss()
+                    try? await Task.sleep(for: .milliseconds(500))
                 }
             }
         }

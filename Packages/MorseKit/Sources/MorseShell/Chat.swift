@@ -17,10 +17,11 @@ public enum Chat {
         public let driving: Bool
         /// Nil while it runs.
         public let reply: String?
+        public let interruption: RecentDictations.Interruption?
         public let visual: VisualAttachment?
+        public fileprivate(set) var previousVisuals: [VisualAttachment] = []
         public let aboutDrawing: UUID?
-        /// Under way: its steps show one by one as they happen. Once it ends they fold into
-        /// one chip per message, with steps a countdown let through still in sight.
+        /// Under way, the action anchors the timeline. Afterward the reply comes first.
         public let live: Bool
         private let progress: AgentSession.ChatProgress?
         /// When the reply asks the user to choose: the answers, as buttons under it. Only on
@@ -31,13 +32,15 @@ public enum Chat {
             id: String, day: String? = nil, request: String, steps: [String], reply: String?,
             visual: VisualAttachment? = nil, aboutDrawing: UUID? = nil, live: Bool = false,
             progress: AgentSession.ChatProgress? = nil, choices: [String] = [],
-            fullTyping: [Int: String] = [:], driving: Bool = false, corrections: [RecentDictations.Correction] = []
+            fullTyping: [Int: String] = [:], driving: Bool = false, corrections: [RecentDictations.Correction] = [],
+            interruption: RecentDictations.Interruption? = nil
         ) {
             self.id = id
             self.day = day
             self.request = request
             self.steps = steps
             self.reply = reply
+            self.interruption = interruption
             self.visual = visual
             self.aboutDrawing = aboutDrawing
             self.live = live
@@ -60,9 +63,12 @@ public enum Chat {
             switch assist {
             case .working(let fallback), .saying(let fallback, _):
                 switch progress {
+                case .thinking: return Message(text: "Thinking…", state: .thinking)
+                case .waiting: return Message(text: "Waiting for a response…", state: .waiting)
                 case .typing(let step):
                     return Message(text: step, state: .working, typingIndex: steps.indices.last)
                 case .step(let step): return Message(text: step, state: .working)
+                case .preview(let text): return Message(text: text, state: .preview)
                 case .caption(let words): return Message(text: words, state: .saying)
                 case nil: return Message(text: fallback, state: .working)
                 }
@@ -83,9 +89,25 @@ public enum Chat {
             return steps[...]
         }
 
+        public enum Status: Equatable, Sendable { case stopped, failed, waiting }
+
+        /// A countdown permits an attempt. It cannot establish delivery or success.
+        public func status(during pill: Pill?) -> Status? {
+            if case .assistant(.ended(let ending, _)) = pill {
+                if ending == .failed { return .failed }
+                if ending == .stopped { return .stopped }
+            }
+            if interruption == .failed { return .failed }
+            if interruption == .stopped { return .stopped }
+            return choices.isEmpty ? nil : .waiting
+        }
+
         public struct Segment {
             public let request: String
             public let steps: ArraySlice<String>
+            public var countdownLabels: [String] {
+                steps.compactMap(StepWords.countdownTarget)
+            }
             public var riskyIndices: [Int] { steps.indices.filter { StepWords.isGoingAhead(steps[$0]) } }
         }
 
@@ -108,13 +130,18 @@ public enum Chat {
     /// One row throughout a request, from the first step to the reply in history.
     public struct Message: Equatable, Sendable {
         public enum State: Equatable, Sendable {
-            case working, saying, countdown(remaining: Int), ended, saved
+            case thinking, working, waiting, preview, saying, countdown(remaining: Int), ended, saved
         }
 
         public let text: String
         public let state: State
         public private(set) var typingIndex: Int? = nil
-        public var inProgress: Bool { state == .working || state == .saying }
+        public var activity: Message {
+            state == .preview ? Message(text: "Drawing…", state: .working) : self
+        }
+        public var inProgress: Bool {
+            state == .preview || state == .thinking || state == .working || state == .waiting || state == .saying
+        }
     }
 
     /// The request under way, for the chat while it runs.
@@ -195,7 +222,11 @@ public enum Chat {
                 Turn(
                     id: "\(entry.id)", day: label(for: entry.date), request: entry.text, steps: entry.steps ?? [],
                     reply: reply, visual: entry.visual, choices: offered?.buttons ?? [],
-                    fullTyping: entry.fullTyping ?? [:], corrections: entry.corrections ?? []))
+                    fullTyping: entry.fullTyping ?? [:], corrections: entry.corrections ?? [],
+                    interruption: entry.interruption))
+        }
+        if let visual = turns.last?.visual {
+            turns[turns.count - 1].previousVisuals = visual.ancestors(in: history)
         }
         if let revision = turns.last?.visual?.flow.revision {
             turns += drawingReplies.filter { $0.aboutDrawing == revision }.suffix(shown - 2)

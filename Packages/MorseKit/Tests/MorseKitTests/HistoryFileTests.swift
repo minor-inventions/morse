@@ -11,6 +11,20 @@ struct HistoryFileTests {
     private let folder = TestFolder()
     private var file: HistoryFile { HistoryFile(url: folder.url.appendingPathComponent("Morse/history.json")) }
 
+    @Test("Chat keeps real interruptions across relaunch without guessing from old reply text")
+    func activityHistory() throws {
+        var history = RecentDictations()
+        history.add("Read text", app: "", at: nine, answer: "Task failed", steps: [])
+        history.add(
+            "Send", app: "", at: nine + 1, answer: "Offline", steps: ["Going ahead: Send"], interruption: .failed)
+        history.add("Draft", app: "", at: nine + 2, answer: "Cancelled", steps: [], interruption: .stopped)
+        try file.save(history, now: nine + 3)
+        let turns = Chat.turns(history: file.load(now: nine + 4).entries)
+        #expect(turns.map { $0.status(during: nil) } == [nil, .failed, .stopped])
+        let failed = try #require(turns.first { $0.request == "Send" })
+        #expect(failed.segments(above: nil).first?.countdownLabels == ["Send"])
+    }
+
     @Test("What's saved comes back after a relaunch")
     func roundTrip() throws {
         var recent = RecentDictations()
