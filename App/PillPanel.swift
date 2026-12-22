@@ -99,6 +99,12 @@ final class PillPanel {
         pointer = { [weak self] in self?.pointerMoved() }
         guard AppDefaults.launch.showsPill, !AppDefaults.startupCheck else { return }
         bottom.load(onPointer: pointer)
+        model.revealCaret = { [weak self] in
+            guard let editor = self?.shown.firstResponder as? NSTextView,
+                editor.isFieldEditor, !editor.hasMarkedText(), editor.selectedRange().length == 0
+            else { return }
+            editor.scrollRangeToVisible(editor.selectedRange())
+        }
         if AppDefaults.launch.acceptsInput {
             model.pointerInWindow = { [weak self] in
                 guard let window = self?.shown else { return (.zero, 0) }

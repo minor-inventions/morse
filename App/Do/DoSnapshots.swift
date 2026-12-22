@@ -270,6 +270,7 @@
                     try? await Task.sleep(for: .milliseconds(500))
                     save(pill.window, "pill-\(name)\(look)")
                     await SnapshotAnswers.checkKeys(pill)
+                    if composing { await SnapshotAnswers.checkWrapping(pill, look: look, save: save) }
                     closeChat()
                     doing.session.dismiss()
                     try? await Task.sleep(for: .milliseconds(500))

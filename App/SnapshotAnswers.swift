@@ -55,6 +55,49 @@
             }
         }
 
+        static func checkWrapping(_ pill: PillPanel, look: String, save: (NSWindow, String) -> Void) async {
+            let window = pill.window
+            defer { pill.clearDraft() }
+            try? await Task.sleep(for: .milliseconds(150))
+            guard let editor = window.firstResponder as? NSTextView else {
+                return Log.make("snapshots").error("snapshot failed for composer focus")
+            }
+            let initialWidth = editor.textContainer?.size.width
+            let sentence = "Can you show me the moving parts and explain how the turbine keeps the compressor spinning?"
+            for (name, text) in [
+                ("wrapped", sentence),
+                ("unbroken", String(repeating: "abcdefghij", count: 8)),
+                ("scroll", String(repeating: sentence + " ", count: 4) + "END"),
+                ("short", "Short again"),
+            ] {
+                editor.selectAll(nil)
+                editor.insertText(String(text.prefix(1)), replacementRange: editor.selectedRange())
+                try? await Task.sleep(for: .milliseconds(100))
+                editor.insertText(String(text.dropFirst()), replacementRange: editor.selectedRange())
+                try? await Task.sleep(for: .milliseconds(350))
+                save(window, "pill-chat-" + name + look)
+                if pill.model.draft != text || window.firstResponder !== editor {
+                    Log.make("snapshots").error("snapshot failed for typed draft \(name, privacy: .public)")
+                }
+                if let container = editor.textContainer, container.size.width != initialWidth {
+                    Log.make("snapshots").error("snapshot failed for composer width \(container.size.width)")
+                }
+                if name == "scroll" {
+                    let caret = editor.firstRect(forCharacterRange: editor.selectedRange(), actualRange: nil)
+                    let field = window.convertToScreen(editor.convert(editor.visibleRect, to: nil))
+                    if editor.selectedRange().location != text.utf16.count
+                        || !field.contains(CGPoint(x: caret.midX, y: caret.midY))
+                    {
+                        Log.make("snapshots").error(
+                            "snapshot failed for caret visibility \(caret.midY) in \(field.minY)...\(field.maxY)")
+                    }
+                }
+                if name == "short" && pill.model.composerGrowth > 1 {
+                    Log.make("snapshots").error("snapshot failed for composer shrink")
+                }
+            }
+        }
+
         private static func visible(in url: URL) -> Bool {
             guard let data = try? Data(contentsOf: url), let image = NSBitmapImageRep(data: data)?.cgImage else {
                 return false
