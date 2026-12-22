@@ -30,6 +30,10 @@ targets:
         product: MorseSafety
       - target: MorseLiveActivity
         embed: true
+      - target: MorseRoute
+        embed: true
+      - framework: Generated/MorseDevice.xcframework
+        embed: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: fyi.savi.morse.phone.dev
@@ -40,7 +44,11 @@ targets:
         CODE_SIGN_STYLE: Automatic
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         MARKETING_VERSION: "0.1"
-        CURRENT_PROJECT_VERSION: "25"
+        CURRENT_PROJECT_VERSION: "26"
+    entitlements:
+      path: Generated/MorsePhone.entitlements
+      properties: &tunnel
+        com.apple.developer.networking.networkextension: [packet-tunnel-provider]
     info:
       path: Generated/Info.plist
       properties:
@@ -55,6 +63,8 @@ targets:
           UIApplicationSupportsMultipleScenes: false
         UIAppFonts: [AlloVariable.ttf]
         NSMicrophoneUsageDescription: Morse listens when you start a voice command and stops when you finish or leave the app.
+        NSLocalNetworkUsageDescription: Morse pairs this iPhone with itself so it can use Apple’s developer tools.
+        NSBonjourServices: [_remotepairing-pairable-host._tcp]
         NSSpeechRecognitionUsageDescription: Morse transcribes your command on this iPhone.
   MorseLiveActivity:
     type: app-extension
@@ -75,7 +85,7 @@ targets:
         SKIP_INSTALL: YES
         APPLICATION_EXTENSION_API_ONLY: YES
         MARKETING_VERSION: "0.1"
-        CURRENT_PROJECT_VERSION: "25"
+        CURRENT_PROJECT_VERSION: "26"
     info:
       path: Generated/Activity-Info.plist
       properties:
@@ -84,3 +94,29 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  # The local VPN Morse turns on for a moment during setup.
+  MorseRoute:
+    type: app-extension
+    platform: iOS
+    sources: [Route]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fyi.savi.morse.phone.dev.route
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "6.0"
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "26"
+    entitlements:
+      path: Generated/MorseRoute.entitlements
+      properties: *tunnel
+    info:
+      path: Generated/Route-Info.plist
+      properties:
+        CFBundleDisplayName: Morse
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PacketTunnelProvider

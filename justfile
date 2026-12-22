@@ -331,10 +331,17 @@ phone-test:
     swiftc -swift-version 6 -parse-as-library -emit-module -emit-library -static -module-name MorseSafety -emit-module-path .build/MorseSafety.swiftmodule -o .build/libMorseSafety.a Packages/MorseShared/Sources/MorseSafety/*.swift
     swiftc -swift-version 6 -I .build -L .build -lMorseSafety Packages/MorseShared/Sources/MorseCompanion/VoiceLevels.swift iPhone/Sources/Command.swift iPhone/Sources/Exchange.swift iPhone/Sources/SpeechTurn.swift iPhone/Sources/PhoneApp.swift iPhone/Sources/PhoneScreen.swift iPhone/Sources/PhoneStep.swift iPhone/Sources/PhonePrompt.swift iPhone/Sources/PhoneRun.swift Packages/MorseShared/Sources/MorseChatGPT/PlanCatalog.swift iPhone/Tests/*.swift -o .build/phone-commands
     .build/phone-commands
+    if [ "$(uname -s)" = Darwin ]; then swiftc -swift-version 6 -parse-as-library -emit-module -emit-library -static -module-name MorseModelCore -emit-module-path .build/MorseModelCore.swiftmodule -o .build/libMorseModelCore.a Packages/MorseShared/Sources/MorseModelCore/*.swift && swiftc -swift-version 6 -parse-as-library -I .build -L .build -lMorseModelCore iPhone/Route/LoopRoute.swift iPhone/Sources/DeveloperImage.swift iPhone/Tests/Setup/*.swift -o .build/phone-setup && .build/phone-setup; fi
     if [ "$(uname -s)" = Darwin ]; then xcrun clang -fobjc-arc -fblocks -framework Foundation -framework CoreGraphics iPhone/Tests/PhoneControlTests.m -o .build/phone-control && .build/phone-control; fi
 
+# Test the Rust library that pairs the iPhone with itself (needs `brew install rustup`).
+phone-device-test:
+    iPhone/Device/build.sh --test
+
 # Generate the local iPhone development project on a Mac with XcodeGen.
+# Builds the Rust library first (needs `brew install rustup`).
 phone-gen:
+    iPhone/Device/build.sh
     cd iPhone && xcodegen generate --quiet
 
 # Summarize local traces or a diagnostic ZIP (--last 1h, --json, --dev).

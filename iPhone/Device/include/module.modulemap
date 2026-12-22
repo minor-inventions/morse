@@ -1,0 +1,4 @@
+module MorseDevice {
+    header "morse_device.h"
+    export *
+}

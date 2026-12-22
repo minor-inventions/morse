@@ -9,7 +9,9 @@ final class Session {
     enum Phase { case ready, requesting, listening, finishing, asking, working, confirming, answering }
     private(set) var phase = Phase.ready
     let chat = ChatGPT()
+    let setup = PhoneSetup()
     var showingAccount = false
+    var showingSetup = false
     private var request: Task<Void, Never>?
     /// Morse is waiting for this: the user's words, an empty yes, or nil to stop.
     private var answer: CheckedContinuation<String?, Never>?
@@ -49,6 +51,8 @@ final class Session {
     private var idle: Phase { answer == nil ? .ready : .answering }
     /// Whether Morse is waiting on the user to go on with a task.
     var asking: Bool { answer != nil }
+    /// A command had to get iPhone control ready, and hasn't opened another app yet. Leaving Morse stops it.
+    private(set) var preparing = false
     var waiting: Bool { phase == .ready || phase == .answering }
 
     func useFoldingIsland() {
@@ -56,7 +60,7 @@ final class Session {
     }
 
     func listen() async throws {
-        guard waiting, !showingAccount else { return }
+        guard waiting, !showingAccount, !showingSetup else { return }
         generation += 1
         let id = generation
         phase = .requesting
@@ -283,14 +287,24 @@ final class Session {
             switch event {
             case .leaving:
                 // ChatGPT can take a while. Never take over the phone after the user has left Morse.
-                guard !Task.isCancelled, phase != .asking || UIApplication.shared.applicationState == .active
+                // Setting up can too, and iOS may have just closed a prompt.
+                for _ in 0..<20 where preparing && UIApplication.shared.applicationState == .inactive {
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+                guard !Task.isCancelled,
+                    phase != .asking && !preparing || UIApplication.shared.applicationState == .active
                 else { return nil }
+                preparing = false
                 phase = .working
             case .step(let text): show(text)
             case .blocked(let text):
                 step = text
                 status.show(.working(text))
             case .expired: stop()
+            case .prepare:
+                show("Getting iPhone control ready")
+                preparing = true
+                return await setup.prepare()
             case .confirm(let question): return await wait(for: question, .confirming)
             case .ask(let question):
                 let answer = await wait(for: question, .answering)
@@ -314,6 +328,7 @@ final class Session {
                 outcome = .review("Morse couldn’t confirm automation stopped. Close Morse and check the phone.")
             }
             request = nil
+            preparing = false
             switch outcome {
             case .done(let text):
                 status.end(.done(text))

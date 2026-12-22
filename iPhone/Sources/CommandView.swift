@@ -31,6 +31,8 @@ struct CommandView: View {
         .frame(maxWidth: 600)
         .frame(maxWidth: .infinity)
         .sheet(isPresented: $session.showingAccount) { AccountView(session: session, chat: session.chat) }
+        .sheet(isPresented: $session.showingSetup) { SetupView(setup: session.setup) }
+        .task(id: scenePhase) { if scenePhase == .active { await session.setup.check() } }
         .foregroundStyle(ink)
         .background(paper.ignoresSafeArea())
         .animation(.snappy(duration: 0.25), value: session.phase)
@@ -42,7 +44,7 @@ struct CommandView: View {
             if !value, session.text.isEmpty { composing = false }
         }
         .onChange(of: scenePhase) { _, value in
-            if value == .background, session.asking {
+            if value == .background, session.asking || session.preparing {
                 session.stop()
             } else if value == .background || (value == .inactive && session.phase != .requesting) {
                 session.cancel()
@@ -90,6 +92,10 @@ struct CommandView: View {
             }
             if session.phase == .ready, !session.chat.connected {
                 Button(session.chat.signedIn ? "Check ChatGPT" : "Connect ChatGPT") { session.showingAccount = true }
+                    .buttonStyle(.bordered).controlSize(.large).tint(ink)
+            }
+            if session.phase == .ready, session.setup.needed {
+                Button("Set up iPhone control") { session.showingSetup = true }
                     .buttonStyle(.bordered).controlSize(.large).tint(ink)
             }
             switch session.phase {

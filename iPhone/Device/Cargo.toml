@@ -1,0 +1,23 @@
+[package]
+name = "morse-device"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Pairs an iPhone with itself and mounts Apple's developer image"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+# 0.1.68 plus verifying the phone by the key it gave when it paired. Use a release once one has it.
+idevice = { git = "https://github.com/mh-mobile/idevice", rev = "89cdb2409643deabab99999286b4c4d091c7c068", features = ["rsd", "remote_pairing", "tunnel_tcp_stack", "cryptexd", "mobile_image_mounter"] }
+plist = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "net", "time"] }
+
+[profile.release]
+opt-level = "s"
+
+# Rust 1.95 strips host macros in a way macOS 27 can't load.
+[profile.release.build-override]
+strip = "none"
