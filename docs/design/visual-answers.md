@@ -14,6 +14,14 @@ live revision must agree before an edit can use the source. A delayed edit can
 commit only while its parent is still current. Changing accounts, clearing
 history or starting another request invalidates outstanding work.
 
+## Waiting for a drawing
+
+A new drawing in chat reserves space for a moving pen stroke. Stop stays in the
+composer. After eight seconds the pen moves up to make room for “Drawing…”.
+After twenty seconds “Checking the drawing…” appears only while the renderer
+is validating a candidate. Reduce Motion keeps the pen still. A real preview
+replaces the pen immediately. Edits keep the existing drawing and Stop edit.
+
 ## Two rendering paths
 
 MorseVisuals validates native flows and scenes. FlowStream buffers fragmented

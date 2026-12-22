@@ -152,13 +152,14 @@ extension DoCoordinator {
             let race = GeneratedScene.Race { item in sender.yield(.answer(item)) }
             race.trace = trace
             let draft =
-                route == .draw && SpatialProgram.requested(text)
+                route == .draw && (fromChat || SpatialProgram.requested(text))
                 ? canvas.beginDraft(id: history.nextID, inline: fromChat) : nil
             defer {
                 race.stopPreviews()
                 if let draft { canvas.endDraft(draft) }
             }
-            if let draft {
+            if let draft, SpatialProgram.requested(text) {
+                race.draft = draft
                 race.pacing = visualPacing
                 race.persist = model.keepHistory
                 race.onPreview = { [weak self, weak model, weak draft] data in

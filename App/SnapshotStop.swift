@@ -26,6 +26,7 @@
             for (name, request, route) in [
                 ("task", "Draft a note asking to move it to 3.", nil),
                 ("edit", "Add labels and trace the pin’s path.", VisualRoute.edit),
+                ("drawing", "Show me how a piston turns a crank.", VisualRoute.draw),
                 ("reply", "How do the wings do that?", nil),
             ] {
                 session.preview(.thinking(request))
@@ -45,6 +46,8 @@
                 m.draft =
                     name == "task"
                     ? "Actually, make it 3:30." : name == "edit" ? "Use a dashed line." : "Explain it more simply."
+                let ink = route == .draw ? doing.canvas.beginDraft(id: 1, inline: true) : nil
+                defer { if let ink { doing.canvas.endDraft(ink) } }
                 let draft = m.editor
                 var clicks = 0
                 m.stopTask = { id in
@@ -52,6 +55,24 @@
                 }
                 try? await Task.sleep(for: .milliseconds(850))
                 save(panel, "pill-chat-stop-" + name + look)
+                if let ink {
+                    try? await Task.sleep(for: .milliseconds(550))
+                    save(panel, "pill-chat-ink-later" + look)
+                    let prior = pill.reduceOverride
+                    pill.reduceOverride = true
+                    for frame in ["still", "still-later"] {
+                        try? await Task.sleep(for: .milliseconds(550))
+                        save(panel, "pill-chat-ink-" + frame + look)
+                    }
+                    pill.reduceOverride = prior
+                    ink.simulateWait(.seconds(10))
+                    try? await Task.sleep(for: .milliseconds(850))
+                    save(panel, "pill-chat-ink-hint" + look)
+                    ink.checks = 1
+                    ink.simulateWait(.seconds(21))
+                    try? await Task.sleep(for: .milliseconds(300))
+                    save(panel, "pill-chat-ink-check" + look)
+                }
                 let offset: CGPoint =
                     switch name {
                     case "task": CGPoint(x: 144, y: 84)
