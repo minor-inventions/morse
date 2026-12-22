@@ -125,12 +125,12 @@ milliseconds, never text.
   `MorseShell/Dictation/DictationSession.swift`. The session runs each take, checks
   privacy and routes the result to the chat draft or the original app. `App/Do/` wires ⌃⇧Space to the agent: push-to-talk, its capsule and countdown,
   Settings → Assistant → Computer use.
-- For the simulation and narration evals, use empty local directories and
+- For the simulation and captioned tour evals, use empty local directories and
   wait for `done` in each report before the next launch. The first run sends
   six synthetic prompts to the selected planner and can incur provider charges.
   Replays use the resulting synthetic programs. Never use private conversations
-  for these debug fixtures. The tour replay records the local voice buffers
-  and rendered frames, with muted speaker output and no microphone.
+  for these debug fixtures. The tour replay records caption timings
+  and rendered frames without using the microphone.
   Keep the local output out of git.
 
   ```sh

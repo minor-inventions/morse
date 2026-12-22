@@ -1,24 +1,22 @@
 import Foundation
 import MorseCore
 import MorseModels
-import MorseVoice
 import Observation
 
 /// A download and an assignment are different operations. Two tasks (or speech modes)
 /// can point to the same files, and downloading them never starts a microphone. App search indexes after download when enabled.
 public enum LocalAsset: Hashable, Sendable {
-    case speech(SpeechModel), text(LocalTextModel), voice(LocalVoice), appSearch
+    case speech(SpeechModel), text(LocalTextModel), appSearch
 
     public static var all: [LocalAsset] {
         SpeechModel.all.filter { $0 == $0.downloadModel }.map(Self.speech)
-            + LocalTextModel.allCases.map(Self.text) + LocalVoice.allCases.map(Self.voice) + [.appSearch]
+            + LocalTextModel.allCases.map(Self.text) + [.appSearch]
     }
 
     public var name: String {
         switch self {
         case .speech(let model): model.name
         case .text(let model): model.name
-        case .voice(let voice): voice.name
         case .appSearch: "EmbeddingGemma 2"
         }
     }
@@ -27,7 +25,6 @@ public enum LocalAsset: Hashable, Sendable {
         switch self {
         case .speech: "Speech to text"
         case .text: "Cleanup"
-        case .voice: "Voice"
         case .appSearch: "Find apps, files, photos, videos and audio"
         }
     }
@@ -37,10 +34,9 @@ public enum LocalAsset: Hashable, Sendable {
         case .speech(.cohereNano): return [Self.own(.cohereNano)]
         case .speech(let model):
             guard let pin = ParakeetSpeech.pinning(model)?.pinned else { return [] }
-            return [(pin, KokoroVoice.models.appending(path: pin.folder))]
+            return [(pin, Leftovers.models.appending(path: pin.folder))]
         case .text(.downloaded): return [Self.own(TextWeights.standard.pinned)]
         case .text(.apple): return []
-        case .voice(.kokoro): return KokoroVoice.pins
         case .appSearch: return [Self.own(.embeddingGemma)]
         }
     }
@@ -73,7 +69,6 @@ public enum LocalAsset: Hashable, Sendable {
             }
         case .text(.downloaded): try await text.download(progress: progress)
         case .text(.apple): throw CleanupError.localUnavailable
-        case .voice(.kokoro): try await KokoroVoice.download()
         case .appSearch: try await AppEmbeddings.download(progress: progress)
         }
         guard installed else { throw CleanupError.localUnavailable }
@@ -84,7 +79,6 @@ extension ProviderChoice {
     public var asset: LocalAsset? {
         switch self {
         case .speech(let model): return .speech(model.downloadModel)
-        case .voice(let voice): return .voice(voice)
         case .localCleanup(let model): return .text(model)
         default: return nil
         }
@@ -95,28 +89,17 @@ extension ProviderChoice {
 public struct ModelPlan: Sendable {
     public let selected: [ProviderChoice]
     public let downloads: [LocalAsset]
-    /// Starting Assistant prepares the current voice, even as a fallback for a cloud voice.
-    /// Choosing a different local voice already covers this in the explicit downloads.
-    public let automaticVoice: LocalAsset?
 
     public init(
-        _ proposals: [ProviderChoice], excluding: Set<ProviderTask>, voiceOnStart: LocalVoice? = nil,
+        _ proposals: [ProviderChoice], excluding: Set<ProviderTask>,
         ready: (LocalAsset) -> Bool
     ) {
         selected = proposals.filter { !excluding.contains($0.task) }
         var seen = Set<LocalAsset>()
         downloads = selected.compactMap(\.asset).filter { seen.insert($0).inserted && !ready($0) }
-        if let voiceOnStart, selected.contains(where: { $0.task == .assistant && $0.item != nil }),
-            !selected.contains(where: { $0.task == .voice && $0.item == .onDevice }), !ready(.voice(voiceOnStart))
-        {
-            automaticVoice = .voice(voiceOnStart)
-        } else {
-            automaticVoice = nil
-        }
     }
 
-    /// Check all destinations before changing any. Starting the assistant also
-    /// loads its voice, so commit a new voice before turning the assistant on.
+    /// Check all destinations before changing any.
     @MainActor public func validated(using settings: ProviderSettings) -> [ProviderChoice]? {
         guard !selected.isEmpty, downloads.isEmpty,
             Set(selected.map(\.task)).count == selected.count, selected.allSatisfy({ settings.isValid($0) })

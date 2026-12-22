@@ -25,6 +25,7 @@ import Testing
                     """
                     {"models":[{"slug":"z","display_name":"Zoom","visibility":"list"},
                     {"slug":"hidden","display_name":"Private","visibility":"hide"},
+                    {"slug":"gpt-live-1.2","visibility":"list"},
                     {"slug":"a","display_name":"Apple","visibility":"list"}]}
                     """
                 )

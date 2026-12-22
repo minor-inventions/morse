@@ -11,7 +11,6 @@ let services = [
     "MorseCore",
     "MorseAudio",  // The mic, recording and playing audio.
     "MorseSpeech",  // Speech engines, transcript formatting, vocabulary and shared local models.
-    "MorseVoice",  // Voice output.
     "MorseModels",  // Model providers, keys and ChatGPT sign-in; each feature keeps its own model choice.
     "MorseKeys",  // Hotkeys.
     "MorseContext",  // What's on screen and in front: Accessibility, the screen picture, privacy.
@@ -53,7 +52,6 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../MorseShared"),
-        .package(url: "https://github.com/stasel/WebRTC.git", exact: "159.0.0"),
         .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.18.4"),
         // Cohere Transcribe 2 Nano runs on MLX. Exact
         // versions: a model runtime only moves in a PR that measures it again.
@@ -69,7 +67,7 @@ let package = Package(
         .target(
             name: "MorseSpeech",
             dependencies: [
-                "MorseCore", "MorseModels", "MorseVoice", modelCore,
+                "MorseCore", "MorseModels", modelCore,
                 .product(name: "FluidAudio", package: "FluidAudio"),
                 .product(name: "MLXAudioSTT", package: "mlx-audio-swift"), .product(name: "MLX", package: "mlx-swift"),
                 .product(name: "MLXVLM", package: "mlx-swift-lm"),
@@ -83,7 +81,7 @@ let package = Package(
         .target(name: "MorseKeys"),
         .target(
             name: "MorseModels",
-            dependencies: ["MorseCore", "MorseContext", "MorseVoice", "WebRTC", modelCore, chatGPT]),
+            dependencies: ["MorseCore", "MorseContext", modelCore, chatGPT]),
         .target(
             name: "MorseDictation",
             dependencies: ["MorseAudio", "MorseCore", "MorseSpeech", "MorseContext", "MorseModels"],
@@ -95,8 +93,6 @@ let package = Package(
                 "MorseAudio", "MorseContext", "MorseCore", "MorseDictation", "MorseDo", "MorseModels", "MorseSpeech",
                 "MorseVisuals", "MorseSearch",
             ]),
-        // The assistant's voice.
-        .target(name: "MorseVoice", dependencies: ["MorseCore"]),
         // Marks drawn over the screen: circles, arrows, labels.
         .target(name: "MorseOverlay", dependencies: ["MorseCore"]),
         // The computer-use agent: the command grammar, the planner's turn, the run, the dry

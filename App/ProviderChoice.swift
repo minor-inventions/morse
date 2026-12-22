@@ -30,17 +30,9 @@ struct SelectionReview: Equatable {
                     lines.append(
                         "Claude Code sends this task’s text, corrections, steps, screenshots, app names and controls to its configured provider. Morse handles actions and permissions."
                     )
-                    if assistant.liveEnabled {
-                        lines.append("Live Mode will pause. Hold the Assistant shortcut for one request.")
-                    }
                     lines.append("After restarting Morse, load models and confirm your choice again.")
                 } else {
                     lines.append(AppModel.doItAccess)
-                    if !assistant.supportsLive && assistant.liveRequested {
-                        lines.append(
-                            "Your saved Live Mode setting will return. Pressing the shortcut starts mic and screen sharing."
-                        )
-                    }
                 }
                 switch selected.connection {
                 case .api(let provider):
@@ -66,7 +58,7 @@ struct SelectionReview: Equatable {
             lines.append(
                 "Only text that needs cleanup goes to OpenAI. Audio stays on this Mac. Cleanup uses this ChatGPT plan or credits and stays out of your conversations."
             )
-        case .localCleanup, .speech, .off, .voice: break
+        case .localCleanup, .speech, .off: break
         }
         message = lines.joined(separator: "\n\n")
     }
@@ -92,14 +84,9 @@ extension AppModel {
         case .planCleanup(let id, let model): return providers.selectPlanCleanup(id, model: model)
         case .cleanup(let provider, let id, let address):
             return providers.selectCleanup(provider, model: id, address: address)
-        case .voice(let voice):
-            if assistant.localVoice != voice {
-                assistant.localVoice = voice
-                loadVoice()
-            }
         case .off(.assistant): assistant.pause()
         case .off(.cleanup): cleanup.enabled = false
-        case .off(.voice), .off(.speech): return false
+        case .off(.speech): return false
         }
         return true
     }

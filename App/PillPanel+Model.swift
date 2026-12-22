@@ -20,7 +20,6 @@ extension PillPanel {
         }
         @ObservationIgnored var drawnChanged: () -> Void = {}
         @ObservationIgnored var click: () -> Void = {}
-        @ObservationIgnored var endLive: () -> Void = {}
         @ObservationIgnored var fix: () -> Void = {}
         @ObservationIgnored var dismiss: () -> Void = {}
         @ObservationIgnored var cancel: () -> Void = {}

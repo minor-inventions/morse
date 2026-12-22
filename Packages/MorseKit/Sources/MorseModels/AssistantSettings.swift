@@ -1,10 +1,9 @@
 import Foundation
 import MorseCore
 import MorseModelCore
-import MorseVoice
 import Observation
 
-/// What the user picked for the assistant in Settings: off or a cloud model, and the voice.
+/// What the user picked for the assistant in Settings: off or a cloud model.
 /// Off out of the box.
 /// Preferences hold choices and opaque account IDs. Keys and ChatGPT credentials live in Keychain.
 @MainActor
@@ -36,33 +35,6 @@ public final class AssistantSettings {
         var distinctMode: Bool { self != .openAI && self != .anthropic }
     }
 
-    /// Keep the user's Live preference while a single-request planner is selected.
-    public var supportsLive: Bool { cloud != .claudeCLI }
-    public var liveEnabled: Bool {
-        get { supportsLive && liveRequested }
-        set { liveRequested = newValue }
-    }
-    public private(set) var liveRequested: Bool {
-        didSet {
-            defaults.set(liveModel.rawValue, forKey: "assistantLiveModel")
-            defaults.set(liveRequested, forKey: "assistantLiveEnabled")
-            onLiveChange?()
-        }
-    }
-    public var liveModel: LiveModel {
-        didSet {
-            defaults.set(liveModel.rawValue, forKey: "assistantLiveModel")
-            onLiveChange?()
-        }
-    }
-    public var liveIdle: LiveIdle {
-        didSet {
-            defaults.set(liveIdle.rawValue, forKey: "assistantLiveIdle")
-            onLiveChange?()
-        }
-    }
-    @ObservationIgnored public var onLiveChange: (() -> Void)?
-
     public var brain: Brain { didSet { saveDestination() } }
     public var cloud: Cloud { didSet { saveDestination() } }
     public var chatGPTID: UUID? { chatGPTAccount?.status == .signedOut ? nil : chatGPTAccount?.id }
@@ -81,8 +53,6 @@ public final class AssistantSettings {
     }
     /// API key providers keep their old slots. Each ChatGPT registration gets its own.
     var cloudModels: [String: String] { didSet { saveChoice(cloudModels, for: Keys.models) } }
-    /// Which voice speaks the assistant's replies, on this Mac: Kokoro.
-    public var localVoice: LocalVoice { didSet { defaults.set(localVoice.rawValue, forKey: Keys.localVoice) } }
     /// Bumped when a key is saved, so views asking `hasKey` update.
     var keysChanged = 0
     /// The brain the preferences still name if it was one cut on 2026-12-16 (Codex, Claude
@@ -101,7 +71,6 @@ public final class AssistantSettings {
         static let chatGPTID = "assistantChatGPTID"
         static let chatGPTIDs = "assistantChatGPTIDs"
         static let hostID = "chatGPTHostID"
-        static let localVoice = "assistantLocalVoice"
     }
 
     private let defaults: UserDefaults
@@ -133,10 +102,6 @@ public final class AssistantSettings {
         self.keys = keys
         self.http = http
         self.localText = localText
-        let savedLive = defaults.string(forKey: "assistantLiveModel").flatMap(LiveModel.init(rawValue:))
-        liveModel = savedLive ?? .openAI
-        liveRequested = savedLive != nil && defaults.bool(forKey: "assistantLiveEnabled")
-        liveIdle = LiveIdle(rawValue: defaults.integer(forKey: "assistantLiveIdle")) ?? .minute
         let stored = defaults.string(forKey: Keys.cloud)
         let savedCloud = stored.flatMap(Cloud.init(rawValue:)) ?? .openAI
         let mode = defaults.string(forKey: Keys.brain)
@@ -159,7 +124,6 @@ public final class AssistantSettings {
         }
         efforts = defaults.dictionary(forKey: Keys.efforts) as? [String: String] ?? [:]
         cloudModels = defaults.dictionary(forKey: Keys.models) as? [String: String] ?? [:]
-        localVoice = defaults.string(forKey: Keys.localVoice).flatMap(LocalVoice.init(rawValue:)) ?? .kokoro
         updateSelection()
     }
 
@@ -304,7 +268,6 @@ public final class AssistantSettings {
 
     func credentialChanged(_ account: String) {
         keysChanged += 1
-        if liveEnabled, liveModel.provider.keyAccount == account { onLiveChange?() }
         if selection?.connection.keyAccount == account {
             selectionRevision += 1
             onSelectionChange?(false)

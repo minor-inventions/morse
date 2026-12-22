@@ -51,14 +51,14 @@ public enum Chat {
         /// Only the newest turn follows the pill. The saved answer can be fuller than its
         /// one-line ending, especially when a task fails.
         public func message(during pill: Pill?) -> Message? {
-            if case .assistant(.ended(_, let summary, _)) = pill {
+            if case .assistant(.ended(_, let summary)) = pill {
                 let answer = reply ?? summary
                 return Message(text: answer.allSatisfy(\.isWhitespace) ? "Done" : answer, state: .ended)
             }
             if let reply { return Message(text: reply, state: .saved) }
             guard live, case .assistant(let assist) = pill else { return nil }
             switch assist {
-            case .working(let fallback), .saying(let fallback, _, _):
+            case .working(let fallback), .saying(let fallback, _):
                 switch progress {
                 case .typing(let step):
                     return Message(text: step, state: .working, typingIndex: steps.indices.last)
@@ -66,9 +66,9 @@ public enum Chat {
                 case .caption(let words): return Message(text: words, state: .saying)
                 case nil: return Message(text: fallback, state: .working)
                 }
-            case .confirming(let label, let remaining, _):
+            case .confirming(let label, let remaining):
                 return Message(text: label, state: .countdown(remaining: remaining))
-            case .listening, .live, .ended: return nil
+            case .listening, .ended: return nil
             }
         }
 

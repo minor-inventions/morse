@@ -51,7 +51,7 @@ nonisolated struct NotchForm: Equatable, Sendable {
             self = words(max(strip, 360), 20)
         case .locked, .assistant(.saying): self = words(max(strip, 380), 38)
         case .problem(let problem): self = words(problem.fix == nil ? 380 : Self.cardWidth, 38)
-        case .assistant(.confirming), .assistant(.live): self = words(Self.cardWidth, 40)
+        case .assistant(.confirming): self = words(Self.cardWidth, 40)
         case .copied:
             self.init(
                 width: Self.cardWidth, height: top + 82, corner: 34, solid: top + 32, floor: 0.30, bend: 20,

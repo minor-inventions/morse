@@ -12,36 +12,16 @@ struct AssistFace: View {
     var body: some View {
         Group {
             switch assist {
-            case .live(let started, let step):
-                HStack(spacing: Look.Space.x8) {
-                    Wave()
-                    if let started {
-                        Text("Live · Mic & screen").fixedSize()
-                        Text(started, style: .timer).monospacedDigit().fixedSize()
-                    } else {
-                        Text("Connecting to Live…")
-                    }
-                    if let step { Text(step).lineLimit(1).truncationMode(.tail) }
-                    endLive
-                }
-                .font(Look.bodyMedium)
-                .padding(.horizontal, Look.Space.x12)
-                .padding(.vertical, Look.Space.x6)
             case .listening(let heard):
                 Strip(lead: .listening, text: heard.isEmpty ? "Listening…" : heard)
             case .working(let step):
                 Strip(lead: .working, text: step)
-            case .saying(let step, let words, let speaking):
-                Caption(step: step, words: words, speaking: speaking)
-            case .confirming(let label, let remaining, let live):
-                HStack(spacing: Look.Space.x4) {
-                    if live { Text("Live · Mic & screen").font(Look.bodyMedium).fixedSize() }
-                    Countdown(text: label, remaining: remaining, model: model, live: live)
-                    if live { endLive }
-                }
-                .padding(.horizontal, live ? Look.Space.x8 : 0)
-            case .ended(let ending, let text, let speaking):
-                Strip(lead: Strip.Lead(ending), text: text, speaking: speaking)
+            case .saying(let step, let words):
+                Caption(step: step, words: words)
+            case .confirming(let label, let remaining):
+                Countdown(text: label, remaining: remaining, model: model)
+            case .ended(let ending, let text):
+                Strip(lead: Strip.Lead(ending), text: text)
                     // Clicked, it opens the chat, where the request and its reply are kept.
                     .contentShape(Capsule())
                     .onTapGesture(perform: model.click)
@@ -51,16 +31,6 @@ struct AssistFace: View {
         }
         .foregroundStyle(Look.capsuleInk)
         .environment(\.colorScheme, .dark)
-    }
-
-    private var endLive: some View {
-        Button(action: model.endLive) {
-            Image(systemName: "stop.circle.fill").imageScale(.large)
-                .padding(Look.Space.x4).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("End Live")
-        .help("End Live and stop sharing")
     }
 }
 
@@ -80,7 +50,6 @@ private struct Strip: View {
 
     let lead: Lead
     let text: String
-    var speaking = false
 
     var body: some View {
         HStack(spacing: AssistInset.gap) {
@@ -92,7 +61,6 @@ private struct Strip: View {
                 // Always one line: the chat has the whole of a failure.
                 .lineLimit(1)
                 .contentTransition(.opacity)
-            if speaking { Wave() }
         }
         .padding(.horizontal, AssistInset.text)
         .padding(.vertical, Look.Space.x8)
@@ -129,14 +97,12 @@ private struct Strip: View {
 private struct Caption: View {
     let step: String
     let words: String
-    let speaking: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x2) {
             HStack(spacing: AssistInset.gap) {
-                PillCompanion(expression: speaking ? .speaking : .thinking)
+                PillCompanion(expression: .thinking)
                 Text(step).font(Look.bodyMedium).lineLimit(1)
-                if speaking { Wave() }
             }
             Text(words)
                 .font(Look.callout)
@@ -158,7 +124,6 @@ struct Countdown: View {
     let remaining: Int
     let model: PillPanel.Model
     var inChat = false
-    var live = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.pixelLength) private var pixel
     @State private var settled = false
@@ -177,7 +142,7 @@ struct Countdown: View {
             }
             .fixedSize()
             .accessibilityLabel("Cancel")
-            .help(live ? "Cancel action" : "Cancel (Esc)")
+            .help("Cancel (Esc)")
             Button(action: model.now) {
                 HStack(spacing: Look.Space.x4) {
                     Text(text).lineLimit(1).truncationMode(.middle)
@@ -247,7 +212,7 @@ private struct CountdownFill: View {
     }
 }
 
-/// Listening or speaking: three small bars that rise and fall in turn.
+/// Listening: three small bars that rise and fall in turn.
 private struct Wave: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 

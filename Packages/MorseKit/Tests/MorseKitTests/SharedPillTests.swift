@@ -27,27 +27,27 @@ import Testing
             (Session(.thinking("open gmail")), .working("Working on it…")),
             (
                 Session(.thinking("what is two plus two"), said: "Two plus two is four."),
-                .saying(step: "Working on it…", words: "Two plus two is four.", speaking: false)
+                .saying(step: "Working on it…", words: "Two plus two is four.")
             ),
             (
                 Session(.finished(nil), said: "Two plus two is four."),
-                .ended(.done, "Two plus two is four.", speaking: false)
+                .ended(.done, "Two plus two is four.")
             ),
-            (Session(.finished("4"), said: "Two plus two is four."), .ended(.done, "4", speaking: false)),
+            (Session(.finished("4"), said: "Two plus two is four."), .ended(.done, "4")),
             (Session(.acting("Opening mail.google.com")), .working("Opening mail.google.com")),
             (
-                Session(.acting("Typing “hi”"), said: "I wrote hi.", speaking: true),
-                .saying(step: "Typing “hi”", words: "I wrote hi.", speaking: true)
+                Session(.acting("Typing “hi”"), said: "I wrote hi."),
+                .saying(step: "Typing “hi”", words: "I wrote hi.")
             ),
             (Session(.confirming(.init(target: "Send", remaining: 2))), .confirming(label: "Send", remaining: 2)),
             (
                 Session(.confirming(.init(target: "Notes", remaining: 2, action: .replace(.plain)))),
                 .confirming(label: "Replace the text in “Notes”", remaining: 2)
             ),
-            (Session(.finished("Sent."), speaking: true), .ended(.done, "Sent.", speaking: true)),
-            (Session(.finished(nil)), .ended(.done, "Done", speaking: false)),
-            (Session(.failed("No planner")), .ended(.failed, "No planner", speaking: false)),
-            (Session(.stopped("You took over"), speaking: true), .ended(.stopped, "You took over", speaking: false)),
+            (Session(.finished("Sent.")), .ended(.done, "Sent.")),
+            (Session(.finished(nil)), .ended(.done, "Done")),
+            (Session(.failed("No planner")), .ended(.failed, "No planner")),
+            (Session(.stopped("You took over")), .ended(.stopped, "You took over")),
         ])
     func faces(session: Session, assist: Pill.Assist) {
         #expect(SharedPill.shown(dictation: .idle, session: session) == .assistant(assist))
@@ -155,15 +155,15 @@ import Testing
         let panel = CGRect(x: 0, y: 0, width: 520, height: 72)
         let drawn = CGSize(width: 300, height: 40)
         #expect(Pill.assistant(.working("Clicking")).face(hovering: false) == .strip)
-        #expect(Pill.assistant(.ended(.done, "Done", speaking: false)).face(hovering: false) == .strip)
-        #expect(Pill.assistant(.saying(step: "a", words: "b", speaking: false)).face(hovering: false) == .caption)
+        #expect(Pill.assistant(.ended(.done, "Done")).face(hovering: false) == .strip)
+        #expect(Pill.assistant(.saying(step: "a", words: "b")).face(hovering: false) == .caption)
         let countdown = Pill.assistant(.confirming(label: "Send", remaining: 3))
         #expect(countdown.face(hovering: false) == .countdown)
         #expect(countdown.surface(hovering: false) == .solid)
         #expect(Pill.clickArea(countdown, panel: panel, drawn: drawn)?.size == drawn)
         #expect(Pill.clickArea(.assistant(.working("Clicking")), panel: panel, drawn: drawn) == nil)
         // An ending opens the chat on click.
-        #expect(Pill.clickArea(.assistant(.ended(.done, "Done", speaking: true)), panel: panel, drawn: drawn) != nil)
+        #expect(Pill.clickArea(.assistant(.ended(.done, "Done")), panel: panel, drawn: drawn) != nil)
     }
 }
 

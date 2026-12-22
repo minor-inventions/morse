@@ -3,8 +3,7 @@
 ## Request and revision ownership
 
 For a single shortcut or chat message, DoCoordinator waits for the final words
-and calls VisualRoute before constructing a computer observer. Live has its own
-path. File and explicit computer commands keep their existing routes. A drawing
+and calls VisualRoute before constructing a computer observer. File and explicit computer commands keep their existing routes. A drawing
 uses AgentSession.answer, which has no executor. A request to draw during a
 background task starts a new answer instead of correcting the computer driver.
 
@@ -45,12 +44,11 @@ each input and force the result to zero with time and inputs fixed. These
 checks show visible dependence, without establishing physical accuracy.
 The optional failure state freezes playback and zeros the output.
 
-A walkthrough uses the scene's stage notes. The local speech buffer determines
-each shot's duration. With spoken replies off or synthesis unavailable, the
-caption determines the reading time. The camera eases toward the selected
-geometry and back to the wide pose. Reduce Motion keeps the camera still.
-A new viewer cue stops the tour and discards late speech. The narration,
-camera and selection stay out of the saved drawing.
+A walkthrough uses the scene's stage notes. Each caption stays visible for
+3 to 12 seconds depending on its length. The 3D camera eases toward the
+selected geometry and back to the wide pose. Reduce Motion keeps the camera
+still. Interacting with the viewer stops the tour. Camera position and
+selection stay out of the saved drawing.
 
 ## History and export
 

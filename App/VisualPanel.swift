@@ -1,6 +1,5 @@
 import MorseShell
 import MorseVisuals
-import MorseVoice
 import SwiftUI
 
 @MainActor @Observable final class VisualPanel {
@@ -32,7 +31,6 @@ import SwiftUI
 
     var spatial = SpatialHost()
     var tour: Task<Void, Never>?
-    var tourOutput: (any AudioOutput)?
     var cue = UUID() { didSet { stopTour() } }
     func adjust(_ number: Double) {
         cue = UUID()
@@ -171,9 +169,7 @@ import SwiftUI
         case .walkthrough(let slow):
             guard !lines.isEmpty else { return "This drawing has no stage descriptions." }
             if slow { frame.changeSpeed(0.5) }
-            cue = UUID()
-            if scene.kind == .engine { value = 1 }
-            selectPart(0)
+            startTour()
             return lines.joined(separator: "\n")
         case .step(let delta):
             guard !lines.isEmpty else { return "This drawing has no stage descriptions." }

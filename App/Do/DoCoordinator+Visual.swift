@@ -36,7 +36,6 @@ extension DoCoordinator {
             if let name = canvas.editedPart, let revision = inline?.revision, canvas.current?.revision == revision {
                 conversation.edited(name, revision: revision)
             }
-            quiet()
             lastSaid = nil
             choices = nil
             drawing = true

@@ -84,17 +84,16 @@ import Testing
         let library = LocalLibrary { _, _ in Issue.record("unexpected download") }
         let use = LocalModelUse(
             chosen: .ultra, active: .clean, loading: .verbatim,
-            cleanup: .localCleanup(.downloaded), assistantOn: true, loadingVoice: false)
+            cleanup: .localCleanup(.downloaded))
         let protected: Set<LocalAsset> = [
             .speech(.clean), .speech(.verbatim), .speech(.ultra),
-            .text(.downloaded), .voice(.kokoro),
+            .text(.downloaded),
         ]
         #expect(use.protected == protected)
         #expect(library.download(.speech(.multilingual)) == nil)
         await library.refresh { [.text(.apple), .speech(.ultra), .appSearch] }
         let legacy = LocalModelUse(
-            chosen: .multilingual, active: nil, loading: nil, cleanup: .off(.cleanup),
-            assistantOn: false, loadingVoice: false)
+            chosen: .multilingual, active: nil, loading: nil, cleanup: .off(.cleanup))
         #expect(!library.canRemove(.speech(.ultra), inUse: legacy))
         #expect(!library.canRemove(.appSearch, inUse: legacy))
         library.searchEnabled = false
@@ -102,9 +101,8 @@ import Testing
         #expect(throws: CocoaError.self) { try library.remove(.text(.apple), inUse: use) }
         let loading = LocalModelUse(
             chosen: .clean, active: nil, loading: .ultra,
-            cleanup: .off(.cleanup), assistantOn: false, loadingVoice: true)
+            cleanup: .off(.cleanup))
         #expect(loading.protected.contains(.speech(.ultra)))
-        #expect(loading.protected.contains(.voice(.kokoro)))
     }
 
     @Test("Deleting a download removes only its pinned files, even for multi-folder models")

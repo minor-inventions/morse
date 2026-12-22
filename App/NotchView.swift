@@ -89,7 +89,7 @@ struct NotchView: View {
 
     private func controls(_ face: NotchFace) -> Bool {
         switch face {
-        case .problem, .chat, .assistant(.confirming), .assistant(.live): true
+        case .problem, .chat, .assistant(.confirming): true
         default: false
         }
     }
@@ -110,9 +110,9 @@ struct NotchView: View {
         case .copied(let text, let revision): "\(text). \(revision ? "Revision copied" : "Copied to the clipboard")"
         case .assistant(.listening(let heard)): "Morse is listening: \(heard)"
         case .assistant(.working(let step)): "Morse is working: \(step)"
-        case .assistant(.saying(let step, let words, _)): "\(step). Morse says: \(words)"
-        case .assistant(.ended(_, let text, _)): text
-        case .assistant(.confirming), .assistant(.live), .chat: "Morse"
+        case .assistant(.saying(let step, let words)): "\(step). Morse says: \(words)"
+        case .assistant(.ended(_, let text)): text
+        case .assistant(.confirming), .chat: "Morse"
         }
     }
 }
@@ -149,7 +149,7 @@ private struct NotchCompanion: View {
 
     private var happy: Bool {
         switch face {
-        case .pasted, .assistant(.ended(.done, _, _)): true
+        case .pasted, .assistant(.ended(.done, _)): true
         default: false
         }
     }
@@ -158,8 +158,8 @@ private struct NotchCompanion: View {
         switch face {
         case .listening, .handsFree, .assistant(.listening), .chat(.chat(.listening)): .listening
         case .working, .cleaning, .assistant(.working), .chat(.chat(.working)): .thinking
-        case .pasted, .assistant(.ended(.done, _, _)): .landed
-        case .copied, .assistant(.saying(_, _, speaking: true)), .assistant(.ended(_, _, speaking: true)): .speaking
+        case .pasted, .assistant(.ended(.done, _)): .landed
+        case .copied: .speaking
         case .assistant(.saying): .thinking
         case .chat(let pill):
             switch progress ?? pill {
@@ -197,10 +197,10 @@ private struct NotchMark: View {
             switch assist {
             case .listening: self = .bars
             case .working, .saying: self = .dots
-            case .confirming, .live: self = .dot
-            case .ended(.done, _, _): self = .symbol("checkmark.circle.fill", Look.success)
-            case .ended(.failed, _, _): self = .symbol("exclamationmark.circle.fill", Look.danger)
-            case .ended(.stopped, _, _): self = .symbol("stop.circle.fill", .white.opacity(0.7))
+            case .confirming: self = .dot
+            case .ended(.done, _): self = .symbol("checkmark.circle.fill", Look.success)
+            case .ended(.failed, _): self = .symbol("exclamationmark.circle.fill", Look.danger)
+            case .ended(.stopped, _): self = .symbol("stop.circle.fill", .white.opacity(0.7))
             }
         }
     }
