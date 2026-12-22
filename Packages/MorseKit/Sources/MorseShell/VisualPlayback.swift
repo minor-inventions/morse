@@ -27,7 +27,8 @@ public enum VisualPlayback: Equatable, Sendable {
             return .walkthrough(slow: false)
         case "next stage", "next part": return .step(1)
         case "previous stage", "previous part": return .step(-1)
-        case "show all stages", "end walkthrough", "stop the tour", "stop walkthrough", "stop the walkthrough":
+        case "stop the lesson", "end the lesson", "show all stages", "end walkthrough", "stop the tour",
+            "stop walkthrough", "stop the walkthrough":
             return .overview
         case "reset playback", "reset the animation": return .reset
         default: break

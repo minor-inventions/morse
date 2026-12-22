@@ -215,6 +215,7 @@ extension DoCoordinator {
                     guard case .answer(let selected) = final, let self, let model,
                         !Task.isCancelled, model.assistant.selectionRevision == generation,
                         self.editableRevision == visual.flow.revision,
+                        self.canvas.lesson?.revision != visual.flow.revision,
                         race.mayUpdate(visual, originalCue: playback, currentCue: self.canvas.cue),
                         allowed()
                     else { return }
@@ -236,6 +237,7 @@ extension DoCoordinator {
                             model.assistant.selectionRevision == generation,
                             self.editableRevision == visual.flow.revision,
                             model.recent.entries.first(where: \.isAssistant)?.visual == visual,
+                            self.canvas.lesson?.revision != visual.flow.revision,
                             visual.flow.scene?.program == nil || self.canvas.cue == playback
                         else { return false }
                         return allowed()
@@ -261,6 +263,11 @@ extension DoCoordinator {
                     if self.canvas.current?.revision == visual.flow.revision, self.canvas.frame.image == nil {
                         self.canvas.update(improved.flow)
                     }
+                }
+                if route == .draw, VisualRoute.lessonRequested(text),
+                    let response = canvas.command("Start the lesson", fromChat: fromChat, inline: visual.flow)
+                {
+                    return response
                 }
                 return visual.flow.summary
             case .fallback(let why): trace.event(.delivery, .rejected); trace.finish(.failed); return why

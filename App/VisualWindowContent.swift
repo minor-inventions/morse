@@ -27,12 +27,15 @@ struct VisualWindowContent: View {
                         .help("Float beside your work")
                     }
                     if let scene = flow.scene {
-                        if scene.program != nil, !scene.narration.isEmpty, let model = canvas.model {
+                        if scene.hasMotion, scene.kind != .art, !scene.narration.isEmpty, let model = canvas.model {
                             Button {
                                 model.doing.toggleTour()
                             } label: {
-                                Image(systemName: canvas.tour == nil ? "play.rectangle" : "stop.circle")
-                            }.help(canvas.tour == nil ? "Walk through the parts" : "Stop walkthrough")
+                                Image(systemName: canvas.tour == nil ? "play.rectangle" : "pause.circle")
+                            }.help(
+                                canvas.tour == nil
+                                    ? (canvas.lesson == nil ? "Walk through the parts" : "Resume walkthrough")
+                                    : "Pause walkthrough")
                         }
                         if scene.hasMotion {
                             Menu {

@@ -22,6 +22,21 @@ public enum VisualRoute: String, Codable, Sendable, Equatable {
         return Chat.answerable(last, now: now) ? .drawing : .ambiguous
     }
 
+    /// Start a new visual lesson only for a named subject or an explicit visual request.
+    /// “Teach me how to …” can instead be an ordinary question about using the Mac.
+    public static func lessonRequested(_ request: String) -> Bool {
+        let text = normalized(request).trimmingCharacters(in: .punctuationCharacters)
+        guard text.hasPrefix("teach me "), !text.contains("without a diagram"), !text.contains("text only") else {
+            return false
+        }
+        if ["with a diagram", "with a visual", "in 3d", "with an animation", "and draw"].contains(where: text.contains)
+        {
+            return true
+        }
+        return ["teach me how a ", "teach me how an ", "teach me how the "].contains(where: text.hasPrefix)
+            && text.hasSuffix(" works")
+    }
+
     public static func choose(_ request: String, context: Context, entry: Entry) -> Self {
         let text = normalized(request)
         if FileRequest.parse(text) != nil { return .local }
@@ -30,8 +45,9 @@ public enum VisualRoute: String, Codable, Sendable, Equatable {
         let words = command.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
         guard let verb = words.first else { return .clarify }
         let explanation =
-            ["help", "explain", "teach", "describe", "show"].contains(verb)
-            && ["and draw", "and sketch", "and illustrate", "with a diagram"].contains(where: command.contains)
+            lessonRequested(request)
+            || ["help", "explain", "teach", "describe", "show"].contains(verb)
+                && ["and draw", "and sketch", "and illustrate", "with a diagram"].contains(where: command.contains)
         let creative =
             [
                 "make", "create", "generate", "show", "give", "teach", "explain", "build", "design", "animate",
@@ -68,6 +84,10 @@ public enum VisualRoute: String, Codable, Sendable, Equatable {
             if [" then ", " and open ", " and click ", " and send ", " and delete "].contains(where: command.contains) {
                 return .clarify
             }
+        }
+        // The panel has first refusal. A static drawing can still be explained.
+        if VisualLesson.Command.parse(text, active: false) == .restart {
+            return context == .drawing ? .explain : .clarify
         }
         if context == .drawing, !explanation, isQuestion(words, drawing: drawing) {
             return .explain
@@ -134,6 +154,14 @@ public enum VisualRoute: String, Codable, Sendable, Equatable {
         {
             return false
         }
+        // A spoken interruption often arrives in the same utterance as the question.
+        for prefix in ["wait ", "hold on ", "pause ", "pause the lesson "] where text.hasPrefix(prefix) {
+            let question = text.dropFirst(prefix.count)
+            if ["why ", "how ", "what ", "which part ", "can you explain "].contains(where: question.hasPrefix) {
+                return true
+            }
+        }
+        if text.hasPrefix("which part ") { return true }
         if reference && ["where", "which"].contains(words.first ?? "") { return true }
         return ["explain", "describe", "why", "what", "how"].contains(words.first ?? "")
             || [

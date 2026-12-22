@@ -70,7 +70,7 @@ extension ScenePen {
                     }
                 }
                 pen.metal(pen.path(p))
-                if scene.highlight == i { pen.g.stroke(pen.path(p), with: .color(gold), lineWidth: 5) }
+                if scene.highlight == i || focus == i { pen.g.stroke(pen.path(p), with: .color(gold), lineWidth: 5) }
                 pen.dot(0, 0, r * 0.64, .black.opacity(0.7))
                 pen.line([0, 0, r * 0.7, 0], c, 4)
                 pen.dot(0, 0, r * 0.24, c)

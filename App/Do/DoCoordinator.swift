@@ -319,9 +319,7 @@ final class DoCoordinator {
         else {
             return
         }
-        if let scene = canvas.current?.scene, scene.program != nil, canvas.frame.focus == 0,
-            line == scene.narration.joined(separator: "\n")
-        {
+        if canvas.pendingLesson?.cue == canvas.cue, canvas.pendingLesson?.response == line {
             canvas.startTour(voice: Self.speaksReplies ? model.macVoice : nil)
         } else if Self.speaksReplies {
             voice.speak(line, with: model.macVoice, canvas: canvas)
@@ -330,10 +328,10 @@ final class DoCoordinator {
 
     func toggleTour() {
         if canvas.tour != nil {
-            _ = canvas.command("End walkthrough")
-        } else if !session.phase.isRunning, let line = canvas.command("Walk me through it") {
+            _ = canvas.prepareLesson(.pause)
+        } else if !session.phase.isRunning {
             quiet()
-            speak(line)
+            speak(canvas.prepareLesson(canvas.lesson == nil ? .restart : .resume))
         }
     }
 

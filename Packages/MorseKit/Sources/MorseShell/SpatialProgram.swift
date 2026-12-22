@@ -20,7 +20,7 @@ public struct SpatialProgram: Sendable {
 
     public static func requested(_ request: String) -> Bool {
         let text = request.lowercased()
-        if simulating(text) { return true }
+        if simulating(text) || VisualRoute.lessonRequested(request) { return true }
         if text.contains("three.js") || text.contains("threejs") || text.contains("custom 3d") { return true }
         if ["shaft", "exploded view", "exploded 3d", "stacked"].contains(where: text.contains) { return false }
         return text.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).contains("3d")
@@ -184,6 +184,16 @@ public struct SpatialProgram: Sendable {
                     """
             }
         #endif
+        if prior == nil && VisualRoute.lessonRequested(request) {
+            turn.instructions += """
+
+                Teach this in 2–4 ordered stages. Each needs a named, visible part with matching anchor.
+                Use one plain sentence per stage, explaining how its action causes the next step.
+                Place anchors on the main visible body of each part, never between separated meshes.
+                Keep mechanical connections continuous through rotation. Show the process in motion.
+                Finish with the overall result. No introductory filler.
+                """
+        }
         // Moving whole assemblies typically touches geometry, anchors, flow and camera together.
         let structural = ["explode", "separate the parts", "reassemble", "put it back together"].contains {
             request.lowercased().contains($0)

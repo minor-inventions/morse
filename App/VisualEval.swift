@@ -13,6 +13,9 @@
             if let selection = ProcessInfo.processInfo.environment["MORSE_CONVERSATIONS"] {
                 return await evaluateConversations(folder, selection: selection)
             }
+            if ProcessInfo.processInfo.environment["MORSE_LESSON"] == "live" {
+                return await evaluateTours(from: nil, in: folder)
+            }
             if let source = ProcessInfo.processInfo.environment["MORSE_TOUR_REPLAY"] {
                 return await evaluateTours(from: URL(fileURLWithPath: source), in: folder)
             }

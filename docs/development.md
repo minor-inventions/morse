@@ -131,6 +131,15 @@ milliseconds, never text.
   Replays use the resulting synthetic programs. Never use private conversations
   for these debug fixtures. The tour replay records the local voice buffers
   and rendered frames, with muted speaker output and no microphone.
+  Check tour.txt for native lesson navigation and six replay results.
+  Each replay checks the audio buffer duration, focus, camera return, pause
+  and resumption at the second step. maxDispatchMS measures the time from
+  audio submission to setting the visual cue, excluding device latency.
+  To test a fresh jet engine lesson, create an empty .context/lesson directory
+  and run `just run --here MORSE_VISUAL_EVAL="$PWD/.context/lesson" MORSE_LESSON=live`.
+  This sends a synthetic drawing request and a question about the second step
+  to your selected provider and may incur charges.
+  Inspect the stage text in 0/timeline.json and the frames alongside it.
   Keep the local output out of git.
 
   ```sh
