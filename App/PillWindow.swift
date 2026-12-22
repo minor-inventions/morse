@@ -61,7 +61,8 @@ final class PlaceWindow: PillWindow {
                 await Task.yield()
                 guard takesKeys else { return }
                 if let field = contentView?.firstSubview(of: NSTextField.self) {
-                    field.isAutomaticTextCompletionEnabled = false  // else macOS opens its AutoFill panel under the card
+                    // Else macOS opens its AutoFill panel under the card.
+                    field.isAutomaticTextCompletionEnabled = false
                     makeFirstResponder(field)
                     return
                 }
