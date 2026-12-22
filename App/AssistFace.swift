@@ -210,9 +210,10 @@ struct Countdown: View {
             .background {
                 GeometryReader { button in
                     Color.clear.task {
+                        let (pointer, height) = model.pointerInWindow()
                         let delay = SharedPill.countdownDelay(
                             inChat: inChat, replacingTyping: model.replacingTyping, action: button.frame(in: .global),
-                            pointer: model.pointerInWindow(), panelHeight: PillPanel.size.height)
+                            pointer: pointer, panelHeight: height)
                         if delay > .zero {
                             do { try await Task.sleep(for: delay) } catch { return }
                         }

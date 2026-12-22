@@ -1,0 +1,137 @@
+import MorseShell
+import SwiftUI
+
+/// What there is to read or click under the camera. The notch's edge uncovers it on the way
+/// down, so it's laid out at its final size from the start.
+struct NotchWords: View {
+    let face: NotchFace
+    let model: PillPanel.Model
+    let camera: CGSize
+    let width: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            switch face {
+            case .resting, .listening, .handsFree, .working, .pasted, .locked(_, explains: false),
+                .assistant(.listening("")):
+                EmptyView()
+            case .offer: below { line(model.opensChat || model.key.isEmpty ? "Message Morse" : model.key) }
+            case .locked(let app, explains: true):
+                below {
+                    Text(Pill.lockMessage(app: app, key: model.key)).font(Look.callout).lineLimit(2)
+                        .multilineTextAlignment(.center).padding(.horizontal, Look.Space.x24).frame(height: 38)
+                }
+            case .hint(let key): below { line(Pill.hintMessage(key: key, tapKey: model.key)) }
+            case .download(let download): below { DownloadFace(download: download).frame(height: 20) }
+            case .cleaning(let provider): below { line(Pill.cleaningMessage(provider: provider)) }
+            case .problem(let problem):
+                below {
+                    ProblemFace(problem: problem, model: model, marked: false)
+                        .padding(.horizontal, Look.Space.x8).frame(height: 40)
+                }
+            case .copied(let text, let revision): below { copied(text, revision: revision) }
+            case .assistant(let assist): below { assistant(assist) }
+            case .chat(let pill):
+                NotchChat(model: model, pill: pill, turns: model.chat)
+                    // Zero, not nothing, lets it be shorter than its words while the edge comes down.
+                    .frame(minHeight: 0, maxHeight: .infinity, alignment: .bottom)
+                    // Turns come out of the black under the camera, and older ones sink back into it.
+                    .mask {
+                        VStack(spacing: 0) {
+                            Color.clear.frame(height: camera.height)
+                            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                                .frame(height: NotchForm.gap + Look.Space.x12)
+                            Color.black
+                        }
+                    }
+                    .transition(arrival(after: 0.08))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func below(@ViewBuilder _ content: () -> some View) -> some View {
+        content()
+            .frame(width: width)
+            .padding(.top, camera.height + NotchForm.gap)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .transition(arrival(after: 0.14))
+    }
+
+    private func line(_ text: String, keeping end: Text.TruncationMode = .middle) -> some View {
+        Text(text).font(Look.callout).lineLimit(1).truncationMode(end).contentTransition(.opacity)
+            .padding(.horizontal, Look.Space.x24).frame(height: 20)
+    }
+
+    @ViewBuilder private func assistant(_ assist: Pill.Assist) -> some View {
+        switch assist {
+        // What's heard grows at its end: keep the newest words.
+        case .listening(let heard): line(heard, keeping: .head)
+        case .working(let step): line(step, keeping: .tail)
+        case .ended(_, let text, _): line(text, keeping: .tail)
+        case .saying(let step, let words, _):
+            VStack(spacing: 0) {
+                line(step, keeping: .tail)
+                Text(words).font(Look.callout).opacity(0.72).lineLimit(1).padding(.horizontal, Look.Space.x24)
+            }
+        case .confirming, .live:
+            AssistFace(assist: assist, model: model).padding(.horizontal, Look.Space.x8).frame(height: 40)
+        }
+    }
+
+    private func copied(_ text: String, revision: Bool) -> some View {
+        HStack(spacing: Look.Space.x12) {
+            VStack(alignment: .leading, spacing: Look.Space.x2) {
+                Text(verbatim: text).font(Look.bodyStrong).lineLimit(1).privacySensitive()
+                Text(revision ? "Revision copied. Select the original first." : "Copied to your clipboard")
+                    .font(Look.callout).opacity(0.62)
+            }
+            Spacer(minLength: 0)
+            Text("⌘V").font(Look.label).foregroundStyle(.black)
+                .padding(.horizontal, Look.Space.x12).frame(height: 26).background(.white, in: Capsule())
+        }
+        .padding(.leading, 68).padding(.trailing, Look.Space.x24).padding(.top, Look.Space.x6)
+        .frame(height: 46)
+    }
+
+    /// Words wait for the face to slide clear of them, and leave at once.
+    private func arrival(after delay: Double) -> AnyTransition {
+        .asymmetric(
+            insertion: .opacity.animation(.easeOut(duration: 0.16).delay(reduceMotion ? 0 : delay)),
+            removal: .opacity.animation(.easeOut(duration: 0.05)))
+    }
+}
+
+/// The conversation and its field, hanging from the camera. It's as tall as what was said,
+/// so a new chat is just the field.
+private struct NotchChat: View {
+    let model: PillPanel.Model
+    let pill: Pill
+    /// The panel clears its chat on close. Keep the outgoing view's turns for its fade.
+    let turns: [Chat.Turn]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if !turns.isEmpty {
+                ChatBubbles(
+                    model: model, turns: turns, composing: model.composing, answering: model.answering, fits: true
+                )
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { model.transcriptHeight = $0 }
+            }
+            switch pill {
+            case .chat(let compose): ComposeFace(compose: compose, model: model)
+            case .problem(let problem):
+                ProblemFace(problem: problem, model: model, marked: false).padding(
+                    [.horizontal, .bottom], Look.Space.x12)
+            case .download(let download): DownloadFace(download: download).padding(.bottom, Look.Space.x12)
+            default: EmptyView()
+            }
+        }
+        .frame(width: ChatCardGlass.width)
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
+            if model.atTop, model.showsChat { model.cardHeight = height }
+        }
+    }
+}

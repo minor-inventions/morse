@@ -252,9 +252,10 @@
         /// is behind it, for live screenshots of the glass. Each distributed notification
         /// `fyi.savi.morse.pill-stage`, object "<name>", shows one of
         /// `DoCoordinator.snapshotSessions`' names, "chat" or "chat-midrun" (made-up
-        /// conversation), and "off" puts back what Morse is really doing. Debug builds only.
+        /// conversation), a dictation state named in `stage`, and "off" puts back what Morse is
+        /// really doing. Debug builds only.
         func watchPillStage() {
-            guard ProcessInfo.processInfo.environment["MORSE_PILL_STAGE"] == "1" else { return }
+            guard AppDefaults.staging else { return }
             log.notice("pill stage: states can be shown on request")
             DistributedNotificationCenter.default().addObserver(
                 forName: .init("fyi.savi.morse.pill-stage"), object: nil, queue: .main
@@ -267,6 +268,17 @@
         private func stage(_ name: String) {
             pill.showsChat = false
             if name == "off" { return snapshotPillDone() }
+            let dictation: [String: Pill] = [
+                "lock": .locked("Terminal"), "hint": .hint("⌥Space"), "download": .download(.downloading(0.42)),
+                "problem": .problem(.micWontStart), "problem-fix": .problem(.pasteNotAllowed),
+                "live": .assistant(.live(started: .now, step: "Reading the page")),
+                "chat-new": .chat(.ready), "hold": .listening,
+            ]
+            if let shown = dictation[name] {
+                pill.showsChat = name == "chat-new"
+                _ = snapshotPill(shown, level: 0.6)
+                return
+            }
             if name == "chat" || name == "chat-midrun" {
                 // The made-up conversation is drawn only, never put in history.
                 let running = name == "chat-midrun"

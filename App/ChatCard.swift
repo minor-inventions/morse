@@ -15,7 +15,10 @@ struct ChatBubbles: View {
     let composing: Bool
     /// The card waits for a request: a question's answers show, to click.
     let answering: Bool
+    /// As tall as its turns, up to the card's height, rather than always that tall.
+    var fits = false
     @State private var unfolded: Set<String> = []
+    @State private var tall: CGFloat = 0
 
     var body: some View {
         let currentPill = model.chatPill
@@ -34,11 +37,12 @@ struct ChatBubbles: View {
             }
             .frame(width: ChatCardGlass.textWidth)
             .padding(.vertical, Look.Space.x16)
-            .frame(minHeight: CardInset.chatHeight, alignment: .bottom)
+            .frame(minHeight: fits ? nil : CardInset.chatHeight, alignment: .bottom)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { tall = $0 }
         }
         .defaultScrollAnchor(.bottom)
         .scrollIndicators(.never)
-        .frame(width: ChatCardGlass.width, height: CardInset.chatHeight)
+        .frame(width: ChatCardGlass.width, height: fits ? min(tall, CardInset.chatHeight) : CardInset.chatHeight)
         .environment(\.colorScheme, .dark)
         // Start each new request at the bottom, even after reading older history.
         .id(turns.last?.id)

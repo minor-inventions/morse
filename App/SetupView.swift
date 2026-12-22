@@ -189,12 +189,12 @@ struct SetupView: View {
         case .goodbye:
             VStack(spacing: 16) {
                 Spacer()
-                heading("I’ll be down here.", compact)
-                Text("Look for Morse at the bottom of your screen.")
+                heading(model.pill.atTop ? "I’ll be up here." : "I’ll be down here.", compact)
+                Text("Look for Morse at the \(model.pill.atTop ? "top" : "bottom") of your screen.")
                     .font(Look.setupBody).foregroundStyle(Look.windowHint)
                 Spacer()
                 companion(width: 68)
-                Image(systemName: "arrow.down")
+                Image(systemName: model.pill.atTop ? "arrow.up" : "arrow.down")
                     .font(.title2).foregroundStyle(Look.windowHint).accessibilityHidden(true)
             }
             .multilineTextAlignment(.center)
@@ -296,7 +296,10 @@ struct SetupView: View {
                     note("Preparing speech recognition…")
                 } else {
                     note(Setup.tryIt(tap: tapKey, hold: model.holdKey, download: download))
-                    note("Watch the dot at the bottom of your screen turn into bars that move with your voice.")
+                    note(
+                        model.pill.atTop
+                            ? "Watch the top of your screen: bars open there and move with your voice."
+                            : "Watch the dot at the bottom of your screen turn into bars that move with your voice.")
                 }
                 let activeKey = listening && !model.trigger.isHandsFree ? model.holdKey ?? key : key
                 Text(activeKey).font(Look.pageTitle).padding(12)

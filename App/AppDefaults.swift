@@ -27,8 +27,10 @@ enum AppDefaults {
     static let captureRequested: Bool = {
         let environment = ProcessInfo.processInfo.environment
         return environment["MORSE_SNAPSHOTS"] != nil || environment["MORSE_SNAPSHOT_FILM"] != nil
-            || environment["MORSE_PILL_STAGE"] == "1"
+            || staging
     }()
+    /// `MORSE_PILL_STAGE`: made-up states on the real screen, wherever Morse would show there.
+    static let staging = ProcessInfo.processInfo.environment["MORSE_PILL_STAGE"] == "1"
 
     static let snapshotting = launch == .snapshot
     /// A Debug film without an output folder checks signed startup without showing the pill or loading speech.

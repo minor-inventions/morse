@@ -137,16 +137,24 @@ public enum Pill: Equatable, Sendable {
         var size = drawn
         switch pill {
         case .idle, .locked: size = CGSize(width: max(drawn.width, 100), height: max(drawn.height, 30))
-        // A request's ending opens the chat on click.
-        case .handsFree, .problem, .hint, .assistant(.confirming), .assistant(.live), .assistant(.ended): break
         // The card open: the whole panel, so a click beside it closes it.
         case .chat: return panel
-        case .assistant(.working), .assistant(.saying):
-            guard canReply else { return nil }
-        case .copied, .listening, .working, .cleaning, .download, .assistant: return nil
+        default: guard pill.takesClicks(canReply: canReply) else { return nil }
         }
         return CGRect(
             x: panel.midX - size.width / 2, y: panel.minY + shadowRoom, width: size.width, height: size.height)
+    }
+
+    /// Whether there's something to click.
+    public func takesClicks(canReply: Bool) -> Bool {
+        switch self {
+        // A request's ending opens the chat on click.
+        case .idle, .locked, .handsFree, .problem, .hint, .chat, .assistant(.confirming), .assistant(.live),
+            .assistant(.ended):
+            true
+        case .assistant(.working), .assistant(.saying): canReply
+        case .copied, .listening, .working, .cleaning, .download, .assistant(.listening): false
+        }
     }
 
     /// Loudness (RMS) as 0...1 for the level bars, on a log scale so a soft voice
