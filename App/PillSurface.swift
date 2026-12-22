@@ -16,6 +16,19 @@ struct PillSurface: View {
     }
 
     var body: some View {
+        material.overlay {
+            if !solid, stage.face == .voice {
+                PillShape().strokeBorder(
+                    LinearGradient(
+                        colors: [.white.opacity(0.28), .clear, Look.visualLine.opacity(0.64)],
+                        startPoint: .top, endPoint: .bottom), lineWidth: 1
+                )
+                .allowsHitTesting(false)
+            }
+        }
+    }
+
+    @ViewBuilder private var material: some View {
         if solid {
             PillShape().inset(by: 1)
                 .fill(surface == .frosted ? .white : Look.capsule)

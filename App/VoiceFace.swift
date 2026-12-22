@@ -13,3 +13,41 @@ struct PillCompanion: View {
             .accessibilityHidden(true)
     }
 }
+
+/// Keep the same face through rest, hover, transcription and successful insertion.
+struct DesktopCompanion: View {
+    enum State { case asleep, awake, processing, inserted }
+    let state: State
+    let reduced: Bool?
+
+    private var pose: CompanionPose {
+        var pose = CompanionPose()
+        pose.closed = state == .asleep
+        pose.smiling = state == .inserted
+        return pose
+    }
+
+    var body: some View {
+        HStack(spacing: Look.Space.x8) {
+            MorseFace(
+                height: 15, expression: state == .processing ? .thinking : .rest,
+                pose: pose, reduceOverride: reduced)
+            if state == .inserted {
+                Image(systemName: "checkmark").font(Look.bodyMedium)
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .foregroundStyle(state == .inserted ? Look.visualLine : Look.capsuleInk)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(state == .inserted ? "Text inserted" : "Morse")
+        .accessibilityHidden(state == .processing || state == .awake)
+    }
+
+    private var size: CGSize {
+        switch state {
+        case .asleep: Look.Voice.resting
+        case .inserted: CGSize(width: 76, height: 35)
+        case .awake, .processing: CGSize(width: 21, height: 15)
+        }
+    }
+}

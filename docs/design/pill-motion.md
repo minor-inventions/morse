@@ -13,12 +13,17 @@ to a transcription label. When the text lands it shrinks back to the mark, stays
 moment, then dims.
 
 The idle pill and chat share one clear glass surface (`App/ChatCardGlass.swift`).
-The idle tint is faint and darkens on hover so the label stays readable. Recording
+The sleeping face rests on smoked glass that darkens on hover. Recording
 and other active states use regular glass (`App/PillSurface.swift`) so the mint
 voice bars stay on dark glass, even over a light window. Both use Liquid Glass on
 macOS 26 and later and a tinted material on earlier systems.
 Reduce Transparency or Increase Contrast gives the mark a solid background and a white outline.
 The voice levels move inside the capsule without resizing its glass.
+
+The resting bottom pill has a 100 × 30 pt entry target. Once expanded, only the
+visible capsule keeps it open. A pointer exit starts the 150 ms collapse immediately.
+While expanded, Morse also checks the pointer every 100 ms in case it missed a move.
+The shrinking label's previous size cannot trigger a new hover.
 
 Three parts move, and only these:
 
@@ -82,13 +87,13 @@ ease-out at 150 ms. The old face always leaves in 100 ms. These are `MotionDurat
 | listening → hands-free (a quick tap: let go) | the waveform and timer stay in place | no resize |
 | listening or hands-free → working (let go, or finish) | the waveform becomes a transcription label | no resize |
 | working → cleaning (cleanup slower than 1.5 s) | the capsule fits the provider’s name | change shape |
-| working → idle, pasted | the dots fade to the bright mark as the capsule narrows to the mark's size, still dark; after 450 ms the capsule and mark dim to idle over 300 ms | change shape, then ease |
-| working → copied | show a clipboard confirmation and preview for five seconds without taking focus, then return to idle | change shape, then shrink |
+| working → idle, pasted | the face smiles beside a mint check, then after 450 ms the pill returns to its sleeping pose over 300 ms | change shape, then ease |
+| working → copied | show Copied instead and ⌘V (revisions keep the preview and selection instructions) for five seconds without taking focus, then return to idle | change shape, then shrink |
 | working → idle, nothing heard | shrinks straight to the faint mark | shrink |
 | listening or hands-free → idle (Esc) | shrinks straight to the faint mark | shrink |
 | anything → problem | grows (from idle) or changes shape (mid-dictation) into the message, its fix button and ✕ | grow or change shape |
 | problem → idle (✕, or fixed) | shrinks to the faint mark | shrink |
-| idle ↔ hover | the mark grows into the key's name, and back | hover |
+| idle ↔ hover | the eyes open beside Message Morse or the shortcut, then close on exit | hover |
 | idle ↔ lock (secure input) | the faint capsule turns light and narrows around the lock | change shape |
 | lock ↔ hover | the lock grows into the sentence about secure input | hover |
 | download (first run) | grows into "Downloading… 42%"; the bar fills linearly, a quarter second behind; "Preparing" changes shape | grow, then change shape |

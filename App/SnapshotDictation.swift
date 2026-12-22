@@ -44,11 +44,43 @@
             // Settle the card transition before measuring the smaller desktop surface.
             _ = snapshotPill(.idle, level: 0)
             try? await Task.sleep(for: .milliseconds(950))
+            let opensChat = m.opensChat
+            m.opensChat = true
+            save(panel, "pill-dictation-idle" + look)
+            let center = CGPoint(
+                x: panel.frame.midX, y: panel.frame.minY + PillPanel.chatShadowRoom + Pill.shadowRoom + 12)
+            let outside = CGPoint(x: center.x + 180, y: center.y)
+            pill.snapshotPointer = center
+            pill.sampleSnapshotPointer()
+            await capture("hover", .idle)
+            if !m.stage.hovering || m.drawn.width < 140 {
+                Log.make("snapshots").error("snapshot failed for hover entry")
+            }
+            pill.snapshotPointer = outside
+            pill.sampleSnapshotPointer()
+            if m.stage.hovering { Log.make("snapshots").error("snapshot failed for immediate hover exit") }
+            // Re-enter mid-collapse, then lose the final move event.
+            pill.snapshotPointer = center
+            pill.sampleSnapshotPointer()
+            if !m.stage.hovering { Log.make("snapshots").error("snapshot failed for rapid hover re-entry") }
+            pill.snapshotPointer = outside
+            try? await Task.sleep(for: .milliseconds(380))
+            pill.snapshotPointer = nil
+            save(panel, "pill-dictation-exit" + look)
+            if m.stage.hovering || m.drawn != Look.Voice.resting {
+                Log.make("snapshots").error("snapshot failed for hover exit")
+            }
+            m.opensChat = opensChat
             await capture("hold", .listening)
             click(Look.Voice.listening.width / 2 - ComposeInset.height / 2, ComposeInset.height / 2)
             await capture("hands-free", .handsFree)
             click(-Look.Voice.listening.width / 2 + ComposeInset.height / 2, ComposeInset.height / 2)
             await capture("processing", .working)
+            pill.landed()
+            _ = snapshotPill(.idle, level: 0)
+            try? await Task.sleep(for: .milliseconds(350))
+            save(panel, "pill-dictation-inserted" + look)
+            await capture("clipboard", .copied("An example."))
             var history = RecentDictations()
             history.add(
                 "When should we leave for Sunrise Point?", app: "Morse",

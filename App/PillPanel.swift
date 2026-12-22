@@ -23,6 +23,7 @@ final class PillPanel {
     /// Waits for a pointer on the resting notch to stop, and where it last was.
     private var arriving: Task<Void, Never>?
     private var arrived: CGPoint?
+    private var hoverCheck: Task<Void, Never>?
     private var following: Task<Void, Never>?
     var suspended = false {
         didSet {
@@ -194,6 +195,17 @@ final class PillPanel {
         // the new chat turns with the preceding stage and leave the composer hidden.
         model.motion = Pill.Motion.of(move, reduceMotion: reduceMotion)
         model.stage = stage
+        hoverCheck?.cancel()
+        hoverCheck = nil
+        guard tracksPointer, !model.atTop, stage.hovering else { return }
+        // A move can be lost crossing apps or displays. Check only while expanded.
+        hoverCheck = Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+                guard let self, !self.suspended, !self.model.atTop, self.model.stage.hovering else { return }
+                self.pointerMoved()
+            }
+        }
     }
 
     private func settleLater() {
@@ -226,6 +238,12 @@ final class PillPanel {
             setHovering(on)
         }
         private var hoverOverride: Bool?
+        /// Drive the same hit test and missed-event recovery without moving the Mac's pointer.
+        var snapshotPointer: CGPoint?
+        func sampleSnapshotPointer() {
+            guard snapshotPointer != nil else { return }
+            pointerMoved(arriving: true)
+        }
         var reduceOverride: Bool? {
             get { model.reduceOverride }
             set { model.reduceOverride = newValue }
@@ -266,7 +284,11 @@ final class PillPanel {
             notch?.hide()
             bottom.show(on: screen)
         }
-        guard shown !== before, AppDefaults.launch.acceptsInput else { return }
+        guard AppDefaults.launch.acceptsInput else { return }
+        guard shown !== before else {
+            if !model.atTop, model.stage.hovering { pointerMoved() }
+            return
+        }
         // It changed places, as when the notch's lid closes: the keyboard and the pointer come along.
         before.takeKeys(false)
         shown.takeKeys(model.composing)
@@ -287,18 +309,29 @@ final class PillPanel {
         AppDefaults.shared.string(forKey: PillPosition.key).flatMap(PillPosition.init) ?? .automatic
     }
 
+    private var tracksPointer: Bool {
+        #if DEBUG
+            if snapshotPointer != nil { return true }
+        #endif
+        return AppDefaults.launch.acceptsInput
+    }
+
     /// Only what's drawn takes clicks; they reach the app underneath everywhere else.
     /// `arriving`: the pointer itself moved, rather than something under it.
     private func pointerMoved(arriving moved: Bool = false) {
-        guard AppDefaults.launch.acceptsInput, !suspended else { return }
-        let mouse = NSEvent.mouseLocation
-        let area = model.atTop ? notch?.clickArea : bottom.clickArea
-        let over = area?.contains(mouse) == true || overTypingStep(mouse)
+        guard tracksPointer, !suspended else { return }
+        #if DEBUG
+            let mouse = snapshotPointer ?? NSEvent.mouseLocation
+        #else
+            let mouse = NSEvent.mouseLocation
+        #endif
+        let inside = model.atTop ? notch?.clickArea?.contains(mouse) == true : bottom.contains(mouse)
+        let over = inside || overTypingStep(mouse)
         if model.atTop, notch?.face?.opens == true {
             return arrive(over && NSEvent.pressedMouseButtons == 0 ? mouse : nil, moved: moved)
         }
         arriving?.cancel()
-        if shown.ignoresMouseEvents == over { shown.ignoresMouseEvents = !over }
+        if AppDefaults.launch.acceptsInput, shown.ignoresMouseEvents == over { shown.ignoresMouseEvents = !over }
         #if DEBUG
             if hoverOverride != nil { return }
         #endif

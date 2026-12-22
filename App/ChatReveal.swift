@@ -29,8 +29,8 @@ struct PillBackdrop: View, Animatable {
     }
 
     private var pillTint: CGFloat {
-        if stage.face == .key { return 0.47 }
-        if stage.surface == .faint { return 0.22 }
+        if stage.face == .key { return 0.76 }
+        if stage.surface == .faint { return 0.64 }
         // A running task can open chat and return to a strip of white text.
         if #available(macOS 26, *) { return 0.58 }
         return 0.94

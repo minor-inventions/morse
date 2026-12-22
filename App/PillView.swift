@@ -124,25 +124,22 @@ private struct PillFace: View {
     var body: some View {
         switch face {
         case .mark:
-            HStack(spacing: Look.Space.x4) {
-                Circle().frame(width: 3.75, height: 3.75)
-                PillCompanion(expression: bright ? .landed : .rest, reduceOverride: model.reduceOverride).scaleEffect(
-                    0.75)
-            }.frame(width: Look.Voice.resting.width, height: Look.Voice.resting.height)
-                .foregroundStyle(Look.capsuleInk).opacity(bright ? 1 : 0.65)
-                .accessibilityLabel("Morse")
+            DesktopCompanion(state: bright ? .inserted : .asleep, reduced: model.reduceOverride)
         case .voice:
             DictationControls(model: model, listening: true)
                 .padding(Look.Space.x6)
                 .frame(width: Look.Voice.listening.width, height: Look.Voice.listening.height)
         case .key:
             Button(action: model.click) {
-                Text(model.opensChat ? "Message Morse" : model.key)
-                    .font(Look.callout)
-                    .foregroundStyle(.white.opacity(0.9))
-                    .padding(.horizontal, PillInset.text)
-                    .frame(height: 30)
-                    .contentShape(Capsule())
+                HStack(spacing: Look.Space.x8) {
+                    DesktopCompanion(state: .awake, reduced: model.reduceOverride)
+                    Text(model.opensChat ? "Message Morse" : model.key)
+                        .font(Look.bodyMedium).fixedSize()
+                }
+                .foregroundStyle(Look.capsuleInk)
+                .padding(.horizontal, PillInset.text)
+                .frame(minWidth: 142, minHeight: 37)
+                .contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(model.opensChat ? "Message Morse" : "Talk to Morse")
@@ -195,30 +192,44 @@ private struct PillFace: View {
             .accessibilityLabel(pill == .working ? "Morse is working" : cleaningLabel(pill))
         case .copied:
             if case .copied(let text, let revision) = pill {
-                CopiedLayout {
-                    VStack(spacing: Look.Space.x6) {
-                        Text(verbatim: text)
-                            .font(Look.bodyMedium)
-                            .multilineTextAlignment(.center)
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .privacySensitive()
-                        HStack(spacing: Look.Space.x6) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(Look.success)
-                                .accessibilityHidden(true)
-                            Text(revision ? "Revision copied" : "Copied")
-                            Text("·").accessibilityHidden(true)
-                            Text(revision ? "Select original, then ⌘V" : "⌘V to paste")
-                        }
-                        .font(Look.callout)
-                        .foregroundStyle(Look.capsuleInk.opacity(0.76))
+                if !revision {
+                    HStack(spacing: Look.Space.x8) {
+                        Image(systemName: "clipboard").accessibilityHidden(true)
+                        Text("Copied instead")
+                        Text("⌘V").padding(.horizontal, Look.Space.x6).padding(.vertical, Look.Space.x4)
+                            .background(
+                                Look.capsuleInk.opacity(0.14), in: RoundedRectangle(cornerRadius: Look.Radius.sm))
                     }
+                    .font(Look.bodyMedium).foregroundStyle(Look.capsuleInk)
+                    .padding(.horizontal, Look.Space.x16).frame(height: 42)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Copied instead. Press Command V to paste.")
+                } else {
+                    CopiedLayout {
+                        VStack(spacing: Look.Space.x6) {
+                            Text(verbatim: text)
+                                .font(Look.bodyMedium)
+                                .multilineTextAlignment(.center)
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .privacySensitive()
+                            HStack(spacing: Look.Space.x6) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(Look.success)
+                                    .accessibilityHidden(true)
+                                Text("Revision copied")
+                                Text("·").accessibilityHidden(true)
+                                Text("Select original, then ⌘V")
+                            }
+                            .font(Look.callout)
+                            .foregroundStyle(Look.capsuleInk.opacity(0.76))
+                        }
+                    }
+                    .foregroundStyle(Look.capsuleInk)
+                    .padding(.horizontal, Look.Space.x24)
+                    .padding(.vertical, Look.Space.x12)
+                    .accessibilityElement(children: .combine)
                 }
-                .foregroundStyle(Look.capsuleInk)
-                .padding(.horizontal, Look.Space.x24)
-                .padding(.vertical, Look.Space.x12)
-                .accessibilityElement(children: .combine)
             }
         case .problem:
             if case .problem(let problem) = pill { ProblemFace(problem: problem, model: model) }

@@ -43,8 +43,13 @@ final class BottomPill {
         if window.isVisible { window.orderOut(nil) }
     }
 
-    var clickArea: CGRect? {
-        Pill.clickArea(model.stage.pill, panel: contentFrame, drawn: model.drawn, canReply: model.replyTo != nil)
+    func contains(_ mouse: CGPoint) -> Bool {
+        if model.stage.pill == .idle {
+            return Pill.idleContains(mouse, panel: contentFrame, drawn: model.drawn, expanded: model.stage.hovering)
+        }
+        return Pill.clickArea(
+            model.stage.pill, panel: contentFrame, drawn: model.drawn, canReply: model.replyTo != nil)?
+            .contains(mouse) == true
     }
 
     /// Where the conversation scrolls, on the screen. Nil while the pill has something else.
