@@ -14,11 +14,15 @@ extension ProviderSettings {
     /// Joining Beta only discovers the executable. Leaving invalidates even an
     /// in-flight catalog request, an open selection review or an active planner.
     public func setClaudeCodeAvailable(_ available: Bool) {
+        offersClaudeSetup = available
         if available {
             assistant.offerInstalledClaudeCode(
                 home: FileManager.default.homeDirectoryForCurrentUser, systemRoot: URL(fileURLWithPath: "/"),
                 environment: ProcessInfo.processInfo.environment)
-        } else if assistant.claudeCodePath != nil {
+        } else {
+            assistant.installationTask?.cancel()
+            defaults.removeObject(forKey: Self.claudeChoiceKey)
+            guard assistant.claudeCodePath != nil else { return }
             requests[.claudeCLI] = nil
             catalogs[.claudeCLI] = nil
             issues[.claudeCLI] = nil

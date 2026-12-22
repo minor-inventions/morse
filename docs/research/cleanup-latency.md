@@ -118,3 +118,32 @@ Read 2026-12-07. Vendor claims are marked as such.
 
 None of them stream the cleanup reply into the app. The fast ones get there with a fast
 host or their own model, plus a local path that skips the cloud for easy cases.
+
+## Claude Code with a Claude.ai login
+
+On 2026-12-22, Claude Code 2.1.350 reported a Claude.ai Max login on the Mac mini.
+Discovery took 178 ms. With claude-haiku-5-5, 12 of 12 synthetic inputs produced
+changed text accepted by the prose pipeline before its four-second timeout.
+Median time was 1.34 s. The nearest-rank p95 was the slowest sample, 3.35 s.
+Three passes per input are useful for a first look but too few to establish tail latency.
+
+| Synthetic input | First pass (ms) | Second (ms) | Third (ms) |
+|---|---:|---:|---:|
+| Short | 801 | 817 | 1,011 |
+| Medium | 946 | 1,734 | 1,569 |
+| Long | 3,350 | 2,710 | 2,356 |
+| Self-correction | 1,105 | 1,599 | 880 |
+
+Run `MORSE_CLAUDE_TIMING=1 just test --filter ClaudeCleanupTimingTests` to repeat.
+This uses plan allowance. The test prefers Haiku, then Sonnet. Each request uses
+a fresh process and repeats account checks. The clock covers a fixed transcript
+through the pipeline’s paste decision, including the cleanup prompt, streaming,
+and meaning checks. It excludes real speech recognition and insertion in another
+app. Passing the guards doesn't establish transcription accuracy or billing.
+History polishing uses the selected Assistant model and checks code tokens too.
+
+The long samples would leave the user waiting several seconds. Keep this an
+explicit history action while evaluating automatic cleanup. Anthropic describes
+[subscription usage](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan)
+and [the conditions for running Claude Code](https://code.claude.com/docs/en/legal-and-compliance)
+separately. The measurement used the installed program's own sign-in.

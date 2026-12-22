@@ -8,6 +8,7 @@ struct HistoryRow: View {
     let keyboardFocus: Bool
     let copied: Bool
     let copy: () -> Void
+    let polish: (() -> Void)?
 
     @State private var hovered = false
     @Environment(\.colorSchemeContrast) private var contrast
@@ -34,6 +35,7 @@ struct HistoryRow: View {
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityActions {
             Button("Copy dictation", action: copy)
+            if let polish { Button("Polish with Claude…", action: polish) }
         }
     }
 
@@ -49,6 +51,10 @@ struct HistoryRow: View {
             Text(entry.date, format: .dateTime.hour().minute())
                 .font(Look.callout, tabular: true).fixedSize()
             Spacer(minLength: 0)
+            if let polish, hovered || selected {
+                Button(action: polish) { actionLabel("Polish with Claude…", symbol: "wand.and.stars") }
+                    .help("Polish with Claude…")
+            }
             Button(action: copy) {
                 actionLabel(copied ? "Copied" : "Copy dictation", symbol: copied ? "checkmark" : "doc.on.doc")
             }

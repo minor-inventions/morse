@@ -86,6 +86,7 @@ public final class ProviderSettings {
     private var judgmentRequests: [ProviderConnection: UUID] = [:]
     /// A problem to show beside a provider: "Model unavailable", "Can’t check right now".
     var issues: [ProviderItem: String] = [:]
+    public internal(set) var offersClaudeSetup = false
     let defaults: UserDefaults
     private let credentials: ProviderCredentials
     var requests: [ProviderItem: UUID] = [:]
@@ -319,6 +320,7 @@ public final class ProviderSettings {
             let account = profile(item)
             if case .chatGPT = item, account?.status != .ready { return false }
             assistant.apply(choice, profile: account)
+            rememberClaudeChoice(choice)
         }
         return true
     }

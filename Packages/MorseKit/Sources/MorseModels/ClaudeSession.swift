@@ -196,7 +196,7 @@ enum CLIError {
     static let changed = AssistantError.notSetUp("Claude Code account changed. Restart Morse and reload models.")
     static let installationChanged = AssistantError.notSetUp(
         "Claude Code changed. Restart Morse and reload models.")
-    static let signIn = AssistantError.notSetUp("Check your Claude Code sign-in in Terminal.")
+    static let signIn = AssistantError.notSetUp("Sign in with Claude Code to continue.")
     static let incompatible = AssistantError.notSetUp("This Claude Code version is incompatible.")
     static let configuration = AssistantError.notSetUp("Check Claude Code settings in Terminal.")
     static let customizations = AssistantError.notSetUp("Morse requires Claude Code without hooks or tool servers.")

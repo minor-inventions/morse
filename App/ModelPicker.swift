@@ -39,6 +39,9 @@ struct ModelPicker: View {
                 }
             }
         }
+        if task == .assistant, settings.offersClaudeSetup, !settings.visibleProviders.contains(.claudeCLI) {
+            Button("Use Claude…") { navigation.push(.editor(.assistant, .claudeCLI)) }.settingsLink()
+        }
         // Only where something can be added: today, cleanup and the assistant.
         if !settings.addable(for: task).isEmpty {
             Button("Other providers…") { navigation.push(.add(task)) }.settingsLink()
@@ -125,6 +128,8 @@ struct ModelPicker: View {
     @ViewBuilder private func extraOptions(_ item: ProviderItem, choices: [ProviderChoice]) -> some View {
         if case .chatGPT(let id?) = item {
             PlanCatalogControls(settings: settings, id: id, empty: choices.isEmpty)
+        } else if item == .claudeCLI {
+            Button("Check Claude Code…") { navigation.push(.editor(.assistant, item)) }.settingsLink()
         } else if item != .onDevice {
             HStack(spacing: Look.Space.x12) {
                 if case .api(let provider) = item, settings.canUse(provider),

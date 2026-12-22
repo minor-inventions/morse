@@ -95,8 +95,8 @@ package final class AgentProcess {
 
     /// A short-lived probe has no input and returns one document, possibly across
     /// several lines. Drain before waiting for exit so a full pipe cannot deadlock it.
-    func response(limit: Int) throws -> (data: Data, status: Int32) {
-        try input.fileHandleForWriting.close()
+    func response(limit: Int, keepInputOpen: Bool = false) throws -> (data: Data, status: Int32) {
+        if !keepInputOpen { try input.fileHandleForWriting.close() }
         let file = output.fileHandleForReading.fileDescriptor
         var data = Data()
         var bytes = [UInt8](repeating: 0, count: 4096)

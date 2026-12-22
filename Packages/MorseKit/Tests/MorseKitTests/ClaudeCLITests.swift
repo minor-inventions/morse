@@ -189,7 +189,7 @@ import Testing
             ),
             (
                 #"{"type":"assistant","error":"authentication_failed"}"#,
-                .notSetUp("Check your Claude Code sign-in in Terminal.")
+                CLIError.signIn
             ),
             (#"{"type":"assistant","error":"model_not_found"}"#, .badModel),
             (#"{"type":"assistant","error":"billing_error"}"#, .busy),

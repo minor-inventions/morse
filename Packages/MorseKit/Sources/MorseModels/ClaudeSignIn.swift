@@ -2,8 +2,8 @@ import Foundation
 
 /// Decode only non-secret status fields. Details that distinguish two accounts stay
 /// in memory for this connection. Settings shows only the sign-in method.
-struct ClaudeSignIn: Decodable, Equatable {
-    enum Method: String, Decodable {
+struct ClaudeSignIn: Codable, Equatable {
+    enum Method: String, Codable {
         case claude = "claude.ai", oauth = "oauth_token", key = "api_key"
         case helper = "api_key_helper", thirdParty = "third_party"
 
@@ -67,7 +67,13 @@ struct ClaudeSignIn: Decodable, Equatable {
 
 /// The CLI reports its effective destination. Show only a fixed label in Settings.
 /// No credential value belongs in the comparison, a diagnostic or persisted preferences.
-struct ClaudeRoute: Equatable {
+struct ClaudeRoute: Equatable, Encodable {
+    var canRemember: Bool {
+        signIn.authMethod == .claude && label == "Claude.ai"
+            && signIn.email?.isEmpty == false && signIn.orgId?.isEmpty == false
+            && signIn.apiKeySource == nil
+    }
+
     static let clouds = [
         "BEDROCK": "bedrock", "VERTEX": "vertex", "FOUNDRY": "foundry", "MANTLE": "mantle",
         "ANTHROPIC_AWS": "anthropicAws", "ANTHROPIC_GOOGLE_CLOUD": "anthropicGoogleCloud",
