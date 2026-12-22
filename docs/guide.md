@@ -14,7 +14,8 @@ Look for Morse’s two eyes on a warm paper square in Finder. The same face appe
 the menu bar. The dot beside it changes to sound bars while Morse listens, three dots
 while it works, and `!` when something goes wrong. A pill at the bottom of the screen
 shows what Morse is doing even in full-screen apps. On a screen with a notch, the notch
-itself opens instead, and nothing shows at rest: stop the pointer on the notch and click.
+itself opens instead. Click the small face below the camera or pause there to see the shortcut
+or chat prompt. In full screen the face tucks away. Pause on the camera to bring it back.
 **Settings → General → Show Morse** moves Morse to the top or the bottom of every screen.
 Without a notch, push the pointer to the middle of the top edge. Wherever this guide says
 the pill, it means whichever one you use. On first launch Morse

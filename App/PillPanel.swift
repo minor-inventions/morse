@@ -24,6 +24,7 @@ final class PillPanel {
     private var arriving: Task<Void, Never>?
     private var arrived: CGPoint?
     private var hoverCheck: Task<Void, Never>?
+    private var presentation: NSKeyValueObservation?
     private var following: Task<Void, Never>?
     var suspended = false {
         didSet {
@@ -123,6 +124,9 @@ final class PillPanel {
         let replace: @Sendable (Notification) -> Void = { [weak self] _ in
             MainActor.assumeIsolated { self?.follow() }
         }
+        presentation = NSApp.observe(\.currentSystemPresentationOptions) { [weak self] _, _ in
+            Task { @MainActor in self?.follow() }
+        }
         // A click in another app takes the keyboard back: the card closes.
         let closes: @Sendable (Notification) -> Void = { [weak self] _ in
             MainActor.assumeIsolated {
@@ -203,12 +207,12 @@ final class PillPanel {
         model.stage = stage
         hoverCheck?.cancel()
         hoverCheck = nil
-        guard tracksPointer, !model.atTop, stage.hovering else { return }
+        guard tracksPointer, stage.hovering else { return }
         // A move can be lost crossing apps or displays. Check only while expanded.
         hoverCheck = Task { [weak self] in
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
-                guard let self, !self.suspended, !self.model.atTop, self.model.stage.hovering else { return }
+                guard let self, !self.suspended, self.model.stage.hovering else { return }
                 self.pointerMoved()
             }
         }
@@ -284,7 +288,11 @@ final class PillPanel {
         {
             if !model.atTop { model.atTop = true }
             bottom.hide()
-            notch.place(housing)
+            let options = NSApp.currentSystemPresentationOptions
+            notch.place(
+                housing.presented(
+                    fullScreen: options.contains(.fullScreen) || options.contains(.hideMenuBar),
+                    desktop: NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder"))
         } else {
             if model.atTop { model.atTop = false }
             notch?.hide()
@@ -292,7 +300,7 @@ final class PillPanel {
         }
         guard AppDefaults.launch.acceptsInput else { return }
         guard shown !== before else {
-            if !model.atTop, model.stage.hovering { pointerMoved() }
+            if model.atTop ? notch?.face == .resting : model.stage.hovering { pointerMoved() }
             return
         }
         // It changed places, as when the notch's lid closes: the keyboard and the pointer come along.
@@ -334,6 +342,10 @@ final class PillPanel {
         let inside = model.atTop ? notch?.clickArea?.contains(mouse) == true : bottom.contains(mouse)
         let over = inside || overTypingStep(mouse)
         if model.atTop, notch?.face?.opens == true {
+            // The tab accepts a click immediately. Only expansion waits for a dwell.
+            if notch?.showsTab == true, shown.ignoresMouseEvents == inside, AppDefaults.launch.acceptsInput {
+                shown.ignoresMouseEvents = !inside
+            }
             return arrive(over && NSEvent.pressedMouseButtons == 0 ? mouse : nil, moved: moved)
         }
         arriving?.cancel()

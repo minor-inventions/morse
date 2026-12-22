@@ -12,6 +12,27 @@ struct PillPlaceTests {
         id: 2, frame: CGRect(x: 1512, y: -200, width: 2560, height: 1440), notch: nil, menuBar: 25)
     static let notch = PillPlace.top(PillHousing(screen: 1, rect: laptop.notch!, camera: true))
 
+    @Test("The face adds depth only under the camera and recedes in full screen")
+    func restingTab() {
+        let camera = PillHousing(Self.laptop)
+        for (desktop, depth) in [(true, 18), (false, 16)] {
+            let tab = camera.presented(fullScreen: false, desktop: desktop)
+            #expect(tab.idleDepth == CGFloat(depth))
+            #expect(
+                tab.restingArea == CGRect(x: 663.5, y: 950 - CGFloat(depth), width: 185, height: 33 + CGFloat(depth)))
+            let hidden = tab.presented(fullScreen: true, desktop: desktop)
+            #expect(hidden == camera)
+            #expect(!hidden.restingArea.contains(CGPoint(x: 756, y: 949)))
+        }
+    }
+
+    @Test("An external display keeps just its top edge target")
+    func edgeTarget() {
+        let edge = PillHousing(Self.monitor).presented(fullScreen: false, desktop: true)
+        #expect(edge.idleDepth == 0)
+        #expect(edge.restingArea == CGRect(x: 2742, y: 1238, width: 100, height: 4))
+    }
+
     @Test("Automatic uses a real notch and leaves every other screen the bottom pill")
     func automatic() {
         #expect(PillPosition.automatic.place(on: Self.laptop) == Self.notch)
