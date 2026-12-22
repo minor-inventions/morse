@@ -165,12 +165,10 @@ public struct InsightsPage: Equatable, Sendable {
             comparison = "first week"
         } else if lastWeek == 0 {
             comparison = "none the week before"
+        } else if let change = InsightsSummary.weekChange(thisWeek, from: lastWeek) {
+            comparison = "\(change) from \(number(lastWeek))"
         } else {
-            let change = Int((Double(thisWeek - lastWeek) / Double(lastWeek) * 100).rounded())
-            comparison =
-                change > 0
-                ? "up \(change)% from \(number(lastWeek))"
-                : change < 0 ? "down \(-change)% from \(number(lastWeek))" : "the same as the week before"
+            comparison = "the same as the week before"
         }
         let dictationCount = week.reduce(0) { $0 + $1.dictations }
         dictations = number(dictationCount)

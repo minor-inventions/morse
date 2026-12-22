@@ -276,7 +276,9 @@ app identifier. Widen the window to see how you're doing beside the list: your w
 minute (after 2 minutes of timed talking in the last 7 days), this week's words against the 7 days
 before, and code names Morse spelled right (left out while there are none). Before there's a
 speed, this week's words come first, with "Speed shows after 2 min of talking" and how much
-is timed so far ("· 38 s so far"): words filled in from history have no timing.
+is timed so far in whole seconds ("· 38 s so far"). Words filled in from history have
+no timing. A change that rounds to zero percent shows as “up less than 1%” or
+“down less than 1%”. Only identical counts show as the same.
 Under the numbers, every day since you started is written as Morse code, one line per
 7 days ending today: a light day (under 600 words) is a dot, a heavier day a longer dash,
 a day off a gap. Today's mark is red. Nothing in the column moves.
@@ -992,7 +994,7 @@ Morse never monitors typing. Saving a suggested spelling writes it to Dictionary
 What it pastes stays on the clipboard, so ⌘V pastes it again, marked so clipboard managers
 like Raycast, Maccy and Paste don't keep it, and never sent to your other devices through
 Universal Clipboard. After a private paste Morse restores the previous clipboard
-on this Mac only, or clears it if it was marked as a password too. A newer copy wins.
+on this Mac only, or clears it if it was marked as a password too. A newer copy wins, even between two private pastes.
 
 The Anthropic API connection uses the key you choose in Morse. On Beta and in standalone Debug builds of Morse Dev,
 **Claude Code** uses the installed program’s own sign-in and configured provider.

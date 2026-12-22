@@ -30,6 +30,28 @@ struct InsightsPageTests {
         InsightsPage(totals, taught: taught, now: now, calendar: calendar, locale: locale)
     }
 
+    @Test("Progress never reaches two minutes before speed appears", arguments: [119.5, 119.99])
+    func almostTimed(seconds: Double) throws {
+        var totals = DailyTotals()
+        totals.add(said(300, seconds: seconds), at: now, calendar: calendar)
+        let summary = try #require(InsightsSummary(totals, now: now, calendar: calendar))
+        #expect(summary.untilSpeed?.hasSuffix("1 min 59 s so far") == true)
+        #expect(page(totals).measured.hasSuffix("1 min 59 s so far"))
+    }
+
+    @Test("Small changes keep their direction on every surface", arguments: [999, 1001])
+    func smallChange(words: Int) throws {
+        var totals = DailyTotals()
+        totals.add(said(1000), at: now - 7 * day, calendar: calendar)
+        totals.add(said(words, seconds: 300), at: now, calendar: calendar)
+        let direction = words < 1000 ? "down" : "up"
+        let summary = try #require(InsightsSummary(totals, now: now, calendar: calendar))
+        let card = try #require(ShareCard(totals, now: now, calendar: calendar))
+        #expect(summary.weekLabel == "words this week, \(direction) less than 1%")
+        #expect(page(totals).comparison == "\(direction) less than 1% from 1,000")
+        #expect(card.printout(calendar: calendar, locale: locale).facts.first?.text == summary.weekLabel)
+    }
+
     @Test("This week's key lines: words against the week before, dictations, code names, taught, today")
     func week() {
         var totals = DailyTotals()

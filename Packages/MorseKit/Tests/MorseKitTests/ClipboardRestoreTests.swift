@@ -79,6 +79,26 @@ struct ClipboardRestoreTests {
         #expect(board.types?.contains(Inserter.concealed) == false)
     }
 
+    @Test("A copy between private pastes wins even before the restore task wakes")
+    @MainActor func consecutivePrivatePastes() {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        #expect(Inserter.copy("original", to: board))
+        let saved = Inserter.snapshot(board)
+        let first = PromisedText("first")
+        Inserter.offer(first, on: board, concealed: true)
+        let previous = Inserter.PrivatePaste(changeCount: board.changeCount, saved: saved)
+        #expect(Inserter.snapshot(board, replacing: previous) == saved)
+        #expect(first.firstRead == nil)
+
+        #expect(Inserter.copy("newer", to: board))
+        let updated = Inserter.snapshot(board, replacing: previous)
+        Inserter.offer(PromisedText("second"), on: board, concealed: true)
+        Inserter.restore(updated, to: board, ifUnchanged: board.changeCount)
+        #expect(board.string(forType: .string) == "newer")
+        #expect(board.types?.contains(Inserter.concealed) == false)
+    }
+
     @Test("A newer copy survives even an immediate rollback")
     @MainActor func rollbackAfterCopy() {
         let board = NSPasteboard(name: NSPasteboard.Name("morse-test-\(UUID().uuidString)"))
