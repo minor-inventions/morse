@@ -129,8 +129,8 @@ public enum Inserter {
     }
 
     /// Ordinary text only. A secret needs a verified paste and clipboard restoration.
-    @discardableResult public static func copy(_ text: String) -> Bool {
-        put(text, on: NSPasteboard.general, concealed: false)
+    @discardableResult public static func copy(_ text: String, to board: NSPasteboard = .general) -> Bool {
+        put(text, on: board, concealed: false)
     }
 
     /// This Mac only: Universal Clipboard never hands a dictation to the user's iPhone

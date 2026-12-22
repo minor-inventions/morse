@@ -312,7 +312,8 @@ picture; **Save Image…** saves the same PNG; **Share** opens the Mac's share m
 Mail, AirDrop and the rest, with Copy Image and Save Image… at the top). Esc closes it. It
 isn't there in a week you haven't dictated.
 
-Select a row, press ↑ or ↓ to move, then press ⌘C or Return to copy.
+In the menu bar, click a dictation or use ↑ and ↓ to select one and press ⌘C or Return.
+The menu closes once Morse copies the text.
 Hover over the sleeping face to see **Message Morse** or your dictation shortcut.
 Move away to collapse the pill. A mint smile and checkmark briefly confirm insertion.
 The bottom pill shows a waveform and elapsed time while you dictate. Click the

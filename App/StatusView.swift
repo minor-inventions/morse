@@ -1,7 +1,6 @@
 import MorseDictation
 import MorseShell
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// What you see when you click the mark in the menu bar: what Morse is doing, when
 /// there's something to say; the last few dictations as a tight list; menu commands.
@@ -11,10 +10,8 @@ struct StatusView: View {
     let model: AppModel
     let updates: Updates
     @Environment(\.openWindow) private var openWindow
-    @Environment(\.dismiss) private var dismiss
     @State private var selected: RecentDictations.Entry.ID?
     @State private var hovered: RecentDictations.Entry.ID?
-    @State private var copied: RecentDictations.Entry.ID?
     @State private var fixing: RecentDictations.Entry?
     @FocusState private var focused: Bool
 
@@ -53,6 +50,7 @@ struct StatusView: View {
             // Kept in memory since the counts last changed: opening the popover counts nothing.
             if let insights = model.insights {
                 PopoverInsightRow(insights: insights) {
+                    StatusMenu.dismiss()
                     MainWindow.open(with: openWindow, at: PopoverInsightRow.page)
                 }
                 Hairline().padding(.vertical, 6)
@@ -60,19 +58,19 @@ struct StatusView: View {
             AssistantSwitchRow(model: model)
             MenuItem("Open Morse") { MainWindow.open(with: openWindow, at: .home) }
             MenuItem("Export Diagnostics…") {
-                dismiss(); model.exportDiagnostics()
+                model.exportDiagnostics()
             }
             #if DEBUG
                 if model.diagnostics.capture.session != nil {
                     if !model.diagnostics.capture.items.isEmpty {
                         MenuItem("Save Visual Replay…") {
-                            dismiss(); model.saveReplay()
+                            model.saveReplay()
                         }
                     }
                     MenuItem("Discard Visual Capture") { model.diagnostics.capture.clear() }
                 } else {
                     MenuItem("Capture Visuals for Replay…") {
-                        dismiss(); model.confirmCapture()
+                        model.confirmCapture()
                     }
                 }
             #endif
@@ -113,7 +111,10 @@ struct StatusView: View {
             }
             .foregroundStyle(Look.ink)
             if let fix = model.currentProblem?.fix {
-                Button(fix.label) { model.fixProblem() }.morseButton(primary: true)
+                Button(fix.label) {
+                    StatusMenu.dismiss()
+                    model.fixProblem()
+                }.morseButton(primary: true)
             }
             if let loading = model.speechModels.loading {
                 ModelProgress(loading: loading)
@@ -141,7 +142,7 @@ struct StatusView: View {
         VStack(spacing: 0) {
             ForEach(entries) { entry in
                 DictationRow(
-                    entry: entry, highlighted: entry.id == (hovered ?? selected), copied: entry.id == copied
+                    entry: entry, highlighted: entry.id == (hovered ?? selected)
                 )
                 .onTapGesture { copy(entry) }
                 .onHover { inside in
@@ -168,14 +169,12 @@ struct StatusView: View {
             fixing = entry
             return .handled
         }
-        .onKeyPress(.return) {
-            guard let entry = entries.first(where: { $0.id == selected }) else { return .ignored }
+        .onKeyPress(keys: [.return, "c"]) { key in
+            guard key.key == .return || key.modifiers == .command,
+                let entry = entries.first(where: { $0.id == selected })
+            else { return .ignored }
             copy(entry)
             return .handled
-        }
-        .onCopyCommand {
-            guard let entry = entries.first(where: { $0.id == selected }) else { return [] }
-            return [NSItemProvider(object: entry.text as NSString)]
         }
     }
 
@@ -183,7 +182,6 @@ struct StatusView: View {
         fixing = nil
         selected = nil
         hovered = nil
-        copied = nil
     }
 
     private func move(_ step: Int) -> KeyPress.Result {
@@ -195,25 +193,20 @@ struct StatusView: View {
     }
 
     private func copy(_ entry: RecentDictations.Entry) {
-        guard Inserter.copy(entry.text) else {
-            copied = nil
-            return
-        }
-        selected = entry.id
-        copied = entry.id
-        Task {
-            try? await Task.sleep(for: .seconds(1.5))
-            if copied == entry.id { copied = nil }
-        }
+        #if DEBUG
+            let board = WindowTrace.on ? WindowTrace.clipboard : NSPasteboard.general
+        #else
+            let board = NSPasteboard.general
+        #endif
+        if Inserter.copy(entry.text, to: board) { StatusMenu.dismiss() }
     }
 
     #if DEBUG
-        /// Snapshots only: start with a row selected, copied, or being fixed.
+        /// Snapshots only: start with a row selected or being fixed.
         private func pickForSnapshot() {
             guard let row = model.snapshotPopoverRow, entries.indices.contains(row.index) else { return }
             model.snapshotPopoverRow = nil
             selected = entries[row.index].id
-            if row.copied { copied = selected }
             if row.fixing { fixing = entries[row.index] }
         }
     #endif
@@ -224,7 +217,6 @@ struct StatusView: View {
 private struct DictationRow: View {
     let entry: RecentDictations.Entry
     let highlighted: Bool
-    let copied: Bool
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -237,7 +229,7 @@ private struct DictationRow: View {
                 .truncationMode(.tail)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(copied ? "Copied" : age)
+            Text(age)
                 .font(Look.callout, tabular: true)
                 .foregroundStyle(Look.quiet)
                 .fixedSize()
@@ -249,7 +241,7 @@ private struct DictationRow: View {
         .help(entry.app)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(entry.text)
-        .accessibilityValue(copied ? "Copied" : [entry.app, age].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityValue([entry.app, age].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(highlighted ? [.isButton, .isSelected] : .isButton)
         .accessibilityHint("Copies it")
     }
@@ -303,7 +295,10 @@ private struct MenuItem: View {
     }
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            StatusMenu.dismiss()
+            action()
+        } label: {
             HStack(spacing: 8) {
                 Text(title).foregroundStyle(Look.ink)
                 Spacer(minLength: 8)
