@@ -291,10 +291,9 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             for (name, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
                 NSApp.appearance = appearance
                 for (state, row) in [
-                    ("said", nil), ("selected", (index: 1, copied: false, fixing: false)),
-                    ("copied", (index: 0, copied: true, fixing: false)),
-                    ("fix", (index: 0, copied: false, fixing: true)),
-                ] as [(String, (index: Int, copied: Bool, fixing: Bool)?)] {
+                    ("said", nil), ("selected", (index: 1, fixing: false)),
+                    ("fix", (index: 0, fixing: true)),
+                ] as [(String, (index: Int, fixing: Bool)?)] {
                     model.showForSnapshot(recent: made, totals: Self.madeUpTotals)
                     model.snapshotPopoverRow = row
                     await shootPopover(folder.appendingPathComponent("popover-\(state)\(name).png"))
@@ -332,7 +331,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             var said = RecentDictations()
             said.add("Open mor se and check the popover.", app: "Notes")
             model.showForSnapshot(recent: said)
-            model.snapshotPopoverRow = (index: 0, copied: false, fixing: true)
+            model.snapshotPopoverRow = (index: 0, fixing: true)
             model.snapshotPick = (from: 1, to: 2, typed: "Morse")
             guard let button = MenuBarPopover.statusButton else { return log.error("no status item") }
             button.performClick(nil)

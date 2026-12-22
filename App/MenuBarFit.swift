@@ -45,3 +45,20 @@ struct MenuBarFit: ViewModifier {
         }
     }
 }
+
+@MainActor enum StatusMenu {
+    // Let MenuBarExtra toggle its own presentation state. Hiding the panel
+    // directly leaves the next status item click trying to dismiss it again.
+    static func dismiss() {
+        Self.statusButton?.performClick(nil)
+    }
+
+    static var statusButton: NSStatusBarButton? {
+        func find(_ view: NSView?) -> NSStatusBarButton? {
+            guard let view else { return nil }
+            if let button = view as? NSStatusBarButton { return button }
+            return view.subviews.lazy.compactMap(find).first
+        }
+        return NSApp.windows.lazy.compactMap { find($0.contentView) }.first
+    }
+}

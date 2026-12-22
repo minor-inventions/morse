@@ -336,9 +336,8 @@ final class AppModel {
         @ObservationIgnored var snapshotHomeAppID: String?
         /// Snapshots only: the Insights page's day under the pointer (board frame P1).
         var snapshotInsightsDay: Date?
-        /// Snapshots only: the popover row to start on, and whether it shows as copied
-        /// or opens to fix a word.
-        @ObservationIgnored var snapshotPopoverRow: (index: Int, copied: Bool, fixing: Bool)?
+        /// Snapshots only: the popover row to start on, and whether to open Fix a Word.
+        @ObservationIgnored var snapshotPopoverRow: (index: Int, fixing: Bool)?
         /// Snapshots only: the setup screen's state, and what's on its try-it page.
         var snapshotSetup: Setup.Page?
         var snapshotAccess: SetupView.Access?

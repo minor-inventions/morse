@@ -10,6 +10,7 @@
     struct WindowTrace: ViewModifier {
         let model: AppModel
         static let snapshotsFolder = ProcessInfo.processInfo.environment["MORSE_SNAPSHOTS"]
+        static let clipboard = NSPasteboard.withUniqueName()
         static let on = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_WINDOWS"] != nil
         @Environment(\.openWindow) private var openWindow
         private let log = Log.make("snapshots")
@@ -111,7 +112,54 @@
                 Screen.capture(
                     area: area, to: URL(fileURLWithPath: folder).appendingPathComponent("popover-shrunk.png"))
             }
-            button.performClick(nil)
+            func click(_ panel: NSWindow, y: CGFloat) {
+                let point = NSPoint(x: panel.frame.width / 2, y: y)
+                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    guard
+                        let event = NSEvent.mouseEvent(
+                            with: type, location: point, modifierFlags: [],
+                            timestamp: ProcessInfo.processInfo.systemUptime,
+                            windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+                    else { return }
+                    panel.sendEvent(event)
+                }
+            }
+            defer { Self.clipboard.releaseGlobally() }
+            click(panel, y: panel.frame.height - Look.Row.compact / 2)
+            try? await Task.sleep(for: .seconds(1))
+            let copied = Self.clipboard.string(forType: .string) == "Hey what's up."
+            results.append(copied && !panel.isVisible ? "Copy dismissed popover" : "FAILED copy dismissal")
+            for (key, code) in [("\r", UInt16(36)), ("c", UInt16(8))] {
+                guard MenuBarPopover.window == nil else { break }
+                MenuBarPopover.statusButton?.performClick(nil)
+                try? await Task.sleep(for: .seconds(1))
+                guard let menu = MenuBarPopover.window else { return results + ["FAILED reopening for copy"] }
+                Self.clipboard.clearContents()
+                func press(_ text: String, _ keyCode: UInt16) {
+                    NSEvent.keyEvent(
+                        with: .keyDown, location: .zero, modifierFlags: text == "c" ? .command : [],
+                        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: menu.windowNumber,
+                        context: nil, characters: text, charactersIgnoringModifiers: text,
+                        isARepeat: false, keyCode: keyCode
+                    ).map(menu.sendEvent)
+                }
+                press("\u{F701}", 125)  // Down selects the newest dictation.
+                try? await Task.sleep(for: .milliseconds(100))
+                press(key, code)
+                try? await Task.sleep(for: .seconds(1))
+                let pass = Self.clipboard.string(forType: .string) == "Hey what's up." && !menu.isVisible
+                let label = key == "c" ? "⌘C" : "Return"
+                results.append(pass ? "\(label) dismissed popover" : "FAILED \(label) copy dismissal")
+            }
+            if MenuBarPopover.window == nil { MenuBarPopover.statusButton?.performClick(nil) }
+            try? await Task.sleep(for: .seconds(1))
+            guard let reopened = MenuBarPopover.window else { return results + ["FAILED reopening menu"] }
+            // The debug menu has Settings, Capture and Export between Quit and Open Morse.
+            click(reopened, y: Look.Row.compact * 4.5 + 3 * Look.Space.x4)
+            try? await Task.sleep(for: .milliseconds(500))
+            let dismissed = !reopened.isVisible && MainWindow.window != nil
+            results.append(dismissed ? "Open Morse dismissed popover" : "FAILED Open Morse dismissal")
+            if reopened.isVisible { button.performClick(nil) }
             return results
         }
     }
@@ -155,13 +203,6 @@
             NSApp.windows.first { $0.isVisible && $0 is NSPanel && !($0 is PillWindow) && type(of: $0) != NSPanel.self }
         }
 
-        static var statusButton: NSStatusBarButton? {
-            func find(_ view: NSView?) -> NSStatusBarButton? {
-                guard let view else { return nil }
-                if let button = view as? NSStatusBarButton { return button }
-                return view.subviews.lazy.compactMap(find).first
-            }
-            return NSApp.windows.lazy.compactMap { find($0.contentView) }.first
-        }
+        static var statusButton: NSStatusBarButton? { StatusMenu.statusButton }
     }
 #endif
