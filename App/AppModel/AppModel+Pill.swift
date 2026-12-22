@@ -4,7 +4,7 @@ import MorseDictation
 import MorseShell
 import MorseSpeech
 
-/// The pill at the bottom of the screen.
+/// The pill, at the bottom of the screen or in the notch.
 extension AppModel {
     /// Shows the phase in the pill, and reads the voice level 20 times a second while
     /// listening. Each state reads only its own audio source.
@@ -41,15 +41,18 @@ extension AppModel {
                     dictation: snapshotQuestion ? .idle : dictationPill, session: session, chatOpen: chatOpen),
             progress: progress,
             replyTo: doing.drawing || doing.drive || doing.call != nil ? nil : doing.session.runningID)
-        if phase == .listening, AppDefaults.launch.acceptsInput {
+        if phase == .listening || doing.hearing, AppDefaults.launch.acceptsInput {
             guard levels == nil else { return }
             levels = Task { [weak self] in
                 while !Task.isCancelled {
                     guard let self else { return }
                     let loudness: Float
-                    switch phase {
-                    case .listening: loudness = self.dictation.loudness(lastSeconds: 0.05)
-                    default: return
+                    if phase == .listening {
+                        loudness = dictation.loudness(lastSeconds: 0.05)
+                    } else if doing.hearing {
+                        loudness = doing.mic.loudness(lastSeconds: 0.05)
+                    } else {
+                        return
                     }
                     pill.level(Pill.level(loudness))
                     try? await Task.sleep(for: .milliseconds(50))

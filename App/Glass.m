@@ -14,10 +14,11 @@ static MorseLensResult tune(CALayer *layer, NSDictionary<NSString *, NSNumber *>
             if (![keys containsObject:key]) return MorseLensResultUnsupported;
             NSString *path = [@"filters.glassBackground." stringByAppendingString:key];
             NSNumber *current = [layer valueForKeyPath:path];
-            if (![current isKindOfClass:NSNumber.class] || !isfinite(current.doubleValue)) {
+            // A listed input with no value yet is only off.
+            if (current && (![current isKindOfClass:NSNumber.class] || !isfinite(current.doubleValue))) {
                 return MorseLensResultUnsupported;
             }
-            if (fabs(current.doubleValue - profile[key].doubleValue) > 0.001) changes[path] = profile[key];
+            if (!current || fabs(current.doubleValue - profile[key].doubleValue) > 0.001) changes[path] = profile[key];
         }
         for (NSString *path in changes) [layer setValue:changes[path] forKeyPath:path];
         for (NSString *path in changes) {
@@ -32,6 +33,21 @@ static MorseLensResult tune(CALayer *layer, NSDictionary<NSString *, NSNumber *>
         if (result != MorseLensResultPending) return result;
     }
     return MorseLensResultPending;
+}
+
+CALayer *MorseFindLens(CALayer *layer) {
+    @try {
+        for (NSObject *filter in layer.filters) {
+            if ([filter respondsToSelector:NSSelectorFromString(@"name")] &&
+                [[filter valueForKey:@"name"] isEqual:@"glassBackground"]) return layer;
+        }
+        for (CALayer *child in layer.sublayers) {
+            CALayer *found = MorseFindLens(child);
+            if (found) return found;
+        }
+    } @catch (NSException *exception) {
+    }
+    return nil;
 }
 
 MorseLensResult MorseApplyChatLens(CALayer *layer, NSDictionary<NSString *, NSNumber *> *profile) {

@@ -1,0 +1,85 @@
+import AppKit
+import MorseShell
+import Observation
+
+extension PillPanel {
+    /// What the view draws. Changed only through `PillPanel`.
+    @Observable final class Model {
+        /// What's shown, whether the pointer is over it, and the moment after a paste.
+        var stage = PillStage()
+        /// How the last change moves (docs/design/pill-motion.md).
+        var motion = Pill.Motion.of(.none, reduceMotion: false)
+        /// Recent voice levels, 0...1, oldest first: seven bars.
+        var levels = [Double](repeating: 0, count: 7)
+        /// The key to name when hovering, like ⌥Space.
+        var key = ""
+        /// The pill's size as drawn, so only it takes clicks.
+        @ObservationIgnored var drawn = CGSize.zero {
+            // A new size after a state change: re-check whether the pointer is over it.
+            didSet { drawnChanged() }
+        }
+        @ObservationIgnored var drawnChanged: () -> Void = {}
+        @ObservationIgnored var click: () -> Void = {}
+        @ObservationIgnored var endLive: () -> Void = {}
+        @ObservationIgnored var fix: () -> Void = {}
+        @ObservationIgnored var dismiss: () -> Void = {}
+        @ObservationIgnored var cancel: () -> Void = {}
+        @ObservationIgnored var now: () -> Void = {}
+        /// The pointer in the window that shows, from its bottom left, and that window's height.
+        @ObservationIgnored var pointerInWindow: () -> (CGPoint, height: CGFloat) = { (.zero, 0) }
+        @ObservationIgnored var replacingTyping = false
+        var reduceOverride: Bool?
+        /// It shows in the notch rather than in the bottom pill. Only that one draws.
+        var atTop = false
+        /// The notch's card as tall as what's in it, and how much of that is the conversation.
+        var cardHeight: CGFloat = 0 {
+            didSet { drawnChanged() }
+        }
+        @ObservationIgnored var transcriptHeight: CGFloat = 0
+        /// Clicking the idle pill opens the chat, rather than starting dictation.
+        var opensChat = false
+        /// The chat above the card, oldest first.
+        var chat: [Chat.Turn] = []
+        var canvas: VisualPanel?
+        var expansion = Chat.Expansion()
+        var canExpand: Bool {
+            if case .assistant(.confirming) = chatPill { return false }
+            return chat.last?.driving != true
+        }
+        @ObservationIgnored var typingAreas: [CGRect] = [] {
+            didSet { drawnChanged() }
+        }
+        /// The chat shows: the card is open, or a request sent from it runs.
+        var showsChat: Bool {
+            get { chatOrigin != nil }
+            set { chatOrigin = newValue ? stage : nil }
+        }
+        /// Keep the hover tint and material when the field takes focus.
+        private(set) var chatOrigin: PillStage?
+        /// What's written in the card.
+        var editor = Chat.Draft()
+        var replyTo: UUID?
+        var progress: Pill?
+        var chatPill: Pill { progress ?? stage.pill }
+        /// The card's field shows.
+        var composing: Bool { if case .chat = stage.pill { true } else { false } }
+        /// Answers take a click only while the card waits for a request: never mid-dictation, and
+        /// not over words written in the field, which a click would throw away.
+        var answering: Bool {
+            stage.pill == .chat(.ready) && draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        var draft: String {
+            get { editor.text }
+            set { editor.edit(newValue, during: replyTo) }
+        }
+        /// The dictation key, named in the mic's tooltip.
+        var dictationKey = ""
+        @ObservationIgnored var send: (String) -> Void = { _ in }
+        /// One of a question's answers, clicked.
+        @ObservationIgnored var answer: (String) -> Void = { _ in }
+        @ObservationIgnored var close: () -> Void = {}
+        @ObservationIgnored var clearChat: () -> Void = {}
+        /// The card's mic: dictation into the card, hands-free.
+        @ObservationIgnored var dictate: () -> Void = {}
+    }
+}

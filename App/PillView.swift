@@ -16,19 +16,15 @@ struct PillView: View {
         size: CGSize(width: ChatCardGlass.width, height: CardInset.chatHeight), hasComposer: false)
 
     var body: some View {
-        let card: Bool = if case .chat = model.stage.pill { true } else { false }
+        let card = model.composing
         let runInChat: Bool = if case .assistant = model.stage.pill { model.showsChat } else { false }
-        // Answers take a click only while the card waits for a request: never mid-dictation, and
-        // not over words written in the field, which a click would throw away.
-        let waiting: Bool = if case .chat(.ready) = model.stage.pill { true } else { false }
-        let ready = waiting && model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let reveal = ChatMotion(motion: model.motion)
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             ZStack(alignment: .bottom) {
                 if model.showsChat {
                     VStack(spacing: 0) {
-                        ChatBubbles(model: model, turns: model.chat, composing: card, answering: ready)
+                        ChatBubbles(model: model, turns: model.chat, composing: card, answering: model.answering)
                             .padding(.bottom, runInChat ? 0 : Look.Space.x4)
                         if !runInChat {
                             capsule(inset: !card).padding(.bottom, card ? 0 : Look.Space.x12)
@@ -249,14 +245,18 @@ private struct PillFace: View {
     }
 }
 
-private struct ProblemFace: View {
+struct ProblemFace: View {
     let problem: Problem
     let model: PillPanel.Model
+    /// The notch has the mark beside the camera already.
+    var marked = true
 
     var body: some View {
         HStack(spacing: 8) {
-            Mark.problem.view(height: Look.Space.x16).foregroundStyle(Look.capsuleInk)
-                .accessibilityHidden(true)
+            if marked {
+                Mark.problem.view(height: Look.Space.x16).foregroundStyle(Look.capsuleInk)
+                    .accessibilityHidden(true)
+            }
             // Two lines rather than cut off mid-sentence.
             Text(problem.message)
                 .font(Look.callout)
@@ -296,7 +296,7 @@ private struct ProblemFace: View {
     }
 }
 
-private struct DownloadFace: View {
+struct DownloadFace: View {
     let download: Pill.Download
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 

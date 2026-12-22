@@ -102,6 +102,7 @@ final class DoCoordinator {
 
     /// In the pill: listening, working, or the ending.
     var visible: Bool { call != nil || shown.phase != .idle }
+    var hearing: Bool { if case .listening = session.phase { true } else { false } }
 
     var holdsEscape: Bool {
         AssistantShortcut.catchesEscape(

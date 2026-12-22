@@ -2,7 +2,7 @@
 
 The pill is the one thing Morse shows while you work. This is how it
 gets from one state to the next. Code: `Packages/MorseKit/Sources/MorseShell/PillMotion.swift`
-(the rules, tested), `App/PillView.swift` (the drawing), `App/PillPanel.swift` (the window).
+(the rules, tested), `App/PillView.swift` (the drawing), `App/BottomPill.swift` (its window), `App/PillPanel.swift` (what shows, and where).
 
 ## The idea: one shape
 
@@ -196,6 +196,26 @@ Click the working pill in Background mode to open the card and reply.
   face replacing it.
 - The click area is the size the capsule is heading for, not its size mid-animation.
 
+## In the notch
+
+On a screen with a notch, or any screen with Show Morse
+set to the top, everything above shows at the top instead (`App/NotchView.swift`, its words
+in `App/NotchWords.swift`, its shapes and glass in `App/NotchGlass.swift`). `PillPlace.swift`
+decides where, from what macOS says about the screen, and gives every state a face there, so
+Morse is only ever in one place. A take that began in the notch stays there until it ends.
+
+- It grows out of the camera's own black. The sides are straight, black thins downward into
+  clear glass, and only the bottom edge catches light. Words always sit on the black.
+- The row beside the camera is Morse: the dot, bars, dots or a result mark on the left, the
+  face on the right. Words and buttons come down below it.
+- At rest nothing is drawn. A pointer that stops on the notch for 140 ms opens it (one passing
+  over it doesn't), and a click does what clicking the pill does. Without a notch, only the top
+  2 pt of the screen count, so the menu bar still works, and the lock shows only on hover.
+- The chat is as tall as its conversation, up to the card's 360 pt, so a new one is only the
+  field. Its bottom edge brings the words down out of the camera.
+- It opens on a spring of 460 ms (the chat 480 ms, with half the bounce) and closes in 340 ms.
+  Reduce Motion changes its size at once.
+
 ## Seeing it
 
 ```bash
@@ -216,6 +236,9 @@ are filmed again four times slower. The second stitches them into an MP4 and a G
 to see the card open from rest, after hover and during hover, then reverse mid-spring.
 The same scene closes onto a running task and reopens. Use `chat-reduced` for the hover crossfade.
 The stitching script rejects either chat film if an entire frame is transparent.
+
+`just run MORSE_PILL_STAGE=1` holds the states named in
+`App/Do/DoSnapshots.swift` on the real screen, in the notch when it has one.
 
 To judge the feel, watch the slow versions, then the real-speed ones, then dictate
 for a day. Things a film can't show: whether 200 ms feels instant under your own finger,

@@ -30,6 +30,8 @@ final class DoMicrophone {
 
     var recording: Bool { capture != nil }
 
+    func loudness(lastSeconds: Double) -> Float { capture?.recorder.loudness(lastSeconds: lastSeconds) ?? 0 }
+
     func start(
         queue: DispatchQueue, engine: any SpeechToText, source: any AudioSource = Microphone(),
         report: @escaping @MainActor (Event) -> Void

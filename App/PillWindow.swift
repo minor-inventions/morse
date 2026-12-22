@@ -11,10 +11,65 @@ extension NSView {
     }
 }
 
-/// The pill's window: never key, but while the card is open.
-final class PillWindow: NSPanel {
+/// A panel that's never key, but while there's something to type in it.
+class PillWindow: NSPanel {
     var takesKeys = false
     override var canBecomeKey: Bool { takesKeys }
+}
+
+/// The pill's window, at either end of the screen: clear and floating over every app.
+final class PlaceWindow: PillWindow {
+    init(size: CGSize) {
+        super.init(
+            contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered, defer: false)
+        isFloatingPanel = true
+        level = .statusBar
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        backgroundColor = .clear
+        isOpaque = false
+        hasShadow = false
+        hidesOnDeactivate = false
+        isReleasedWhenClosed = false
+        animationBehavior = .none
+        // Clicks go to whatever is under the window, except while the pointer is over the pill.
+        ignoresMouseEvents = true
+    }
+
+    // AppKit would push a window at the top of the screen below the menu bar.
+    override func constrainFrameRect(_ rect: NSRect, to screen: NSScreen?) -> NSRect { rect }
+
+    /// The card takes the keyboard while it's open, without making Morse the active app;
+    /// closed, the keyboard goes back to the app in front.
+    func takeKeys(_ on: Bool) {
+        guard on != takesKeys else { return }
+        takesKeys = on
+        if on {
+            makeKey()
+            focusField()
+        } else {
+            resignKey()
+        }
+    }
+
+    /// The card's text field takes the keyboard. SwiftUI's focus doesn't reach a field in a
+    /// panel that's key while another app stays active, so it's set here, once the card is
+    /// in the panel: the next turn of the main loop, or a few later when the card changes windows.
+    private func focusField() {
+        Task {
+            for _ in 0..<10 {
+                await Task.yield()
+                guard takesKeys else { return }
+                if let field = contentView?.firstSubview(of: NSTextField.self) {
+                    // Else macOS opens its AutoFill panel under the card.
+                    field.isAutomaticTextCompletionEnabled = false
+                    makeFirstResponder(field)
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+        }
+    }
 }
 
 /// Hosts the pill. Takes the first click, so the pill works without Morse being

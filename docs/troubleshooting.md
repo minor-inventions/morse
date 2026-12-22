@@ -1,7 +1,7 @@
 # Troubleshooting
 
 When something goes wrong, `!` appears beside Morse’s face in the menu bar.
-The pill at the bottom of the screen says what happened, usually with a button
+The pill, or the notch on a screen that has one, says what happened, usually with a button
 that fixes it. This page covers what that button can’t.
 
 ## Permissions

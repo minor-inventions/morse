@@ -13,7 +13,11 @@ This describes `main`. Some of it hasn't reached a release yet; each release's n
 Look for Morse’s two eyes on a warm paper square in Finder. The same face appears in
 the menu bar. The dot beside it changes to sound bars while Morse listens, three dots
 while it works, and `!` when something goes wrong. A pill at the bottom of the screen
-shows what Morse is doing even in full-screen apps. On first launch Morse
+shows what Morse is doing even in full-screen apps. On a screen with a notch, the notch
+itself opens instead, and nothing shows at rest: stop the pointer on the notch and click.
+**Settings → General → Show Morse** moves Morse to the top or the bottom of every screen.
+Without a notch, push the pointer to the middle of the top edge. Wherever this guide says
+the pill, it means whichever one you use. On first launch Morse
 downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
 macOS then compiles the model for your Mac's Neural Engine: up to two minutes
 on an M1 Pro. It compiles it again after a macOS update, or after it clears caches to free
@@ -28,7 +32,7 @@ my words**. Only that text goes to the model you chose. A plan or API may charge
 usage. **Just this once** leaves future dictations alone. **Use for dictation** lets you
 review and enable cleanup for future dictations. The optional GitHub link opens the public
 project in your browser. When you choose **Done**, look at the bottom center of your
-screen. The pill shows your shortcut. Tap it to start talking and tap again to finish,
+screen, or at its notch. Morse shows your shortcut there. Tap it to start talking and tap again to finish,
 or hold your dictation shortcut and release to paste.
 
 Choose **Open Morse** from the menu bar. The sidebar has five tabs for
@@ -108,7 +112,7 @@ keeps the recording going. Esc still cancels.
 
 **Where the text goes.** For a modifier alone, Morse checks that the same app is
 still in front before recording. When Morse detects there’s no text field to paste
-into, it copies the full dictation and shows a preview at the bottom of the screen
+into, it copies the full dictation and shows a preview in the pill
 for five seconds. Click a text field and press ⌘V to paste. Morse also copies
 ordinary dictation if you switch apps or it can’t verify the original app.
 In T3 Code and some other editors and terminals, Morse still tries to paste when
@@ -447,7 +451,7 @@ you to choose a model; continue with ChatGPT again or pick another account.
 By default, hold **⌃⇧Space**, say what you want done, and let go. If Morse captures less than
 a quarter second of audio, it reminds you to hold the shortcut and skips transcription. "Open
 gmail" opens Gmail in your browser; "reply on my way to this message" clicks, types and sends.
-The words show in the pill at the bottom of the screen, the one dictation uses, as you say
+The words show in the pill, the one dictation uses, as you say
 them, then each step as Morse takes it. What Morse says about the request is written there and
 read aloud with the voice on this Mac; turn off **Speak replies** (Settings → Assistant) to
 only read it. Esc stops it reading. A request over 30 seconds is dropped, never carried out
@@ -491,7 +495,7 @@ move. With Reduce Motion, the marks fade in and the magnet appears only at the d
 Background actions leave your pointer alone.
 
 **Typing instead.** Once you’ve picked a model, choose **Assistant → Open Chat** in Morse
-or click the pill at the bottom of the screen. Both open the same floating chat. To ask
+or click the pill. Both open the same floating chat. To ask
 about a particular window, bring it forward and click the pill or hold the Assistant
 shortcut. Morse doesn’t read its own windows. Above the
 message field you’ll see your recent requests, the steps Morse took (click to expand them)

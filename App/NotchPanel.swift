@@ -1,0 +1,122 @@
+import AppKit
+import MorseShell
+import SwiftUI
+
+/// Morse at the top of a screen: the notch grows into whatever it has to say. `PillPanel`
+/// decides when it shows.
+@MainActor
+final class NotchPanel {
+    let window = PlaceWindow(size: NotchForm.room)
+    private let model: PillPanel.Model
+    private let onPointer: () -> Void
+    private var housing: PillHousing?
+    private var host: PillHost<NotchView>?
+    private var closing: Task<Void, Never>?
+    private var isShown = false
+
+    init(model: PillPanel.Model, onPointer: @escaping () -> Void) {
+        self.model = model
+        self.onPointer = onPointer
+        // Above the menu bar's own items.
+        window.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
+    }
+
+    /// At rest there's only the camera: the window leaves, and its view waits for the next take.
+    func place(_ housing: PillHousing) {
+        let rests = face(on: housing) == .resting
+        if rests { hide() } else { closing?.cancel() }
+        prepare(housing)
+        guard !rests else { return }
+        isShown = true
+        if !window.isVisible { window.orderFrontRegardless() }
+    }
+
+    /// Lets it shrink back into the camera, then takes the window away.
+    func hide(now: Bool = false) {
+        guard isShown || now else { return }
+        isShown = false
+        window.ignoresMouseEvents = true
+        closing?.cancel()
+        if now { return window.orderOut(nil) }
+        closing = Task { [window] in
+            try? await Task.sleep(for: .milliseconds(420))
+            // It may have opened again just as the wait ended.
+            if !Task.isCancelled { window.orderOut(nil) }
+        }
+    }
+
+    private func prepare(_ housing: PillHousing) {
+        guard self.housing != housing else { return }
+        self.housing = housing
+        let width = max(NotchForm.room.width, housing.rect.width + 2 * NotchForm.side + 80)
+        let height = housing.rect.height + NotchForm.room.height
+        window.setFrame(
+            CGRect(x: housing.rect.midX - width / 2, y: housing.rect.maxY - height, width: width, height: height),
+            display: false)
+        let view = NotchView(model: model, housing: housing)
+        // The same view carries on when its screen changes, so an open chat keeps its focus.
+        if let host { return host.rootView = view }
+        let host = PillHost(rootView: view)
+        self.host = host
+        host.sizingOptions = []
+        host.safeAreaRegions = []
+        host.onPointer = onPointer
+        window.contentView = host
+    }
+
+    var face: NotchFace? { housing.map(face(on:)) }
+
+    private func face(on housing: PillHousing) -> NotchFace {
+        NotchFace(model.stage, chat: model.showsChat, camera: housing.camera)
+    }
+
+    /// The whole shape takes clicks where it has something to click. At rest that's where the
+    /// pointer opens it: the camera, or the very edge of a screen without one, so the menu bar
+    /// there still works.
+    var clickArea: CGRect? {
+        guard let housing else { return nil }
+        let face = face(on: housing)
+        if face.opens {
+            return housing.camera
+                ? housing.rect.insetBy(dx: 0, dy: -1)
+                : CGRect(x: housing.rect.minX, y: housing.rect.maxY - 2, width: housing.rect.width, height: 4)
+        }
+        guard face != .pasted, model.stage.pill.takesClicks(canReply: model.replyTo != nil) else { return nil }
+        let form = NotchForm(face, housing, card: model.cardHeight)
+        let bottom = housing.rect.maxY - form.height
+        if model.showsChat, !model.composing, case .assistant = model.stage.pill {
+            // Only the conversation's last row, so a run's own clicks can land under the rest.
+            return CGRect(
+                x: housing.rect.midX - model.drawn.width / 2, y: bottom, width: model.drawn.width,
+                height: model.drawn.height)
+        }
+        return CGRect(
+            x: housing.rect.midX - form.width / 2, y: bottom, width: form.width, height: form.height + 1)
+    }
+
+    /// Where the conversation scrolls, on the screen.
+    var transcript: CGRect? {
+        guard let housing else { return nil }
+        return CGRect(
+            x: housing.rect.midX - ChatCardGlass.width / 2,
+            y: housing.rect.minY - NotchForm.gap - model.transcriptHeight, width: ChatCardGlass.width,
+            height: model.transcriptHeight)
+    }
+}
+
+extension PillScreen {
+    @MainActor init(_ screen: NSScreen) {
+        let depth = screen.safeAreaInsets.top
+        var notch: CGRect?
+        if depth > 0, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea,
+            right.minX > left.maxX
+        {
+            notch = CGRect(
+                x: left.maxX, y: screen.frame.maxY - depth, width: right.minX - left.maxX, height: depth)
+        }
+        let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
+        self.init(
+            id: number?.uint32Value ?? 0, frame: screen.frame, notch: notch,
+            menuBar: screen.frame.maxY - screen.visibleFrame.maxY)
+    }
+}
