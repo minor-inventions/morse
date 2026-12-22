@@ -145,6 +145,18 @@ public enum Pill: Equatable, Sendable {
             x: panel.midX - size.width / 2, y: panel.minY + shadowRoom, width: size.width, height: size.height)
     }
 
+    /// The larger entry target makes the small mark easy to find. Never let the
+    /// previous face's measurement reopen it while the label is shrinking.
+    public static func idleContains(_ point: CGPoint, panel: CGRect, drawn: CGSize, expanded: Bool) -> Bool {
+        guard expanded, drawn.width >= 100 else {
+            return clickArea(.idle, panel: panel, drawn: .zero)?.contains(point) == true
+        }
+        let radius = drawn.height / 2
+        let dx = max(0, abs(point.x - panel.midX) - (drawn.width / 2 - radius))
+        let dy = point.y - (panel.minY + shadowRoom + radius)
+        return dx * dx + dy * dy <= radius * radius
+    }
+
     /// The mic is on and the bars follow it.
     public var hears: Bool {
         switch self {

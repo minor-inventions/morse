@@ -38,7 +38,8 @@ struct DictationControls: View {
                 }.help("Finish dictating").accessibilityLabel("Finish dictating")
             } else {
                 HStack(spacing: Look.Space.x8) {
-                    Mark.working.view(height: Look.Space.x16).foregroundStyle(Look.visualLine)
+                    DesktopCompanion(state: .processing, reduced: model.reduceOverride)
+                    Image(systemName: "ellipsis").accessibilityHidden(true)
                     Text("Transcribing…").font(Look.callout).fixedSize()
                 }.frame(maxWidth: .infinity)
             }

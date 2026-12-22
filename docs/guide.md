@@ -112,8 +112,8 @@ keeps the recording going. Esc still cancels.
 
 **Where the text goes.** For a modifier alone, Morse checks that the same app is
 still in front before recording. When Morse detects there’s no text field to paste
-into, it copies the full dictation and shows a preview in the pill
-for five seconds. Click a text field and press ⌘V to paste. Morse also copies
+into, it copies the full dictation. The bottom pill shows **Copied instead** and ⌘V
+for five seconds. The camera notch keeps a preview. Click a text field and press ⌘V to paste. Morse also copies
 ordinary dictation if you switch apps or it can’t verify the original app.
 In T3 Code and some other editors and terminals, Morse still tries to paste when
 focus is unclear because these apps can accept text without reporting a field. The check can’t tell
@@ -306,12 +306,14 @@ Mail, AirDrop and the rest, with Copy Image and Save Image… at the top). Esc c
 isn't there in a week you haven't dictated.
 
 Select a row, press ↑ or ↓ to move, then press ⌘C or Return to copy.
+Hover over the sleeping face to see **Message Morse** or your dictation shortcut.
+Move away to collapse the pill. A mint smile and checkmark briefly confirm insertion.
 The bottom pill shows a waveform and elapsed time while you dictate. Click the
 mint square to finish, release a held shortcut or tap again in hands-free mode.
 Click **×** while recording or transcribing to discard this take. This prevents
 delivery but can’t recall text already sent for cleanup. At the camera notch,
 hover during hands-free recording to reveal **Finish**.
-On macOS 26 and later, the voice pill uses monochrome Liquid Glass. For a solid pill,
+On macOS 26 and later, the voice pill uses dark Liquid Glass with a mint edge during recording. For a solid pill,
 turn on **Reduce transparency** or **Increase contrast** in System Settings →
 Accessibility → Display.
 
