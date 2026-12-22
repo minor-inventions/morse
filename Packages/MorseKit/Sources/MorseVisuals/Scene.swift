@@ -20,6 +20,7 @@ public struct Scene: Codable, Equatable, Sendable {
         public let dx: Double?
         public let dy: Double?
         public let pulse: Bool?
+        public let part: String?
     }
     // A restored scene is always an inert, size-checked JPEG. Source is session-only.
     public internal(set) var extraControls: [String] = []
@@ -116,7 +117,13 @@ public struct Scene: Codable, Equatable, Sendable {
             v.count <= 24, v.allSatisfy({ abs($0) <= 1e12 }), m.count <= 120,
             control.map(Flow.valid) ?? true
         else { throw VisualError.limit }
+        guard objectNames.count <= 32 else { throw VisualError.limit }
         for mark in m {
+            if let name = mark.part {
+                guard kind == .art, Flow.valid(name), name.count <= 48,
+                    name == name.trimmingCharacters(in: .whitespaces)
+                else { throw VisualError.invalid }
+            }
             let p = mark.p
             guard p.count <= 160, p.allSatisfy({ abs($0) <= 3000 }), abs(mark.dx ?? 0) <= 1200,
                 abs(mark.dy ?? 0) <= 1200, (0.1...80).contains(mark.width ?? 2),

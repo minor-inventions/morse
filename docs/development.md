@@ -353,12 +353,22 @@ milliseconds, never text.
   include clarifications and failures. Keep first attempts separate from reruns.
   For live drawing conversations, create a fresh output directory and run
   `just run --here MORSE_VISUAL_EVAL="$PWD/.context/conversations" MORSE_CONVERSATIONS=all`.
-  This uses the selected account and model for 50 synthetic five-turn chats,
+  This uses the selected account and model for 100 synthetic five-turn chats,
   up to three at once. Budget for provider charges including retries. Use
   `MORSE_CONVERSATIONS=0,10` for a subset. Wait for the done record in
   conversation.jsonl. The output includes synthetic replies and before/after
   PNGs. Run `just conversation-report .context/conversations` with one or more
   separate run directories for per-model completion, routing and turn latency.
+  Cases 50–99 cover spatial references, named illustrations, chart positions,
+  mechanisms and custom 3D. For cases 60–69, add `MORSE_PICK_OBJECTS=1` to
+  probe the left or right quarter at mid-height and ask “What is this?”
+  This exercises drawing hit testing with synthetic coordinates, without mouse input.
+  A missed pick may mean the drawing missed the probe. For a separate retest,
+  `MORSE_PICK_OBJECTS=nearby` tries up to six additional coordinates within
+  40 points on each axis and records the number of probes. For paired objects,
+  gears and directional charts, the report checks which half contains over
+  two thirds of changed pixels. Review unclear results, especially large gears
+  spanning the center. A side match alone does not prove object identity.
   Inspect flagged cases by ID. Target-word matches can miss synonyms or accept
   wrong answers. Pixel comparisons cover the middle half of the PNG and cannot
   verify the right object changed. For native animations, compare the initial

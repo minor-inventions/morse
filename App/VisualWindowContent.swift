@@ -91,7 +91,20 @@ struct VisualWindowContent: View {
                             drawing.frame(minWidth: proxy.size.width, minHeight: proxy.size.height)
                         }
                     } else {
-                        drawing.fitted(in: proxy.size)
+                        if let scene = flow.scene, scene.kind == .art, !scene.objectNames.isEmpty,
+                            canvas.frame.image == nil
+                        {
+                            drawing.fitted(in: proxy.size).contentShape(Rectangle()).onTapGesture { point in
+                                let scale = min(proxy.size.width / 720, proxy.size.height / 360)
+                                guard scale > 0 else { return }
+                                let local = CGPoint(
+                                    x: (point.x - proxy.size.width / 2) / scale + 360,
+                                    y: (point.y - proxy.size.height / 2) / scale + 180)
+                                canvas.selectPart(scene.object(at: local, value: canvas.value))
+                            }
+                        } else {
+                            drawing.fitted(in: proxy.size)
+                        }
                     }
                 }
                 if let data = flow.scene, let range = data.range {

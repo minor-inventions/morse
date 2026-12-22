@@ -156,6 +156,9 @@ import SwiftUI
     func caption(_ flow: Flow) -> String {
         if let explanation = frame.explanation, frame.focus != nil { return explanation }
         if flow.scene?.kind == .engine { return VisualScene.stages[Int(value) - 1] }
+        if let i = frame.focus, let scene = flow.scene, scene.kind == .art, scene.objectNames.indices.contains(i) {
+            return scene.objectNames[i]
+        }
         if let i = frame.focus, let lines = flow.scene?.narration, lines.indices.contains(i) { return lines[i] }
         return flow.summary
     }

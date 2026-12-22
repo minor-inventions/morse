@@ -642,6 +642,12 @@ part to the same model. Name the part again if more than one could fit.
 For a simple amber highlight, Morse can match a node label, a named canvas layer,
 a chart position or a part of a built-in drawing directly on your Mac. Try
 “Highlight the piston”, “Highlight the smaller gear” or “Highlight the second bar”.
+In an expanded illustration with named objects, click one to select it, then ask
+“What is this?” or say “Highlight it”. Click the background to clear the selection.
+You can also say “Highlight the smaller gear on the left”. In custom 3D scenes,
+selection uses the parts the model labeled. Drawings without part names have
+less context for questions. The model can receive object names, initial positions
+and colors derived from the drawing, without a desktop screenshot.
 If values tie, name the position. Other edits can still use the model and may
 change the appearance of the drawing.
 An edit clears the visible explanations but keeps the discussion in memory.
@@ -974,7 +980,8 @@ Morse goes online for these purposes:
   focused field. If it cannot check the field, it can refuse the request. It sends
   your words and eligible recent conversation text to your selected assistant.
   For questions and edits on the active drawing, this can include the last
-  four drawing exchanges, the subject you named and the selected part’s notes.
+  four drawing exchanges, the subject you named, object names, initial positions,
+  colors and the selected part’s notes.
   A model-assisted edit also sends the latest diagram including its labels, states, connections,
   vector geometry and control definitions. Slider movements stay local.
   On supported Macs the optional illustration button passes the title and

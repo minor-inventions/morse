@@ -32,7 +32,10 @@ extension VisualSession {
         art: for freeform illustration, poster, floor plan, spatial diagrams. Compose real shapes on 720x360
         dark canvas, origin top left, y increases downward. Draw the actual subject. Use beautiful color,
         layering, negative space, details. No explanatory text on artwork unless requested. Use marks array:
-        {"kind":"art","title":"Sun","summary":"Sunset","marks":[{"shape":"rect","p":[0,0,720,360],"color":"#123456"},{"shape":"oval","p":[310,60,100,100],"color":"#FFBB33"}]}
+        {"kind":"art","title":"Sun","summary":"Sunset","marks":[{"shape":"rect","p":[0,0,720,360],"color":"#123456"},{"shape":"oval","p":[310,60,100,100],"color":"#FFBB33","part":"sun"}]}
+        Give each depicted object a concise part name in the user's language. Put the same "part" on every
+        mark of that object, including details. Distinguish repeated objects by position or role, e.g. "left boat"
+        and "right boat". Omit part for the background. Preserve names on edits. Never print these as labels.
         Every mark needs shape, p and color (#RRGGBB). rect and oval p=[left,top,width,height],
         polygon (filled) or stroke (open polyline, optional width) p=[x,y,x,y,...]. text p=[centerX,centerY,fontSize]
         with extra text string. Limit to 45 marks. Optional pulse:true for animated emphasis.

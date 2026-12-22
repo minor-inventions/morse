@@ -12,7 +12,7 @@ import Testing
 
     @Test func benchmark() throws {
         let cases = VisualConversationBenchmark.cases
-        #expect(cases.count == 50 && Set(cases.map(\.prompt)).count == 50)
+        #expect(cases.count == 100 && Set(cases.map(\.prompt)).count == 100)
         for item in cases {
             for entry in [VisualRoute.Entry.chat, .shortcut] {
                 for (request, route) in item.turns {
@@ -226,5 +226,66 @@ import Testing
         #expect(
             memory.highlightTarget("Highlight it", revision: graph.flow.revision, selectedPart: "A") == "A")
         #expect(try graph.flow.highlighting("B in blue") == nil)
+    }
+    @Test func groupedObjectsAndSelection() async throws {
+        let flow = try VisualFixture.decode(
+            ##"""
+            {"kind":"art","title":"Harbor","summary":"Two boats","control":"Move","marks":[{"shape":"rect","p":[0,0,720,360],"color":"#AABBCC"},{"shape":"rect","part":"blue boat","p":[500,90,120,90],"color":"#2244EE"},{"shape":"oval","part":"red boat","p":[40,90,120,90],"color":"#EE4422"},{"shape":"stroke","part":"Red boat","p":[100,130,100,30],"color":"#AAAAAA"},{"shape":"oval","part":"sun","p":[100,120,40,40],"dx":210,"color":"#FFDD33"}]}
+            """##)
+        let scene = try #require(flow.scene)
+        #expect(scene.targets == ["blue boat", "red boat", "sun"])
+        #expect(scene.object(at: CGPoint(x: 120, y: 140), value: 0) == 2)
+        #expect(scene.object(at: CGPoint(x: 120, y: 140), value: 100) == 1)
+        #expect(scene.object(at: CGPoint(x: 100, y: 50), value: 0) == 1)
+        #expect(scene.object(at: CGPoint(x: 41, y: 91), value: 0) == nil)
+        #expect(scene.object(at: CGPoint(x: 600, y: 130), value: 0) == 0)
+        let updated = try #require(try flow.highlighting("boat on the left"))
+        #expect(updated.scene?.highlight == 1 && updated.scene?.marks == scene.marks)
+        #expect(try flow.highlighting("right boat")?.scene?.highlight == 0)
+        #expect(try flow.highlighting("left sun") == nil)
+        let planner = ScriptedPlanner(pieces: ["It is the red boat."])
+        let visual = VisualAttachment(flow: flow, provider: planner.provider, model: planner.model)
+        _ = await VisualSession.explainDrawing(
+            "What is this?", visual: visual, revision: flow.revision, selected: 1, planner: planner, allowed: { true })
+        #expect(planner.asked.withLock { $0.first?.text.contains("Selected: red boat: left") == true })
+        #expect(try JSONDecoder().decode(Flow.self, from: JSONEncoder().encode(updated)) == updated)
+    }
+
+    @Test func visibleHighlightRequired() async throws {
+        let flow = try VisualFixture.decode(
+            ##"{"kind":"art","title":"View","summary":"Light","marks":[{"shape":"oval","part":"red light","p":[20,30,40,50],"color":"#990011"},{"shape":"rect","p":[0,0,720,360],"color":"#222222"}]}"##
+        )
+        #expect(flow.scene?.object(at: CGPoint(x: 40, y: 50), value: 0) == nil)
+        #expect(try flow.highlighting("light")?.scene?.highlight == 0)
+        var history = RecentDictations()
+        let planner = ScriptedPlanner(pieces: [])
+        let visual = VisualAttachment(flow: flow, provider: planner.provider, model: planner.model)
+        #expect(visual.commit("Draw", into: &history))
+        let session = VisualSession(inspect: { scene in scene.highlight == nil ? nil : "Hidden" })
+        let result = await session.respond(
+            "Highlight the light", entry: .chat, context: .drawing, history: history, planner: planner,
+            allowed: { true })
+        guard case .fallback = result else { Issue.record("Accepted an invisible edit"); return }
+        #expect(planner.asked.withLock { $0.isEmpty })
+        #expect(history.entries.first?.visual == visual)
+        #expect(throws: VisualError.self) {
+            try VisualFixture.decode(
+                ##"{"kind":"art","title":"A","summary":"B","marks":[{"shape":"oval","part":" ","p":[10,20,40,50],"color":"#111111"}]}"##
+            )
+        }
+    }
+
+    @Test func spatialReferences() throws {
+        for (i, item) in VisualConversationBenchmark.cases.enumerated() where (50..<60).contains(i) {
+            let pair = [[12, 36], [32, 16], [18, 24], [40, 20], [16, 48]][(i - 50) / 2]
+            let flow = try VisualFixture.decode(#"{"kind":"gears","title":"A","summary":"B","values":\#(pair)}"#)
+            let expected = (pair[0] < pair[1]) == i.isMultiple(of: 2) ? 0 : 1
+            #expect(try flow.highlighting(item.target)?.scene?.highlight == expected)
+        }
+        let gears = try VisualFixture.decode(#"{"kind":"gears","title":"A","summary":"B","values":[24,12]}"#)
+        #expect(try gears.highlighting("smaller gear on the left") == nil)
+        let chart = try VisualFixture.decode(
+            #"{"kind":"bars","title":"A","summary":"B","values":[1,2,3],"labels":["A","B","C"]}"#)
+        #expect(try chart.highlighting("rightmost bar")?.scene?.highlight == 2)
     }
 }
