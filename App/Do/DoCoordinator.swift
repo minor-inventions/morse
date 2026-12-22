@@ -78,7 +78,7 @@ final class DoCoordinator {
     /// The request under way and its steps so far, for the chat.
     var live: Chat.Live? {
         guard var turn = record?.turn else { return nil }
-        turn.progress = session.escapeArmed ? nil : session.chatProgress
+        turn.progress = session.displayedProgress
         turn.driving = drive
         return turn
     }
@@ -108,6 +108,7 @@ final class DoCoordinator {
         withObservationTracking {
             _ = session.said
             _ = session.chatProgress
+            _ = session.waitingForResponse
             // Consecutive typing commands can have identical words but distinct chips.
             _ = record?.turn.steps.count
             _ = session.escapeArmed

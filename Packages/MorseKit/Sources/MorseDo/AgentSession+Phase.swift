@@ -1,6 +1,15 @@
 import Foundation
 
 extension AgentSession {
+    /// Presentation only. Keep the actual last step and caption intact.
+    public var displayedProgress: ChatProgress? {
+        guard !escapeArmed, phase.isRunning else { return nil }
+        if waitingForResponse { return .waiting }
+        if let chatProgress { return chatProgress }
+        if case .thinking = phase { return .thinking }
+        return nil
+    }
+
     public enum Phase: Equatable, Sendable {
         case idle
         /// The key is held: what's been heard so far.

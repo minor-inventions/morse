@@ -62,6 +62,8 @@ public enum Chat {
             switch assist {
             case .working(let fallback), .saying(let fallback, _):
                 switch progress {
+                case .thinking: return Message(text: "Thinking…", state: .thinking)
+                case .waiting: return Message(text: "Waiting for a response…", state: .waiting)
                 case .typing(let step):
                     return Message(text: step, state: .working, typingIndex: steps.indices.last)
                 case .step(let step): return Message(text: step, state: .working)
@@ -126,13 +128,13 @@ public enum Chat {
     /// One row throughout a request, from the first step to the reply in history.
     public struct Message: Equatable, Sendable {
         public enum State: Equatable, Sendable {
-            case working, saying, countdown(remaining: Int), ended, saved
+            case thinking, working, waiting, saying, countdown(remaining: Int), ended, saved
         }
 
         public let text: String
         public let state: State
         public private(set) var typingIndex: Int? = nil
-        public var inProgress: Bool { state == .working || state == .saying }
+        public var inProgress: Bool { state == .thinking || state == .working || state == .waiting || state == .saying }
     }
 
     /// The request under way, for the chat while it runs.

@@ -193,7 +193,10 @@ struct MessageRow: View {
     let turn: Chat.Turn
     let message: Chat.Message
     let model: PillPanel.Model
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduced
+    private var shimmer: Bool {
+        !systemReduced && model.reduceOverride != true && (message.state == .working || message.state == .saying)
+    }
 
     var body: some View {
         Group {
@@ -234,7 +237,7 @@ struct MessageRow: View {
             .hidden()
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: message.state == .saying ? .bottomLeading : .topLeading) {
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: message.state != .saying || reduceMotion)) {
+                TimelineView(.animation(minimumInterval: 1 / 30, paused: !shimmer)) {
                     context in
                     Text(text)
                         .fixedSize(horizontal: false, vertical: true)
@@ -250,15 +253,14 @@ struct MessageRow: View {
 
     private func ink(at date: Date) -> AnyShapeStyle {
         let primary = CardVoices.morseInk
-        guard message.state == .saying else { return AnyShapeStyle(primary) }
+        guard shimmer else { return AnyShapeStyle(primary) }
         let secondary = primary.opacity(0.7)
-        guard !reduceMotion else { return AnyShapeStyle(secondary) }
         // The highlight starts and ends beyond the text so the repeat is invisible.
         let phase = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4
         let center = phase * 1.8 - 0.4
         return AnyShapeStyle(
             LinearGradient(
-                colors: [secondary, primary.opacity(0.92), secondary],
+                colors: [secondary, primary, secondary],
                 startPoint: UnitPoint(x: center - 0.35, y: 0.5),
                 endPoint: UnitPoint(x: center + 0.35, y: 0.5)))
     }
