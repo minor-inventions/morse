@@ -164,14 +164,18 @@ A request sent from the card keeps it up. In Background mode the composer stays
 below the live row until you click away or another app takes focus. The task continues in the pill, which
 reopens the card on click except during a countdown. Each correction sits above
 the steps that follow it.
-The live action has a small spinning arc and a trailing step count when earlier steps exist.
+A dot, dash and dot pulse in sequence beside “Thinking…” every 1.9 seconds.
+During a live action the mark holds still and a highlight crosses the words every 2.4 seconds.
+If a planner request has produced no text after three seconds, “Waiting for a response…”
+appears with a slower 3.6-second pulse until the first text or the end of the request.
+Earlier steps stay available through the trailing count.
 Click the count to unfold a timeline above the action. It folds again at the end of the run.
 After the reply, the activity line (`App/ChatActivity.swift`) shows a neutral label at left
 and the step count at right. Unfolding adds the timeline between reply and label.
 Each countdown target stays visible even when folded. It indicates permission to proceed,
 without implying success. Stopped tasks stay neutral. Failures use the danger color and
 pending choices use amber. Entries without a recorded outcome stay neutral. Captions use the
-full width below the count and shimmer gently. Reduce Motion replaces the arc with a static ellipsis, keeps captions
+full width below the count and shimmer gently. Reduce Motion keeps the mark and text
 still and removes the unfold animation. Progress wraps to two lines, keeping the start
 of a step or the latest words of a caption in view. A cut typing step
 ends with an ellipsis inside the quote. Click it to expand it within the chat, then

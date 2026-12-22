@@ -20,6 +20,22 @@ import Testing
         return recent.entries
     }
 
+    @Test("Thinking and waiting preserve completed steps and yield to a countdown")
+    func responseProgress() throws {
+        var live = Chat.Live(id: 1, request: "send", steps: ["Opened Mail"], progress: .thinking)
+        let pill = Pill.assistant(.working("Opened Mail"))
+        let initial = try #require(Chat.turns(history: [], live: live).last)
+        #expect(initial.message(during: pill)?.state == .thinking)
+        live.progress = .waiting
+        let turn = try #require(Chat.turns(history: [], live: live).last)
+        let message = try #require(turn.message(during: pill))
+        #expect(message.state == .waiting)
+        #expect(message.inProgress)
+        #expect(turn.chips(above: message) == ["Opened Mail"])
+        let confirm = Pill.assistant(.confirming(label: "Send", remaining: 2))
+        #expect(turn.message(during: confirm)?.state == .countdown(remaining: 2))
+    }
+
     @Test("Only pending choices ask for attention and each correction keeps its own countdown targets")
     func activityStatus() {
         let turn = Chat.Turn(

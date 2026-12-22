@@ -17,7 +17,7 @@ struct ChatActivity: View {
     var body: some View {
         let steps = segment.steps
         let singleTyping = turn.live && steps.count == 1 && turn.fullTyping[steps.startIndex] != nil && progress == nil
-        let inline = progress?.state == .working
+        let inline = progress != nil && progress?.state != .saying
         VStack(alignment: .leading, spacing: Look.Space.x4) {
             ForEach(open || singleTyping ? Array(steps.indices) : (turn.live ? segment.riskyIndices : []), id: \.self) {
                 offset in
@@ -33,7 +33,7 @@ struct ChatActivity: View {
             }
             HStack(alignment: .top, spacing: Look.Space.x8) {
                 if inline, let progress {
-                    indicator.padding(.top, Look.Space.x2)
+                    ChatSignal(state: progress.state, reduced: reduced).frame(height: Look.Space.x20)
                     MessageRow(turn: turn, message: progress, model: model)
                 }
                 if !steps.isEmpty && !singleTyping {
@@ -42,6 +42,8 @@ struct ChatActivity: View {
                     ActivityLabel(status: status, targets: [])
                 }
             }
+            // Reserve the disclosure height before the first step so the transcript stays put.
+            .frame(minHeight: inline ? Look.Space.x24 : nil, alignment: .top)
             if let progress, !inline {
                 MessageRow(turn: turn, message: progress, model: model)
             }
@@ -49,22 +51,8 @@ struct ChatActivity: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    @ViewBuilder private var indicator: some View {
-        if reduced {
-            Image(systemName: "ellipsis").foregroundStyle(CardVoices.morseInk)
-        } else {
-            TimelineView(.animation(minimumInterval: 1 / 30)) { context in
-                Circle().trim(from: 0, to: 0.72)
-                    .stroke(CardVoices.morseInk, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-                    .rotationEffect(
-                        .degrees(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) * 360))
-            }
-            .frame(width: CardInset.chipIcon, height: CardInset.chipIcon)
-            .accessibilityHidden(true)
-        }
-    }
-
+    @Environment(\.accessibilityReduceMotion) private var systemReduced
+    private var reduced: Bool { systemReduced || model.reduceOverride == true }
     private var disclosure: some View {
         Button {
             withAnimation(reduced ? nil : .easeOut(duration: 0.16)) {
@@ -136,5 +124,29 @@ private struct ActivityLabel: View {
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The mark is still while light travels across the action text.
+private struct ChatSignal: View {
+    let state: Chat.Message.State
+    let reduced: Bool
+
+    var body: some View {
+        let period: Double = state == .waiting ? 3.6 : 1.9
+        let pulse = !reduced && (state == .thinking || state == .waiting)
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !pulse)) { context in
+            HStack(spacing: Look.Space.x4) {
+                ForEach(0..<3, id: \.self) { index in
+                    let time = context.date.timeIntervalSinceReferenceDate - Double(index) * period / 10
+                    let phase = time.truncatingRemainder(dividingBy: period) / period
+                    let glow = sin(.pi * min(1, phase / 0.65))
+                    Capsule()
+                        .fill(CardVoices.morseInk.opacity(pulse ? 0.46 + 0.54 * glow * glow : 0.86))
+                        .frame(width: index == 1 ? Look.Space.x12 : Look.Space.x4, height: Look.Space.x4)
+                }
+            }
+        }
+        .accessibilityHidden(true)
     }
 }

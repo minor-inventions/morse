@@ -25,6 +25,40 @@ import Testing
         }
     }
 
+    @Test("A slow request shows waiting only until the first response arrives")
+    func responseDelay() async throws {
+        let timer = ManualClock()
+        let session = AgentSession(clock: ManualClock(), responseClock: timer)
+        let (lines, writer) = AsyncThrowingStream<String, any Error>.makeStream()
+        defer {
+            writer.finish()
+            session.dismiss()
+        }
+        let planner = ScriptedPlanner { _ in lines }
+        session.start("check") { _ in
+            AgentRun(task: "check", planner: planner, observer: FixedObserver(), executor: DryRunExecutor())
+        }
+        #expect(session.displayedProgress == .thinking)
+        try await timer.waitForTimers()
+        timer.advance(by: .seconds(2))
+        #expect(session.displayedProgress == .thinking)
+        timer.advance(by: .seconds(1))
+        for _ in 0..<500 where !session.waitingForResponse {
+            try await Task.sleep(for: .milliseconds(5))  // timing-ok: bounded wait for the timer task
+        }
+        #expect(session.displayedProgress == .waiting)
+        #expect(session.chatProgress == nil)
+        writer.yield("say \"Ready\"\n")
+        for _ in 0..<500 where session.waitingForResponse {
+            try await Task.sleep(for: .milliseconds(5))  // timing-ok: bounded wait for the first token
+        }
+        #expect(!session.waitingForResponse)
+        writer.yield("done \"Ready\"\n")
+        writer.finish()
+        try await finished(session)
+        #expect(session.displayedProgress == nil)
+    }
+
     @Test("A correction waits for the current action, drops the buffered plan and keeps both user turns")
     func duringAction() async throws {
         let session = AgentSession(clock: ManualClock())

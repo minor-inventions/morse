@@ -103,6 +103,10 @@
                     ("chat-typing-long-expanded", .assistant(.working(StepWords.describe(long, nil))), true),
                     ("chat-typing-chip", .assistant(.ended(.done, "Drafted.")), false),
                     ("chat-typing-chip-expanded", .assistant(.ended(.done, "Drafted.")), false),
+                    ("chat-thinking", .assistant(.working("Working on it…")), true),
+                    ("chat-checking", .assistant(.working("Checking availability")), true),
+                    ("chat-waiting", .assistant(.working("Checking availability")), true),
+                    ("chat-thinking-reduced", .assistant(.working("Working on it…")), true),
                     ("chat-working", .assistant(.working("Typing “see you at 1”")), true),
                     ("chat-midrun", SharedPill.shown(dictation: .idle, session: midrun), true),
                     // An unchanged turn must follow both a tick and a new action at the same second.
@@ -140,6 +144,7 @@
                 ] {
                     if composerOnly
                         && ![
+                            "chat-thinking", "chat-thinking-reduced", "chat-checking", "chat-waiting",
                             "chat", "chat-dictating", "chat-working", "chat-countdown",
                             "chat-stopped", "chat-failed", "chat-finished", "chat-typing-long",
                             "chat-typing-long-expanded",
@@ -150,7 +155,23 @@
                     }
                     var history = recent
                     var request = name.hasPrefix("chat-two-lines") ? pair : live
-                    if name.hasPrefix("chat-typing") {
+                    let motion = name.hasPrefix("chat-thinking") || name == "chat-checking" || name == "chat-waiting"
+                    if motion {
+                        request = Chat.Live(
+                            id: recent.nextID, request: "Find a time for all four of us tomorrow. We need 30 minutes.",
+                            steps: [])
+                        if name.hasPrefix("chat-thinking") {
+                            request.progress = .thinking
+                        } else {
+                            request.steps = ["Opened Calendar", "Found all four attendees"]
+                            if name == "chat-checking" {
+                                request.steps.append("Checking availability")
+                                request.progress = .step("Checking availability")
+                            } else {
+                                request.progress = .waiting
+                            }
+                        }
+                    } else if name.hasPrefix("chat-typing") {
                         let command = name == "chat-typing" ? typing : long
                         request.steps = running ? ["Opening mail.google.com", "Clicking"] : []
                         request.progress = .typing(StepWords.describe(command, nil, preview: false))
@@ -169,9 +190,14 @@
                     let step = Chat.StepID(turn: String(request.id), index: request.steps.count - 1)
                     pill.expandForSnapshot(name.hasSuffix("-expanded") ? step : nil)
                     pill.reduceOverride = name.hasSuffix("-reduced")
-                    let panel = snapshotPill(shown, level: 0.6)
+                    let panel = snapshotPill(motion ? .chat(.ready) : shown, level: 0.6)
+                    if motion { pill.show(.chat(.ready), progress: shown) }
                     try? await Task.sleep(for: .milliseconds(name == "chat" ? 950 : 500))
                     save(panel, "pill-\(name)\(look)")
+                    if motion {
+                        try? await Task.sleep(for: .milliseconds(550))
+                        save(panel, "pill-\(name)-next\(look)")
+                    }
                     if name == "chat-finished" {
                         let anchor = pill.model.typingAreas.map(\.maxY).max()
                         pill.model.expansion.toggleTimeline(
