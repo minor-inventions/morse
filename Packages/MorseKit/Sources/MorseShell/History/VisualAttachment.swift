@@ -38,7 +38,9 @@ public struct VisualAttachment: Codable, Sendable, Equatable {
         var expected = parentRevision
         var seen: Set<UUID> = [flow.revision]
         guard expected != nil else { return [] }
-        for entry in history.lazy.filter(\.isAssistant).dropFirst() {
+        // Skip text replies above this drawing, but never skip a gap between revisions.
+        let exchanges = history.lazy.filter(\.isAssistant)
+        for entry in exchanges.drop(while: { $0.visual == nil }).dropFirst() {
             guard let previous = entry.visual, previous.flow.revision == expected,
                 previous.provider == provider, previous.model == model,
                 seen.insert(previous.flow.revision).inserted

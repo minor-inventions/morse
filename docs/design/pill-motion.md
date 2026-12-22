@@ -168,6 +168,10 @@ white text on the left. Each request and correction has its own step count. The
 newest turn sits by the composer. When older messages are above the scrollable viewport,
 the first 50 pt of the transcript fade toward the top edge. Reduce Transparency and Increase Contrast make it solid.
 
+Sending scrolls the same conversation to the bottom over 360 ms. The new request lifts
+24 pt into place over 320 ms. Reduce Motion skips both animations. The most recent
+drawing keeps its inline view across text requests, including while Morse is thinking.
+
 A request sent from the card keeps it up. In Background mode the composer stays
 below the live row until you click away or another app takes focus. The task continues in the pill, which
 reopens the card on click except during a countdown. Each correction sits above

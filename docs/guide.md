@@ -575,7 +575,8 @@ Reduce Motion skips the automatic highlights. These highlights stay out of expor
 Click it for a larger view. A single spoken shortcut request opens that view directly.
 Drag its title or use the arrow to float it beside your work. **Message Morse…** opens chat
 alongside it. The back arrow returns to the conversation if you came from chat.
-Earlier drawings stay available by title. In chat, use the copy and download buttons
+The most recent drawing stays inline as you send follow-ups, until it scrolls out of
+the conversation or a newer drawing takes its place. Earlier drawings stay available by title. In chat, use the copy and download buttons
 below the drawing to copy a frame or save a PNG to the Desktop. In the larger view,
 use **•••**. The image includes the title, diagram and explanation. Existing files
 keep their names and the new file gets a number.
