@@ -13,24 +13,27 @@ struct ComposeFace: View {
     private var draft: String { model.draft.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if model.editor.late {
-                Text(
-                    model.replyTo == nil
-                        ? "Task ended. Send again as a new request." : "Task ended. Clear this draft to reply here."
-                )
-                .font(Look.callout)
-                .foregroundStyle(Look.capsuleInk)
-            }
-            composer
-        }
-    }
-
-    private var composer: some View {
         let shape = RoundedRectangle(cornerRadius: ComposeInset.height / 2, style: .continuous)
         let ready = compose == .ready
         let visible = ready || !model.draft.isEmpty
         return VStack(spacing: Look.Space.x6) {
+            if model.editor.late {
+                Text(
+                    model.replyTo == nil
+                        ? "Draft kept. Send as a new request." : "Task ended. Clear this draft to reply here."
+                )
+                .font(Look.callout)
+                .foregroundStyle(Look.capsuleInk)
+            }
+            if ready, let stop = model.stopControl {
+                if stop.kind == .task {
+                    WorkStrip(stop: stop, model: model)
+                } else if stop.pending && stop.kind == .reply {
+                    Text("Stopping…").font(Look.callout).foregroundStyle(Look.capsuleInk)
+                }
+            } else if let notice = model.visualStopNotice {
+                Text(notice).font(Look.callout).foregroundStyle(Look.capsuleInk)
+            }
             HStack(alignment: .bottom, spacing: Look.Space.x8) {
                 field
                     // AppKit keeps the wrapping width it measured when editing began.
@@ -38,7 +41,9 @@ struct ComposeFace: View {
                     .frame(width: ComposeInset.textWidth)
                     .frame(minHeight: ComposeInset.action)
                 if ready {
-                    if draft.isEmpty {
+                    if let stop = model.stopControl, stop.kind == .reply {
+                        StopWork(stop: stop, model: model)
+                    } else if draft.isEmpty {
                         Color.clear.frame(width: ComposeInset.action, height: ComposeInset.action)
                             .contentShape(Rectangle()).onTapGesture { focused = true }
                     } else {
@@ -49,7 +54,7 @@ struct ComposeFace: View {
                                 .contentShape(Circle())
                         }.buttonStyle(.plain).accessibilityLabel("Dictate").help("Dictate into this draft")
                     }
-                    action
+                    action.disabled(model.stopControl?.pending == true || (cannotReply && !draft.isEmpty))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -66,8 +71,18 @@ struct ComposeFace: View {
                     .background { background(shape) }
             }
         }
+        .background {
+            if ready && model.stopControl?.kind == .task {
+                RoundedRectangle(cornerRadius: ComposeInset.height / 2, style: .continuous)
+                    .fill(Look.capsuleInk.opacity(0.08))
+            }
+        }
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
             model.composerGrowth = max(0, height - ComposeInset.height)
+            // A paste can scroll the one-line editor before AppKit applies its final height.
+            if ready && focused && !draft.isEmpty {
+                DispatchQueue.main.async { model.revealCaret() }
+            }
         }
         .padding(.horizontal, Look.Space.x12)
         .padding(.bottom, Look.Space.x12)
@@ -116,6 +131,8 @@ struct ComposeFace: View {
             .accessibilityLabel(model.replyTo == nil ? "Message Morse" : "Reply to Morse")
     }
 
+    private var cannotReply: Bool { model.stopControl != nil && model.replyTo == nil }
+
     private var action: some View {
         let sending = !draft.isEmpty
         let label = sending ? "Send" : "Dictate"
@@ -137,7 +154,7 @@ struct ComposeFace: View {
     }
 
     private func send() {
-        guard compose == .ready, !draft.isEmpty else { return }
+        guard compose == .ready, !draft.isEmpty, !cannotReply, model.stopControl?.pending != true else { return }
         model.send(draft)
     }
 }

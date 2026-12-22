@@ -493,6 +493,12 @@ so check the reply for the outcome. Amber means Morse needs an answer. Stopped t
 stay gray and failures appear in red. With history on, new stopped and failed requests
 keep that status in local history.
 
+**Stopping from chat.** Click the square beside the message field to stop a reply.
+Once Morse starts taking steps, **Stop** moves to the activity line above the field.
+For a drawing, click **Stop** or **Stop edit** in the drawing turn. The previous drawing
+stays available if you stop an edit. “Stopping…” means Morse is still finishing cancellation.
+Stopping keeps your unsent draft and does not undo actions already taken in other apps.
+
 **Reading chat replies.** Morse can show numbered plans, code examples and tables.
 Click a numeric column heading to compare values with bars when the values share a unit.
 Code and example output come from the model. Displaying a code block never runs it.

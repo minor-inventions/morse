@@ -252,6 +252,7 @@ final class AppModel {
         pill.onDictate = { [weak self] in self?.handle(.click) }
         pill.onFix = { [weak self] in self?.fixProblem() }
         pill.onDismiss = { [weak self] in self?.dismissProblem() }
+        pill.model.stopTask = { [weak self] id in self?.doing.stopFromChat(id) }
         pill.onCancel = { [weak self] in self?.doing.cancelCountdown() }
         pill.onNow = { [weak self] in self?.doing.goNow() }
         if AppDefaults.launch.acceptsInput { watchSecureInput() }

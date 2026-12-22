@@ -42,6 +42,9 @@ final class DoCoordinator {
     let canvas = VisualPanel()
     let visualPacing = VisualPacing(defaults: AppDefaults.shared)
     var drawing = false
+    var drawingRoute: VisualRoute?
+    private var interruptedCaption: String?
+    private(set) var stopNotice: String?
     @ObservationIgnored var refinement: Task<Void, Never>?
     var conversation = VisualConversation()
     var editableRevision: UUID? { conversation.revision }
@@ -106,6 +109,7 @@ final class DoCoordinator {
     /// What was said, the armed Esc and the steps change the pill too, not only the phase.
     private func watch() {
         withObservationTracking {
+            _ = session.stoppingID
             _ = session.said
             _ = session.chatProgress
             _ = session.waitingForResponse
@@ -162,6 +166,14 @@ final class DoCoordinator {
         session.dismiss()
     }
 
+    func stopFromChat(_ id: UUID) {
+        guard !drive, session.requestStop(id) else { return }
+        if case .caption(let words) = session.chatProgress { interruptedCaption = words }
+        refinement?.cancel()
+        guide.clear()
+        refresh()
+    }
+
     /// The countdown's Cancel: stops the step it counts down to.
     func cancelCountdown() {
         guard case .confirming = session.phase else { return }
@@ -207,6 +219,8 @@ final class DoCoordinator {
         refinement?.cancel()
         canvas.stopTour()
         model.closeChat()
+        // The old worker already lost its callbacks. Let the new take own the pill immediately.
+        if session.stoppingID != nil { return session.dismiss() }
         if session.phase.isRunning { session.stop("Stopped for a new request") }
     }
 
@@ -282,8 +296,18 @@ final class DoCoordinator {
 
     private func changed(_ phase: AgentSession.Phase) {
         let visualTurn = drawing
+        stopNotice = nil
+        defer { interruptedCaption = nil }
+        if case .stopped = phase, drawing {
+            switch drawingRoute {
+            case .edit: stopNotice = "Edit stopped. Drawing unchanged."
+            case .draw: stopNotice = "Drawing stopped."
+            default: stopNotice = "Reply stopped."
+            }
+        }
         if drawing && !phase.isRunning {
             drawing = false
+            drawingRoute = nil
             if !canvas.failedEdit { canvas.editing = nil }
             visuals.stop()
             if case .stopped = phase { record = nil }
@@ -309,7 +333,7 @@ final class DoCoordinator {
             remember(reply: session.failureDetail ?? why, interruption: .failed)
         case .stopped(let why):
             canvas.stopTour()
-            remember(reply: why, interruption: .stopped)
+            remember(reply: interruptedCaption ?? why, interruption: .stopped)
         default: break
         }
         refresh()

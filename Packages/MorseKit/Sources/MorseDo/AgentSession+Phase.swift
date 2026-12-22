@@ -1,6 +1,25 @@
 import Foundation
 
 extension AgentSession {
+    /// The latest readable event in run order. Only typing keeps full words in local history.
+    public enum ChatProgress: Equatable, Sendable {
+        case thinking, waiting, preview(String), step(String), caption(String), typing(String)
+    }
+    /// What the user sees happen on screen: a step that acts, an open or a guide mark. Not
+    /// `say`, `wait` or `done`.
+    static func acts(_ command: AgentCommand) -> Bool {
+        if case .open = command { return true }
+        return command.looks
+    }
+
+    /// What the run needs from the session: the countdown, and where `say` lines and guide
+    /// marks go.
+    public struct Hooks: Sendable {
+        public let confirm: @Sendable (Confirmation) async -> Bool
+        public let say: @Sendable (String) -> Void
+        public let show: @Sendable (Pointing) -> Void
+    }
+
     /// Presentation only. Keep the actual last step and caption intact.
     public var displayedProgress: ChatProgress? {
         guard !escapeArmed, phase.isRunning else { return nil }

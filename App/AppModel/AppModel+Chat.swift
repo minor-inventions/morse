@@ -76,7 +76,7 @@ extension AppModel {
     /// The draft remembers which task was running when the user started replying.
     /// Never fall through to a new request on a late send.
     func sendChat(_ text: String, answering: Bool = false) {
-        guard chatOpen, doing.takesRequests else { return }
+        guard chatOpen, doing.takesRequests, doing.session.stoppingID == nil else { return }
         switch pill.draft.destination {
         case .reply(let id):
             guard doing.reply(text, to: id) else { return pill.tooLate() }
