@@ -1,7 +1,7 @@
 import MorseShell
 import SwiftUI
 
-/// Settings → Updates: the build you're on, Stable or Beta, and the last check. Picking
+/// Settings → Updates: the build you're on, the selected channel, and the last check. Picking
 /// Stable on a beta can't go back to an older build, so the page says so and links to
 /// the stable download.
 struct UpdateSettings: View {
@@ -39,6 +39,12 @@ struct UpdateSettings: View {
                     if updates.hasBeta {
                         row(.beta, line: "A new build after most changes. Some break.", selected: channel == .beta)
                     }
+                    if updates.hasDevelopment {
+                        row(
+                            .development,
+                            line: "Experimental builds for developers. Switching back won’t downgrade Morse.",
+                            selected: channel == .development)
+                    }
                 }
                 if status.staysOnBeta { note(status) }
                 HStack(spacing: Look.Space.x12) {
@@ -62,7 +68,7 @@ struct UpdateSettings: View {
         AccessibilityNotification.Announcement(text).post()
     }
 
-    /// Both rows are buttons, so Tab reaches the chosen one too; VoiceOver reads it as selected.
+    /// Channel rows are buttons, so Tab reaches the chosen one too; VoiceOver reads it as selected.
     private func row(_ channel: UpdateChannel, line: String, selected: Bool) -> some View {
         VStack(spacing: 0) {
             Button {

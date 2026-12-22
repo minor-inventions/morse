@@ -25,6 +25,7 @@ extension DoCoordinator {
 
     func startVisual(
         _ text: String, fromChat: Bool, model: AppModel, planner: any Planner,
+        onRoute: (RequestRoute) -> Void = { _ in },
         allowed: @escaping @MainActor () -> Bool = VisualSession.maySend
     ) -> Bool {
         refinement?.cancel()
@@ -79,6 +80,8 @@ extension DoCoordinator {
         }
         let entry: VisualRoute.Entry = fromChat ? .chat : .shortcut
         let route = VisualRoute.choose(text, context: context, entry: entry)
+        let decision = RequestRoute(route, context: context, fromChat: fromChat)
+        onRoute(decision)
         guard route == .draw || route == .edit || route == .explain || route == .clarify else {
             diagnostics.begin(route: route, chat: fromChat, provider: planner.provider, model: planner.model).finish(
                 .passedThrough)
@@ -101,6 +104,7 @@ extension DoCoordinator {
             canvas.editing = nil
         }
         record = (Chat.Live(id: history.nextID, request: text, steps: []), nil)
+        record?.turn.requestRoute = decision
         let generation = model.assistant.selectionRevision
         session.answer(text) { [weak self, weak model] in
             let trace = diagnostics.begin(
@@ -200,7 +204,7 @@ extension DoCoordinator {
             }
             switch result {
             case .answer(let visual):
-                guard visual.commit(text, into: &model.recent) else {
+                guard visual.commit(text, into: &model.recent, requestRoute: decision) else {
                     trace.event(.delivery, .stale)
                     trace.finish(.failed)
                     work.cancel(); return "The drawing changed. Please try again."

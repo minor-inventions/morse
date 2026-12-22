@@ -1,11 +1,11 @@
 import Foundation
 import MorseCore
 
-/// Which feed a release build follows. Stable is the default; Beta is opt-in.
+/// Which feed a release build follows. Stable is the default; prereleases are opt-in.
 public enum UpdateChannel: String, Sendable {
-    case stable, beta
+    case stable, beta, development
 
-    public var name: String { self == .beta ? "Beta" : "Stable" }
+    public var name: String { rawValue.capitalized }
 }
 
 /// What Settings → Updates says about this build. A stable release is a beta published
@@ -20,13 +20,16 @@ public struct UpdateStatus: Sendable, Equatable {
     public let staysOnBeta: Bool
     private let build: String
 
-    public init(feed: UpdateFeed, shortVersion: String?, build: String?, beta: Bool, leftBetaAt: String?) {
+    public init(
+        feed: UpdateFeed, shortVersion: String?, build: String?, beta: Bool, leftBetaAt: String?,
+        development: Bool = false
+    ) {
         let short = shortVersion ?? "?"
         let number = Self.buildNumber(build ?? "")
         self.build = number
         if feed.isConfigured {
             version = number.isEmpty ? short : "\(short) (\(number))"
-            channel = beta && feed.hasBeta ? .beta : .stable
+            channel = feed.selectedChannel(beta: beta, development: development)
         } else {
             version = short
             channel = nil
@@ -37,7 +40,7 @@ public struct UpdateStatus: Sendable, Equatable {
     /// Stable can run the exact same build as Beta, even immediately after leaving it.
     public func offersClaudeCode(launch: AppLaunch, debug: Bool, testing: Bool) -> Bool {
         guard !testing else { return false }
-        return debug ? launch == .standalone : launch == .installed && channel == .beta
+        return debug ? launch == .standalone : launch == .installed && (channel == .beta || channel == .development)
     }
 
     /// The Settings row: "0.4.0 (286) · Beta".

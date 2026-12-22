@@ -66,6 +66,38 @@ class Publication(unittest.TestCase):
         with patch.dict(os.environ, self.env, clear=True):
             beta.publish(self.folder, "0.4.0-beta.221", "221.1", github)
 
+    def test_development_is_manual_and_isolated(self):
+        name = "0.4.0-development.221"
+        xml = feed("221.2", "development", name).replace(b"v0.4.0-beta.221", b"v0.4.0-development.221")
+        (self.folder / "appcast.xml").write_bytes(xml)
+
+        def github(*args, payload=None):
+            self.calls.append(args)
+            if "/git/trees/" in args[1]:
+                return b'{"tree":[{"path":"beta/appcast.xml","sha":"beta"}]}'
+            if args[:2] == ("release", "download"):
+                return feed("220.1", "", "0.3.6")
+            if args[:2] == ("release", "create"):
+                self.assertIn("--prerelease", args)
+                self.assertIn("--latest=false", args)
+                self.assertEqual(args[2], "v" + name)
+                return b""
+            self.assertEqual(args[1], f"repos/{beta.REPO}/contents/development/appcast.xml")
+            self.assertNotIn("sha", payload)
+            self.assertEqual(base64.b64decode(payload["content"]), xml)
+            return b"{}"
+
+        with patch.dict(os.environ, self.env, clear=True):
+            with patch.dict(os.environ, GITHUB_EVENT_NAME="push"), self.assertRaises(ValueError):
+                beta.publish(self.folder, name, "221.2", github, "development")
+            with self.assertRaises(ValueError):
+                beta.publish(self.folder, name, "221.2", github)
+            with self.assertRaises(ValueError):
+                beta.beta_fields(name)
+            self.assertEqual(self.calls, [])
+            beta.publish(self.folder, name, "221.2", github, "development")
+            self.assertIn("PUT", self.calls[-1])
+
     def test_creates_prerelease_before_advancing_feed(self):
         for prev in [None, "220.1"]:
             self.run_beta(previous=prev)

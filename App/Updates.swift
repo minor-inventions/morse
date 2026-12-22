@@ -18,7 +18,7 @@ final class Updates: NSObject, SPUUpdaterDelegate {
     @ObservationIgnored private let bundle: Bundle
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var controller: SPUStandardUpdaterController?
-    private(set) var beta: Bool
+    private(set) var channel: UpdateChannel
     private(set) var check: UpdateCheck = .idle(last: nil)
     private var leftBetaAt: String?
 
@@ -26,10 +26,13 @@ final class Updates: NSObject, SPUUpdaterDelegate {
         feed = UpdateFeed(
             url: bundle.object(forInfoDictionaryKey: "SUFeedURL") as? String,
             betaURL: bundle.object(forInfoDictionaryKey: "MorseBetaUpdateFeed") as? String,
+            developmentURL: bundle.object(forInfoDictionaryKey: "MorseDevelopmentUpdateFeed") as? String,
             publicKey: bundle.object(forInfoDictionaryKey: "SUPublicEDKey") as? String)
         self.bundle = bundle
         self.defaults = defaults
-        beta = defaults.bool(forKey: UpdateFeed.betaUpdatesKey)
+        channel = feed.selectedChannel(
+            beta: defaults.bool(forKey: UpdateFeed.betaUpdatesKey),
+            development: defaults.bool(forKey: UpdateFeed.developmentUpdatesKey))
         leftBetaAt = defaults.string(forKey: UpdateFeed.leftBetaAtKey)
         super.init()
         if feed.isConfigured {
@@ -44,6 +47,7 @@ final class Updates: NSObject, SPUUpdaterDelegate {
 
     /// Whether this build can update itself: it has a feed and a public key to check against.
     var isAvailable: Bool { controller != nil || hasSnapshot }
+    var hasDevelopment: Bool { feed.hasDevelopment }
     var hasBeta: Bool { feed.hasBeta || hasSnapshot }
 
     var status: UpdateStatus {
@@ -52,7 +56,7 @@ final class Updates: NSObject, SPUUpdaterDelegate {
         #endif
         return UpdateStatus(
             feed: feed, shortVersion: bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
-            build: build, beta: beta, leftBetaAt: leftBetaAt)
+            build: build, beta: channel == .beta, leftBetaAt: leftBetaAt, development: channel == .development)
     }
 
     private var build: String? { bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String }
@@ -63,32 +67,34 @@ final class Updates: NSObject, SPUUpdaterDelegate {
         changed(status)
     }
 
-    private var betaEnabled: Bool { feed.hasBeta && beta }
-
-    /// Follows Stable or Beta. Leaving the beta remembers this build, so the page can say
-    /// it stays until a newer stable release; joining it checks right away.
-    func choose(_ channel: UpdateChannel) {
-        guard feed.hasBeta, (channel == .beta) != beta else { return }
-        beta = channel == .beta
-        if beta {
+    func choose(_ next: UpdateChannel) {
+        guard feed.isConfigured, next != channel,
+            feed.selectedChannel(beta: next == .beta, development: next == .development) == next
+        else { return }
+        let previous = channel
+        channel = next
+        if next == .stable {
+            leftBetaAt =
+                previous == .beta
+                ? UpdateStatus.leavingBeta(
+                    build: build, joinedAt: defaults.string(forKey: UpdateFeed.joinedBetaAtKey)) : nil
+        } else {
             leftBetaAt = nil
             defaults.set(build, forKey: UpdateFeed.joinedBetaAtKey)
-        } else {
-            leftBetaAt = UpdateStatus.leavingBeta(
-                build: build, joinedAt: defaults.string(forKey: UpdateFeed.joinedBetaAtKey))
         }
-        defaults.set(beta, forKey: UpdateFeed.betaUpdatesKey)
+        defaults.set(next == .beta, forKey: UpdateFeed.betaUpdatesKey)
+        defaults.set(next == .development, forKey: UpdateFeed.developmentUpdatesKey)
         defaults.set(leftBetaAt, forKey: UpdateFeed.leftBetaAtKey)
         channelChanged?(status)
-        if beta { checkNow() }
+        if next != .stable { checkNow() }
     }
 
     func feedURLString(for updater: SPUUpdater) -> String? {
-        feed.selectedURL(betaEnabled: betaEnabled)
+        feed.selectedURL(betaEnabled: channel == .beta, developmentEnabled: channel == .development)
     }
 
     func allowedChannels(for updater: SPUUpdater) -> Set<String> {
-        betaEnabled ? ["beta"] : []
+        channel == .stable ? [] : [channel.rawValue]
     }
 
     func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {

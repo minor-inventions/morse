@@ -22,6 +22,7 @@ settings:
     # public by design. The private key: docs/RELEASING.md and ADR 0084.
     MORSE_UPDATE_FEED: ""
     MORSE_BETA_UPDATE_FEED: ""
+    MORSE_DEVELOPMENT_UPDATE_FEED: ""
     MORSE_UPDATE_PUBLIC_KEY: "Ue6Ewa4UVUKFe2NcYiMWSqiEPwxnf2bXk1uHdY+yBVk="
     # Every build made here is Morse Dev, its own app to macOS: its own privacy switches,
     # settings and Keychain items (ADR 0088). Only scripts/release.sh builds "Morse",
@@ -87,6 +88,7 @@ targets:
         # the user sent, the feed and the download both checked against the EdDSA key.
         SUFeedURL: $(MORSE_UPDATE_FEED)
         MorseBetaUpdateFeed: $(MORSE_BETA_UPDATE_FEED)
+        MorseDevelopmentUpdateFeed: $(MORSE_DEVELOPMENT_UPDATE_FEED)
         SUPublicEDKey: $(MORSE_UPDATE_PUBLIC_KEY)
         SUEnableAutomaticChecks: true
         SUScheduledCheckInterval: 86400

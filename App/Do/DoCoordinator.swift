@@ -238,12 +238,17 @@ final class DoCoordinator {
         refinement?.cancel()
         guard let model, let planner else { return }
         guide.end()
-        if !answering, startVisual(task, fromChat: fromChat, model: model, planner: planner) { return }
+        var decision: RequestRoute?
+        if !answering, startVisual(task, fromChat: fromChat, model: model, planner: planner, onRoute: { decision = $0 })
+        {
+            return
+        }
         canvas.close()
         if let refused = computerReady(model) {
             record =
                 FileRequest.parse(task) == nil
                 ? (Chat.Live(id: model.recent.nextID, request: task, steps: []), FrontApp.current()) : nil
+            record?.turn.requestRoute = decision
             return session.couldNotStart(refused.line, detail: refused.detail)
         }
         if fromChat && drive { model.closeChat(); model.chatFollowsRun = true }
@@ -262,6 +267,7 @@ final class DoCoordinator {
         let request = Self.singleRequest(task, answering: answering, planner: planner, history: model.recent.entries)
         record =
             request.local ? nil : (Chat.Live(id: model.recent.nextID, request: task, steps: []), FrontApp.current())
+        record?.turn.requestRoute = decision
         let asked = request.text
         let opener = model.opener()
         let trace = liveTrace()
@@ -350,7 +356,7 @@ final class DoCoordinator {
         model.recent.add(
             record.turn.request, app: record.front?.name ?? "", bundleID: record.front?.bundleID, answer: reply,
             steps: record.turn.steps, fullTyping: record.turn.fullTyping, corrections: record.turn.corrections,
-            interruption: interruption)
+            interruption: interruption, requestRoute: record.turn.requestRoute)
         if model.keepHistory { model.saveHistory() }
     }
 }
