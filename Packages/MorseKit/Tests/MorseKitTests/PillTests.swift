@@ -92,7 +92,7 @@ struct PillClickAreaTests {
     @Test(
         "Only states with something to click take clicks",
         arguments: [
-            (Pill.idle, true), (.handsFree, true), (.problem(.noSound), true), (.listening, false), (.working, false),
+            (Pill.idle, true), (.handsFree, true), (.problem(.noSound), true), (.listening, true), (.working, true),
         ])
     func clickable(pill: Pill, takesClicks: Bool) {
         let area = Pill.clickArea(pill, panel: CGRect(x: 0, y: 0, width: 520, height: 56), drawn: drawn)

@@ -79,7 +79,7 @@ extension DictationSession {
     func processNext() {
         guard let recording = takes.next() else { return }
         clearCleanupNotice()
-        Task {
+        processingTask = Task {
             let job = recording.take
             if recording.interrupted {
                 job.result = .interrupted
@@ -87,7 +87,7 @@ extension DictationSession {
             } else {
                 await transcribe(recording)
             }
-            takes.remove(job.id)
+            if takes.remove(job.id) { processingTask = nil }
             await diagnose(recording)
         }
     }

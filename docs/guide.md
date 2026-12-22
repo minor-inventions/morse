@@ -306,11 +306,11 @@ Mail, AirDrop and the rest, with Copy Image and Save Image… at the top). Esc c
 isn't there in a week you haven't dictated.
 
 Select a row, press ↑ or ↓ to move, then press ⌘C or Return to copy.
-When you dictate, the dot beside Morse’s face opens into seven
-bars that follow your voice. The rim lights up blue unless you use
-**Reduce transparency** or **Increase contrast**.
-In hands-free mode, hover to reveal **Finish**.
-Click the pill or tap your shortcut again to finish.
+The bottom pill shows a waveform and elapsed time while you dictate. Click the
+mint square to finish, release a held shortcut or tap again in hands-free mode.
+Click **×** while recording or transcribing to discard this take. This prevents
+delivery but can’t recall text already sent for cleanup. At the camera notch,
+hover during hands-free recording to reveal **Finish**.
 On macOS 26 and later, the voice pill uses monochrome Liquid Glass. For a solid pill,
 turn on **Reduce transparency** or **Increase contrast** in System Settings →
 Accessibility → Display.
@@ -508,7 +508,10 @@ either mode. In Drive, clicking while Morse works still stops the task. Older st
 saved with only a preview can't expand.
 Type a request and press Return or click the arrow to send. Shift-Return starts a new line.
 The field grows to five lines, then scrolls. To dictate, click the waveform or use ⌥Space.
-Click the stop button to finish dictating. Click elsewhere to close the card, or use Esc while idle.
+The draft stays visible above the waveform. Click the mint square to finish and
+append the transcript, or **×** to discard the take and keep your draft. If another
+task is running, this button leaves it running. Review the text before sending it.
+Click elsewhere to close the card, or use Esc while idle.
 Right-click it to clear the chat. In the pill a
 failure is one short line; the chat has the whole of it. Morse can ask you to choose
 when the context leaves two plausible answers, such as which Priya to email or

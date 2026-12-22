@@ -78,7 +78,9 @@ resume setup once using the current grants. Use `MORSE_TEST_REOPEN=1` instead to
 the Screen Recording restart without resuming setup.
 
 For chat, use `just snapshots "$PWD/.context/composer" --here MORSE_SNAPSHOT_COMPOSER=1`.
-It saves paired frames 550 ms apart for thinking, working, waiting and reduced-motion thinking.
+The `pill-dictation-*` frames cover the bottom pill and chat draft, transcription and
+reduced motion. Synthetic clicks exercise Finish and Cancel in the panel with stubbed
+actions and no microphone input. It saves paired frames 550 ms apart for thinking, working, waiting and reduced-motion thinking.
 It captures drafts, waveform, activity, countdown and question states in both appearances,
 checks that expanding live and completed timelines keeps the step count in place, and
 sends synthetic keystrokes directly to the panel with a stubbed send action.
