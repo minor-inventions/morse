@@ -11,7 +11,9 @@ struct NotchView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.solidAssistantControls) private var solid
 
-    private var face: NotchFace { model.atTop ? NotchFace(model.stage, chat: model.showsChat) : .resting }
+    private var face: NotchFace {
+        model.atTop ? NotchFace(model.stage, chat: model.showsChat, camera: housing.camera) : .resting
+    }
     private var camera: CGSize { housing.rect.size }
     private var strip: CGFloat { camera.width + 2 * NotchForm.side }
 

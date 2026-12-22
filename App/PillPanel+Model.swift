@@ -32,7 +32,9 @@ extension PillPanel {
         /// It shows in the notch rather than in the bottom pill. Only that one draws.
         var atTop = false
         /// The notch's card as tall as what's in it, and how much of that is the conversation.
-        var cardHeight: CGFloat = 0
+        var cardHeight: CGFloat = 0 {
+            didSet { drawnChanged() }
+        }
         @ObservationIgnored var transcriptHeight: CGFloat = 0
         /// Clicking the idle pill opens the chat, rather than starting dictation.
         var opensChat = false

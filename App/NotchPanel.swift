@@ -10,6 +10,7 @@ final class NotchPanel {
     private let model: PillPanel.Model
     private let onPointer: () -> Void
     private var housing: PillHousing?
+    private var host: PillHost<NotchView>?
     private var closing: Task<Void, Never>?
     private var isShown = false
 
@@ -20,17 +21,14 @@ final class NotchPanel {
         window.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
     }
 
-    func show(_ housing: PillHousing) {
-        closing?.cancel()
+    /// At rest there's only the camera: the window leaves, and its view waits for the next take.
+    func place(_ housing: PillHousing) {
+        let rests = face(on: housing) == .resting
+        if rests { hide() } else { closing?.cancel() }
         prepare(housing)
+        guard !rests else { return }
         isShown = true
         if !window.isVisible { window.orderFrontRegardless() }
-    }
-
-    /// Nothing to say: only the camera's notch. The view waits there for the next take.
-    func rest(_ housing: PillHousing) {
-        hide()
-        prepare(housing)
     }
 
     /// Lets it shrink back into the camera, then takes the window away.
@@ -41,8 +39,9 @@ final class NotchPanel {
         closing?.cancel()
         if now { return window.orderOut(nil) }
         closing = Task { [window] in
-            do { try await Task.sleep(for: .milliseconds(420)) } catch { return }
-            window.orderOut(nil)
+            try? await Task.sleep(for: .milliseconds(420))
+            // It may have opened again just as the wait ended.
+            if !Task.isCancelled { window.orderOut(nil) }
         }
     }
 
@@ -54,11 +53,21 @@ final class NotchPanel {
         window.setFrame(
             CGRect(x: housing.rect.midX - width / 2, y: housing.rect.maxY - height, width: width, height: height),
             display: false)
-        let host = PillHost(rootView: NotchView(model: model, housing: housing))
+        let view = NotchView(model: model, housing: housing)
+        // The same view carries on when its screen changes, so an open chat keeps its focus.
+        if let host { return host.rootView = view }
+        let host = PillHost(rootView: view)
+        self.host = host
         host.sizingOptions = []
         host.safeAreaRegions = []
         host.onPointer = onPointer
         window.contentView = host
+    }
+
+    var face: NotchFace? { housing.map(face(on:)) }
+
+    private func face(on housing: PillHousing) -> NotchFace {
+        NotchFace(model.stage, chat: model.showsChat, camera: housing.camera)
     }
 
     /// The whole shape takes clicks where it has something to click. At rest that's where the
@@ -66,8 +75,8 @@ final class NotchPanel {
     /// there still works.
     var clickArea: CGRect? {
         guard let housing else { return nil }
-        let face = NotchFace(model.stage, chat: model.showsChat)
-        if face == .resting {
+        let face = face(on: housing)
+        if face.opens {
             return housing.camera
                 ? housing.rect.insetBy(dx: 0, dy: -1)
                 : CGRect(x: housing.rect.minX, y: housing.rect.maxY - 2, width: housing.rect.width, height: 4)

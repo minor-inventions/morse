@@ -16,7 +16,8 @@ struct NotchWords: View {
             case .resting, .listening, .handsFree, .working, .pasted, .locked(_, explains: false),
                 .assistant(.listening("")):
                 EmptyView()
-            case .offer: below { line(model.opensChat || model.key.isEmpty ? "Message Morse" : model.key) }
+            case .offer:
+                below { line(model.opensChat ? "Message Morse" : model.key.isEmpty ? "Talk to Morse" : model.key) }
             case .locked(let app, explains: true):
                 below {
                     Text(Pill.lockMessage(app: app, key: model.key)).font(Look.callout).lineLimit(2)

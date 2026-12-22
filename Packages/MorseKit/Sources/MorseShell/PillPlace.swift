@@ -79,8 +79,9 @@ public struct PillHousing: Equatable, Sendable {
     }
 }
 
-/// Follows the screen you're working on, but keeps a take where it began: changing apps
-/// mid-sentence must not make it jump.
+/// Follows the screen you're working on, but a take that began in the notch stays there:
+/// changing apps mid-sentence must not make it jump. One that began in the bottom pill stays
+/// a bottom pill, on whichever screen you're on.
 public struct PillPlacement: Sendable {
     private var held: PillPlace?
 
@@ -125,14 +126,16 @@ public enum NotchFace: Equatable, Sendable {
     /// while a request runs without one.
     case chat(Pill)
 
-    public init(_ stage: PillStage, chat: Bool = false) {
+    /// `camera`: there's a real notch. Without one a small lock would sit over the menu bar for
+    /// as long as an app holds the keyboard, so it shows only once the pointer asks.
+    public init(_ stage: PillStage, chat: Bool = false, camera: Bool = true) {
         if chat {
             self = .chat(stage.pill)
             return
         }
         switch stage.pill {
         case .idle: self = stage.landed ? .pasted : stage.hovering ? .offer : .resting
-        case .locked(let app): self = .locked(app, explains: stage.hovering)
+        case .locked(let app): self = stage.hovering || camera ? .locked(app, explains: stage.hovering) : .resting
         case .hint(let key): self = .hint(key)
         case .download(let download): self = .download(download)
         case .problem(let problem): self = .problem(problem)
@@ -146,7 +149,15 @@ public enum NotchFace: Equatable, Sendable {
         }
     }
 
-    /// Something is under way, so it stays on its screen until it ends. The rest follows you.
+    /// The pointer opens it: nothing shows yet but the camera, or the lock beside it.
+    public var opens: Bool {
+        switch self {
+        case .resting, .locked(_, explains: false): true
+        default: false
+        }
+    }
+
+    /// Something is under way, so the notch keeps it until it ends. The rest follows you.
     public var holdsPlace: Bool {
         switch self {
         case .resting, .offer, .locked, .hint, .download, .problem: false

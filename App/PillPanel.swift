@@ -20,8 +20,9 @@ final class PillPanel {
     /// Nil in pictures of the pill.
     private let notch: NotchPanel?
     private var placement = PillPlacement()
-    /// Waits a moment before the resting notch opens under a pointer that's only passing.
+    /// Waits for a pointer on the resting notch to stop, and where it last was.
     private var arriving: Task<Void, Never>?
+    private var arrived: CGPoint?
     private var following: Task<Void, Never>?
     var suspended = false {
         didSet {
@@ -175,8 +176,7 @@ final class PillPanel {
         if model.progress != progress { model.progress = progress }
         if model.replyTo != replyTo { model.replyTo = replyTo }
         guard pill != model.stage.pill else { return }
-        let wasListening = model.stage.face == .voice
-        if !wasListening && pill.face(hovering: false) == .voice {
+        if !model.stage.pill.hears && pill.hears {
             model.levels = model.levels.map { _ in 0 }
         }
         var stage = model.stage
@@ -257,19 +257,25 @@ final class PillPanel {
     /// Shows it in the notch or at the bottom, on the screen with keyboard focus.
     private func place() {
         guard !suspended, let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        let face = NotchFace(model.stage, chat: model.showsChat)
+        let busy = NotchFace(model.stage, chat: model.showsChat).holdsPlace
+        let before = shown
         if let notch,
             case .top(let housing) = placement.update(
-                position, on: PillScreen(screen), of: NSScreen.screens.map(PillScreen.init), busy: face.holdsPlace)
+                position, on: PillScreen(screen), of: NSScreen.screens.map(PillScreen.init), busy: busy)
         {
             if !model.atTop { model.atTop = true }
             bottom.hide()
-            if face == .resting { notch.rest(housing) } else { notch.show(housing) }
+            notch.place(housing)
         } else {
             if model.atTop { model.atTop = false }
             notch?.hide()
             bottom.show(on: screen)
         }
+        guard shown !== before, AppDefaults.launch.acceptsInput else { return }
+        // It changed places, as when the notch's lid closes: the keyboard and the pointer come along.
+        before.takeKeys(false)
+        shown.takeKeys(model.composing)
+        pointerMoved()
     }
 
     /// macOS can name the old screen until the app's window has the keyboard: look again then.
@@ -293,9 +299,10 @@ final class PillPanel {
         let mouse = NSEvent.mouseLocation
         let area = model.atTop ? notch?.clickArea : bottom.clickArea
         let over = area?.contains(mouse) == true || overTypingStep(mouse)
-        if model.atTop, NotchFace(model.stage, chat: model.showsChat) == .resting {
-            return arrive(over && NSEvent.pressedMouseButtons == 0, moved: moved)
+        if model.atTop, notch?.face?.opens == true {
+            return arrive(over && NSEvent.pressedMouseButtons == 0 ? mouse : nil, moved: moved)
         }
+        arriving?.cancel()
         if shown.ignoresMouseEvents == over { shown.ignoresMouseEvents = !over }
         #if DEBUG
             if hoverOverride != nil { return }
@@ -303,19 +310,23 @@ final class PillPanel {
         setHovering(over)
     }
 
-    /// The resting notch is the camera, so it opens only for a pointer that stops on it.
-    private func arrive(_ over: Bool, moved: Bool) {
-        guard over else {
+    /// The resting notch is the camera, on the way to the menu bar's icons, so it opens only
+    /// for a pointer that stops on it.
+    private func arrive(_ mouse: CGPoint?, moved: Bool) {
+        guard let mouse else {
             arriving?.cancel()
-            arriving = nil
+            arrived = nil
             return
         }
-        guard moved, arriving == nil else { return }
+        guard moved else { return }
+        if let arrived, hypot(mouse.x - arrived.x, mouse.y - arrived.y) < 4 { return }
+        arrived = mouse
+        arriving?.cancel()
         arriving = Task { [weak self] in
-            do { try await Task.sleep(for: .milliseconds(140)) } catch { return }
-            guard let self else { return }
-            arriving = nil
-            guard !suspended, model.atTop, model.stage.pill == .idle,
+            try? await Task.sleep(for: .milliseconds(140))
+            guard let self, !Task.isCancelled else { return }
+            arrived = nil
+            guard !suspended, model.atTop, notch?.face?.opens == true,
                 notch?.clickArea?.contains(NSEvent.mouseLocation) == true
             else { return }
             setHovering(true)

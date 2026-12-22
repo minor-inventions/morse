@@ -107,6 +107,17 @@ struct PillPlaceTests {
         #expect(face.holdsPlace == holds)
     }
 
+    @Test("Without a camera to sit beside, the lock stays off the menu bar until the pointer asks")
+    func lock() {
+        var stage = PillStage()
+        _ = stage.show(.locked("Terminal"))
+        #expect(NotchFace(stage).opens)
+        #expect(NotchFace(stage, camera: false) == .resting)
+        _ = stage.hover(true)
+        #expect(NotchFace(stage, camera: false) == .locked("Terminal", explains: true))
+        #expect(!NotchFace(stage).opens)
+    }
+
     @Test("The conversation stays up over whatever happens while it's open")
     func chat() {
         var stage = PillStage()

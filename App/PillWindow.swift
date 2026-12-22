@@ -54,12 +54,19 @@ final class PlaceWindow: PillWindow {
 
     /// The card's text field takes the keyboard. SwiftUI's focus doesn't reach a field in a
     /// panel that's key while another app stays active, so it's set here, once the card is
-    /// in the panel (the next turn of the main loop).
+    /// in the panel: the next turn of the main loop, or a few later when the card changes windows.
     private func focusField() {
-        DispatchQueue.main.async { [self] in
-            guard takesKeys, let field = contentView?.firstSubview(of: NSTextField.self) else { return }
-            field.isAutomaticTextCompletionEnabled = false  // else macOS opens its AutoFill panel under the card
-            makeFirstResponder(field)
+        Task {
+            for _ in 0..<10 {
+                await Task.yield()
+                guard takesKeys else { return }
+                if let field = contentView?.firstSubview(of: NSTextField.self) {
+                    field.isAutomaticTextCompletionEnabled = false  // else macOS opens its AutoFill panel under the card
+                    makeFirstResponder(field)
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(16))
+            }
         }
     }
 }

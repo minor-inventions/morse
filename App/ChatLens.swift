@@ -100,6 +100,7 @@ private final class LensView: NSGlassEffectView {
         guard fluid, window != nil, let layer, let lens = MorseFindLens(layer), lens !== held else { return }
         held = lens
         watching = lens.observe(\.filters) { [weak self] _, _ in
+            guard Thread.isMainThread else { return }
             MainActor.assumeIsolated {
                 guard let self, !self.tuning else { return }
                 self.tune()

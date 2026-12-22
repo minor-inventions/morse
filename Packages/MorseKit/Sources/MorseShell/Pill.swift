@@ -145,6 +145,14 @@ public enum Pill: Equatable, Sendable {
             x: panel.midX - size.width / 2, y: panel.minY + shadowRoom, width: size.width, height: size.height)
     }
 
+    /// The mic is on and the bars follow it.
+    public var hears: Bool {
+        switch self {
+        case .listening, .handsFree, .chat(.listening), .assistant(.listening): true
+        default: false
+        }
+    }
+
     /// Whether there's something to click.
     public func takesClicks(canReply: Bool) -> Bool {
         switch self {
