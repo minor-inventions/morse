@@ -156,7 +156,7 @@ The composer (`App/ComposeFace.swift`) has one inset action. The waveform change
 send arrow for a draft and a stop button during dictation. The field grows up to five lines,
 borrowing space from the 360 pt conversation above it. The conversation (`App/ChatCard.swift`)
 lays out one turn per request, 24 pt apart: your words as light pills with dark text on the right, Morse's as plain
-white text on the left, steps as small chips that fold by message when a run ends. The
+white text on the left. Each request and correction has its own step count. The
 newest turn sits by the composer. When older messages are above the scrollable viewport,
 the first 50 pt of the transcript fade toward the top edge. The card has no accent color. Reduce Transparency and Increase Contrast make it solid.
 
@@ -164,19 +164,21 @@ A request sent from the card keeps it up. In Background mode the composer stays
 below the live row until you click away or another app takes focus. The task continues in the pill, which
 reopens the card on click except during a countdown. Each correction sits above
 the steps that follow it.
-The last row shows the step or what Morse says
-in the same type and position as a reply, 8 pt below the steps. The softer text shimmers
-gently while Morse works and stays still with Reduce Motion. It wraps to two lines and
-keeps the start of a step or the latest words of a caption in view. A cut typing step
+The live action has a small spinning arc and a trailing step count when earlier steps exist.
+Click the count to unfold a timeline above the action. It folds again at the end of the run.
+Actions a countdown let through stay visible in amber even when folded. Captions use the
+full width below the count and shimmer gently. Reduce Motion replaces the arc with a static ellipsis, keeps captions
+still and removes the unfold animation. Progress wraps to two lines, keeping the start
+of a step or the latest words of a caption in view. A cut typing step
 ends with an ellipsis inside the quote. Click it to expand it within the chat, then
-click again to fold it. The same applies to a completed typing chip. During Drive,
+click again to fold it. The same applies to a completed typing step. During Drive,
 the user's own input still stops the task. The same countdown buttons appear in that
 row. If the pointer was over an expandable step when the countdown appeared, the action
 button waits 350 ms before accepting a click intended for that step. The × and Esc work
 immediately. The full reply appears in white in the same place. In Drive mode, a question
 brings back the composer and any answer buttons. For other replies, click the reply
 to bring back the composer.
-What Morse says never becomes a step chip. Its closing words, or the last thing it said,
+What Morse says never becomes a step. Its closing words, or the last thing it said,
 become the reply. A request from the shortcut starts with the pill on its own.
 Click the working pill in Background mode to open the card and reply.
 
