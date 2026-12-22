@@ -11,6 +11,13 @@ public struct ProviderModel: Identifiable, Equatable, Sendable {
     public func supports(_ operation: Operation) -> Bool { operations.contains(operation) }
 }
 
+/// OpenAI lists speech endpoints alongside models that can answer in text.
+private func isSpeechModel(_ id: String) -> Bool {
+    let name = id.lowercased()
+    return name.hasPrefix("gpt-live-") || name.hasPrefix("whisper-")
+        || ["audio", "realtime", "transcribe", "tts"].contains(where: name.contains)
+}
+
 extension ModelProviders {
     /// Requested by Settings and the explicit Morse Dev planner preflight. Catalogs carry no question, screen, or conversation.
     public func models(for connection: ProviderConnection) async throws -> [ProviderModel] {
@@ -20,7 +27,7 @@ extension ModelProviders {
             guard let claudeCLI else { throw AssistantError.notSetUp("Claude Code is unavailable.") }
             return try await claudeCLI.models()
         case .chatGPT(let id):
-            return try await chatGPT.models(for: id).map {
+            return try await chatGPT.models(for: id).filter { !isSpeechModel($0.slug) }.map {
                 ProviderModel(id: $0.slug, name: $0.displayName ?? $0.slug)
             }
         case .api(let provider):
@@ -83,8 +90,8 @@ private struct Catalog: Decodable {
             // The OpenAI key catalog includes speech, embeddings and image generation.
             // Keep the ID field editable for custom deployments and newer families.
             if connection == .openAI {
-                let excluded = ["audio", "embedding", "image", "realtime", "transcribe", "tts", "moderation"]
-                guard !excluded.contains(where: id.contains), !id.hasPrefix("whisper-"), !id.hasPrefix("dall-e-")
+                let excluded = ["embedding", "image", "moderation"]
+                guard !excluded.contains(where: id.contains), !isSpeechModel(id), !id.hasPrefix("dall-e-")
                 else { return nil }
             }
             return ProviderModel(id: id, name: entry.displayName ?? id)

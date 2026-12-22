@@ -7,6 +7,26 @@ import Testing
 @testable import MorseSpeech
 
 @Suite @MainActor struct TaskModelCatalogTests {
+    @Test("Old Live settings neither prompt for a key nor remove shared text credentials")
+    func oldLiveKeys() throws {
+        for (id, provider) in [("gpt-live-1.2", CleanupProvider.openAI), ("gemini-live-duplex-1", .gemini)] {
+            let fixture = ProviderFixture()
+            fixture.defaults.set(true, forKey: "assistantLiveEnabled")
+            fixture.defaults.set(id, forKey: "assistantLiveModel")
+            let settings = fixture.providers
+            let item = ProviderItem.api(provider)
+            #expect(!settings.visibleProviders.contains(item))
+            #expect(settings.problem(item) == nil)
+            try settings.saveKey("test", for: item)
+            let reopened = fixture.reopen()
+            #expect(reopened.usedFor(item).isEmpty)
+            #expect(reopened.hasKey(item))
+            let model = try #require(provider.models.first)
+            #expect(reopened.selectCleanup(provider, model: model.id, address: reopened.cleanup.address(for: provider)))
+            #expect(reopened.usedFor(item) == ["Cleanup"])
+        }
+    }
+
     @Test("Local offers speech and cleanup before downloading anything, even without Apple Intelligence")
     func localDefaults() {
         let fixture = ProviderFixture()
