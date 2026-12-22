@@ -11,10 +11,12 @@ struct AssistantModelField: View {
     let submit: (ProviderChoice) -> Void
     @State private var address = ""
     @State private var model = ""
+    @State private var checkingClaude = false
 
     private var source: ProviderConnection? { settings.connection(item) }
 
     private var draft: ProviderChoice? {
+        guard !checkingClaude else { return nil }
         let id = model.trimmingCharacters(in: .whitespacesAndNewlines)
         if id.isEmpty { return nil }
         if task == .cleanup, case .api(let provider) = item {
@@ -33,15 +35,22 @@ struct AssistantModelField: View {
             } icon: {
                 ProviderMark(item: item)
             }
-            if source == .claudeCLI, let path = settings.assistant.claudeCodePath {
-                Text(verbatim: path).settingsNote()
-                Text("Load models to check your Claude Code sign-in. This sends no task.").settingsNote()
+            if item == .claudeCLI {
+                if !settings.offersClaudeSetup {
+                    Text("Claude Code is unavailable on this channel.").settingsNote()
+                } else if settings.assistant.claudeCodePath == nil {
+                    ClaudeInstallField(settings: settings)
+                } else {
+                    Text(
+                        "Claude Code checks your sign-in and models on this Mac. No task is sent. Usage depends on your Claude Code account."
+                    ).settingsNote()
+                }
             }
-            if source?.usesPublicCatalog != true && source != .claudeCLI { TextField("Model ID", text: $model) }
+            if source?.usesPublicCatalog != true && item != .claudeCLI { TextField("Model ID", text: $model) }
             if let source, task == .assistant || source.usesPublicCatalog {
                 CatalogPicker(
                     settings: settings, source: source, operation: task == .cleanup ? .cleanup : .assistant,
-                    model: $model)
+                    model: $model, checkingClaude: $checkingClaude)
             }
             HStack {
                 Spacer()
@@ -69,8 +78,12 @@ struct CatalogPicker: View {
     let source: ProviderConnection
     let operation: ProviderModel.Operation
     @Binding var model: String
+    var checkingClaude: Binding<Bool> = .constant(false)
     @State private var loading = false
     @State private var message: String?
+
+    @State private var needsLogin = false
+    @State private var loginConsole: Bool?
 
     private var rows: [ProviderModel] {
         settings.models(source, for: operation)
@@ -79,7 +92,8 @@ struct CatalogPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x8) {
             HStack {
-                Button("Load models") { loading = true }.morseButton().disabled(loading)
+                Button(source == .claudeCLI ? "Check again" : "Load models") { loading = true }
+                    .morseButton().disabled(loading)
                 if loading { ProgressView().controlSize(.small) }
                 if !rows.isEmpty {
                     PaperPicker(
@@ -99,6 +113,18 @@ struct CatalogPicker: View {
                     .accessibilityLabel("Choose a model")
                 }
             }
+            if source == .claudeCLI, needsLogin {
+                if loading {
+                    Text("Finish signing in through Claude Code in your browser.").settingsNote()
+                } else {
+                    Button("Sign in with Claude") {
+                        loginConsole = false; loading = true
+                    }.morseButton(primary: true)
+                    Button("Use Anthropic Console (API billing)") {
+                        loginConsole = true; loading = true
+                    }.settingsLink()
+                }
+            }
             if source == .claudeCLI, let method = settings.claudeSignInMethod {
                 Text("Claude Code sign-in · \(method)").settingsNote()
             }
@@ -114,14 +140,31 @@ struct CatalogPicker: View {
                 Text("Model unavailable. Choose another model.").settingsNote()
             }
         }
+        .onAppear { if source == .claudeCLI && !AppDefaults.snapshotting { loading = true } }
         .task(id: loading) {
             guard loading, !AppDefaults.snapshotting else { return }
-            defer { loading = false }
+            if source == .claudeCLI { checkingClaude.wrappedValue = true }
+            defer {
+                checkingClaude.wrappedValue = false
+                loading = false
+                loginConsole = nil
+            }
+            message = nil
             do {
+                if source == .claudeCLI, let loginConsole {
+                    try await settings.loginToClaude(console: loginConsole)
+                }
                 try await settings.load(source, for: operation)
-                message = nil
+                needsLogin = false
+                if source == .claudeCLI, model.isEmpty {
+                    model =
+                        rows.first(where: { $0.id.localizedCaseInsensitiveContains("sonnet") })?.id
+                        ?? (rows.count == 1 ? rows[0].id : "")
+                }
             } catch {
-                if !Task.isCancelled { message = modelLoadFailure(error) }
+                guard !Task.isCancelled else { return }
+                needsLogin = source == .claudeCLI && (settings.needsClaudeLogin(error) || loginConsole != nil)
+                message = loginConsole == nil ? modelLoadFailure(error) : "Sign-in didn’t finish. Try again."
             }
         }
         .onChange(of: message) { _, value in
@@ -134,4 +177,37 @@ func modelLoadFailure(_ error: any Error) -> String {
     if case AssistantError.notSetUp(let message) = error { return message }
     if case AssistantError.badKey = error { return "Key rejected. Replace the key in Settings." }
     return "Couldn’t load models. Try again."
+}
+
+private struct ClaudeInstallField: View {
+    let settings: ProviderSettings
+    @State private var installing = false
+    @State private var failed = false
+
+    var body: some View {
+        Text(
+            "Morse needs Claude Code for single Assistant requests. Install it from Anthropic for your Mac account, then sign in through your browser."
+        ).settingsNote()
+        if installing {
+            ProgressView("Installing Claude Code…").controlSize(.small)
+        } else {
+            Button("Install Claude Code") { installing = true }.morseButton(primary: true)
+            Button("Already installed? Check again") {
+                guard settings.offersClaudeSetup else { return }
+                settings.setClaudeCodeAvailable(true)
+                failed = settings.assistant.claudeCodePath == nil
+            }.settingsLink()
+        }
+        if failed {
+            Text("Couldn’t find a working installation. Check Anthropic’s setup instructions and try again.")
+                .settingsNote()
+            Link("Claude Code setup", destination: URL(string: "https://code.claude.com/docs/en/setup")!)
+        }
+        Color.clear.frame(height: 0).task(id: installing) {
+            guard installing, !AppDefaults.snapshotting else { return }
+            failed = false
+            defer { installing = false }
+            do { try await settings.installClaude() } catch { failed = !Task.isCancelled }
+        }
+    }
 }

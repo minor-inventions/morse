@@ -30,7 +30,10 @@ struct SelectionReview: Equatable {
                     lines.append(
                         "Claude Code sends this task’s text, corrections, steps, screenshots, app names and controls to its configured provider. Morse handles actions and permissions."
                     )
-                    lines.append("After restarting Morse, load models and confirm your choice again.")
+                    lines.append(
+                        settings.canRememberClaude
+                            ? "Morse will check this connection on launch and resume only if it still matches."
+                            : "Review this connection again after restarting Morse.")
                 } else {
                     lines.append(AppModel.doItAccess)
                 }

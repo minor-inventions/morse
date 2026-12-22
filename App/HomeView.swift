@@ -17,6 +17,7 @@ struct HomeView: View {
     @Bindable var state: HistoryPage
     @State private var position = ScrollPosition()
     private let scope = HistorySearch.Scope.dictations
+    @State private var polishEntry: RecentDictations.Entry?
     @State private var copyRevision = 0
     @State private var showingHistoryFailure = false
     @State private var confirmingClear = false
@@ -104,6 +105,9 @@ struct HomeView: View {
                 state.selected = nil
                 scroll.scrollTo("top", anchor: .top)
             }
+        }
+        .sheet(item: $polishEntry) { entry in
+            ClaudePolishSheet(model: model, entry: entry)
         }
         .toolbar { ToolbarSteady() }
         .foregroundStyle(Look.ink)
@@ -257,7 +261,9 @@ struct HomeView: View {
                 ForEach(day.entries) { entry in
                     HistoryRow(
                         entry: entry, selected: entry.id == state.selected, keyboardFocus: focus == .results,
-                        copied: state.copied == entry.id, copy: { copy(entry) }
+                        copied: state.copied == entry.id, copy: { copy(entry) },
+                        polish: entry.isAssistant || model.providers.claudePolishModel == nil
+                            ? nil : { polishEntry = entry }
                     )
                     .id(entry.id)
                     .onTapGesture {
@@ -267,6 +273,9 @@ struct HomeView: View {
                     }
                     .contextMenu {
                         Button("Copy dictation") { copy(entry) }
+                        if !entry.isAssistant, model.providers.claudePolishModel != nil {
+                            Button("Polish with Claude…") { polishEntry = entry }
+                        }
                     }
                 }
                 // Without the side column, the tip waits after the first day, never above it.

@@ -270,6 +270,13 @@ slash key” stay literal. The speech filter keeps brackets and parentheses in `
 
 ## History
 
+**Polish with Claude (Beta and standalone Morse Dev).** With Claude Code selected
+for Assistant and Claude.ai reported as the sign-in, hover over a dictation and
+click the wand or right-click **Polish with Claude…**. Review the original and
+the model, then click **Send to Claude**. Compare the result and click **Copy**
+to put it on the clipboard. Closing the sheet leaves the original in history.
+This doesn’t change your automatic Cleanup choice or replace text in another app.
+
 **Browse dictations.** Open **Dictation** to see dictations grouped by day.
 Choose an app from **All apps** beside the title. In a narrow window, click
 the filter icon. Choose **All apps** again to include dictations with no
@@ -410,14 +417,22 @@ doesn’t run Claude Code. Switching to Stable stops any Claude Code request, re
 the connection and leaves Assistant off if it was using Claude Code. This applies
 even while you’re still on the same build. Other providers keep their settings.
 
-If Claude Code is installed and signed in,
-open **Settings → Assistant → Other providers… → Claude Code → Choose assistant model…**.
-Check the installation path, click **Load models** and check the sign-in method reported
-by Claude Code. Pick a model, click **Continue**, review what it receives and click
+Open **Settings → Assistant → Use Claude…**. If Claude Code is missing, choose
+**Install Claude Code** to install Anthropic’s command-line app for your Mac account.
+Morse checks for a saved sign-in and available models. If needed, choose **Sign in
+with Claude** and finish in your browser, or choose **Use Anthropic Console** for API
+billing. Check the sign-in method shown before continuing. Claude Code may use a key
+even when you have a Claude subscription.
+
+Review the model, click **Continue**, check what Claude Code receives and click
 **Use for Assistant**. In **Assistant → Open Chat**, send a self-contained request.
-Morse remembers the model, but Assistant stays off after restarting until you reload
-models and confirm. Use Settings to switch away. Claude Code is excluded from quick
-switching, Cleanup and the decision model. The separate Anthropic API choice keeps its key.
+On restart, Morse can resume a verified Claude.ai choice after checking the same
+installation, account, organization and model. If these change or can't be verified,
+Assistant stays off. Choose Claude again to review the connection. Other sign-in
+methods need review each time Morse starts.
+
+Use Settings to switch away. Claude Code is excluded from quick
+switching, automatic Cleanup and the decision model. The separate Anthropic API choice keeps its key.
 
 **OpenRouter.** Save the key once under Providers. Under Cleanup or Assistant, choose
 **Search models…**, then **Load models**. Search the list and review your choice.
@@ -1004,8 +1019,19 @@ variable so it can find your saved login. Morse leaves that name out of the task
 Its sign-in method alone cannot tell you how a request will be charged.
 
 Morse goes online for these purposes:
-- **Load models** for Claude Code runs the CLI to check sign-in and available models.
-  No task goes with that check. When you send a task, Claude Code receives the Do it
+- **Install Claude Code** contacts downloads.claude.ai for the current version and
+  the installer for your Mac’s processor. Morse checks Anthropic’s code signature
+  before running its installer. Claude Code handles browser sign-in and keeps the
+  login. Leaving Beta doesn’t uninstall Claude Code or sign you out of it.
+- Opening Claude Code setup or restoring a verified choice at launch runs Claude Code
+  to check sign-in and available models. Morse saves fingerprints of the installation
+  and reported account details to compare at launch, alongside the selected model.
+  No task goes with that check.
+- **Send to Claude** in dictation history sends the selected text with polishing
+  instructions through Claude Code. Morse includes no audio, screenshot, app name
+  or other history entries. The request uses the selected Assistant model and can
+  count toward usage limits. Cancel stops waiting but cannot recall sent text.
+- When you send an Assistant task, Claude Code receives the Do it
   context below, including the screen if available. Morse uses a fresh temporary
   folder per task and requests no session persistence. It keeps its usual local chat
   history. Claude Code reports active tools and skills after the first input. Morse

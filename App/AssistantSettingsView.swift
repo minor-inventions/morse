@@ -11,8 +11,8 @@ struct AssistantSettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x12) {
             if !settings.isOn, settings.cloud == .claudeCLI || settings.cutBrain == "Claude Code" {
-                if settings.claudeCodePath != nil {
-                    note("To use Claude Code, load its models and confirm your choice after each restart.")
+                if model.providers.offersClaudeSetup {
+                    note("Choose Claude to check your connection and resume Assistant.")
                 } else {
                     note(
                         "Claude Code is unavailable in this copy. Choose another assistant."

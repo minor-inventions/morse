@@ -85,6 +85,9 @@ struct MorseApp: App {
                     launch: AppDefaults.launch, debug: debug, testing: testing)
                 model?.providers.setClaudeCodeAvailable(available)
             }
+            if model.providers.offersClaudeSetup {
+                Task { await model.providers.restoreClaudeChoice() }
+            }
         #endif
         _model = State(initialValue: model)
         // Quit is asynchronous. Carbon may have refused a combination while
