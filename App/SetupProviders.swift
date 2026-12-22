@@ -77,7 +77,7 @@ struct SetupProviders: View {
         }
         if case .api(let provider) = source, !settings.canUse(provider) {
             if settings.hasKey(source) {
-                Text("Update the saved key in Settings → Providers.").font(Look.body)
+                Text("Update the saved key in Settings → Accounts & API keys.").font(Look.body)
             } else {
                 Text(
                     "Polishing sends text only. Morse saves your key in Keychain. Your provider may charge for usage."

@@ -179,7 +179,7 @@ milliseconds, never text.
   dictation and connects the keys, permissions, pill and history to
   `MorseShell/Dictation/DictationSession.swift`. The session runs each take, checks
   privacy and routes the result to the chat draft or the original app. `App/Do/` wires ⌃⇧Space to the agent: push-to-talk, its capsule and countdown,
-  Settings → Assistant → Computer use.
+  Settings → Assistant → Mac access.
 - For the simulation and captioned tour evals, use empty local directories and
   wait for `done` in each report before the next launch. The first run sends
   six synthetic prompts to the selected planner and can incur provider charges.

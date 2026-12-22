@@ -7,6 +7,7 @@ struct ModelPicker: View {
     let task: ProviderTask
     private var settings: ProviderSettings { model.providers }
     private var navigation: SettingsNavigation { MainWindow.settings }
+    var changingAssistant = false
     @State private var failure: String?
 
     private var localReady: Bool {
@@ -20,7 +21,29 @@ struct ModelPicker: View {
             Text("Morse skips simple dictations and private fields. Audio stays on this Mac.")
                 .font(Look.body).foregroundStyle(Look.windowHint).fixedSize(horizontal: false, vertical: true)
         }
-        if task == .cleanup || task == .assistant { row(.off(task)) }
+        if task == .assistant {
+            if let selection = model.assistant.selection, !changingAssistant, settings.problem(for: .assistant) == nil {
+                groupTitle(selection.connection.item)
+                row(.assistant(selection))
+                HStack(spacing: Look.Space.x16) {
+                    Button("Change model or account…") { navigation.push(.assistantModels) }.settingsLink()
+                    Button("Turn off Assistant") { choose(.off(.assistant)) }.settingsLink()
+                }
+            } else {
+                Text(
+                    "Choose an account for Assistant. Your requests and available screen context go to the service you choose."
+                ).settingsNote()
+                if model.assistant.isOn { row(.off(.assistant)) }
+                choices
+            }
+            if !changingAssistant { AssistantSettingsView(model: model, settings: model.assistant) }
+        } else {
+            if task == .cleanup { row(.off(.cleanup)) }
+            choices
+        }
+    }
+
+    @ViewBuilder private var choices: some View {
         if let failure { Text(failure).settingsNote() }
         if task == .speech, let issue = model.speechModels.failure { Text(issue).settingsNote() }
         ForEach(settings.items(for: task, localReady: localReady), id: \.self) { item in
@@ -40,15 +63,19 @@ struct ModelPicker: View {
             }
         }
         if task == .assistant, settings.offersClaudeSetup, !settings.visibleProviders.contains(.claudeCLI) {
-            Button("Use Claude…") { navigation.push(.editor(.assistant, .claudeCLI)) }.settingsLink()
+            VStack(alignment: .leading, spacing: Look.Space.x6) {
+                groupTitle(.claudeCLI)
+                Button("Use Claude…") { navigation.push(.editor(.assistant, .claudeCLI)) }.morseButton()
+                Text(
+                    "Use Claude Code for Assistant. With a Claude.ai sign-in you can also polish individual dictations in history."
+                ).settingsNote()
+            }
         }
         // Only where something can be added: today, cleanup and the assistant.
         if !settings.addable(for: task).isEmpty {
             Button("Other providers…") { navigation.push(.add(task)) }.settingsLink()
         }
-        if task == .assistant {
-            AssistantSettingsView(model: model, settings: model.assistant)
-        }
+
     }
 
     private func groupTitle(_ item: ProviderItem) -> some View {

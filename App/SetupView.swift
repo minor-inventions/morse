@@ -23,7 +23,6 @@ struct SetupView: View {
         return access
     }
 
-    @State private var returning = Setup.Page.practice
     @State private var back = false
     @State private var starHovered = false
     @State var draft = SetupDraft()
@@ -97,7 +96,7 @@ struct SetupView: View {
                 if page == .microphone && grants.micDone || page == .accessibility && accessibility {
                     advance()
                 }
-                if page == .practice && grants.nextPermission != .example { advance() }
+                if page == .practice && grants.nextPermission != .practice { advance() }
                 try? await Task.sleep(for: .milliseconds(450))
             }
         }
@@ -118,8 +117,7 @@ struct SetupView: View {
     }
 
     private func advance() {
-        let next = grants.nextPermission
-        go(next == .example && choice != nil ? .practice : next)
+        go(grants.nextPermission)
     }
 
     func go(_ next: Setup.Page, backwards: Bool = false) {
@@ -134,20 +132,13 @@ struct SetupView: View {
     }
 
     func providers() {
-        returning = page
         go(.providers)
     }
 
     private func selected(_ selected: ProviderChoice?) {
         choice = selected
         revision = model.providers.credentialRevision
-        if returning == .draft || returning == .confirm {
-            go(choice == nil ? .finish : .draft)
-        } else if returning == .example || returning == .practice {
-            go(.practice)
-        } else {
-            advance()
-        }
+        go(choice == nil ? .finish : .draft)
     }
 
     private var transition: AnyTransition {
@@ -160,7 +151,7 @@ struct SetupView: View {
 
     @ViewBuilder private func content(_ compact: Bool) -> some View {
         switch page {
-        case .example, .draft, .result:
+        case .draft, .result:
             VStack(alignment: .leading, spacing: 24) {
                 HStack {
                     companion(width: 84)
@@ -337,8 +328,9 @@ struct SetupView: View {
                     Text("Set a dictation shortcut in Settings.")
                 }
             }.font(Look.setupBody)
-            Text("Polishing is \(model.cleanup.enabled ? "on" : "off"). Menu bar → Settings → Cleanup.").font(
-                Look.reading)
+            Text("Polishing is \(model.cleanup.enabled ? "on" : "off"). Settings → Dictation → Automatic polishing.")
+                .font(
+                    Look.reading)
             HStack(spacing: 16) {
                 primary("Done") { go(.goodbye) }
                 Button("Practice again") { go(.practice, backwards: true) }.buttonStyle(.plain)
@@ -376,11 +368,6 @@ struct SetupView: View {
                     Button("Try again") { go(.practice, backwards: true) }.buttonStyle(.plain)
                 } else if page == .confirm {
                     Button("Back") { go(.result, backwards: true) }.buttonStyle(.plain)
-                } else if [.welcome, .microphone, .accessibility].contains(page) && choice == nil {
-                    Button("Set up polishing ›", action: providers).buttonStyle(.plain)
-                } else if page == .practice {
-                    Button("Choose polishing") { providers() }.buttonStyle(.plain).disabled(
-                        listening || model.phase == .working)
                 }
             }
         }.font(Look.readingMedium)

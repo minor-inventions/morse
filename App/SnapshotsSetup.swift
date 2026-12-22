@@ -18,7 +18,7 @@
             let states: [(String, Setup.Page, String?, Pill.Download?)] = [
                 ("new", .welcome, nil, .downloading(0.42)), ("mic", .microphone, nil, nil),
                 ("access", .accessibility, nil, nil), ("access-waiting", .accessibility, nil, nil),
-                ("access-resumed", .accessibility, nil, nil), ("example", .example, nil, .preparing),
+                ("access-resumed", .accessibility, nil, nil), ("preparing", .practice, nil, .preparing),
                 ("choices", .providers, nil, nil), ("practice", .practice, nil, nil),
                 ("draft", .draft, draft, nil), ("result", .result, draft, nil),
                 ("done", .finish, nil, nil), ("goodbye", .goodbye, nil, nil),

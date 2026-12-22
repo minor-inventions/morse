@@ -653,7 +653,7 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   variant. It sends `only`, `zdr`, `data_collection: deny` and disables fallback. This
   relies on OpenRouter's published classification and routing, which can change
   between lookup and use. It does not control the account's logging settings.
-- *Decision model*. With Settings → Assistant → Decision model set to OpenAI or OpenRouter, a do-it step
+- *Decision model*. With Settings → Assistant → Mac access → Decision model set to OpenAI or OpenRouter, a do-it step
   the rules (`MorseDecide/RulesDecider.swift`) can't settle sends the step's text, what it
   acts on (role, label, app name, window title) and the screen's picture to
   `api.openai.com/v1/decisions` or `openrouter.ai/api/v1/decisions` with the corresponding API key (the Keychain item cleanup and
