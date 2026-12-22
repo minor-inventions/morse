@@ -154,6 +154,7 @@ public enum Chat {
             corrections.append(.init(text, afterSteps: steps.count))
         }
 
+        public var startsTask = false
         public var requestRoute: RequestRoute?
         public var steps: [String]
         public private(set) var fullTyping: [Int: String] = [:]
@@ -283,6 +284,7 @@ public enum Chat {
         for entry in history where entry.steps != nil {
             guard after.timeIntervalSince(entry.date) <= followUpWindow, earlier.count < followUpMost else { break }
             earlier.append(entry)
+            if entry.startsTask == true { break }
             after = entry.date
         }
         guard !earlier.isEmpty else { return request }

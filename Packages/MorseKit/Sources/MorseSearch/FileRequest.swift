@@ -27,6 +27,14 @@ public struct FileRequest: Sendable, Equatable {
         let media =
             !words.isDisjoint(with: FileQuery.mediaWords.keys) || text.contains("voice memo")
             || !words.isDisjoint(with: ["meeting", "meetings"])
+        // An indefinite example can be a request for content. Require evidence
+        // of a local source before searching the user's library for it.
+        if verb == "show me ", !file, image || media,
+            text.hasPrefix("a ") || text.hasPrefix("an "),
+            words.isDisjoint(with: ["my", "me", "i", "yesterday", "today", "recorded", "saved", "downloaded"])
+        {
+            return nil
+        }
         if !file && media {
             guard words.isDisjoint(with: ["youtube", "netflix", "spotify", "vimeo", "calendar", "web"]),
                 !text.contains("in apple podcasts"), !text.contains("on apple podcasts"),

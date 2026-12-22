@@ -1,0 +1,289 @@
+import Foundation
+import MorseDo
+import MorseModels
+import MorseSearch
+
+/// Shared policy for typed and spoken requests. The local classifier can see
+/// one recent user request. It has no tools, model replies or observations.
+public enum AssistantIntent: String, Equatable, Sendable {
+    case local, answer, followUp, review, act, continueAction, draw, edit, clarify
+
+    public enum Context: String, Sendable {
+        case fresh = "no recent conversation"
+        case conversation = "recent conversation"
+        case drawing = "editable picture"
+        case expired = "expired picture"
+
+        public init(history: [RecentDictations.Entry], now: Date = .now) {
+            guard let last = history.first(where: \.isAssistant) else { self = .fresh; return }
+            let recent = Chat.answerable(last, now: now)
+            self = last.visual == nil ? (recent ? .conversation : .fresh) : (recent ? .drawing : .expired)
+        }
+
+        var visual: IntentPrior.Context {
+            switch self {
+            case .fresh, .conversation: .fresh
+            case .drawing: .drawing
+            case .expired: .ambiguous
+            }
+        }
+    }
+
+    /// Keep explicit edits on the active canvas. Only the current request can
+    /// supply a destination outside chat, even if a drawing mentions an app.
+    public static func canvasEdit(_ text: String, nodeIDs: [String]) -> Bool {
+        guard IntentPrior.surface(text) == nil, !IntentPrior.blocked(text) else { return false }
+        let request = IntentPrior.normalized(text)
+        if request.hasPrefix("highlight ") { return true }
+        if let match = request.firstMatch(of: /^what (?:if|happens if) (\w+)\b/),
+            nodeIDs.contains(where: { $0.lowercased() == match.1 })
+        {
+            return true
+        }
+        return IntentPrior.creationDestination(text) == .chat
+            && request.contains(/^make (?:the|this) (?:drawing|diagram|visual)\s/)
+    }
+
+    public static func referencesDrawing(_ text: String) -> Bool {
+        let words = IntentPrior.normalized(text)
+        return words.contains(
+            /\b(?:drawing|diagram|illustration|animation|you drew|lesson|that one|other side|which part)\b/)
+            || words.contains(/^(?:wait|pause|hold on|go on|say more|and then|why is that)\b/)
+    }
+
+    /// A request to produce content can start a new turn while a background
+    /// task is running. Never pass it to the driver as free-form corrections.
+    public static func startsContentTurn(_ text: String) -> Bool {
+        IntentPrior.creationDestination(text) != nil || direct(text, context: .fresh, entry: .chat) == .draw
+    }
+
+    /// Control events and explicitly local operations already have a destination.
+    public static func direct(_ text: String, context: Context, entry: IntentPrior.Entry) -> Self? {
+        if FileRequest.parse(text) != nil { return .local }
+        let route = IntentPrior.choose(text, context: context.visual, entry: entry)
+        if case .candidate = IntentPrior.creationDestination(text) { return nil }
+        if route == .draw {
+            // Explanations may discuss visuals without asking for one.
+            if text.lowercased().contains(/^(?:explain|compare|help|teach)\b/) { return nil }
+            return .draw
+        }
+        if IntentPrior.isScreenReview(text) { return .review }
+        if route != .guide, !IntentPrior.normalized(text).hasPrefix("show me "), QuickCommand.parse(text) != nil {
+            return .local
+        }
+        // A single imperative input command is already unambiguous. Preserve
+        // its payload verbatim even when it contains conversational text.
+        if ActionEvidence(text).referencesReply { return context == .conversation ? nil : .clarify }
+        if route == .act, text.lowercased().contains(/^(?:click|press|paste|type|insert|scroll)\s+/) { return .act }
+        if IntentPrior.blocked(text) && IntentPrior.surface(text) != nil && route == .clarify { return .clarify }
+        return nil
+    }
+
+    public static func route(
+        _ text: String, context: Context, entry: IntentPrior.Entry, previous: String? = nil,
+        engine: (any LocalTextEngine)? = nil,
+        applicationExists: @escaping @Sendable (String) async -> Bool = {
+            await MacWorkspace().application(named: $0) != nil
+        }
+    ) async -> Self {
+        await route(
+            text, context: context, entry: entry, previous: previous, specialist: .shared,
+            engine: engine, applicationExists: applicationExists)
+    }
+
+    static func route(
+        _ text: String, context: Context, entry: IntentPrior.Entry, previous: String? = nil,
+        specialist: IntentClassifier?, engine: (any LocalTextEngine)?,
+        applicationExists: @escaping @Sendable (String) async -> Bool = {
+            await MacWorkspace().application(named: $0) != nil
+        }
+    ) async -> Self {
+        guard !Task.isCancelled else { return .clarify }
+        if let known = direct(text, context: context, entry: entry) { return known }
+        let prior = IntentPrior.choose(text, context: context.visual, entry: entry)
+        let destination = IntentPrior.creationDestination(text)
+        let result: Self? =
+            text.utf8.count <= 4096
+            ? await TaskIntent.bounded(.seconds(3)) {
+                var checked = destination
+                if case .candidate(let name) = destination {
+                    if await applicationExists(name) {
+                        checked = .application(name)
+                    } else {
+                        if prior == .draw { return .draw }
+                        checked = .chat
+                    }
+                }
+                let action = ActionEvidence(text)
+                let scope = action.scoped
+                if let scope, !(await applicationExists(scope.application)) { return .clarify }
+                try Task.checkCancellation()
+                // The fast classifier sees just the current message and conversation kind.
+                // Never grant a capability based on confidence alone. A disagreement
+                // with the local destination check falls back to the existing classifier.
+                if let specialist, let estimate = try? await specialist.predict(text, context: context),
+                    let label = estimate.accepted
+                {
+                    if let scope {
+                        return scopedRoute(label, instruction: scope.instruction, entry: entry)
+                    }
+                    let route = resolve(label, text: text, context: context, prior: prior, destination: checked)
+                    // The Mac expert only resolves blocked operations. It cannot
+                    // replace an answer, initiate observation or choose an app.
+                    if route == .clarify, label == .act, checked == nil,
+                        prior == .clarify || prior == .act || prior == .local,
+                        action.canReconsider
+                    {
+                        return await verifyTask(text, engine: engine)
+                    }
+                    // A standalone answer cannot see an explicitly referenced
+                    // live surface. Ask the local fallback to resolve that conflict.
+                    if route == .answer, IntentPrior.surface(text) != nil, !IntentPrior.blocked(text) {
+                        let second = try? await TaskIntent.predict(
+                            text, context: context, previous: previous, engine: engine, destination: checked)
+                        guard second == .inspectComputer else { return .answer }
+                        return resolve(second, text: text, context: context, prior: prior, destination: checked)
+                    }
+                    // A comparative question can depend on earlier options.
+                    // Limit the second opinion to text-only outcomes.
+                    if route == .answer, context == .conversation, previous != nil,
+                        text.lowercased().contains(/\b(?:that|those|these|which|either)\b/),
+                        (try? await TaskIntent.predict(
+                            text, context: context, previous: previous, engine: engine, destination: .chat))
+                            == .followUp
+                    {
+                        return .followUp
+                    }
+                    // If the request lacks permission for input, a second model
+                    // cannot supply it. Keep that refusal local.
+                    if route != .clarify || [.unclear, .mixed, .act, .continueAction].contains(label) { return route }
+                }
+                try Task.checkCancellation()
+                let prediction = try await TaskIntent.predict(
+                    text, context: context, previous: previous, engine: engine, destination: checked)
+                if let scope { return scopedRoute(prediction, instruction: scope.instruction, entry: entry) }
+                return resolve(prediction, text: text, context: context, prior: prior, destination: checked)
+            } : nil
+        guard !Task.isCancelled else { return .clarify }
+        // A timeout during verification must not fall through to a screen read.
+        if result == nil {
+            let evidence = ActionEvidence(text)
+            if evidence.scoped != nil || (evidence.canReconsider && prior == .clarify) { return .clarify }
+        }
+        return result ?? resolve(nil, text: text, context: context, prior: prior, destination: destination)
+    }
+
+    private static func verifyTask(_ text: String, engine: (any LocalTextEngine)?) async -> Self {
+        guard let fresh = try? await IntentClassifier.macTask.predict(text, context: .fresh),
+            fresh.accepted == .act, !Task.isCancelled
+        else { return .clarify }
+        let confirmation = try? await TaskIntent.predict(
+            text, context: .fresh, engine: engine, destination: nil, verifyOperation: true)
+        return confirmation == .act ? .act : .clarify
+    }
+
+    // A verified workspace supplies the target, never the verb or permission.
+    private static func scopedRoute(_ label: TaskIntent?, instruction: String, entry: IntentPrior.Entry) -> Self {
+        if label == .answer { return .answer }
+        guard label == .act, !IntentPrior.blocked(instruction),
+            IntentPrior.creationDestination(instruction) == nil,
+            !instruction.contains(/\b(?:and|or|if|it|this|that|those|them|previous|above|again)\b|[;:?]/),
+            !ActionEvidence(instruction).referencesReply
+        else { return .clarify }
+        let prior = IntentPrior.choose(instruction, context: .fresh, entry: entry)
+        return ActionEvidence(instruction).permitsInput(prior: prior) ? .act : .clarify
+    }
+
+    static func resolve(_ label: TaskIntent?, text: String, context: Context, prior: IntentPrior) -> Self {
+        resolve(label, text: text, context: context, prior: prior, destination: IntentPrior.creationDestination(text))
+    }
+
+    private static func resolve(
+        _ label: TaskIntent?, text: String, context: Context, prior: IntentPrior,
+        destination: IntentPrior.CreationDestination?
+    ) -> Self {
+        if destination == .ambiguous { return .clarify }
+        if case .candidate = destination { return .clarify }
+        if case .application = destination {
+            // The user must name a workspace AND the classifier must agree.
+            return label == .createInApp ? .act : .clarify
+        }
+        let target = IntentPrior.surface(text)
+        let blocked = IntentPrior.blocked(text)
+        // Quoted commands and negations can be discussed in plain text.
+        // An old drawing must not block an independent, tool-free answer.
+        if label == .answer && target == nil { return .answer }
+        if prior == .clarify && blocked { return .clarify }
+        if target != nil && blocked && text.lowercased().contains(/\b(?:not|never|don['’]?t|stop|leave|avoid)\b/) {
+            return .clarify
+        }
+        let words = text.lowercased()
+        let pointsAtUI =
+            prior == .guide
+            && words.contains(/\b(?:button|menu|sidebar|toolbar|tab|icon|dialog|control|checkbox|click)\b/)
+        let visible = target != nil || pointsAtUI
+        let action = ActionEvidence(text)
+        if destination == .chat {
+            switch label {
+            case .act, .continueAction, .createInApp, .inspectComputer: return .clarify
+            case nil:
+                if prior == .draw { return .draw }
+                if prior == .edit { return .edit }
+                return .clarify
+            default: break
+            }
+        }
+        switch label {
+        case .answer: return .answer
+        case .followUp: return context == .conversation || context == .drawing ? .followUp : .clarify
+        case .inspectComputer:
+            guard visible else { return .clarify }
+            guard !blocked || (pointsAtUI && words.hasPrefix("where")) else { return .clarify }
+            return .review
+        case .act, .continueAction:
+            guard action.permitsInput(prior: prior) else { return .clarify }
+            if label == .continueAction || action.referencesReply {
+                return context == .conversation ? .continueAction : .clarify
+            }
+            return .act
+        case .editPicture:
+            return context == .drawing && target == nil ? .edit : .clarify
+        case .createPicture: return target == nil ? .draw : .clarify
+        case .createInApp: return .clarify
+        case .mixed, .unclear: return .clarify
+        case nil:
+            // Keep explicit operations usable on Macs with no local model.
+            if prior == .edit { return .edit }
+            if visible && !blocked { return .review }
+            if prior == .act && action.permitsInput(prior: prior) && !action.referencesReply
+                && !words.contains(/^(?:um|uh|okay|ok|hey morse)[, ]/)
+            {
+                return .act
+            }
+            return prior == .act && target == nil ? .answer : .clarify
+        }
+    }
+
+    /// A plain-text reply has no observer, executor, tool calls or screenshot.
+    public static func reply(
+        _ text: String, planner: any Planner, history: [RecentDictations.Entry], followUp: Bool
+    ) async throws -> String {
+        let request = followUp ? planner.task(text, withHistory: Chat.task(text, history: history)) : text
+        let turn = PlannerTurn(
+            instructions: """
+                Answer the user's question directly in their language. You have no screen, tools or computer access.
+                Never claim to have seen or changed anything. If details are missing ask for them. Return plain prose.
+                """, text: request, frame: nil)
+        var result = ""
+        for try await part in planner.plan(turn) {
+            try Task.checkCancellation()
+            guard part.utf8.count <= 32768 - result.utf8.count else { throw ReplyError.invalid }
+            result += part
+        }
+        result = result.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !result.isEmpty else { throw ReplyError.invalid }
+        return result
+    }
+
+    private enum ReplyError: Error { case invalid }
+}

@@ -8,6 +8,18 @@ public struct RequestRoute: Codable, Equatable, Sendable {
     public let context: String
     public let source: String
 
+    public init(_ intent: AssistantIntent, context: AssistantIntent.Context, fromChat: Bool) {
+        route = intent.rawValue
+        self.context =
+            switch context {
+            case .fresh: "fresh"
+            case .conversation: "conversation"
+            case .drawing: "drawing"
+            case .expired: "expired"
+            }
+        source = fromChat ? "chat" : "shortcut"
+    }
+
     public init(_ intent: VisualRoute, context: VisualRoute.Context, fromChat: Bool) {
         route = intent.rawValue
         self.context =

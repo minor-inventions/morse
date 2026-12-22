@@ -9,7 +9,7 @@ extension DoCoordinator {
     ) -> Bool {
         guard !drive, session.runningID == id else { return false }
         // A drawing is a new task, never a correction for the computer driver.
-        if VisualRoute.choose(text, context: .fresh, entry: .chat) == .draw {
+        if AssistantIntent.startsContentTurn(text) || VisualRoute.choose(text, context: .fresh, entry: .chat) == .draw {
             guard let model, let planner else { return false }
             canvas.stopTour()
             session.dismiss()

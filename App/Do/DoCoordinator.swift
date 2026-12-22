@@ -234,15 +234,19 @@ final class DoCoordinator {
         return (planner.task(task, withHistory: Chat.task(task, history: history())), false)
     }
 
-    func start(_ task: String, released: ContinuousClock.Instant, answering: Bool = false, fromChat: Bool = false) {
+    func start(
+        _ task: String, released: ContinuousClock.Instant, answering: Bool = false, fromChat: Bool = false,
+        resolved: RequestRoute? = nil
+    ) {
         refinement?.cancel()
         guard let model, let planner else { return }
         guide.end()
-        var decision: RequestRoute?
-        if !answering, startVisual(task, fromChat: fromChat, model: model, planner: planner, onRoute: { decision = $0 })
-        {
+        if !answering, resolved == nil {
+            _ = startVisual(task, fromChat: fromChat, model: model, planner: planner, released: released)
             return
         }
+        let decision = resolved
+        let reviewing = decision?.route == AssistantIntent.review.rawValue
         canvas.close()
         if let refused = computerReady(model) {
             record =
@@ -263,12 +267,14 @@ final class DoCoordinator {
         let decider = DecisionModel.savedDecider(in: AppDefaults.shared, providers: model.providers)
         lastSaid = nil
         choices = nil
-        let shortcuts = !answering
+        let shortcuts = !answering && !reviewing
         let request = Self.singleRequest(task, answering: answering, planner: planner, history: model.recent.entries)
         record =
             request.local ? nil : (Chat.Live(id: model.recent.nextID, request: task, steps: []), FrontApp.current())
         record?.turn.requestRoute = decision
-        let asked = request.text
+        let independent = reviewing || decision?.route == AssistantIntent.act.rawValue
+        record?.turn.startsTask = independent
+        let asked = independent ? task : request.text
         let opener = model.opener()
         let trace = liveTrace()
         let observer = MacObserver(watchWindows: !drive)
@@ -278,10 +284,11 @@ final class DoCoordinator {
                 hooks.say(text)
                 Task { @MainActor in self?.said(text) }
             }
+            let executor = GatedExecutor.onMac(
+                input: input, decider: decider, opener: opener, confirm: hooks.confirm, say: say, show: hooks.show)
             return AgentRun(
                 task: asked, planner: planner, observer: observer,
-                executor: GatedExecutor.onMac(
-                    input: input, decider: decider, opener: opener, confirm: hooks.confirm, say: say, show: hooks.show),
+                executor: reviewing ? ReviewExecutor(executor) : executor,
                 turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace,
                 quick: shortcuts, appSearch: model.appSearch(opener), richAnswer: fromChat, showFiles: model.fileLookup)
         }
@@ -323,7 +330,10 @@ final class DoCoordinator {
             if !visualTurn { remember(reply: result) }
             if let offered = session.choices, let model, let entry = model.recent.entries.first?.id {
                 // An answer button alone would send an instruction without its question.
-                choices = Chat.Choices(entry: entry, answers: offered, readOnly: model.assistant.cloud == .claudeCLI)
+                choices = Chat.Choices(
+                    entry: entry, answers: offered,
+                    readOnly: model.assistant.cloud == .claudeCLI
+                        || model.recent.entries.first?.requestRoute?.route == AssistantIntent.review.rawValue)
                 // Drive gave the keyboard back to the app. Return it only to a card still following this run.
                 if model.chatFollowsRun { model.chatOpen = true }
             }
@@ -348,7 +358,7 @@ final class DoCoordinator {
         model.recent.add(
             record.turn.request, app: record.front?.name ?? "", bundleID: record.front?.bundleID, answer: reply,
             steps: record.turn.steps, fullTyping: record.turn.fullTyping, corrections: record.turn.corrections,
-            interruption: interruption, requestRoute: record.turn.requestRoute)
+            interruption: interruption, startsTask: record.turn.startsTask, requestRoute: record.turn.requestRoute)
         if model.keepHistory { model.saveHistory() }
     }
 }

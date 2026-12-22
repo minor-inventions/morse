@@ -25,7 +25,7 @@ extension DoCoordinator {
 
     func startVisual(
         _ text: String, fromChat: Bool, model: AppModel, planner: any Planner,
-        onRoute: (RequestRoute) -> Void = { _ in },
+        released: ContinuousClock.Instant = .now,
         allowed: @escaping @MainActor () -> Bool = VisualSession.maySend
     ) -> Bool {
         refinement?.cancel()
@@ -78,15 +78,20 @@ extension DoCoordinator {
             }
             return true
         }
+        return routeRequest(
+            text, fromChat: fromChat, model: model, planner: planner, released: released, allowed: allowed)
+    }
+
+    func renderVisual(
+        _ text: String, fromChat: Bool, model: AppModel, planner: any Planner,
+        route: VisualRoute, decision: RequestRoute, allowed: @escaping @MainActor () -> Bool
+    ) -> Bool {
+        let history = model.recent
+        let context = VisualRoute.context(history: history.entries)
+        let last = history.entries.first(where: \.isAssistant)?.visual
+        let inline = context == .drawing && last?.flow.revision == editableRevision ? last?.flow : nil
+        let diagnostics = model.diagnostics
         let entry: VisualRoute.Entry = fromChat ? .chat : .shortcut
-        let route = VisualRoute.choose(text, context: context, entry: entry)
-        let decision = RequestRoute(route, context: context, fromChat: fromChat)
-        onRoute(decision)
-        guard route == .draw || route == .edit || route == .explain || route == .clarify else {
-            diagnostics.begin(route: route, chat: fromChat, provider: planner.provider, model: planner.model).finish(
-                .passedThrough)
-            return false
-        }
         drive = false
         choices = nil
         lastSaid = nil
@@ -185,7 +190,7 @@ extension DoCoordinator {
                     guard !Task.isCancelled, model.assistant.selectionRevision == generation else { return .stopped }
                     return await visuals.respond(
                         text, entry: entry, context: context, history: history, planner: followUp,
-                        conversation: conversation, selectedPart: selectedPart, allowed: allowed,
+                        conversation: conversation, selectedPart: selectedPart, resolvedRoute: route, allowed: allowed,
                         trace: trace, preview: preview)
                 }
                 sender.yield(result)
