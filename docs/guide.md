@@ -556,6 +556,7 @@ window to capture its current setting. Reopening starts from the original value.
 The airplane is an illustration of the trend below stall at constant speed,
 not a flight simulator. Try “Show me how a jet engine works”, “Animate a
 pendulum” or “Draw a jazz poster with a saxophone”. With the drawing open,
+use the pendulum’s length slider to see longer swings take more time, or
 use the playback speed menu or say “Pause animation” or “Resume animation”.
 For the turbofan, “Next stage” and “Previous stage” move the highlight.
 With spoken replies enabled, a voice shortcut can narrate the stages in order.
@@ -638,6 +639,11 @@ visible in chat while that drawing is current. Try “Why is that one important?
 “Highlight it” and “What did we just change?” For questions and edits, Morse can
 send the last four drawing exchanges, the last named subject and the selected
 part to the same model. Name the part again if more than one could fit.
+For a simple amber highlight, Morse can match a node label, a named canvas layer,
+a chart position or a part of a built-in drawing directly on your Mac. Try
+“Highlight the piston”, “Highlight the smaller gear” or “Highlight the second bar”.
+If values tie, name the position. Other edits can still use the model and may
+change the appearance of the drawing.
 An edit clears the visible explanations but keeps the discussion in memory.
 Starting a new drawing, switching providers or models, clearing history or
 relaunching resets it. Morse does not save these explanations with the drawing.
@@ -969,7 +975,7 @@ Morse goes online for these purposes:
   your words and eligible recent conversation text to your selected assistant.
   For questions and edits on the active drawing, this can include the last
   four drawing exchanges, the subject you named and the selected part’s notes.
-  An edit also sends the latest diagram including its labels, states, connections,
+  A model-assisted edit also sends the latest diagram including its labels, states, connections,
   vector geometry and control definitions. Slider movements stay local.
   On supported Macs the optional illustration button passes the title and
   summary to Apple’s Image Playground. Review the choices there before creating

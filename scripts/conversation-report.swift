@@ -13,6 +13,7 @@ struct Step: Decodable {
     let status, route, expected: String
     let target: String
     let answer, kind: String?
+    let motion, sampled: Bool?
 
     // Require a whole term so “drawing” cannot count as a mention of “wing”.
     var mentionsTarget: Bool? {
@@ -70,6 +71,9 @@ func report(_ folder: URL) throws -> [String: Any] {
     var blank = [Int]()
     var unchanged = [Int]()
     var changedFormat = [Int]()
+    var motionLost = [Int]()
+    var sampled = [Int]()
+    var stationary = [Int]()
     var incomplete = [Int]()
     var samples = [[String: Any]]()
     for (i, rows) in grouped.sorted(by: { $0.key < $1.key }) {
@@ -85,6 +89,18 @@ func report(_ folder: URL) throws -> [String: Any] {
         guard let before = Pixels(folder.appendingPathComponent("\(i)-0.png")),
             let after = Pixels(folder.appendingPathComponent("\(i)-3.png")), before.visible, after.visible
         else { blank.append(i); continue }
+        if rows[0].motion == true && rows[3].motion == false { motionLost.append(i) }
+        if rows[0].sampled == true && rows[3].sampled == true {
+            sampled.append(i)
+            for (step, start) in [(0, before), (3, after)] {
+                guard let later = Pixels(folder.appendingPathComponent("\(i)-\(step)-later.png")),
+                    later.differs(from: start)
+                else {
+                    stationary.append(i)
+                    break
+                }
+            }
+        }
         if !after.differs(from: before) { unchanged.append(i) }
     }
     for i in 0..<5 {
@@ -105,6 +121,7 @@ func report(_ folder: URL) throws -> [String: Any] {
         "provider": header.provider, "model": header.model, "requested": header.requested,
         "done": done, "completed": finished, "incomplete": incomplete, "unstarted": header.requested - grouped.count,
         "attemptedTurns": steps.count, "misroutes": steps.filter { $0.route != $0.expected }.count,
+        "motionLost": motionLost, "motionSampled": sampled, "stationaryOrMissingFrame": stationary,
         "missingOrSparse": blank, "noVisibleChange": unchanged, "formatChanged": changedFormat, "steps": samples,
     ]
 }

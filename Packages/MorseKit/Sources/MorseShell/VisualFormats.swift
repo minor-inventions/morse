@@ -12,7 +12,8 @@ extension VisualSession {
         Each part requires shape (rotor, gear, ring, disc, spacer), short label (<=26 chars), radius (0.28 to 1.4). Optional finish (steel,copper,teal,graphite), count (4 to 48 blades or teeth), note (one teaching sentence). Rings are fixed, all others rotate together. All kinds still require title and summary.
         Native kinds (do not draw these manually):
         All animated scenes include playback speed and pause. For custom animation use at least one motion with input "time" and nonzero dx, dy or degrees. For simple animated emphasis use art with pulse:true. Do not invent new kinds.
-        pendulum, orbit, spring, wheel, bounce: animated pendulum, tilted circular orbit, horizontal spring, rolling wheel or bouncing ball respectively. Built-in pause and phase slider. No extra keys.
+        pendulum: animated swing with built-in adjustable length and pause. Prefer this for a simple adjustable pendulum. No extra keys.
+        orbit, spring, wheel, bounce: tilted circular orbit, horizontal spring, rolling wheel or bouncing ball respectively. Built-in pause and phase slider. No extra keys.
         jazz: limited palette jazz poster with a saxophone, record grooves and palette control. Default After Hours, or use labels for two short title lines (14 characters each). Use art instead for other instruments or custom layouts.
         airfoil: cross section of wing, airflow and lift with adjustable angle.
         engine: turbofan or jet cutaway with four selectable stages. solar: inner solar system day scrubber.

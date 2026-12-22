@@ -361,7 +361,10 @@ milliseconds, never text.
   separate run directories for per-model completion, routing and turn latency.
   Inspect flagged cases by ID. Target-word matches can miss synonyms or accept
   wrong answers. Pixel comparisons cover the middle half of the PNG and cannot
-  verify the right object changed or motion survived. Relaunch with `just run --here`
+  verify the right object changed. For native animations, compare the initial
+  PNGs with the frames sampled 0.73 seconds later, before and after the edit.
+  A stationary frame is a review flag. Custom WebGL scenes export a preview
+  only and are excluded from the motion sample. Relaunch with `just run --here`
   to leave evaluation mode.
 - `Packages/MorseKit/Sources/MorseDo/` is the computer-use agent behind ⌃⇧Space: the line
   command grammar and its streaming parser, the planner's turn, the run, the dry run, the

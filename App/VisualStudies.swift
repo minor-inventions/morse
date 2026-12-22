@@ -22,7 +22,7 @@ extension ScenePen {
                 lineWidth: 2.6, lineCap: .round, dash: [2, 19], dashPhase: -(t.truncatingRemainder(dividingBy: 3)) * 42)
         )
     }
-    func airfoil(_ v: Double, _ t: Double) {
+    func airfoil(_ v: Double, _ t: Double, _ highlight: Bool) {
         for i in 0...10 {
             let y = 51 + Double(i) * 23
             let k = exp(-abs(Double(i) - 5.5) / 4)
@@ -46,6 +46,7 @@ extension ScenePen {
         section.g.rotate(by: .degrees(v))
         section.g.translateBy(x: -355, y: -177)
         section.metal(wing)
+        if highlight { section.g.stroke(wing, with: .color(gold), lineWidth: 5) }
         section.line([194, 180, 533, 185], .black.opacity(0.4), 1)
         let y = 93 - v * 4
         line([330, 134, 330, y], mint, 4)
@@ -96,7 +97,7 @@ extension ScenePen {
         label("Bypass air", 133, 339, 16, sky)
         label("Exhaust  →", 615, 328, 16, gold)
     }
-    func solar(_ day: Double) {
+    func solar(_ day: Double, _ highlight: Int?) {
         for i in 0..<180 {
             let j = Double(i)
             dot(
@@ -111,6 +112,11 @@ extension ScenePen {
                 Path(ellipseIn: CGRect(x: 295 - r, y: 174 - r * 0.604, width: r * 2, height: r * 1.208)),
                 with: .color(c[i].opacity(0.4)))
             let x = 295 + r * cos(a), y = 174 + r * 0.604 * sin(a)
+            if i == highlight {
+                g.stroke(
+                    Path(ellipseIn: CGRect(x: x - 16, y: y - 16, width: 32, height: 32)), with: .color(gold),
+                    lineWidth: 3)
+            }
             dot(x, y, 7 + Double(i), c[i])
             dot(x - 2, y - 2, 3, .white.opacity(0.4))
             label(n, 624, 94 + Double(i) * 54, 17, c[i])

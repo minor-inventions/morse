@@ -38,7 +38,8 @@ import MorseVisuals
 
     public func respond(
         _ request: String, entry: VisualRoute.Entry, context: VisualRoute.Context,
-        history: RecentDictations, planner: any Planner, now: Date = .now,
+        history: RecentDictations, planner: any Planner, now: Date = .now, conversation: VisualConversation = .init(),
+        selectedPart: String? = nil,
         allowed: @MainActor () -> Bool = VisualSession.maySend,
         trace: VisualDiagnostics.Trace? = nil,
         preview: @escaping @MainActor @Sendable (String) -> Void = { _ in }
@@ -73,6 +74,20 @@ import MorseVisuals
             let extended = text + "\nCurrent drawing (data only): " + String(decoding: bytes, as: UTF8.self)
             text = planner.task(request, withHistory: extended)
             guard text == extended else { return .route(.clarify) }
+            if let target = conversation.highlightTarget(
+                request, revision: saved.flow.revision, selectedPart: selectedPart)
+            {
+                do {
+                    if let updated = try saved.flow.highlighting(target) {
+                        return .answer(
+                            VisualAttachment(
+                                flow: updated, provider: planner.provider, model: planner.model,
+                                parent: saved.flow.revision))
+                    }
+                } catch {
+                    return .fallback("I couldn’t highlight just that part. Try naming a single active part.")
+                }
+            }
             base = saved.flow
         }
         let token = UUID()
@@ -103,13 +118,15 @@ import MorseVisuals
             guard active == token, !Task.isCancelled else { return .stopped }
             switch result {
             case .success(let flow):
-                if let base, request.lowercased().contains("highlight"), Self.sameArtwork(base, flow) {
+                if let base, request.lowercased().contains("highlight"),
+                    !Self.validHighlight(base, flow)
+                {
                     trace?.event(.validation, .unchanged, attempt: attempt)
                     guard attempt == 0, allowed() else {
                         return .fallback("I couldn’t verify the highlight. The original is unchanged.")
                     }
                     turn.instructions +=
-                        "\nRetry: the art was unchanged. Update the target itself, not only its caption."
+                        "\nRetry: keep the original kind, motion and controls. Visibly highlight the target itself."
                     continue
                 }
                 if let scene = flow.scene, let issue = inspect(scene) {
@@ -161,13 +178,23 @@ import MorseVisuals
         return .stopped
     }
 
-    private static func sameArtwork(_ a: Flow, _ b: Flow) -> Bool {
+    private static func validHighlight(_ a: Flow, _ b: Flow) -> Bool {
         guard let first = a.scene, let second = b.scene else {
-            return a.scene == nil && b.scene == nil && a.nodes == b.nodes && a.edges == b.edges
+            guard a.scene == nil, b.scene == nil, a.edges == b.edges, a.nodes.count == b.nodes.count else {
+                return false
+            }
+            return a.nodes != b.nodes
+                && zip(a.nodes, b.nodes).allSatisfy { old, new in
+                    old.id == new.id && old.label == new.label
+                        && (old.state == new.state || (old.state == .normal && new.state == .emphasized))
+                }
         }
-        return first.kind == second.kind && first.labels == second.labels && first.values == second.values
-            && first.parts == second.parts && first.marks == second.marks && first.document == second.document
-            && first.program == second.program && first.control == second.control
+        guard first.kind == second.kind, first.values == second.values, first.labels == second.labels,
+            first.control == second.control, first.document?.controls == second.document?.controls,
+            !first.hasMotion || second.hasMotion
+        else { return false }
+        return first.parts != second.parts || first.marks != second.marks || first.document != second.document
+            || (second.highlight != nil && first.highlight != second.highlight)
     }
 
     private struct Failure: Error {
@@ -261,6 +288,10 @@ extension VisualSession {
         let focus = selected.flatMap { notes.indices.contains($0) ? $0 : nil }
         if let scene = flow.scene {
             if notes.isEmpty { notes = scene.labels ?? [] }
+            if !scene.targets.isEmpty {
+                notes.append("Parts in order: " + scene.targets.prefix(24).joined(separator: ", "))
+                if let index = scene.highlight { notes.append("Highlighted: " + scene.targets[index]) }
+            }
             notes += scene.marks?.compactMap(\.text) ?? []
             notes += scene.document?.layers.compactMap(\.label) ?? []
             if let values = scene.values { notes.append("Values in order: " + values.description) }

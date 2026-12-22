@@ -232,7 +232,8 @@ private struct SceneControls: View {
     @Binding var value: Double
     var title: String {
         switch data.kind {
-        case .pendulum, .orbit, .spring, .wheel, .bounce: "Cycle offset (%)"
+        case .pendulum: "Length (%)"
+        case .orbit, .spring, .wheel, .bounce: "Cycle offset (%)"
         case .crank: "Crank angle (°)"
         case .gears: "Driver angle (°)"
         case .assembly: "Separate parts (%)"

@@ -20,7 +20,7 @@ extension VisualSession {
         allowed: @MainActor () -> Bool,
         assess: @MainActor (Scene) async -> VisualAssessment?
     ) async -> VisualAttachment? {
-        guard let scene = original.flow.scene, [.assembly, .canvas, .art].contains(scene.kind),
+        guard let scene = original.flow.scene, scene.highlight == nil, [.assembly, .canvas, .art].contains(scene.kind),
             original.provider == planner.provider, original.model == planner.model,
             !Task.isCancelled, allowed(), let first = await assess(scene), !first.issues.isEmpty
         else { return nil }

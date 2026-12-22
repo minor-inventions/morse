@@ -47,10 +47,10 @@ private extension Color {
 }
 
 extension ScenePen {
-    func layers(_ doc: CanvasDocument, _ v: Double, _ time: Double, _ frame: VisualFrame) {
+    func layers(_ doc: CanvasDocument, _ v: Double, _ time: Double, _ frame: VisualFrame, _ highlight: Int?) {
         var values = frame.values
         if let first = doc.controls.first { values[first.id] = v }
-        for pose in doc.frame(seconds: time, values: values) {
+        for (index, pose) in doc.frame(seconds: time, values: values).enumerated() {
             let layer = pose.layer, p = layer.points
             let colors = layer.colors.map { hex -> Color in
                 let n = Int(hex.dropFirst(), radix: 16) ?? 0
@@ -79,7 +79,7 @@ extension ScenePen {
             case .text:
                 pen.g.translateBy(x: p[0], y: p[1])
                 if pivot == nil { pen.g.rotate(by: .degrees(pose.degrees)) }
-                pen.label(layer.label ?? "", 0, 0, p[2], colors[0], bold: p[2] >= 26)
+                pen.label(layer.label ?? "", 0, 0, p[2], highlight == index ? gold : colors[0], bold: p[2] >= 26)
                 continue
             }
             let b = outline.boundingRect
@@ -94,6 +94,7 @@ extension ScenePen {
                     with: .linearGradient(
                         Gradient(colors: colors), startPoint: b.origin, endPoint: CGPoint(x: b.maxX, y: b.maxY)))
             }
+            if index == highlight { pen.g.stroke(outline, with: .color(gold), lineWidth: 4) }
         }
     }
 }
