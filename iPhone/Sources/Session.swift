@@ -9,7 +9,9 @@ final class Session {
     enum Phase { case ready, requesting, listening, finishing, asking, working, confirming, answering }
     private(set) var phase = Phase.ready
     let chat = ChatGPT()
+    let setup = PhoneSetup()
     var showingAccount = false
+    var showingSetup = false
     private var request: Task<Void, Never>?
     /// Morse is waiting for this: the user's words, an empty yes, or nil to stop.
     private var answer: CheckedContinuation<String?, Never>?
@@ -56,7 +58,7 @@ final class Session {
     }
 
     func listen() async throws {
-        guard waiting, !showingAccount else { return }
+        guard waiting, !showingAccount, !showingSetup else { return }
         generation += 1
         let id = generation
         phase = .requesting
@@ -291,6 +293,9 @@ final class Session {
                 step = text
                 status.show(.working(text))
             case .expired: stop()
+            case .prepare:
+                show("Getting iPhone control ready")
+                return await setup.prepare()
             case .confirm(let question): return await wait(for: question, .confirming)
             case .ask(let question):
                 let answer = await wait(for: question, .answering)

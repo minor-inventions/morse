@@ -1,4 +1,3 @@
-@preconcurrency import BackgroundTasks
 import UIKit
 
 /// PhoneHands on a real phone. Turns automation on when the first app opens, and off in stop().
@@ -11,6 +10,8 @@ import UIKit
         /// Waiting for the user to answer something iOS is showing.
         case blocked(String)
         case confirm(String), ask(String), expired
+        /// Apple's developer tools aren't loaded. Empty once they're ready, why they aren't, or nil to say to set up.
+        case prepare
     }
 
     private let driver = PhoneDriver()
@@ -75,7 +76,11 @@ import UIKit
         case .prompt: reason = "iOS is asking you something in \(name). Answer it, then ask Morse again."
         case .launchFailed: reason = "Couldn’t bring \(name) to the front. Check that it’s installed."
         case .unreadable: reason = "Couldn’t read what’s on screen in \(name)."
-        case .imageUnavailable: reason = "Can’t load the developer image. Reconnect this iPhone to Xcode to prepare it."
+        case .imageUnavailable:
+            reason =
+                PhoneSetup.supported
+                ? "Set up iPhone control first, then ask again."
+                : "Can’t load the developer image. Reconnect this iPhone to Xcode to prepare it."
         case .sessionUnavailable: reason = "Lost the automation session. Close and reopen Morse."
         case .sessionTimeout: reason = "iOS didn’t start the automation session in time. Try again."
         case .unsupported: reason = "This iOS version doesn’t expose the required automation controls."
@@ -96,6 +101,14 @@ import UIKit
         }
         // iOS can be slow to answer the first time. Nothing has been touched, so it's safe to ask again.
         var result = await call { $0.start() }
+        if result == .imageUnavailable, let problem = await report(.prepare) {
+            guard problem.isEmpty else { throw PhoneFailure.stopped(problem) }
+            result = await call { $0.start() }
+            if result == .imageUnavailable {
+                throw PhoneFailure.stopped(
+                    "Apple’s developer tools are installed but won’t load. Restart this iPhone, then try again.")
+            }
+        }
         for _ in 0..<2 where result == .sessionTimeout { result = await call { $0.start() } }
         try check(result)
         if driver.staysAwake { time?.unlimited = true } else { await time?.extend() }
@@ -256,80 +269,5 @@ import UIKit
         time?.end()
         time = nil
         return result == .done
-    }
-}
-
-/// Keeps Morse running while another app is in front. iOS gives any app about 30 seconds. The testing
-/// service can lift that. If it won't, a continued task lasts longer, and iOS shows it with its own stop button.
-@MainActor private final class BackgroundTime {
-    private var lease = UIBackgroundTaskIdentifier.invalid
-    private var task: BGContinuedProcessingTask?
-    private var ended = false
-    /// The testing service is keeping Morse running.
-    var unlimited = false
-    private let expired: (String) -> Void
-
-    init(expired: @escaping (String) -> Void) {
-        self.expired = expired
-        lease = UIApplication.shared.beginBackgroundTask(withName: "Morse command") { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                if self.task == nil, !self.unlimited {
-                    self.expired("iOS gave Morse only a short time in the background. Check how far it got.")
-                }
-                self.release()
-            }
-        }
-    }
-
-    /// Asks for a continued task. iOS accepts it before it starts it, and only while Morse is in front,
-    /// so this waits for it to start.
-    func extend() async {
-        let id = "\(Bundle.main.bundleIdentifier ?? "").command.\(UUID().uuidString)"
-        let known = BGTaskScheduler.shared.register(forTaskWithIdentifier: id, using: .main) { [weak self] task in
-            MainActor.assumeIsolated {
-                guard let self, !self.ended, let task = task as? BGContinuedProcessingTask else {
-                    task.setTaskCompleted(success: true)
-                    return
-                }
-                self.task = task
-                task.progress.totalUnitCount = 400
-                task.expirationHandler = { [weak self] in
-                    Task { @MainActor in self?.expired("Stopped before it finished. Check how far it got.") }
-                }
-            }
-        }
-        guard known else { return }
-        let request = BGContinuedProcessingTaskRequest(
-            identifier: id, title: "Morse", subtitle: "Working on your command")
-        request.strategy = .fail
-        do {
-            if #available(iOS 27, *) {
-                try await BGTaskScheduler.shared.submitTaskRequest(request)
-            } else {
-                try BGTaskScheduler.shared.submit(request)
-            }
-        } catch { return }
-        for _ in 0..<40 where task == nil && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
-    }
-
-    func show(_ step: String) { task?.updateTitle("Morse", subtitle: step) }
-
-    /// iOS ends a continued task that doesn't report progress.
-    func advance() {
-        guard let progress = task?.progress, progress.completedUnitCount < progress.totalUnitCount - 1 else { return }
-        progress.completedUnitCount += 1
-    }
-
-    func end() {
-        ended = true
-        task?.setTaskCompleted(success: true)
-        task = nil
-        release()
-    }
-
-    private func release() {
-        if lease != .invalid { UIApplication.shared.endBackgroundTask(lease) }
-        lease = .invalid
     }
 }

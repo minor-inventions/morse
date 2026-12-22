@@ -7,10 +7,35 @@ Both apps use the local Swift package in `Packages/MorseShared`. `MorseDesign` h
 The Live Activity links only the first two. The app and Mac sidebar share the same wordmark,
 face geometry, expressions and greeting. Keep device control, audio capture and ActivityKit in the iPhone project.
 
-On a Mac with Xcode 27 and XcodeGen, run `just phone-gen` from the repo root. Open
-`iPhone/MorsePhone.xcodeproj`, choose a development team and a paired iPhone, then run the MorsePhone scheme.
-Sign MorsePhone and its MorseLiveActivity widget extension for the same phone and team.
+On a Mac with Xcode 27, XcodeGen and rustup (`brew install rustup`), run `just phone-gen` from the repo root.
+It builds the Rust library in `Device`, then the project. Open
+`iPhone/MorsePhone.xcodeproj`, choose a paid development team and a paired iPhone, then run the MorsePhone scheme.
+Sign MorsePhone, its MorseLiveActivity widget extension and its MorseRoute VPN extension for the same phone and team.
+The team needs the Network Extensions capability for MorsePhone and MorseRoute, so a wildcard profile won’t do.
 This app uses private testing interfaces and is for local development only. Keep it out of distribution builds.
+
+## Set up iPhone control
+
+Morse taps and types with Apple’s developer tools, which iOS drops when it restarts. On iOS 27 or later Morse gets
+them back by itself, without a Mac. Join Wi-Fi, tap **Set up iPhone control**, then **Set Up**:
+
+1. Allow Local Network. Open Settings → Privacy & Security → Developer Mode, choose **Morse**, approve it and come back.
+   This pairs the iPhone with itself, once.
+2. Allow the VPN. It’s called **Morse setup**, only connects this iPhone to itself and replaces any other VPN, like
+   Tailscale, while Morse installs the tools. Morse turns it off after, and it turns itself off within four minutes.
+   Turn your own VPN back on if it doesn’t return.
+
+After a restart, the next command that needs the tools does step 2 again without asking, on Wi-Fi.
+
+Morse downloads Apple’s developer image once (20 MB) from a public mirror on GitHub, or jsDelivr if that’s blocked.
+It only accepts the files in Xcode 27.3 (27C47), by their checksums, and keeps them. Apple signs the image for this
+iPhone each time: Morse sends `gs.apple.com` the chip’s identifiers and a one-time number from iOS. The pairing stays in
+this iPhone’s Keychain. To revoke it, remove Morse under Developer Mode.
+Morse installs only when iOS says there’s no image, and never removes one.
+
+On iOS 26, or if setup can’t finish, connect the iPhone to Xcode to prepare it.
+
+`Device` and `Route` are adapted from [Mobile Dive](https://github.com/PallavAg/mobile-dive); see `Device/licenses`.
 
 ## Start a command
 
@@ -95,8 +120,7 @@ Opening an app uses its fixed bundle identifier, with URL fallbacks for Notes, M
 It does not start a test session. Both launch methods depend on iOS support and the app being installed.
 
 Controlling an app is experimental. It uses the phone’s local developer image and asks iOS for
-automation access. It needs Developer Mode and may require preparation in Xcode again after
-a reboot or update. Morse cannot pair or mount the image itself. It can try a fresh session when
+automation access. It needs Developer Mode. It can try a fresh session when
 the shared one times out or is invalidated. Morse checks for a way to turn off automation before
 starting. On systems without a direct stop method it can close its own test connection and wait
 for iOS to confirm closure. If confirmation is missing, Morse blocks further control
@@ -119,6 +143,11 @@ ignores controls on the other display. If an unnamed field moves when the keyboa
 
 ## What’s been tested
 
+Setting up without a Mac hasn’t been tried on an iPhone yet. Checks cover the VPN’s packets, the download, Apple’s replies
+and finding the pairing service. In a simulator, Morse paired with a stand-in for the phone. With the VPN left out, it also
+got a real signature from Apple and sent the whole image to a stand-in for iOS’s installer. A simulator can’t run the VPN,
+load Apple’s tools or keep Morse running behind Settings for more than about 30 seconds.
+
 On the iOS 27.1 Duo simulator, a separate test harness opened Spotlight, replaced a previous query
 and launched Safari with the phone folded and open. We also checked rotated search and the Dynamic
 Island layout with Morse alone and alongside another activity. A spoken command through ChatGPT
@@ -132,7 +161,8 @@ twice, returning to Morse between attempts. Check the result on the
 phone each time and confirm the automation indicator goes away.
 
 Run `just phone-test` for the command checks. On a Mac it also tests shutdown and reopening
-with simulated sessions. For changes to `Packages/MorseShared`, also run `just test` for the Mac
+with simulated sessions, and setup’s VPN, download and signature. `just phone-device-test` checks the Rust library.
+For changes to `Packages/MorseShared`, also run `just test` for the Mac
 and build the iPhone app and widget in Xcode after `just phone-gen`.
 The loop that uses apps (`PhoneRun`) and what it reads (`PhoneScreen`) have no iPhone dependencies, so the checks run them
 against a pretend phone. A simulator can check shortcut launch, permission errors and typed commands. It has no

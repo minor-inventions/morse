@@ -41,6 +41,8 @@ NS_SWIFT_SENDABLE
 /// use one thread, never the main one. Always stop what you start.
 NS_SWIFT_SENDABLE
 @interface PhoneDriver : NSObject
+/// Whether Apple's developer image is there to use. Starts nothing.
++ (BOOL)imageReady;
 - (PhoneResult)start;
 - (PhoneResult)open:(NSString *)bundleID;
 /// Opens any installed app by its exact name, through iOS's own search. Missing if there's none.

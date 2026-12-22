@@ -1065,6 +1065,8 @@ Morse goes online for these purposes:
   next two, if the list didn’t load). Morse also contacts OpenAI to sign in to ChatGPT, renew that sign-in
   and sign out.
   The browser returns to a temporary address on this Mac. Credentials stay in Keychain. The local iPhone version signs in separately and never receives the Mac’s credentials. What it sends is in `iPhone/README.md`.
+- When you set up iPhone control in the local iPhone version, and after that iPhone restarts, it downloads Apple’s developer
+  image from GitHub (or jsDelivr) and asks Apple to sign it, sending the iPhone’s chip identifiers. Nothing you said goes with either.
 - For single requests, once Morse knows a request is coming (the do-it key with any planner, your ChatGPT plan
   included, except OpenRouter which loads public lists as above), one empty request to that provider's address opens the connection early. It
   carries no key, request, screen or cookie, and goes even if you then don't ask.

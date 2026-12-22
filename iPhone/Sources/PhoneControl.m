@@ -129,10 +129,12 @@ static BOOL LoadImage(void) {
                        @"usr/lib/lib_TestingInterop.dylib",
                        @"Library/PrivateFrameworks/XCTestCore.framework/XCTestCore",
                        @"Library/Frameworks/XCUIAutomation.framework/XCUIAutomation"];
-    while (loaded < files.count) {
-        NSString *path = [@"/System/Developer" stringByAppendingPathComponent:files[loaded]];
-        if (!dlopen(path.fileSystemRepresentation, RTLD_NOW | RTLD_GLOBAL)) return NO;
-        loaded++;
+    @synchronized(PhoneSession.class) {
+        while (loaded < files.count) {
+            NSString *path = [@"/System/Developer" stringByAppendingPathComponent:files[loaded]];
+            if (!dlopen(path.fileSystemRepresentation, RTLD_NOW | RTLD_GLOBAL)) return NO;
+            loaded++;
+        }
     }
     return YES;
 }
@@ -582,6 +584,11 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
 - (instancetype)init {
     if ((self = [super init])) _patience = 16;
     return self;
+}
+
++ (BOOL)imageReady {
+    // Loading XCTest is only worth it for a command, so look first. If iOS won't say, loading tells.
+    return access("/System/Developer/Library/Frameworks/XCUIAutomation.framework/XCUIAutomation", R_OK) == 0 || LoadImage();
 }
 
 - (void)cancel { self.cancelled = YES; }
