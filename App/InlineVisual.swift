@@ -31,6 +31,9 @@ extension VisualFrame {
 }
 
 struct InlineVisual: View {
+    #if DEBUG
+        static var snapshotMount: ((UUID, Bool) -> Void)?
+    #endif
     let visual: VisualAttachment
     let canvas: VisualPanel
     let latest: Bool
@@ -107,6 +110,10 @@ struct InlineVisual: View {
                                     in: CGSize(width: ChatCardGlass.textWidth, height: 180))
                             }
                         }.contentShape(Rectangle())
+                            #if DEBUG
+                                .onAppear { Self.snapshotMount?(flow.revision, true) }
+                                .onDisappear { Self.snapshotMount?(flow.revision, false) }
+                            #endif
                     }.accessibilityLabel(flow.title).accessibilityHint(
                         comparison.isCurrent ? "Expand drawing" : "Return to latest")
                     HStack(spacing: Look.Space.x12) {

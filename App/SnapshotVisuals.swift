@@ -61,6 +61,9 @@
                     "How much traffic can we handle?", app: "Morse",
                     answer: "Three servers can handle 1,500 requests per second.", steps: [])
                 model.showForSnapshot(recent: history)
+                var mounts: [UUID?] = []
+                InlineVisual.snapshotMount = { revision, visible in mounts.append(visible ? revision : nil) }
+                defer { InlineVisual.snapshotMount = nil }
                 model.chatOpen = true
                 // A drawing typed during a computer task must leave the old run first.
                 model.doing.session.preview(.thinking("Old task"))
@@ -78,6 +81,33 @@
                 let panel = model.snapshotPill(.chat(.ready), level: 0)
                 try? await Task.sleep(for: .milliseconds(600))
                 save(panel, to: folder.appendingPathComponent("inline.png"))
+                let pill = model.pill
+                let saved = pill.chat
+                var live = Chat.Live(id: model.recent.nextID, request: "Why three servers?", steps: [])
+                live.progress = .thinking
+                pill.chat = Chat.turns(history: model.recent.entries, live: live)
+                pill.show(.chat(.ready), progress: .assistant(.working("Thinking…")))
+                try await Task.sleep(for: .milliseconds(85))
+                save(panel, to: folder.appendingPathComponent("inline-send.png"))
+                try await Task.sleep(for: .milliseconds(400))
+                save(panel, to: folder.appendingPathComponent("inline-thinking.png"))
+                // Switching to a run that owns the keyboard locks scrolling.
+                live.driving = true
+                pill.chat = Chat.turns(history: model.recent.entries, live: live)
+                try await Task.sleep(for: .milliseconds(150))
+                let reply = Chat.Turn(
+                    id: "reply", request: live.request, steps: [],
+                    reply: "Each handles a third of the traffic.", aboutDrawing: flow.revision)
+                pill.chat = Chat.turns(history: model.recent.entries, drawingReplies: [reply])
+                pill.show(.chat(.ready))
+                try await Task.sleep(for: .milliseconds(500))
+                save(panel, to: folder.appendingPathComponent("inline-reply.png"))
+                guard mounts == [flow.revision] else {
+                    Log.make("snapshots").error("snapshot failed for inline continuity, changes \(mounts.count)")
+                    throw VisualError.invalid
+                }
+                InlineVisual.snapshotMount = nil
+                pill.chat = saved
                 canvas.present(flow, fromChat: true)
                 guard let window = canvas.window else { throw VisualError.invalid }
                 try? await Task.sleep(for: .milliseconds(400))

@@ -30,6 +30,10 @@ import Testing
         #expect(turns.last?.previousVisuals == [first])
         #expect(turns.last?.visual?.flow == polish.flow)
         #expect(!edit.commit("Late", into: &history))
+        history.add("Why?", app: "Morse", answer: "To share traffic.", steps: [])
+        let after = Chat.inlineDrawing(in: Chat.turns(history: history.entries))
+        #expect(after?.previousVisuals == [first])
+        #expect(after == turns.last)
         history.removeAssistant()
         #expect(Chat.turns(history: history.entries).isEmpty)
     }

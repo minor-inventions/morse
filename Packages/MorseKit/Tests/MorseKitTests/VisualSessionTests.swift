@@ -9,6 +9,25 @@ import Testing
 @Suite @MainActor struct VisualSessionTests {
     typealias F = VisualFixture
 
+    @Test func inlineDrawingSurvivesSendingThinkingAndSavingText() throws {
+        var history = RecentDictations()
+        let visual = VisualAttachment(flow: try F.decode(F.drawing), provider: "Fixture", model: "Fixture")
+        #expect(visual.commit("Draw traffic", into: &history))
+        func current(_ live: Chat.Live? = nil) -> Chat.Turn? {
+            Chat.inlineDrawing(in: Chat.turns(history: history.entries, live: live))
+        }
+        let original = try #require(current())
+        var live = Chat.Live(id: history.nextID, request: "Why three servers?", steps: [])
+        #expect(current(live) == original)
+        live.progress = .thinking
+        #expect(current(live) == original)
+        history.add(live.request, app: "Morse", answer: "To distribute load.", steps: [])
+        #expect(current() == original)
+        #expect(Chat.inlineDrawing(in: []) == nil)
+        #expect(visual.commit("Another drawing", into: &history))
+        #expect(current()?.id != original.id)
+    }
+
     @Test func partQuestionsAreReadOnly() async throws {
         let planner = ScriptedPlanner(pieces: ["Gravity pulls ", "the bob back."])
         func ask(_ index: Int, _ allowed: @MainActor () -> Bool) async -> String? {
