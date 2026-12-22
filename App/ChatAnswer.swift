@@ -89,8 +89,8 @@ struct GuidedAnswer: View {
             )
             .id(flow.revision)
             .opacity(reveal ? 0 : 1)
-            .offset(y: reveal ? Look.Space.x4 : 0)
-            .onAppear { withAnimation(reveal ? .easeOut(duration: 0.26) : nil) { appeared = true } }
+            .blur(radius: reveal ? Look.Space.x8 : 0)
+            .onAppear { withAnimation(reveal ? .easeOut(duration: 0.5) : nil) { appeared = true } }
         }
         .task(id: available && !systemReduced && !reduced) {
             guard available, !systemReduced, !reduced, !manual,

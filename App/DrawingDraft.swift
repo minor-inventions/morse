@@ -4,6 +4,12 @@ import SwiftUI
 @MainActor @Observable final class DrawingDraft {
     let turn: String
     let inline: Bool
+    private(set) var started = ContinuousClock.now
+    #if DEBUG
+        func simulateWait(_ duration: Duration) { started = .now - duration }
+    #endif
+    // Multiple 3D candidates may be validating concurrently.
+    var checks = 0
     private(set) var image: NSImage?
     init(turn: String, inline: Bool) {
         self.turn = turn
@@ -17,6 +23,7 @@ import SwiftUI
 
 struct DraftCard: View {
     let draft: DrawingDraft
+    var reduced = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         Look.visualSurface
@@ -26,19 +33,7 @@ struct DraftCard: View {
                     Image(nsImage: image).resizable().scaledToFit().id(ObjectIdentifier(image))
                         .transition(.opacity)
                 } else {
-                    Canvas { context, size in
-                        for x in stride(from: 0.0, to: size.width, by: 18) {
-                            for y in stride(from: 0.0, to: size.height, by: 18) {
-                                context.fill(
-                                    Path(ellipseIn: CGRect(x: x, y: y, width: 1.5, height: 1.5)),
-                                    with: .color(.white.opacity(0.18)))
-                            }
-                        }
-                    }
-                    HStack {
-                        if !reduceMotion { ProgressView().controlSize(.small).tint(.white) }
-                        Text("Drawing…").font(.callout).foregroundStyle(.white)
-                    }
+                    DrawingInk(draft: draft, reduced: reduced || reduceMotion)
                 }
             }
             .overlay(alignment: .bottomLeading) {
@@ -49,7 +44,7 @@ struct DraftCard: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: Look.Radius.lg, style: .continuous))
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.28), value: draft.image)
+            .animation(reduced || reduceMotion ? nil : .easeInOut(duration: 0.28), value: draft.image)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(draft.image == nil ? "Preparing drawing" : "Drawing in progress")
     }

@@ -161,9 +161,9 @@ private struct TurnView: View {
                 }
             }
             if turn.live, let draft = model.canvas?.draft, draft.inline, draft.turn == turn.id {
-                DraftCard(draft: draft)
+                DraftCard(draft: draft, reduced: model.reduceOverride == true)
             }
-            if turn.live, model.composing, let stop = model.stopControl, stop.isVisual {
+            if turn.live, model.composing, let stop = model.stopControl, stop.kind == .edit {
                 WorkStrip(stop: stop, model: model)
                     .padding(.bottom, Look.Space.x6)
                     .background(Look.capsuleInk.opacity(0.07), in: RoundedRectangle(cornerRadius: Look.Space.x16))
@@ -248,8 +248,9 @@ private struct Request: View {
             .frame(maxWidth: CardInset.bubbleWidth, alignment: .trailing)
             .offset(y: lift && !reduced && !landed ? Look.Space.x24 : 0)
             .onAppear {
-                guard lift, !reduced else { return }
-                withAnimation(.easeOut(duration: 0.32)) { landed = true }
+                // An already visible request can be reused when a turn becomes live.
+                // Mark it settled even when its initial appearance skipped motion.
+                withAnimation(lift && !reduced ? .easeOut(duration: 0.32) : nil) { landed = true }
             }
     }
 }

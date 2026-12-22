@@ -40,6 +40,7 @@ import MorseVisuals
         var pacing: VisualPacing?
         var persist = false
         var mode = VisualPacing.Mode.standard
+        weak var draft: DrawingDraft?
         var onPreview: (@MainActor (Data) -> Void)?
         private var rendering: Task<Void, Never>?
         private var sequence = 0
@@ -305,6 +306,9 @@ import MorseVisuals
                     control: proposal.control, retained: retained, stages: proposal.stages)
                 stage = .renderer
                 trace?.event(.renderer, .start, attempt: index)
+                let draft = race?.draft
+                draft?.checks += 1
+                defer { draft?.checks -= 1 }
                 let result = try await validate(
                     proposal, labels: labels, editing: editing, planner: planner, review: race != nil)
                 try Task.checkCancellation()
