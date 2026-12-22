@@ -5,6 +5,8 @@ import MorseShell
 extension DoCoordinator {
     /// Never forward a saved drawing after a relaunch, a credential change or Clear.
     func resetVisuals() {
+        recovery = nil
+        if continuing { session.dismiss() }
         refinement?.cancel()
         conversation = VisualConversation()
         canvas.editing = nil
@@ -24,7 +26,7 @@ extension DoCoordinator {
     }
 
     func startVisual(
-        _ text: String, fromChat: Bool, model: AppModel, planner: any Planner,
+        _ text: String, fromChat: Bool, model: AppModel, planner: any Planner, retry: UUID? = nil,
         allowed: @escaping @MainActor () -> Bool = VisualSession.maySend
     ) -> Bool {
         refinement?.cancel()
@@ -33,7 +35,10 @@ extension DoCoordinator {
         let last = history.entries.first(where: \.isAssistant)?.visual
         let inline = context == .drawing && last?.flow.revision == editableRevision ? last?.flow : nil
         let diagnostics = model.diagnostics
-        if let response = canvas.command(text, fromChat: fromChat, inline: inline, subject: conversation.topic) {
+        if let retry, inline?.revision != retry { return false }
+        if retry == nil,
+            let response = canvas.command(text, fromChat: fromChat, inline: inline, subject: conversation.topic)
+        {
             if let name = canvas.editedPart, let revision = inline?.revision, canvas.current?.revision == revision {
                 conversation.edited(name, revision: revision)
             }
@@ -78,7 +83,7 @@ extension DoCoordinator {
             return true
         }
         let entry: VisualRoute.Entry = fromChat ? .chat : .shortcut
-        let route = VisualRoute.choose(text, context: context, entry: entry)
+        let route: VisualRoute = retry != nil ? .edit : VisualRoute.choose(text, context: context, entry: entry)
         guard route == .draw || route == .edit || route == .explain || route == .clarify else {
             diagnostics.begin(route: route, chat: fromChat, provider: planner.provider, model: planner.model).finish(
                 .passedThrough)
@@ -180,7 +185,7 @@ extension DoCoordinator {
                     guard !Task.isCancelled, model.assistant.selectionRevision == generation else { return .stopped }
                     return await visuals.respond(
                         text, entry: entry, context: context, history: history, planner: followUp,
-                        conversation: conversation, selectedPart: selectedPart, allowed: allowed,
+                        conversation: conversation, selectedPart: selectedPart, retry: retry, allowed: allowed,
                         trace: trace, preview: preview)
                 }
                 sender.yield(result)
@@ -290,7 +295,17 @@ extension DoCoordinator {
                 }
                 return visual.flow.summary
             case .fallback(let why):
-                if canvas.editing?.revision == last?.flow.revision { canvas.failedEdit = true }
+                if let editing = canvas.editing, editing.revision == last?.flow.revision,
+                    let entry = history.entries.first(where: \.isAssistant)
+                {
+                    canvas.failedEdit = true
+                    recovery = .init(entry: entry.id, generation: generation, kind: .edit(editing.revision, text))
+                    record = nil
+                    refresh()
+                    if why != "I couldn’t finish that drawing. Try again." {
+                        model.pill.model.recoveryNotice = why
+                    }
+                }
                 trace.event(.delivery, .rejected); trace.finish(.failed); return why
             case .route:
                 trace.finish(.clarification);

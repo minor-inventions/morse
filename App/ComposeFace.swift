@@ -17,6 +17,16 @@ struct ComposeFace: View {
         let ready = compose == .ready
         let visible = ready || !model.draft.isEmpty
         return VStack(spacing: Look.Space.x6) {
+            if let revision = model.revisionDraft {
+                HStack {
+                    Image(systemName: "pencil").foregroundStyle(Look.visualLine)
+                    Text(revision.saved.text.isEmpty ? "Editing request" : "Editing request · Draft saved")
+                    Spacer()
+                    Button("Cancel") { model.cancelRevision() }.buttonStyle(.plain)
+                        .foregroundStyle(Look.visualLine).disabled(!ready)
+                }.font(Look.callout).foregroundStyle(Look.capsuleInk)
+                    .padding(.horizontal, Look.Space.x16).padding(.top, Look.Space.x8)
+            }
             if model.editor.late {
                 Text(
                     model.replyTo == nil
@@ -72,7 +82,7 @@ struct ComposeFace: View {
             }
         }
         .background {
-            if ready && model.stopControl?.kind == .task {
+            if ready && (model.stopControl?.kind == .task || model.revisionDraft != nil) {
                 RoundedRectangle(cornerRadius: ComposeInset.height / 2, style: .continuous)
                     .fill(Look.capsuleInk.opacity(0.08))
             }
@@ -88,7 +98,8 @@ struct ComposeFace: View {
         .padding(.bottom, Look.Space.x12)
         .frame(width: ChatCardGlass.width)
         .environment(\.colorScheme, .dark)
-        .onExitCommand(perform: model.close)
+        .onExitCommand { if model.revisionDraft != nil { model.cancelRevision() } else { model.close() } }
+        .onChange(of: model.revisionDraft) { focused = true }
         .onAppear { focused = true }
         .contextMenu {
             if !model.chat.isEmpty {

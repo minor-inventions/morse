@@ -41,7 +41,12 @@ struct ChatActivity: View {
                 if !steps.isEmpty && !singleTyping && !docked {
                     disclosure.layoutPriority(1)
                 } else if let status {
-                    ActivityLabel(status: status, targets: [])
+                    ActivityLabel(status: status, targets: []).fixedSize()
+                    if model.composing, let recovery = model.recovery, recovery.kind == .reply,
+                        String(recovery.entry) == turn.id
+                    {
+                        RecoveryActions(recovery: recovery, model: model)
+                    }
                 }
             }
             // Reserve the disclosure height before the first step so the transcript stays put.

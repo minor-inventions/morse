@@ -61,6 +61,18 @@ extension PillPanel {
         /// Keep the hover tint and material when the field takes focus.
         private(set) var chatOrigin: PillStage?
         /// What's written in the card.
+        var recovery: Chat.Recovery? {
+            didSet { if recovery != oldValue { recoveryNotice = nil } }
+        }
+        var continuing = false
+        var recoveryNotice: String?
+        var revisionDraft: Chat.RevisionDraft?
+        @ObservationIgnored var recover: (Chat.Recovery) -> Void = { _ in }
+        func cancelRevision() {
+            guard let revisionDraft else { return }
+            editor = revisionDraft.saved
+            self.revisionDraft = nil
+        }
         var editor = Chat.Draft()
         @ObservationIgnored var revealCaret: () -> Void = {}
         var composerGrowth: CGFloat = 0

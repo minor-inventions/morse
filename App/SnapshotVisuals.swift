@@ -204,6 +204,37 @@
                 model.recent.entries.first?.visual?.flow == highlight
             else { throw VisualError.invalid }
             try await capture("failure")
+            model.doing.session.dismiss()
+            let card = model.pill.model
+            guard let recovery = card.recovery, case .edit(let revision, let request) = recovery.kind,
+                revision == highlight.revision
+            else { throw VisualError.invalid }
+            let original = card.editor
+            card.draft = "My unsent draft"
+            card.revisionDraft = Chat.RevisionDraft(recovery, editor: &card.editor)
+            guard card.draft == request else { throw VisualError.invalid }
+            try await capture("revise")
+            card.cancelRevision()
+            guard card.draft == "My unsent draft" else { throw VisualError.invalid }
+            card.editor = original
+            let planner = FixtureDrawingPlanner(records: "")
+            guard
+                !model.doing.startVisual(
+                    request, fromChat: true, model: model, planner: planner,
+                    retry: UUID(), allowed: { true })
+            else { throw VisualError.invalid }
+            guard
+                model.doing.startVisual(
+                    "Highlight the piston", fromChat: true, model: model, planner: planner,
+                    retry: revision, allowed: { true })
+            else { throw VisualError.invalid }
+            for _ in 0..<150 where model.doing.session.phase.isRunning {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            guard model.recent.entries.first?.visual?.flow.revision != revision,
+                model.doing.recovery == nil
+            else { throw VisualError.invalid }
+            try await capture("retried")
         }
 
         private func guidedAnswers(_ input: String, folder: URL) async throws {

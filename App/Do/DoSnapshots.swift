@@ -254,6 +254,7 @@
                         save(panel, "pill-chat-two-lines-later\(look)")
                     }
                 }
+                await snapshotRecovery(look, save: save)
                 await snapshotStop(look, save: save)
                 await snapshotDictation(look, save: save)
                 await snapshotRich(look, save: save)

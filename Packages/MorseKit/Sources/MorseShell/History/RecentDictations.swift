@@ -33,7 +33,7 @@ public struct RecentDictations: Sendable, Equatable {
         /// For a request Morse carried out (Do it): each step as the pill showed it, and
         /// `answer` is Morse's reply. Nil for a dictation or a question; absent in older files.
         public let steps: [String]?
-        public let interruption: Interruption?
+        public fileprivate(set) var interruption: Interruption?
         /// Complete typing steps by index, under the same local history controls as their
         /// previews. Older files have only previews.
         public let fullTyping: [Int: String]?
@@ -127,6 +127,16 @@ public struct RecentDictations: Sendable, Equatable {
                 id: count, text: text, app: app, bundleID: bundleID, date: date, answer: answer, steps: steps,
                 fullTyping: fullTyping, corrections: corrections, visual: visual, interruption: interruption), at: 0)
         prune(now: date)
+    }
+
+    public mutating func completeReply(_ original: Entry, tail: String) -> Bool {
+        guard let i = entries.firstIndex(where: \.isAssistant), entries[i] == original,
+            original.interruption == .stopped, original.steps?.isEmpty != false,
+            original.visual == nil, let partial = original.answer, !tail.isEmpty
+        else { return false }
+        entries[i].answer = partial + "\n\n" + tail
+        entries[i].interruption = nil
+        return true
     }
 
     /// Replace only the provisional drawing from this exact turn, including its inline caption.

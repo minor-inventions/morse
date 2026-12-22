@@ -41,6 +41,9 @@ final class DoCoordinator {
     let visuals = VisualSession(inspect: VisualReview.inspect)
     let canvas = VisualPanel()
     let visualPacing = VisualPacing(defaults: AppDefaults.shared)
+    var recovery: Chat.Recovery?
+    var continuing = false
+    private var attemptedSend = false
     var drawing = false
     var drawingRoute: VisualRoute?
     private var interruptedCaption: String?
@@ -99,6 +102,11 @@ final class DoCoordinator {
         shortcut = KeyBindings.load(from: AppDefaults.shared, key: Self.keyPreference, default: standard).one
         session.onChange = { [weak self] phase in self?.changed(phase) }
         session.onStep = { [weak self] step, progress in
+            if let self, case .confirming(let countdown) = session.phase,
+                StepWords.isGoingAhead(step), Chat.Recovery.mailSend(countdown)
+            {
+                attemptedSend = true
+            }
             self?.assistantTrace?.event(.control, .step)
             self?.record?.turn.record(step, progress: progress)
         }
@@ -267,6 +275,7 @@ final class DoCoordinator {
         let trace = liveTrace()
         let observer = MacObserver(watchWindows: !drive)
         beginAssistantTrace(model, fromChat: fromChat, planner: planner)
+        attemptedSend = false
         session.start(task, released: released) { hooks in
             let say: @Sendable (String) -> Void = { [weak self] text in
                 hooks.say(text)
@@ -295,6 +304,8 @@ final class DoCoordinator {
     }
 
     private func changed(_ phase: AgentSession.Phase) {
+        if case .thinking = phase, !continuing { recovery = nil }
+        if !phase.isRunning { continuing = false }
         let visualTurn = drawing
         stopNotice = nil
         defer { interruptedCaption = nil }
@@ -351,6 +362,17 @@ final class DoCoordinator {
             record.turn.request, app: record.front?.name ?? "", bundleID: record.front?.bundleID, answer: reply,
             steps: record.turn.steps, fullTyping: record.turn.fullTyping, corrections: record.turn.corrections,
             interruption: interruption)
+        defer { attemptedSend = false }
+        if let interruption, let entry = model.recent.entries.first {
+            let generation = model.assistant.selectionRevision
+            if attemptedSend {
+                recovery = .init(entry: entry.id, generation: generation, kind: .sent)
+            } else if interruption == .stopped, interruptedCaption != nil,
+                record.turn.steps.isEmpty, record.turn.corrections.isEmpty
+            {
+                recovery = .init(entry: entry.id, generation: generation, kind: .reply)
+            }
+        }
         if model.keepHistory { model.saveHistory() }
     }
 }
