@@ -89,7 +89,7 @@ final class SettingsNavigation {
 extension SettingsView {
     /// Stable names for pill recovery actions and the synthetic snapshot driver.
     enum Section: String, CaseIterable {
-        case providers, speech, cleanup, assistant, voice, local, shortcuts, updates
+        case providers, speech, cleanup, assistant, local, shortcuts, updates
 
         var screen: SettingsNavigation.Screen? {
             switch self {
@@ -97,7 +97,6 @@ extension SettingsView {
             case .speech: .task(.speech)
             case .cleanup: .task(.cleanup)
             case .assistant: .task(.assistant)
-            case .voice: .task(.voice)
             case .local: .local
             case .shortcuts: .shortcuts
             case .updates: .updates

@@ -22,7 +22,7 @@ struct DefaultsReview: View {
     private var plan: ModelPlan {
         ModelPlan(
             (proposals ?? []).map(\.choice), excluding: excluded,
-            voiceOnStart: model.assistant.isOn ? nil : model.assistant.localVoice, ready: { model.ready($0) })
+            ready: { model.ready($0) })
     }
 
     var body: some View {
@@ -132,14 +132,11 @@ struct DefaultsReview: View {
 
     @ViewBuilder private var notes: some View {
         if single == nil && item.cloud == .chatGPT {
-            Text("Speech to text and Voice stay as they are.").settingsNote()
+            Text("Speech to text stays as it is.").settingsNote()
         }
         if !plan.selected.isEmpty && item == .onDevice { Text("These tasks run on this Mac.").settingsNote() }
         ForEach(proposals ?? [], id: \.choice.task) { row in
             if !excluded.contains(row.choice.task) && !row.message.isEmpty { Text(row.message).settingsNote() }
-        }
-        if let voice = plan.automaticVoice {
-            Text("Morse will download \(voice.name) (\(voice.size)) for spoken answers.").settingsNote()
         }
     }
 

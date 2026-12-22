@@ -21,7 +21,7 @@ extension AppModel: DictationHost {
 
     func beginDictation() -> Chat.Draft.Recording? {
         let destination = chatOpen ? pill.draft.recording(during: doing.session.runningID) : nil
-        if chatOpen { doing.quiet() }
+        if chatOpen { doing.canvas.stopTour() }
         return destination
     }
 

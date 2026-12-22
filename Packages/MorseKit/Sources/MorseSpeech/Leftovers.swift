@@ -26,7 +26,8 @@ public enum Leftovers {
         Target(
             path: "localvqe/localvqe-v1.2-1.3M-16ms.mlmodelc", alsoIfAlone: ["config.json", ".fluidaudio-revision"]),
     ]
-    public static let models = KokoroVoice.models
+    public static let models = URL.applicationSupportDirectory.appendingPathComponent(
+        "FluidAudio/Models", isDirectory: true)
 
     public struct Outcome: Sendable, Equatable {
         /// Items found and removed, for the log.

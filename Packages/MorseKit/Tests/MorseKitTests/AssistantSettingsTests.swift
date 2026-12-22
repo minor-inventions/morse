@@ -39,15 +39,6 @@ import Testing
         #expect(!reopened.select(saved) && !reopened.assistant.isOn)
     }
 
-    @Test("The voice on this Mac is Kokoro, and a saved voice that's gone (Phonon) reads back as Kokoro")
-    func localVoice() {
-        #expect(settings.localVoice == .kokoro)
-        test.defaults.set("phonon", forKey: "assistantLocalVoice")
-        #expect(test.reopen().assistant.localVoice == .kokoro)
-        test.defaults.set("gone", forKey: "assistantLocalVoice")
-        #expect(test.reopen().assistant.localVoice == .kokoro)
-    }
-
     @Test(
         "A saved CLI brain or the Fish Audio voice, both gone, reopens off, even with an OpenAI key",
         arguments: ["codex", "claudeCode", "antigravity", "paused.codex"])
@@ -60,7 +51,6 @@ import Testing
         #expect(reopened.brain == .off && !reopened.isOn)
         #expect(reopened.pausedSelection == nil)
         #expect(reopened.cloud == .openAI)
-        #expect(reopened.localVoice == .kokoro)
     }
 
     @Test("OpenAI uses the key cleanup already saved for OpenAI: one key, one Keychain item")

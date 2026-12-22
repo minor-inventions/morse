@@ -62,7 +62,7 @@ import Testing
         #expect(settings.select(api))
     }
 
-    @Test("Selecting Claude Code suspends Live and preserves the saved shortcut behavior")
+    @Test("Legacy Live preferences do not add a provider task after switching assistants")
     func singleRequestsOnly() async throws {
         let fixture = ProviderFixture()
         let settings = fixture.providers
@@ -70,34 +70,23 @@ import Testing
         try settings.saveKey("synthetic", for: .api(.openAI))
         let api = try #require(settings.assistantOptions(.api(.openAI)).first)
         try #require(settings.select(api))
-        assistant.liveEnabled = true
+        fixture.defaults.set(true, forKey: "assistantLiveEnabled")
         let scratch = TestFolder()
         defer { _ = scratch }
         let cli = try ClaudeFixture(scratch)
         try cli.install(in: scratch)
         assistant.offerInstalledClaudeCode(home: scratch.url, systemRoot: scratch.url, environment: [:])
         try await settings.load(.claudeCLI)
-        #expect(assistant.liveEnabled)
         let choice = try #require(settings.assistantOptions(.claudeCLI).first)
         try #require(settings.select(choice))
-        try #require(!assistant.liveEnabled)
         #expect(!settings.usedFor(.api(.openAI)).contains("Live Mode"))
-        #expect(throws: LiveFailure.access) {
-            try assistant.beginLive(permitted: { false }, report: { _ in Issue.record("Unexpected Live event") })
-        }
         #expect(try cli.userFrames().isEmpty)
         #expect(fixture.defaults.bool(forKey: "assistantLiveEnabled"))
         let reopened = fixture.reopen()
         #expect(!reopened.assistant.isOn)
-        #expect(!reopened.assistant.liveEnabled)
         try #require(reopened.select(api))
-        #expect(reopened.assistant.liveEnabled)
+        #expect(!reopened.usedFor(.api(.openAI)).contains("Live Mode"))
         try #require(settings.select(api))
-        #expect(assistant.liveEnabled)
-        assistant.liveEnabled = false
-        try #require(settings.select(choice))
-        try #require(settings.select(api))
-        #expect(!assistant.liveEnabled)
     }
 
     @Test("A failed refresh keeps the selected row visible and a paused model cannot bypass review")

@@ -144,9 +144,6 @@ public final class ProviderSettings {
         if assistant.selectedItem == item {
             tasks.append("Assistant")
         }
-        if assistant.isOn, assistant.liveEnabled, item == .api(assistant.liveModel.provider) {
-            tasks.append("Live Mode")
-        }
         if cleanup.enabled && cleanup.source == item {
             tasks.append("Cleanup")
         }

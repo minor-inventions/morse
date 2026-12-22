@@ -50,7 +50,7 @@ stands; update it in the PR that changes it.
   every build, including the private beta. The assistant release hold still applies.
 - **Stage 2, show me (Ask):** built, then removed once Do it replaced it: ⌥⇧Space asked about
   the front window, the answer was spoken, and marks pointed at what it named. Its marks stay
-  in `MorseOverlay` for a guide mode, and the voice (Kokoro) and its setting stay.
+  in `MorseOverlay` for guide mode.
 - **Cut on 2026-12-16 to lean the assistant down:** the board and canvas, walkthroughs, the
   coding review, the Codex, Claude Code and Antigravity brains, actions in Ask (and Exa
   search), the Phonon and Fish Audio voices, Smart Turn and early questions, closers,
@@ -62,9 +62,7 @@ stands; update it in the PR that changes it.
   every step that could commit asks Morse's rules, then the decision model, and a send,
   delete or payment (or, with no decision model, a step the rules can't judge) waits on a
   3-second countdown. Esc twice stops. It replaced Control's fixed command parser.
-- **Live Mode:** optional Assistant conversations over WebRTC with OpenAI or Google.
-  The Assistant shortcut starts or ends a session on press. Releasing it leaves sharing on.
-  Delegated tasks still use the selected Assistant planner and safety gate.
+- **Assistant:** hold the shortcut for one spoken request or type in chat. Replies use text, visual marks and captioned drawings.
 - **In progress on other branches:** skipping cleanup when there's nothing to clean, and research on speech providers and local models.
 - **Not built from "How Morse is built" and "Repo layout":** `registry/models.json` (models
   are Swift data for now: `SpeechModel` and `CleanupProvider.all`), per-package `AGENTS.md`
@@ -140,7 +138,6 @@ Every thinking part is a slot behind one small interface, picked by the user per
 |---|---|---|
 | Speech to text | Parakeet (FluidAudio), Cohere Nano (MLX), Whisper (WhisperKit), Apple | Deepgram, AssemblyAI, OpenAI, ElevenLabs, Groq |
 | Language model, per job: cleanup, agent | Cleanup: Apple Intelligence, downloaded Gemma 4 E2B or a local server. Agent: none yet | Anthropic, OpenAI, Gemini, OpenRouter, anything OpenAI-compatible |
-| Text to speech | Kokoro, Apple voices | ElevenLabs, Cartesia, OpenAI |
 | Vision / computer use | Same as the language model | Same |
 
 - **Models are data.** `registry/models.json` lists every model and what it can do (vision,
@@ -167,7 +164,7 @@ justfile                  just check · just test · just run · just beta
 project.yml               XcodeGen: generates the Xcode project, so nobody edits .pbxproj
 App/                      the thin Mac app: menu bar, windows, permissions, settings
 Packages/MorseKit/        the logic, one Swift target per part: shared services (models,
-                          speech, voice, audio, keys, the screen, drawing), features
+                          speech, audio, keys, the screen, drawing), features
                           (dictation, the assistant) that never use each other, and the
                           shell (the app's own take logic), listed at the top of Package.swift
 registry/models.json      the model catalog

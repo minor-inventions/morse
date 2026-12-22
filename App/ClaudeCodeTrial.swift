@@ -24,13 +24,12 @@
             let home = try assistant.installClaudeFixture()
             defer { try? FileManager.default.removeItem(at: home) }
             guard !assistant.isOn, settings.addable(for: .assistant).contains(.claudeCLI) else { throw Failure.setup }
-            assistant.liveEnabled = true
             try await settings.load(.claudeCLI)
             guard !assistant.isOn, settings.claudeSignInMethod == "Claude.ai",
                 let choice = settings.assistantOptions(.claudeCLI).first, choice.modelID == "fixture",
-                settings.isValid(.assistant(choice)), settings.select(choice), !assistant.liveEnabled
+                settings.isValid(.assistant(choice)), settings.select(choice)
             else { throw Failure.choice }
-            print("Claude Code fixture selected. Live suspended.")
+            print("Claude Code fixture selected.")
 
             var history = RecentDictations()
             history.add("PRIOR_CHAT_918A", app: "Fixture", answer: "Earlier reply", steps: [])
@@ -52,10 +51,9 @@
             guard Chat.turns(history: history.entries).last?.reply == reply else { throw Failure.reply }
             print("Synthetic chat reply: Hello. Prior chat excluded.")
             let reopened = ProviderSettings(defaults: defaults, keys: AppDefaults.providerKeys)
-            guard !reopened.assistant.isOn, reopened.assistant.cloudModel == choice.modelID,
-                reopened.assistant.liveRequested, !reopened.assistant.liveEnabled
+            guard !reopened.assistant.isOn, reopened.assistant.cloudModel == choice.modelID
             else { throw Failure.restart }
-            print("Reload kept the model and Live preference. Assistant stayed off.")
+            print("Reload kept the model. Assistant stayed off.")
         }
     }
 #endif

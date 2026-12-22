@@ -2,7 +2,7 @@ import Foundation
 import MorseDo
 import MorseSearch
 
-/// Local policy for new requests only. The caller owns active tasks and Live.
+/// Local policy for new requests only. The caller owns active tasks.
 /// Both entry points use the same final words. No speculative observation.
 public enum VisualRoute: String, Codable, Sendable, Equatable {
     case draw, edit, explain, guide, act, local, clarify

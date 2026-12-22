@@ -34,7 +34,7 @@
 		<true/>
 	</dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Morse transcribes dictation and single requests on this Mac. Starting an optional Live session shares microphone audio with your chosen provider until the session ends.</string>
+	<string>Morse transcribes dictation and spoken Assistant requests on this Mac.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Morse searches photos, screenshots, videos and their audio on this Mac. It never edits your library or uploads media for indexing.</string>
 	<key>SUAutomaticallyUpdate</key>

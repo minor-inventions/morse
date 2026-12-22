@@ -63,11 +63,6 @@ final class PillPanel {
         set { model.click = newValue }
     }
 
-    var onEndLive: () -> Void {
-        get { model.endLive }
-        set { model.endLive = newValue }
-    }
-
     /// A problem's fix button, and its ✕.
     var onFix: () -> Void {
         get { model.fix }

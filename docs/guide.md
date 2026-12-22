@@ -90,13 +90,12 @@ frees its shortcut for other apps and keeps your shortcut, model and history. Tu
 Dictation off hides the idle pill. **Assistant → Open Chat** still works.
 
 Turn on **Assistant** to choose a model, review what Morse will send and click
-**Use for Assistant**. The switch resumes a saved model when it’s available. If Morse
-needs to download the voice again, you’ll see a review first. Click the model or gear
+**Use for Assistant**. The switch resumes a saved model when it’s available. Click the model or gear
 at the top right to open **Assistant settings**.
 
 On either page, click the key below the title and press a shortcut, even while the
 feature is off. Press Esc to keep the old shortcut. The arrow offers suggestions.
-Use ⌃, ⌥ or ⌘ with a key. Assistant uses one shortcut. By default, hold it for one request. With Live Mode enabled, press it to start or end a conversation. Dictation also accepts
+Use ⌃, ⌥ or ⌘ with a key. Assistant uses one shortcut. Hold it for one request. Dictation also accepts
 a modifier on its own. In Dictation’s shortcut menu, choose **Hold and tap settings…**
 to use the same key for both gestures or a different one for each. When switching
 Dictation layouts, Morse leaves a taken key’s field empty. If your saved Assistant
@@ -318,7 +317,7 @@ Accessibility → Display.
 ## Providers and cleanup
 
 **Choose models.** Open Settings and choose **Speech to text**, **Cleanup** or
-**Assistant** to see models for that task (**Voice** shows once there's more than one voice). To set several at once,
+**Assistant** to see models for that task. To set several at once,
 choose **Use defaults**, pick a provider and uncheck any changes you
 don’t want. You can review the old and new models before you apply them.
 Connecting a provider or downloading a model leaves your choices alone.
@@ -330,7 +329,7 @@ when it starts transcribing, so switching while you’re still speaking can affe
 If another model is in use, Morse saves the mode for the next time you use Ultra.
 
 Open the **•••** menu to delete a download or open its source on Hugging Face in your browser.
-Switch away from a model first, or turn off Assistant to remove its voice.
+Switch away from a model first.
 Apple Intelligence is part of macOS and has no download to remove.
 
 **Settings → Assistant → Search this Mac** lets you find apps, documents, pictures and recordings.
@@ -389,7 +388,7 @@ A direct correction like “Old.swift, no, New.swift” can keep just the replac
 **Choose an assistant model (optional, off by default).** In **Settings → Assistant**, pick
 your ChatGPT plan or an OpenAI, Anthropic or OpenRouter API key (shared with cleanup).
 [Do it](#do-it) plans with it. A server on your Mac or the downloaded model can't plan.
-Voice and dictation cleanup keep their own settings.
+Dictation cleanup keeps its own settings.
 
 **Claude Code (Beta or standalone Debug builds of Morse Dev).** The installed app
 offers this connection while **Settings → Updates → Beta** is selected. Joining Beta
@@ -404,11 +403,7 @@ by Claude Code. Pick a model, click **Continue**, review what it receives and cl
 **Use for Assistant**. In **Assistant → Open Chat**, send a self-contained request.
 Morse remembers the model, but Assistant stays off after restarting until you reload
 models and confirm. Use Settings to switch away. Claude Code is excluded from quick
-switching, Cleanup, Live Mode and the decision model. The separate Anthropic API choice keeps its key.
-
-While Claude Code is selected, hold the shortcut for one request and release to send.
-Morse keeps your Live Mode preference. If Live was on, switching back to a compatible
-assistant restores it. The next shortcut press starts sharing your mic and screen.
+switching, Cleanup and the decision model. The separate Anthropic API choice keeps its key.
 
 **OpenRouter.** Save the key once under Providers. Under Cleanup or Assistant, choose
 **Search models…**, then **Load models**. Search the list and review your choice.
@@ -434,7 +429,7 @@ control out and sends no effort override.
 **Use your ChatGPT plan without an API key.** Open **Settings → Cleanup**, click
 **Continue with ChatGPT** and approve plan access in your browser. Choose one of
 your account’s models. To use the plan for the assistant too, choose
-**Use defaults → ChatGPT**. Speech recognition and voice stay as they are.
+**Use defaults → ChatGPT**. Speech recognition stays as they are.
 
 Morse keeps a separate sign-in. Cleanup sends one transcript at a time with
 storage off, outside your ChatGPT and Codex conversations. It uses the selected
@@ -451,33 +446,10 @@ you to choose a model; continue with ChatGPT again or pick another account.
 By default, hold **⌃⇧Space**, say what you want done, and let go. If Morse captures less than
 a quarter second of audio, it reminds you to hold the shortcut and skips transcription. "Open
 gmail" opens Gmail in your browser; "reply on my way to this message" clicks, types and sends.
-The words show in the pill, the one dictation uses, as you say
-them, then each step as Morse takes it. What Morse says about the request is written there and
-read aloud with the voice on this Mac; turn off **Speak replies** (Settings → Assistant) to
-only read it. Esc stops it reading. A request over 30 seconds is dropped, never carried out
-cut short.
-
-**Live Mode (optional).** In **Settings → Assistant**, turn on **Live Mode**, choose
-GPT Live 1.2 or Gemini Live Duplex 1, and add that provider’s API key. The regular
-Assistant model still handles computer requests. Live requires a separate API key
-even if you use a ChatGPT plan for Assistant. With screen sharing,
-[OpenAI](https://developers.openai.com/api/docs/guides/voice-latency-cost) charges
-$0.07/minute, with the first 15 seconds of voice billed at setup and credited toward usage.
-[Google](https://aistudio.google.com/docs/pricing#gemini-live-duplex-1) lists $0.105/minute
-on the paid tier. Reasoning, tools and your regular Assistant usage can cost extra.
-
-Press your Assistant shortcut or click **Start Live** beside **Open Chat**. Both a tap
-and a hold start Live as soon as you press. **Releasing the keys keeps your microphone
-and main display shared.** Wait for the Live timer, then talk. You can interrupt spoken replies. If a reply overlaps your command, Morse may ask you to repeat the full request. When Morse hears more speech during
-a computer request it stops that request, including any pending countdown. An action
-already taken cannot be undone this way. Live uses the provider’s voice regardless of
-**Speak replies**.
-
-Press the shortcut again, click the stop button in the pill, or choose **End Live** to
-disconnect and stop any task. Esc stays with the app in front throughout Live. During a
-countdown, click **×** to cancel the computer request and stay connected. After one minute without detected speech from you,
-Live disconnects even if a task is running. Choose 30 seconds, 1 minute or 2 minutes in
-Assistant settings. The provider can bill during silence. Close sensitive windows before starting.
+The pill shows what Morse heard, then each step and the reply. Click the reply to
+open it in chat. Morse answers with text and visuals. Releasing the shortcut stops
+the microphone. Morse drops requests longer than 30 seconds to avoid acting on a
+partial instruction.
 
 **Asking how.** Ask how to do something ("how do I share this?", "where's the export
 button?") and Morse shows you instead of doing it: it circles, points at, highlights or draws
@@ -505,8 +477,7 @@ text. Its reply appears in the same place in white.
 
 **Reply while Morse works.** In Background mode the message field stays open. While
 the card is open, Morse asks apps it opens along the way to stay in the background.
-A direct command like “Open Gmail” still brings the app forward. For a single request
-started with Live Mode off, click the working pill to open the card. If you click away,
+A direct command like “Open Gmail” still brings the app forward. Click the working pill to open the card. If you click away,
 Morse keeps working in the pill. Click it to reopen the card. During a countdown
 the pill shows the action button and **×**. Press Esc or click **×** to stop
 the pending action if the card is closed. With the card open, type or dictate a
@@ -531,12 +502,12 @@ whether a total includes a discount. The card shows suggested answers as buttons
 under the question. Click one within 10 minutes, or type or say your answer. If you sent a request
 from the card in Drive, the message field comes back when Morse asks a question, even
 when there are no buttons.
-Outside Live, a request within 10 minutes of the last one is a
+A request within 10 minutes of the last one is a
 follow-up ("now send it"), except with Claude Code. With Claude Code selected, the card shows
 choices as text. Include the full request again when answering a question after a task ends. See Privacy for what goes
 with it. Change the key in **Settings → Shortcuts**.
 
-**Draw a diagram.** Outside Live, try “Draw three servers behind a load balancer” or
+**Draw a diagram.** Try “Draw three servers behind a load balancer” or
 “Can you draw that?” after a discussion. In chat the drawing appears above the reply.
 Click it for a larger view. A single spoken shortcut request opens that view directly.
 Drag its title or use the arrow to float it beside your work. **Message Morse…** opens chat
@@ -563,7 +534,6 @@ pendulum” or “Draw a jazz poster with a saxophone”. With the drawing open,
 use the pendulum’s length slider to see longer swings take more time, or
 use the playback speed menu or say “Pause animation” or “Resume animation”.
 For the turbofan, “Next stage” and “Previous stage” move the highlight.
-With spoken replies enabled, a voice shortcut can narrate the stages in order.
 Creative drawings use shapes, gradients and text. Some requests
 can still produce a different format or an incomplete illustration.
 
@@ -619,16 +589,16 @@ a full rewrite. Details can change between versions.
 In chat or in the viewer, “Set thrust to 80%” (use the primary slider's name), “Pause it”,
 “Resume it” and “Reset playback” work locally. For a scene with stage descriptions,
 try “Slow it down and explain each stage”. Morse highlights matching labels and
-reads the stages in order when spoken replies are on. Use “Next stage” or
+shows each caption in order. Use “Next stage” or
 “Previous stage” to step through the captions yourself. “End walkthrough”
 clears the highlight.
 
 On a labeled custom 3D scene, say “Give me a guided tour” or use the
 walkthrough button in the expanded window. The camera moves in as each
-part is explained and pulls back between parts. With Speak replies off,
-captions advance silently. Reduce Motion keeps the camera still. Dragging
+part is explained and pulls back between parts. The length of each caption
+determines how long it stays on screen. Reduce Motion keeps the camera still. Dragging
 the scene, choosing a different part or saying “Stop the tour” interrupts
-the walkthrough. GIF exports do not include narration.
+the walkthrough.
 
 On a generated 3D drawing with labeled parts, try “Zoom into the compressor”,
 “Slow that down”, “Isolate it” and “Show all parts”. These controls run locally.
@@ -729,7 +699,7 @@ After steps ran, an empty reply once that retry is used ends the request as fail
 stopped replying"), never as done, since the task may or may not have finished. The planner is
 the assistant's model (Settings → Assistant): your ChatGPT plan or OpenAI, Anthropic or OpenRouter with your
 key. Beta and standalone Debug builds of Morse Dev also offer Claude Code for single requests. A local model
-can't plan these yet. Outside Live, a request that only opens something ("open Gmail",
+can't plan these yet. A request that only opens something ("open Gmail",
 "go to example.com", "open Safari", "search the web for …") opens it at once without sending a screen or a request to the planner. A web search said this way opens Google
 in your browser. With a password showing, nothing opens.
 
@@ -830,14 +800,14 @@ row of the chat. The button names the action and, when known, the app (for examp
 Mail**). It fills from left to right over 3 seconds. With Reduce Motion on, it shows the
 seconds left instead. Morse also circles what it's about to press on screen.
 
-Click **×** to cancel. Outside a Live session, Esc also cancels. In Background mode, click the action button to go
+Click **×** to cancel. Esc also cancels. In Background mode, click the action button to go
 ahead early. If the button appears under your pointer in the pill or replaces a draft
 you were pointing at in chat, it ignores clicks for the first 350 ms to prevent an
 accidental send. You can still cancel immediately. In Drive mode, wait for the countdown
 to finish. Moving the mouse or clicking stops the task.
 Morse's own rules decide which steps count (a Send, Delete or Buy button, a password
 field, Return in a payment window); with a decision model picked (below), a step the rules
-aren't sure of can get a countdown too, never lose one. Outside a Live session, Esc twice stops the task. Morse refuses to
+aren't sure of can get a countdown too, never lose one. Esc twice stops the task. Morse refuses to
 type into a password field, and tells the planner never to type a password, a card number or a
 one-time code but to ask you. After typing, Morse checks the field that has focus when
 Accessibility can read it (never a password field): if what it typed is missing, it stops and
@@ -855,7 +825,7 @@ commit a change. The planner can still misread the result.
 
 **Background or Drive.** By default Morse works in the background through the bundled
 [Cua Driver](https://cua.ai/docs/cua-driver): clicks and keys go to the app under the step
-without moving your pointer or taking your keyboard. Outside a Live session, Morse
+without moving your pointer or taking your keyboard. Morse
 reserves Esc while it works. **Drive mode** (Settings → Assistant)
 moves your pointer and types as you would, for apps that ignore background input; touching
 the mouse or keyboard takes over and stops it. Both need Accessibility; the picture needs
@@ -879,9 +849,7 @@ group's, list's or row's around it) counts down.
 ## Privacy
 
 Morse transcribes dictation and single Assistant requests on your Mac. You choose whether to send text to
-cleanup or the assistant. Morse listens during a hold, a hands-free recording or a Live session.
-With Live Mode enabled, releasing the Assistant shortcut leaves the mic and main display
-shared until the session ends. Morse never saves your voice. Outside the chat, the
+cleanup or the assistant. Morse listens during a hold or a hands-free recording. Morse never saves your voice. Outside the chat, the
 dictation key never sends text to the assistant.
 Inside the card, dictation writes a draft. Closing the card stops its mic and keeps
 the draft. Dictating a correction to a running task skips cleanup. Morse sends the
@@ -932,7 +900,7 @@ build and cache folders such as `node_modules`, `Pods`, `vendor`, `build` and
 still appear in documents and screenshots, so choose sources accordingly. Clear this
 data in **Settings → Assistant → Search settings… → Clear index…**.
 The assistant provider cannot query the index. Searches typed into **Search…**
-stay on this Mac. Outside Live Mode, a recognized direct request like “find my Atlas project” stays
+stay on this Mac. A recognized direct request like “find my Atlas project” stays
 out of chat history and sends no query, results or screenshot to the planner.
 If you dictate a new chat message with cloud cleanup enabled, the cleanup provider
 can receive the words before Morse recognizes the request. Other requests, such
@@ -978,20 +946,9 @@ Morse goes online for these purposes:
   or its provider logs, retains or shares. Check the [Claude Code data
   policies](https://code.claude.com/docs/en/data-usage) and your provider’s settings.
 - Downloading models: the speech models, Gemma 4 E2B (by itself if cleanup
-  still uses Qwen3, which it replaces), EmbeddingGemma 2 (on request) and the Kokoro voice, each from a fixed version on
+  still uses Qwen3, which it replaces) and EmbeddingGemma 2 (on request), each from a fixed version on
   Hugging Face, checked against hashes built into Morse.
 - Cleanup sends text only to the provider you picked. Local cleanup stays on your Mac.
-- Live Mode starts off. Enabling it alone sends nothing. During a session, Morse connects
-  directly to the Live provider over WebRTC and shares microphone audio and your main
-  display (about one picture per second, excluding Morse and known password managers).
-  Other apps and notifications can be visible. The provider receives connection details
-  including network addresses. Its data policies apply. Google may use free-tier input to
-  improve its products. A detected password screen ends the session. Live conversations
-  stay out of Morse’s saved history. A delegated request sends your transcribed words
-  and the previous Live task and outcome, including answers to its questions, to the regular Assistant planner
-  with the same computer context and safety checks as Do it. The result goes back to the
-  Live provider. Changing Drive mode, turning off Live or Assistant, starting dictation, or sleeping the display
-  ends the session.
 - For a diagram, Morse checks for secure input, a password manager and the kind of
   focused field. If it cannot check the field, it can refuse the request. It sends
   your words and eligible recent conversation text to your selected assistant.
@@ -1062,13 +1019,13 @@ Morse goes online for these purposes:
   controls (their names, values and places; a password field's place only, never its name or
   contents) and the steps taken so far, once per look, only while the request runs.
   If you choose a thinking effort, Morse sends that level with each planning request to
-  your selected provider. Changing the level itself sends nothing. Outside Live, a
+  your selected provider. Changing the level itself sends nothing. A
   follow-up within 10 minutes carries up to three earlier requests, your corrections
   and Morse’s replies as text. Claude Code receives only the current task. Steps and screens stay out of
   follow-ups. For a single spoken request, the first look waits for transcription
-  and the choice of a computer task. Typed requests wait for Send. Outside Live, it never looks between requests. It sends nothing
+  and the choice of a computer task. Typed requests wait for Send. It never looks between requests. It sends nothing
   while a password field is focused, secure typing is on or a password manager is in front.
-- Outside Live, when Do it handles an open locally, including with EmbeddingGemma 2, it sends no request
+- When Do it handles an open locally, including with EmbeddingGemma 2, it sends no request
   or screenshot to the planner. App matching uses text only. The app inventory stays
   on your Mac. The index holds app descriptions and their vectors in memory and
   doesn’t record a history of app use. With search set up or the model downloaded,

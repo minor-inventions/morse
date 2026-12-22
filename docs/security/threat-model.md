@@ -261,8 +261,7 @@ no cookies, and follows redirects only to Hugging Face's own hosts (`*.hf.co`). 
 repo's files through the Hugging Face API and checks each downloaded file against the
 SHA-256 (LFS) or Git blob hash that listing gives (`ModelCache.hasMatchingContent` in
 FluidAudio). Morse also pins each repo to one commit and checks every file
-against hashes it ships itself (`PinnedModel.swift`, `PinnedModel+Hashes.swift`, and
-the voice's in `PinnedModel+VoiceHashes.swift`: Kokoro).
+against hashes it ships itself (`PinnedModel.swift` and `PinnedModel+Hashes.swift`).
 The Gemma 4 E2B download (on request, or by itself where cleanup still
 uses Qwen3) uses the same checks. Morse verifies the six files
 from `mlx-community/gemma-4-e2b-it-4bit`, a community MLX build of Google's release, at a
@@ -463,10 +462,6 @@ Two apps hold secure input, the one in front has no password field
 
 ## 9. Dependencies and supply chain
 
-The app also links the pinned **WebRTC** framework from stasel/WebRTC for Live Mode.
-SwiftPM verifies the binary archive against the package manifest. The media stack handles
-untrusted inputs in-process. The release script signs the framework with the app’s team.
-
 **FluidAudio** (speech, `MorseSpeech` only, checked by `scripts/guards.sh`),
 **mlx-audio-swift** with **mlx-swift** (Cohere Nano on the GPU, `MorseSpeech` only),
 **Sparkle** (updates, the app only) and **KeyboardShortcuts** (hotkeys and the recorder,
@@ -599,21 +594,12 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   limited and unapproved plan connections cannot make requests. Sign-out cancels
   outstanding requests and clears local tokens before attempting remote revocation.
   If revocation fails, the account owner can disconnect Morse in ChatGPT settings.
-- *Live Mode.* With Live enabled, pressing the Assistant shortcut or clicking Start Live
-  authorizes a continuous WebRTC session with the selected provider. Releasing the shortcut
-  leaves the mic and main display shared. The next press or End Live stops sharing. Esc
-  remains available to the app in front. The provider hears nearby speakers too. It can mishear or fabricate a
-  transcript, and visible text can mislead it. Only a delegation paired with recent caller
-  transcript text reaches the regular planner. Function arguments cannot directly issue
-  commands. The same safety gate applies, and the Live provider receives the result. The
-  screen loop checks password privacy before and after capture. Its sampling cannot detect
-  every brief focus change. Ending the session cancels the run, mic, display loop and peer.
-- *Do it (computer use)*. With Live off, ⌃⇧Space records only while held. On release the whole
+- *Do it (computer use)*. ⌃⇧Space records only while held. On release the whole
   take is transcribed on this Mac and the request runs (a take past 30 s is dropped, never run) (`MorseDo/AgentRun.swift`). Each
   look (`MacObserver.swift`) captures the whole display (password managers and Morse's own
   windows left out; Morse's capsule has `sharingType = .none`) and reads the controls of the
   app it works in (the front app, or the app its last `open` opened), never a secure field's
-  name or value, and sends both with the request and steps to the assistant's model; outside Live Mode nothing
+  name or value, and sends both with the request and steps to the assistant's model. Nothing
   is captured between requests or while a password is in front. The first look waits for local routing after transcription.
   Diagram generation has no observer or executor. It checks the front app, secure input
   and focused role before sending text to the chosen provider. Edits require the current
@@ -653,9 +639,9 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   reads what's under the point in the window that gets it, or focused, through Accessibility
   and asks the risk rules, then the decision model; a step either flags waits on a 3 s
   countdown in the pill or, with the card open, the last chat row. Clicking × cancels the action
-  and ends the request. Outside Live, Esc does the same. The model can only add a
+  and ends the request. Esc does the same. The model can only add a
   countdown: one that doesn't answer adds it too, and with no decision model a step the rules
-  can't clear (keys, a typed return, a point they can't read) counts down. Outside Live, Esc twice
+  can't clear (keys, a typed return, a point they can't read) counts down. Esc twice
   stops the request. In Drive mode, the user's input other than Esc (distinguished by
   `morseInputTag`) takes over. Drive's keys go only to the app worked in while it's in front, posted to its process so
   Morse's own hotkeys (Esc, its keys) never take one as the user's. Background mode posts
@@ -696,8 +682,8 @@ thing that leaves is the cleanup call you turned on.* What leaves today is the l
 | Nothing from password fields | Not stored, but sent to cleanup, and kept for paste-last | Fixed; paste-last since removed |
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
-| Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes (a do-it take: release, Esc or 30 s) | In opt-in Live sessions, sharing continues after release until the next press, End Live, or automatic disconnect. |
-| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. Live streams mic audio and the main display to the chosen Live provider. While a do-it request runs, the assistant's model gets the screen's picture, the controls of the app it works in, the request and its steps, and a picked decision model gets a step the rules can't settle, what it acts on and the picture. |
+| Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes (a do-it take: release, Esc or 30 s) | Assistant requests are transcribed locally. |
+| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. While a do-it request runs, the assistant's model gets the screen's picture, the controls of the app it works in, the request and its steps, and a picked decision model gets a step the rules can't settle, what it acts on and the picture. |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update
 checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps

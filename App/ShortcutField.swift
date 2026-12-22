@@ -181,7 +181,6 @@ struct ShortcutField: View {
     }
 
     private func explain(_ why: String) {
-        NSSound.beep()
         refusal = why
         NSAccessibility.post(
             element: NSApp as Any, notification: .announcementRequested,

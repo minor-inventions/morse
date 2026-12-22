@@ -72,7 +72,7 @@
                     .land, .show(.idle), .wait(1),
                     .show(.assistant(.listening("Find my notes"))), .wait(1),
                     .show(.assistant(.working("Looking for notes"))), .wait(1.2),
-                    .show(.assistant(.saying(step: "Opening Notes", words: "I found your notes.", speaking: true))),
+                    .show(.assistant(.saying(step: "Opening Notes", words: "I found your notes."))),
                     .wait(1.2), .show(.idle), .wait(0.5),
                 ]),
             Scene(
