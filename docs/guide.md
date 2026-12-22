@@ -65,6 +65,17 @@ this Mac like Parakeet. Parakeet Ultra has two modes in one download (about 630 
 25 languages including English and keeps digits as transcribed. If you previously picked
 Parakeet Multilingual, Morse keeps that selection as Ultra’s Multilingual mode.
 
+## Development updates
+
+For developer previews, look for a release with `-development.` in its name on
+the [releases page](https://github.com/minor-inventions/morse-releases/releases).
+Install its **Morse.dmg** in Applications, then select **Settings → Updates →
+Development**. Stable is the default on a fresh installation. Development
+replaces the regular Morse app and shares its settings and history. Switching
+channels waits for a higher build number. Previews are published manually.
+Share selected examples from **Assistant → Export requests…**. On a work
+computer, only include text you're allowed to share.
+
 ## Beta updates
 
 Open **Settings → Updates** and pick **Beta**. Morse checks right away and offers the newest
@@ -72,7 +83,7 @@ beta. The page shows the build you're on, like **0.4.0 (286)**, and the Updates 
 Settings says which channel you follow: **0.4.0 (286) · Beta**.
 
 If you don't see the choice, your copy was built on your Mac, or it's older than this page.
-Download `Morse.dmg` from the newest entry marked **Pre-release** on the
+Download `Morse.dmg` from the newest entry with `-beta.` in its name on the
 [releases page](https://github.com/minor-inventions/morse-releases/releases), quit Morse,
 open the disk image and drag Morse to Applications (choose **Replace** if asked). Then pick
 **Beta** in **Settings → Updates**.
@@ -271,7 +282,7 @@ slash key” stay literal. The speech filter keeps brackets and parentheses in `
 
 ## History
 
-**Polish with Claude (Beta and standalone Morse Dev).** With Claude Code selected
+**Polish with Claude (Beta, Development and standalone Morse Dev).** With Claude Code selected
 for Assistant and Claude.ai reported as the sign-in, hover over a dictation and
 click the wand or right-click **Polish with Claude…**. Review the original and
 the model, then click **Send to Claude**. Compare the result and click **Copy**
@@ -416,8 +427,8 @@ your ChatGPT plan or an OpenAI, Anthropic or OpenRouter API key (shared with cle
 [Do it](#do-it) plans with it. A server on your Mac or the downloaded model can't plan.
 Dictation cleanup keeps its own settings.
 
-**Claude Code (Beta or standalone Debug builds of Morse Dev).** The installed app
-offers this connection while **Settings → Updates → Beta** is selected. Joining Beta
+**Claude Code (Beta, Development or standalone Debug builds of Morse Dev).** The installed app
+offers this connection while Beta or Development is selected in **Settings → Updates**. Joining Beta
 doesn’t run Claude Code. Switching to Stable stops any Claude Code request, removes
 the connection and leaves Assistant off if it was using Claude Code. This applies
 even while you’re still on the same build. Other providers keep their settings.
@@ -781,7 +792,7 @@ asked again, once per request, except with Claude Code, which stops on an interr
 After steps ran, an empty reply once that retry is used ends the request as failed ("The planner
 stopped replying"), never as done, since the task may or may not have finished. The planner is
 the assistant's model (Settings → Assistant): your ChatGPT plan or OpenAI, Anthropic or OpenRouter with your
-key. Beta and standalone Debug builds of Morse Dev also offer Claude Code for single requests. A local model
+key. Beta, Development and standalone Debug builds of Morse Dev also offer Claude Code for single requests. A local model
 can't plan these yet. A request that only opens something ("open Gmail",
 "go to example.com", "open Safari", "search the web for …") opens it at once without sending a screen or a request to the planner. A web search said this way opens Google
 in your browser. With a password showing, nothing opens.
@@ -971,6 +982,26 @@ With history saving on, the traces stay in a separate file on this Mac until rep
 or cleared. Turning saving off removes the file and keeps new traces in memory only.
 Clearing chat or all history clears the recorder. Copies you've exported stay where you saved them.
 
+**Share assistant requests.** On each Mac, open **Assistant → Export requests…**.
+The button appears when there are assistant requests in local history. All available
+requests start selected. Use **None** to pick individual requests. **Clarifications**
+appears only for saved requests with that route. Temporary drawing prompts that
+never entered history are unavailable. Uncheck anything
+sensitive. You can optionally rate each request or say what you wanted instead.
+
+Choose **Share…** for the macOS share menu, or **Save JSON…** to save a file
+and reveal it in Finder. Attach the file from each Mac separately. The files have
+different names and overlapping exports can be deduplicated. Nothing is sent
+automatically. The export contains your exact selected words, a stable per-request
+ID, the rating, and when available the route, chat or shortcut source and type of
+preceding conversation. The route records what Morse decided, not whether it worked.
+Earlier requests may lack routing details. Ratings are only in the export.
+
+Your request can itself contain private information. The export excludes ordinary
+dictation, Live conversation, replies, corrections, app and device names from
+metadata, screenshots, audio and action logs. It does not extend local history.
+Clearing history does not delete files you saved or copies you already shared.
+
 **File search** has separate storage. When you open setup, Morse checks which
 standard folders exist. It also looks for project markers up to two levels inside
 common development folders in your home directory, such as Developer, Projects
@@ -1018,7 +1049,7 @@ like Raycast, Maccy and Paste don't keep it, and never sent to your other device
 Universal Clipboard. After a private paste Morse restores the previous clipboard
 on this Mac only, or clears it if it was marked as a password too. A newer copy wins, even between two private pastes.
 
-The Anthropic API connection uses the key you choose in Morse. On Beta and in standalone Debug builds of Morse Dev,
+The Anthropic API connection uses the key you choose in Morse. On Beta, Development and in standalone Debug builds of Morse Dev,
 **Claude Code** uses the installed program’s own sign-in and configured provider.
 Morse passes your Mac account name to the local CLI through the `USER` environment
 variable so it can find your saved login. Morse leaves that name out of the task prompt.
@@ -1028,7 +1059,7 @@ Morse goes online for these purposes:
 - **Install Claude Code** contacts downloads.claude.ai for the current version and
   the installer for your Mac’s processor. Morse checks Anthropic’s code signature
   before running its installer. Claude Code handles browser sign-in and keeps the
-  login. Leaving Beta doesn’t uninstall Claude Code or sign you out of it.
+  login. Leaving prerelease channels doesn’t uninstall Claude Code or sign you out of it.
 - Opening Claude Code setup or restoring a verified choice at launch runs Claude Code
   to check sign-in and available models. Morse saves fingerprints of the installation
   and reported account details to compare at launch, alongside the selected model.
@@ -1172,7 +1203,7 @@ Morse goes online for these purposes:
   what you say never reach logs.
 - A daily update check: one request for the feed on GitHub, carrying Sparkle's User-Agent
   (Morse's and Sparkle's versions) and, like any request, your IP address. No system profile,
-  nothing you said, no settings. Beta checks go to `raw.githubusercontent.com` with the same
+  nothing you said, no settings. Beta and Development checks go to `raw.githubusercontent.com` with the same
   request. Builds you make yourself never check.
 
 You can use Morse locally without an account or subscription. Morse has no server of its own:

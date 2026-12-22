@@ -524,6 +524,9 @@ request checks (`checks.yml`) get no secrets and a read-only token. No workflow 
 self-hosted runner, which a fork's workflow could otherwise reach; `scripts/guards.sh` fails
 any that asks for one.
 
+Development previews use the same signing boundary and require a manual run on
+`main`. They publish to a separate feed and cannot be promoted to stable.
+
 A beta builds after each push to `main` whose commit passed the checks in the merge queue, and
 when someone starts a run on
 `main`; a stable release only when someone starts one. Anyone with

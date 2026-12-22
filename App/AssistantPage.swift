@@ -7,6 +7,8 @@ struct AssistantPage: View {
     let model: AppModel
     let settings: () -> Void
 
+    @State private var exporting = false
+
     var body: some View {
         GeometryReader { space in
             let inset = Look.inset(for: space.size.width)
@@ -22,6 +24,16 @@ struct AssistantPage: View {
                             Text("“Open Calculator.”")
                             Text("“What’s the shortcut for a screenshot?”")
                         }
+                        if model.recent.entries.contains(where: \.isAssistant) {
+                            Button {
+                                model.pruneHistory()
+                                exporting = true
+                            } label: {
+                                Label("Export requests…", systemImage: "square.and.arrow.up")
+                            }
+                            .morseButton()
+                            .help("Review and share recent assistant requests from this Mac")
+                        }
                     }
                     .padding(.top, Look.Space.x8)
                     .padding(.bottom, Look.Space.x32)
@@ -31,6 +43,7 @@ struct AssistantPage: View {
             .foregroundStyle(Look.ink)
         }
         .toolbar { ToolbarSteady() }
+        .sheet(isPresented: $exporting) { RequestExportSheet(model: model) }
     }
 
     private var enabled: Binding<Bool> {

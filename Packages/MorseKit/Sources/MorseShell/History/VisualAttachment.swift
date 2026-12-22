@@ -53,13 +53,16 @@ public struct VisualAttachment: Codable, Sendable, Equatable {
     }
 
     /// Check again at commit because a newer answer may have won while streaming.
-    public func commit(_ request: String, into history: inout RecentDictations, at date: Date = .now) -> Bool {
+    public func commit(
+        _ request: String, into history: inout RecentDictations, requestRoute: RequestRoute? = nil, at date: Date = .now
+    ) -> Bool {
         if let parent = payload.parent {
             guard let last = history.entries.first(where: \.isAssistant),
                 last.visual?.flow.revision == parent, Chat.answerable(last, now: date)
             else { return false }
         }
-        history.add(request, app: "Morse", at: date, answer: flow.summary, steps: [], visual: self)
+        history.add(
+            request, app: "Morse", at: date, answer: flow.summary, steps: [], visual: self, requestRoute: requestRoute)
         return true
     }
 }

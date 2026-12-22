@@ -1,8 +1,9 @@
 import Foundation
 
-/// The signed stable feed and optional beta feed that `scripts/release.sh` builds in.
+/// The signed stable feed and optional prerelease feeds that `scripts/release.sh` builds in.
 /// Everyday builds leave the feeds empty and never check.
 public struct UpdateFeed: Sendable, Equatable {
+    public static let developmentUpdatesKey = "developmentUpdates"
     public static let betaUpdatesKey = "betaUpdates"
     /// The build running when the person joined Beta, and when they left it. While the
     /// left one still runs, Morse says it stays on that beta until a newer stable release.
@@ -10,12 +11,14 @@ public struct UpdateFeed: Sendable, Equatable {
     public static let leftBetaAtKey = "leftBetaAt"
 
     public let url: String?
+    public let developmentURL: String?
     public let betaURL: String?
     public let publicKey: String?
 
-    public init(url: String?, betaURL: String? = nil, publicKey: String?) {
+    public init(url: String?, betaURL: String? = nil, developmentURL: String? = nil, publicKey: String?) {
         self.url = url
         self.betaURL = betaURL
+        self.developmentURL = developmentURL
         self.publicKey = publicKey
     }
 
@@ -27,9 +30,20 @@ public struct UpdateFeed: Sendable, Equatable {
 
     public var hasBeta: Bool { isConfigured && Self.isHTTPS(betaURL) }
 
-    public func selectedURL(betaEnabled: Bool) -> String? {
+    public var hasDevelopment: Bool { isConfigured && Self.isHTTPS(developmentURL) }
+
+    public func selectedChannel(beta: Bool, development: Bool) -> UpdateChannel {
+        if development { return hasDevelopment ? .development : .stable }
+        return beta && hasBeta ? .beta : .stable
+    }
+
+    public func selectedURL(betaEnabled: Bool, developmentEnabled: Bool = false) -> String? {
         guard isConfigured else { return nil }
-        return betaEnabled && hasBeta ? betaURL : url
+        switch selectedChannel(beta: betaEnabled, development: developmentEnabled) {
+        case .development: return developmentURL
+        case .beta: return betaURL
+        case .stable: return url
+        }
     }
 
     private static func isHTTPS(_ address: String?) -> Bool {

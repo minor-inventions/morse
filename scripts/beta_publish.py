@@ -21,6 +21,7 @@ import xml.etree.ElementTree as ET
 
 REPO = "minor-inventions/morse-releases"
 FEED = "beta/appcast.xml"
+DEVELOPMENT_FEED = "development/appcast.xml"
 SPARKLE = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
 
 
@@ -41,19 +42,21 @@ def build_number(xml):
     return tuple(map(int, version.split(".")))
 
 
-def validate(folder, version, build):
+def validate(folder, version, build, track="beta"):
+    if track not in ("beta", "development"):
+        raise ValueError("Unknown prerelease track")
     xml = (folder / "appcast.xml").read_bytes()
     items = ET.fromstring(xml).findall("./channel/item")
     item, = items
     enclosure = item.find("enclosure")
-    if not (re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-beta\.[1-9][0-9]*", version)
-            and item.findtext(SPARKLE + "channel") == "beta"
+    if not (re.fullmatch(rf"[0-9]+\.[0-9]+\.[0-9]+-{track}\.[1-9][0-9]*", version)
+            and item.findtext(SPARKLE + "channel") == track
             and item.findtext(SPARKLE + "shortVersionString") == version
             and item.findtext(SPARKLE + "version") == build
             and enclosure is not None and enclosure.get(SPARKLE + "edSignature")
             and enclosure.get("length") == str((folder / "Morse.dmg").stat().st_size)
             and enclosure.get("url") == f"https://github.com/{REPO}/releases/download/v{version}/Morse.dmg"):
-        raise ValueError("Unexpected beta metadata")
+        raise ValueError("Unexpected prerelease metadata")
     return xml
 
 
@@ -95,13 +98,13 @@ def beta_run(github=gh):
     return event == "push" and checked(os.getenv("GITHUB_SHA"), github, os.getenv("CHECKS_TOKEN"))
 
 
-def beta_feed(github):
+def beta_feed(github, path=FEED):
     """The feed testers read and its blob SHA, or (None, None) before the first beta.
     A failed read must never look like an empty feed."""
     tree = json.loads(github("api", f"repos/{REPO}/git/trees/main?recursive=1"))
     if tree.get("truncated"):
         raise ValueError("Incomplete release tree")
-    current = next((entry for entry in tree["tree"] if entry["path"] == FEED), None)
+    current = next((entry for entry in tree["tree"] if entry["path"] == path), None)
     if not current:
         return None, None
     return current["sha"], github("api", f"repos/{REPO}/git/blobs/{current['sha']}",
@@ -151,48 +154,51 @@ def beta_version(root=Path("."), stable=None):
     return f"{next_version(marketing, tags)}-beta.{count}"
 
 
-def publish(folder, version, build, github=gh):
-    if not beta_run(github):
+def publish(folder, version, build, github=gh, track="beta"):
+    path = DEVELOPMENT_FEED if track == "development" else FEED
+    if track == "development":
+        require_requested_run()
+    elif not beta_run(github):
         raise ValueError("Publishing requires a beta run on main")
-    xml = validate(folder, version, build)
-    sha = previous_sha(github, xml)
+    xml = validate(folder, version, build, track)
+    sha = previous_sha(github, xml, path)
     stable = github("release", "download", "--repo", REPO, "--pattern", "appcast.xml", "-O", "-")
     if build_number(stable) >= build_number(xml):
         raise ValueError("Stable already supersedes this beta")
     # A stable release of this version can come out while the beta builds: then the
     # beta could never be promoted. The next run takes the next version.
     released = released_version(stable)
-    if parse_version(released) >= parse_version(beta_fields(version)[0]):
+    if parse_version(released) >= parse_version(version.split("-")[0]):
         raise ValueError(f"Morse {released} is already out, so this beta can't become it")
     github("release", "create", f"v{version}", "--repo", REPO, "--title", f"Morse {version}",
            "--prerelease", "--latest=false", str(folder / "Morse.dmg"), str(folder / "appcast.xml"))
     try:
-        advance_feed(github, xml, version, sha)
+        advance_feed(github, xml, version, sha, path)
     except Exception:
         # Testers never saw it. Take it down so a rerun can publish this version again.
         github("release", "delete", f"v{version}", "--repo", REPO, "--cleanup-tag", "--yes")
         raise
 
 
-def previous_sha(github, xml):
+def previous_sha(github, xml, path):
     # The feed's blob SHA makes the update atomic, even when two merges finish out of order.
-    sha, previous = beta_feed(github)
+    sha, previous = beta_feed(github, path)
     if previous and build_number(previous) >= build_number(xml):
         raise ValueError("Beta feed is already at this build or newer")
     return sha
 
 
-def advance_feed(github, xml, version, sha):
+def advance_feed(github, xml, version, sha, path):
     payload = dict(message=f"Offer Morse {version}", branch="main", content=base64.b64encode(xml).decode())
     for attempt in range(3):
         if sha:
             payload["sha"] = sha
         try:
-            github("api", f"repos/{REPO}/contents/{FEED}", "--method", "PUT", "--input", "-", payload=payload)
+            github("api", f"repos/{REPO}/contents/{path}", "--method", "PUT", "--input", "-", payload=payload)
             return
         except subprocess.CalledProcessError:
             # Do not retry an auth error or re-upload an immutable release.
-            new_sha = previous_sha(github, xml)
+            new_sha = previous_sha(github, xml, path)
             if not new_sha or new_sha == sha or attempt == 2:
                 raise
             sha = new_sha
@@ -300,6 +306,10 @@ def promote(folder, version, build, notes, github=gh):
 
 if __name__ == "__main__":
     mode, *args = sys.argv[1:]
+    if mode == "development-version":
+        require_requested_run()
+        print(beta_version().replace("-beta.", "-development."))
+        sys.exit()
     if mode in ("newest", "beta-version"):
         print((newest() or "") if mode == "newest" else beta_version())
         sys.exit()
@@ -309,9 +319,11 @@ if __name__ == "__main__":
     if mode in ("verify", "publish"):
         name, = args
         count = subprocess.check_output(["git", "rev-list", "--count", "HEAD"], text=True).strip()
-        if not name.endswith(f"-beta.{count}"):
-            sys.exit("Expected a beta for this commit")
-        (publish if mode == "publish" else validate)(Path(".build/release") / name, name, f"{count}.1")
+        track = os.getenv("MORSE_TRACK", "beta")
+        if track not in ("development", "beta") or not name.endswith(f"-{track}.{count}"):
+            sys.exit("Expected a prerelease for this commit and track")
+        build = f"{count}.2" if track == "development" else f"{count}.1"
+        (publish if mode == "publish" else validate)(Path(".build/release") / name, name, build, track=track)
     elif mode == "check-beta":  # check-beta <folder> <beta>: the downloaded beta's files
         folder, name = args
         item = ET.fromstring(validate(Path(folder), name, beta_fields(name)[1])).find("./channel/item")

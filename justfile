@@ -29,6 +29,10 @@ check-host-setup host:
 beta:
     @scripts/dispatch.sh beta.yml
 
+# Publish an opt-in developer preview of main, separate from Beta and Stable.
+development:
+    @scripts/dispatch.sh beta.yml -f track=development
+
 # Publish a beta, unchanged, as the stable release: `just stable 0.4.0-beta.264`,
 # with `notes.md` for the update window (one "- " line per change). Prints the run's URL.
 stable beta notes="/dev/null":

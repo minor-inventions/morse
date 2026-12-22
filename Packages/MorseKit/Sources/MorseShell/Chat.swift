@@ -154,6 +154,7 @@ public enum Chat {
             corrections.append(.init(text, afterSteps: steps.count))
         }
 
+        public var requestRoute: RequestRoute?
         public var steps: [String]
         public private(set) var fullTyping: [Int: String] = [:]
         public var driving = false
