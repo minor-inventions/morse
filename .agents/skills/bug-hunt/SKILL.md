@@ -1,5 +1,6 @@
 ---
 name: bug-hunt
+disable-model-invocation: true
 description: Find and fix Morse interaction bugs before users report them. Exercise changed behavior, follow up on a suspicious trace, or run a focused desktop bug hunt. For release compatibility use qa.
 ---
 
