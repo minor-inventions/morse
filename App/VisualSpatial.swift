@@ -97,6 +97,7 @@ struct SpatialSurface: NSViewRepresentable {
                 return entry
             }
         }
+        if state.shot != nil { input["solo"] = -1 }
         if let shot = state.shot, !reduced {
             input["center"] = shot.index
             input["duration"] = shot.duration

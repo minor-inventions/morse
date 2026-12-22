@@ -1,33 +1,78 @@
 #if DEBUG
     import AppKit
+    import MorseModels
     import MorseShell
     import MorseVisuals
 
     extension AppModel {
-        func evaluateTours(from source: URL, in folder: URL) async {
+        private func checkNativeLessons() async throws {
+            let panel = VisualPanel()
+            defer { panel.close() }
+            for raw in [
+                #"{"kind":"crank","title":"Crank","summary":"Crank"}"#,
+                #"{"kind":"gears","title":"Gears","summary":"Gears","values":[24,12]}"#,
+            ] {
+                var stream = FlowStream()
+                try stream.append(Data(raw.utf8))
+                let flow = try stream.finish()
+                panel.update(flow)
+                guard panel.lesson == nil,
+                    panel.command("Teach me how this works", fromChat: true, inline: flow) != nil,
+                    panel.command("Next step", fromChat: true, inline: flow) != nil
+                else { throw VisualError.invalid }
+                // timing-ok: bounded wait for the silent lesson.
+                for _ in 0..<50 where panel.frame.shot == nil { try await Task.sleep(for: .milliseconds(10)) }
+                guard panel.frame.shot?.index == 1, panel.frame.focus == 1,
+                    panel.command("Hold on", fromChat: true, inline: flow) != nil,
+                    panel.tour == nil, panel.lesson?.index == 1
+                else { throw VisualError.invalid }
+            }
+        }
+
+        func evaluateTours(from source: URL?, in folder: URL) async {
             var report = ""
             func note(_ text: String) {
                 report += text + "\n"
                 try? Data(report.utf8).write(to: folder.appendingPathComponent("tour.txt"), options: .atomic)
             }
-            for i in 0..<6 {
+            do {
+                try await checkNativeLessons()
+                note("Native PASS crank, gears, stage navigation, revision reset")
+            } catch { note("Native FAIL \(error)") }
+            for i in 0..<(source == nil ? 1 : 6) {
                 let panel = VisualPanel()
                 defer { panel.close() }
                 var step = "validate"
                 do {
                     let dir = folder.appendingPathComponent("\(i)")
                     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-                    let raw = try String(contentsOf: source.appendingPathComponent("\(i).json"), encoding: .utf8)
-                    let proposal = try SpatialProgram(raw)
-                    let labels = try SpatialQuality.check(
-                        control: proposal.control, retained: nil, stages: proposal.stages)
-                    let flow = try await GeneratedScene.validate(
-                        proposal, labels: labels, editing: nil, planner: ProgramFixture(valid: true)
-                    ).visual.flow
-                    let lines = proposal.stages
+                    let flow: Flow
+                    if let source {
+                        let raw = try String(contentsOf: source.appendingPathComponent("\(i).json"), encoding: .utf8)
+                        let proposal = try SpatialProgram(raw)
+                        let labels = try SpatialQuality.check(
+                            control: proposal.control, retained: nil, stages: proposal.stages)
+                        flow = try await GeneratedScene.validate(
+                            proposal, labels: labels, editing: nil, planner: ProgramFixture(valid: true)
+                        ).visual.flow
+                    } else {
+                        step = "generation"
+                        let request = "Teach me how a jet engine works."
+                        let planner = try assistant.makePlanner()
+                        note("\(planner.provider) \(planner.model) — \(request)")
+                        let route = VisualRoute.choose(request, context: .fresh, entry: .chat)
+                        guard route == .draw else { throw VisualError.invalid }
+                        let result = await GeneratedScene.resolve(
+                            request, route: route, last: nil, planner: planner, allowed: { true }
+                        ) { .stopped }
+                        guard case .answer(let visual) = result else { throw VisualError.invalid }
+                        flow = visual.flow
+                    }
+                    guard let lines = flow.scene?.narration, lines.count >= 2 else { throw VisualError.invalid }
                     step = "inline"
                     guard
-                        panel.command("Give me a guided tour", fromChat: true, inline: flow)
+                        panel.command(
+                            source == nil ? "Start the lesson" : "Give me a guided tour", fromChat: true, inline: flow)
                             == lines.joined(separator: "\n")
                     else { throw VisualError.invalid }
                     await Task.yield()
@@ -94,14 +139,59 @@
                         }
                     }
                     panel.frame.shot = nil
-                    panel.startTour()
+                    _ = panel.prepareLesson(.restart)
                     // timing-ok: wait for the caption-only first shot.
                     for _ in 0..<20 where panel.frame.shot == nil { try await Task.sleep(for: .milliseconds(10)) }
                     guard panel.frame.shot?.index == 0, panel.command("Stop the tour") != nil, panel.tour == nil,
                         panel.frame.focus == nil, panel.frame.shot == nil
                     else { step = "stop"; throw VisualError.invalid }
+                    step = "interruption"
+                    guard lines.count > 1 else { throw VisualError.invalid }
+                    func issue(_ text: String) throws {
+                        guard panel.command(text, fromChat: true, inline: flow) != nil else {
+                            throw VisualError.invalid
+                        }
+                    }
+                    try issue("Teach me how this works")
+                    try issue("Next step")
+                    // timing-ok: bounded wait for the second caption.
+                    for _ in 0..<200 where panel.frame.shot == nil { try await Task.sleep(for: .milliseconds(25)) }
+                    guard panel.frame.shot?.index == 1, panel.caption(flow) == lines[1] else {
+                        throw VisualError.invalid
+                    }
+                    panel.stopTour()
+                    try issue("How does that work?")
+                    guard panel.tour == nil, panel.frame.shot == nil, panel.lesson?.index == 1 else {
+                        throw VisualError.invalid
+                    }
+                    guard panel.askingWhy, panel.frame.focus == 1 else { throw VisualError.invalid }
+                    if source == nil {
+                        step = "question"
+                        let planner = try assistant.makePlanner()
+                        guard
+                            let answer = await VisualSession.explain(
+                                "Which part are we looking at and how does it work?", title: flow.title,
+                                stages: lines, selected: panel.frame.focus, planner: planner,
+                                allowed: { panel.current?.revision == flow.revision })
+                        else { throw VisualError.invalid }
+                        panel.frame.explanation = answer
+                        note("Answer at step 2: " + answer)
+                        guard panel.caption(flow) == answer else { throw VisualError.invalid }
+                    }
+                    step = "resume"
+                    try issue("Resume the lesson")
+                    // timing-ok: bounded wait for resumed caption.
+                    for _ in 0..<50 where panel.frame.shot == nil { try await Task.sleep(for: .milliseconds(10)) }
+                    guard panel.frame.shot?.index == 1, panel.caption(flow) == lines[1] else {
+                        throw VisualError.invalid
+                    }
+                    try issue("Pause the lesson")
+                    try issue("Previous step")
+                    guard panel.frame.focus == 0, panel.tour != nil else { throw VisualError.invalid }
+                    try issue("End the lesson")
+                    guard panel.lesson == nil, panel.frame.focus == nil else { throw VisualError.invalid }
                     note(
-                        "\(i) PASS stages=\(indices.count) frames=\(times.count)"
+                        "\(i) PASS interruption=1 resume=1 stages=\(indices.count) frames=\(times.count)"
                     )
                 } catch { note("\(i) FAIL \(step) \(error)") }
             }

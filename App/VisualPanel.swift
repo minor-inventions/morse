@@ -30,6 +30,7 @@ import SwiftUI
     }
 
     var spatial = SpatialHost()
+    var lesson: VisualLesson?
     var tour: Task<Void, Never>?
     var cue = UUID() { didSet { stopTour() } }
     func adjust(_ number: Double) {
@@ -39,7 +40,7 @@ import SwiftUI
         value = number
     }
 
-    private(set) var askingWhy = false
+    var askingWhy = false
 
     private func playback(_ request: String, in flow: Flow, subject: String? = nil) -> VisualPlayback? {
         guard let scene = flow.scene else { return nil }
@@ -61,6 +62,16 @@ import SwiftUI
     func command(_ request: String, fromChat: Bool, inline: Flow?, subject: String? = nil) -> String? {
         editedPart = nil
         if let flow = window == nil ? inline : current, let scene = flow.scene {
+            if let action = VisualLesson.Command.parse(request, active: lesson?.revision == flow.revision),
+                scene.hasMotion, !scene.narration.isEmpty, scene.kind != .art
+            {
+                if !fromChat && window == nil {
+                    present(flow, fromChat: false)
+                } else if current?.revision != flow.revision {
+                    update(flow)
+                }
+                return prepareLesson(action)
+            }
             let same = current?.revision == flow.revision
             var state = same ? frame : VisualFrame()
             let parts = VisualPartEdits.names(scene)
@@ -93,7 +104,8 @@ import SwiftUI
             }
         }
         if window != nil { return command(request) }
-        guard let flow = inline, let scene = flow.scene, scene.program != nil,
+        guard let flow = inline, let scene = flow.scene,
+            scene.program != nil || (scene.hasMotion && !scene.narration.isEmpty && scene.kind != .art),
             let action = playback(request, in: flow)
         else { return nil }
         if !fromChat {
@@ -158,18 +170,21 @@ import SwiftUI
             adjust(Double(percent))
             return "Set to \(percent)%."
         case .reset:
+            lesson = nil
             cue = UUID()
             frame = VisualFrame()
             value = scene.initial
             return "Playback reset."
         case .overview:
+            lesson = nil
             cue = UUID()
             selectPart(nil)
             return "Walkthrough ended."
         case .walkthrough(let slow):
             guard !lines.isEmpty else { return "This drawing has no stage descriptions." }
             if slow { frame.changeSpeed(0.5) }
-            startTour()
+            if scene.kind != .art { return prepareLesson(.restart) }
+            selectPart(0)
             return lines.joined(separator: "\n")
         case .step(let delta):
             guard !lines.isEmpty else { return "This drawing has no stage descriptions." }
@@ -194,6 +209,7 @@ import SwiftUI
         return flow.summary
     }
     func update(_ flow: Flow) {
+        if flow.revision != current?.revision { lesson = nil }
         frame.edits = VisualPartEdits()
         stopTour()
         frame.explanation = nil
@@ -227,10 +243,10 @@ import SwiftUI
 
     func present(_ flow: Flow, fromChat: Bool) {
         stopTour()
-        let retained = current?.revision == flow.revision ? (frame, value) : nil
+        let retained = current?.revision == flow.revision ? (frame, value, lesson) : nil
         close()
         update(flow)
-        if let retained { (frame, value) = retained }
+        if let retained { (frame, value, lesson) = retained }
         returnToChat = fromChat
         if fromChat { model?.closeChat() }
         open(height: flow.scene?.program == nil ? 490 : (flow.scene?.simulation == nil ? 598 : 638))
@@ -277,15 +293,16 @@ import SwiftUI
     func back() {
         stopTour()
         let restore = returnToChat
-        let inline = current?.scene?.program != nil || !frame.edits.styles.isEmpty ? current : nil
-        let state = (frame, value)
+        let inline = lesson != nil || current?.scene?.program != nil || !frame.edits.styles.isEmpty ? current : nil
+        let state = (frame, value, lesson)
         close()
-        if let inline { update(inline); (frame, value) = state }
+        if let inline { update(inline); (frame, value, lesson) = state }
         if restore && model?.chatOpen == false { model?.openChat() }
     }
 
     func close() {
         draft = nil
+        lesson = nil
         cue = UUID()
         window?.orderOut(nil)
         window?.contentView = nil

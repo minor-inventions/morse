@@ -134,13 +134,14 @@
     }
     // A mesh may share its original material with unedited siblings. Never mutate that material.
     const copies=new WeakMap();
-    function styled(source,index,edit){
+    function styled(source,index,edit,dim){
         let entries=copies.get(source);
         if(!entries){entries=new Map();copies.set(source,entries)}
         let material=entries.get(index);
         if(!material){material=source.clone();entries.set(index,material)}
         else material.copy(source);
         if(edit.color!=null)material.color?.setHex(edit.color);
+        if(dim)material.color?.multiplyScalar(1-.64*dim);
         if(edit.opacity<1){
             material.transparent=true;
             material.opacity=source.opacity*edit.opacity;
@@ -164,7 +165,7 @@
         return poses;
     }
     // Apply user transforms only for this sample, after the animation update.
-    function arrange(nodes,anchors,names,options,poses){
+    function arrange(nodes,anchors,names,options,poses,emphasis){
         const undo=[];
         for(const [node,p,q,s] of poses){
             const pos=node.position.clone(),rot=node.quaternion.clone(),scale0=node.scale.clone();
@@ -187,10 +188,11 @@
         }
         for(const node of nodes){
             const i=stage(node,names);
-            const edit=options.edits?.[i];
-            if(node.geometry && node.material && edit && (edit.color!=null || (edit.opacity>0 && edit.opacity<1))){
+            const dim=i>=0 && i!==options.center ? emphasis : 0;
+            const edit=options.edits?.[i]??{};
+            if(node.geometry && node.material && (dim || edit.color!=null || (edit.opacity>0 && edit.opacity<1))){
                 const source=node.material;
-                node.material=Array.isArray(source)?source.map(m=>styled(m,i,edit)):styled(source,i,edit);
+                node.material=Array.isArray(source)?source.map(m=>styled(m,i,edit,dim)):styled(source,i,edit,dim);
                 undo.push(()=>{node.material=source});
             }
             if(node.geometry && (edit?.opacity===0 || options.hidden?.includes(i) || (options.solo>=0 && options.solo!==i))){
@@ -208,10 +210,13 @@
     let overlay;
     // Keep detached callouts on their own assembly as it translates. Preserve the authored
     // target inside the bounds, and avoid chasing individual blades on a rotating group.
-    function projectParts(anchors,camera){
+    function projectParts(anchors,camera,lesson){
         const names=anchors.map(a=>a.userData.label);
         const bounds=anchors.map(()=>new THREE.Box3());
         const surfaces=anchors.map(()=>[]);
+        const clusters=lesson ? anchors.map(a=>({
+            anchor:a.getWorldPosition(new THREE.Vector3()),sum:new THREE.Vector3(),count:0,gap:Infinity
+        })) : null;
         scene.traverseVisible(node=>{
             if(!node.isMesh || node.isInstancedMesh || node.isSkinnedMesh)return;
             const index=stage(node,names);
@@ -219,11 +224,23 @@
             const geometry=node.geometry;
             if(surfaces[index].length<8)surfaces[index].push(node);
             if(!geometry.boundingBox)geometry.computeBoundingBox();
-            bounds[index].union(geometry.boundingBox.clone().applyMatrix4(node.matrixWorld));
+            const meshBox=geometry.boundingBox.clone().applyMatrix4(node.matrixWorld);
+            bounds[index].union(meshBox);
+            if(clusters && !meshBox.isEmpty()){
+                const group=clusters[index];
+                group.gap=Math.min(group.gap,meshBox.distanceToPoint(group.anchor));
+                group.sum.add(meshBox.getCenter(new THREE.Vector3()));
+                group.count++;
+            }
         });
         const projected=anchors.map((anchor,i)=>{
             const p=anchor.getWorldPosition(new THREE.Vector3()), box=bounds[i];
-            if(!box.isEmpty() && !box.containsPoint(p))box.getCenter(p);
+            // An anchor between a nose cone and a ring of blades can be inside
+            // the overall box but in empty air. Use the cluster, never a spinning tip.
+            const group=clusters?.[i];
+            if(group?.count>=3 && group.gap>.06*box.getSize(new THREE.Vector3()).length()){
+                p.copy(group.sum).divideScalar(group.count);
+            }else if(!box.isEmpty() && !box.containsPoint(p))box.getCenter(p);
             return p.project(camera);
         });
         // Coaxial parts often share one pivot. Spread coincident leaders onto actual
@@ -250,7 +267,7 @@
         targets.length=0;
         const required=Array.isArray(focus) ? focus : [];
         if(!anchors.length && !required.length)return pixels;
-        const positions=projectParts(anchors,camera);
+        const positions=projectParts(anchors,camera,shot);
         const points=anchors.map((node,i)=>{
             const v=positions[i];
             return {x:(v.x+1)*480,y:(1-v.y)*240,z:v.z,text:node.userData.label};
@@ -516,8 +533,6 @@
                 const gl=renderer.getContext(), w=960*4;
                 if(gl.isContextLost())throw Error();
                 const raw=new Uint8Array(w*480), pixels=new Uint8Array(raw.length);
-                const restore=nodes.length && (options.edits || options.explode || options.hidden?.length || options.solo>=0)
-                    ? arrange(nodes,anchors,names,options,poses) : null;
                 // Deterministic six-second dolly arc. Exclude it from motion and
                 // slider audits so camera motion cannot pass a static subject.
                 const arc=!options.stalled && scene.userData.cameraArc===true && !options.audit && scene.userData.orbit!==true
@@ -530,6 +545,8 @@
                 const ramp=Math.min(.32,.85/(options.duration||1));
                 const edge=Math.min(1,Math.min(phase,1-phase)/ramp);
                 const ease=edge*edge*(3-2*edge);
+                const restore=nodes.length && (shot || options.edits || options.explode || options.hidden?.length || options.solo>=0)
+                    ? arrange(nodes,anchors,names,options,poses,shot?ease:0) : null;
                 const travel=shot ? ease : 1;
                 const sweep=shot ? .13*ease*(phase*2-1) : 0;
                 const yaw=angle+(options.yaw||0)+arc+sweep, pitch=options.pitch||0;
@@ -565,7 +582,7 @@
                         // rotating parts pulse. Keep manual scroll zoom multiplicative.
                         if(!detailScale){
                             const size=box.getSize(new THREE.Vector3());
-                            const span=-2*center.z*Math.tan(camera.fov*Math.PI/360)/(camera.zoom*scale);
+                            const span=-2*(shot ? box.max.z : center.z)*Math.tan(camera.fov*Math.PI/360)/(camera.zoom*scale);
                             detailScale=Math.max(1,Math.min(16,.68*span/Math.max(.001,size.y,size.x/camera.aspect)));
                         }
                         camera.translateX(center.x*travel);

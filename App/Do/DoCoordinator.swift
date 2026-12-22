@@ -273,9 +273,9 @@ final class DoCoordinator {
 
     func toggleTour() {
         if canvas.tour != nil {
-            _ = canvas.command("End walkthrough")
+            _ = canvas.prepareLesson(.pause)
         } else if !session.phase.isRunning {
-            _ = canvas.command("Walk me through it")
+            _ = canvas.prepareLesson(canvas.lesson == nil ? .restart : .resume)
         }
     }
 

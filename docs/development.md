@@ -131,6 +131,13 @@ milliseconds, never text.
   Replays use the resulting synthetic programs. Never use private conversations
   for these debug fixtures. The tour replay records caption timings
   and rendered frames without using the microphone.
+  Check tour.txt for native lesson navigation and six replay results.
+  Each replay checks captions, focus, camera return, pause and resumption at the second step.
+  To test a fresh jet engine lesson, create an empty .context/lesson directory
+  and run `just run --here MORSE_VISUAL_EVAL="$PWD/.context/lesson" MORSE_LESSON=live`.
+  This sends a synthetic drawing request and a question about the second step
+  to your selected provider and may incur charges.
+  Inspect the stage text in 0/timeline.json and the frames alongside it.
   Keep the local output out of git.
 
   ```sh

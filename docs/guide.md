@@ -594,12 +594,23 @@ shows each caption in order. Use “Next stage” or
 “Previous stage” to step through the captions yourself. “End walkthrough”
 clears the highlight.
 
-On a labeled custom 3D scene, say “Give me a guided tour” or use the
-walkthrough button in the expanded window. The camera moves in as each
-part is explained and pulls back between parts. The length of each caption
-determines how long it stays on screen. Reduce Motion keeps the camera still. Dragging
-the scene, choosing a different part or saying “Stop the tour” interrupts
-the walkthrough.
+Try “Teach me how a jet engine works” to request a new visual lesson.
+Morse asks your selected assistant for a 3D drawing with ordered explanations.
+If the drawing has no usable stages, you may get a regular drawing instead.
+On an existing labeled 3D scene, crank, gear train, engine or assembly,
+say “Teach me how this works” or use the walkthrough button. Each step
+uses the drawing’s existing notes. Caption length sets the reading time
+for each step. In custom 3D scenes, the camera moves toward the current
+part while other labeled parts dim.
+Reduce Motion keeps the camera still.
+
+Ask a question, drag the view or say “Pause the lesson” to interrupt.
+Follow-up questions can go to your selected assistant with the current
+drawing and selection as described below. Say “Resume the lesson” to
+replay the interrupted step, “Next step” to skip ahead, or “Previous step”
+to go back. Hidden parts are skipped. Returning to chat keeps your place
+on the same drawing. “End the lesson”, closing the drawing or replacing
+it clears your place.
 
 On a generated 3D drawing with labeled parts, try “Zoom into the compressor”,
 “Slow that down”, “Isolate it” and “Show all parts”. These controls run locally.
