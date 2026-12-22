@@ -88,6 +88,9 @@ actions and no microphone input. It saves paired frames 550 ms apart for thinkin
 It captures drafts, waveform, activity, countdown and question states in both appearances,
 checks that expanding live and completed timelines keeps the step count in place, and
 sends synthetic keystrokes directly to the panel with a stubbed send action.
+The wrapped, unbroken, scroll and short frames use the focused editor, inserting
+one character before the rest so the microphone and send controls appear mid-edit.
+They cover normal wrapping, a long word, scrolling past five lines and shrinking again.
 
 The composer snapshots also include a comparison, code with sample output, a four-stop
 plan and a short answer. To check formatting with the selected assistant model, run

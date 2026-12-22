@@ -62,6 +62,7 @@ extension PillPanel {
         private(set) var chatOrigin: PillStage?
         /// What's written in the card.
         var editor = Chat.Draft()
+        @ObservationIgnored var revealCaret: () -> Void = {}
         var composerGrowth: CGFloat = 0
         var replyTo: UUID?
         var progress: Pill?

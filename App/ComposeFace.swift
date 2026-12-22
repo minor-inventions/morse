@@ -33,9 +33,15 @@ struct ComposeFace: View {
         return VStack(spacing: Look.Space.x6) {
             HStack(alignment: .bottom, spacing: Look.Space.x8) {
                 field
+                    // AppKit keeps the wrapping width it measured when editing began.
+                    // Reserve both controls from the first keystroke through dictation.
+                    .frame(width: ComposeInset.textWidth)
                     .frame(minHeight: ComposeInset.action)
                 if ready {
-                    if !draft.isEmpty {
+                    if draft.isEmpty {
+                        Color.clear.frame(width: ComposeInset.action, height: ComposeInset.action)
+                            .contentShape(Rectangle()).onTapGesture { focused = true }
+                    } else {
                         Button(action: model.dictate) {
                             Image(systemName: "waveform").font(Look.readingMedium)
                                 .foregroundStyle(Look.capsuleInk)
@@ -46,6 +52,7 @@ struct ComposeFace: View {
                     action
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, Look.Space.x16)
             .padding([.trailing, .vertical], Look.Space.x6)
             .background { if ready { background(shape) } }
@@ -97,6 +104,10 @@ struct ComposeFace: View {
             .foregroundStyle(Look.capsuleInk)
             .tint(Look.capsuleInk)
             .focused($focused)
+            // AppKit can scroll before SwiftUI has grown the field after a multiline paste.
+            .onChange(of: model.draft) {
+                DispatchQueue.main.async { model.revealCaret() }
+            }
             .onKeyPress(keys: [.return], phases: .down) { key in
                 guard !key.modifiers.contains(.shift) else { return .ignored }
                 send()
@@ -133,5 +144,8 @@ struct ComposeFace: View {
 
 enum ComposeInset {
     static let action: CGFloat = 38
+    static let textWidth =
+        ChatCardGlass.width - 2 * Look.Space.x12 - Look.Space.x16 - Look.Space.x6
+        - 2 * (action + Look.Space.x8)
     static let height = action + 2 * Look.Space.x6
 }
