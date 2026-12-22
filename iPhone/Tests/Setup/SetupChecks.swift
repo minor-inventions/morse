@@ -96,7 +96,7 @@ private func checkSignature() async throws {
     let refusal = "STATUS=94&MESSAGE=This device isn't eligible for the requested build."
     for (body, code, detail) in [
         (refusal, 200, "STATUS=94"), ("<html>Busy</html>", 503, "HTTP 503"),
-        ("STATUS=0&MESSAGE=SUCCESS&", 200, "HTTP 200"),
+        ("STATUS=0&MESSAGE=SUCCESS&", 200, "HTTP 200"), ("STATUS=no&", 200, "HTTP 200"),
     ] {
         let apple = Mirror { _ in (Data(body.utf8), code) }
         do {
