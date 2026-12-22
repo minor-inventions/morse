@@ -31,19 +31,21 @@ struct ChatActivity: View {
                     step(target.map { "Countdown · \($0)" } ?? steps[offset], risky: target != nil, expanded: true)
                 }
             }
+            let docked =
+                turn.live && model.composing && model.stopControl?.kind == .task && index == turn.corrections.count
             HStack(alignment: .top, spacing: Look.Space.x8) {
-                if inline, let progress {
+                if inline, let progress, !docked || progress.typingIndex != nil {
                     ChatSignal(state: progress.state, reduced: reduced).frame(height: Look.Space.x20)
                     MessageRow(turn: turn, message: progress, model: model)
                 }
-                if !steps.isEmpty && !singleTyping {
+                if !steps.isEmpty && !singleTyping && !docked {
                     disclosure.layoutPriority(1)
                 } else if let status {
                     ActivityLabel(status: status, targets: [])
                 }
             }
             // Reserve the disclosure height before the first step so the transcript stays put.
-            .frame(minHeight: inline ? Look.Space.x24 : nil, alignment: .top)
+            .frame(minHeight: inline && !docked ? Look.Space.x24 : nil, alignment: .top)
             if let progress, !inline {
                 MessageRow(turn: turn, message: progress, model: model)
             }
@@ -53,7 +55,7 @@ struct ChatActivity: View {
 
     @Environment(\.accessibilityReduceMotion) private var systemReduced
     private var reduced: Bool { systemReduced || model.reduceOverride == true }
-    private var disclosure: some View {
+    var disclosure: some View {
         Button {
             withAnimation(reduced ? nil : .easeOut(duration: 0.16)) {
                 model.expansion.toggleTimeline(id, steps: segment.steps.indices)

@@ -136,7 +136,9 @@ private struct TurnView: View {
                     }
                     ChatActivity(
                         turn: turn, segment: segment, index: index,
-                        progress: last && message?.inProgress == true ? message?.activity : nil,
+                        progress: last && message?.inProgress == true
+                            && !(turn.live && model.composing && model.stopControl?.isVisual == true)
+                            ? message?.activity : nil,
                         status: last ? turn.status(during: turn.id == model.chat.last?.id ? model.chatPill : nil) : nil,
                         model: model)
                 }
@@ -150,6 +152,11 @@ private struct TurnView: View {
             }
             if turn.live, let draft = model.canvas?.draft, draft.inline, draft.turn == turn.id {
                 DraftCard(draft: draft)
+            }
+            if turn.live, model.composing, let stop = model.stopControl, stop.isVisual {
+                WorkStrip(stop: stop, model: model)
+                    .padding(.bottom, Look.Space.x6)
+                    .background(Look.capsuleInk.opacity(0.07), in: RoundedRectangle(cornerRadius: Look.Space.x16))
             }
             if turn.live, let message, !message.inProgress { MessageRow(turn: turn, message: message, model: model) }
             if turn.live, let canvas = model.canvas, canvas.editing?.turn == turn.id,

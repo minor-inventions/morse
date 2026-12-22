@@ -15,10 +15,6 @@ public final class AgentSession {
     }
     /// The planner's latest `say`, shown under the step.
     public private(set) var said: String?
-    /// The latest readable event in run order. Only typing keeps full words in local history.
-    public enum ChatProgress: Equatable, Sendable {
-        case thinking, waiting, preview(String), step(String), caption(String), typing(String)
-    }
     public private(set) var chatProgress: ChatProgress?
     @ObservationIgnored private var waitNotice: Task<Void, Never>?
     public private(set) var waitingForResponse = false
@@ -69,7 +65,27 @@ public final class AgentSession {
     private var replies: RunReplies?
 
     /// Bind the draft to the run it was started in, including while dictation finishes.
-    public var runningID: UUID? { phase.isRunning ? current : nil }
+    public var runningID: UUID? { phase.isRunning && stoppingID == nil ? current : nil }
+    public private(set) var stoppingID: UUID?
+
+    /// Invalidate callbacks immediately, but keep the Stop control pending until the worker exits.
+    @discardableResult
+    public func requestStop(_ id: UUID) -> Bool {
+        guard runningID == id else { return false }
+        if case .confirming = phase { return false }
+        let pending = work
+        let progress = chatProgress
+        stopRun()
+        stoppingID = id
+        chatProgress = progress
+        Task { [weak self] in
+            await pending?.value
+            guard let self, stoppingID == id else { return }
+            stoppingID = nil
+            end(.stopped("Stopped"))
+        }
+        return true
+    }
 
     /// False if the task finished or was replaced. Keep the draft in that case.
     public func reply(_ text: String, to id: UUID) -> Bool {
@@ -87,14 +103,6 @@ public final class AgentSession {
     public init(clock: any Sleeper = RealSleeper(), responseClock: any Sleeper = RealSleeper()) {
         self.responseClock = responseClock
         self.clock = clock
-    }
-
-    /// What the run needs from the session: the countdown, and where `say` lines and guide
-    /// marks go.
-    public struct Hooks: Sendable {
-        public let confirm: @Sendable (Confirmation) async -> Bool
-        public let say: @Sendable (String) -> Void
-        public let show: @Sendable (Pointing) -> Void
     }
 
     public func listening(_ heard: String) {
@@ -130,7 +138,7 @@ public final class AgentSession {
     }
 
     public func answerPreview(_ summary: String) {
-        guard phase.isRunning, replies == nil, !escapeArmed else { return }
+        guard runningID != nil, replies == nil, !escapeArmed else { return }
         said = summary
         chatProgress = .preview(summary)
     }
@@ -228,7 +236,7 @@ public final class AgentSession {
 
     /// Esc: stops a countdown at once; otherwise the second within `escapeWindow` stops the run.
     public func escape() {
-        guard phase.isRunning else { return }
+        guard runningID != nil else { return }
         if case .confirming(let countdown) = phase {
             return stop("Stopped before \(countdown.target)")
         }
@@ -248,13 +256,6 @@ public final class AgentSession {
         }
     }
 
-    /// What the user sees happen on screen: a step that acts, an open or a guide mark. Not
-    /// `say`, `wait` or `done`.
-    static func acts(_ command: AgentCommand) -> Bool {
-        if case .open = command { return true }
-        return command.looks
-    }
-
     /// The user clicked or typed while Morse was acting: they have the Mac back.
     public func takeOver() {
         guard phase.isRunning else { return }
@@ -263,7 +264,7 @@ public final class AgentSession {
 
     /// Stops the run (and any countdown) and shows why.
     public func stop(_ why: String = "Stopped") {
-        guard phase.isRunning else { return }
+        guard runningID != nil else { return }
         stopRun()
         end(.stopped(why))
     }
@@ -286,6 +287,7 @@ public final class AgentSession {
     }
 
     private func stopRun() {
+        stoppingID = nil
         current = UUID()
         replies = nil
         clearWait()

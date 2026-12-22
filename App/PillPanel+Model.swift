@@ -65,6 +65,9 @@ extension PillPanel {
         @ObservationIgnored var revealCaret: () -> Void = {}
         var composerGrowth: CGFloat = 0
         var replyTo: UUID?
+        var stopControl: Chat.Stop?
+        var visualStopNotice: String?
+        @ObservationIgnored var stopTask: (UUID) -> Void = { _ in }
         var progress: Pill?
         var chatPill: Pill { progress ?? stage.pill }
         /// The card's field shows.

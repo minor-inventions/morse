@@ -67,7 +67,9 @@ extension DoCoordinator {
                     canvas.cue == ticket && canvas.current?.revision == flow.revision
                         && model?.assistant.selectionRevision == generation && allowed()
                 }
-                guard canvas.cue == ticket, canvas.current?.revision == flow.revision else { return "Stopped" }
+                guard !Task.isCancelled, canvas.cue == ticket, canvas.current?.revision == flow.revision else {
+                    return "Stopped"
+                }
                 trace.event(.generation, answer == nil ? .unavailable : .accepted)
                 if let answer { self?.showDrawingReply(text, answer, revision: flow.revision) }
                 canvas.frame.explanation = answer
@@ -86,6 +88,7 @@ extension DoCoordinator {
         choices = nil
         lastSaid = nil
         drawing = true
+        drawingRoute = route
         canvas.failedEdit = false
         if route == .edit, fromChat, let inline {
             canvas.comparison = InlineComparison()
@@ -191,7 +194,9 @@ extension DoCoordinator {
                 work.cancel()
             }
             guard !Task.isCancelled, model.assistant.selectionRevision == generation else {
-                work.cancel(); return "Stopped"
+                work.cancel()
+                _ = await work.value
+                return "Stopped"
             }
             switch result {
             case .answer(let visual):

@@ -254,6 +254,7 @@
                         save(panel, "pill-chat-two-lines-later\(look)")
                     }
                 }
+                await snapshotStop(look, save: save)
                 await snapshotDictation(look, save: save)
                 await snapshotRich(look, save: save)
                 // Use the session callback: forcing a ready composer would mask a missing field.

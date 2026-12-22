@@ -37,6 +37,18 @@ extension AppModel {
                 drawingReplies: doing.drawingReplies)
             pill.dictationKey = activeKeys.holdKey?.label ?? dictationKey
         }
+        let previous = pill.model.stopControl
+        let run = doing.session
+        pill.model.stopControl =
+            chatOpen
+            ? Chat.Stop(
+                session: run, drive: doing.drive, route: doing.drawingRoute,
+                hasSteps: doing.live?.steps.isEmpty == false)
+            : nil
+        if case .stopped = run.phase, let previous, previous.pending, pill.draft.destination == .reply(previous.id) {
+            pill.tooLate()
+        }
+        pill.model.visualStopNotice = doing.stopNotice
         let session = doing.shown
         let progress = chatOpen && session.phase.isRunning ? SharedPill.assist(session).map(Pill.assistant) : nil
         // The question fixture needs idle dictation even if a model finishes loading during capture.

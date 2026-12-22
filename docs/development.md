@@ -78,6 +78,7 @@ resume setup once using the current grants. Use `MORSE_TEST_REOPEN=1` instead to
 the Screen Recording restart without resuming setup.
 
 For chat, use `just snapshots "$PWD/.context/composer" --here MORSE_SNAPSHOT_COMPOSER=1`.
+The `pill-chat-stop-*` frames cover background work, drawing edits and replies.
 The `pill-dictation-*` frames cover the bottom pill and chat draft, transcription and
 reduced motion, insertion and clipboard fallback. A simulated pointer checks hover
 entry, immediate exit, rapid re-entry and a lost exit event without moving the Mac's
