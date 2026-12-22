@@ -15,6 +15,7 @@ import SwiftUI
 struct HomeView: View {
     @Bindable var model: AppModel
     @Bindable var state: HistoryPage
+    let settings: () -> Void
     @State private var position = ScrollPosition()
     private let scope = HistorySearch.Scope.dictations
     @State private var polishEntry: RecentDictations.Entry?
@@ -55,6 +56,10 @@ struct HomeView: View {
                             HStack(spacing: Look.Space.x8) {
                                 if !apps.isEmpty { appFilter(apps, selected: app, compact: compact) }
                                 historyControls
+                                Button(action: settings) {
+                                    PaperTrigger(open: false) { Image(systemName: "gearshape") }
+                                }.buttonStyle(.plain)
+                                    .help("Dictation settings").accessibilityLabel("Dictation settings")
                             }
                             .buttonStyle(.borderless)
                             .menuStyle(.button)

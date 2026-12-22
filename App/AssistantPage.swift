@@ -54,7 +54,7 @@ struct AssistantPage: View {
 
     private func modelButton(compact: Bool) -> some View {
         let choice = model.assistant.selection ?? model.assistant.pausedSelection
-        let name = choice.map { model.providers.label(.assistant($0)) } ?? "Choose model"
+        let name = choice.map { model.providers.label(.assistant($0)) } ?? "Assistant settings"
         return Button(action: settings) {
             PaperTrigger(open: false) {
                 HStack(spacing: Look.Space.x6) {
@@ -85,8 +85,12 @@ struct AssistantPage: View {
                         .disabled(!model.canOpenChat)
                 }
             } else if model.assistant.pausedSelection == nil {
-                Text("Choose a model that can read your screen to turn on Assistant.")
-                    .settingsNote()
+                Text(
+                    model.providers.offersClaudeSetup
+                        ? "Use Claude, ChatGPT or an API key to get started."
+                        : "Use ChatGPT or an API key to get started."
+                )
+                .settingsNote()
                 Button("Set Up Assistant…", action: settings).morseButton(primary: true)
             }
         }

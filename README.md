@@ -62,8 +62,8 @@ You need macOS 15 (Sequoia) or later on Apple Silicon. On first launch Morse dow
 speech model (Parakeet Clean, about 440 MB) and walks you through setup. It checks for
 updates about once a day and asks before installing one ([update channels](docs/guide.md#beta-updates)).
 
-Dictation is free and open source. No account or subscription is needed. During setup
-you can try polishing a practice draft locally or use your own ChatGPT plan or API key.
+Dictation is free and open source. No account or subscription is needed. After your first practice dictation
+you can try polishing that draft locally or use your own ChatGPT plan or API key.
 Online providers may charge for usage. You choose whether to enable cleanup afterward.
 
 Setup asks for two permissions:
@@ -111,17 +111,17 @@ the default. Cohere Nano (a 570 MB download, only if you pick it) keeps up bette
 talk fast. Parakeet Verbatim keeps fillers and repeats. Parakeet Ultra includes English and
 Multilingual modes in one download.
 
-**Cleanup, if you want it.** Off by default. In **Settings → Cleanup**, choose Apple
+**Cleanup, if you want it.** Off by default. In **Settings → Dictation → Automatic polishing**, choose Apple
 Intelligence where available, download Gemma 4 E2B (about 3.6 GB), or connect a provider.
 You can also [use your ChatGPT plan](docs/guide.md#providers-and-cleanup)
 without an API key. If the reply is slow or changes a number, a "without" or a
 file name, Morse pastes what you said instead.
 
 **Do it.** By default, hold ⌃⇧Space and say “open Claude Code” to open the Code composer in Claude Desktop.
-Turn on **Settings → Assistant → Search this Mac** and download EmbeddingGemma 2 to find apps by description,
+Turn on **Settings → Assistant → Mac access → Search this Mac** and download EmbeddingGemma 2 to find apps by description,
 like “open the tool for annotating PDFs”. Morse handles these requests on your Mac.
 
-**Find files.** Ask Morse to find a file or go to **Settings → Assistant → Search settings…**.
+**Find files.** Ask Morse to find a file or go to **Settings → Assistant → Mac access → Search settings…**.
 Review the suggested folders, developer projects and Apple Photos, uncheck any you
 want to leave out and confirm your choices. Photos requires separate permission.
 Try “find my invoice from last month” or “find the project I was working on yesterday”.

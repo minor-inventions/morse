@@ -53,7 +53,7 @@ import Testing
             #expect(entry.instructions(for: .accessibility, app: "Morse") != first)
             entry.granted(.accessibility)
             #expect(entry.instructions(for: .accessibility, app: "Morse") == first)
-            #expect(Setup(mic: .allowed, accessibility: true).nextPermission == .example)
+            #expect(Setup(mic: .allowed, accessibility: true).nextPermission == .practice)
         case .digitalSilence, .noWords:
             let samples = scenario == .digitalSilence ? [Float](repeating: 0, count: testTone.count) : testTone
             let result = try await Pipeline(speech: FixedSpeech(text: ""))

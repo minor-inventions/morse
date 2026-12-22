@@ -24,7 +24,7 @@ struct SettingsView: View {
                 ) { EmptyView() }
                 .frame(maxWidth: Look.formWidth, alignment: .leading)
                 .padding(.horizontal, inset)
-                content(inset: inset, short: space.size.height < Look.settingsHeight)
+                content(inset: inset)
                     .id(navigation.visit)
             }
             .foregroundStyle(Look.ink)
@@ -45,7 +45,7 @@ struct SettingsView: View {
         .task(id: model.speechModels.active) { await model.library.refresh() }
     }
 
-    @ViewBuilder private func content(inset: CGFloat, short: Bool) -> some View {
+    @ViewBuilder private func content(inset: CGFloat) -> some View {
         switch navigation.screen {
         case .shortcuts:
             ShortcutsSettings(model: model).pageForm(inset: inset)
@@ -62,7 +62,7 @@ struct SettingsView: View {
                         if let screen = navigation.screen {
                             detail(screen)
                         } else {
-                            ProvidersSettingsView(model: model, updates: updates, short: short)
+                            SettingsOverview(model: model, updates: updates)
                         }
                     }
                     .padding(.bottom, Look.Space.x32)
@@ -79,6 +79,10 @@ struct SettingsView: View {
     @ViewBuilder private func detail(_ screen: SettingsNavigation.Screen) -> some View {
         switch screen {
         case .shortcuts, .defaults, .review: EmptyView()
+        case .dictation: DictationSettings(model: model)
+        case .accounts: ProvidersSettingsView(model: model)
+        case .assistantModels: ModelPicker(model: model, task: .assistant, changingAssistant: true)
+        case .macAccess: AssistantAccessSettings(model: model)
         case .updates: UpdateSettings(updates: updates)
         case .local: LocalModelList(model: model)
         case .search: FileSettings(model: model)

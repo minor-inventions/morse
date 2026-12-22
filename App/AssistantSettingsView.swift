@@ -21,14 +21,30 @@ struct AssistantSettingsView: View {
             } else if let cut = settings.cutBrain {
                 note("\(cut) is no longer supported — continue with ChatGPT.")
             }
-            SearchSwitch(model: model, showLink: true)
-            Hairline()
-            ComputerUseSection(model: model)
+            SettingsRow {
+                MainWindow.settings.push(.macAccess)
+            } label: {
+                Text("Mac access").font(Look.rowTitle)
+                Spacer()
+                Text("Search and control").foregroundStyle(Look.windowHint)
+            }
         }
     }
 
     private func note(_ text: String) -> some View {
         Text(text).settingsNote()
+    }
+}
+
+struct AssistantAccessSettings: View {
+    let model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Look.Space.x12) {
+            SearchSwitch(model: model, showLink: true)
+            Hairline()
+            ComputerUseSection(model: model)
+        }
     }
 }
 

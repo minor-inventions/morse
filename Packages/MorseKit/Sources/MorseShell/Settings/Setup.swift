@@ -48,11 +48,11 @@ public struct Setup: Equatable, Sendable {
 
 extension Setup {
     public enum Page: Equatable, Sendable {
-        case welcome, microphone, accessibility, example, providers, practice, draft, result, confirm, finish, goodbye
+        case welcome, microphone, accessibility, providers, practice, draft, result, confirm, finish, goodbye
     }
 
     public var nextPermission: Page {
         if !micDone { return .microphone }
-        return accessibility ? .example : .accessibility
+        return accessibility ? .practice : .accessibility
     }
 }

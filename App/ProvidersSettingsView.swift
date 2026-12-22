@@ -3,71 +3,22 @@ import MorseShell
 import MorseSpeech
 import SwiftUI
 
-struct ProvidersSettingsView: View {
+struct SettingsOverview: View {
     let model: AppModel
     let updates: Updates
-    let short: Bool
     private var settings: ProviderSettings { model.providers }
     private var navigation: SettingsNavigation { MainWindow.settings }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Look.Space.x4) {
-            HStack {
-                Text("Models").font(Look.section).accessibilityAddTraits(.isHeader)
-                Spacer()
-                let providers = defaults
-                PaperPicker(
-                    title: "Use defaults from a provider",
-                    rows: providers.indices.map { .action(id: String($0), name: settings.title(providers[$0])) },
-                    current: nil, edge: .trailing
-                ) { pick in
-                    if case .action(let id) = pick, let index = Int(id), providers.indices.contains(index) {
-                        navigation.push(.defaults(providers[index]))
-                    }
-                } label: { open in
-                    PaperTrigger(open: open) {
-                        HStack(spacing: Look.Space.x8) {
-                            Text("Use defaults").underline()
-                            Image(systemName: "chevron.down").font(Look.caption)
-                        }.font(Look.bodyMedium).foregroundStyle(Look.windowLink)
-                    }
-                }
-                .accessibilityLabel("Use defaults from a provider")
-            }
-            VStack(spacing: 0) {
-                ForEach(ProviderTask.allCases, id: \.self) {
-                    task in
-                    taskRow(task)
-                }
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Features").font(Look.section).accessibilityAddTraits(.isHeader)
+            feature("Dictation", detail: dictationDetail, status: dictationStatus, page: .dictation)
+            feature(
+                "Assistant", detail: assistantDetail,
+                status: settings.problem(for: .assistant) ?? settings.title(model.assistant.selectedItem),
+                page: .task(.assistant))
         }
-        VStack(alignment: .leading, spacing: Look.Space.x4) {
-            HStack {
-                Text("Providers").font(Look.section).accessibilityAddTraits(.isHeader)
-                Spacer()
-                if short { addProvider }
-            }
-            VStack(spacing: 0) {
-                ForEach(settings.visibleProviders, id: \.self) { item in
-                    ProviderRow(settings: settings, item: item, detail: status(item)) {
-                        navigation.push(item == .onDevice ? .local : .connection(item))
-                    }
-                }
-                if !short {
-                    addProvider.frame(maxWidth: .infinity, minHeight: Look.Row.regular, alignment: .leading)
-                }
-            }
-        }
-        if short {
-            PositionRow()
-            HStack(spacing: Look.Space.x8) {
-                Button("Shortcuts") { navigation.push(.shortcuts) }.settingsLink()
-                Text("·").foregroundStyle(Look.windowHint).accessibilityHidden(true)
-                Button("Updates") { navigation.push(.updates) }.settingsLink()
-            }
-        } else {
-            general
-        }
+        general
         if let active = model.library.active {
             Button {
                 navigation.push(.local)
@@ -78,12 +29,34 @@ struct ProvidersSettingsView: View {
         if let failure = model.speechModels.failure { Text(failure).settingsNote() }
     }
 
-    private var addProvider: some View {
-        Button {
-            navigation.push(.add(nil))
+    private var dictationDetail: String {
+        guard model.cleanup.enabled else { return "Automatic polishing is off" }
+        return "Polishing with " + settings.title(model.cleanup.source)
+    }
+
+    private var dictationStatus: String {
+        if !model.dictationEnabled { return "Off" }
+        if let issue = settings.problem(for: .cleanup) { return issue }
+        return model.cleanup.enabled && model.cleanup.source != .onDevice ? "On" : "On this Mac"
+    }
+
+    private var assistantDetail: String {
+        if model.assistant.isOn { return "Model and Mac access" }
+        return settings.offersClaudeSetup ? "Use Claude, ChatGPT or an API key" : "Use ChatGPT or an API key"
+    }
+
+    private func feature(_ title: String, detail: String, status: String, page: SettingsNavigation.Screen) -> some View
+    {
+        SettingsRow {
+            navigation.push(page)
         } label: {
-            if short { Text("Add provider…") } else { Label("Add provider…", systemImage: "plus") }
-        }.settingsLink()
+            VStack(alignment: .leading, spacing: Look.Space.x4) {
+                Text(title).font(Look.rowTitle)
+                Text(detail).font(Look.callout).foregroundStyle(Look.windowHint)
+            }.padding(.vertical, Look.Space.x12)
+            Spacer(minLength: Look.Space.x8)
+            Text(status).font(Look.body).foregroundStyle(Look.windowHint).multilineTextAlignment(.trailing)
+        }
     }
 
     private var general: some View {
@@ -97,6 +70,7 @@ struct ProvidersSettingsView: View {
                 let dictation = model.activeKeys
                 if let key = dictation.holdKey ?? dictation.tapKey { KeyCap(label: key.label).font(Look.label) }
             }
+            PositionRow()
             SettingsRow {
                 navigation.push(.updates)
             } label: {
@@ -104,7 +78,105 @@ struct ProvidersSettingsView: View {
                 Spacer()
                 Text(updates.status.summary).font(Look.body, tabular: true).foregroundStyle(Look.windowHint)
             }
-            PositionRow()
+            SettingsRow {
+                navigation.push(.accounts)
+            } label: {
+                Text("Accounts & API keys").font(Look.rowTitle)
+                Spacer()
+                let count = settings.configured.count
+                Text(count == 0 ? "Add account" : "\(count) saved").foregroundStyle(Look.windowHint)
+            }
+        }
+    }
+}
+
+struct DictationSettings: View {
+    let model: AppModel
+    private var settings: ProviderSettings { model.providers }
+    private var navigation: SettingsNavigation { MainWindow.settings }
+
+    var body: some View {
+        Text("Speech recognition runs on this Mac. Online polishing sends text to the service you choose.")
+            .settingsNote()
+        VStack(spacing: 0) {
+            SettingsRow {
+                navigation.push(.shortcuts)
+            } label: {
+                Text("Shortcuts").font(Look.rowTitle)
+                Spacer()
+                if let key = model.activeKeys.holdKey ?? model.activeKeys.tapKey {
+                    KeyCap(label: key.label).font(Look.label)
+                }
+            }
+            taskRow(.cleanup)
+            taskRow(.speech)
+            SettingsRow {
+                navigation.push(.local)
+            } label: {
+                Text("Local models").font(Look.rowTitle)
+                Spacer()
+                Text("Manage downloads").foregroundStyle(Look.windowHint)
+            }
+        }
+        if let failure = model.speechModels.failure { Text(failure).settingsNote() }
+    }
+
+    private func taskRow(_ task: ProviderTask) -> some View {
+        let choice = model.current(task)
+        let name = settings.problem(for: task) ?? (choice.item == nil ? "Off" : settings.label(choice))
+        return SettingsRow {
+            navigation.push(.task(task))
+        } label: {
+            Text(SettingsNavigation.Screen.task(task).title).font(Look.rowTitle)
+            Spacer(minLength: Look.Space.x8)
+            Text(name).foregroundStyle(Look.windowHint).multilineTextAlignment(.trailing)
+        }
+    }
+}
+
+struct ProvidersSettingsView: View {
+    let model: AppModel
+    private var settings: ProviderSettings { model.providers }
+    private var navigation: SettingsNavigation { MainWindow.settings }
+
+    var body: some View {
+        Text("Manage connections here. Choose how to use them in Dictation or Assistant.").settingsNote()
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(settings.visibleProviders.filter { $0 != .onDevice }, id: \.self) { item in
+                ProviderRow(settings: settings, item: item, detail: status(item)) {
+                    navigation.push(.connection(item))
+                }
+            }
+            if settings.offersClaudeSetup, !settings.visibleProviders.contains(.claudeCLI) {
+                ProviderRow(settings: settings, item: .claudeCLI, detail: "Set up Assistant…") {
+                    navigation.push(.editor(.assistant, .claudeCLI))
+                }
+            }
+            Button {
+                navigation.push(.add(nil))
+            } label: {
+                Label("Add provider…", systemImage: "plus")
+            }.settingsLink()
+        }
+        HStack {
+            let providers = defaults
+            PaperPicker(
+                title: "Use defaults from a provider",
+                rows: providers.indices.map { .action(id: String($0), name: settings.title(providers[$0])) },
+                current: nil, edge: .trailing
+            ) { pick in
+                if case .action(let id) = pick, let index = Int(id), providers.indices.contains(index) {
+                    navigation.push(.defaults(providers[index]))
+                }
+            } label: { open in
+                PaperTrigger(open: open) {
+                    HStack(spacing: Look.Space.x8) {
+                        Text("Use defaults").underline()
+                        Image(systemName: "chevron.down").font(Look.caption)
+                    }.font(Look.bodyMedium).foregroundStyle(Look.windowLink)
+                }
+            }
+            .accessibilityLabel("Use defaults from a provider")
         }
     }
 
@@ -117,40 +189,11 @@ struct ProvidersSettingsView: View {
     }
 
     private func status(_ item: ProviderItem) -> String {
-        if item == .onDevice { return "On this Mac" }
         if item == .chatGPT(nil) { return "Connect…" }
         if let profile = settings.profile(item) {
             return settings.accountLabel(profile) + " · " + settings.status(item)
         }
         return settings.status(item)
-    }
-
-    private func taskRow(_ task: ProviderTask) -> some View {
-        let choice = model.current(task)
-        let item = task == .assistant ? model.assistant.selectedItem : choice.item
-        let title =
-            item?.cloud == .chatGPT && settings.assistant.chatGPTIDs.count == 1 ? "ChatGPT" : settings.title(item)
-        let problem = settings.problem(for: task)
-        let name = problem ?? settings.label(choice)
-        return SettingsRow {
-            navigation.push(.task(task))
-        } label: {
-            Text(task.rawValue).font(Look.rowTitle).fixedSize()
-            Spacer(minLength: Look.Space.x8)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Look.Space.x6) {
-                    Text(title).foregroundStyle(Look.windowHint)
-                    if !name.isEmpty {
-                        Text("·").foregroundStyle(Look.windowHint)
-                        Text(name)
-                    }
-                }.fixedSize()
-                VStack(alignment: .trailing, spacing: Look.Space.x2) {
-                    Text(title).foregroundStyle(Look.windowHint).font(Look.callout)
-                    if !name.isEmpty { Text(name) }
-                }.lineLimit(2).truncationMode(.middle)
-            }
-        }
     }
 }
 
