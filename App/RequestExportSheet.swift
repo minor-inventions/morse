@@ -123,6 +123,7 @@ private extension RequestRoute {
     var summary: String {
         let name =
             switch route {
+            case "answer": "Text answer"
             case "guide": "Screen guidance"
             case "explain": "Drawing explanation"
             case "followUp": "Follow-up"

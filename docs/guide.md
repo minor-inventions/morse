@@ -571,8 +571,11 @@ whether a total includes a discount. The card shows suggested answers as buttons
 under the question. Click one within 10 minutes, or type or say your answer. If you sent a request
 from the card in Drive, the message field comes back when Morse asks a question, even
 when there are no buttons.
-A request within 10 minutes of the last one is a
-follow-up ("now send it"), except with Claude Code. With Claude Code selected, the card shows
+Morse checks whether a new request within 10 minutes continues the previous
+task. A new subject can start a separate conversation. For example, after a
+drawing, “Review my computer screen” starts a read-only review. “Make the
+labels bigger” can edit the drawing. To create something in another app,
+name the app and say what to do there. With Claude Code selected, the card shows
 choices as text. Include the full request again when answering a question after a task ends. See Privacy for what goes
 with it. Change the key in **Settings → Shortcuts**.
 
@@ -1152,6 +1155,14 @@ Morse goes online for these purposes:
   No desktop screenshot, user-added image or list of Mac controls goes
   with a diagram request. Drawings follow chat
   history controls. Copies on the clipboard and exported files survive Clear Chat.
+- Morse classifies new assistant requests on this Mac before choosing a tool.
+  Two bundled models use the current words and the kind of conversation.
+  For uncertain requests, an installed local text model or available Apple
+  Intelligence can also use up to 400 characters of the previous request.
+  Routing needs no cloud service or additional model download. Text answers
+  send the request and applicable follow-up text to your chosen assistant
+  without a screen image or computer controls. Screen reviews can read the
+  display and point at items. They cannot click, type or open apps.
 - While a [Do it](#do-it) computer task runs, the assistant's model gets your request, any
   corrections you send, a picture of the whole display (password managers and Morse's own
   windows left out), the names of the app it works in and the app in front, that app's

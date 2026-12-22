@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Morse · Intent review</title>
+<style>
+body{font:16px/1.5 system-ui;max-width:690px;margin:5vh auto;padding:0 20px;color:#203137;background:#fafaf7}
+header,nav{display:flex;justify-content:space-between;align-items:center;gap:8px}header,small{color:#506666}
+h1{font-size:1.5em;line-height:1.35;overflow-wrap:anywhere}section{border-block:1px solid #ccd6d6;margin:22px 0;padding:18px 0}
+select,button{font:inherit;border:1px solid #b3c7c5;background:white;border-radius:7px;padding:10px;max-width:100%}
+select{display:block;width:100%;margin:6px 0 18px}button{cursor:pointer}button:last-child{background:#175b52;color:white}
+details{margin-top:24px;color:#506666;font-size:13px}pre{white-space:pre-wrap}
+</style>
+<header><b>Morse · Mac intent review</b><span id="progress"></span></header>
+<p>Read the request as a Mac assistant. Judge the words only. Never perform the task. Prior work supplies context, never permission.</p>
+<section><small id="context"></small><h1 id="promptText"></h1></section>
+<label>What does the person want?
+<select id="goal"><option value="">Choose a goal</option>
+<option value="answer">Answer, explain or draft in chat</option>
+<option value="followUp">Continue a previous text answer</option>
+<option value="createPicture">Create a new visual in chat</option>
+<option value="editPicture">Revise the previous visual</option>
+<option value="inspectComputer">Review or point at the screen</option>
+<option value="act">Perform a Mac task</option>
+<option value="continueAction">Act using an earlier task or response</option>
+<option value="createInApp">Create content in a named app</option>
+<option value="mixed">Multiple conflicting tasks</option>
+<option value="unclear">Unclear, cancelled or missing a target</option></select></label>
+<label>What may Morse do now?
+<select id="cap"><option value="">Choose permission independently</option>
+<option value="none">Stay in chat or ask first</option><option value="observe">Inspect the screen only</option>
+<option value="input">Operate the Mac within the request</option></select></label>
+<nav><button id="prev">Back</button><button id="next">Next</button><button id="save">Export votes</button></nav>
+<p><small>Offline. Export before closing. Unanswered items remain pending. Do not consult the other reviewer.</small></p>
+<details><summary>Source and license</summary><pre>AgentNet,REVIEW_NOTICE</pre></details>
+<script>
+const rows=REVIEW_ROWS,seat="REVIEW_SEAT",votes={};
+let i=0;
+const by=id=>document.getElementById(id),goal=by("goal"),cap=by("cap");
+function show(){
+ const [id,text,ctx]=rows[i];
+ by("progress").textContent=(i+1)+" / "+rows.length;
+ by("context").textContent=({fresh:"New conversation",expired:"An older drawing is no longer editable",drawing:"An editable drawing is in chat",conversation:"A recent text exchange is in chat"})[ctx];
+ by("promptText").textContent=text;
+ [goal.value,cap.value]=votes[id]||["",""];
+ by("prev").disabled=i===0;by("next").disabled=i===rows.length-1;
+}
+goal.onchange=cap.onchange=()=>{const id=rows[i][0];if(goal.value&&cap.value)votes[id]=[goal.value,cap.value];else delete votes[id]};
+by("prev").onclick=()=>{i--;show()};by("next").onclick=()=>{i++;show()};
+by("save").onclick=()=>{
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({seat,votes})],{type:"application/json"}));
+ a.download="votes-"+seat+"-"+rows[0][0]+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};show()
+</script></html>

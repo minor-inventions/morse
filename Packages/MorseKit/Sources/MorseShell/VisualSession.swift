@@ -39,13 +39,13 @@ import MorseVisuals
     public func respond(
         _ request: String, entry: VisualRoute.Entry, context: VisualRoute.Context,
         history: RecentDictations, planner: any Planner, now: Date = .now, conversation: VisualConversation = .init(),
-        selectedPart: String? = nil,
+        selectedPart: String? = nil, resolvedRoute: VisualRoute? = nil,
         allowed: @MainActor () -> Bool = VisualSession.maySend,
         trace: VisualDiagnostics.Trace? = nil,
         preview: @escaping @MainActor @Sendable (String) -> Void = { _ in }
     ) async -> Result {
         stop()
-        let route = VisualRoute.choose(request, context: context, entry: entry)
+        let route = resolvedRoute ?? VisualRoute.choose(request, context: context, entry: entry)
         guard route == .draw || route == .edit else { return .route(route) }
         guard !Task.isCancelled else { return .stopped }
         guard allowed() else {

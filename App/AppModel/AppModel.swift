@@ -133,6 +133,10 @@ final class AppModel {
     // Snapshots copy preferences, but must never resolve user account IDs to a real email or credential.
     let providers: ProviderSettings
     let library: LocalLibrary
+    private let intentModel: DownloadedText
+    var intentEngine: (any LocalTextEngine)? {
+        intentModel.isInstalled && !intentModel.needsReplacing ? intentModel : nil
+    }
     let appEmbeddings = AppEmbeddings()
     let localFiles: LocalFiles
     let fileWindow = FileSearchWindow()
@@ -167,6 +171,7 @@ final class AppModel {
     init() {
         let testing = AppDefaults.snapshotting || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"
         let text = DownloadedText.app(removesReplaced: !testing && AppDefaults.launch.acceptsInput)
+        intentModel = text
         let active = !testing && AppDefaults.launch.acceptsInput
         let searchDirectory =
             active

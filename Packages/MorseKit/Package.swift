@@ -92,6 +92,11 @@ let package = Package(
             dependencies: [
                 "MorseAudio", "MorseContext", "MorseCore", "MorseDictation", "MorseDo", "MorseModels", "MorseSpeech",
                 "MorseVisuals", "MorseSearch",
+            ],
+            resources: [
+                .copy("Resources/MorseIntent.mlpackage"), .copy("Resources/intent-schema.json"),
+                .copy("Resources/intent-vocab.txt"), .copy("Resources/BERT-LICENSE.txt"),
+                .copy("Resources/INTENT-NOTICES.txt"), .copy("Resources/MacTaskIntent.mlpackage"),
             ]),
         // Marks drawn over the screen: circles, arrows, labels.
         .target(name: "MorseOverlay", dependencies: ["MorseCore"]),
