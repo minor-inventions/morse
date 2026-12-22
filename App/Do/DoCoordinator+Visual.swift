@@ -94,6 +94,10 @@ extension DoCoordinator {
                 return "Do you mean the drawing or an action on your Mac? Please name the target."
             }
             let focus = canvas.current?.revision == last?.flow.revision ? canvas.frame.focus : nil
+            let selectedPart = focus.flatMap { index -> String? in
+                guard let parts = last?.flow.scene?.targets, parts.indices.contains(index) else { return nil }
+                return parts[index]
+            }
             let followUp = conversation.planner(
                 planner, for: last, route: route, request: text, context: context, focus: focus)
             if route == .explain, let last {
@@ -148,7 +152,8 @@ extension DoCoordinator {
                 ) {
                     guard !Task.isCancelled, model.assistant.selectionRevision == generation else { return .stopped }
                     return await visuals.respond(
-                        text, entry: entry, context: context, history: history, planner: followUp, allowed: allowed,
+                        text, entry: entry, context: context, history: history, planner: followUp,
+                        conversation: conversation, selectedPart: selectedPart, allowed: allowed,
                         trace: trace
                     ) { [weak self] summary in
                         self?.session.answerPreview(summary)
@@ -180,7 +185,8 @@ extension DoCoordinator {
                 record = nil
                 canvas.diagnostic = (visual.flow.revision, trace)
                 conversation.bind(
-                    visual, replacing: route == .edit ? last?.flow.revision : nil, edit: route == .edit ? text : nil)
+                    visual, replacing: route == .edit ? last?.flow.revision : nil, edit: route == .edit ? text : nil,
+                    selectedPart: selectedPart)
                 if model.keepHistory { model.saveHistory() }
                 if route == .edit, canvas.current?.revision == last?.flow.revision {
                     canvas.update(visual.flow)

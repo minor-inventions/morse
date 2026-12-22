@@ -59,6 +59,7 @@
                         ) {
                             await VisualSession(inspect: VisualReview.inspect).respond(
                                 request, entry: .chat, context: context, history: history, planner: planner,
+                                conversation: memory,
                                 allowed: allowed)
                         }
                         guard allowed() else { row["status"] = "cancelled"; return }
@@ -76,6 +77,20 @@
                         let file = folder.appendingPathComponent("\(i)-\(step).png")
                         do { try png.write(to: file, options: .atomic) } catch { row["status"] = "write"; return }
                         row["summary"] = visual.flow.summary
+                        row["motion"] = visual.flow.scene?.hasMotion == true
+                        if let scene = visual.flow.scene, scene.hasMotion, scene.kind != .generated {
+                            var frame = VisualFrame()
+                            frame.paused = 0.73
+                            guard let later = VisualMenu.png(visual.flow, frame: frame) else {
+                                row["status"] = "render"; return
+                            }
+                            let sample = folder.appendingPathComponent("\(i)-\(step)-later.png")
+                            do { try later.write(to: sample, options: .atomic) } catch {
+                                row["status"] = "write"; return
+                            }
+                            row["sampled"] = true
+                        }
+                        if let index = visual.flow.scene?.highlight { row["highlight"] = index }
                         row["kind"] = visual.flow.scene?.kind.rawValue ?? "graph"
                         if let original { row["changed"] = png != original } else { original = png }
                         memory.bind(visual, replacing: last?.flow.revision, edit: route == .edit ? request : nil)

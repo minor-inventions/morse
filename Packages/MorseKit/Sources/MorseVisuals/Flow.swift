@@ -41,7 +41,7 @@ public struct Flow: Codable, Equatable, Sendable {
         return try Flow(title: title, summary: summary, nodes: [], edges: [], scene: scene)
     }
 
-    fileprivate init(title: String, summary: String, nodes: [Node], edges: [Edge], scene: Scene? = nil) throws {
+    init(title: String, summary: String, nodes: [Node], edges: [Edge], scene: Scene? = nil) throws {
         self.scene = scene
         version = 1
         revision = UUID()

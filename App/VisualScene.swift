@@ -39,12 +39,12 @@ struct SceneSurface: View {
                 }
             case .crank, .gears, .assembly: pen.linkage(scene, value, t, frame.focus)
             case .pendulum, .orbit, .spring, .wheel, .bounce: pen.mechanics(scene, value, t)
-            case .canvas: if let d = scene.document { pen.layers(d, value, t, frame) }
+            case .canvas: if let d = scene.document { pen.layers(d, value, t, frame, scene.highlight) }
             case .jazz: pen.poster(scene, Int(value))
             case .engine: pen.engine(Int(value), t)
-            case .solar: pen.solar(value)
+            case .solar: pen.solar(value, scene.highlight)
             case .growth: pen.growth(value)
-            case .airfoil: pen.airfoil(value, t)
+            case .airfoil: pen.airfoil(value, t, scene.highlight != nil)
             case .studio: pen.studio(value)
             case .art: pen.art(scene, value, t, frame)
             case .flight: pen.flight(value, t)
@@ -115,7 +115,7 @@ struct ScenePen {
         line([40, y(0), 680, y(0)], .white.opacity(0.5))
         for i in v.indices {
             let x = 40 + (Double(i) + 0.5) * step
-            let c = i == selected ? gold : mint
+            let c = i == (scene.highlight ?? selected) ? gold : (i == selected ? sky : mint)
             let h = y(v[i])
             if scene.kind == .bars {
                 let r = CGRect(x: x - step * 0.29, y: min(h, y(0)), width: step * 0.58, height: abs(h - y(0)))
@@ -124,7 +124,12 @@ struct ScenePen {
                 points += [x, h]
                 dot(x, h, i == selected ? 7 : 4, c)
             }
-            if v.count <= 9 || i == selected {
+            if i == scene.highlight {
+                g.stroke(
+                    Path(ellipseIn: CGRect(x: x - 11, y: h - 11, width: 22, height: 22)), with: .color(gold),
+                    lineWidth: 3)
+            }
+            if v.count <= 9 || i == selected || i == scene.highlight {
                 label(v[i].formatted(), x, h + (v[i] < 0 ? 17 : -19), 18, c)
                 label(String(l[i].prefix(max(3, Int(step / 10)))), x, 327, 16, .white)
             }

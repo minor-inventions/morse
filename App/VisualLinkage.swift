@@ -60,6 +60,7 @@ extension ScenePen {
                     }
                 }
                 pen.metal(pen.path(p))
+                if scene.highlight == i { pen.g.stroke(pen.path(p), with: .color(gold), lineWidth: 5) }
                 pen.dot(0, 0, r * 0.64, .black.opacity(0.7))
                 pen.line([0, 0, r * 0.7, 0], c, 4)
                 pen.dot(0, 0, r * 0.24, c)
@@ -93,6 +94,18 @@ extension ScenePen {
             for (u, w) in [(x, y), (p, 177)] {
                 dot(u, w, 22, gold); dot(u, w, 17, .black)
                 metal(Path(ellipseIn: CGRect(x: u - 13, y: w - 13, width: 26, height: 26)))
+            }
+            switch scene.highlight {
+            case 0:
+                g.stroke(
+                    Path(ellipseIn: CGRect(x: 45, y: 57, width: 240, height: 240)), with: .color(gold), lineWidth: 5)
+            case 1: line([x, y, p, 177], gold, 10)
+            case 2:
+                g.stroke(
+                    Path(roundedRect: CGRect(x: p - 39, y: 118, width: 91, height: 118), cornerRadius: Look.Radius.sm),
+                    with: .color(gold), lineWidth: 6)
+            case 3: g.stroke(Path(CGRect(x: 309, y: 90, width: 320, height: 174)), with: .color(gold), lineWidth: 5)
+            default: break
             }
             label("Flywheel", 137, 28, 18, focus == 0 ? mint : .white)
             label("Cylinder", 529, 57)

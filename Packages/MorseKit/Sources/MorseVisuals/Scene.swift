@@ -27,13 +27,14 @@ public struct Scene: Codable, Equatable, Sendable {
     public internal(set) var program: String? = nil
     public let preview: Data?
     private enum CodingKeys: String, CodingKey {
-        case preview, parts, document, kind, title, summary, labels, values, marks, control
+        case highlight, preview, parts, document, kind, title, summary, labels, values, marks, control
     }
     public let parts: [Part]?
     public let document: CanvasDocument?
     public let kind: Kind
     public let title: String
-    public let summary: String
+    public internal(set) var summary: String
+    public internal(set) var highlight: Int? = nil
     public let labels: [String]?
     public let values: [Double]?
     public let marks: [Mark]?
@@ -74,7 +75,8 @@ public struct Scene: Codable, Equatable, Sendable {
         case .engine: 2
         case .solar: 90
         case .growth: 350
-        case .pendulum, .orbit, .spring, .wheel, .bounce: 25
+        case .pendulum: 100
+        case .orbit, .spring, .wheel, .bounce: 25
         case .studio: 35
         case .canvas: document?.controls.first?.initial ?? 0
         case .flight, .airfoil: 4
@@ -95,6 +97,7 @@ public struct Scene: Codable, Equatable, Sendable {
     }
     public func validate() throws {
         try validateMechanism()
+        if let highlight, !targets.indices.contains(highlight) { throw VisualError.invalid }
         if kind == .generated {
             guard (labels?.count ?? 0) <= 4, let preview, preview.count <= 21000,
                 let image = CGImageSourceCreateWithData(preview as CFData, nil),

@@ -1,7 +1,9 @@
 import Foundation
 import MorseModels
-import MorseShell
+import MorseVisuals
 import Testing
+
+@testable import MorseShell
 
 @MainActor @Suite struct VisualConversationTests {
     private func drawing(model: String = "scripted") throws -> VisualAttachment {
@@ -92,7 +94,7 @@ import Testing
         #expect(visual.commit("Draw servers", into: &history))
         let planner = ScriptedPlanner(pieces: [VisualFixture.update("normal")])
         let result = await VisualSession().respond(
-            "Highlight B", entry: .chat, context: .drawing, history: history,
+            "Highlight the busiest server", entry: .chat, context: .drawing, history: history,
             planner: planner, allowed: { true })
         guard case .fallback = result else { Issue.record("No-op accepted"); return }
         #expect(planner.asked.withLock { $0.count == 2 })
@@ -119,6 +121,8 @@ import Testing
         let follow = prompt("Move it")
         #expect(follow.contains(#"Last subject named by the user (JSON data): "rod""#))
         #expect(follow.hasSuffix("Move it"))
+        memory.bind(visual, replacing: flow.revision, edit: "Highlight it in amber", selectedPart: "piston")
+        #expect(prompt("What changed?").contains(#""requestedHighlight":"piston""#))
     }
 
     @Test func boundaries() throws {
@@ -146,5 +150,81 @@ import Testing
         let other = try drawing(model: "other")
         memory.bind(other, replacing: original.flow.revision)
         #expect(memory.replies.isEmpty && probe(other, .edit, .drawing) == "it")
+    }
+    @Test func groundedEditsKeepTheOriginalScene() async throws {
+        let samples = [
+            (#""kind":"crank""#, "piston", 2),
+            (
+                ##""kind":"canvas","document":{"version":1,"controls":[],"duration":3,"layers":[{"id":"moon","shape":"ellipse","points":[20,20,30,30],"colors":["#FFFFFF"],"motion":{"input":"time","dx":10,"dy":0,"degrees":0}}]}"##,
+                "moon", 0
+            ),
+            (#""kind":"gears","values":[36,12]"#, "smaller gear", 1),
+            (#""kind":"pendulum""#, "bob", 0),
+            (#""kind":"solar""#, "Earth", 2),
+            (#""kind":"airfoil""#, "airfoil", 0),
+            (#""kind":"bars","values":[90,2,70],"labels":["A","B","C"]"#, "shortest bar", 1),
+            (#""kind":"line","values":[1,3,2],"labels":["A","B","C"]"#, "last point", 2),
+        ]
+        for (fields, name, index) in samples {
+            let flow = try VisualFixture.decode(#"{"title":"Test","summary":"Original","# + fields + "}")
+            let visual = VisualAttachment(flow: flow, provider: "Test", model: "scripted")
+            var history = RecentDictations()
+            #expect(visual.commit("Draw", into: &history))
+            var memory = VisualConversation()
+            memory.bind(visual)
+            memory.record("Tell me about the \(name).", answer: "A related part.", revision: flow.revision)
+            let planner = ScriptedPlanner(pieces: [])
+            let request = "Highlight it in amber and keep everything else."
+            let result = await VisualSession().respond(
+                request, entry: .chat, context: .drawing, history: history, planner: planner, conversation: memory,
+                allowed: { true })
+            guard case .answer(let changed) = result else { Issue.record("Missing \(name)"); continue }
+            #expect(planner.asked.withLock { $0.isEmpty })
+            #expect(changed.flow.revision != flow.revision)
+            #expect(changed.flow.scene?.highlight == index)
+            #expect(changed.flow.scene?.kind == flow.scene?.kind)
+            #expect(changed.flow.scene?.values == flow.scene?.values)
+            #expect(changed.flow.scene?.hasMotion == flow.scene?.hasMotion)
+            #expect(changed.flow.scene?.range == flow.scene?.range)
+            let saved = try JSONEncoder().encode(changed)
+            #expect(try JSONDecoder().decode(VisualAttachment.self, from: saved) == changed)
+            #expect(changed.commit(request, into: &history))
+            #expect(!changed.commit(request, into: &history))
+            #expect(flow.scene?.highlight == nil)
+        }
+    }
+
+    @Test func rejectStaticReplacement() async throws {
+        let flow = try VisualFixture.decode(#"{"title":"Original","summary":"Spinning","kind":"crank"}"#)
+        var history = RecentDictations()
+        let original = VisualAttachment(flow: flow, provider: "Test", model: "scripted")
+        #expect(original.commit("Draw", into: &history))
+        let planner = ScriptedPlanner(pieces: [
+            ##"{"title":"Changed","summary":"Bright","kind":"art","marks":[{"shape":"oval","p":[10,10,80,80],"color":"#FFCC00"}]}"##
+        ])
+        let result = await VisualSession().respond(
+            "Highlight the moving pin", entry: .chat, context: .drawing, history: history, planner: planner,
+            allowed: { true })
+        guard case .fallback = result else { Issue.record("Lost animation"); return }
+        #expect(planner.asked.withLock { $0.count == 2 })
+        #expect(history.entries.first?.visual == original)
+    }
+    @Test func groundedTargetsRespectAmbiguityAndSelection() throws {
+        let flow = try VisualFixture.decode(
+            #"{"title":"Test","summary":"Original","kind":"bars","labels":["A","B","C"],"values":[12,12,12]}"#)
+        #expect(throws: VisualError.self) { try flow.highlighting("shortest bar") }
+        #expect(try flow.highlighting("middle bar")?.scene?.highlight == 1)
+        #expect(try flow.highlighting("smaller gear") == nil)
+        let graph = try drawing()
+        let changed = try #require(try graph.flow.highlighting("B"))
+        #expect(changed.edges == graph.flow.edges)
+        #expect(changed.nodes.filter { $0.state == .emphasized }.map(\.id) == ["B"])
+        var memory = VisualConversation()
+        memory.bind(graph)
+        memory.record("Explain B", answer: "Also C", revision: graph.flow.revision)
+        #expect(memory.highlightTarget("Highlight it", revision: UUID(), selectedPart: nil) == nil)
+        #expect(
+            memory.highlightTarget("Highlight it", revision: graph.flow.revision, selectedPart: "A") == "A")
+        #expect(try graph.flow.highlighting("B in blue") == nil)
     }
 }

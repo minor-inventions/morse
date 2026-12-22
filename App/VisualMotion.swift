@@ -24,17 +24,27 @@ extension ScenePen {
             ball(x, y, 18)
             label("Circular orbit · tilted view", 360, 340, 16)
         case .pendulum:
-            let a = 0.65 * cos(angle)
+            let length = 96 + 1.52 * percent
+            let a = 0.65 * cos(time * Double.pi / 2 * sqrt(248 / length))
             line([288, 32, 432, 32], sky, 6)
-            let x = 360 + 248 * sin(a), y = 32 + 248 * cos(a)
+            let x = 360 + length * sin(a), y = 32 + length * cos(a)
             var arc = Path()
             arc.addArc(
-                center: CGPoint(x: 360, y: 32), radius: 248, startAngle: .radians(.pi / 2 - 0.65),
+                center: CGPoint(x: 360, y: 32), radius: length, startAngle: .radians(.pi / 2 - 0.65),
                 endAngle: .radians(.pi / 2 + 0.65), clockwise: false)
             g.stroke(arc, with: .color(mint.opacity(0.4)), lineWidth: 3)
-            line([360, 32, x, y], .white, 3)
+            line([360, 32, x, y], scene.highlight == 2 ? gold : .white, 3)
             dot(360, 32, 7, gold)
             ball(x, y, 23)
+            if scene.highlight == 0 {
+                g.stroke(
+                    Path(ellipseIn: CGRect(x: x - 25, y: y - 25, width: 50, height: 50)), with: .color(gold),
+                    lineWidth: 5)
+            }
+            if scene.highlight == 1 {
+                g.stroke(
+                    Path(ellipseIn: CGRect(x: 346, y: 18, width: 28, height: 28)), with: .color(gold), lineWidth: 4)
+            }
             label("Fastest at the bottom", 360, 333, 17)
         case .spring:
             line([100, 68, 100, 260], sky, 8)
