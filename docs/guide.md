@@ -515,7 +515,8 @@ under way, skips the rest of that plan and looks again with your correction. Sen
 reply during a countdown cancels the pending action. A replacement action gets the
 usual safety checks and countdown. Esc twice still stops the task, or once during a
 countdown. If the task has already ended, Morse keeps your draft and tells you. Send
-again to start a new request. In Drive mode, using the mouse or keyboard still stops
+again to start a new request. If you erase the reply, leftover spaces or line breaks
+won’t tie your next message to that task. In Drive mode, using the mouse or keyboard still stops
 the task. What you send next starts a new request.
 
 When a typing step ends in “…” and the pointer becomes a hand, click to read the full
@@ -525,7 +526,8 @@ saved with only a preview can't expand.
 Type a request and press Return or click the arrow to send. Shift-Return starts a new line.
 The field grows to five lines, then scrolls. To dictate, click the waveform or use ⌥Space.
 The draft stays visible above the waveform. Click the mint square to finish and
-append the transcript, or **×** to discard the take and keep your draft. If another
+append the transcript, or **×** to discard the take and keep your draft. Dictation
+keeps the line breaks and indentation you typed. If another
 task is running, this button leaves it running. Review the text before sending it.
 Click elsewhere to close the card, or use Esc while idle.
 Right-click it to clear the chat. In the pill a
