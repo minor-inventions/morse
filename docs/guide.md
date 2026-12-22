@@ -494,8 +494,9 @@ When a typing step ends in “…” and the pointer becomes a hand, click to re
 text. Click again to fold it. This works during a Background task and after a task in
 either mode. In Drive, clicking while Morse works still stops the task. Older steps
 saved with only a preview can't expand.
-Type a request and press Return, or dictate into the card (its mic, or ⌥Space), and Morse
-carries it out like a spoken one. Click elsewhere to close the card, or use Esc while idle.
+Type a request and press Return or click the arrow to send. Shift-Return starts a new line.
+The field grows to five lines, then scrolls. To dictate, click the waveform or use ⌥Space.
+Click the stop button to finish dictating. Click elsewhere to close the card, or use Esc while idle.
 Right-click it to clear the chat. In the pill a
 failure is one short line; the chat has the whole of it. Morse can ask you to choose
 when the context leaves two plausible answers, such as which Priya to email or

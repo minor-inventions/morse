@@ -134,12 +134,13 @@
                 try await Task.sleep(for: .milliseconds(300))
                 save(panel, to: folder.appendingPathComponent("flight-adjusted.png"))
                 try model.diagnostics.capture.save(to: folder.appendingPathComponent("capture.json"))
-                let traces = model.diagnostics.records
+                try DiagnosticBundle.write(
+                    report: model.diagnostics.report(), to: folder.appendingPathComponent("diagnostics.zip"))
+                // Startup can record model and permission events independently of these five drawings.
+                let traces = model.diagnostics.records.filter { $0.feature == .visual }
                 guard traces.map(\.outcome) == [.committed, .failed, .committed, .committed, .committed],
                     traces[1].events.contains(where: { $0.code == .blocked })
                 else { throw VisualError.invalid }
-                try DiagnosticBundle.write(
-                    report: model.diagnostics.report(), to: folder.appendingPathComponent("diagnostics.zip"))
                 model.clearChat()
                 guard canvas.current == nil, model.recent.entries.isEmpty, model.diagnostics.records.isEmpty else {
                     throw VisualError.invalid

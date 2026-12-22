@@ -77,6 +77,10 @@ any permissions, run `just run --here MORSE_TEST_REOPEN=setup`. The new process 
 resume setup once using the current grants. Use `MORSE_TEST_REOPEN=1` instead to exercise
 the Screen Recording restart without resuming setup.
 
+For chat, use `just snapshots "$PWD/.context/composer" --here MORSE_SNAPSHOT_COMPOSER=1`.
+It captures drafts, waveform, progress and question states in both appearances and
+sends synthetic keystrokes directly to the panel with a stubbed send action.
+
 For unattended pill frames use `just snapshots <folder> MORSE_SNAPSHOT_FILM=only`.
 The helper opens Dev in the background. Full stills, popovers, sheets and window
 traces use native windows and can change focus. Run those only on a free desktop.

@@ -135,8 +135,8 @@ the circle on the target stays in place.
 
 Clicked with an assistant picked, the pill opens into one card, after the answer card of
 macOS's Siri (`App/ChatCardGlass.swift`): dark Liquid Glass whatever the Mac's appearance,
-400 pt wide with 26 pt corners. A dark top keeps the transcript legible. The tint clears
-toward the bottom edge when the composer is visible. On macOS 27 the card tries
+400 pt wide with 26 pt corners. A dark top keeps the transcript legible. The tint deepens
+toward the bottom edge to keep desktop content from showing through the composer. On macOS 27 the card tries
 stronger refraction using undocumented filter inputs on its own glass view. If the filter
 is missing or rejects a setting, a fresh native glass surface keeps the same tint.
 macOS 26 and versions after 27 use native glass directly. Older systems use a material.
@@ -152,13 +152,13 @@ card settles. Closing follows the same path back. Reduce Motion keeps the card
 at full size and crossfades the pill and card, including their backgrounds, over 150 ms.
 
 Once open, the transcript updates in place even when a Drive question brings the field back.
-The composer (`App/ComposeFace.swift`) takes its own height at the bottom. A round mic sits
-beside the empty field. Once there are words, a white send arrow appears inside the field.
-Above them, the conversation (`App/ChatCard.swift`), 360 pt tall, one turn per
-request, 24 pt apart: your words as light pills with dark text on the right, Morse's as plain
+The composer (`App/ComposeFace.swift`) has one inset action. The waveform changes to a
+send arrow for a draft and a stop button during dictation. The field grows up to five lines,
+borrowing space from the 360 pt conversation above it. The conversation (`App/ChatCard.swift`)
+lays out one turn per request, 24 pt apart: your words as light pills with dark text on the right, Morse's as plain
 white text on the left, steps as small chips that fold by message when a run ends. The
-newest turn sits by the composer; older ones scroll away under the card's top edge, with no
-fade. The card has no accent color. Reduce Transparency and Increase Contrast make it solid.
+newest turn sits by the composer. When older messages are above the scrollable viewport,
+the first 50 pt of the transcript fade toward the top edge. The card has no accent color. Reduce Transparency and Increase Contrast make it solid.
 
 A request sent from the card keeps it up. In Background mode the composer stays
 below the live row until you click away or another app takes focus. The task continues in the pill, which

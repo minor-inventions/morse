@@ -57,6 +57,6 @@ final class BottomPill {
         }
         return CGRect(
             x: window.frame.midX - ChatCardGlass.width / 2, y: contentFrame.minY + Pill.shadowRoom + above,
-            width: ChatCardGlass.width, height: CardInset.chatHeight)
+            width: ChatCardGlass.width, height: CardInset.chatHeight - (model.composing ? model.composerGrowth : 0))
     }
 }
