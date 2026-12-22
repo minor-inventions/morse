@@ -885,6 +885,11 @@ Inside the card, dictation writes a draft. Closing the card stops its mic and ke
 the draft. Dictating a correction to a running task skips cleanup. Morse sends the
 draft to your chosen assistant only when you send it.
 
+Displaying a formatted chat reply doesn’t contact the websites it links to.
+When you click a link, Morse shows the full HTTPS address. If you choose **Open**,
+Morse passes that address to your default browser, which requests the page from
+the site. Check the address for sensitive information before opening it.
+
 Morse keeps one local history of up to 500 entries from the last 7 days: your dictations, on
 the Dictation page, and your spoken or typed Do it requests in the card's chat. The chat
 keeps Morse's reply and the steps it took, including the full text Morse typed. That step
