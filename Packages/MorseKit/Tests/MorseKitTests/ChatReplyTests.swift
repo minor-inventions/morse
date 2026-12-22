@@ -22,6 +22,39 @@ import Testing
         #expect(draft.destination == .newRequest)
     }
 
+    @Test("Blank edits release the old task without deleting formatting", arguments: [" ", "\n", "\t", "\n    "])
+    func blankDraft(blank: String) {
+        let old = UUID()
+        var draft = Chat.Draft()
+        draft.edit("old reply", during: old)
+        draft.edit(blank, during: old)
+        #expect(draft.text == blank)
+        let recording = draft.recording(during: nil)
+        #expect(!recording.skipsCleanup)
+        draft.append("New request", from: recording)
+        #expect(draft.destination == .newRequest)
+        #expect(draft.text == blank + "New request")
+
+        draft.edit("", during: nil)
+        draft.edit(blank, during: old)
+        draft.edit(blank + "New request", during: nil)
+        #expect(draft.destination == .newRequest)
+        draft.tooLate()
+        draft.edit(blank, during: nil)
+        #expect(!draft.late)
+        let next = UUID()
+        draft.edit(blank + "New reply", during: next)
+        #expect(draft.destination == .reply(next))
+    }
+
+    @Test("Dictation preserves typed separators and indentation", arguments: [" ", "  ", "\n", "\n    ", "\n\t"])
+    func dictatedSpacing(separator: String) {
+        var draft = Chat.Draft()
+        draft.edit("Subject" + separator, during: nil)
+        draft.append(" Next ", from: draft.recording(during: nil))
+        #expect(draft.text == "Subject" + separator + "Next")
+    }
+
     @Test("A dictated correction goes to the task that was running when the mic opened")
     func dictated() {
         var draft = Chat.Draft()

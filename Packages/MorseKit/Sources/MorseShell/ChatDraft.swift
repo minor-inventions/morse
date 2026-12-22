@@ -21,7 +21,7 @@ extension Chat {
         /// Capture the destination before recognition starts. Dictating more into an
         /// existing draft cannot move it to a different task.
         public func recording(during run: UUID?) -> Recording {
-            let target = text.isEmpty ? Destination(run: run) : destination
+            let target = isBlank ? Destination(run: run) : destination
             return Recording(destination: target, skipsCleanup: run != nil || target != .newRequest || late)
         }
 
@@ -31,12 +31,16 @@ extension Chat {
 
         public init() {}
 
+        private var isBlank: Bool { text.allSatisfy(\.isWhitespace) }
+
         public mutating func edit(_ value: String, during run: UUID?) {
-            if value.isEmpty {
-                self = Draft()
-                return
+            // Keep the user's formatting, but only words bind a draft to a task.
+            if value.allSatisfy(\.isWhitespace) {
+                destination = .newRequest
+                late = false
+            } else if isBlank {
+                destination = Destination(run: run)
             }
-            if text.isEmpty { destination = Destination(run: run) }
             text = value
         }
 
@@ -45,10 +49,10 @@ extension Chat {
         public mutating func append(_ words: String, from recording: Recording) {
             let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !words.isEmpty else { return }
-            let before = text.trimmingCharacters(in: .whitespaces)
             // A previous recording can already have filled the draft while this one waited.
-            if before.isEmpty || destination == .newRequest { destination = recording.destination }
-            text = before.isEmpty ? words : before + " " + words
+            if isBlank || destination == .newRequest { destination = recording.destination }
+            if let last = text.last, !last.isWhitespace { text.append(" ") }
+            text += words
         }
 
         /// After the notice, another deliberate send can start a new task.
