@@ -57,7 +57,7 @@
     extension AppModel {
         /// For `MORSE_SNAPSHOTS`: each assistant state in the pill, then the chat open over a
         /// made-up conversation, in light and dark, each handed to `save` with its name.
-        func snapshotAssistant(_ save: (NSWindow, String) -> Void) async {
+        func snapshotAssistant(composerOnly: Bool = false, _ save: (NSWindow, String) -> Void) async {
             let real = recent
             let originalDrive = doing.drive
             defer {
@@ -70,12 +70,14 @@
             }
             for (look, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
                 NSApp.appearance = appearance
-                for (name, session) in DoCoordinator.snapshotSessions {
+                for (name, session) in DoCoordinator.snapshotSessions where !composerOnly {
                     pill.reduceOverride = name.hasSuffix("-reduced")
                     let panel = snapshotPill(SharedPill.shown(dictation: .idle, session: session), level: 0.6)
                     try? await Task.sleep(for: .milliseconds(400))
                     save(panel, "pill-do-\(name)\(look)")
                 }
+                if composerOnly { _ = snapshotPill(.idle, level: 0) }
+                try? await Task.sleep(for: .milliseconds(600))
                 showForSnapshot(recent: Self.snapshotChat)
                 // Follow one request from its first step through a two-line message to the saved reply.
                 let midrun = SharedPill.Session(
@@ -94,7 +96,6 @@
                     id: recent.nextID, request: "When is my next meeting?", steps: ["Opening Calendar"])
                 let answer = "Your next meeting is the design sync with Priya at 11 tomorrow morning."
                 pill.dictationKey = "⌥Space"
-                pill.showsChat = true
                 for (name, shown, running) in [
                     ("chat", Pill.chat(.ready), false), ("chat-dictating", .chat(.listening), false),
                     ("chat-typing", .assistant(.saying(step: preview, words: "Opening Gmail")), true),
@@ -135,6 +136,7 @@
                     ),
                     ("chat-two-lines-finished", .assistant(.ended(.done, answer)), false),
                 ] {
+                    if composerOnly && !["chat", "chat-dictating", "chat-working"].contains(name) { continue }
                     var history = recent
                     var request = name.hasPrefix("chat-two-lines") ? pair : live
                     if name.hasPrefix("chat-typing") {
@@ -151,13 +153,29 @@
                             request.request, app: sent ? "Mail" : "Calendar", answer: reply,
                             steps: request.steps + (sent ? ["Going ahead: Send"] : []), fullTyping: request.fullTyping)
                     }
+                    pill.showsChat = true
                     pill.chat = Chat.turns(history: history.entries, live: running ? request : nil)
                     let step = Chat.StepID(turn: String(request.id), index: request.steps.count - 1)
                     pill.expandForSnapshot(name.hasSuffix("-expanded") ? step : nil)
                     pill.reduceOverride = name.hasSuffix("-reduced")
                     let panel = snapshotPill(shown, level: 0.6)
-                    try? await Task.sleep(for: .milliseconds(500))
+                    try? await Task.sleep(for: .milliseconds(name == "chat" ? 950 : 500))
                     save(panel, "pill-\(name)\(look)")
+                    if name == "chat" {
+                        for (suffix, text) in [
+                            ("send", "Show me the moving parts."),
+                            (
+                                "multiline",
+                                "Can you show me the moving parts and explain how the turbine keeps the compressor spinning?"
+                            ),
+                            ("long-draft", String(repeating: "Explain how the compressor works. ", count: 14)),
+                        ] {
+                            pill.model.draft = text
+                            try? await Task.sleep(for: .milliseconds(300))
+                            save(panel, "pill-chat-\(suffix)\(look)")
+                        }
+                        pill.clearDraft()
+                    }
                     if case .assistant(let action) = shown, case .confirming = action,
                         Countdown.snapshotAction != action
                     {
@@ -183,8 +201,10 @@
                     doing.session.preview(.finished(question), choices: ["Priya Raman", "Priya Shah"])
                     try? await Task.sleep(for: .milliseconds(500))
                     save(pill.window, "pill-\(name)\(look)")
+                    await SnapshotAnswers.checkKeys(pill)
                     closeChat()
                     doing.session.dismiss()
+                    try? await Task.sleep(for: .milliseconds(500))
                 }
             }
         }

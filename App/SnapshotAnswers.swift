@@ -9,7 +9,8 @@
         static func check(_ url: URL, captured: Bool, window: NSWindow) {
             let name = url.lastPathComponent
             guard name.hasPrefix("pill-chat-asks") else { return }
-            guard window.isKeyWindow, let field = window.contentView?.firstSubview(of: NSTextField.self),
+            // The fixture must keep global input off. Verify the editor inside the panel.
+            guard let field = window.contentView?.firstSubview(of: NSTextField.self),
                 let editor = field.currentEditor(), editor === window.firstResponder
             else {
                 return Log.make("snapshots").error("snapshot failed for \(name, privacy: .public) (unfocused field)")
@@ -17,6 +18,40 @@
             if !captured || !visible(in: url) {
                 Log.make("snapshots").error(
                     "snapshot failed for \(name, privacy: .public) (missing answers or composer)")
+            }
+        }
+
+        static func checkKeys(_ pill: PillPanel) async {
+            let window = pill.window
+            let original = pill.onSend
+            var sent: [String] = []
+            pill.onSend = { sent.append($0) }
+            defer {
+                pill.onSend = original
+                pill.clearDraft()
+            }
+            func press(_ flags: NSEvent.ModifierFlags) {
+                if let event = NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: flags,
+                    timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, characters: "\r",
+                    charactersIgnoringModifiers: "\r",
+                    isARepeat: false, keyCode: 36)
+                {
+                    window.sendEvent(event)
+                }
+            }
+            pill.model.draft = "Test"
+            try? await Task.sleep(for: .milliseconds(100))
+            press([])
+            try? await Task.sleep(for: .milliseconds(100))
+            if sent != ["Test"] { Log.make("snapshots").error("snapshot failed for Return") }
+            sent.removeAll()
+            (window.firstResponder as? NSTextView)?.setSelectedRange(NSRange(location: 2, length: 0))
+            press(.shift)
+            try? await Task.sleep(for: .milliseconds(100))
+            if !sent.isEmpty || pill.model.draft != "Te\nst" {
+                Log.make("snapshots").error("snapshot failed for Shift-Return")
             }
         }
 
@@ -48,7 +83,7 @@
             }
             return letters(90..<182, 391..<403, above: 150) > 35  // Priya Raman
                 && letters(211..<290, 391..<403, above: 150) > 30  // Priya Shah
-                && letters(168..<216, 454..<471, above: 70) > 15  // Morse… in the composer
+                && letters(168..<216, 446..<465, above: 110) > 15  // Morse… in the composer
         }
     }
 #endif

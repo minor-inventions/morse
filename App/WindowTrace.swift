@@ -119,9 +119,19 @@
     /// `CGWindowListCreateImage` is marked unavailable from macOS 15, but still works for an
     /// app's own windows without Screen Recording permission, which ScreenCaptureKit would need.
     enum Screen {
+        // Chat pixel checks address the panel in points. Exclude variable shadow cropping.
+        @MainActor static func capture(_ window: NSWindow, to url: URL) -> Bool {
+            guard window.windowNumber > 0 else { return false }
+            return capture(
+                window: CGWindowID(window.windowNumber), fullFrame: url.lastPathComponent.hasPrefix("pill-chat"),
+                to: url)
+        }
+
         /// One window, or with `area` (top-left origin) every window of ours on screen there.
         @discardableResult
-        static func capture(window: CGWindowID = kCGNullWindowID, area: CGRect = .null, to url: URL) -> Bool {
+        static func capture(
+            window: CGWindowID = kCGNullWindowID, area: CGRect = .null, fullFrame: Bool = false, to url: URL
+        ) -> Bool {
             typealias CreateImage =
                 @convention(c) (CGRect, CGWindowListOption, CGWindowID, CGWindowImageOption) -> Unmanaged<CGImage>?
             guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else {
@@ -129,7 +139,8 @@
             }
             let create = unsafeBitCast(symbol, to: CreateImage.self)
             let option: CGWindowListOption = window == kCGNullWindowID ? .optionOnScreenOnly : .optionIncludingWindow
-            guard let image = create(area, option, window, [.bestResolution])?.takeRetainedValue() else { return false }
+            let options: CGWindowImageOption = fullFrame ? [.bestResolution, .boundsIgnoreFraming] : [.bestResolution]
+            guard let image = create(area, option, window, options)?.takeRetainedValue() else { return false }
             return (try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url))
                 != nil
         }

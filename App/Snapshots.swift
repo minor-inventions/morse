@@ -58,6 +58,12 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 Task { await model.speechModels.choose(speechModel) }
             }
             try? await Task.sleep(for: .seconds(2))
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_COMPOSER"] == "1" {
+                await model.snapshotAssistant(composerOnly: true) {
+                    save($0, to: folder.appendingPathComponent("\($1).png"))
+                }
+                return log.notice("snapshots done")
+            }
             // `MORSE_SNAPSHOT_FILM=1`: the pill's transitions as frames too; `=only`: just those.
             if let film = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_FILM"] {
                 await PillFilm(model: model, folder: folder.appendingPathComponent("film")).run()
@@ -375,7 +381,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
         }
 
         func save(_ window: NSWindow, to url: URL) {
-            let captured = window.windowNumber > 0 && Screen.capture(window: CGWindowID(window.windowNumber), to: url)
+            let captured = Screen.capture(window, to: url)
             if !captured { log.error("window capture failed") }
             SnapshotAnswers.check(url, captured: captured, window: window)
         }

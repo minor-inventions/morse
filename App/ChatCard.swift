@@ -20,6 +20,9 @@ struct ChatBubbles: View {
     @State private var unfolded: Set<String> = []
     @State private var tall: CGFloat = 0
 
+    @State private var position = ScrollPosition(edge: .bottom)
+    @State private var fadeTop = false
+    private var viewport: CGFloat { CardInset.chatHeight - (composing ? model.composerGrowth : 0) }
     var body: some View {
         let currentPill = model.chatPill
         let locked = !model.canExpand || (!composing && model.expansion.open == nil)
@@ -37,12 +40,31 @@ struct ChatBubbles: View {
             }
             .frame(width: ChatCardGlass.textWidth)
             .padding(.vertical, Look.Space.x16)
-            .frame(minHeight: fits ? nil : CardInset.chatHeight, alignment: .bottom)
+            .frame(minHeight: fits ? nil : viewport, alignment: .bottom)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { tall = $0 }
         }
         .defaultScrollAnchor(.bottom)
+        .scrollPosition($position)
+        .onChange(of: viewport) {
+            if !position.isPositionedByUser { position.scrollTo(edge: .bottom) }
+        }
         .scrollIndicators(.never)
-        .frame(width: ChatCardGlass.width, height: fits ? min(tall, CardInset.chatHeight) : CardInset.chatHeight)
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top > 1
+        } action: { _, clipped in
+            fadeTop = clipped
+        }
+        .mask {
+            if fadeTop && !fits {
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 50)
+                    Color.black
+                }
+            } else {
+                Color.black
+            }
+        }
+        .frame(width: ChatCardGlass.width, height: fits ? min(tall, viewport) : viewport)
         .environment(\.colorScheme, .dark)
         // Start each new request at the bottom, even after reading older history.
         .id(turns.last?.id)
