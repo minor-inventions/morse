@@ -40,7 +40,7 @@ struct SetupProviders: View {
                     option(.chatGPT(id), settings.title(.chatGPT(id)))
                 }
                 option(.chatGPT(nil), "Continue with ChatGPT")
-                Button("Use an API key") { api = true }.buttonStyle(.plain)
+                Button("Use an API key for polishing") { api = true }.buttonStyle(.plain)
             }
             if let failure { Text(failure).font(Look.reading).foregroundStyle(Look.windowHint) }
             Hairline()
@@ -79,7 +79,9 @@ struct SetupProviders: View {
             if settings.hasKey(source) {
                 Text("Update the saved key in Settings → Providers.").font(Look.body)
             } else {
-                Text("Saved in Keychain. Your provider may charge for usage.").font(Look.body)
+                Text(
+                    "Polishing sends text only. Morse saves your key in Keychain. Your provider may charge for usage."
+                ).font(Look.body)
                 SecureField("API key", text: $key)
                 Button("Save key") {
                     do {

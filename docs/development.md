@@ -125,16 +125,14 @@ milliseconds, never text.
   `MorseShell/Dictation/DictationSession.swift`. The session runs each take, checks
   privacy and routes the result to the chat draft or the original app. `App/Do/` wires ⌃⇧Space to the agent: push-to-talk, its capsule and countdown,
   Settings → Assistant → Computer use.
-- For the simulation and narration evals, use empty local directories and
+- For the simulation and captioned tour evals, use empty local directories and
   wait for `done` in each report before the next launch. The first run sends
   six synthetic prompts to the selected planner and can incur provider charges.
   Replays use the resulting synthetic programs. Never use private conversations
-  for these debug fixtures. The tour replay records the local voice buffers
-  and rendered frames, with muted speaker output and no microphone.
+  for these debug fixtures. The tour replay records caption timings
+  and rendered frames without using the microphone.
   Check tour.txt for native lesson navigation and six replay results.
-  Each replay checks the audio buffer duration, focus, camera return, pause
-  and resumption at the second step. maxDispatchMS measures the time from
-  audio submission to setting the visual cue, excluding device latency.
+  Each replay checks captions, focus, camera return, pause and resumption at the second step.
   To test a fresh jet engine lesson, create an empty .context/lesson directory
   and run `just run --here MORSE_VISUAL_EVAL="$PWD/.context/lesson" MORSE_LESSON=live`.
   This sends a synthetic drawing request and a question about the second step

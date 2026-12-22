@@ -19,8 +19,8 @@ import Testing
         library.onDownload = { _ in { results.append($0) } }
         defer { verification.continuation.finish() }
         let job = try #require(library.download(asset))
-        await library.refresh { [asset, .voice(.kokoro)] }
-        #expect(library.ready == [.voice(.kokoro)])
+        await library.refresh { [asset, .speech(.clean)] }
+        #expect(library.ready == [.speech(.clean)])
         verification.continuation.finish()
         await job.value
         #expect(library.failure == asset)
@@ -115,19 +115,12 @@ import Testing
         }
     }
 
-    @Test("Starting Assistant discloses its first voice download only when it will actually happen")
-    func firstVoice() {
+    @Test("Starting Assistant never requests a voice download")
+    func silentAssistant() {
         let assistant = ProviderChoice.assistant(.init(connection: .openAI, modelID: "test"))
-        let choices = [assistant, ProviderChoice.voice(.kokoro)]
-        func review(skipping: Set<ProviderTask>, installed: Bool = false) -> ModelPlan {
-            ModelPlan(choices, excluding: skipping, voiceOnStart: .kokoro, ready: { _ in installed })
-        }
-        #expect(review(skipping: [.voice]).automaticVoice == .voice(.kokoro))
-        #expect(review(skipping: [.voice], installed: true).automaticVoice == nil)
-        #expect(review(skipping: [.assistant]).automaticVoice == nil)
-        let replacing = review(skipping: [])
-        #expect(replacing.automaticVoice == nil)
-        #expect(replacing.downloads == [.voice(.kokoro)])
+        let plan = ModelPlan([assistant], excluding: [], ready: { _ in false })
+        #expect(plan.downloads.isEmpty)
+        #expect(ProviderTask.allCases == [.speech, .cleanup, .assistant])
     }
 
     @Test("The review needs each download once and unchecked tasks never block or change another choice")
@@ -136,25 +129,25 @@ import Testing
         let settings = fixture.providers
         let choices = settings.recommended(from: .onDevice, appleAvailable: false)
         let missing = ModelPlan(choices, excluding: [.speech], ready: { _ in false })
-        #expect(missing.downloads == [.text(.downloaded), .voice(.kokoro)])
+        #expect(missing.downloads == [.text(.downloaded)])
         #expect(missing.validated(using: settings) == nil)
         let checked = ModelPlan(choices, excluding: [.cleanup, .assistant], ready: { _ in true })
         #expect(checked.downloads.isEmpty)
         let changes = try #require(checked.validated(using: settings))
-        #expect(Set(changes.map(\.task)) == [.speech, .voice])
+        #expect(Set(changes.map(\.task)) == [.speech])
         let empty = ModelPlan(choices, excluding: Set(ProviderTask.allCases), ready: { _ in true })
         #expect(empty.validated(using: settings) == nil)
         #expect(!settings.cleanup.enabled && !settings.assistant.isOn)
     }
 
-    @Test("A stale credential blocks the whole review. Applying voice precedes starting the assistant.")
+    @Test("A stale credential blocks the whole review.")
     func stale() throws {
         let fixture = ProviderFixture()
         let settings = fixture.providers
         try settings.saveKey("test", for: .api(.openAI))
-        let choices = settings.recommended(from: .api(.openAI)) + [.voice(.kokoro)]
+        let choices = settings.recommended(from: .api(.openAI))
         let plan = ModelPlan(choices, excluding: [.cleanup], ready: { _ in true })
-        #expect(plan.validated(using: settings)?.map(\.task) == [.voice, .assistant])
+        #expect(plan.validated(using: settings)?.map(\.task) == [.assistant])
         try settings.saveKey(nil, for: .api(.openAI))
         #expect(plan.validated(using: settings) == nil)
         #expect(!settings.cleanup.enabled && !settings.assistant.isOn)
@@ -170,7 +163,7 @@ import Testing
             progress(0.2)
         }
         let list = settings.recommended(from: .onDevice, appleAvailable: false)
-        #expect(list.compactMap(\.asset) == [.speech(.clean), .text(.downloaded), .voice(.kokoro)])
+        #expect(list.compactMap(\.asset) == [.speech(.clean), .text(.downloaded)])
         #expect(LocalAsset.text(.downloaded).bytes == 3_582_866_859)
         #expect(LocalAsset.text(.apple).bytes == 0)
         #expect(ProviderChoice.speech(.ultra).asset == ProviderChoice.speech(.multilingual).asset)
@@ -185,7 +178,7 @@ import Testing
 
     @Test("Interrupted or failed downloads offer retry and never appear ready")
     func cancelled() async throws {
-        let asset = LocalAsset.voice(.kokoro)
+        let asset = LocalAsset.speech(.clean)
         let library = LocalLibrary { _, _ in
             try Task.checkCancellation()
             throw URLError(.notConnectedToInternet)

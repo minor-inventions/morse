@@ -1,5 +1,5 @@
 {
-  "originHash" : "4f54a18a6100d0cfb3c9b632ebe73bd6c75634084fb7a52b3e26724597c69a13",
+  "originHash" : "677f12dd7c4facf8732948281352831f240894c5e0c55c580580766f64c01252",
   "pins" : [
     {
       "identity" : "eventsource",
@@ -134,15 +134,6 @@
       "state" : {
         "revision" : "402a8a1105f52038b0949d9596981fc9e32bed17",
         "version" : "1.4.0"
-      }
-    },
-    {
-      "identity" : "webrtc",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/stasel/WebRTC.git",
-      "state" : {
-        "revision" : "bd2581ba9b7303ce058fc29bf8b387736991a930",
-        "version" : "159.0.0"
       }
     },
     {

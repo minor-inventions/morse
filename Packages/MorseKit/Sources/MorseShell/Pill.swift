@@ -43,16 +43,14 @@ public enum Pill: Equatable, Sendable {
     public enum Assist: Equatable, Sendable {
         /// The key is held: what's been heard so far, "" before the first words.
         case listening(String)
-        case live(started: Date?, step: String?)
         /// What it's doing now, as one line: "Opening mail.google.com".
         case working(String)
-        /// It said something while working: the step, and its words, read aloud while
-        /// `speaking`.
-        case saying(step: String, words: String, speaking: Bool)
+        /// A step and the assistant’s text.
+        case saying(step: String, words: String)
         /// The action button counts down in the pill or the chat.
-        case confirming(label: String, remaining: Int, live: Bool = false)
-        /// It ended: how, and the words for it, read aloud while `speaking`.
-        case ended(Ending, String, speaking: Bool)
+        case confirming(label: String, remaining: Int)
+        /// It ended: how, and the words for it.
+        case ended(Ending, String)
 
         public enum Ending: Sendable { case done, failed, stopped }
     }
@@ -157,7 +155,7 @@ public enum Pill: Equatable, Sendable {
     public func takesClicks(canReply: Bool) -> Bool {
         switch self {
         // A request's ending opens the chat on click.
-        case .idle, .locked, .handsFree, .problem, .hint, .chat, .assistant(.confirming), .assistant(.live),
+        case .idle, .locked, .handsFree, .problem, .hint, .chat, .assistant(.confirming),
             .assistant(.ended):
             true
         case .assistant(.working), .assistant(.saying): canReply

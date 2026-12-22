@@ -33,6 +33,24 @@ import Testing
         #expect(try await providers.models(for: .anthropic).map(\.name) == ["Claude X"])
     }
 
+    @Test("Speech endpoints stay out of OpenAI model pickers")
+    func speechModels() async throws {
+        let keys = ProviderTestKeys()
+        try keys.setKey("test", for: "openai-compatible:api.openai.com")
+        let providers = ModelProviders(
+            keys: keys,
+            http: ProviderTestHTTP { _ in
+                (
+                    200,
+                    """
+                    {"data":[{"id":"gpt-live-1.2"},{"id":"gpt-realtime"},{"id":"gpt-6-luna"},
+                    {"id":"gpt-audio"},{"id":"tts-1"},{"id":"whisper-1"},{"id":"gpt-4o-transcribe"}]}
+                    """
+                )
+            })
+        #expect(try await providers.models(for: .openAI).map(\.id) == ["gpt-6-luna"])
+    }
+
     @Test("Catalog errors distinguish an interrupted request from a provider failure")
     func interrupted() async throws {
         let keys = ProviderTestKeys()

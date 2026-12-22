@@ -2,7 +2,7 @@ import Foundation
 
 enum ModelRemoval {
     /// Only unlink the files shipped in the manifest. FluidAudio shares its cache with
-    /// other clients, and a download (Kokoro) can span more than one directory.
+    /// other clients, and a download can span more than one directory.
     static func delete(_ pins: [(PinnedModel, URL)]) throws {
         var files: [URL] = []
         var directories: Set<String> = []

@@ -30,10 +30,9 @@ public struct PinnedModel: Sendable, Equatable {
     public let files: [String: File]
 
     /// Every model FluidAudio downloads: the Parakeet choices (Ultra shares Multilingual's
-    /// files), the word checker, and the assistant's voice (Kokoro and its pronunciation
-    /// files).
+    /// files) and the word checker.
     public static let all: [PinnedModel] = [
-        .clean, .verbatim, .multilingual, .wordChecker, .kokoro, .kokoroPronunciation,
+        .clean, .verbatim, .multilingual, .wordChecker,
     ]
     /// Every model Morse downloads itself (`ModelDownload`): the MLX models.
     public static let own: [PinnedModel] = [.cohereNano, .gemma4Small, .embeddingGemma]

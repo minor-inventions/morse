@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Re-pin Morse's speech, voice and text models: writes Packages/MorseKit/Sources/MorseSpeech/PinnedModel+Hashes.swift.
+"""Re-pin Morse's speech and text models: writes Packages/MorseKit/Sources/MorseSpeech/PinnedModel+Hashes.swift.
 
-Voices go in PinnedModel+VoiceHashes.swift beside it, to keep each file short.
 
 Run after bumping FluidAudio or moving a model to a newer Hugging Face commit, on a Mac
 where Morse (or `just test-e2e`) has downloaded every model with the new FluidAudio, and
@@ -20,9 +19,6 @@ import hashlib, json, os, re, sys, unicodedata, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "Packages/MorseKit/Sources/MorseSpeech/PinnedModel+Hashes.swift")
-VOICES_OUT = os.path.join(ROOT, "Packages/MorseKit/Sources/MorseSpeech/PinnedModel+VoiceHashes.swift")
-# The assistant's voices, written to VOICES_OUT; every other pin goes to OUT.
-VOICES = {"kokoro", "kokoroPronunciation"}
 MODELS = os.path.expanduser("~/Library/Application Support/FluidAudio/Models")
 # Where Morse keeps the models it downloads itself (MLX).
 MORSE_MODELS = os.path.expanduser("~/Library/Application Support/Morse/Models")
@@ -34,10 +30,6 @@ PINS = [
     ("verbatim", "FluidInference/bark-3.0-coreml", "bark-3.0", "bark-3.0", MODELS),
     ("multilingual", "FluidInference/parakeet-ultra-coreml", "", "parakeet-ultra", MODELS),
     ("wordChecker", "FluidInference/parakeet-ctc-110m-coreml", "", "parakeet-ctc-110m-coreml", MODELS),
-    # The assistant's voice:
-    # Kokoro's Core ML chain, and the English pronunciation files beside it, from one repo.
-    ("kokoro", "FluidInference/kokoro-82m-coreml", "ANE", "kokoro-82m-coreml/ANE", MODELS),
-    ("kokoroPronunciation", "FluidInference/kokoro-82m-coreml", "", "kokoro", MODELS),
     ("cohereNano", "mlx-community/cohere-transcribe-2.0-nano-8bit", "", "cohere-transcribe-2.0-nano-8bit",
      MORSE_MODELS),
     ("gemma4Small", "mlx-community/gemma-4-e2b-it-4bit", "", "gemma-4-e2b-it-4bit", MORSE_MODELS),
@@ -52,7 +44,7 @@ def get(url):
 
 
 def pinned_now():
-    text = "".join(open(f).read() for f in (OUT, VOICES_OUT) if os.path.exists(f))
+    text = open(OUT).read() if os.path.exists(OUT) else ""
     return dict(re.findall(r'repo: "([^"]+)",\s+revision: "([0-9a-f]{40})"', text))
 
 
@@ -78,10 +70,9 @@ def main():
         "",
         "extension PinnedModel {",
     ]
-    outs = {OUT: list(header), VOICES_OUT: list(header)}
+    out = list(header)
     failed = False
     for name, repo, sub, folder, base in PINS:
-        out = outs[VOICES_OUT if name in VOICES else OUT]
         revision = current.get(repo) if keep else None
         revision = revision or json.load(get(f"{HF}/api/models/{repo}/revision/main"))["sha"]
         remote = listing(repo, revision, sub)
@@ -123,10 +114,9 @@ def main():
         out.append("")
     if failed:
         sys.exit("Not written: delete the model folders above and let FluidAudio download them again.")
-    for path, out in outs.items():
-        out[-1] = "}"
-        open(path, "w").write("\n".join(out) + "\n")
-        print(f"wrote {os.path.relpath(path, ROOT)}")
+    out[-1] = "}"
+    open(OUT, "w").write("\n".join(out) + "\n")
+    print(f"wrote {os.path.relpath(OUT, ROOT)}")
 
 
 main()

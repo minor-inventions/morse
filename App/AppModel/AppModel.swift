@@ -11,7 +11,6 @@ import MorseModels
 import MorseSearch
 import MorseShell
 import MorseSpeech
-import MorseVoice
 import Observation
 
 /// Connects the two feature hosts to macOS, the shared pill, settings and history.
@@ -164,11 +163,6 @@ final class AppModel {
         var liveTestFeed: (url: URL, gain: Float)?
     #endif
     let log = Log.make("app")
-    /// The voice on this Mac the user picked (Kokoro) once it's
-    /// loaded, and which one it is; Apple's voice until then.
-    var localVoice: (voice: any TextToSpeech, pick: LocalVoice)?
-    var loadingVoice: Task<Void, Never>?
-    let appleVoice = AppleVoice()
 
     init() {
         let testing = AppDefaults.snapshotting || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"
@@ -227,14 +221,12 @@ final class AppModel {
         Task { await library.refresh() }
         keyMonitor.onControl = { [weak self] down in self?.doing.key(down: down) }
         keyMonitor.keepsEscape = { [weak self] in self?.doing.holdsEscape ?? false }
-        assistant.onLiveChange = { [weak self] in self?.doing.liveSettingsChanged() }
         assistant.onSelectionChange = { [weak self] activationChanged in
             self?.doing.settingsChanged()
             if activationChanged {
                 self?.doing.useKey()
                 self?.showPill()
             }
-            self?.loadVoice()
         }
         useKeys()
         if AppDefaults.launch != .companion {
@@ -243,7 +235,6 @@ final class AppModel {
             phase = .idle
             status = AppDefaults.companionStatus
         }
-        pill.onEndLive = { [weak self] in self?.doing.endLive() }
         pill.onClick = { [weak self] in self?.pillClicked() }
         doing.canvas.model = self
         pill.model.canvas = doing.canvas
@@ -290,7 +281,6 @@ final class AppModel {
             phase = .idle
             status = "Ready. \(howTo)"
             checkKeyAccess()
-            loadVoice()
             if !AppDefaults.snapshotting { warmCleanup() }
             // Snapshot and live-test runs leave the Mac's models as they found them.
             if !AppDefaults.snapshotting, ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] != "1" {

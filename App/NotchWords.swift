@@ -70,13 +70,13 @@ struct NotchWords: View {
         // What's heard grows at its end: keep the newest words.
         case .listening(let heard): line(heard, keeping: .head)
         case .working(let step): line(step, keeping: .tail)
-        case .ended(_, let text, _): line(text, keeping: .tail)
-        case .saying(let step, let words, _):
+        case .ended(_, let text): line(text, keeping: .tail)
+        case .saying(let step, let words):
             VStack(spacing: 0) {
                 line(step, keeping: .tail)
                 Text(words).font(Look.callout).opacity(0.72).lineLimit(1).padding(.horizontal, Look.Space.x24)
             }
-        case .confirming, .live:
+        case .confirming:
             AssistFace(assist: assist, model: model).padding(.horizontal, Look.Space.x8).frame(height: 40)
         }
     }

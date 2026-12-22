@@ -104,7 +104,7 @@ import Testing
         let step = turn.message(during: .assistant(.working("Clicking")))
         #expect(step?.text == "Clicking")
         #expect(turn.chips(above: step).isEmpty)
-        let said = Pill.assistant(.saying(step: "Clicking", words: "Ready", speaking: false))
+        let said = Pill.assistant(.saying(step: "Clicking", words: "Ready"))
         var speaking = live
         speaking.progress = .caption("Ready")
         let caption = try #require(Chat.turns(history: [], live: speaking).last)
@@ -116,7 +116,7 @@ import Testing
         #expect(turn.message(during: countdown)?.text == "Send in Gmail")
         let entries = history { $0.add("send", app: "", at: now, answer: "The full reason.", steps: []) }
         let saved = try #require(Chat.turns(history: entries).last)
-        let failure = saved.message(during: .assistant(.ended(.failed, "Short reason", speaking: false)))
+        let failure = saved.message(during: .assistant(.ended(.failed, "Short reason")))
         #expect(failure?.text == "The full reason.")
         #expect(failure?.state == .ended)
         #expect(saved.message(during: nil)?.state == .saved)
@@ -128,7 +128,7 @@ import Testing
         let preview = "Typing “Please let me know what works f…”"
         var live = Chat.Live(id: 1, request: "reply", steps: ["Clicking"], progress: .typing(full))
         live.record(preview, progress: live.progress)
-        let pill = Pill.assistant(.saying(step: preview, words: "Writing a reply", speaking: false))
+        let pill = Pill.assistant(.saying(step: preview, words: "Writing a reply"))
         let typing = try #require(Chat.turns(history: [], live: live).last)
         let message = typing.message(during: pill)
         #expect(message?.text == full)
@@ -137,11 +137,11 @@ import Testing
         #expect(typing.chips(above: message) == ["Clicking"])
         live.progress = .caption("Ready")
         let spoken = try #require(Chat.turns(history: [], live: live).last)
-        let next = spoken.message(during: .assistant(.saying(step: preview, words: "Ready", speaking: true)))
+        let next = spoken.message(during: .assistant(.saying(step: preview, words: "Ready")))
         #expect(next?.text == "Ready")
         #expect(next?.state == .saying)
         #expect(spoken.message(during: .assistant(.working(preview))) == next)
-        #expect(spoken.message(during: .assistant(.saying(step: preview, words: "   ", speaking: false))) == next)
+        #expect(spoken.message(during: .assistant(.saying(step: preview, words: "   "))) == next)
         #expect(spoken.chips(above: next) == ["Clicking", preview])
     }
 
@@ -149,7 +149,7 @@ import Testing
     func emptySummary(summary: String) throws {
         let entries = history { $0.add("send", app: "", at: now, answer: summary, steps: []) }
         let turn = try #require(Chat.turns(history: entries, now: now).last)
-        let message = turn.message(during: .assistant(.ended(.done, summary, speaking: false)))
+        let message = turn.message(during: .assistant(.ended(.done, summary)))
         #expect(message?.text == "Done")
         #expect(message?.state == .ended)
     }

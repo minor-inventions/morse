@@ -187,7 +187,6 @@ codesign "${sign_flags[@]}" --preserve-metadata=entitlements "$sparkle/XPCServic
 codesign "${sign_flags[@]}" "$sparkle/Autoupdate"
 codesign "${sign_flags[@]}" "$sparkle/Updater.app"
 codesign "${sign_flags[@]}" "$app/Contents/Frameworks/Sparkle.framework"
-codesign "${sign_flags[@]}" "$app/Contents/Frameworks/WebRTC.framework"
 # The vendor hash was checked again on the copied app before signing.
 # Seal the re-signed helper's digest in the outer signature.
 driver="$app/Contents/Helpers/cua-driver"

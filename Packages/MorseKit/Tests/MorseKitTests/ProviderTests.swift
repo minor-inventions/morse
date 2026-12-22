@@ -86,7 +86,6 @@ extension ProviderTests {
         let revision = settings.selectionRevision
         var changed: [Bool] = []
         settings.onSelectionChange = { changed.append($0) }
-        settings.localVoice = .kokoro
         #expect(settings.selectionRevision == revision)
         settings.cloud = .anthropic
         settings.cloud = .openAI

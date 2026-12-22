@@ -35,8 +35,7 @@ struct ProvidersSettingsView: View {
                 .accessibilityLabel("Use defaults from a provider")
             }
             VStack(spacing: 0) {
-                // Voice shows only once there's a second voice to pick.
-                ForEach(ProviderTask.allCases.filter { $0 != .voice || settings.hasChoice(for: .voice) }, id: \.self) {
+                ForEach(ProviderTask.allCases, id: \.self) {
                     task in
                     taskRow(task)
                 }

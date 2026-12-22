@@ -38,6 +38,11 @@ struct ConnectionDetail: View {
                 if item.isServer { Text(settings.title(item)).font(Look.rowTitle) }
                 ConnectionStatus(settings: settings, item: item)
             }
+            Hairline()
+            VStack(alignment: .leading, spacing: Look.Space.x6) {
+                Text("Used for").font(Look.sectionLabel).foregroundStyle(Look.windowHint)
+                Text(attribution)
+            }
             if case .chatGPT = item {
                 ChatGPTAccountField(model: model, item: item, show: show)
             } else if item == .claudeCLI {
@@ -48,11 +53,6 @@ struct ConnectionDetail: View {
                 keyEditor
             }
             if let message { Text(message).settingsNote() }
-            Hairline()
-            VStack(alignment: .leading, spacing: Look.Space.x6) {
-                Text("Used for").font(Look.sectionLabel).foregroundStyle(Look.windowHint)
-                Text(attribution)
-            }
             if item.cloud == .chatGPT && settings.profile(item)?.status == .ready
                 || !settings.recommended(from: item).isEmpty
             {

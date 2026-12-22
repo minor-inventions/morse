@@ -21,13 +21,12 @@
             (
                 "saying",
                 .init(
-                    .acting("Typing “on my way”"), said: "I wrote “On my way!” to Sam. Sending in 3 seconds.",
-                    speaking: true)
+                    .acting("Typing “on my way”"), said: "I wrote “On my way!” to Sam. Sending in 3 seconds.")
             ),
             ("countdown", sendCountdown),
             ("countdown-long", deleteCountdown),
             ("countdown-reduced", reducedCountdown),
-            ("done", .init(.finished("Replied to Sam"), speaking: true)),
+            ("done", .init(.finished("Replied to Sam"))),
             ("failed", .init(.failed("Pick a model for the assistant in Settings"))),
             ("failed-private", .init(.failed(AgentError.privateScreen.line))),
             ("stopped", .init(.stopped("Stopped before Send"))),
@@ -98,11 +97,11 @@
                 pill.showsChat = true
                 for (name, shown, running) in [
                     ("chat", Pill.chat(.ready), false), ("chat-dictating", .chat(.listening), false),
-                    ("chat-typing", .assistant(.saying(step: preview, words: "Opening Gmail", speaking: false)), true),
+                    ("chat-typing", .assistant(.saying(step: preview, words: "Opening Gmail")), true),
                     ("chat-typing-long", .assistant(.working(StepWords.describe(long, nil))), true),
                     ("chat-typing-long-expanded", .assistant(.working(StepWords.describe(long, nil))), true),
-                    ("chat-typing-chip", .assistant(.ended(.done, "Drafted.", speaking: false)), false),
-                    ("chat-typing-chip-expanded", .assistant(.ended(.done, "Drafted.", speaking: false)), false),
+                    ("chat-typing-chip", .assistant(.ended(.done, "Drafted.")), false),
+                    ("chat-typing-chip-expanded", .assistant(.ended(.done, "Drafted.")), false),
                     ("chat-working", .assistant(.working("Typing “see you at 1”")), true),
                     ("chat-midrun", SharedPill.shown(dictation: .idle, session: midrun), true),
                     // An unchanged turn must follow both a tick and a new action at the same second.
@@ -129,12 +128,12 @@
                         "chat-countdown-next-reduced", .assistant(.confirming(label: "Archive in Mail", remaining: 2)),
                         true
                     ),
-                    ("chat-finished", .assistant(.ended(.done, "Sent to Priya.", speaking: false)), false),
+                    ("chat-finished", .assistant(.ended(.done, "Sent to Priya.")), false),
                     (
-                        "chat-two-lines", .assistant(.saying(step: "Opening Calendar", words: answer, speaking: true)),
+                        "chat-two-lines", .assistant(.saying(step: "Opening Calendar", words: answer)),
                         true
                     ),
-                    ("chat-two-lines-finished", .assistant(.ended(.done, answer, speaking: false)), false),
+                    ("chat-two-lines-finished", .assistant(.ended(.done, answer)), false),
                 ] {
                     var history = recent
                     var request = name.hasPrefix("chat-two-lines") ? pair : live
@@ -143,10 +142,10 @@
                         request.steps = running ? ["Opening mail.google.com", "Clicking"] : []
                         request.progress = .typing(StepWords.describe(command, nil, preview: false))
                         request.record(StepWords.describe(command, nil), progress: request.progress)
-                    } else if case .assistant(.saying(_, let words, _)) = shown {
+                    } else if case .assistant(.saying(_, let words)) = shown {
                         request.progress = .caption(words)
                     }
-                    if case .assistant(.ended(_, let reply, _)) = shown {
+                    if case .assistant(.ended(_, let reply)) = shown {
                         let sent = name == "chat-finished"
                         history.add(
                             request.request, app: sent ? "Mail" : "Calendar", answer: reply,
@@ -271,7 +270,6 @@
             let dictation: [String: Pill] = [
                 "lock": .locked("Terminal"), "hint": .hint("⌥Space"), "download": .download(.downloading(0.42)),
                 "problem": .problem(.micWontStart), "problem-fix": .problem(.pasteNotAllowed),
-                "live": .assistant(.live(started: .now, step: "Reading the page")),
                 "chat-new": .chat(.ready), "hold": .listening,
             ]
             if let shown = dictation[name] {

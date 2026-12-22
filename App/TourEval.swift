@@ -2,20 +2,7 @@
     import AppKit
     import MorseModels
     import MorseShell
-    import MorseVoice
     import MorseVisuals
-
-    /// Only fixed synthetic scenes. Record the synthesized PCM, never the microphone.
-    @MainActor private final class TourRecorder: AudioOutput {
-        private let speaker = Speaker(muted: true)
-        var clips = [(start: Date, audio: SpokenAudio)]()
-        func play(_ audio: SpokenAudio) async throws {
-            try await speaker.play(audio)
-            clips.append((.now, audio))
-        }
-        func drain() async { await speaker.drain() }
-        func stop() async { await speaker.stop() }
-    }
 
     extension AppModel {
         private func checkNativeLessons() async throws {
@@ -33,7 +20,6 @@
                     panel.command("Teach me how this works", fromChat: true, inline: flow) != nil,
                     panel.command("Next step", fromChat: true, inline: flow) != nil
                 else { throw VisualError.invalid }
-                panel.startTour(voice: nil)
                 // timing-ok: bounded wait for the silent lesson.
                 for _ in 0..<50 where panel.frame.shot == nil { try await Task.sleep(for: .milliseconds(10)) }
                 guard panel.frame.shot?.index == 1, panel.frame.focus == 1,
@@ -49,8 +35,6 @@
                 report += text + "\n"
                 try? Data(report.utf8).write(to: folder.appendingPathComponent("tour.txt"), options: .atomic)
             }
-            let voice = macVoice
-            note("Local voice \(voice.name)")
             do {
                 try await checkNativeLessons()
                 note("Native PASS crank, gears, stage navigation, revision reset")
@@ -91,7 +75,6 @@
                             source == nil ? "Start the lesson" : "Give me a guided tour", fromChat: true, inline: flow)
                             == lines.joined(separator: "\n")
                     else { throw VisualError.invalid }
-                    panel.startTour(voice: nil)
                     await Task.yield()
                     guard panel.tour != nil else { throw VisualError.invalid }
                     panel.orbit(dx: 20, dy: 0)
@@ -105,25 +88,22 @@
                     guard panel.spatial.ready, panel.command("Walk me through it") != nil else {
                         throw VisualError.invalid
                     }
-                    let output = TourRecorder()
-                    panel.startTour(voice: voice, output: output)
                     let start = Date.now
                     var times = [Double](), indices = [Int]()
-                    var elapsed = [Double]()
+                    var starts = [Double](), durations = [Double]()
                     step = "record"
-                    while panel.tour != nil && -start.timeIntervalSinceNow < 55 {
+                    while panel.tour != nil && -start.timeIntervalSinceNow < Double(lines.count * 12 + 5) {
                         let date = Date.now
                         if let shot = panel.frame.shot,
                             let settings = panel.spatial.parameters["interaction"] as? [String: Any],
                             settings["center"] as? Int == shot.index
                         {
-                            guard panel.frame.focus == shot.index, panel.caption(flow) == lines[shot.index],
-                                output.clips.indices.contains(shot.index),
-                                shot.duration == output.clips[shot.index].audio.seconds
+                            guard panel.frame.focus == shot.index, panel.caption(flow) == lines[shot.index]
                             else { throw VisualError.invalid }
                             if indices.last != shot.index {
                                 indices.append(shot.index)
-                                elapsed.append(shot.start.timeIntervalSince(output.clips[shot.index].start))
+                                starts.append(shot.start.timeIntervalSince(start))
+                                durations.append(shot.duration)
                             }
                         }
                         let image = try await panel.spatial.capture(panel.frame.seconds(date))
@@ -136,30 +116,19 @@
                         // timing-ok: record at up to 15 frames per second.
                         try await Task.sleep(for: .seconds(max(0, 1.0 / 15 + date.timeIntervalSinceNow)))
                     }
-                    step = "sync \(indices) audio=\(output.clips.count)"
-                    guard indices == Array(lines.indices), output.clips.count == lines.count, panel.frame.focus == nil,
-                        panel.frame.shot == nil, panel.tour == nil, let rate = output.clips.first?.audio.sampleRate
+                    guard indices == Array(lines.indices), panel.frame.focus == nil,
+                        panel.frame.shot == nil, panel.tour == nil
                     else { throw VisualError.invalid }
-                    var pcm = [Float]()
-                    for (date, audio) in output.clips {
-                        guard audio.sampleRate == rate, audio.samples.contains(where: { abs($0) > 0.001 }) else {
-                            throw VisualError.invalid
-                        }
-                        let gap = Int(date.timeIntervalSince(start) * rate) - pcm.count
-                        if gap > 0 { pcm.append(contentsOf: repeatElement(0, count: gap)) }
-                        pcm.append(contentsOf: audio.samples)
-                    }
-                    try pcm.withUnsafeBytes { try Data($0).write(to: dir.appendingPathComponent("voice.f32")) }
                     let timeline: [String: Any] = [
-                        "frames": times, "rate": rate, "starts": output.clips.map { $0.start.timeIntervalSince(start) },
-                        "lines": lines, "durations": output.clips.map { $0.audio.seconds },
+                        "frames": times, "starts": starts,
+                        "lines": lines, "durations": durations,
                     ]
                     try JSONSerialization.data(withJSONObject: timeline).write(
                         to: dir.appendingPathComponent("timeline.json"))
                     step = "camera"
                     for j in lines.indices {
                         panel.frame.focus = j
-                        panel.frame.shot = VisualShot(index: j, line: lines[j], audioSeconds: 3)
+                        panel.frame.shot = VisualShot(index: j, line: lines[j])
                         // timing-ok: allow SwiftUI to publish the shot to the worker.
                         try await Task.sleep(for: .milliseconds(100))
                         let wide = try await panel.spatial.capture(1, shotProgress: 0).tiffRepresentation
@@ -170,7 +139,7 @@
                         }
                     }
                     panel.frame.shot = nil
-                    panel.startTour(voice: nil)
+                    _ = panel.prepareLesson(.restart)
                     // timing-ok: wait for the caption-only first shot.
                     for _ in 0..<20 where panel.frame.shot == nil { try await Task.sleep(for: .milliseconds(10)) }
                     guard panel.frame.shot?.index == 0, panel.command("Stop the tour") != nil, panel.tour == nil,
@@ -185,11 +154,11 @@
                     }
                     try issue("Teach me how this works")
                     try issue("Next step")
-                    let interrupted = TourRecorder()
-                    panel.startTour(voice: voice, output: interrupted)
-                    // timing-ok: bounded wait for actual local synthesis.
+                    // timing-ok: bounded wait for the second caption.
                     for _ in 0..<200 where panel.frame.shot == nil { try await Task.sleep(for: .milliseconds(25)) }
-                    guard panel.frame.shot?.index == 1, interrupted.clips.count == 1 else { throw VisualError.invalid }
+                    guard panel.frame.shot?.index == 1, panel.caption(flow) == lines[1] else {
+                        throw VisualError.invalid
+                    }
                     panel.stopTour()
                     try issue("How does that work?")
                     guard panel.tour == nil, panel.frame.shot == nil, panel.lesson?.index == 1 else {
@@ -211,7 +180,6 @@
                     }
                     step = "resume"
                     try issue("Resume the lesson")
-                    panel.startTour(voice: nil)
                     // timing-ok: bounded wait for resumed caption.
                     for _ in 0..<50 where panel.frame.shot == nil { try await Task.sleep(for: .milliseconds(10)) }
                     guard panel.frame.shot?.index == 1, panel.caption(flow) == lines[1] else {
@@ -219,11 +187,11 @@
                     }
                     try issue("Pause the lesson")
                     try issue("Previous step")
-                    guard panel.frame.focus == 0, panel.tour == nil else { throw VisualError.invalid }
+                    guard panel.frame.focus == 0, panel.tour != nil else { throw VisualError.invalid }
                     try issue("End the lesson")
                     guard panel.lesson == nil, panel.frame.focus == nil else { throw VisualError.invalid }
                     note(
-                        "\(i) PASS interruption=1 resume=1 stages=\(indices.count) frames=\(times.count) maxDispatchMS=\(Int(ceil((elapsed.max() ?? 0)*1000)))"
+                        "\(i) PASS interruption=1 resume=1 stages=\(indices.count) frames=\(times.count)"
                     )
                 } catch { note("\(i) FAIL \(step) \(error)") }
             }

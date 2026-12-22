@@ -24,7 +24,6 @@ struct LocalModelList: View {
         if let error = model.speechModels.failure { Text(error).settingsNote() }
         group("Speech to text", "waveform", LocalModelOption.speechOptions(ultraMode: model.speechModels.ultraMode))
         group("Cleanup", "sparkles", LocalModelOption.cleanupOptions)
-        group("Voice", "speaker.wave.2", LocalModelOption.voiceOptions)
         group("Search", "magnifyingglass", [.search])
             .id(LocalAsset.appSearch)
             .sheet(isPresented: $setup) { FileSetupSheet(files: model.localFiles, library: library) }
@@ -86,12 +85,6 @@ struct LocalModelList: View {
                     Button(resume ? "Turn on search" : "Set up…") {
                         if resume { model.localFiles.setEnabled(true) } else { setup = true }
                     }.morseButton()
-                } else if case .voice = option {
-                    if model.assistant.isOn {
-                        InUseLabel()
-                    } else {
-                        Button("Assistant…") { MainWindow.settings.push(.task(.assistant)) }.settingsLink()
-                    }
                 } else if let choice = option.choice {
                     if inUse(choice) {
                         InUseLabel()
@@ -140,7 +133,6 @@ struct LocalModelList: View {
 
     private func protection(_ asset: LocalAsset) -> String {
         switch asset {
-        case .voice: "Turn off Assistant before deleting this voice."
         default: "Choose another model before deleting this one."
         }
     }
@@ -177,7 +169,6 @@ struct LocalModelList: View {
         }
         do {
             try library.remove(asset, inUse: model.localModelUse)
-            if case .voice = asset { model.localVoice = nil }
         } catch {
             problem = "Couldn’t delete " + asset.name + ". Check whether it’s in use and try again."
             Task { await library.refresh() }
@@ -223,7 +214,7 @@ extension AppModel {
     var localModelUse: LocalModelUse {
         LocalModelUse(
             chosen: speechModels.chosen, active: speechModels.active, loading: speechModels.loading?.model,
-            cleanup: current(.cleanup), assistantOn: assistant.isOn, loadingVoice: loadingVoice != nil)
+            cleanup: current(.cleanup))
     }
 }
 
@@ -231,7 +222,6 @@ extension AppModel {
     func ready(_ asset: LocalAsset) -> Bool {
         if asset == .text(.apple) { return LocalTextModel.appleAvailable }
         if let speech = speechModels.active, ProviderChoice.speech(speech).asset == asset { return true }
-        if let voice = localVoice?.pick, .voice(voice) == asset { return true }
         return library.ready.contains(asset)
     }
 

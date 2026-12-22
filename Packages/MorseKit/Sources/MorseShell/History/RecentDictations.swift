@@ -137,7 +137,7 @@ public struct RecentDictations: Sendable, Equatable {
         return true
     }
 
-    /// Preserve turn identity, date and spoken reply when a background review wins.
+    /// Preserve turn identity, date and original reply when a background review wins.
     public mutating func refineVisual(_ original: VisualAttachment, with improved: VisualAttachment) -> Bool {
         guard let i = entries.firstIndex(where: \.isAssistant), entries[i].visual == original,
             improved.parentRevision == original.flow.revision, improved.byteCount <= 32768,

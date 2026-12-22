@@ -1,6 +1,5 @@
 import MorseShell
 import MorseVisuals
-import MorseVoice
 import SwiftUI
 
 @MainActor @Observable final class VisualPanel {
@@ -32,9 +31,7 @@ import SwiftUI
 
     var spatial = SpatialHost()
     var lesson: VisualLesson?
-    var pendingLesson: (cue: UUID, response: String)?
     var tour: Task<Void, Never>?
-    var tourOutput: (any AudioOutput)?
     var cue = UUID() { didSet { stopTour() } }
     func adjust(_ number: Double) {
         cue = UUID()
@@ -212,7 +209,7 @@ import SwiftUI
         return flow.summary
     }
     func update(_ flow: Flow) {
-        if flow.revision != current?.revision { lesson = nil; pendingLesson = nil }
+        if flow.revision != current?.revision { lesson = nil }
         frame.edits = VisualPartEdits()
         stopTour()
         frame.explanation = nil
@@ -306,7 +303,6 @@ import SwiftUI
     func close() {
         draft = nil
         lesson = nil
-        pendingLesson = nil
         cue = UUID()
         window?.orderOut(nil)
         window?.contentView = nil

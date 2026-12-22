@@ -91,7 +91,7 @@ func launch(_ app: String, settings: [String] = []) {
     shell(
         "/usr/bin/open",
         ["--env", "MORSE_LIVE_TEST=1", "--env", "MORSE_LIVE_TRACE=\(traceURL.path)", app]
-            + ["--args", "-assistantLiveEnabled", "NO"] + settings)
+            + ["--args"] + settings)
     // A first launch of a new build can spend minutes compiling the speech model for the Neural
     // Engine; every request said before it's ready would fail.
     var ready = false

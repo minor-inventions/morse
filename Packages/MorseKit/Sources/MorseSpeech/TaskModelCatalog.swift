@@ -1,10 +1,9 @@
 import Foundation
 import MorseCore
 import MorseModels
-import MorseVoice
 
 public enum ProviderTask: String, CaseIterable, Sendable {
-    case speech = "Speech to text", cleanup = "Cleanup", assistant = "Assistant", voice = "Voice"
+    case speech = "Speech to text", cleanup = "Cleanup", assistant = "Assistant"
 }
 
 /// A concrete model, including its billing identity. A draft changes nothing by itself.
@@ -14,7 +13,6 @@ public enum ProviderChoice: Equatable, Sendable {
     case cleanup(CleanupProvider, String, String)
     case planCleanup(UUID, String)
     case localCleanup(LocalTextModel)
-    case voice(LocalVoice)
     case off(ProviderTask)
 
     public var task: ProviderTask {
@@ -22,7 +20,6 @@ public enum ProviderChoice: Equatable, Sendable {
         case .speech: .speech
         case .assistant: .assistant
         case .cleanup, .planCleanup, .localCleanup: .cleanup
-        case .voice: .voice
         case .off(let task): task
         }
     }
@@ -32,7 +29,7 @@ public enum ProviderChoice: Equatable, Sendable {
         case .assistant(let choice): choice.connection.item
         case .cleanup(let provider, _, _): .api(provider)
         case .planCleanup(let id, _): .chatGPT(id)
-        case .speech, .voice, .localCleanup: .onDevice
+        case .speech, .localCleanup: .onDevice
         case .off: nil
         }
     }
@@ -43,7 +40,6 @@ public enum ProviderChoice: Equatable, Sendable {
         case .assistant(let choice): choice.modelID
         case .cleanup(_, let id, _), .planCleanup(_, let id): id
         case .localCleanup(let model): model.rawValue
-        case .voice(let voice): voice.name
         case .off: ""
         }
     }
@@ -52,7 +48,7 @@ public enum ProviderChoice: Equatable, Sendable {
 extension ProviderItem {
     public func supports(_ task: ProviderTask) -> Bool {
         switch task {
-        case .speech, .voice: self == .onDevice
+        case .speech: self == .onDevice
         case .cleanup: supportsModel(.cleanup)
         case .assistant: supportsModel(.assistant)
         }
@@ -103,7 +99,7 @@ extension ProviderSettings {
     /// An unavailable Assistant model must not replace working models in other rows.
     public func problem(for task: ProviderTask) -> String? {
         switch task {
-        case .speech, .voice: return nil
+        case .speech: return nil
         case .assistant: return assistant.selectedItem.flatMap { problem($0) }
         case .cleanup:
             guard cleanup.enabled, let item = cleanup.source else { return nil }
@@ -132,7 +128,6 @@ extension ProviderSettings {
                     return .localCleanup(local)
                 }
             }
-        case .voice: return .voice(assistant.localVoice)
         }
         return .off(task)
     }
@@ -177,7 +172,6 @@ extension ProviderSettings {
             case .speech: return LocalModelOption.speechOptions(ultraMode: ultraMode).compactMap(\.choice)
             case .assistant: return []
             case .cleanup: return LocalModelOption.cleanupOptions.compactMap(\.choice)
-            case .voice: return LocalModelOption.voiceOptions.compactMap(\.choice)
             }
         }
         switch task {
@@ -199,7 +193,7 @@ extension ProviderSettings {
                 ids.insert(saved, at: 0)
             }
             return ids.map { .cleanup(provider, $0, cleanup.address(for: provider)) }
-        case .voice, .speech: return []
+        case .speech: return []
         }
     }
 
@@ -210,7 +204,7 @@ extension ProviderSettings {
     ) -> [ProviderChoice] {
         if item == .onDevice {
             return [
-                .speech(.standard), .localCleanup(appleAvailable ? .apple : .downloaded), .voice(.kokoro),
+                .speech(.standard), .localCleanup(appleAvailable ? .apple : .downloaded),
             ]
         }
         let models: [CleanupModel]
@@ -243,7 +237,7 @@ extension ProviderSettings {
         case .localCleanup(let model): return canSelectLocalCleanup(model)
         case .cleanup(let provider, let id, let address):
             return cleanupID(provider, model: id, address: address) != nil
-        case .voice, .speech: return true
+        case .speech: return true
         case .off(let task): return task == .cleanup || task == .assistant
         }
     }
