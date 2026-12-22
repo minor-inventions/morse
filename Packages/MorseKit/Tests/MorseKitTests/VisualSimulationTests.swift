@@ -40,6 +40,12 @@ import Testing
         #expect(parse("Halve the valve opening") == .multiply(2, 0.5))
         #expect(parse("Set fuel to 90 percent") == .set(1, 0.9))
         #expect(parse("What if the compressor fails?") == .failure(true))
+        let question = "Show me what happens if that component fails?"
+        #expect(
+            SimulationCommand.parse(question, controls: [], failure: "Compressor", subject: "compressor")
+                == .failure(true))
+        #expect(SimulationCommand.parse(question, controls: [], failure: "Compressor", subject: "Fan") == nil)
+        #expect(SimulationCommand.parse(question, controls: [], failure: nil, subject: "Fan") == nil)
         #expect(parse("Repair the compressor") == .failure(false))
         #expect(parse("Compare that with normal operation") == .compare)
         #expect(parse("Restore normal operation") == .reset)

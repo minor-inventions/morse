@@ -132,9 +132,45 @@
         const first=ray.intersectObjects(meshes,false)[0];
         return first ? stage(first.object,names) : -1;
     }
+    // A mesh may share its original material with unedited siblings. Never mutate that material.
+    const copies=new WeakMap();
+    function styled(source,index,edit){
+        let entries=copies.get(source);
+        if(!entries){entries=new Map();copies.set(source,entries)}
+        let material=entries.get(index);
+        if(!material){material=source.clone();entries.set(index,material)}
+        else material.copy(source);
+        if(edit.color!=null)material.color?.setHex(edit.color);
+        if(edit.opacity<1){
+            material.transparent=true;
+            material.opacity=source.opacity*edit.opacity;
+            material.depthWrite=false;
+        }
+        return material;
+    }
+    // Sample part-local transforms separately, then run the ordinary update last for the camera,
+    // lighting, controls and all other meshes. The worker accepts at most four named parts.
+    function retime(time,value,options){
+        const poses=[];
+        if(options.stalled || !options.edits)return poses;
+        const names=options.names;
+        options.edits.forEach((edit,i)=>{
+            if(edit.rate==null || (edit.rate===1 && !edit.offset))return;
+            update(time*edit.rate+edit.offset,value,options.values??[.5,.5],options.result);
+            scene.traverse(node=>{
+                if(stage(node,names)===i)poses.push([node,node.position.clone(),node.quaternion.clone(),node.scale.clone()]);
+            });
+        });
+        return poses;
+    }
     // Apply user transforms only for this sample, after the animation update.
-    function arrange(nodes,anchors,names,options){
+    function arrange(nodes,anchors,names,options,poses){
         const undo=[];
+        for(const [node,p,q,s] of poses){
+            const pos=node.position.clone(),rot=node.quaternion.clone(),scale0=node.scale.clone();
+            node.position.copy(p);node.quaternion.copy(q);node.scale.copy(s);
+            undo.push(()=>{node.position.copy(pos);node.quaternion.copy(rot);node.scale.copy(scale0)});
+        }
         const centers=names.map(name=>anchors.find(a=>a.userData.label===name)?.getWorldPosition(new THREE.Vector3()));
         const mean=new THREE.Vector3();
         for(const p of centers)if(p)mean.add(p);
@@ -151,7 +187,13 @@
         }
         for(const node of nodes){
             const i=stage(node,names);
-            if(node.geometry && (options.hidden?.includes(i) || (options.solo>=0 && options.solo!==i))){
+            const edit=options.edits?.[i];
+            if(node.geometry && node.material && edit && (edit.color!=null || (edit.opacity>0 && edit.opacity<1))){
+                const source=node.material;
+                node.material=Array.isArray(source)?source.map(m=>styled(m,i,edit)):styled(source,i,edit);
+                undo.push(()=>{node.material=source});
+            }
+            if(node.geometry && (edit?.opacity===0 || options.hidden?.includes(i) || (options.solo>=0 && options.solo!==i))){
                 if(node.visible){node.visible=false;undo.push(()=>{node.visible=true})}
             }
             if(options.explode && offsets[i] && stage(node.parent,names)!==i){
@@ -161,7 +203,7 @@
                 undo.push(()=>node.position.copy(prior));
             }
         }
-        return ()=>{for(const restore of undo)restore()};
+        return ()=>{for(let i=undo.length-1;i>=0;i--)undo[i]()};
     }
     let overlay;
     // Keep detached callouts on their own assembly as it translates. Preserve the authored
@@ -454,6 +496,7 @@
             const fit=!fitted && scene.userData.autoFit!==false;
             let lens=1.95;
             function sample(time,value,measure){
+                const poses=measure?[]:retime(time,value,options);
                 update(options.stalled ? 0 : time,value,options.values ?? [.5,.5],options.result);
                 let count=0,triangles=0;
                 const anchors=[],nodes=[];
@@ -473,8 +516,8 @@
                 const gl=renderer.getContext(), w=960*4;
                 if(gl.isContextLost())throw Error();
                 const raw=new Uint8Array(w*480), pixels=new Uint8Array(raw.length);
-                const restore=nodes.length && (options.explode || options.hidden?.length || options.solo>=0)
-                    ? arrange(nodes,anchors,names,options) : null;
+                const restore=nodes.length && (options.edits || options.explode || options.hidden?.length || options.solo>=0)
+                    ? arrange(nodes,anchors,names,options,poses) : null;
                 // Deterministic six-second dolly arc. Exclude it from motion and
                 // slider audits so camera motion cannot pass a static subject.
                 const arc=!options.stalled && scene.userData.cameraArc===true && !options.audit && scene.userData.orbit!==true
@@ -551,7 +594,7 @@
                 for(let i=0;i<480;i++)pixels.set(raw.subarray(i*w,(i+1)*w),(479-i)*w);
                 const visible=anchors.filter(a=>{
                     const i=names.indexOf(a.userData.label);
-                    return !options.hidden?.includes(i) && (!(options.solo>=0)||options.solo===i);
+                    return options.edits?.[i]?.opacity!==0 && !options.hidden?.includes(i) && (!(options.solo>=0)||options.solo===i);
                 });
                 const output=options.bare ? pixels : annotate(pixels,visible,camera,focus,options.failure,shot);
                 const selected=options.hit ? pick(options.hit,names,nodes.filter(n=>n.isMesh && n.visible && stage(n,names)>=0)) : null;

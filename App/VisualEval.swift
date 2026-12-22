@@ -7,6 +7,9 @@
     extension AppModel {
         /// Opt-in, fixed synthetic requests only. No access to chat, computer actions or screen pixels.
         func evaluateVisuals(in folder: URL) async {
+            if let mode = ProcessInfo.processInfo.environment["MORSE_PART_EDITS"] {
+                return await evaluateParts(folder, live: mode == "live")
+            }
             if let selection = ProcessInfo.processInfo.environment["MORSE_CONVERSATIONS"] {
                 return await evaluateConversations(folder, selection: selection)
             }

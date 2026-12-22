@@ -37,7 +37,8 @@ struct SceneSurface: View {
                 if let data = scene.preview, let image = NSImage(data: data) {
                     context.draw(Image(nsImage: image), in: CGRect(x: 0, y: 0, width: 720, height: 360))
                 }
-            case .crank, .gears, .assembly: pen.linkage(scene, value, t, frame.focus)
+            case .crank, .gears, .assembly:
+                pen.linkage(scene, value, frame.edits.linkageTime(t), frame.focus, frame.edits)
             case .pendulum, .orbit, .spring, .wheel, .bounce: pen.mechanics(scene, value, t)
             case .canvas: if let d = scene.document { pen.layers(d, value, t, frame, scene.highlight) }
             case .jazz: pen.poster(scene, Int(value))
@@ -86,14 +87,18 @@ struct ScenePen {
         let names = scene.objectNames
         let index = frame.focus ?? scene.highlight
         let active = index.flatMap { names.indices.contains($0) ? names[$0].lowercased() : nil }
+        let indices = Dictionary(uniqueKeysWithValues: names.enumerated().map { ($0.element.lowercased(), $0.offset) })
         for m in scene.marks ?? [] {
+            let style = m.part.flatMap { indices[$0.lowercased()] }.flatMap { frame.edits.styles[$0] }
+            if style?.opacity == 0 { continue }
             var pen = self
             pen.g.translateBy(x: (m.dx ?? 0) * v / 100, y: (m.dy ?? 0) * v / 100)
-            let rgb = Int(m.color.dropFirst(), radix: 16) ?? 0
+            let rgb = Int(style?.color ?? String(m.color.dropFirst()), radix: 16) ?? 0
             let c = frame.tint(
                 Color(
                     red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255))
-            if m.pulse == true && t != 0 { pen.g.opacity = 0.75 + 0.25 * cos(t * 3) }
+            pen.g.opacity = style?.opacity ?? 1
+            if m.pulse == true { pen.g.opacity *= 0.75 + 0.25 * cos((style?.time(t) ?? t) * 3) }
             let p = m.p
             if let active, m.part?.lowercased() == active {
                 let path = Path(m.outline(at: 0))

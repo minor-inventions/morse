@@ -283,7 +283,7 @@ import MorseVisuals
 extension VisualSession {
     /// Describe only the public labels and connections of the active revision.
     public static func explainDrawing(
-        _ request: String, visual: VisualAttachment, revision: UUID?, selected: Int?,
+        _ request: String, visual: VisualAttachment, revision: UUID?, selected: Int?, viewNotes: [String] = [],
         planner: any Planner, allowed: @MainActor () -> Bool
     ) async -> String? {
         let flow = visual.flow
@@ -306,6 +306,7 @@ extension VisualSession {
             notes += flow.edges.map { "\($0.from) → \($0.to)" }
         }
         notes.append(flow.summary)
+        notes += viewNotes.map { "Current view: " + $0 }
         return await explain(
             request, title: flow.title, stages: notes, selected: focus, planner: planner, allowed: allowed)
     }

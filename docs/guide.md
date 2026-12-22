@@ -632,6 +632,18 @@ Zoom follows the selected part as it moves. Showing all parts resets the camera
 and visibility while keeping your speed and sliders. If several labels match,
 use the full name.
 
+On the current drawing, try “Make the fan transparent”, “Make it purple”,
+“Remove the casing”, “Slow down just the rotor”, “Undo last edit” or
+“Reset part edits”. Morse can edit named parts of generated 3D scenes,
+illustrations, canvas layers, gears and crank mechanisms locally. Removing
+a part hides it. Undo remembers up to 16 edits. Independent motion can be
+paused, resumed, halved or doubled. Meshed gears and the piston linkage
+change speed together so they stay connected. Failure demonstrations
+require a simulation that models the named failure.
+
+These changes belong to the open drawing. Export a PNG or GIF to keep
+them before closing, replacing or regenerating the drawing.
+
 For ten minutes after a drawing, while it is still the latest assistant reply, ask
 “Tell me about server B” or “What does that arrow mean?” in chat or by voice.
 Morse can answer without changing the drawing. Up to four explanations stay
@@ -981,7 +993,8 @@ Morse goes online for these purposes:
   your words and eligible recent conversation text to your selected assistant.
   For questions and edits on the active drawing, this can include the last
   four drawing exchanges, the subject you named, object names, initial positions,
-  colors and the selected part’s notes.
+  colors and the selected part’s notes. Drawing questions can also include
+  current part colors, opacity, visibility and playback rates from local edits.
   A model-assisted edit also sends the latest diagram including its labels, states, connections,
   vector geometry and control definitions. Slider movements stay local.
   On supported Macs the optional illustration button passes the title and

@@ -89,6 +89,14 @@ struct SpatialSurface: NSViewRepresentable {
         else { return }
         let stage = state.focus.flatMap { scene.narration.indices.contains($0) ? scene.narration[$0] : nil }
         var input = state.interaction.input(scene, spread: spread)
+        if !state.edits.styles.isEmpty {
+            input["edits"] = scene.narration.indices.map { i -> [String: Any] in
+                guard let style = state.edits.styles[i] else { return [:] }
+                var entry: [String: Any] = ["opacity": style.opacity, "rate": style.rate, "offset": style.offset]
+                if let hex = style.color, let color = Int(hex, radix: 16) { entry["color"] = color }
+                return entry
+            }
+        }
         if let shot = state.shot, !reduced {
             input["center"] = shot.index
             input["duration"] = shot.duration

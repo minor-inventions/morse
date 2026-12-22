@@ -37,7 +37,7 @@ extension Scene {
         }
     }
 
-    public func object(at point: CGPoint, value: Double) -> Int? {
+    public func object(at point: CGPoint, value: Double, hidden: Set<Int> = []) -> Int? {
         guard kind == .art, let marks, CGRect(x: 0, y: 0, width: 720, height: 360).contains(point) else { return nil }
         for mark in marks.reversed() {
             let path = mark.outline(at: value)
@@ -47,7 +47,9 @@ extension Scene {
                     strokingWithWidth: max(8, mark.width ?? 2), lineCap: .round, lineJoin: .round, miterLimit: 1) : path
             guard area.contains(point) else { continue }
             guard let part = mark.part else { return nil }
-            return objectNames.firstIndex { $0.lowercased() == part.lowercased() }
+            let index = objectNames.firstIndex { $0.lowercased() == part.lowercased() }
+            if let index, hidden.contains(index) { continue }
+            return index
         }
         return nil
     }

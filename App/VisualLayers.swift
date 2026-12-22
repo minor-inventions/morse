@@ -4,6 +4,7 @@ import MorseVisuals
 import SwiftUI
 
 struct VisualFrame {
+    var edits = VisualPartEdits()
     var interaction = SpatialInteraction()
     var values: [String: Double] = [:]
     var origin = Date.now
@@ -50,14 +51,19 @@ extension ScenePen {
     func layers(_ doc: CanvasDocument, _ v: Double, _ time: Double, _ frame: VisualFrame, _ highlight: Int?) {
         var values = frame.values
         if let first = doc.controls.first { values[first.id] = v }
-        for (index, pose) in doc.frame(seconds: time, values: values).enumerated() {
+        for (index, original) in doc.frame(seconds: time, values: values).enumerated() {
+            let style = frame.edits.styles[index]
+            if style?.opacity == 0 { continue }
+            let adjusted = style?.time(time) ?? time
+            let pose = adjusted == time ? original : doc.frame(seconds: adjusted, values: values)[index]
             let layer = pose.layer, p = layer.points
             let colors = layer.colors.map { hex -> Color in
-                let n = Int(hex.dropFirst(), radix: 16) ?? 0
+                let n = Int(style?.color ?? String(hex.dropFirst()), radix: 16) ?? 0
                 return frame.tint(
                     Look.Artwork.rgb(n))
             }
             var pen = self
+            pen.g.opacity = style?.opacity ?? 1
             pen.g.translateBy(x: pose.dx, y: pose.dy)
             let pivot = layer.motion?.pivot
             if let pivot {

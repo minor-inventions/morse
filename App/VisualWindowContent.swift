@@ -100,7 +100,8 @@ struct VisualWindowContent: View {
                                 let local = CGPoint(
                                     x: (point.x - proxy.size.width / 2) / scale + 360,
                                     y: (point.y - proxy.size.height / 2) / scale + 180)
-                                canvas.selectPart(scene.object(at: local, value: canvas.value))
+                                canvas.selectPart(
+                                    scene.object(at: local, value: canvas.value, hidden: canvas.frame.edits.hidden))
                             }
                         } else {
                             drawing.fitted(in: proxy.size)
@@ -201,7 +202,9 @@ struct InlineVisual: View {
                         flow: flow, value: spread, state: playback, host: detached ? canvas.spatial : inlineHost,
                         onExport: { canvas.cue = UUID() })
                 } else {
-                    VisualMenu(flow: flow, onExport: { if latest { canvas.cue = UUID() } })
+                    VisualMenu(
+                        flow: flow, value: active ? spread : nil, state: playback,
+                        onExport: { if latest { canvas.cue = UUID() } })
                 }
             }
             if latest && !detached {
@@ -217,7 +220,8 @@ struct InlineVisual: View {
                             .id(flow.revision).allowsHitTesting(false)
                             .frame(width: ChatCardGlass.textWidth, height: ChatCardGlass.textWidth / 2)
                         } else {
-                            VisualDrawing(flow).fitted(in: CGSize(width: ChatCardGlass.textWidth, height: 180))
+                            VisualDrawing(flow, value: spread, frame: playback).fitted(
+                                in: CGSize(width: ChatCardGlass.textWidth, height: 180))
                         }
                     }
                     .background(

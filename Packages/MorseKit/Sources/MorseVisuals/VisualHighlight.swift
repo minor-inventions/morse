@@ -15,7 +15,7 @@ extension Scene {
         }
     }
 
-    func matching(_ name: String) -> [Int] {
+    public func matching(_ name: String) -> [Int] {
         let names = targets
         let exact = names.indices.filter { names[$0].lowercased() == name }
         if let spatial = spatialMatches(name) { return spatial }
