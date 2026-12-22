@@ -473,8 +473,13 @@ about a particular window, bring it forward and click the pill or hold the Assis
 shortcut. Morse doesn’t read its own windows. Above the
 message field you’ll see your recent requests, the steps Morse took (click to expand them)
 and its replies. A request sent from the card
-keeps the card in view until you click away or another app takes focus. The last message shows what Morse is doing or saying in softer
-text. Its reply appears in the same place in white.
+keeps the card in view until you click away or another app takes focus. The current action appears beside a spinning arc.
+In Background mode, click the step count to see earlier actions above it. Click again
+to fold them. When Morse replies, the steps fold into a gray activity line below the reply.
+Actions allowed through a countdown stay visible there. The countdown records an attempt,
+so check the reply for the outcome. Amber means Morse needs an answer. Stopped tasks
+stay gray and failures appear in red. With history on, new stopped and failed requests
+keep that status in local history.
 
 **Reply while Morse works.** In Background mode the message field stays open. While
 the card is open, Morse asks apps it opens along the way to stay in the background.

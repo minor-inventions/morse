@@ -78,7 +78,8 @@ resume setup once using the current grants. Use `MORSE_TEST_REOPEN=1` instead to
 the Screen Recording restart without resuming setup.
 
 For chat, use `just snapshots "$PWD/.context/composer" --here MORSE_SNAPSHOT_COMPOSER=1`.
-It captures drafts, waveform, progress and question states in both appearances and
+It captures drafts, waveform, activity, countdown and question states in both appearances,
+checks that expanding live and completed timelines keeps the step count in place, and
 sends synthetic keystrokes directly to the panel with a stubbed send action.
 
 For unattended pill frames use `just snapshots <folder> MORSE_SNAPSHOT_FILM=only`.

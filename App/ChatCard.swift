@@ -5,7 +5,7 @@ import SwiftUI
 
 /// The conversation on the card: one turn per request, with room between turns; your words
 /// on the right as light pills, Morse's on the left as plain text, and the steps it took as
-/// small chips grouped by message once the run ends (except steps a countdown let through).
+/// a timeline per request. Steps a countdown let through stay visible when folded.
 /// The newest turn sits at the bottom, by the composer; older ones scroll away under the card's
 /// top edge.
 struct ChatBubbles: View {
@@ -17,7 +17,6 @@ struct ChatBubbles: View {
     let answering: Bool
     /// As tall as its turns, up to the card's height, rather than always that tall.
     var fits = false
-    @State private var unfolded: Set<String> = []
     @State private var tall: CGFloat = 0
 
     @State private var position = ScrollPosition(edge: .bottom)
@@ -25,17 +24,15 @@ struct ChatBubbles: View {
     private var viewport: CGFloat { CardInset.chatHeight - (composing ? model.composerGrowth : 0) }
     var body: some View {
         let currentPill = model.chatPill
-        let locked = !model.canExpand || (!composing && model.expansion.open == nil)
+        let locked = !model.canExpand || (!composing && model.expansion.open == nil && model.expansion.timeline == nil)
         ScrollView {
             VStack(spacing: Look.Space.x24) {
                 ForEach(turns) { turn in
                     let current = turn.id == turns.last?.id ? currentPill : nil
                     TurnView(
-                        turn: turn, unfolded: unfolded.contains(turn.id), answers: answering ? turn.choices : [],
+                        turn: turn, answers: answering ? turn.choices : [],
                         message: turn.message(during: current), model: model
-                    ) {
-                        if unfolded.contains(turn.id) { unfolded.remove(turn.id) } else { unfolded.insert(turn.id) }
-                    }
+                    )
                 }
             }
             .frame(width: ChatCardGlass.textWidth)
@@ -85,11 +82,9 @@ struct ChatBubbles: View {
 /// and when the reply is a question, its answers to click.
 private struct TurnView: View {
     let turn: Chat.Turn
-    let unfolded: Bool
     let answers: [String]
     let message: Chat.Message?
     let model: PillPanel.Model
-    let toggle: () -> Void
 
     var body: some View {
         VStack(spacing: Look.Space.x8) {
@@ -99,88 +94,43 @@ private struct TurnView: View {
                     .foregroundStyle(Look.capsuleInk.opacity(0.85))
                     .padding(.horizontal, Look.Space.x8)
                     .padding(.vertical, Look.Space.x2)
-                    .chipFill()
+                    .background(Look.capsuleInk.opacity(0.10), in: Capsule())
                     .padding(.bottom, Look.Space.x8)
             }
-            ForEach(Array(turn.segments(above: message).enumerated()), id: \.offset) { _, segment in
+            let segments = turn.segments(above: message)
+            ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
                 Request(text: segment.request).frame(maxWidth: .infinity, alignment: .trailing)
-                steps(segment).frame(maxWidth: .infinity, alignment: .leading)
+                let last = index == segments.count - 1
+                if last && !turn.live, let visual = turn.visual, let canvas = model.canvas {
+                    InlineVisual(
+                        visual: visual, canvas: canvas,
+                        latest: turn.id == model.chat.last?.id || model.chat.last?.aboutDrawing == visual.flow.revision)
+                }
+                VStack(spacing: Look.Space.x8) {
+                    if last, !turn.live, let message { MessageRow(turn: turn, message: message, model: model) }
+                    ChatActivity(
+                        turn: turn, segment: segment, index: index,
+                        progress: last && message?.inProgress == true ? message : nil,
+                        status: last ? turn.status(during: turn.id == model.chat.last?.id ? model.chatPill : nil) : nil,
+                        model: model)
+                }
+                .onGeometryChange(for: CGSize?.self) { proxy in
+                    last && message?.state == .ended ? proxy.size : nil
+                } action: { size in
+                    guard let size, model.showsChat, case .assistant(.ended) = model.stage.pill else { return }
+                    model.drawn = CGSize(
+                        width: size.width, height: min(CardInset.chatHeight, size.height + Look.Space.x16))
+                }
             }
             if turn.live, let draft = model.canvas?.draft, draft.inline, draft.turn == turn.id {
                 DraftCard(draft: draft)
-            } else if let visual = turn.visual, let canvas = model.canvas {
-                InlineVisual(
-                    visual: visual, canvas: canvas,
-                    latest: turn.id == model.chat.last?.id || model.chat.last?.aboutDrawing == visual.flow.revision)
             }
-            if let message { MessageRow(turn: turn, message: message, model: model) }
+            if turn.live, let message, !message.inProgress { MessageRow(turn: turn, message: message, model: model) }
             if !answers.isEmpty {
                 Answers(answers: answers, choose: model.answer)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-    }
-
-    /// Live, each step as it happens. Ended, one chip per group (click to unfold), and
-    /// any step a countdown let through on its own line, so it stays in sight.
-    @ViewBuilder private func steps(_ segment: Chat.Turn.Segment) -> some View {
-        let chips = segment.steps
-        if !chips.isEmpty && (turn.live || unfolded || chips.count == 1) {
-            VStack(alignment: .leading, spacing: Look.Space.x4) {
-                ForEach(chips.indices, id: \.self) { index in
-                    let step = chips[index]
-                    if let full = turn.fullTyping[index] {
-                        ChatTypingStep(id: .init(turn: turn.id, index: index), full: full, live: false, model: model) {
-                            text, expanded in
-                            Chip(text: text, risky: false, expanded: expanded)
-                        }
-                    } else if unfolded {
-                        Button(action: toggle) { Chip(text: step, risky: StepWords.isGoingAhead(step)) }
-                            .buttonStyle(.plain)
-                            .accessibilityHint("Hides the steps")
-                    } else {
-                        Chip(text: step, risky: StepWords.isGoingAhead(step))
-                    }
-                }
-            }
-            .background {
-                // The gaps between chips can also fold a group made entirely of typing steps.
-                if unfolded { Color.clear.contentShape(Rectangle()).onTapGesture(perform: toggle) }
-            }
-        } else if !chips.isEmpty {
-            VStack(alignment: .leading, spacing: Look.Space.x4) {
-                Button(action: toggle) { Chip(text: Chat.folded(chips.count), risky: false) }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Shows each step")
-                ForEach(segment.riskyIndices, id: \.self) {
-                    Chip(text: chips[$0], risky: true)
-                }
-            }
-        }
-    }
-}
-
-/// A step: small and quiet, so the conversation reads first. One a countdown let through
-/// is marked.
-private struct Chip: View {
-    let text: String
-    let risky: Bool
-    var expanded = false
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: CardInset.chipGap) {
-            Image(systemName: risky ? "exclamationmark.triangle.fill" : "checkmark")
-                .foregroundStyle(risky ? Look.warning : Look.success)
-                .frame(width: CardInset.chipIcon)
-            Text(text)
-                .lineLimit(expanded ? nil : 1)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .font(Look.detailLabel)
-        .foregroundStyle(Look.capsuleInk.opacity(0.85))
-        .padding(.horizontal, CardInset.chipPadding)
-        .padding(.vertical, Look.Space.x4)
-        .modifier(ChipFill(expanded: expanded))
     }
 }
 
@@ -238,8 +188,8 @@ private struct Request: View {
     }
 }
 
-/// Progress and the answer share a single reply row. Only the ink changes as work ends.
-private struct MessageRow: View {
+/// Progress and the final answer use the same typography and wrapping rules.
+struct MessageRow: View {
     let turn: Chat.Turn
     let message: Chat.Message
     let model: PillPanel.Model
@@ -264,10 +214,10 @@ private struct MessageRow: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        // The countdown and ending use the pill’s click area. Typing steps report their own.
+        // An ending is measured together with its activity footer above.
         // Both sit immediately above the transcript's bottom inset.
         .onGeometryChange(for: CGSize?.self) { geometry in
-            message.state == .saved ? nil : geometry.size
+            message.state == .saved || message.state == .ended ? nil : geometry.size
         } action: { size in
             guard let size, model.showsChat, case .assistant = model.stage.pill else { return }
             model.drawn = CGSize(width: size.width, height: min(CardInset.chatHeight, size.height + Look.Space.x16))
@@ -284,7 +234,8 @@ private struct MessageRow: View {
             .hidden()
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: message.state == .saying ? .bottomLeading : .topLeading) {
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: !working || reduceMotion)) { context in
+                TimelineView(.animation(minimumInterval: 1 / 30, paused: message.state != .saying || reduceMotion)) {
+                    context in
                     Text(text)
                         .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(ink(at: context.date))
@@ -299,7 +250,7 @@ private struct MessageRow: View {
 
     private func ink(at date: Date) -> AnyShapeStyle {
         let primary = CardVoices.morseInk
-        guard message.inProgress else { return AnyShapeStyle(primary) }
+        guard message.state == .saying else { return AnyShapeStyle(primary) }
         let secondary = primary.opacity(0.7)
         guard !reduceMotion else { return AnyShapeStyle(secondary) }
         // The highlight starts and ends beyond the text so the repeat is invisible.
@@ -313,32 +264,11 @@ private struct MessageRow: View {
     }
 }
 
-extension View {
-    /// A step's or a day's faint fill on the card, a little stronger with Increase Contrast.
-    fileprivate func chipFill() -> some View { modifier(ChipFill()) }
-}
-
-private struct ChipFill: ViewModifier {
-    var expanded = false
-    @Environment(\.solidAssistantControls) private var solid
-
-    func body(content: Content) -> some View {
-        let fill = Color.white.opacity(solid ? 0.16 : 0.08)
-        if expanded {
-            content.background(fill, in: RoundedRectangle(cornerRadius: Look.Radius.md))
-        } else {
-            content.background(fill, in: Capsule())
-        }
-    }
-}
-
 /// The card's own sizes: the chat 360 pt tall above the composer, your pills at most 70% of
 /// the card's width.
 @MainActor enum CardInset {
-    static let chipPadding = Look.Space.x8
     static let chipIcon = Look.Space.x16
-    static let chipGap = Look.Space.x4
-    static let chipTextWidth = ChatCardGlass.textWidth - 2 * chipPadding - chipIcon - chipGap
+    static let chipTextWidth = ChatCardGlass.textWidth - chipIcon - Look.Space.x8
     static let chatHeight: CGFloat = 360
     static let bubbleWidth: CGFloat = 280
 }

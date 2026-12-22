@@ -6,6 +6,37 @@ import Testing
 @testable import MorseShell
 
 @Suite struct ChatTypingTests {
+    @Test("A timeline follows its correction while steps arrive and folds when the reply lands")
+    func timeline() {
+        let id = Chat.StepID(turn: "1", index: 1)
+        let first = Chat.StepID(turn: "1", index: 0)
+        let initial = Chat.turns(history: [], live: .init(id: 1, request: "Draft", steps: ["Open", "Find"]))
+        let later = Chat.turns(history: [], live: .init(id: 1, request: "Draft", steps: ["Open", "Find", "Type"]))
+        var state = Chat.Expansion()
+        state.toggleTimeline(id, steps: 1..<2)
+        state.update(from: initial, to: later)
+        #expect(state.showsTimeline(id, steps: 1..<3))
+        #expect(!state.showsTimeline(first, steps: 0..<1))
+        state.update(
+            from: later, to: [.init(id: "1", request: "Draft", steps: ["Open", "Find", "Type"], reply: "Done")])
+        #expect(state.timeline == nil)
+    }
+
+    @Test("Folding a timeline closes only the expanded typing inside that segment")
+    func timelineTyping() {
+        let item = Chat.StepID(turn: "1", index: 2)
+        let id = Chat.StepID(turn: "1", index: 1)
+        var state = Chat.Expansion(open: item)
+        #expect(state.showsTimeline(id, steps: 2..<4))
+        state.toggleTimeline(.init(turn: "1", index: 0), steps: 0..<2)
+        #expect(state.open == item)
+        state.toggleTimeline(id, steps: 2..<4)
+        #expect(state.open == nil)
+        #expect(!state.showsTimeline(id, steps: 2..<4))
+        state.update(from: [], to: [])
+        #expect(state.timeline == nil)
+    }
+
     private let text = String(repeating: "Send the draft to Priya. ", count: 12) + "private tail"
 
     @Test("Only clipped typing can expand, and the ellipsis stays inside the quote")
