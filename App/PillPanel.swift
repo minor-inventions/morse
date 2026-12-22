@@ -13,7 +13,7 @@ final class PillPanel {
     static let chatShadowRoom: CGFloat = 64
     static let size = CGSize(width: 520, height: 500 + chatShadowRoom)
     /// The pill's own room: tall enough for the card, and for a problem that takes two lines.
-    static let room: CGFloat = 112
+    static let room: CGFloat = 170
 
     let model = Model()
     private let bottom: BottomPill

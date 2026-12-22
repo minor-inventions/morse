@@ -20,6 +20,11 @@ macOS 26 and later and a tinted material on earlier systems.
 Reduce Transparency or Increase Contrast gives the mark a solid background and a white outline.
 The voice levels move inside the capsule without resizing its glass.
 
+Recovery keeps the face on the left and grows upward. A clipboard fallback needs
+only the ⌘V hint. A failed transcription shows the configured shortcut. Permission
+and model problems include a settings action under the explanation. The notch
+retains its compact inline controls.
+
 The resting bottom pill has a 100 × 30 pt entry target. Once expanded, only the
 visible capsule keeps it open. A pointer exit starts the 150 ms collapse immediately.
 While expanded, Morse also checks the pointer every 100 ms in case it missed a move.
@@ -91,7 +96,7 @@ ease-out at 150 ms. The old face always leaves in 100 ms. These are `MotionDurat
 | working → copied | show Copied instead and ⌘V (revisions keep the preview and selection instructions) for five seconds without taking focus, then return to idle | change shape, then shrink |
 | working → idle, nothing heard | shrinks straight to the faint mark | shrink |
 | listening or hands-free → idle (Esc) | shrinks straight to the faint mark | shrink |
-| anything → problem | grows (from idle) or changes shape (mid-dictation) into the message, its fix button and ✕ | grow or change shape |
+| anything → problem | grows into the outcome and ✕, with guidance below and Open Settings only when a settings fix exists | grow or change shape |
 | problem → idle (✕, or fixed) | shrinks to the faint mark | shrink |
 | idle ↔ hover | the eyes open beside Message Morse or the shortcut, then close on exit | hover |
 | idle ↔ lock (secure input) | the faint capsule turns light and narrows around the lock | change shape |

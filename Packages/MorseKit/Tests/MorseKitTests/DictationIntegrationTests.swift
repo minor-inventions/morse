@@ -114,7 +114,10 @@ import Testing
         #expect(result.cleanup == nil)
         var recovered: [String] = []
         let notice = await pipeline.recoverInterrupted(
-            samples, prepared: prepared, mayCopy: { true }, copy: { recovered.append($0) })
+            samples, prepared: prepared, mayCopy: { true },
+            copy: {
+                recovered.append($0); return true
+            })
         #expect(notice == .micInterrupted(copied: true))
         #expect(recovered == ["Um useState without the logs."])
         #expect(await provider.sent.isEmpty)

@@ -121,6 +121,13 @@ two windows, tabs or fields in the same app process apart. If the microphone sto
 delivering audio, Morse tries to recover what it heard locally. It tells you whether
 it copied partial text. It never pastes the fragment, sends it to cleanup or adds it to History.
 
+**Recovering a dictation.** The bottom pill shows **Partial text copied** only when
+the clipboard accepted the fragment. Press ⌘V and check where the text ends. If
+Morse couldn’t transcribe your words, use the shortcut shown to dictate again.
+When a permission blocks dictation, **Open Settings** takes you to the relevant
+pane. For private dictation, **Nothing copied or pasted** means you’ll need to
+dictate again after allowing access. Click × to dismiss the message.
+
 **Format as you speak.** Finish a dictation with a separate sentence such as
 “Can you turn that into bullet points?” or “Make that shorter.” Morse uses a
 local model to edit the words in that recording before pasting. Try “Make that a list”, “Bullet points please”

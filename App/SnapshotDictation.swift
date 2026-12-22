@@ -81,6 +81,27 @@
             try? await Task.sleep(for: .milliseconds(350))
             save(panel, "pill-dictation-inserted" + look)
             await capture("clipboard", .copied("An example."))
+            let oldKey = m.holdKey
+            let oldFix = m.fix, oldDismiss = m.dismiss
+            var fixes = 0, dismissals = 0
+            m.holdKey = "⌥Space"
+            m.fix = { fixes += 1 }
+            m.dismiss = { dismissals += 1 }
+            await capture("app-change", .problem(.pasteAppChanged))
+            await capture("transcription", .problem(.transcribeFailed))
+            click(m.drawn.width / 2 - 24, m.drawn.height / 2)
+            await capture("partial", .problem(.micInterrupted(copied: true)))
+            await capture("disconnected", .problem(.micInterrupted(copied: false)))
+            await capture("access", .problem(.pasteNotAllowed))
+            await capture("private", .problem(.privatePasteNotAllowed))
+            click(-m.drawn.width / 2 + 92, 26)
+            if fixes != 1 || dismissals != 1 {
+                Log.make("snapshots").error(
+                    "snapshot failed for recovery controls, fixes \(fixes), dismissals \(dismissals)")
+            }
+            m.holdKey = oldKey
+            m.fix = oldFix
+            m.dismiss = oldDismiss
             var history = RecentDictations()
             history.add(
                 "When should we leave for Sunrise Point?", app: "Morse",

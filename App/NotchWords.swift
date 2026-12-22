@@ -28,7 +28,7 @@ struct NotchWords: View {
             case .cleaning(let provider): below { line(Pill.cleaningMessage(provider: provider)) }
             case .problem(let problem):
                 below {
-                    ProblemFace(problem: problem, model: model, marked: false)
+                    ProblemFace(problem: problem, model: model)
                         .padding(.horizontal, Look.Space.x8).frame(height: 40)
                 }
             case .copied(let text, let revision): below { copied(text, revision: revision) }
@@ -123,7 +123,7 @@ private struct NotchChat: View {
             switch pill {
             case .chat(let compose): ComposeFace(compose: compose, model: model)
             case .problem(let problem):
-                ProblemFace(problem: problem, model: model, marked: false).padding(
+                ProblemFace(problem: problem, model: model).padding(
                     [.horizontal, .bottom], Look.Space.x12)
             case .download(let download): DownloadFace(download: download).padding(.bottom, Look.Space.x12)
             default: EmptyView()

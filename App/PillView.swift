@@ -194,11 +194,9 @@ private struct PillFace: View {
             if case .copied(let text, let revision) = pill {
                 if !revision {
                     HStack(spacing: Look.Space.x8) {
-                        Image(systemName: "clipboard").accessibilityHidden(true)
+                        DesktopCompanion(state: .awake, reduced: model.reduceOverride)
                         Text("Copied instead")
-                        Text("⌘V").padding(.horizontal, Look.Space.x6).padding(.vertical, Look.Space.x4)
-                            .background(
-                                Look.capsuleInk.opacity(0.14), in: RoundedRectangle(cornerRadius: Look.Radius.sm))
+                        PasteKey()
                     }
                     .font(Look.bodyMedium).foregroundStyle(Look.capsuleInk)
                     .padding(.horizontal, Look.Space.x16).frame(height: 42)
@@ -232,7 +230,7 @@ private struct PillFace: View {
                 }
             }
         case .problem:
-            if case .problem(let problem) = pill { ProblemFace(problem: problem, model: model) }
+            if case .problem(let problem) = pill { RecoveryFace(problem: problem, model: model) }
         case .hint:
             let key: String = if case .hint(let key) = pill { key } else { model.key }
             let message = Pill.hintMessage(key: key, tapKey: model.key)
@@ -273,15 +271,8 @@ private struct PillFace: View {
 struct ProblemFace: View {
     let problem: Problem
     let model: PillPanel.Model
-    /// The notch has the mark beside the camera already.
-    var marked = true
-
     var body: some View {
         HStack(spacing: 8) {
-            if marked {
-                Mark.problem.view(height: Look.Space.x16).foregroundStyle(Look.capsuleInk)
-                    .accessibilityHidden(true)
-            }
             // Two lines rather than cut off mid-sentence.
             Text(problem.message)
                 .font(Look.callout)

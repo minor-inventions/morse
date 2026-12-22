@@ -43,18 +43,36 @@ private struct UnexpectedCleanup: Cleanup {
         let pipeline = Pipeline(speech: speech, cleanup: UnexpectedCleanup(), skipsCleanText: false)
         var copied: [String] = []
         let notice = await pipeline.recoverInterrupted(
-            samples, prepared: prepared, mayCopy: { true }, copy: { copied.append($0) })
+            samples, prepared: prepared, mayCopy: { true },
+            copy: {
+                copied.append($0); return true
+            })
         #expect(await speech.heard == samples)
         #expect(copied == ["Um open AppModel"])
         #expect(notice.message == "Microphone disconnected. Partial text copied.")
         #expect(notice.fix == nil)
     }
 
+    @Test("A rejected clipboard write never offers an unrelated paste")
+    func rejectedCopy() async {
+        var attempted = false
+        let notice = await Pipeline(speech: LocalSpeech("A partial sentence")).recoverInterrupted(
+            samples, prepared: prepared, mayCopy: { true },
+            copy: { _ in
+                attempted = true; return false
+            })
+        #expect(attempted)
+        #expect(notice == .micInterrupted(copied: false))
+    }
+
     @Test("A private take is discarded before the speech model")
     func secret() async {
         let speech = LocalSpeech("Must not be heard")
         let notice = await Pipeline(speech: speech).recoverInterrupted(
-            samples, prepared: prepared, mayCopy: { false }, copy: { _ in Issue.record("Copied a secret") })
+            samples, prepared: prepared, mayCopy: { false },
+            copy: { _ in
+                Issue.record("Copied a secret"); return false
+            })
         #expect(await speech.heard.isEmpty)
         #expect(notice.message == "Microphone disconnected. Nothing copied.")
     }
@@ -64,7 +82,10 @@ private struct UnexpectedCleanup: Cleanup {
         var secure = false
         let speech = LocalSpeech("Must not be copied") { secure = true }
         let notice = await Pipeline(speech: speech).recoverInterrupted(
-            samples, prepared: prepared, mayCopy: { !secure }, copy: { _ in Issue.record("Copied a secret") })
+            samples, prepared: prepared, mayCopy: { !secure },
+            copy: { _ in
+                Issue.record("Copied a secret"); return false
+            })
         #expect(secure)
         #expect(notice == .micInterrupted(copied: false))
     }
@@ -74,7 +95,10 @@ private struct UnexpectedCleanup: Cleanup {
         let speech = LocalSpeech("Never copied") { withUnsafeCurrentTask { $0?.cancel() } }
         let job = Task {
             await Pipeline(speech: speech).recoverInterrupted(
-                samples, prepared: prepared, mayCopy: { true }, copy: { _ in Issue.record("Copied after cancellation") }
+                samples, prepared: prepared, mayCopy: { true },
+                copy: { _ in
+                    Issue.record("Copied after cancellation"); return false
+                }
             )
         }
         #expect(await job.value == .micInterrupted(copied: false))
@@ -87,7 +111,9 @@ private struct UnexpectedCleanup: Cleanup {
         let speech = LocalSpeech("Invented words")
         let notice = await Pipeline(speech: speech).recoverInterrupted(
             Array(repeating: level, count: count), prepared: prepared, mayCopy: { true },
-            copy: { _ in Issue.record("Copied silence") })
+            copy: { _ in
+                Issue.record("Copied silence"); return false
+            })
         #expect(await speech.heard.isEmpty)
         #expect(notice == .micInterrupted(copied: false))
     }
