@@ -121,10 +121,11 @@ public struct SpatialProgram: Sendable {
             instructions: """
                 Create a beautiful animated interactive Three.js r160 scene. Return only JavaScript.
                 First line must be a JSON comment like // {"title":"Jet","summary":"The fan accelerates air.","control":"Thrust (%)"}
-                For mechanisms add a "stages" array to that same JSON object, with 2 to 4 short teaching sentences
+                For mechanisms and models with identifiable parts add a "stages" array to that same JSON object, with 2 to 4 short teaching sentences
                 in functional order like "Fan: The blades draw air into the inlet." Give each corresponding part
                 a userData.label matching the text before the colon exactly. No other labels.
                 For selection also set userData.part to the SAME label on each actual 3D group or mesh of that part.
+                Use distinct names for similar objects, including left or right only if accurate in the initial view. Preserve labels across edits.
                 Each stage must have a visible mesh. Use Object3D label anchors at real part centers, tracking translation but not spin. Never move
                 geometry to place a label. Do not use labels for decorations.
                 If multiple controls are useful or requested add "extras":["Airflow","Glow"] to the header with

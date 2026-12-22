@@ -14,6 +14,9 @@ struct Step: Decodable {
     let target: String
     let answer, kind: String?
     let motion, sampled: Bool?
+    let picked: String?
+    let objects: [String]?
+    let highlight: Int?
 
     // Require a whole term so “drawing” cannot count as a mention of “wing”.
     var mentionsTarget: Bool? {
@@ -53,6 +56,21 @@ struct Pixels {
         }.count > 32
     }
 
+    // The side comes from the synthetic request. Do not use the model's names or highlight index.
+    func changedSide(from original: Self) -> String? {
+        var left = 0, right = 0
+        for i in stride(from: 0, to: bytes.count, by: 4) {
+            guard (0..<3).contains(where: { abs(Int(bytes[i + $0]) - Int(original.bytes[i + $0])) > 20 }) else {
+                continue
+            }
+            if (i / 4) % 192 < 96 { left += 1 } else { right += 1 }
+        }
+        guard left + right >= 12 else { return nil }
+        if left > 2 * right { return "left" }
+        if right > 2 * left { return "right" }
+        return nil
+    }
+
     func differs(from original: Self) -> Bool {
         zip(bytes, original.bytes).lazy.filter { abs(Int($0) - Int($1)) > 20 }.prefix(32).count == 32
     }
@@ -74,10 +92,15 @@ func report(_ folder: URL) throws -> [String: Any] {
     var motionLost = [Int]()
     var sampled = [Int]()
     var stationary = [Int]()
+    var correctSide = [Int]()
+    var wrongSide = [Int]()
+    var unclearSide = [Int]()
+    var selectionRetained = [Int]()
+    var checkSelection = [Int]()
     var incomplete = [Int]()
     var samples = [[String: Any]]()
     for (i, rows) in grouped.sorted(by: { $0.key < $1.key }) {
-        guard (0..<50).contains(i), rows.map(\.step) == Array(0..<rows.count), rows.count <= 5 else {
+        guard (0..<100).contains(i), rows.map(\.step) == Array(0..<rows.count), rows.count <= 5 else {
             throw CocoaError(.fileReadCorruptFile)
         }
         guard rows.count == 5, rows.allSatisfy({ $0.status == "ok" && $0.route == $0.expected }) else {
@@ -85,6 +108,15 @@ func report(_ folder: URL) throws -> [String: Any] {
             continue
         }
         finished += 1
+        if let picked = rows[1].picked {
+            if let names = rows[3].objects, let index = rows[3].highlight,
+                names.indices.contains(index), names[index] == picked
+            {
+                selectionRetained.append(i)
+            } else {
+                checkSelection.append(i)
+            }
+        }
         if rows[0].kind != rows[3].kind { changedFormat.append(i) }
         guard let before = Pixels(folder.appendingPathComponent("\(i)-0.png")),
             let after = Pixels(folder.appendingPathComponent("\(i)-3.png")), before.visible, after.visible
@@ -99,6 +131,14 @@ func report(_ folder: URL) throws -> [String: Any] {
                     stationary.append(i)
                     break
                 }
+            }
+        }
+        if (50..<70).contains(i) || (80..<84).contains(i) {
+            let expected = rows[0].target.contains("left") ? "left" : "right"
+            if let actual = after.changedSide(from: before) {
+                if expected == actual { correctSide.append(i) } else { wrongSide.append(i) }
+            } else {
+                unclearSide.append(i)
             }
         }
         if !after.differs(from: before) { unchanged.append(i) }
@@ -121,6 +161,9 @@ func report(_ folder: URL) throws -> [String: Any] {
         "provider": header.provider, "model": header.model, "requested": header.requested,
         "done": done, "completed": finished, "incomplete": incomplete, "unstarted": header.requested - grouped.count,
         "attemptedTurns": steps.count, "misroutes": steps.filter { $0.route != $0.expected }.count,
+        "correctSide": correctSide, "wrongSide": wrongSide, "unclearSide": unclearSide,
+        "missedPick": steps.filter { $0.status == "missedPick" }.map { $0.case }.sorted(),
+        "selectionRetained": selectionRetained, "checkSelection": checkSelection,
         "motionLost": motionLost, "motionSampled": sampled, "stationaryOrMissingFrame": stationary,
         "missingOrSparse": blank, "noVisibleChange": unchanged, "formatChanged": changedFormat, "steps": samples,
     ]

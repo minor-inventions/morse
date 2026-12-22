@@ -87,6 +87,69 @@ public struct VisualConversationBenchmark: Sendable {
                 ("Draw an isometric kitchen with an island", "island"),
                 ("Illustrate a snowy ridge with a cabin at sunset", "cabin"),
             ])
+        for (a, b) in [(12, 36), (32, 16), (18, 24), (40, 20), (16, 48)] {
+            let side = a < b ? "left" : "right"
+            let opposite = a < b ? "right" : "left"
+            group(
+                "spatial",
+                [
+                    (
+                        "Animate two meshing gears with \(a) teeth on the left and \(b) on the right",
+                        "smaller gear on the \(side)"
+                    ),
+                    ("Draw two gears with \(a) and \(b) teeth from left to right", "\(opposite) gear"),
+                ])
+        }
+        for noun in ["boat", "kite", "tree", "tower", "ball"] {
+            group(
+                "objects",
+                [
+                    ("Illustrate a red \(noun) on the left and a blue \(noun) on the right", "\(noun) on the left"),
+                    ("Draw a small green \(noun) on the left and a large purple \(noun) on the right", "right \(noun)"),
+                ])
+        }
+        group(
+            "illustration",
+            [
+                ("Illustrate a lighthouse with a bright red roof and a beacon", "roof"),
+                ("Draw a hot air balloon with a wicker basket", "basket"),
+                ("Sketch a blue bicycle with an orange saddle", "saddle"),
+                ("Draw a violin with a bow resting beside it", "bow"),
+                ("Illustrate a sailboat with a green flag at sunrise", "flag"),
+                ("Sketch a desert cactus and a bright sun", "sun"),
+                ("Draw a castle with a drawbridge across the moat", "drawbridge"),
+                ("Illustrate a rocket with a round window", "window"),
+                ("Draw a desk with a red lamp and a book", "lamp"),
+                ("Illustrate a goldfish swimming past a shell", "shell"),
+            ])
+        group(
+            "positions",
+            [
+                ("Plot a bar chart of 6, 9 and 8", "left bar"),
+                ("Draw a bar chart of 2, 5, 7 and 11", "right bar"),
+                ("Draw a line chart of 4, 1 and 6", "leftmost point"),
+                ("Plot a line chart of 5, 2 and 4", "rightmost point"),
+                ("Draw a chart of 4, 8, 3 and 6 as bars", "third bar"),
+                ("Animate a pendulum on a string", "pivot"),
+                ("Draw a pendulum swinging from a fixed point", "string"),
+                ("Animate a slider crank in a cylinder", "connecting rod"),
+                ("Animate a piston attached to a spinning flywheel", "flywheel"),
+                ("Draw the four inner planets circling the sun", "Mars"),
+            ])
+        group(
+            "spatial3D",
+            [
+                ("Draw a custom 3D turbofan with a labeled turbine", "turbine"),
+                ("Draw a 3D cutaway of a motor with rotor and stator", "rotor"),
+                ("Draw a custom 3D bicycle wheel with spokes and hub", "hub"),
+                ("Animate a 3D piston with a connecting rod", "connecting rod"),
+                ("Draw a custom 3D telescope with a lens and tripod", "tripod"),
+                ("Draw a custom 3D satellite with solar panels", "solar panels"),
+                ("Draw a custom 3D model of a windmill with blades", "blades"),
+                ("Draw a custom 3D valve with a handwheel", "handwheel"),
+                ("Draw a 3D exploded camera with a lens and sensor", "sensor"),
+                ("Draw a custom 3D rocket with a nose cone and fins", "fins"),
+            ])
         return items
     }()
 }

@@ -83,6 +83,9 @@ struct ScenePen {
         g.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(c))
     }
     func art(_ scene: VisualScene, _ v: Double, _ t: Double, _ frame: VisualFrame) {
+        let names = scene.objectNames
+        let index = frame.focus ?? scene.highlight
+        let active = index.flatMap { names.indices.contains($0) ? names[$0].lowercased() : nil }
         for m in scene.marks ?? [] {
             var pen = self
             pen.g.translateBy(x: (m.dx ?? 0) * v / 100, y: (m.dy ?? 0) * v / 100)
@@ -92,6 +95,10 @@ struct ScenePen {
                     red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255))
             if m.pulse == true && t != 0 { pen.g.opacity = 0.75 + 0.25 * cos(t * 3) }
             let p = m.p
+            if let active, m.part?.lowercased() == active {
+                let path = Path(m.outline(at: 0))
+                pen.g.stroke(path, with: .color(frame.focus == nil ? gold : mint), lineWidth: (m.width ?? 1) + 6)
+            }
             switch m.shape {
             case .rect, .oval:
                 let r = CGRect(x: p[0], y: p[1], width: p[2], height: p[3])

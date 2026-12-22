@@ -5,17 +5,24 @@ import SwiftUI
 @MainActor enum VisualReview {
     static func inspect(_ scene: VisualScene) -> String? {
         guard scene.kind == .canvas || scene.kind == .art else { return nil }
-        func pixels(_ v: Double, _ t: Double, values: [String: Double] = [:]) -> Data? {
+        func pixels(_ v: Double, _ t: Double, values: [String: Double] = [:], plain: Bool = false) -> Data? {
             var state = VisualFrame()
             state.paused = t
             state.values = values
-            let renderer = ImageRenderer(content: SceneSurface(scene: scene, value: v, animate: false, frame: state))
+            let renderer = ImageRenderer(
+                content: SceneSurface(
+                    scene: plain ? scene.withoutHighlight : scene, value: v, animate: false, frame: state))
             renderer.scale = 0.5
             guard let image = renderer.cgImage, let bytes = image.dataProvider?.data else { return nil }
             return bytes as Data
         }
         guard let base = pixels(scene.initial, 0), base.contains(where: { $0 != 0 }) else {
             return "The first frame is empty. Place visible shapes inside the artboard."
+        }
+        if scene.highlight != nil {
+            guard let plain = pixels(scene.initial, 0, plain: true), plain != base else {
+                return "Highlight is not visible in the rendered drawing."
+            }
         }
         if scene.hasMotion {
             let duration = scene.document?.duration ?? 3

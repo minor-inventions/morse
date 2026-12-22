@@ -27,14 +27,34 @@
                 var memory = VisualConversation()
                 var history = RecentDictations()
                 var original: Data?
+                let mode = ProcessInfo.processInfo.environment["MORSE_PICK_OBJECTS"]
+                let picking = item.category == "objects" && (mode == "1" || mode == "nearby")
+                var probes = 0
+                var focus: Int?
                 for (step, turn) in item.turns.enumerated() {
-                    let (request, expected) = turn
+                    let (prompt, expected) = turn
+                    let request = picking && step == 1 ? "What is this?" : prompt
                     let allowed = { @MainActor in !Task.isCancelled && self.assistant.selectionRevision == generation }
                     guard allowed() else { return }
                     let context = VisualRoute.context(history: history.entries)
                     let route = VisualRoute.choose(request, context: context, entry: .chat)
                     let last = history.entries.first?.visual
-                    let planner = memory.planner(base, for: last, route: route, request: request, context: context)
+                    if picking, step == 1, let scene = last?.flow.scene {
+                        let x = item.target.contains("left") ? 180.0 : 540.0
+                        // Synthetic pointer probes only. Never use part names to choose the hit.
+                        let points =
+                            mode == "nearby"
+                            ? [(0, 0), (0, -40), (0, 40), (-40, -40), (40, -40), (-40, 0), (40, 0)] : [(0, 0)]
+                        for (dx, dy) in points {
+                            probes += 1
+                            focus = scene.object(
+                                at: CGPoint(x: x + Double(dx), y: 180 + Double(dy)), value: scene.initial)
+                            if focus != nil { break }
+                        }
+                    }
+                    let part = focus.flatMap { last?.flow.scene?.objectNames[$0] }
+                    let planner = memory.planner(
+                        base, for: last, route: route, request: request, context: context, focus: focus)
                     let start = ContinuousClock.now
                     var row: [String: Any] = [
                         "case": i, "category": item.category, "step": step, "route": route.rawValue,
@@ -45,10 +65,15 @@
                         note(row)
                     }
                     guard route == expected else { row["status"] = "misrouted"; return }
+                    if picking, step == 1 {
+                        row["probes"] = probes
+                        guard let part else { row["status"] = "missedPick"; return }
+                        row["picked"] = part
+                    }
                     if route == .explain, let last {
                         guard
                             let answer = await VisualSession.explainDrawing(
-                                request, visual: last, revision: memory.revision, selected: nil, planner: planner,
+                                request, visual: last, revision: memory.revision, selected: focus, planner: planner,
                                 allowed: allowed)
                         else { return }
                         row["answer"] = answer
@@ -59,7 +84,7 @@
                         ) {
                             await VisualSession(inspect: VisualReview.inspect).respond(
                                 request, entry: .chat, context: context, history: history, planner: planner,
-                                conversation: memory,
+                                conversation: memory, selectedPart: part,
                                 allowed: allowed)
                         }
                         guard allowed() else { row["status"] = "cancelled"; return }
@@ -77,6 +102,12 @@
                         let file = folder.appendingPathComponent("\(i)-\(step).png")
                         do { try png.write(to: file, options: .atomic) } catch { row["status"] = "write"; return }
                         row["summary"] = visual.flow.summary
+                        if let scene = visual.flow.scene {
+                            row["objects"] =
+                                scene.kind == .generated
+                                ? scene.narration.map { String($0.prefix { $0 != ":" }) } : scene.targets
+                            if scene.kind == .art { row["positions"] = scene.objectNotes }
+                        }
                         row["motion"] = visual.flow.scene?.hasMotion == true
                         if let scene = visual.flow.scene, scene.hasMotion, scene.kind != .generated {
                             var frame = VisualFrame()
@@ -93,7 +124,10 @@
                         if let index = visual.flow.scene?.highlight { row["highlight"] = index }
                         row["kind"] = visual.flow.scene?.kind.rawValue ?? "graph"
                         if let original { row["changed"] = png != original } else { original = png }
-                        memory.bind(visual, replacing: last?.flow.revision, edit: route == .edit ? request : nil)
+                        memory.bind(
+                            visual, replacing: last?.flow.revision, edit: route == .edit ? request : nil,
+                            selectedPart: part)
+                        focus = nil
                     }
                     row["status"] = "ok"
                 }

@@ -23,6 +23,7 @@ extension Scene {
     }
     public var narration: [String] {
         switch kind {
+        case .art: return objectNotes
         case .generated: return program == nil ? [] : labels ?? []
         case .engine: return Self.stages
         case .assembly: return parts?.map { $0.note ?? $0.label } ?? []

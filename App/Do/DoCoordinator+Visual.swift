@@ -95,7 +95,10 @@ extension DoCoordinator {
             }
             let focus = canvas.current?.revision == last?.flow.revision ? canvas.frame.focus : nil
             let selectedPart = focus.flatMap { index -> String? in
-                guard let parts = last?.flow.scene?.targets, parts.indices.contains(index) else { return nil }
+                guard let scene = last?.flow.scene else { return nil }
+                let parts =
+                    scene.kind == .generated ? scene.narration.map { String($0.prefix { $0 != ":" }) } : scene.targets
+                guard parts.indices.contains(index) else { return nil }
                 return parts[index]
             }
             let followUp = conversation.planner(

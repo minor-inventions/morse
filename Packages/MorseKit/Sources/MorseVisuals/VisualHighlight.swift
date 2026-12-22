@@ -3,6 +3,7 @@ import Foundation
 extension Scene {
     public var targets: [String] {
         switch kind {
+        case .art: objectNames
         case .crank: ["flywheel", "connecting rod", "piston", "cylinder"]
         case .gears: (values ?? []).indices.map { "gear \($0+1)" }
         case .canvas: document?.layers.map { $0.id } ?? []
@@ -17,8 +18,12 @@ extension Scene {
     func matching(_ name: String) -> [Int] {
         let names = targets
         let exact = names.indices.filter { names[$0].lowercased() == name }
+        if let spatial = spatialMatches(name) { return spatial }
         if !exact.isEmpty { return exact }
         switch kind {
+        case .art:
+            // “Basket” should match “wicker basket”, without selecting “basket ropes”.
+            return names.indices.filter { names[$0].lowercased().hasSuffix(" " + name) }
         case .canvas:
             guard let layers = document?.layers else { return [] }
             return layers.indices.filter { layers[$0].label?.lowercased() == name }
