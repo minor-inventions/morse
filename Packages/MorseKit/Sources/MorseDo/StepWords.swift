@@ -4,8 +4,13 @@ import MorseCore
 /// The pill uses short previews. The chat can show a complete step.
 public enum StepWords {
     /// The step a countdown let through: kept in sight in the chat after the run.
-    public static func goingAhead(_ target: String) -> String { "Going ahead: \(target)" }
-    public static func isGoingAhead(_ step: String) -> Bool { step.hasPrefix("Going ahead: ") }
+    private static let countdownPrefix = "Going ahead: "
+    public static func goingAhead(_ target: String) -> String { countdownPrefix + target }
+    public static func isGoingAhead(_ step: String) -> Bool { step.hasPrefix(countdownPrefix) }
+    public static func countdownTarget(_ step: String) -> String? {
+        guard isGoingAhead(step) else { return nil }
+        return String(step.dropFirst(countdownPrefix.count))
+    }
 
     public static func describe(_ command: AgentCommand, _ observation: Sight?, preview: Bool = true) -> String {
         switch command {

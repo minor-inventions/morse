@@ -17,10 +17,10 @@ public enum Chat {
         public let driving: Bool
         /// Nil while it runs.
         public let reply: String?
+        public let interruption: RecentDictations.Interruption?
         public let visual: VisualAttachment?
         public let aboutDrawing: UUID?
-        /// Under way: its steps show one by one as they happen. Once it ends they fold into
-        /// one chip per message, with steps a countdown let through still in sight.
+        /// Under way, the action anchors the timeline. Afterward the reply comes first.
         public let live: Bool
         private let progress: AgentSession.ChatProgress?
         /// When the reply asks the user to choose: the answers, as buttons under it. Only on
@@ -31,13 +31,15 @@ public enum Chat {
             id: String, day: String? = nil, request: String, steps: [String], reply: String?,
             visual: VisualAttachment? = nil, aboutDrawing: UUID? = nil, live: Bool = false,
             progress: AgentSession.ChatProgress? = nil, choices: [String] = [],
-            fullTyping: [Int: String] = [:], driving: Bool = false, corrections: [RecentDictations.Correction] = []
+            fullTyping: [Int: String] = [:], driving: Bool = false, corrections: [RecentDictations.Correction] = [],
+            interruption: RecentDictations.Interruption? = nil
         ) {
             self.id = id
             self.day = day
             self.request = request
             self.steps = steps
             self.reply = reply
+            self.interruption = interruption
             self.visual = visual
             self.aboutDrawing = aboutDrawing
             self.live = live
@@ -83,9 +85,25 @@ public enum Chat {
             return steps[...]
         }
 
+        public enum Status: Equatable, Sendable { case stopped, failed, waiting }
+
+        /// A countdown permits an attempt. It cannot establish delivery or success.
+        public func status(during pill: Pill?) -> Status? {
+            if case .assistant(.ended(let ending, _)) = pill {
+                if ending == .failed { return .failed }
+                if ending == .stopped { return .stopped }
+            }
+            if interruption == .failed { return .failed }
+            if interruption == .stopped { return .stopped }
+            return choices.isEmpty ? nil : .waiting
+        }
+
         public struct Segment {
             public let request: String
             public let steps: ArraySlice<String>
+            public var countdownLabels: [String] {
+                steps.compactMap(StepWords.countdownTarget)
+            }
             public var riskyIndices: [Int] { steps.indices.filter { StepWords.isGoingAhead(steps[$0]) } }
         }
 
@@ -195,7 +213,8 @@ public enum Chat {
                 Turn(
                     id: "\(entry.id)", day: label(for: entry.date), request: entry.text, steps: entry.steps ?? [],
                     reply: reply, visual: entry.visual, choices: offered?.buttons ?? [],
-                    fullTyping: entry.fullTyping ?? [:], corrections: entry.corrections ?? []))
+                    fullTyping: entry.fullTyping ?? [:], corrections: entry.corrections ?? [],
+                    interruption: entry.interruption))
         }
         if let revision = turns.last?.visual?.flow.revision {
             turns += drawingReplies.filter { $0.aboutDrawing == revision }.suffix(shown - 2)

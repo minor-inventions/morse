@@ -14,6 +14,9 @@ public struct RecentDictations: Sendable, Equatable {
         }
     }
 
+    /// Only explicit non-success endings. Older entries have no outcome metadata.
+    public enum Interruption: String, Codable, Sendable { case failed, stopped }
+
     public struct Entry: Identifiable, Sendable, Equatable, Codable {
         public let id: Int
         public let text: String
@@ -30,6 +33,7 @@ public struct RecentDictations: Sendable, Equatable {
         /// For a request Morse carried out (Do it): each step as the pill showed it, and
         /// `answer` is Morse's reply. Nil for a dictation or a question; absent in older files.
         public let steps: [String]?
+        public let interruption: Interruption?
         /// Complete typing steps by index, under the same local history controls as their
         /// previews. Older files have only previews.
         public let fullTyping: [Int: String]?
@@ -39,7 +43,7 @@ public struct RecentDictations: Sendable, Equatable {
         public init(
             id: Int, text: String, app: String, bundleID: String?, date: Date, answer: String? = nil,
             steps: [String]? = nil, fullTyping: [Int: String]? = nil, corrections: [Correction] = [],
-            visual: VisualAttachment? = nil
+            visual: VisualAttachment? = nil, interruption: Interruption? = nil
         ) {
             self.id = id
             self.text = text
@@ -49,6 +53,7 @@ public struct RecentDictations: Sendable, Equatable {
             self.answer = answer
             self.visual = visual
             self.steps = steps
+            self.interruption = interruption
             self.corrections = corrections.isEmpty ? nil : corrections
             self.fullTyping = fullTyping?.isEmpty == false ? fullTyping : nil
         }
@@ -114,13 +119,13 @@ public struct RecentDictations: Sendable, Equatable {
     public mutating func add(
         _ text: String, app: String, bundleID: String? = nil, at date: Date = .now, answer: String? = nil,
         steps: [String]? = nil, fullTyping: [Int: String]? = nil, corrections: [Correction] = [],
-        visual: VisualAttachment? = nil
+        visual: VisualAttachment? = nil, interruption: Interruption? = nil
     ) {
         count += 1
         entries.insert(
             Entry(
                 id: count, text: text, app: app, bundleID: bundleID, date: date, answer: answer, steps: steps,
-                fullTyping: fullTyping, corrections: corrections, visual: visual), at: 0)
+                fullTyping: fullTyping, corrections: corrections, visual: visual, interruption: interruption), at: 0)
         prune(now: date)
     }
 

@@ -129,6 +129,8 @@
                         "chat-countdown-next-reduced", .assistant(.confirming(label: "Archive in Mail", remaining: 2)),
                         true
                     ),
+                    ("chat-stopped", .assistant(.ended(.stopped, "Stopped before sending.")), false),
+                    ("chat-failed", .assistant(.ended(.failed, "Mail lost its connection.")), false),
                     ("chat-finished", .assistant(.ended(.done, "Sent to Priya.")), false),
                     (
                         "chat-two-lines", .assistant(.saying(step: "Opening Calendar", words: answer)),
@@ -139,7 +141,8 @@
                     if composerOnly
                         && ![
                             "chat", "chat-dictating", "chat-working", "chat-countdown",
-                            "chat-finished", "chat-typing-long", "chat-typing-long-expanded",
+                            "chat-stopped", "chat-failed", "chat-finished", "chat-typing-long",
+                            "chat-typing-long-expanded",
                             "chat-typing-chip-expanded",
                         ].contains(name)
                     {
@@ -169,6 +172,19 @@
                     let panel = snapshotPill(shown, level: 0.6)
                     try? await Task.sleep(for: .milliseconds(name == "chat" ? 950 : 500))
                     save(panel, "pill-\(name)\(look)")
+                    if name == "chat-finished" {
+                        let anchor = pill.model.typingAreas.map(\.maxY).max()
+                        pill.model.expansion.toggleTimeline(
+                            .init(turn: step.turn, index: 0), steps: request.steps.indices)
+                        try? await Task.sleep(for: .milliseconds(400))
+                        save(panel, "pill-chat-finished-expanded\(look)")
+                        if abs((anchor ?? -100) - (pill.model.typingAreas.map(\.maxY).max() ?? 0)) >= 2 {
+                            Log.make("snapshots").error("snapshot failed for completed activity anchor")
+                        }
+                        pill.show(.chat(.ready))
+                        try? await Task.sleep(for: .milliseconds(500))
+                        save(panel, "pill-chat-completed-open\(look)")
+                    }
                     if name == "chat-working" {
                         // Open the composer during the same run, then expand above its live row.
                         pill.show(.chat(.ready), progress: shown)

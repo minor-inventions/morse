@@ -166,7 +166,11 @@ reopens the card on click except during a countdown. Each correction sits above
 the steps that follow it.
 The live action has a small spinning arc and a trailing step count when earlier steps exist.
 Click the count to unfold a timeline above the action. It folds again at the end of the run.
-Actions a countdown let through stay visible in amber even when folded. Captions use the
+After the reply, the activity line (`App/ChatActivity.swift`) shows a neutral label at left
+and the step count at right. Unfolding adds the timeline between reply and label.
+Each countdown target stays visible even when folded. It indicates permission to proceed,
+without implying success. Stopped tasks stay neutral. Failures use the danger color and
+pending choices use amber. Entries without a recorded outcome stay neutral. Captions use the
 full width below the count and shimmer gently. Reduce Motion replaces the arc with a static ellipsis, keeps captions
 still and removes the unfold animation. Progress wraps to two lines, keeping the start
 of a step or the latest words of a caption in view. A cut typing step
@@ -175,7 +179,7 @@ click again to fold it. The same applies to a completed typing step. During Driv
 the user's own input still stops the task. The same countdown buttons appear in that
 row. If the pointer was over an expandable step when the countdown appeared, the action
 button waits 350 ms before accepting a click intended for that step. The × and Esc work
-immediately. The full reply appears in white in the same place. In Drive mode, a question
+immediately. The full reply appears in white above the activity line. In Drive mode, a question
 brings back the composer and any answer buttons. For other replies, click the reply
 to bring back the composer.
 What Morse says never becomes a step. Its closing words, or the last thing it said,

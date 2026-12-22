@@ -20,6 +20,17 @@ import Testing
         return recent.entries
     }
 
+    @Test("Only pending choices ask for attention and each correction keeps its own countdown targets")
+    func activityStatus() {
+        let turn = Chat.Turn(
+            id: "1", request: "Send", steps: ["Going ahead: Send", "Going ahead: Archive", "Going ahead: Move"],
+            reply: "Which folder?", choices: ["A", "B"], corrections: [.init("File it", afterSteps: 1)])
+        #expect(turn.status(during: nil) == .waiting)
+        #expect(turn.status(during: .assistant(.ended(.stopped, "Cancelled"))) == .stopped)
+        #expect(turn.status(during: .assistant(.ended(.failed, "Offline"))) == .failed)
+        #expect(turn.segments(above: nil).map(\.countdownLabels) == [["Send"], ["Archive", "Move"]])
+    }
+
     @Test("Self-contained requests show candidate names without making them commands or saving them")
     func readOnlyChoices() throws {
         for answers in [["Preview", "TablePlus"], ["Priya A", "Priya B"]] {

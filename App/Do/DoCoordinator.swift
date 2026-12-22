@@ -303,10 +303,10 @@ final class DoCoordinator {
                 if model.chatFollowsRun { model.chatOpen = true }
             }
         case .failed(let why):
-            remember(reply: session.failureDetail ?? why)
+            remember(reply: session.failureDetail ?? why, interruption: .failed)
         case .stopped(let why):
             canvas.stopTour()
-            remember(reply: why)
+            remember(reply: why, interruption: .stopped)
         default: break
         }
         refresh()
@@ -317,12 +317,13 @@ final class DoCoordinator {
     }
 
     /// Only the request, corrections and answer go into a follow-up. Steps stay local.
-    private func remember(reply: String) {
+    private func remember(reply: String, interruption: RecentDictations.Interruption? = nil) {
         guard let model, let record else { return }
         self.record = nil
         model.recent.add(
             record.turn.request, app: record.front?.name ?? "", bundleID: record.front?.bundleID, answer: reply,
-            steps: record.turn.steps, fullTyping: record.turn.fullTyping, corrections: record.turn.corrections)
+            steps: record.turn.steps, fullTyping: record.turn.fullTyping, corrections: record.turn.corrections,
+            interruption: interruption)
         if model.keepHistory { model.saveHistory() }
     }
 }
