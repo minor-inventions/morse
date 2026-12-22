@@ -160,7 +160,15 @@ milliseconds, never text.
 - `MorseVisuals` validates diagram streams and lays out the graph. MorseShell routes
   requests and attaches validated revisions to chat history. Run `just test --filter Visual`
   and `just snapshots .context/visuals MORSE_SNAPSHOT_VISUALS=1` for the scripted diagram,
-  expanded panel, edited companion and exported PNG. Use an empty output folder.
+  expanded panel, edited companion and exported PNG. It also holds back the body of a
+  streamed drawing, captures the answer before commit, checks an inline link with a
+  synthetic click in the panel and saves the wing highlights and text-only answer.
+  Use an empty output folder. To check guided answers against the selected provider,
+  use a separate empty folder and run
+  `just run --here MORSE_VISUAL_EVAL="$PWD/.context/guide-live" MORSE_EVAL_GUIDE=1`.
+  This sends four synthetic prompts (servers, airplane, wing and engine), which can incur
+  charges. Check results.txt for render outcomes, preview times when available and
+  linked part counts. A zero count means the explanation will stay plain.
   For generated Three.js, create an empty folder at `.context/programs` and
   run `just run --here MORSE_VISUAL_EVAL="$PWD/.context/programs" MORSE_WORKER_TEST=1`.
   This Debug evaluation sends six synthetic prompts to the selected planner

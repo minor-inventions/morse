@@ -164,6 +164,13 @@ A request sent from the card keeps it up. In Background mode the composer stays
 below the live row until you click away or another app takes focus. The task continues in the pill, which
 reopens the card on click except during a countdown. Each correction sits above
 the steps that follow it.
+New replies resolve across their final lines in 380 ms. The full text is available to
+VoiceOver immediately. An early visual summary sits above the drawing status until the
+validated inline drawing replaces that status. The drawing fades in over 260 ms.
+Up to four distinct matched phrases get 1.75 seconds each, in reading order.
+Selecting a phrase takes over from automatic playback. Reduce Motion shows the complete
+answer and skips automatic playback. Manual selection remains available.
+
 A dot, dash and dot pulse in sequence beside “Thinking…” every 1.9 seconds.
 During a live action the mark holds still and a highlight crosses the words every 2.4 seconds.
 If a planner request has produced no text after three seconds, “Waiting for a response…”

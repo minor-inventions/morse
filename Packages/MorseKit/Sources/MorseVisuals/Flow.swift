@@ -99,6 +99,19 @@ public struct FlowStream: Sendable {
     private var ended = false
     private var title = ""
     public private(set) var summary: String?
+    /// Display only. Never use a partial scene for history, validation or fallback.
+    public private(set) var scenePreview: String?
+
+    private mutating func previewHeader() {
+        guard scenePreview == nil, line.count <= 1024,
+            let header = try? JSONDecoder().decode([String: String].self, from: line + Data([125])),
+            header.count == 3, let kind = header["kind"].flatMap(Scene.Kind.init(rawValue:)), kind != .generated,
+            let title = header["title"], Flow.valid(title),
+            let text = header["summary"], Flow.valid(text)
+        else { return }
+        scenePreview = text
+    }
+
     private var nodes: [Flow.Node]
     private var edges: [Flow.Edge]
     private let editing: Bool
@@ -118,6 +131,7 @@ public struct FlowStream: Sendable {
                 try consume()
             } else {
                 if summary == nil {
+                    if !quoted, nesting == 1, byte == 44 || byte == 125 { previewHeader() }
                     if escaped {
                         escaped = false
                     } else if quoted && byte == 92 {

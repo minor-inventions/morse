@@ -149,23 +149,24 @@ extension DoCoordinator {
                     draft.show(data)
                 }
             }
+            let requestID = session.runningID
+            let preview: @MainActor @Sendable (String) -> Void = { [weak self, weak model] summary in
+                guard !Task.isCancelled, let self, session.runningID == requestID,
+                    model?.assistant.selectionRevision == generation
+                else { return }
+                session.answerPreview(summary)
+            }
             let work = Task { @MainActor [self] () -> VisualSession.Result in
                 let result = await GeneratedScene.resolve(
                     text, route: route, last: last, planner: followUp,
                     allowed: { model.assistant.selectionRevision == generation && allowed() },
-                    progress: { [weak self] title in
-                        guard !Task.isCancelled, model.assistant.selectionRevision == generation else { return }
-                        self?.session.answerPreview("Drawing " + title + "…")
-                    }, race: race
+                    progress: preview, race: race
                 ) {
                     guard !Task.isCancelled, model.assistant.selectionRevision == generation else { return .stopped }
                     return await visuals.respond(
                         text, entry: entry, context: context, history: history, planner: followUp,
                         conversation: conversation, selectedPart: selectedPart, allowed: allowed,
-                        trace: trace
-                    ) { [weak self] summary in
-                        self?.session.answerPreview(summary)
-                    }
+                        trace: trace, preview: preview)
                 }
                 sender.yield(result)
                 sender.finish()
@@ -204,6 +205,7 @@ extension DoCoordinator {
                 } else {
                     canvas.close()
                 }
+                if fromChat { canvas.guideStart = (visual.flow.revision, .now) }
                 let playback = canvas.cue
                 refinement = Task { @MainActor [weak self, weak model] in
                     let final = await withTaskCancellationHandler {

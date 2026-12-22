@@ -11,6 +11,7 @@ struct VisualFrame {
     var paused: Double?
     var image: NSImage?
     var shot: VisualShot?
+    var guide: Int?
     var focus: Int?
     var explanation: String?
     var palette = 0

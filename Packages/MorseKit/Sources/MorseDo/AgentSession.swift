@@ -17,7 +17,7 @@ public final class AgentSession {
     public private(set) var said: String?
     /// The latest readable event in run order. Only typing keeps full words in local history.
     public enum ChatProgress: Equatable, Sendable {
-        case thinking, waiting, step(String), caption(String), typing(String)
+        case thinking, waiting, preview(String), step(String), caption(String), typing(String)
     }
     public private(set) var chatProgress: ChatProgress?
     @ObservationIgnored private var waitNotice: Task<Void, Never>?
@@ -132,7 +132,7 @@ public final class AgentSession {
     public func answerPreview(_ summary: String) {
         guard phase.isRunning, replies == nil, !escapeArmed else { return }
         said = summary
-        chatProgress = .caption(summary)
+        chatProgress = .preview(summary)
     }
 
     /// Carries out `task`, with the run `make` builds around the session's hooks. `released`

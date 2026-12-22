@@ -1,9 +1,23 @@
 extension VisualSession {
+    static func explainsFlight(_ request: String) -> Bool {
+        let words = request.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init)
+        guard words.contains("airplane") || words.contains("aeroplane") || words.contains("airplanes") else {
+            return false
+        }
+        let text = words.joined(separator: " ")
+        return [
+            "how an airplane works", "how an airplane flies", "how an aeroplane flies",
+            "how airplanes fly",
+        ].contains(where: text.contains)
+            || (words.contains("lift") && words.contains("thrust") && words.contains("airflow"))
+    }
+
     static let formats = """
         Choose the most suitable visual. Never use a flowchart for illustrations, layouts, charts or controls.
         For scenes return ONLY ONE compact JSON object on ONE line without Markdown or end marker:
         {"kind":"bars","title":"Title","summary":"One short sentence","labels":["A","B"],"values":[4,9]}
         Use a short title and summary (each <=120 chars) for every kind. No other required keys except as below.
+        Start with kind, title, summary in that order. Explain the main idea using relevant part names or labels. No markup.
         For spring only, optionally include values [mass in kg,stiffness in N/m] when supplied, for undamped Hooke motion.
         crank: slider-crank, piston driven by a flywheel and connecting rod. No extra keys.
         gears: meshing spur gears. values is an array of 2 to 4 integer tooth counts (8 to 64) in order, e.g. [12,36].
@@ -15,8 +29,8 @@ extension VisualSession {
         pendulum: animated swing with built-in adjustable length and pause. Prefer this for a simple adjustable pendulum. No extra keys.
         orbit, spring, wheel, bounce: tilted circular orbit, horizontal spring, rolling wheel or bouncing ball respectively. Built-in pause and phase slider. No extra keys.
         jazz: limited palette jazz poster with a saxophone, record grooves and palette control. Default After Hours, or use labels for two short title lines (14 characters each). Use art instead for other instruments or custom layouts.
-        airfoil: cross section of wing, airflow and lift with adjustable angle.
-        engine: turbofan or jet cutaway with four selectable stages. solar: inner solar system day scrubber.
+        airfoil: cross section of wing, airflow and lift with adjustable angle. Use for how a wing creates lift.
+        engine: turbofan or jet cutaway with fan, compressor, combustor and turbine. solar: inner solar system day scrubber.
         studio: shared studio apartment with north window and movable desk.
         growth: hypothetical monthly deposits for 30 years versus waiting ten years at fixed 6% nominal, no taxes or fees. Only for this example.
         canvas: custom animated or interactive scenes with gradients and curves. Coordinates in 720x360.
