@@ -199,7 +199,7 @@ struct InteractionControls: View {
                         canvas.cue = UUID(); canvas.frame.interaction.explode.toggle()
                     }
                     Button("Show all") {
-                        canvas.frame.interaction.hidden = []; canvas.selectPart(nil)
+                        canvas.frame.edits.revealAll(); canvas.frame.interaction.hidden = []; canvas.selectPart(nil)
                     }
                 } label: {
                     Text(canvas.frame.focus.map { String(scene.narration[$0].prefix { $0 != ":" }) } ?? "Parts")
@@ -246,7 +246,6 @@ extension VisualPanel {
             message = controls[index] + " " + Self.percent(inputs[index]) + (requested > 1 ? " (maximum). " : ". ")
         case .failure(let failed):
             guard let part = model.failure else { return nil }
-            if failed { resetView() }
             frame.interaction.failed = failed
             message = part + (failed ? " stopped. " : " restored. ")
         case .reset:

@@ -351,6 +351,16 @@ milliseconds, never text.
   with those files in .context/benchdata. Review report.tsv and the PNGs.
   A changed PNG proves a redraw. Verify its meaning separately. Missing files
   include clarifications and failures. Keep first attempts separate from reruns.
+  For local part edits, create a fresh output directory and run
+  `just run --here MORSE_VISUAL_EVAL="$PWD/.context/parts" MORSE_PART_EDITS=offline`.
+  Check parts.txt for a pass per scene and a final done line. Inspect the PNGs.
+  The paired rotors share a material. Only the left should change. The slower
+  left rotor must match half time while the right matches full time. The
+  comparison ignores channel differences up to 5/255 for rasterization noise.
+  Use a separate directory and `MORSE_PART_EDITS=live` for three synthetic
+  prompts using the selected model and account. Provider charges may apply.
+  Relaunch with `just run --here` after evaluation.
+
   For live drawing conversations, create a fresh output directory and run
   `just run --here MORSE_VISUAL_EVAL="$PWD/.context/conversations" MORSE_CONVERSATIONS=all`.
   This uses the selected account and model for 100 synthetic five-turn chats,

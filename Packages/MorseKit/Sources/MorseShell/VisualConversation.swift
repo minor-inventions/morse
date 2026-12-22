@@ -11,7 +11,7 @@ public struct VisualConversation: Sendable {
     public private(set) var revision: UUID?
     public private(set) var replies: [Chat.Turn] = []
     private var exchanges: [Exchange] = []
-    private var topic: String?
+    public private(set) var topic: String?
 
     private var provider = ""
     private var model = ""
@@ -36,6 +36,10 @@ public struct VisualConversation: Sendable {
         provider = visual.provider
         model = visual.model
         replies.removeAll()
+    }
+
+    public mutating func edited(_ part: String, revision: UUID) {
+        if revision == self.revision { topic = part }
     }
 
     public mutating func record(_ question: String, answer: String, revision: UUID) {

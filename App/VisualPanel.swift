@@ -43,12 +43,12 @@ import SwiftUI
 
     private(set) var askingWhy = false
 
-    private func playback(_ request: String, in flow: Flow) -> VisualPlayback? {
+    private func playback(_ request: String, in flow: Flow, subject: String? = nil) -> VisualPlayback? {
         guard let scene = flow.scene else { return nil }
         if let model = scene.simulation,
             let command = SimulationCommand.parse(
                 request,
-                controls: [scene.control ?? ""] + scene.extraControls, failure: model.failure)
+                controls: [scene.control ?? ""] + scene.extraControls, failure: model.failure, subject: subject)
         {
             return .simulation(command)
         }
@@ -58,8 +58,42 @@ import SwiftUI
             selected: current?.revision == flow.revision ? frame.focus : nil)
     }
 
+    private(set) var editedPart: String?
     /// A visible panel has its own playback target. Inline playback requires the latest live revision.
-    func command(_ request: String, fromChat: Bool, inline: Flow?) -> String? {
+    func command(_ request: String, fromChat: Bool, inline: Flow?, subject: String? = nil) -> String? {
+        editedPart = nil
+        if let flow = window == nil ? inline : current, let scene = flow.scene {
+            let same = current?.revision == flow.revision
+            var state = same ? frame : VisualFrame()
+            let parts = VisualPartEdits.names(scene)
+            let topic = inline?.revision == flow.revision ? subject : nil
+            let selected = state.focus.flatMap { parts.indices.contains($0) ? parts[$0] : nil }
+            if scene.simulation != nil, let action = playback(request, in: flow, subject: selected ?? topic),
+                case .simulation = action
+            {
+                if !fromChat && window == nil { present(flow, fromChat: false) } else if !same { update(flow) }
+                return apply(action, to: scene)
+            }
+            if let message = state.edits.apply(
+                request, scene: scene, selected: state.focus,
+                subject: topic, seconds: state.seconds(.now))
+            {
+                if !same { update(flow) }
+                if let index = state.edits.last, state.edits.styles != frame.edits.styles {
+                    editedPart = parts[index]
+                    if state.edits.hidden.contains(index), state.interaction.solo == index {
+                        state.interaction.solo = nil
+                    }
+                    if state.focus != index || state.edits.hidden.contains(index) { state.focus = nil }
+                }
+                state.explanation = nil
+                frame = state
+                askingWhy = false
+                cue = UUID()
+                if !fromChat && window == nil { present(flow, fromChat: false) }
+                return message
+            }
+        }
         if window != nil { return command(request) }
         guard let flow = inline, let scene = flow.scene, scene.program != nil,
             let action = playback(request, in: flow)
@@ -96,6 +130,7 @@ import SwiftUI
         case .clarify(let names):
             return "Which part? " + names.joined(separator: ", ") + "."
         case .restoreView:
+            frame.edits.revealAll()
             resetView()
             return "Showing all parts."
         case .inspect(let mode, let index):
@@ -163,6 +198,7 @@ import SwiftUI
         return flow.summary
     }
     func update(_ flow: Flow) {
+        frame.edits = VisualPartEdits()
         stopTour()
         frame.explanation = nil
         if let scene = flow.scene, let old = current?.scene, old.kind == scene.kind {
@@ -245,7 +281,7 @@ import SwiftUI
     func back() {
         stopTour()
         let restore = returnToChat
-        let inline = current?.scene?.program == nil ? nil : current
+        let inline = current?.scene?.program != nil || !frame.edits.styles.isEmpty ? current : nil
         let state = (frame, value)
         close()
         if let inline { update(inline); (frame, value) = state }

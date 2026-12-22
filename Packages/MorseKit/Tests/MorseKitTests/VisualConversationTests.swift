@@ -288,4 +288,56 @@ import Testing
             #"{"kind":"bars","title":"A","summary":"B","values":[1,2,3],"labels":["A","B","C"]}"#)
         #expect(try chart.highlighting("rightmost bar")?.scene?.highlight == 2)
     }
+    @Test func reversiblePartStyles() throws {
+        let flow = try VisualFixture.decode(
+            ##"{"kind":"art","title":"Signals","summary":"Lights","marks":[{"shape":"oval","part":"red light","p":[20,30,40,50],"color":"#990011","pulse":true},{"shape":"oval","part":"blue light","p":[400,0,60,60],"color":"#2111FF"}]}"##
+        )
+        let scene = try #require(flow.scene)
+        var edits = VisualPartEdits()
+        func command(_ text: String, selected: Int? = nil, at seconds: Double = 0) -> String? {
+            edits.apply(text, scene: scene, selected: selected, seconds: seconds)
+        }
+        #expect(command("Make the light transparent")?.contains("Which part") == true)
+        #expect(edits.styles.isEmpty)
+        #expect(command("Make the light on the left transparent") != nil)
+        #expect(edits.styles[0]?.opacity == 0.25 && edits.styles[1] == nil)
+        #expect(command("Make it green") != nil)
+        #expect(edits.styles[0]?.color == "43C875")
+        #expect(command("Slow down just the red light", at: 2) != nil)
+        #expect(edits.styles[0]?.time(4) == 3)
+        #expect(command("Pause it", at: 4) != nil)
+        #expect(edits.styles[0]?.time(6) == 3)
+        #expect(command("Resume it", at: 6) != nil)
+        #expect(edits.styles[0]?.time(7) == 4)
+        #expect(command("Remove it", selected: 1) != nil)
+        #expect(edits.styles[1]?.opacity == 0)
+        #expect(command("Undo last edit") != nil)
+        #expect(edits.styles[1] == nil && edits.styles[0]?.opacity == 0.25)
+        #expect(command("Remove the blue light so I can see inside") != nil)
+        #expect(scene.object(at: CGPoint(x: 430, y: 30), value: 0, hidden: edits.hidden) == nil)
+        #expect(edits.notes(scene).contains("blue light: hidden"))
+        edits.revealAll()
+        #expect(scene.object(at: CGPoint(x: 430, y: 30), value: 0, hidden: edits.hidden) == 1)
+        #expect(edits.styles[0]?.color == "43C875")
+        #expect(command("Remove the file in Finder") == nil)
+        #expect(command("Make it red and open Mail") == nil)
+        #expect(command("Reset part edits") != nil)
+        #expect(edits.styles.isEmpty && edits.last == nil)
+    }
+
+    @Test func linkedPartRatesAndUndo() throws {
+        let flow = try VisualFixture.decode(#"{"kind":"crank","title":"Crank","summary":"Crank"}"#)
+        let scene = try #require(flow.scene)
+        var edits = VisualPartEdits()
+        #expect(edits.apply("Make it transparent", scene: scene, selected: nil, subject: "piston", seconds: 0) != nil)
+        #expect(edits.styles[2]?.opacity == 0.25)
+        #expect(
+            edits.apply("Slow down just the piston", scene: scene, selected: nil, seconds: 2)?.contains("linked")
+                == true)
+        #expect(edits.linkageTime(4) == 3)
+        #expect(edits.apply("Pause the flywheel", scene: scene, selected: nil, seconds: 4) != nil)
+        #expect(edits.linkageTime(9) == 3)
+        #expect(edits.apply("Undo that edit", scene: scene, selected: nil, seconds: 9) != nil)
+        #expect(edits.linkageTime(10) == 6)
+    }
 }

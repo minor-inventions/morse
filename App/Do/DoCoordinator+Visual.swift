@@ -32,7 +32,10 @@ extension DoCoordinator {
         let last = history.entries.first(where: \.isAssistant)?.visual
         let inline = context == .drawing && last?.flow.revision == editableRevision ? last?.flow : nil
         let diagnostics = model.diagnostics
-        if let response = canvas.command(text, fromChat: fromChat, inline: inline) {
+        if let response = canvas.command(text, fromChat: fromChat, inline: inline, subject: conversation.topic) {
+            if let name = canvas.editedPart, let revision = inline?.revision, canvas.current?.revision == revision {
+                conversation.edited(name, revision: revision)
+            }
             quiet()
             lastSaid = nil
             choices = nil
@@ -50,6 +53,7 @@ extension DoCoordinator {
                     let stages = flow.scene?.narration, let index = canvas.frame.focus
                 else { return response }
                 var notes = stages
+                if let scene = flow.scene { notes += canvas.frame.edits.notes(scene) }
                 if let sim = flow.scene?.simulation {
                     notes.append(canvas.readout(sim))
                 }
@@ -107,7 +111,9 @@ extension DoCoordinator {
                 let revision = last.flow.revision
                 trace.event(.generation, .start)
                 let answer = await VisualSession.explainDrawing(
-                    text, visual: last, revision: editableRevision, selected: focus, planner: followUp
+                    text, visual: last, revision: editableRevision, selected: focus,
+                    viewNotes: canvas.current?.revision == revision
+                        ? last.flow.scene.map { canvas.frame.edits.notes($0) } ?? [] : [], planner: followUp
                 ) {
                     model.assistant.selectionRevision == generation && self.editableRevision == revision && allowed()
                 }

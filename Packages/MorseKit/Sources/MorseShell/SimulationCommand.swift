@@ -4,7 +4,7 @@ import MorseVisuals
 public enum SimulationCommand: Equatable, Sendable {
     case set(Int, Double), multiply(Int, Double), failure(Bool), compare, reset
 
-    public static func parse(_ request: String, controls: [String], failure: String?) -> Self? {
+    public static func parse(_ request: String, controls: [String], failure: String?, subject: String? = nil) -> Self? {
         var text = request.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
         for prefix in ["can you ", "could you ", "please ", "show me ", "what happens if ", "what if ", "we ", "i "]
         where text.hasPrefix(prefix) {
@@ -20,6 +20,9 @@ public enum SimulationCommand: Equatable, Sendable {
             return .reset
         }
         if let name = failure?.lowercased() {
+            if ["it fails", "that part fails", "that component fails"].contains(text), subject?.lowercased() == name {
+                return .failure(true)
+            }
             if ["the \(name) fails", "\(name) fails", "simulate \(name) failure", "fail the \(name)"].contains(text) {
                 return .failure(true)
             }
