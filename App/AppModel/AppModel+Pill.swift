@@ -17,6 +17,7 @@ extension AppModel {
         pill.hiddenFromCaptures = (copyPreview != nil || (doing.visible && doing.drive)) && !AppDefaults.snapshotting
         let dictationKey = activeKeys.tapKey?.label ?? ""
         pill.key = dictationKey
+        pill.model.holdKey = activeKeys.holdKey?.label
         // With the assistant on, a click opens the chat: hovering says so.
         pill.opensChat = assistant.isOn
         let take = dictation.activeTake

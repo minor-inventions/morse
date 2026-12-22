@@ -4,7 +4,7 @@ extension Pipeline {
     @MainActor
     public func recoverInterrupted(
         _ samples: [Float], prepared: PreparedContext,
-        mayCopy: () -> Bool, copy: (String) -> Void
+        mayCopy: () -> Bool, copy: (String) -> Bool
     ) async -> Problem {
         // Check again on the main actor immediately before the clipboard write.
         // Secure input can change or the take can be cancelled while we wait.
@@ -13,7 +13,6 @@ extension Pipeline {
             case .paste(let text) = result.outcome, !text.allSatisfy(\.isWhitespace),
             !Task.isCancelled, mayCopy()
         else { return .micInterrupted(copied: false) }
-        copy(text)
-        return .micInterrupted(copied: true)
+        return .micInterrupted(copied: copy(text))
     }
 }

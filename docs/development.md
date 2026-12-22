@@ -81,7 +81,9 @@ For chat, use `just snapshots "$PWD/.context/composer" --here MORSE_SNAPSHOT_COM
 The `pill-dictation-*` frames cover the bottom pill and chat draft, transcription and
 reduced motion, insertion and clipboard fallback. A simulated pointer checks hover
 entry, immediate exit, rapid re-entry and a lost exit event without moving the Mac's
-cursor. Synthetic clicks exercise Finish and Cancel in the panel with stubbed
+cursor. Recovery frames cover switching apps, failed transcription, both microphone
+interruption outcomes, and ordinary and private paste permissions. Synthetic clicks
+exercise Open Settings, Dismiss, Finish and Cancel in the panel with stubbed
 actions and no microphone input. It saves paired frames 550 ms apart for thinking, working, waiting and reduced-motion thinking.
 It captures drafts, waveform, activity, countdown and question states in both appearances,
 checks that expanding live and completed timelines keeps the step count in place, and
