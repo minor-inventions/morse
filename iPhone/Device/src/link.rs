@@ -69,7 +69,7 @@ fn rejects(error: &IdeviceError) -> bool {
         IdeviceError::InvalidHostID
             | IdeviceError::RemotePairing(
                 PairVerifyFailed
-                    | PeerNotVerified("pair-verify identity" | "pair-verify identifier" | "pair-verify signature")
+                    | PeerNotVerified("pair-verify identifier" | "pair-verify signature")
             )
     )
 }
@@ -272,7 +272,9 @@ mod tests {
         use RemotePairingError::{PairVerifyFailed, PeerNotVerified};
         for (error, gone) in [
             (PairVerifyFailed, true),
+            (PeerNotVerified("pair-verify identifier"), true),
             (PeerNotVerified("pair-verify signature"), true),
+            (PeerNotVerified("pair-verify identity"), false),
             (PeerNotVerified("pair-verify answer"), false),
             (PeerNotVerified("refused before proving itself"), false),
         ] {

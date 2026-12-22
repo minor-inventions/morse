@@ -5,10 +5,17 @@
 @MainActor final class LocalRoute {
     private var connection: NEVPNConnection?
 
-    func open() async throws {
+    /// Turning this VPN on makes iOS deselect the user's own, and only they can turn that back on. Without
+    /// `replacing`, this opens only if Morse's is still the one selected.
+    func open(replacing: Bool) async throws {
         let manager: NETunnelProviderManager
         do {
-            manager = try await Self.saved() ?? NETunnelProviderManager()
+            let saved = try await Self.saved()
+            guard replacing || saved?.isEnabled == true else {
+                throw SetupFailure("This turns off any other VPN. Tap Set up iPhone control to go on.")
+            }
+            try Task.checkCancellation()
+            manager = saved ?? NETunnelProviderManager()
             let settings = NETunnelProviderProtocol()
             settings.providerBundleIdentifier = Self.provider
             settings.serverAddress = "This iPhone"
@@ -19,6 +26,8 @@
             // The first save asks the user to allow it.
             try await manager.saveToPreferences()
             try await manager.loadFromPreferences()
+        } catch let failure as SetupFailure {
+            throw failure
         } catch {
             throw SetupFailure(
                 "Morse needs the local VPN to reach this iPhone’s own controls. Try again and allow it.", error)

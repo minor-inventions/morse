@@ -21,11 +21,13 @@ them back by itself, without a Mac. Join Wi-Fi, tap **Set up iPhone control**, t
 
 1. Allow Local Network. Open Settings → Privacy & Security → Developer Mode, choose **Morse**, approve it and come back.
    This pairs the iPhone with itself, once.
-2. Allow the VPN. It’s called **Morse setup**, only connects this iPhone to itself and replaces any other VPN, like
-   Tailscale, while Morse installs the tools. Morse turns it off after, and it turns itself off within four minutes.
-   Turn your own VPN back on if it doesn’t return.
+2. Allow the VPN. It’s called **Morse setup** and only connects this iPhone to itself. Morse turns it off once the tools
+   are installed, and it turns itself off within four minutes. It also turns off any other VPN, like Tailscale. iOS
+   doesn’t let Morse turn that back on, so do it yourself after.
 
-After a restart, the next command that needs the tools does step 2 again without asking, on Wi-Fi.
+After a restart, the next command that needs the tools does step 2 again without asking, on Wi-Fi. If you’ve turned on
+another VPN since, Morse leaves it alone and asks you to tap **Set up iPhone control** again. Leaving Morse while it
+gets ready stops the command.
 
 Morse downloads Apple’s developer image once (20 MB) from a public mirror on GitHub, or jsDelivr if that’s blocked.
 It only accepts the files in Xcode 27.3 (27C47), by their checksums, and keeps them. Apple signs the image for this

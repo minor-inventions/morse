@@ -118,7 +118,10 @@ import UIKit
         guard await report(.leaving) != nil else { throw CancellationError() }
         self.name = name
         await say("Opening \(name)")
-        if !started { try await start() }
+        if !started {
+            try await start()
+            guard await report(.leaving) != nil else { throw CancellationError() }
+        }
         try Task.checkCancellation()
         var result = PhoneResult.launchFailed
         if let app = PhoneApp.named(name) { result = await call { $0.open(app.bundleID) } }

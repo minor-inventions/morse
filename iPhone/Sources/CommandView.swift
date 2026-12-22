@@ -44,7 +44,7 @@ struct CommandView: View {
             if !value, session.text.isEmpty { composing = false }
         }
         .onChange(of: scenePhase) { _, value in
-            if value == .background, session.asking {
+            if value == .background, session.asking || session.preparing {
                 session.stop()
             } else if value == .background || (value == .inactive && session.phase != .requesting) {
                 session.cancel()

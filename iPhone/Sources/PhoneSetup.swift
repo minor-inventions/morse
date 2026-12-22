@@ -26,13 +26,14 @@ import UIKit
         ready = await offMain { PhoneDriver.imageReady() }
     }
 
-    @discardableResult func start() -> Task<Bool, Never> {
+    /// `alone` is for a command, which mustn't turn off the user's own VPN.
+    @discardableResult func start(alone: Bool = false) -> Task<Bool, Never> {
         if let work { return work }
         failure = nil
         let work = Task {
             defer { (self.work, step, pairing) = (nil, nil, false) }
             do {
-                try await run()
+                try await run(alone: alone)
                 ready = true
                 return true
             } catch {
@@ -55,7 +56,7 @@ import UIKit
         guard Self.supported else { return nil }
         if await offMain({ PhoneDriver.imageReady() }) { return "" }
         guard keys.contains(account) else { return nil }
-        let work = start()
+        let work = start(alone: true)
         let ready = await withTaskCancellationHandler {
             await work.value
         } onCancel: {
@@ -64,7 +65,7 @@ import UIKit
         return ready ? "" : failure?.message
     }
 
-    private func run() async throws {
+    private func run(alone: Bool) async throws {
         step = "Checking"
         if await offMain({ PhoneDriver.imageReady() }) { return }
         guard OwnAddresses.onWiFi else { throw SetupFailure("Join Wi-Fi, then try again.") }
@@ -77,7 +78,7 @@ import UIKit
         step = "Connecting to this iPhone"
         let route = LocalRoute()
         do {
-            try await route.open()
+            try await route.open(replacing: !alone)
             try await install(files, from: image, with: saved)
         } catch {
             await route.close()
