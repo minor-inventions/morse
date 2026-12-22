@@ -137,6 +137,8 @@ public enum Pill: Equatable, Sendable {
         case .idle, .locked: size = CGSize(width: max(drawn.width, 100), height: max(drawn.height, 30))
         // The card open: the whole panel, so a click beside it closes it.
         case .chat: return panel
+        // The bottom pill has explicit controls. The notch keeps its own hit policy.
+        case .listening, .working: break
         default: guard pill.takesClicks(canReply: canReply) else { return nil }
         }
         return CGRect(

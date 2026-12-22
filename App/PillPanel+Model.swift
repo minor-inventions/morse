@@ -9,6 +9,10 @@ extension PillPanel {
         var stage = PillStage()
         /// How the last change moves (docs/design/pill-motion.md).
         var motion = Pill.Motion.of(.none, reduceMotion: false)
+        var takeID: Int?
+        var listeningSince = ContinuousClock.now
+        @ObservationIgnored var discardTake: (Int) -> Void = { _ in }
+        @ObservationIgnored var finishTake: (Int) -> Void = { _ in }
         /// Recent voice levels, 0...1, oldest first: seven bars.
         var levels = [Double](repeating: 0, count: 7)
         /// The key to name when hovering, like ⌥Space.

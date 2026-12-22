@@ -28,29 +28,39 @@ struct ComposeFace: View {
 
     private var composer: some View {
         let shape = RoundedRectangle(cornerRadius: ComposeInset.height / 2, style: .continuous)
-        return HStack(alignment: .bottom, spacing: Look.Space.x8) {
-            field
-                .frame(minHeight: ComposeInset.action)
-                .opacity(compose == .listening ? 0 : 1)
-                .overlay {
-                    if compose == .listening { VoiceTrace(levels: model.levels) }
+        let ready = compose == .ready
+        let visible = ready || !model.draft.isEmpty
+        return VStack(spacing: Look.Space.x6) {
+            HStack(alignment: .bottom, spacing: Look.Space.x8) {
+                field
+                    .frame(minHeight: ComposeInset.action)
+                if ready {
+                    if !draft.isEmpty {
+                        Button(action: model.dictate) {
+                            Image(systemName: "waveform").font(Look.readingMedium)
+                                .foregroundStyle(Look.capsuleInk)
+                                .frame(width: ComposeInset.action, height: ComposeInset.action)
+                                .contentShape(Circle())
+                        }.buttonStyle(.plain).accessibilityLabel("Dictate").help("Dictate into this draft")
+                    }
+                    action
                 }
-                .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
-                    model.composerGrowth = max(0, height - ComposeInset.action)
-                }
-            action
+            }
+            .padding(.leading, Look.Space.x16)
+            .padding([.trailing, .vertical], Look.Space.x6)
+            .background { if ready { background(shape) } }
+            .frame(height: visible ? nil : 0)
+            .opacity(visible ? 1 : 0)
+            .allowsHitTesting(visible)
+            .accessibilityHidden(!visible)
+            if !ready {
+                DictationControls(model: model, listening: compose == .listening)
+                    .padding(Look.Space.x6)
+                    .background { background(shape) }
+            }
         }
-        .padding(.leading, Look.Space.x16)
-        .padding([.trailing, .vertical], Look.Space.x6)
-        .background {
-            shape.fill(Look.capsule)
-            shape.fill(
-                LinearGradient(
-                    colors: [Look.capsuleInk.opacity(0.14), Look.capsuleInk.opacity(0.105)],
-                    startPoint: .top, endPoint: .bottom))
-        }
-        .overlay {
-            shape.strokeBorder(Look.capsuleInk.opacity(solid ? 0.65 : focused ? 0.3 : 0.18), lineWidth: 1)
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
+            model.composerGrowth = max(0, height - ComposeInset.height)
         }
         .padding(.horizontal, Look.Space.x12)
         .padding(.bottom, Look.Space.x12)
@@ -62,6 +72,17 @@ struct ComposeFace: View {
             if !model.chat.isEmpty {
                 Button("Clear Chat", role: .destructive, action: model.clearChat)
             }
+        }
+    }
+
+    private func background(_ shape: RoundedRectangle) -> some View {
+        ZStack {
+            shape.fill(Look.capsule)
+            shape.fill(
+                LinearGradient(
+                    colors: [Look.capsuleInk.opacity(0.14), Look.capsuleInk.opacity(0.105)],
+                    startPoint: .top, endPoint: .bottom))
+            shape.strokeBorder(Look.capsuleInk.opacity(solid ? 0.65 : focused ? 0.3 : 0.18), lineWidth: 1)
         }
     }
 
@@ -85,26 +106,21 @@ struct ComposeFace: View {
     }
 
     private var action: some View {
-        let sending = compose == .ready && !draft.isEmpty
-        let listening = compose == .listening
-        let label = sending ? "Send" : listening ? "Finish dictating" : compose == .working ? "Transcribing" : "Dictate"
+        let sending = !draft.isEmpty
+        let label = sending ? "Send" : "Dictate"
         return Button {
             if sending { send() } else { model.dictate() }
         } label: {
-            Image(
-                systemName: sending
-                    ? "arrow.up" : listening ? "stop.fill" : compose == .working ? "ellipsis" : "waveform"
-            )
-            .font(Look.readingMedium)
-            .foregroundStyle(Look.capsule)
-            .frame(width: ComposeInset.action, height: ComposeInset.action)
-            .background(Look.capsuleInk, in: Circle())
-            .contentShape(Circle())
-            .contentTransition(reduced ? .identity : .opacity)
-            .animation(reduced ? nil : .easeOut(duration: 0.16), value: label)
+            Image(systemName: sending ? "arrow.up" : "waveform")
+                .font(Look.readingMedium)
+                .foregroundStyle(Look.capsule)
+                .frame(width: ComposeInset.action, height: ComposeInset.action)
+                .background(Look.capsuleInk, in: Circle())
+                .contentShape(Circle())
+                .contentTransition(reduced ? .identity : .opacity)
+                .animation(reduced ? nil : .easeOut(duration: 0.16), value: label)
         }
         .buttonStyle(.plain)
-        .disabled(compose == .working)
         .accessibilityLabel(label)
         .help(label == "Dictate" && !model.dictationKey.isEmpty ? "Dictate (\(model.dictationKey))" : label)
     }
@@ -115,32 +131,7 @@ struct ComposeFace: View {
     }
 }
 
-private enum ComposeInset {
+enum ComposeInset {
     static let action: CGFloat = 38
     static let height = action + 2 * Look.Space.x6
-}
-
-/// Interpolate the existing microphone samples across the field. No additional audio capture.
-private struct VoiceTrace: View {
-    let levels: [Double]
-    @Environment(\.accessibilityReduceMotion) private var reduced
-
-    var body: some View {
-        Canvas { context, size in
-            guard levels.count > 1 else { return }
-            let count = max(2, Int(size.width / 5))
-            for i in 0..<count {
-                let t = Double(i) / Double(count - 1)
-                let position = t * Double(levels.count - 1)
-                let j = min(Int(position), levels.count - 2)
-                let level =
-                    reduced ? levels.last ?? 0 : levels[j] + (levels[j + 1] - levels[j]) * (position - Double(j))
-                let h = 3 + min(1, max(0, level)) * 24 * sin(.pi * t)
-                let rect = CGRect(x: t * (size.width - 2), y: (size.height - h) / 2, width: 2, height: h)
-                context.fill(Path(roundedRect: rect, cornerRadius: rect.width / 2), with: .color(Look.capsuleInk))
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityLabel("Listening")
-    }
 }

@@ -123,7 +123,9 @@
         @MainActor static func capture(_ window: NSWindow, to url: URL) -> Bool {
             guard window.windowNumber > 0 else { return false }
             return capture(
-                window: CGWindowID(window.windowNumber), fullFrame: url.lastPathComponent.hasPrefix("pill-chat"),
+                window: CGWindowID(window.windowNumber),
+                fullFrame: url.lastPathComponent.hasPrefix("pill-chat")
+                    || url.lastPathComponent.hasPrefix("pill-dictation-"),
                 to: url)
         }
 

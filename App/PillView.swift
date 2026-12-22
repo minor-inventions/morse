@@ -123,8 +123,18 @@ private struct PillFace: View {
 
     var body: some View {
         switch face {
-        case .mark, .voice:
-            VoiceFace(model: model, face: face, pill: pill, bright: bright)
+        case .mark:
+            HStack(spacing: Look.Space.x4) {
+                Circle().frame(width: 3.75, height: 3.75)
+                PillCompanion(expression: bright ? .landed : .rest, reduceOverride: model.reduceOverride).scaleEffect(
+                    0.75)
+            }.frame(width: Look.Voice.resting.width, height: Look.Voice.resting.height)
+                .foregroundStyle(Look.capsuleInk).opacity(bright ? 1 : 0.65)
+                .accessibilityLabel("Morse")
+        case .voice:
+            DictationControls(model: model, listening: true)
+                .padding(Look.Space.x6)
+                .frame(width: Look.Voice.listening.width, height: Look.Voice.listening.height)
         case .key:
             Button(action: model.click) {
                 Text(model.opensChat ? "Message Morse" : model.key)
@@ -158,6 +168,10 @@ private struct PillFace: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Pill.lockMessage(app: app, key: model.key))
             .accessibilityHint("Click to talk to Morse")
+        case .dots where pill == .working:
+            DictationControls(model: model, listening: false)
+                .padding(Look.Space.x6)
+                .frame(width: Look.Voice.listening.width, height: Look.Voice.listening.height)
         case .dots:
             HStack(spacing: 8) {
                 Mark.working.view(height: Look.Space.x16)

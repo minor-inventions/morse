@@ -8,13 +8,13 @@ gets from one state to the next. Code: `Packages/MorseKit/Sources/MorseShell/Pil
 
 The pill is a single capsule. It never disappears and comes back as something else; it
 changes size and fill, and what's inside it fades over. Idle, it's the faint mark. Press
-the key and that same capsule darkens and grows into the voice bars. Let go and it narrows
-to the companion with three dots. When the text lands it shrinks back to the mark, stays bright for a
+the key and that same capsule darkens and grows into the voice bars. Let go and the waveform gives way
+to a transcription label. When the text lands it shrinks back to the mark, stays bright for a
 moment, then dims.
 
 The idle pill and chat share one clear glass surface (`App/ChatCardGlass.swift`).
 The idle tint is faint and darkens on hover so the label stays readable. Recording
-and other active states use regular glass (`App/PillSurface.swift`) so the white
+and other active states use regular glass (`App/PillSurface.swift`) so the mint
 voice bars stay on dark glass, even over a light window. Both use Liquid Glass on
 macOS 26 and later and a tinted material on earlier systems.
 Reduce Transparency or Increase Contrast gives the mark a solid background and a white outline.
@@ -26,17 +26,17 @@ Three parts move, and only these:
 |---|---|---|
 | The capsule | width, height, fill, shadow | grows or shrinks from its bottom centre, which never moves |
 | The face inside | which content shows | the new one fades in from 96% size and a 3 pt blur; the old one fades out, faster |
-| The extras on a face | Finish on hover, the slow cleanup’s model name | Finish fades in place. The capsule widens for the model name. |
+| The extras on a face | Elapsed recording time, the slow cleanup’s model name | The recording timer uses fixed-width digits. The capsule fits the model name. |
 
 The capsule's edge clips everything inside it, so a face that's bigger than the capsule
 so far is revealed as the capsule grows, rather than spilling out.
 
 Faces are grouped so that states which are close share one: holding the key and
 hands-free are both **voice**, so a quick tap (which starts as a hold and turns into
-hands-free when you let go) keeps the same bars and size. The mark and listening share one view.
-The idle dot becomes the middle bar. Three more open on either side of it as the
-companion moves to the right. Cancelling folds the bars back into the same dot.
-Transcribing and a slow cleanup are both **dots**.
+hands-free when you let go) keeps the same bars and size. The bottom pill shares its recording controls with the chat composer.
+The timer starts once per take, including when a hold becomes hands-free.
+During transcription the cancel button stays in place. Canceling shrinks the
+bottom pill back to its mark. The notch keeps its compact companion and meter.
 
 ## Should it move at all?
 
@@ -48,11 +48,9 @@ status light, and its motion says where the state came from (the mark you were a
 looking at). The dictation capsule moves in 150 to 250 ms, never more than 300. It starts
 at full speed so the first frame already shows the answer.
 
-What doesn't move: the voice bars glide between readings (20 a second) but nothing
-bounces. The working dots stay still. The head lifts and the eyes widen once as the
-bars open. After 550 ms of work, the eyes look up toward the dots. A confirmed
-paste gets one small nod inside the existing bright interval. These movements
-leave the measured size and the meter alone.
+The waveform uses the seven most recent readings at 20 samples a second.
+Reduce Motion keeps the waveform still. A confirmed paste gets one small
+nod inside the existing bright interval.
 
 ## The curves
 
@@ -61,7 +59,7 @@ leave the measured size and the meter alone.
 | ease-out | `cubic-bezier(0.23, 1, 0.32, 1)` | growing out of the mark, shrinking back into it, hover |
 | drawer | `cubic-bezier(0.32, 0.72, 0, 1)` | the dark capsule changing shape from one active state to another |
 | ease | `cubic-bezier(0.25, 0.1, 0.25, 1)` | the bright mark dimming after a paste (a colour change) |
-| linear | | the voice bars between readings, the download bar |
+| linear | | the download bar |
 
 The dictation capsule avoids ease-in. The first version used a strong ease-in-out for changes of shape,
 as the rules suggest for things moving on screen. Filmed frame by frame, its slow start
@@ -81,9 +79,9 @@ ease-out at 150 ms. The old face always leaves in 100 ms. These are `MotionDurat
 |---|---|---|
 | idle → listening (key held) | the faint mark darkens and grows into the voice bars | grow |
 | idle → hands-free (clicking the pill, with no assistant picked) | the same size as a hold | grow |
-| listening → hands-free (a quick tap: let go) | the bars and the companion stay in place | no resize |
-| listening or hands-free → working (let go, or finish) | the bars fade to the companion with three dots as the capsule narrows | change shape |
-| working → cleaning (cleanup slower than 1.5 s) | the dots stay; the capsule widens for the model's name | change shape |
+| listening → hands-free (a quick tap: let go) | the waveform and timer stay in place | no resize |
+| listening or hands-free → working (let go, or finish) | the waveform becomes a transcription label | no resize |
+| working → cleaning (cleanup slower than 1.5 s) | the capsule fits the provider’s name | change shape |
 | working → idle, pasted | the dots fade to the bright mark as the capsule narrows to the mark's size, still dark; after 450 ms the capsule and mark dim to idle over 300 ms | change shape, then ease |
 | working → copied | show a clipboard confirmation and preview for five seconds without taking focus, then return to idle | change shape, then shrink |
 | working → idle, nothing heard | shrinks straight to the faint mark | shrink |
@@ -152,13 +150,13 @@ card settles. Closing follows the same path back. Reduce Motion keeps the card
 at full size and crossfades the pill and card, including their backgrounds, over 150 ms.
 
 Once open, the transcript updates in place even when a Drive question brings the field back.
-The composer (`App/ComposeFace.swift`) has one inset action. The waveform changes to a
-send arrow for a draft and a stop button during dictation. The field grows up to five lines,
+The composer (`App/ComposeFace.swift`) keeps the waveform button beside Send when a draft exists.
+Recording controls appear below existing text and replace an empty field. The field grows up to five lines,
 borrowing space from the 360 pt conversation above it. The conversation (`App/ChatCard.swift`)
 lays out one turn per request, 24 pt apart: your words as light pills with dark text on the right, Morse's as plain
 white text on the left. Each request and correction has its own step count. The
 newest turn sits by the composer. When older messages are above the scrollable viewport,
-the first 50 pt of the transcript fade toward the top edge. The card has no accent color. Reduce Transparency and Increase Contrast make it solid.
+the first 50 pt of the transcript fade toward the top edge. Reduce Transparency and Increase Contrast make it solid.
 
 A request sent from the card keeps it up. In Background mode the composer stays
 below the live row until you click away or another app takes focus. The task continues in the pill, which
