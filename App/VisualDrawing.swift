@@ -39,9 +39,13 @@ struct VisualDrawing: View {
     var body: some View {
         Group {
             if let data = flow.scene {
-                SceneSurface(scene: data, value: value, animate: animated && !reduced, frame: frameState)
+                SceneSurface(
+                    scene: data.guided(frameState.guide), value: value, animate: animated && !reduced, frame: frameState
+                )
             } else if let ring = flow.ring {
-                CycleSurface(nodes: ring)
+                CycleSurface(
+                    nodes: ring,
+                    guideID: frameState.guide.flatMap { flow.nodes.indices.contains($0) ? flow.nodes[$0].id : nil })
             } else if let layout {
                 if animated && !reduced {
                     TimelineView(.animation(minimumInterval: 1 / 24)) { time in
@@ -115,8 +119,13 @@ struct VisualDrawing: View {
                     }
                 }
             }
-            for node in flow.nodes {
+            for (index, node) in flow.nodes.enumerated() {
                 guard let rect = layout.frames[node.id] else { continue }
+                if frameState.guide == index {
+                    let halo = Path(roundedRect: rect.insetBy(dx: -2, dy: -2), cornerRadius: Look.Radius.md)
+                    context.fill(halo, with: .color(Look.visualLine.opacity(0.14)))
+                    context.stroke(halo, with: .color(Look.visualLine), lineWidth: 2)
+                }
                 let color: Color =
                     switch node.state {
                     case .normal: Look.visualLine

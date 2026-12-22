@@ -23,6 +23,7 @@ extension Flow {
 
 struct CycleSurface: View {
     let nodes: [Flow.Node]
+    var guideID: String?
     var body: some View {
         Canvas { context, _ in
             let pen = ScenePen(g: context)
@@ -39,11 +40,16 @@ struct CycleSurface: View {
                 arrow.g.translateBy(x: mid[0], y: mid[1])
                 arrow.g.rotate(by: .radians(atan2(125 * cos((a + b) / 2), -212 * sin((a + b) / 2))))
                 arrow.fill([-8, -7, 9, 0, -8, 7], Look.Artwork.sea)
+                if node.id == guideID {
+                    pen.dot(p[0], p[1], 17, Look.Artwork.sea.opacity(0.35))
+                }
                 pen.dot(p[0], p[1], 7, node.state == .emphasized ? Look.Artwork.gold : Look.Artwork.sea)
                 let side = abs(sin(a)) < 0.42
                 let offset = side ? 0.0 : (sin(a) < 0 ? -26.0 : 26.0)
                 let x = side ? p[0] + (cos(a) < 0 ? -72 : 72) : p[0]
-                pen.label(node.label, x, p[1] + offset, min(19, 220 / Double(max(node.label.count, 1))))
+                pen.label(
+                    node.label, x, p[1] + offset, min(19, 220 / Double(max(node.label.count, 1))),
+                    node.id == guideID ? Look.Artwork.sea : .white)
             }
         }.frame(width: 720, height: 360)
     }

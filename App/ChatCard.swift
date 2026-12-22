@@ -85,6 +85,7 @@ private struct TurnView: View {
     let answers: [String]
     let message: Chat.Message?
     let model: PillPanel.Model
+    @State private var wasLive = false
 
     var body: some View {
         VStack(spacing: Look.Space.x8) {
@@ -100,17 +101,29 @@ private struct TurnView: View {
             let segments = turn.segments(above: message)
             ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
                 Request(text: segment.request).frame(maxWidth: .infinity, alignment: .trailing)
+                    .onAppear { if turn.live { wasLive = true } }
                 let last = index == segments.count - 1
                 if last && !turn.live, let visual = turn.visual, let canvas = model.canvas {
-                    InlineVisual(
+                    GuidedAnswer(
                         visual: visual, canvas: canvas,
-                        latest: turn.id == model.chat.last?.id || model.chat.last?.aboutDrawing == visual.flow.revision)
+                        latest: turn.id == model.chat.last?.id || model.chat.last?.aboutDrawing == visual.flow.revision,
+                        reduced: model.reduceOverride == true
+                    )
+                    .id(visual.flow.revision)
+                } else if last, let message, message.state == .preview {
+                    ChatAnswer(text: AttributedString(message.text), animate: model.reduceOverride != true)
                 }
                 VStack(spacing: Look.Space.x8) {
-                    if last, !turn.live, let message { MessageRow(turn: turn, message: message, model: model) }
+                    if last, !turn.live, turn.visual == nil || model.canvas == nil, let message {
+                        if message.state == .saved && wasLive {
+                            ChatAnswer(text: AttributedString(message.text), animate: model.reduceOverride != true)
+                        } else {
+                            MessageRow(turn: turn, message: message, model: model)
+                        }
+                    }
                     ChatActivity(
                         turn: turn, segment: segment, index: index,
-                        progress: last && message?.inProgress == true ? message : nil,
+                        progress: last && message?.inProgress == true ? message?.activity : nil,
                         status: last ? turn.status(during: turn.id == model.chat.last?.id ? model.chatPill : nil) : nil,
                         model: model)
                 }
@@ -208,10 +221,13 @@ struct MessageRow: View {
                     words(text, expanded: expanded)
                 }
             } else if message.state == .ended {
-                Button(action: model.click) { words(message.text).multilineTextAlignment(.leading) }
-                    .buttonStyle(.plain)
-                    .focusable(false)
-                    .accessibilityHint("Opens the chat")
+                Button(action: model.click) {
+                    ChatAnswer(text: AttributedString(message.text), animate: model.reduceOverride != true)
+                        .multilineTextAlignment(.leading)
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .accessibilityHint("Opens the chat")
             } else {
                 words(message.text)
             }

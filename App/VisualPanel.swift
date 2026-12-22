@@ -29,6 +29,7 @@ import SwiftUI
         diagnostic?.revision == flow.revision ? diagnostic?.trace : nil
     }
 
+    var guideStart: (revision: UUID, time: ContinuousClock.Instant)?
     var spatial = SpatialHost()
     var lesson: VisualLesson?
     var tour: Task<Void, Never>?
@@ -301,6 +302,7 @@ import SwiftUI
     }
 
     func close() {
+        guideStart = nil
         draft = nil
         lesson = nil
         cue = UUID()

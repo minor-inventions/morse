@@ -22,7 +22,7 @@ extension ScenePen {
                 lineWidth: 2.6, lineCap: .round, dash: [2, 19], dashPhase: -(t.truncatingRemainder(dividingBy: 3)) * 42)
         )
     }
-    func airfoil(_ v: Double, _ t: Double, _ highlight: Bool) {
+    func airfoil(_ v: Double, _ t: Double, _ highlight: Bool, _ guide: Int?) {
         for i in 0...10 {
             let y = 51 + Double(i) * 23
             let k = exp(-abs(Double(i) - 5.5) / 4)
@@ -34,7 +34,10 @@ extension ScenePen {
             p.addCurve(
                 to: CGPoint(x: 720, y: y + v * 5 * k), control1: CGPoint(x: 433, y: h + v * 3 * k),
                 control2: CGPoint(x: 535, y: y + v * 4 * k))
-            stream(p, i < 6 ? sky : mint, t)
+            var air = self
+            if guide == 1 { air.g.opacity = 0.25 }
+            if guide == 0 { air.g.stroke(p, with: .color(sky.opacity(0.55)), lineWidth: 3) }
+            air.stream(p, i < 6 ? sky : mint, t)
         }
         var wing = Path()
         wing.move(to: CGPoint(x: 189, y: 171))
@@ -46,12 +49,13 @@ extension ScenePen {
         section.g.rotate(by: .degrees(v))
         section.g.translateBy(x: -355, y: -177)
         section.metal(wing)
-        if highlight { section.g.stroke(wing, with: .color(gold), lineWidth: 5) }
+        if highlight || guide == 2 { section.g.stroke(wing, with: .color(gold), lineWidth: 5) }
         section.line([194, 180, 533, 185], .black.opacity(0.4), 1)
         let y = 93 - v * 4
-        line([330, 134, 330, y], mint, 4)
+        line([330, 134, 330, y], mint, guide == 1 ? 9 : 4)
         fill([320, y, 340, y, 330, y - 15], mint)
-        label("Lift", 330, y - 28, 18, mint)
+        box(301, y - 42, 58, 27, Look.visualSurface.opacity(0.94), 7)
+        label("Lift", 330, y - 28, guide == 1 ? 24 : 18, mint, bold: guide == 1)
         label("Airflow  →", 84, 25, 17, sky)
         label("Downwash", 609, 333, 17, mint)
         label("Wing cross-section", 147, 330)

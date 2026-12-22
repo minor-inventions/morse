@@ -102,6 +102,14 @@ import MorseVisuals
         let graph = base.map { $0.scene == nil } ?? Self.prefersGraph(request)
         let instructions = graph ? Self.graphRules : Self.formats + "\n" + Self.instructions
         var turn = PlannerTurn(instructions: instructions, text: text, frame: nil)
+        if base == nil, !graph, Self.explainsFlight(request) {
+            turn.instructions += """
+
+                For this airplane explanation use kind "flight" with just kind, title and summary.
+                The renderer already labels wings, lift, thrust, engine, tail, control surfaces and airflow.
+                Explain their relationship in the summary. Do not construct any geometry.
+                """
+        }
         if let base, base.scene == nil {
             turn.instructions += """
 
@@ -226,7 +234,7 @@ import MorseVisuals
                     if bytes == 0 && !piece.isEmpty { await trace?.event(.generation, .firstText, attempt: attempt) }
                     bytes += piece.utf8.count
                     try decoder.append(Data(piece.utf8))
-                    if !sent, let summary = decoder.summary {
+                    if !sent, let summary = decoder.summary ?? decoder.scenePreview {
                         sent = true
                         await self?.emit(token, summary, preview)
                     }
@@ -267,7 +275,7 @@ import MorseVisuals
         for related parts, not one long chain. Use only meaningful arrows.
         Keep summaries under 100 characters and labels under 32. Use A, B, C for unnamed servers.
         Use conversation text to resolve "that". Use short concrete labels including relevant values
-        and units. Explain the main insight in the summary. Depict relationships left to right.
+        and units. Explain the main insight using node labels in the summary. Depict relationships left to right.
         For offline nodes keep their connections and set state offline. Recalculate affected values.
         First {"op":"flow","version":"1","title":"Short title","summary":"A useful sentence"}
         Then {"op":"node","id":"a","label":"A","state":"normal"} and more nodes as needed.

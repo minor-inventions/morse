@@ -181,6 +181,16 @@ struct InlineVisual: View {
     let visual: VisualAttachment
     let canvas: VisualPanel
     let latest: Bool
+    let guide: Int?
+
+    private func guidedFrame(_ playback: VisualFrame) -> VisualFrame {
+        var copy = playback
+        copy.guide = guide
+        if let guide, let kind = visual.flow.scene?.kind, kind == .generated || kind == .art {
+            copy.focus = guide
+        }
+        return copy
+    }
     @State private var inlineHost = SpatialHost()
 
     var body: some View {
@@ -188,6 +198,7 @@ struct InlineVisual: View {
         let active = canvas.current?.revision == flow.revision
         let detached = canvas.floating && active
         let playback = active ? canvas.frame : VisualFrame()
+        let displayed = guidedFrame(playback)
         let spread = active ? canvas.value : flow.scene?.initial ?? 0
         VStack(spacing: Look.Space.x6) {
             HStack {
@@ -217,13 +228,13 @@ struct InlineVisual: View {
                     Group {
                         if let scene = flow.scene, scene.program != nil, !inlineHost.failed {
                             SpatialSurface(
-                                host: inlineHost, scene: scene, spread: spread, state: playback,
+                                host: inlineHost, scene: scene, spread: spread, state: displayed,
                                 trace: canvas.trace(for: flow)
                             )
                             .id(flow.revision).allowsHitTesting(false)
                             .frame(width: ChatCardGlass.textWidth, height: ChatCardGlass.textWidth / 2)
                         } else {
-                            VisualDrawing(flow, value: spread, frame: playback).fitted(
+                            VisualDrawing(flow, value: spread, frame: displayed).fitted(
                                 in: CGSize(width: ChatCardGlass.textWidth, height: 180))
                         }
                     }

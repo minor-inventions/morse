@@ -517,7 +517,12 @@ choices as text. Include the full request again when answering a question after 
 with it. Change the key in **Settings → Shortcuts**.
 
 **Draw a diagram.** Try “Draw three servers behind a load balancer” or
-“Can you draw that?” after a discussion. In chat the drawing appears above the reply.
+“Can you draw that?” after a discussion. In chat, the explanation appears above the drawing.
+When the model provides it early, you can read it while Morse draws.
+Try “How does a wing create lift? Can you draw it?” When words in the answer
+match parts of the latest inline drawing, Morse can highlight them in order.
+Click an underlined phrase to keep its part highlighted. Click again to clear it.
+Reduce Motion skips the automatic highlights. These highlights stay out of exports.
 Click it for a larger view. A single spoken shortcut request opens that view directly.
 Drag its title or use the arrow to float it beside your work. **Message Morse…** opens chat
 alongside it. The back arrow returns to the conversation if you came from chat.

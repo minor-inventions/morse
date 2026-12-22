@@ -3,7 +3,7 @@ import SwiftUI
 
 extension ScenePen {
     /// Schematic at fixed airspeed, below stall. Arrow length illustrates a trend only.
-    func flight(_ angle: Double, _ time: Double) {
+    func flight(_ angle: Double, _ time: Double, _ guide: Int?) {
         let blue = Look.Artwork.airflow
         let shade = Look.Artwork.shade
         let rad = angle * Double.pi / 180
@@ -50,6 +50,18 @@ extension ScenePen {
             with: .color(gold))
         plane.line([442, 211, 442, 228], shade, 5)
         let lift = 108 - 3 * angle
+        if let guide {
+            let points = [
+                [584.0, 48], [361, lift - 29], [635, anchor(635, 151)[1]], anchor(301, 229),
+                anchor(417, 218), anchor(150, 122), anchor(154, 158), [238, 319],
+            ]
+            if points.indices.contains(guide) {
+                let p = points[guide]
+                g.stroke(
+                    Path(ellipseIn: CGRect(x: p[0] - 57, y: p[1] - 24, width: 114, height: 48)), with: .color(mint),
+                    lineWidth: 4)
+            }
+        }
         line([361, 143, 361, lift], mint, 4)
         fill([351, lift + 3, 371, lift + 3, 361, lift - 12], mint)
         label("Lift", 361, lift - 29, 19, mint, bold: true)

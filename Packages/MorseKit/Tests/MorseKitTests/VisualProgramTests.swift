@@ -42,8 +42,8 @@ import Testing
         var events = [String]()
         let program = try await SpatialProgram.generate(
             "Make a 3D scene", prior: nil, planner: planner,
-            progress: { events.append($0) }, firstText: { events.append("first") })
-        #expect(events == ["first", "Motion"])
+            progress: { events.append($0) }, firstText: { events.append("first") }, summary: { events.append($0) })
+        #expect(events == ["first", "Motion", "The rotor turns."])
         #expect(program.source == code)
         let turn = try #require(planner.asked.withLock { $0.first })
         #expect(turn.text == "Make a 3D scene" && turn.frame == nil)

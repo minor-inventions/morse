@@ -65,10 +65,10 @@ import MorseVisuals
             }
         }
         private var announced = false
-        func announce(_ title: String, progress: @MainActor (String) -> Void) {
+        func announce(_ summary: String, progress: @MainActor (String) -> Void) {
             guard !announced, first == nil, !Task.isCancelled else { return }
             announced = true
-            progress(title)
+            progress(summary)
         }
         var trace: VisualDiagnostics.Trace?
         var attempts = [Attempt]()
@@ -275,15 +275,15 @@ import MorseVisuals
                 let proposal = try await SpatialProgram.generate(
                     request, prior: prior, planner: planner, repair: attempt != 0, fast: fast, alternate: alternate,
                     retainedControl: retained, issue: issue, previewMode: race?.mode ?? .standard,
-                    progress: { title in
+                    firstText: {
+                        timing.firstTextMS = elapsed(); trace?.event(.generation, .firstText, attempt: index)
+                    }, checkpoint: preview,
+                    summary: { summary in
                         timing.headerMS = elapsed()
                         SpatialHost.prepareRenderer()
                         guard allowed(), !Task.isCancelled else { return }
-                        if let race { race.announce(title, progress: progress) } else { progress(title) }
-                    },
-                    firstText: {
-                        timing.firstTextMS = elapsed(); trace?.event(.generation, .firstText, attempt: index)
-                    }, checkpoint: preview)
+                        if let race { race.announce(summary, progress: progress) } else { progress(summary) }
+                    })
                 timing.codeMS = elapsed()
                 trace?.capture(proposal, attempt: index)
                 timing.bytes = proposal.source.utf8.count
