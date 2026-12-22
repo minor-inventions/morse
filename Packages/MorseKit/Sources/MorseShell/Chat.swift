@@ -19,6 +19,7 @@ public enum Chat {
         public let reply: String?
         public let interruption: RecentDictations.Interruption?
         public let visual: VisualAttachment?
+        public fileprivate(set) var previousVisuals: [VisualAttachment] = []
         public let aboutDrawing: UUID?
         /// Under way, the action anchors the timeline. Afterward the reply comes first.
         public let live: Bool
@@ -223,6 +224,9 @@ public enum Chat {
                     reply: reply, visual: entry.visual, choices: offered?.buttons ?? [],
                     fullTyping: entry.fullTyping ?? [:], corrections: entry.corrections ?? [],
                     interruption: entry.interruption))
+        }
+        if let visual = turns.last?.visual {
+            turns[turns.count - 1].previousVisuals = visual.ancestors(in: history)
         }
         if let revision = turns.last?.visual?.flow.revision {
             turns += drawingReplies.filter { $0.aboutDrawing == revision }.suffix(shown - 2)

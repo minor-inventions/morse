@@ -531,9 +531,17 @@ Reduce Motion skips the automatic highlights. These highlights stay out of expor
 Click it for a larger view. A single spoken shortcut request opens that view directly.
 Drag its title or use the arrow to float it beside your work. **Message Morse…** opens chat
 alongside it. The back arrow returns to the conversation if you came from chat.
-Earlier drawings stay available by title. Use **•••** to copy the image or save a PNG
-to the Desktop. The image includes the title, diagram and explanation. Existing files
+Earlier drawings stay available by title. In chat, use the copy and download buttons
+below the drawing to copy a frame or save a PNG to the Desktop. In the larger view,
+use **•••**. The image includes the title, diagram and explanation. Existing files
 keep their names and the new file gets a number.
+
+For moving drawings, pause or switch between normal and half speed below the drawing.
+After an edit, click the version count to compare earlier versions at the same playback
+time. Copy and save use the version in view. Follow-up requests use the latest version.
+Morse shows up to seven previous saved revisions from this drawing’s history. Local
+part changes stay in memory for the active drawing. If an edit fails, you can still
+use the last successful drawing.
 
 For the latest diagram, try “What if B goes down?” within ten minutes. Edits depend
 on keeping the same model and credentials in this run of Morse. Claude Code needs

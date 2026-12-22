@@ -54,6 +54,7 @@ struct GuidedAnswer: View {
     let visual: VisualAttachment
     let canvas: VisualPanel
     let latest: Bool
+    let previous: [VisualAttachment]
     let reduced: Bool
     @State private var selected: Int?
     @State private var manual = false
@@ -61,8 +62,10 @@ struct GuidedAnswer: View {
     @Environment(\.accessibilityReduceMotion) private var systemReduced
 
     var body: some View {
-        let flow = visual.flow
-        let available = latest && canvas.current?.revision != flow.revision
+        let comparison = latest ? canvas.comparison : InlineComparison()
+        let displayed = previous.first { $0.flow.revision == comparison.revision } ?? visual
+        let flow = displayed.flow
+        let available = latest && comparison.isCurrent && canvas.current?.revision != flow.revision
         let fresh =
             canvas.guideStart.map { $0.revision == flow.revision && ContinuousClock.now - $0.time < .seconds(1) }
             ?? false
@@ -80,10 +83,14 @@ struct GuidedAnswer: View {
                         canvas.cue = UUID()
                         return .handled
                     })
-            InlineVisual(visual: visual, canvas: canvas, latest: latest, guide: available ? selected : nil)
-                .opacity(reveal ? 0 : 1)
-                .offset(y: reveal ? Look.Space.x4 : 0)
-                .onAppear { withAnimation(reveal ? .easeOut(duration: 0.26) : nil) { appeared = true } }
+            InlineVisual(
+                visual: displayed, canvas: canvas, latest: latest, guide: available ? selected : nil,
+                current: visual.flow, previous: previous
+            )
+            .id(flow.revision)
+            .opacity(reveal ? 0 : 1)
+            .offset(y: reveal ? Look.Space.x4 : 0)
+            .onAppear { withAnimation(reveal ? .easeOut(duration: 0.26) : nil) { appeared = true } }
         }
         .task(id: available && !systemReduced && !reduced) {
             guard available, !systemReduced, !reduced, !manual,

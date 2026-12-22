@@ -8,11 +8,37 @@ struct VisualMenu: View {
     var value: Double? = nil
     var state = VisualFrame()
     var host: SpatialHost? = nil
+    var inline = false
     var onExport: () -> Void = {}
     @State private var exporting = false
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var problem = false
     var body: some View {
+        HStack(spacing: Look.Space.x8) {
+            if inline {
+                Button {
+                    export(copy: true)
+                } label: {
+                    Image(systemName: "doc.on.doc")
+                }.help("Copy image").accessibilityLabel("Copy image")
+                Button {
+                    export(copy: false)
+                } label: {
+                    Image(systemName: "arrow.down.to.line")
+                }.help("Save PNG to Desktop").accessibilityLabel("Save PNG to Desktop")
+            }
+            if !inline || (flow.scene?.hasMotion == true && value != nil) {
+                options
+            }
+        }
+        .disabled(exporting)
+        .alert("Couldn’t export the drawing", isPresented: $problem) {
+            Button("OK") {}
+        } message: {
+            Text("Try copying the image or check Desktop access.")
+        }
+    }
+    private var options: some View {
         Menu {
             if flow.scene?.hasMotion == true && value != nil {
                 Button("Save 6-second GIF to Desktop") { export(copy: false, gif: true) }
@@ -28,11 +54,6 @@ struct VisualMenu: View {
         .fixedSize()
         .help("Image options")
         .accessibilityLabel("Image options")
-        .alert("Couldn’t export the drawing", isPresented: $problem) {
-            Button("OK") {}
-        } message: {
-            Text("Try copying the image or check Desktop access.")
-        }
     }
 
     private func export(copy: Bool, gif: Bool = false) {

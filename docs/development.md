@@ -172,7 +172,10 @@ milliseconds, never text.
 - `MorseVisuals` validates diagram streams and lays out the graph. MorseShell routes
   requests and attaches validated revisions to chat history. Run `just test --filter Visual`
   and `just snapshots .context/visuals MORSE_SNAPSHOT_VISUALS=1` for the scripted diagram,
-  expanded panel, edited companion and exported PNG. It also holds back the body of a
+  expanded panel, edited companion and exported PNG. Check the `versions-*` captures
+  for a paused slider crank, its highlighted connecting rod, the previous version,
+  a clean export and an interrupted edit. The fixture verifies playback time and speed
+  and checks that the failed edit leaves the latest drawing intact. It also holds back the body of a
   streamed drawing, captures the answer before commit, checks an inline link with a
   synthetic click in the panel and saves the wing highlights and text-only answer.
   Use an empty output folder. To check guided answers against the selected provider,

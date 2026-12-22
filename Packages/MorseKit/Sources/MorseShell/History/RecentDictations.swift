@@ -149,9 +149,12 @@ public struct RecentDictations: Sendable, Equatable {
             improved.flow.summary == entries[i].answer, improved.provider == original.provider,
             improved.model == original.model
         else { return false }
-        entries[i].visual = improved
+        // An automatic polish replaces a draft, not the parent the user edited.
+        entries[i].visual = VisualAttachment(
+            flow: improved.flow, provider: improved.provider,
+            model: improved.model, parent: original.parentRevision)
         prune(now: .now)
-        return entries.contains { $0.visual == improved }
+        return entries.contains { $0.visual?.flow.revision == improved.flow.revision }
     }
 
     /// Home's Clear all keeps the next ID stable for a request still running.

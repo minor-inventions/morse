@@ -109,6 +109,12 @@ public enum VisualRoute: String, Codable, Sendable, Equatable {
         }
         if drawing {
             if [" in keynote", " in numbers", " in pages"].contains(where: command.hasSuffix) { return .act }
+            if context == .drawing,
+                ["the drawing", "this drawing", "the diagram", "this diagram", "the visual", "this visual"].contains(
+                    where: { command.hasPrefix("make " + $0 + " ") })
+            {
+                return .edit
+            }
             return .draw
         }
         if ["click", "press", "type", "paste", "insert", "open", "launch"].contains(verb) {

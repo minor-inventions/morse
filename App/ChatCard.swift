@@ -24,10 +24,16 @@ struct ChatBubbles: View {
     private var viewport: CGFloat { CardInset.chatHeight - (composing ? model.composerGrowth : 0) }
     var body: some View {
         let currentPill = model.chatPill
+        let prior = turns.last(where: { $0.visual != nil })?.previousVisuals ?? []
         let locked = !model.canExpand || (!composing && model.expansion.open == nil && model.expansion.timeline == nil)
         ScrollView {
             VStack(spacing: Look.Space.x24) {
-                ForEach(turns) { turn in
+                ForEach(
+                    turns.filter { item in
+                        guard let visual = item.visual else { return true }
+                        return !prior.contains { $0.flow.revision == visual.flow.revision }
+                    }
+                ) { turn in
                     let current = turn.id == turns.last?.id ? currentPill : nil
                     TurnView(
                         turn: turn, answers: answering ? turn.choices : [],
@@ -106,7 +112,10 @@ private struct TurnView: View {
                 if last && !turn.live, let visual = turn.visual, let canvas = model.canvas {
                     GuidedAnswer(
                         visual: visual, canvas: canvas,
-                        latest: turn.id == model.chat.last?.id || model.chat.last?.aboutDrawing == visual.flow.revision,
+                        latest: turn.id == model.chat.last?.id || model.chat.last?.aboutDrawing == visual.flow.revision
+                            || (canvas.editing?.revision == visual.flow.revision
+                                && canvas.editing?.turn == model.chat.last?.id),
+                        previous: turn.previousVisuals,
                         reduced: model.reduceOverride == true
                     )
                     .id(visual.flow.revision)
@@ -143,6 +152,21 @@ private struct TurnView: View {
                 DraftCard(draft: draft)
             }
             if turn.live, let message, !message.inProgress { MessageRow(turn: turn, message: message, model: model) }
+            if turn.live, let canvas = model.canvas, canvas.editing?.turn == turn.id,
+                canvas.failedEdit
+            {
+                HStack {
+                    if message == nil {
+                        Text("Edit failed. Drawing unchanged.").foregroundStyle(CardVoices.morseInk)
+                    }
+                    Spacer(minLength: Look.Space.x4)
+                    if model.draft.isEmpty {
+                        Button("Edit request") { model.draft = turn.request }
+                            .buttonStyle(.plain).foregroundStyle(Look.visualLine)
+                            .help("Put the request back in the composer to retry")
+                    }
+                }.font(Look.body)
+            }
             if !answers.isEmpty {
                 Answers(answers: answers, choose: model.answer)
                     .frame(maxWidth: .infinity, alignment: .leading)

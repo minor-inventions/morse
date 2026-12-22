@@ -16,6 +16,7 @@ struct VisualFrame {
     var explanation: String?
     var palette = 0
     private(set) var speed = 1.0
+    mutating func speedFrom(_ frame: VisualFrame) { origin = frame.origin; paused = frame.paused; speed = frame.speed }
     func seconds(_ date: Date) -> Double { paused ?? max(0, date.timeIntervalSince(origin)) * speed }
     mutating func changeSpeed(_ rate: Double) {
         let now = Date.now
