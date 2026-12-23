@@ -26,7 +26,7 @@ final class DoMicrophone {
     /// The whole take's transcription, after the key went up: cancelled with the take.
     private var final: Task<Void, Never>?
     private var engine: (any SpeechToText)?
-    private var words: Task<AssistantWords, Never>?
+    private var words: AssistantWords.Lookup?
     private var report: (@MainActor (Event) -> Void)?
     private var generation = UUID()
 
@@ -97,7 +97,7 @@ final class DoMicrophone {
 
     private func transcribe(
         _ audio: (samples: [Float], interrupted: Bool), engine: any SpeechToText,
-        words: Task<AssistantWords, Never>, report: @MainActor (Event) -> Void, id: UUID
+        words: AssistantWords.Lookup, report: @MainActor (Event) -> Void, id: UUID
     ) async {
         let result: Result<String, any Error>
         do {

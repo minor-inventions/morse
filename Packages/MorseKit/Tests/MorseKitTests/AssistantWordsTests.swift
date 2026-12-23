@@ -44,7 +44,7 @@ import Testing
         try store.write("words.txt", "shivon -> Siobhan\n")
         let speech = Speech("message shivon and cut her some slack")
         let lookup = AssistantWords.lookUp(user: UserWords(folder: store.url), speech: speech) { ["Slack"] }
-        _ = await lookup.value
+        _ = await lookup.all.value
         let text = try await AssistantWords.transcribe(testTone, with: speech, words: lookup)
         #expect(text == "message Siobhan and cut her some slack")
         let listened = try #require(await speech.listenedFor)
@@ -52,16 +52,17 @@ import Testing
         #expect(await speech.prepared == listened)
     }
 
-    @Test("A quick tap doesn't wait for the app list")
+    @Test("A quick tap doesn't wait for the app list and still spells the user's words")
     func quickTap() async throws {
-        let speech = Speech("open slack")
+        try store.write("words.txt", "shivon -> Siobhan\n")
+        let speech = Speech("message shivon")
         let lookup = AssistantWords.lookUp(user: UserWords(folder: store.url), speech: speech) {
             // timing-ok: a list that never comes; the test only needs it to be unfinished.
             try? await Task.sleep(for: .seconds(60))
             return ["Slack"]
         }
-        defer { lookup.cancel() }
-        #expect(try await AssistantWords.transcribe(testTone, with: speech, words: lookup) == "open slack")
+        defer { lookup.all.cancel() }
+        #expect(try await AssistantWords.transcribe(testTone, with: speech, words: lookup) == "message Siobhan")
         #expect(await speech.listenedFor == nil)
     }
 }

@@ -15,25 +15,36 @@ public struct AssistantWords: Sendable {
         self.user = user
     }
 
+    /// The words for one take, while they are still being read. The user's own come from two small
+    /// files, so they are there long before the apps.
+    public struct Lookup: Sendable {
+        let user: Task<WordList, Never>
+        let all: Task<AssistantWords, Never>
+    }
+
     /// Reads the apps and the user's words now, and gets the word checker ready while the user is
     /// still talking.
     public static func lookUp(
         user: UserWords, speech: any SpeechToText,
         apps: @escaping @Sendable () async -> [String] = { await MacWorkspace().spokenAppNames() }
-    ) -> Task<AssistantWords, Never> {
-        Task.detached {
-            let words = AssistantWords(apps: await apps(), user: user.load())
+    ) -> Lookup {
+        let user = Task.detached { user.load() }
+        let all = Task.detached {
+            let words = AssistantWords(apps: await apps(), user: await user.value)
             await words.prepare(speech)
             return words
         }
+        return Lookup(user: user, all: all)
     }
 
-    /// The take's text. After a quick tap the words may not be ready: a request is never held up for them.
+    /// The take's text. After a quick tap the app names may not be ready. A request is never held up for
+    /// them, and the user's spellings still apply.
     public static func transcribe(
-        _ samples: [Float], with speech: any SpeechToText, words lookup: Task<AssistantWords, Never>
+        _ samples: [Float], with speech: any SpeechToText, words lookup: Lookup
     ) async throws -> String {
-        guard let words = await Context.ready(lookup, within: longestWait) else {
-            return try await speech.transcribe(samples)
+        guard let words = await Context.ready(lookup.all, within: longestWait) else {
+            let text = try await speech.transcribe(samples)
+            return await lookup.user.value.spell(text)
         }
         return try await words.transcribe(samples, with: speech)
     }
