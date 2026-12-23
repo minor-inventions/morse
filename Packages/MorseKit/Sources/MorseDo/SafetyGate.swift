@@ -101,8 +101,9 @@ public struct MacTargets: TargetReader {
 /// countdown too. With no decision model chosen, a click or press on a control the rules can
 /// read and don't flag goes ahead; anything else that could commit (keys, a typed return, a
 /// point Accessibility can't read) counts down, since only a model could judge it. Steps that
-/// can't commit anything (looking, scrolling, typing into a text field without a return,
-/// opening) aren't asked about at all, so they never wait on a model.
+/// can't commit anything (looking, scrolling, opening, a click into a text field, typing into
+/// one without a return, a Return in a search field) aren't asked about at all, so they never
+/// wait on a model or a countdown.
 public struct SafetyGate: Sendable {
     public let decisions: Decisions
     public let targets: any TargetReader
@@ -189,6 +190,8 @@ public struct SafetyGate: Sendable {
         case .click(let pixel, _, _), .double(let pixel):
             guard let point = observation.geometry?.point(pixel) else { return nil }
             let hit = await targets.hit(at: point)
+            // Into a text field: it only takes focus (a password field reads as secure, not text).
+            if Self.editable(hit) { return nil }
             let what = hit.map { Self.describe($0.role, $0.label) } ?? "a point on screen"
             let label = Self.label(hit)
             return Reach(
@@ -218,7 +221,8 @@ public struct SafetyGate: Sendable {
             // would be gone. A single-line field is replaced as asked.
             let replaces = Self.replaces(control)
             let returns = text.contains(where: \.isNewline)
-            guard returns || tabs || replaces else { return nil }
+            let searching = returns && Self.searches(AppControls.role(named: control.role), control.label ?? "")
+            guard (returns && !searching) || tabs || replaces else { return nil }
             let step =
                 replaces
                 ? "replace the text\(returns ? ", typing text ending in return," : "") in"
@@ -233,7 +237,8 @@ public struct SafetyGate: Sendable {
             // Outside a text field a plain letter is a shortcut: archive, delete, report.
             let focus = await focus(observation)
             let letter = chord.modifiers.isEmpty && chord.key.count == 1 && !Self.editable(focus)
-            guard Self.commits(chord) || letter else { return nil }
+            let search = chord.modifiers.isEmpty && chord.key == "return" && Self.searches(focus)
+            guard (Self.commits(chord) && !search) || letter else { return nil }
             var reach = keys("press \(chord.written)", at: focus, observation)
             reach.action = .press
             return reach
@@ -246,7 +251,8 @@ public struct SafetyGate: Sendable {
             var replaces = false
             if Self.editable(focus), let pid = observation.pid { replaces = await targets.replacing(pid: pid) }
             let tabs = Self.tabsAway(text)
-            guard returns || tabs || !Self.editable(focus) || replaces else { return nil }
+            let sends = returns && !Self.searches(focus)
+            guard sends || tabs || !Self.editable(focus) || replaces else { return nil }
             let typing = returns ? "type text ending in return" : "type keys"
             var reach = keys(replaces ? "replace all the selected text: " + typing : typing, at: focus, observation)
             let keys = Confirmation.Keys(returns: returns, tabs: tabs)
@@ -299,6 +305,21 @@ public struct SafetyGate: Sendable {
         focus.map { textRoles.contains($0.role) } ?? false
     }
 
+    /// A field where Return only searches: a search field, or a one-line field named for search
+    /// that the rules don't flag. Not the browser's address bar, whose Return goes anywhere.
+    static func searches(_ role: String, _ label: String) -> Bool {
+        guard textRoles.contains(role), role != "AXTextArea",
+            RiskRules.level(ControlFacts(role: role, label: label, window: "", app: "")) == nil
+        else { return false }
+        if role == "AXSearchField" { return true }
+        let words = Set(label.lowercased().split(whereSeparator: { !$0.isLetter }))
+        return words.contains("search") && !words.contains("address")
+    }
+
+    static func searches(_ focus: ScreenReader.Hit?) -> Bool {
+        focus.map { searches($0.role, $0.label) } ?? false
+    }
+
     /// Keys sent where `focus` is: `step` is "press cmd+return" or "type text ending in return".
     private func keys(_ step: String, at focus: ScreenReader.Hit?, _ observation: Sight) -> Reach {
         let facts = ControlFacts(
@@ -343,58 +364,5 @@ public struct SafetyGate: Sendable {
         let kind = role.hasPrefix("AX") ? String(role.dropFirst(2)).lowercased() : role
         let name = label.isEmpty ? "" : " \"\(label)\""
         return (kind.isEmpty ? "an element" : "the \(kind)") + name
-    }
-}
-
-/// Runs each command only once the gate lets it: a risky one waits on `confirm`, the countdown.
-/// Esc stops the whole run. A correction instead drops the step before it posts input.
-public struct GatedExecutor: CommandExecutor {
-    public let inner: any CommandExecutor
-    public let gate: SafetyGate
-    /// True when the countdown ran out, false when the user stopped it.
-    public let confirm: @Sendable (Confirmation) async -> Bool
-    /// The run's last typing, checked before its next step.
-    let readBack = ReadBack()
-
-    public init(
-        _ inner: any CommandExecutor, gate: SafetyGate, confirm: @escaping @Sendable (Confirmation) async -> Bool
-    ) {
-        self.inner = inner
-        self.gate = gate
-        self.confirm = confirm
-    }
-
-    public var isLive: Bool { inner.isLive }
-    public var reachesBehind: Bool { inner.reachesBehind }
-
-    public func prepare(_ observation: Sight) async {
-        await inner.prepare(observation)
-    }
-
-    public func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
-        let clock = ContinuousClock()
-        let checking = clock.now
-        if inner.isLive {
-            do {
-                try await readBack.check(before: command, reading: gate.targets)
-            } catch {
-                GateClock.current?.checked(clock.now - checking)
-                throw error
-            }
-        }
-        let verdict = await gate.check(command, on: observation)
-        GateClock.current?.checked(clock.now - checking)
-        if case .confirm(let confirmation) = verdict {
-            let waiting = clock.now
-            let going = await confirm(confirmation)
-            GateClock.current?.waited(clock.now - waiting)
-            if !going, RunReplies.current?.pending != true { throw AgentError.stopped }
-        }
-        // Stopped while the gate or the countdown waited: nothing is posted.
-        try Task.checkCancellation()
-        if RunReplies.current?.pending == true { throw StepRefusal("the user changed the request") }
-        let effect = try await inner.perform(command, on: observation)
-        readBack.ran(command, pid: observation.pid, effect: effect)
-        return effect
     }
 }

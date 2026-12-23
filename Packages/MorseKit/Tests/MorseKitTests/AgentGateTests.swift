@@ -1,3 +1,4 @@
+import ApplicationServices
 import CoreGraphics
 import Foundation
 import MorseContext
@@ -223,6 +224,37 @@ private func gate(
         let icon = AppControl(
             number: 6, role: "button", label: nil, value: nil, frame: CGRect(x: 0, y: 0, width: 9, height: 9))
         #expect(await gate().check(.pressControl(6), on: observation([icon])) == .confirm(rules("#6", .press)))
+    }
+
+    @Test("Clicking into a text field and Return in a search field commit nothing, so they never count down")
+    func fieldsAndSearch() async {
+        let click = AgentCommand.click(PixelPoint(10, 10), button: .left, count: 1)
+        let unnamedField = ScreenReader.Hit(role: "AXTextField", label: "", window: "Sign up", pid: 42)
+        #expect(await gate(hit: unnamedField).check(click, on: observation()) == .go)
+        #expect(await gate(hit: unnamedField).check(.double(PixelPoint(10, 10)), on: observation()) == .go)
+        // A password field reads as secure, never as a text field: it still waits.
+        let password = ScreenReader.Hit(role: kAXSecureTextFieldSubrole, label: "", window: "Sign in", pid: 42)
+        #expect(await gate(hit: password).check(click, on: observation()) != .go)
+
+        let search = ScreenReader.Hit(role: "AXComboBox", label: "Search", window: "Google", pid: 42)
+        #expect(await gate(focused: search).check(.press(KeyChord([], "return")), on: observation()) == .go)
+        #expect(await gate(focused: search).check(.type("pizza chicago\n"), on: observation()) == .go)
+        let box = AppControl(
+            number: 7, role: "search field", label: nil, value: nil, frame: CGRect(x: 0, y: 0, width: 9, height: 9))
+        #expect(await gate().check(.typeInto(7, "pizza\n"), on: observation([box])) == .go)
+        // A tab before the return still moves focus somewhere the gate can't read.
+        #expect(await gate(focused: search).check(.type("pizza\t\n"), on: observation()) != .go)
+        #expect(await gate(focused: search).check(.press(KeyChord([.command], "return")), on: observation()) != .go)
+
+        // Return anywhere else could send: a message, the address bar, a field the rules flag.
+        let message = ScreenReader.Hit(role: "AXTextField", label: "Message", window: "Chat", pid: 42)
+        let address = ScreenReader.Hit(role: "AXTextField", label: "Address and search bar", window: "Chrome", pid: 42)
+        let flagged = ScreenReader.Hit(role: "AXTextField", label: "Search and send", window: "Chat", pid: 42)
+        let body = ScreenReader.Hit(role: "AXTextArea", label: "Search notes", window: "Notes", pid: 42)
+        for focus in [message, address, flagged, body] {
+            #expect(await gate(focused: focus).check(.press(KeyChord([], "return")), on: observation()) != .go)
+            #expect(await gate(focused: focus).check(.type("hi\n"), on: observation()) != .go)
+        }
     }
 
     @Test("A click under a page's or group's name isn't cleared by it; the rules still read it")
