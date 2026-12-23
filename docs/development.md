@@ -40,11 +40,12 @@ there to a fine-grained token for this repository with Contents and Pull request
 read/write. Renew it before expiry. The built-in workflow token can suppress the
 queue's check runs. If the job fails, a maintainer can use `gh pr merge --auto --squash`.
 
-The `greptile` check (`.github/workflows/greptile.yml`) waits for Greptile to finish reviewing the
-latest commit. Greptile’s dashboard must have automatic reviews set to new pushes, or only a pull
-request’s first commit gets one. If a review never arrives,
-comment `@greptileai review` on the pull request, then re-run the check. While Greptile is
-down, only an admin can let work through, by removing the check from the main ruleset.
+Greptile reviews cost money, so it reviews only pull requests labeled `greptile-review`
+(`AGENTS.md` says which changes get it). That filter is in Greptile’s own review settings, not in
+the repository. Adding the label starts the review; later pushes don’t start another. The
+`greptile` check (`.github/workflows/greptile.yml`) passes at once without the label, and with it
+waits for the review to finish. If none arrives, or a big change needs a second one, remove the
+label and add it back. Leave it off to merge without a review, as when Greptile is down.
 
 The merge queue runs every check on exactly the commit that
 will land on main and merges only if they pass; a push to main runs no checks, only the beta
