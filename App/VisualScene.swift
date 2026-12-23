@@ -8,6 +8,7 @@ struct SceneSurface: View {
     let value: Double
     let animate: Bool
     let frame: VisualFrame
+    var reveal: VisualReveal = .immediate
 
     var body: some View {
         if animate && frame.paused == nil && scene.hasMotion && scene.kind != .generated {
@@ -38,7 +39,9 @@ struct SceneSurface: View {
                     context.draw(Image(nsImage: image), in: CGRect(x: 0, y: 0, width: 720, height: 360))
                 }
             case .crank, .gears, .assembly:
-                pen.linkage(scene, value, frame.edits.linkageTime(t), frame.focus, frame.edits)
+                let assembling = reveal == .assembly && animate && frame.paused == nil && t < reveal.duration
+                let step = assembling ? VisualReveal.Step(elapsed: t) : nil
+                pen.linkage(scene, value, frame.edits.linkageTime(step?.poseTime ?? t), frame.focus, frame.edits, step)
             case .pendulum, .orbit, .spring, .wheel, .bounce: pen.mechanics(scene, value, t)
             case .canvas: if let d = scene.document { pen.layers(d, value, t, frame, scene.highlight) }
             case .jazz: pen.poster(scene, Int(value))

@@ -215,7 +215,10 @@ milliseconds, never text.
   expanded panel, edited companion and exported PNG. Check the `versions-*` captures
   for a paused slider crank, its highlighted connecting rod, the previous version,
   a clean export and an interrupted edit. The fixture verifies playback time and speed
-  and checks that the failed edit leaves the latest drawing intact. It also holds back the body of a
+  and checks that the failed edit leaves the latest drawing intact.
+  The `reveal-*` frames show the live chat transition and fixed-time renders of
+  the crank, gears and assembly. The fixture compares each final frame against
+  ordinary playback and checks that disabling animation skips the reveal. It also holds back the body of a
   streamed drawing, captures the answer before commit, checks an inline link with a
   synthetic click in the panel and saves the wing highlights and text-only answer.
   Use an empty output folder. To check guided answers against the selected provider,

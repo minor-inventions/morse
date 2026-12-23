@@ -22,6 +22,15 @@ After twenty seconds “Checking the drawing…” appears only while the render
 is validating a candidate. Reduce Motion keeps the pen still. A real preview
 replaces the pen immediately. Edits keep the existing drawing and Stop edit.
 
+## Revealing a new drawing in chat
+
+A fresh slider crank, gear train or shaft assembly traces the native part outlines
+as the parts and labels appear. The motion ramps into normal playback by 0.95
+seconds on the same clock. Other drawings, including generated 3D scenes, come
+into focus over 0.55 seconds. Playback and export controls stay available.
+Edits, comparisons, saved drawings, expanded views and exports skip the reveal.
+Reduce Motion shows the complete drawing immediately.
+
 ## Two rendering paths
 
 MorseVisuals validates native flows and scenes. FlowStream buffers fragmented

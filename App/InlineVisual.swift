@@ -40,6 +40,8 @@ struct InlineVisual: View {
     let guide: Int?
     let current: Flow
     let previous: [VisualAttachment]
+    let reveal: VisualReveal
+    @State private var appeared = false
     @State private var inlineHost = SpatialHost()
     private var initial: VisualFrame {
         var state = VisualFrame()
@@ -84,6 +86,7 @@ struct InlineVisual: View {
     }
 
     var body: some View {
+        let focusing = reveal == .focus && !appeared
         let detached = canvas.floating && active
         let spread = active && current.revision == flow.revision ? canvas.value : flow.scene?.initial ?? 0
         VStack(spacing: Look.Space.x6) {
@@ -106,14 +109,20 @@ struct InlineVisual: View {
                                 .id(flow.revision).allowsHitTesting(false)
                                 .frame(width: ChatCardGlass.textWidth, height: ChatCardGlass.textWidth / 2)
                             } else {
-                                VisualDrawing(flow, value: spread, frame: displayed).fitted(
+                                VisualDrawing(flow, value: spread, frame: displayed, reveal: reveal).fitted(
                                     in: CGSize(width: ChatCardGlass.textWidth, height: 180))
                             }
-                        }.contentShape(Rectangle())
-                            #if DEBUG
-                                .onAppear { Self.snapshotMount?(flow.revision, true) }
-                                .onDisappear { Self.snapshotMount?(flow.revision, false) }
-                            #endif
+                        }
+                        .opacity(focusing ? 0 : 1)
+                        .blur(radius: focusing ? Look.Space.x8 : 0)
+                        .onAppear {
+                            withAnimation(focusing ? .easeOut(duration: reveal.duration) : nil) { appeared = true }
+                        }
+                        .contentShape(Rectangle())
+                        #if DEBUG
+                            .onAppear { Self.snapshotMount?(flow.revision, true) }
+                            .onDisappear { Self.snapshotMount?(flow.revision, false) }
+                        #endif
                     }.accessibilityLabel(flow.title).accessibilityHint(
                         comparison.isCurrent ? "Expand drawing" : "Return to latest")
                     HStack(spacing: Look.Space.x12) {
