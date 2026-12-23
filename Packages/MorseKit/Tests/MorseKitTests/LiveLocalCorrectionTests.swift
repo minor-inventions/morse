@@ -41,6 +41,37 @@ struct LiveLocalCorrectionTests {
         await run(LocalCleanup(model: .downloaded, engine: engine))
     }
 
+    /// Instructions read ahead against read with every request: the same raw replies, sooner.
+    @Test func instructionsReadAhead() async throws {
+        let store = ProcessInfo.processInfo.environment["MORSE_TEXT_STORE"].map { URL(fileURLWithPath: $0) }
+        let every = DownloadedText(store: store ?? CohereSpeech.store)
+        let ahead = DownloadedText(store: store ?? CohereSpeech.store)
+        try #require(every.isInstalled, "Gemma 4 E2B isn't downloaded")
+        let instructions = LocalCleanup(model: .downloaded, engine: ahead).instructions
+        await every.prewarm()
+        await ahead.prewarm(instructions: instructions)
+        var times: [Bool: [Int]] = [:]
+        // The last is past Gemma's 512-token sliding window.
+        let sentences = Self.corrections.map(\.said)
+        for (index, said) in (sentences + [sentences.joined(separator: " ")]).enumerated() {
+            var replies: [String] = []
+            // Turns alternate, so neither engine always runs on the warmer GPU.
+            for readAhead in index.isMultiple(of: 2) ? [false, true] : [true, false] {
+                let reply = Mutex("")
+                let started = ContinuousClock.now
+                try await (readAhead ? ahead : every).generate(
+                    instructions: instructions, prompt: CleanupPrompt.message(said), limit: 512
+                ) { piece in reply.withLock { $0 += piece } }
+                times[readAhead, default: []].append(started.duration(to: .now).milliseconds)
+                replies.append(reply.withLock { $0 })
+            }
+            #expect(replies[0] == replies[1])
+        }
+        for (readAhead, times) in times {
+            print("\(readAhead ? "read ahead" : "read every time"): median \(times.sorted()[times.count / 2]) ms")
+        }
+    }
+
     @Test func apple() async throws {
         let engine = try #require(LocalTextModel.makeAppleEngine(), "no Apple Intelligence")
         try #require(engine.isInstalled, "Apple Intelligence is off")

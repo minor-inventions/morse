@@ -32,6 +32,9 @@ public actor DownloadedText: LocalTextEngine {
     private nonisolated let open = Mutex(false)
     /// The model has written since it loaded, so the GPU's first run is behind it.
     private var warmed = false
+    /// The instructions read ahead since the model loaded, and what the model made of them.
+    private var reading: String?
+    private var prefix = PromptPrefix()
     /// Each folder's files as last checked in full, by path inside it.
     private nonisolated let checked = Mutex<[URL: [String: FileStamp]]>([:])
 
@@ -69,19 +72,33 @@ public actor DownloadedText: LocalTextEngine {
     /// Only the replaced weights are here: the new ones still need downloading.
     public nonisolated var needsReplacing: Bool { replacing != nil && current == replacing }
 
+    public func prewarm() async { await prewarm(reading: nil) }
+
+    public func prewarm(instructions: String) async { await prewarm(reading: instructions) }
+
     /// Loads the weights, then writes one token so the first dictation doesn't pay for
     /// the GPU's first run either.
-    public func prewarm() async {
+    private func prewarm(reading instructions: String?) async {
         guard isInstalled, !Task.isCancelled else { return }
         unload?.cancel()
         active += 1
         defer { releaseWhenIdle() }
-        guard let model = try? await container(), !warmed, !Task.isCancelled else { return }
+        guard let model = try? await container(), !Task.isCancelled else { return }
+        if let instructions, reading != instructions {
+            reading = instructions
+            do {
+                try await prefix.read(instructions, with: model)
+            } catch {
+                reading = nil
+            }
+        }
+        guard !warmed, !Task.isCancelled else { return }
         warmed = true
         do {
-            let input = try await model.prepare(input: UserInput(chat: [.user("Hi")]))
             let parameters = GenerateParameters(maxTokens: 1, temperature: 0)
-            for await _ in try await model.generate(input: input, parameters: parameters) {}
+            for await _ in try await prefix.generate(
+                instructions: instructions, prompt: "Hi", parameters: parameters, with: model)
+            {}
         } catch {
             warmed = false
         }
@@ -170,11 +187,9 @@ public actor DownloadedText: LocalTextEngine {
         defer { releaseWhenIdle() }
         let model = try await container()
         try Task.checkCancellation()
-        let input = try await model.prepare(
-            input: UserInput(
-                chat: [.system(instructions), .user(prompt)]))
-        let stream = try await model.generate(
-            input: input, parameters: GenerateParameters(maxTokens: limit, temperature: 0))
+        let stream = try await prefix.generate(
+            instructions: instructions, prompt: prompt,
+            parameters: GenerateParameters(maxTokens: limit, temperature: 0), with: model)
         var finished = false
         for await event in stream {
             try Task.checkCancellation()
@@ -203,6 +218,8 @@ public actor DownloadedText: LocalTextEngine {
         guard active == 0, !Task.isCancelled else { return }
         open.withLock { $0 = false }
         warmed = false
+        reading = nil
+        prefix = PromptPrefix()
         loading = nil
         MLX.Memory.clearCache()
     }
