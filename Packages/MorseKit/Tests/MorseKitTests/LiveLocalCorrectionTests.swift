@@ -70,7 +70,8 @@ struct LiveLocalCorrectionTests {
         let medians = times.mapValues { $0.sorted()[$0.count / 2] }
         let (whole, reused) = (try #require(medians[false]), try #require(medians[true]))
         print("read every time: median \(whole) ms; read ahead: median \(reused) ms")
-        #expect(reused < whole, "the instructions weren't reused")
+        // About half when measured. A quarter less is more than noise.
+        #expect(reused * 4 < whole * 3, "the instructions weren't reused")
     }
 
     @Test func apple() async throws {

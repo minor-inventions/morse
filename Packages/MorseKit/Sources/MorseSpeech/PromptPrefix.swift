@@ -3,8 +3,8 @@ import MLXLMCommon
 
 /// Instructions one loaded model has already read, kept so each request reads only its own text.
 /// Holds the instructions only: every request writes into its own copy, so nothing said is kept.
-/// `saved` is touched only inside `ModelContainer.perform`, which runs one caller at a time.
 final class PromptPrefix: @unchecked Sendable {
+    // @unchecked: `saved` is touched only inside one container's `perform`, which runs one caller at a time.
     private var saved: (instructions: String, tokens: [Int], cache: [any KVCache])?
 
     func read(_ instructions: String, with model: ModelContainer) async throws {
