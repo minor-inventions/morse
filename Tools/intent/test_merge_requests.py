@@ -12,7 +12,11 @@ class ExportTests(unittest.TestCase):
         two = {"format": FORMAT, "requests": [rated]}
         self.assertEqual(merge([one, two, one])["requests"], [rated, another])
         self.assertEqual(merge([two, one])["requests"], [rated, another])
+        looked = {"context": "fresh", "route": "review", "source": "chat", "before": "answer"}
+        merge([{"format": FORMAT, "requests": [{**row, "decision": looked}]}])
         for changed in [
+            {"decision": {**looked, "answer": "not shared"}},
+            {"decision": {"route": "review", "before": "answer"}},
             {"feedback": "Other issue"},
             {"request": "Different text"},
             {"answer": "not shared"},

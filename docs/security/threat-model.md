@@ -13,7 +13,7 @@ Ask (questions about the screen, answered out loud) was removed once Do it repla
 its risks with it (section 11).
 
 Morse hears the mic, can press keys in any app, writes to the clipboard, keeps a week of
-what you said on disk, holds API keys, downloads models and updates itself. This file says
+what you dictated and up to 30 days of assistant chats on disk, holds API keys, downloads models and updates itself. This file says
 what an attacker, or a careless bug, could do through each of those. For each one: how
 likely, how bad, what stops it today (with file references), and what's still open. The
 open items that need more than a small fix are ranked at the end as briefs.
@@ -42,7 +42,7 @@ Out of scope: someone with physical access to an unlocked Mac, and macOS itself.
 | 1 | Accessibility and input monitoring | Low | High | Paste checks the starting process |
 | 2 | Clipboard | Medium | Medium | Dictations no longer sync to other devices through Universal Clipboard; passwords are marked concealed; a dictation stays on the clipboard; after a password paste, the old clipboard goes back only once the field has read it |
 | 3 | API keys | Low | Medium | Cleanup no longer follows redirects or keeps cookies |
-| 4 | `history.json` | Low | Medium | The file is owner-only from the moment it's written |
+| 4 | `history.json`, `about-you.json` | Low | Medium | The file is owner-only from the moment it's written |
 | 5 | Model downloads | Low | High | Downloads come from a pinned commit and are checked against hashes Morse ships |
 | 6 | Sparkle, the feed and `morse-releases` | Low | High | — |
 | 7 | Prompt injection through cleanup | Medium | Medium | A reply that adds a line break or a hidden character is thrown away |
@@ -115,8 +115,8 @@ question is what stops Morse, or code inside Morse, from being one.
   returning to the starting process cannot authorize a paste. A blocked private
   paste is discarded. If the switch happened while offering the
   concealed item, Morse takes it back unless the clipboard has already changed.
-- Hardened runtime is on (`project.yml`), with only audio input and Photos library entitlements
-  (`App/Morse.entitlements`). `scripts/release.sh` refuses to finish with any other entitlement
+- Hardened runtime is on (`project.yml`), with only audio input, Calendars and Photos library
+  entitlements (`App/Morse.entitlements`). `scripts/release.sh` refuses to finish with any other entitlement
   (`ENTITLEMENTS_ALLOWED`), so no `disable-library-validation` or
   `allow-dyld-environment-variables` can slip in and let another process inject code.
 - macOS ties the grants to the signing team and bundle id, so a different app can't
@@ -215,17 +215,20 @@ allowed only to this Mac (`CleanupSettings.server(at:)`, `isThisMac(_:)`).
   cases, never the server's text or the request (`CleanupError.swift`, `HTTP.swift`
   `errorMessage` is matched, never logged).
 
-## 4. `history.json`
+## 4. `history.json` and `about-you.json`
 
-**How it works.** `~/Library/Application Support/Morse/history.json` holds up to 500 entries
-from the last 7 days. Dictations are saved after the paste, never for password fields or
+**How it works.** `~/Library/Application Support/Morse/history.json` holds up to 500
+dictations from the last 7 days and up to 500 assistant exchanges from the last 30, or 7 if the user
+chose that. An exchange's steps and typed text go after 7 days either way. Dictations are saved after the paste, never for password fields or
 secure input. Do it saves the request, reply, step previews and the complete text of typing
 steps. With saving off, history stays in memory. Clearing chat removes assistant entries,
 and clearing all history removes dictations too. Morse schedules expiry while running and checks it on load, chat open and save
 (`Packages/MorseKit/Sources/MorseShell/History/HistoryFile.swift`,
 `Packages/MorseKit/Sources/MorseShell/History/RecentDictations.swift`). Beside it, `totals.json` holds
 daily counts only (dates, numbers, app bundle IDs), written the same owner-only way and
-cleared with it (`TotalsFile.swift`, ADR 0089).
+cleared with it (`TotalsFile.swift`, ADR 0090). `about-you.json` holds up to 60 short lines about the
+user (`AboutYou.swift`), written owner-only, and deleted when history is cleared or turned off. A
+private chat stays in memory and never reaches a file (`RecentDictations.saved`).
 
 **Threats.**
 - **Readable by others for a moment.** The file was written with the default mode
@@ -243,7 +246,18 @@ cleared with it (`TotalsFile.swift`, ADR 0089).
   drafts. Clearing Morse's file does not erase copies in existing backups.
 - **A crafted file.** A file Morse didn't write is decoded as JSON and pruned; a bad one is
   an empty history (`HistoryFile.load`). Nothing in it is run or opened.
-- **Not covered by the 7 days.** `learned.txt` (click-to-fix: the word Morse heard and what
+- **A model that remembers what it shouldn't.** The assistant's model proposes each line about the user,
+  and it may have read hostile text on a screen earlier in the conversation. `AboutYou.mayKeep` decides on
+  the Mac: unasked, a line must share a word with what the user just said and avoid sensitive topics, and lines that look
+  like passwords, cards, keys or ID numbers are refused even when asked for. The word lists are English and can miss. Every change shows
+  in the chat with Undo, and the list is in Settings. A kept line is sent as information, not instructions, and only
+  with text answers, which can't act on the Mac. Likelihood low, impact low.
+- **Older chats reach the provider.** Nothing from a chat outside the current conversation is sent until
+  the model asks. The search runs on the Mac, and only matches go, up to 6,000 characters
+  (`ChatRecall.swift`). A steered model could ask for more than the user meant, once per request, and the chat says how many
+  earlier chats were used. They can include what Morse read on the screen for an earlier reply. Accepted: the
+  provider is the one the user chose for these chats, though an earlier chat may have used another.
+- **Not covered by either limit.** `learned.txt` (click-to-fix: the word Morse heard and what
   the user typed instead) and `words.txt` (the user's word list) are kept until the user
   deletes them, and Clear History doesn't touch them. These are
   short fixes the user chose to save, not dictations, but "Clear History" doesn't mean
@@ -604,7 +618,10 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   app it works in (the front app, or the app its last `open` opened), never a secure field's
   name or value, and sends both with the request and steps to the assistant's model. Nothing
   is captured between requests or while a password is in front. The first look waits for local routing after transcription.
-  Diagram generation has no observer or executor. It checks the front app, secure input
+  A text-only answer has no observer either. Its model can ask for a look, which
+  Morse runs with the same privacy checks and an executor that refuses all input
+  (`AssistantReply.swift`, `ReviewExecutor.swift`). Text in the conversation could provoke an
+  unneeded look, never an action. Diagram generation has no observer or executor. It checks the front app, secure input
   and focused role before sending text to the chosen provider. Edits require the current
   in-memory revision and provider selection. Selection or credential changes invalidate
   that revision. The bounded JSON decoder accepts graph records and native scene data.
@@ -621,6 +638,17 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   The next observation checks privacy again. A requested pause and this check can run together.
   Background mode includes the original nonsecure control label with each successful
   numbered action in the planner's in-memory history. Labels are untrusted screen content.
+  `calendar find` reads every calendar on the Mac through EventKit (`CalendarDesk.swift`,
+  ADR 0092) after a one-time macOS prompt, asked for only when a step needs it. At most 10
+  events reach the planner, in its next turn's steps only, marked as data. Event text, like
+  screen text, is untrusted: an invite's notes can carry instructions. Notes and locations go
+  only when the line asks for them; the step's recorded effect and its timing keep counts.
+  `calendar add` creates an event with no invitees; `calendar move` on an event with
+  invitees waits on the countdown, since they're told. No line deletes an event or invites
+  anyone: `calendar show` opens the event in Calendar for the user. "Undo that" takes back
+  only Morse's own last change, within 15 minutes, with no model asked; when the event has
+  invitees it waits on the same countdown. An E-number names only an event the same request
+  found, and a request stopped at the permission prompt changes nothing.
   The planner's lines are
   untrusted: a hostile page can inject instructions. The grammar (`Grammar.swift`) is strict
   and refuses anything it can't read exactly; `open` takes only an installed app's name, an
@@ -668,7 +696,9 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   for every backend) leaves the check unanswered, which asks the user.
 - *Logs and history.* Production logs keep timings and counts, never the request, the
   screen, the typed text or the reply. Local history follows section 4. Follow-ups can
-  include earlier requests and replies, never saved steps or typing details. During the
+  include earlier requests and replies, never saved steps or typing details. Text answers
+  and new drawings carry up to 20 exchanges and what recent drawings contain (`ChatThread.swift`).
+  Computer control keeps three exchanges from the last 10 minutes. During the
   current run the planner can see its own earlier commands, including text it asked
   Morse to type.
 
@@ -690,7 +720,7 @@ thing that leaves is the cleanup call you turned on.* What leaves today is the l
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update
 checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps
-click-to-fix words past the 7 days.
+click-to-fix words until the user deletes them, longer than the dictations they came from.
 
 ## Briefs, ranked
 

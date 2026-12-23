@@ -221,7 +221,7 @@ import MorseVisuals
         switch page {
         case .microphone: signal(.onboarding, .microphone, .waiting, outcome: .passedThrough)
         case .accessibility: signal(.onboarding, .accessibility, .waiting, outcome: .passedThrough)
-        case .practice: signal(.onboarding, .setup, .practice, outcome: .passedThrough)
+        case .practice, .macPractice: signal(.onboarding, .setup, .practice, outcome: .passedThrough)
         case .goodbye: signal(.onboarding, .setup, .completed, outcome: .passedThrough)
         default: break
         }
@@ -265,6 +265,8 @@ extension VisualDiagnostics.Trace {
     /// Session failure names may come from reflection. Never persist the original string.
     public func assistantFailed(_ kind: String?) {
         switch kind {
+        // No error: the run used all its turns.
+        case nil: event(.control, .limit)
         case "AgentError.inputUnconfirmed": event(.control, .inputUnconfirmed)
         case "AgentError.privateScreen": event(.privacy, .blocked)
         case "AgentError.noApp": event(.control, .unavailable)

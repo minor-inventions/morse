@@ -93,7 +93,8 @@ use `just run --here MORSE_SHOW_SETUP=1`. It uses real permissions and connectio
 For the light and dark setup fixtures, including permission recovery, use
 `just snapshots <folder> MORSE_SNAPSHOT_SETUP=1`. To test a real restart without changing
 any permissions, run `just run --here MORSE_TEST_REOPEN=setup`. The new process should
-resume setup once using the current grants. Use `MORSE_TEST_REOPEN=1` instead to exercise
+resume setup once using the current grants. Use `MORSE_TEST_REOPEN=screen-setup` to test
+the Screen Recording setup checkpoint on quit. Use `MORSE_TEST_REOPEN=1` to exercise
 the Screen Recording restart without resuming setup.
 
 ### Finding interaction bugs
@@ -157,6 +158,8 @@ The agent sees an empty desktop and uses a dry-run executor. Inspect `results.tx
 and the returned answers in that folder. The checks cover structure, not factual accuracy.
 
 For unattended pill frames use `just snapshots <folder> MORSE_SNAPSHOT_FILM=only`.
+Do mode's lit window, companion cursor and Drive edge, drawn over sample desktops without
+touching the screen: `just snapshots <folder> --here MORSE_SNAPSHOT_DO_CURSOR=1` (`do-*.png`).
 The helper opens Dev in the background. Full stills, popovers, sheets and window
 traces use native windows and can change focus. Run those only on a free desktop.
 
@@ -248,6 +251,18 @@ milliseconds, never text.
   This sends four synthetic prompts (servers, airplane, wing and engine), which can incur
   charges. Check results.txt for render outcomes, preview times when available and
   linked part counts. A zero count means the explanation will stay plain.
+  To check when a text answer asks to see the screen, run
+  `just run --here MORSE_LOOK_EVAL="$PWD/.context/looks" MORSE_LOOK_SET="$PWD/evals/looks"`.
+  It sends the synthetic requests in `evals/looks` to the selected provider, which can incur
+  charges, and writes looks.txt. It never captures the screen. `MORSE_LOOK_LIVE="first|second"` in place of
+  the set sends those requests through the real chat, on what is on screen.
+  `MORSE_LOOK_SET="$PWD/evals/visuals"` checks which answers get a drawing or a table, draws each one and
+  saves it as a PNG. `evals/visuals/fresh` holds requests the wording wasn’t tuned on.
+  To check that text answers remember the conversation and its drawings, use a fresh folder with
+  `MORSE_TALK_SET="$PWD/evals/conversations"` in place of the look set. It sends 30 synthetic
+  conversations and writes conversation.txt.
+  `MORSE_MEMORY_SET="$PWD/evals/memory"` checks what an answer remembers, forgets and looks up, and
+  writes memory.txt. `evals/memory/fresh` holds requests the wording wasn’t tuned on. It never reads your own list or history.
   For generated Three.js, create an empty folder at `.context/programs` and
   run `just run --here MORSE_VISUAL_EVAL="$PWD/.context/programs" MORSE_WORKER_TEST=1`.
   This Debug evaluation sends six synthetic prompts to the selected planner
@@ -792,13 +807,36 @@ in Settings. It prints whether each run ended as expected with the right page in
 table of each phase from the key's release (transcript, observe, the planner's first byte and
 first line, the gate, the first step) as medians, read from `agent-steps.jsonl`. A run that
 fails prints its trace: the planner's lines and what came of each, which only live-test builds
-write, to live-do's own temporary folder, deleted once read. The suite works in a new Chrome
+write, to live-do's own temporary folder, deleted once read. Once a run has read the calendar, the trace
+leaves out the planner's words. The suite works in a new Chrome
 window that it closes at the end; `--decider` and `--drive` hold for its launch only. A macOS
 dialog (a permission or password prompt) covers the page and fails every run behind it, so the
 suite stops when one stays up for 5 s, names the process showing it and its buttons, and leaves
 it for you to answer; it looks through Accessibility, so it can miss one. When it
 ends, or on ⌃C, Morse Dev quits, since it would go on tracing. `just live-do "<request>"` says
-one request the same way. Run it before landing a change to Do it.
+one request the same way. Run it before landing a change to Do it. The `cal-` tasks ask about
+the Mac's real calendars and pass by finishing: check the replies against Calendar yourself.
+`--screen-only` leaves the calendar commands out of the planner's prompt for that launch, so the
+same tasks run through the screen loop for a comparison.
+
+`just planner-calendar 3` answers two calendar questions both ways with Morse Dev's ChatGPT
+plan: through `calendar find` on made-up events held in memory (no real calendar is read and no
+picture goes online), and through the screen loop on a disposable Chrome day view of the same
+events, which starts today so the planner pages to the day itself. Only that window goes to the
+planner. Each `CAL` row gives milliseconds to the answer, model calls, whether the answer named
+what it had to, the model and the outcome; `ANSWER` rows give the made-up answer. `cal-add`
+puts an event on the in-memory calendar (checked by its title, start and length) and has no
+screen arm; its `UNDO` row gives milliseconds, model calls and whether "undo that" took it back. The screen loop
+needs the Mac unlocked: on a locked Mac its rows read `locked`. Launched from a terminal without
+Accessibility, Morse Dev inherits that; `open` it instead (see `CalendarBenchmark.swift`).
+
+`just planner-calendar-live 5` runs the same tasks on this Mac's real calendars: the questions
+and five adds through `calendar` lines, a `calendar show` of one added event, then three rounds of
+the questions and an add through the screen loop in the Calendar app. It prints only timings,
+model calls and pass or fail, worked out from EventKit (`LIVE`, `ADDED`, `UNDO`, `SHOW`), and how
+many calendars it sees by kind of account (`SOURCES`): no event text. Its own events are titled
+"Morse test …" and undone, or removed if undo failed (`CLEANED`); `UNTOUCHED` says every other
+event in the next two weeks is as it was. The first run asks for Calendar access.
 
 ## Releases
 

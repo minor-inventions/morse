@@ -7,9 +7,14 @@ public struct RequestRoute: Codable, Equatable, Sendable {
     public let route: String
     public let context: String
     public let source: String
+    /// The route taken first, when a text answer turned into a look at the screen.
+    public let before: String?
 
-    public init(_ intent: AssistantIntent, context: AssistantIntent.Context, fromChat: Bool) {
+    public init(
+        _ intent: AssistantIntent, context: AssistantIntent.Context, fromChat: Bool, before: AssistantIntent? = nil
+    ) {
         route = intent.rawValue
+        self.before = before?.rawValue
         self.context =
             switch context {
             case .fresh: "fresh"
@@ -29,6 +34,7 @@ public struct RequestRoute: Codable, Equatable, Sendable {
             case .ambiguous: "expired"
             }
         source = fromChat ? "chat" : "shortcut"
+        before = nil
     }
 }
 
@@ -70,6 +76,8 @@ public struct RequestExport: Encodable, Sendable {
     public static func available(in recent: RecentDictations, now: Date = .now) -> [Item] {
         var current = recent
         current.prune(now: now)
+        // Nothing from a private chat leaves it.
+        guard !current.isPrivate else { return [] }
         return current.entries.filter { $0.isAssistant && !$0.preview.isEmpty }.map(Item.init)
     }
 

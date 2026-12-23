@@ -1,19 +1,40 @@
 import Foundation
+import MorseDo
 import MorseModels
+import MorseSearch
 import MorseShell
 import MorseVisuals
 
 extension DoCoordinator {
+    static func singleRequest(
+        _ task: String, answering: Bool, planner: any Planner, history: @autoclosure () -> [RecentDictations.Entry]
+    ) -> (text: String, local: Bool) {
+        if !answering {
+            if FileRequest.parse(task) != nil { return (task, true) }
+            if QuickCommand.parse(task) != nil { return (task, false) }
+        }
+        return (planner.task(task, withHistory: Chat.task(task, history: history())), false)
+    }
+
+    /// The calendar for a request: none with `just do-suite --screen-only`, which measures the
+    /// same tasks on screen, for that launch only.
+    var appCalendar: CalendarDesk? {
+        // A launch argument arrives as the text "NO", which only `bool(forKey:)` reads.
+        let settings = AppDefaults.shared
+        return settings.object(forKey: "doAppControls") == nil || settings.bool(forKey: "doAppControls")
+            ? calendar : nil
+    }
+
     /// The active canvas already had a chance to consume a control command.
     func routeRequest(
         _ text: String, fromChat: Bool, model: AppModel, planner: any Planner,
         released: ContinuousClock.Instant, allowed: @escaping @MainActor () -> Bool
     ) -> Bool {
         let history = model.recent
-        let context = VisualRoute.context(history: history.entries)
-        let last = history.entries.first(where: \.isAssistant)?.visual
+        let context = VisualRoute.context(history: history.entries, request: text)
+        let last = Chat.drawing(in: history.entries)?.visual
         let inline = context == .drawing && last?.flow.revision == editableRevision ? last?.flow : nil
-        let state = AssistantIntent.Context(history: history.entries)
+        let state = AssistantIntent.Context(history: history.entries, request: text)
         let entry: IntentPrior.Entry = fromChat ? .chat : .shortcut
         let direct = AssistantIntent.direct(text, context: state, entry: entry)
         if direct == .local || direct == .review || direct == .act, let direct {
@@ -30,7 +51,7 @@ extension DoCoordinator {
                 allowed: allowed)
         }
         if direct == .draw
-            || (original == .explain && IntentPrior.surface(text) == nil && direct == nil
+            || (original == .explain && inline != nil && IntentPrior.surface(text) == nil && direct == nil
                 && (AssistantIntent.referencesDrawing(text)
                     || (fromChat
                         && inline.map {
@@ -52,7 +73,7 @@ extension DoCoordinator {
         let generation = model.assistant.selectionRevision
         session.answer(text) { [weak self, weak model] in
             guard let self, let model else { return "Stopped" }
-            let intent: AssistantIntent
+            var intent: AssistantIntent
             if let direct {
                 intent = direct
             } else {
@@ -61,6 +82,7 @@ extension DoCoordinator {
                     previous: state == .conversation || state == .drawing
                         ? history.entries.first(where: \.isAssistant)?.text : nil,
                     engine: model.intentEngine)
+                if fromChat { intent = intent.leavingDrawingToModel(text, planner: planner) }
             }
             guard !Task.isCancelled, model.assistant.selectionRevision == generation,
                 model.recent.entries.first(where: \.isAssistant)?.id == history.entries.first(where: \.isAssistant)?.id
@@ -74,31 +96,53 @@ extension DoCoordinator {
                 drive = requestedDrive
                 start(text, released: released, fromChat: fromChat, resolved: decision)
                 return "Stopped"
-            case .clarify:
+            case .clarify where intent.asksFirst(text, context: state):
                 drawing = false
                 record?.turn.startsTask = true
-                if AssistantIntent.startsContentTurn(text) {
-                    return
-                        "Should I make this here in chat or in a specific app? Please include the request and destination."
-                }
-                return state == .drawing || state == .expired
-                    ? "Do you mean the drawing or something on your Mac? Please name the target."
-                    : "What would you like me to explain or do? Please name the target."
-            case .answer, .followUp:
-                if intent == .followUp && original == .explain && state == .drawing {
+                return AssistantIntent.startsContentTurn(text)
+                    ? "Should I make this here in chat or in a specific app? Please include the request and destination."
+                    : "Do you mean the drawing or something on your Mac? Please name the target."
+            case .answer, .followUp, .clarify:
+                if intent == .followUp && original == .explain && inline != nil {
                     return handoff(.explain, decision)
                 }
                 guard allowed() else { return "Check the focused field before asking again." }
+                let exchange: AssistantReply.Exchange
                 do {
-                    let answer = try await AssistantIntent.reply(
-                        text, planner: planner, history: history.entries, followUp: intent == .followUp)
-                    guard !Task.isCancelled, model.assistant.selectionRevision == generation, allowed() else {
-                        return "Stopped"
-                    }
-                    drawing = false
+                    exchange = try await AssistantReply.converse(
+                        text, planner: planner, history: history.entries, memory: model.memory(spoken: !fromChat),
+                        mayDraw: fromChat)
+                } catch { return "I couldn’t finish that answer. Please try again." }
+                guard !Task.isCancelled, model.assistant.selectionRevision == generation, allowed() else {
+                    return "Stopped"
+                }
+                drawing = false
+                // A standalone question stays one when it turns into a look.
+                let followsUp = intent != .answer && state == .conversation
+                offered = Offers()
+                if !exchange.change.isEmpty || exchange.recalled > 0 {
+                    offered.memory = (exchange.change, exchange.recalled)
+                }
+                switch exchange.reply {
+                case .text(let answer):
                     record?.turn.startsTask = intent == .answer
                     return answer
-                } catch { return "I couldn’t finish that answer. Please try again." }
+                case .illustrated(let answer, let drawing):
+                    record?.turn.startsTask = intent == .answer
+                    offered.drawing = (drawing, planner, allowed)
+                    return answer
+                case .offerLook:
+                    record?.turn.startsTask = !followsUp
+                    offeredLook = .init(question: text, before: intent)
+                    return AssistantReply.offer
+                case .look:
+                    drive = requestedDrive
+                    start(
+                        text, released: released, fromChat: fromChat,
+                        resolved: RequestRoute(.review, context: state, fromChat: fromChat, before: intent),
+                        followsUp: followsUp)
+                    return "Stopped"
+                }
             case .draw, .edit:
                 return handoff(intent == .draw ? .draw : .edit, decision)
             }
@@ -110,5 +154,24 @@ extension DoCoordinator {
             }
         }
         return true
+    }
+
+    /// The offered button: the same read-only look, now that the user has chosen it. It follows
+    /// the offer, whose own entry says whether anything before it belongs.
+    func look(_ offer: Chat.Choices.Look) {
+        guard AppDefaults.launch.acceptsInput, let model, takesRequests, !session.phase.isRunning,
+            session.stoppingID == nil
+        else { return }
+        canvas.stopTour()
+        choices = nil
+        if let refused = ready(model, computer: false) {
+            session.couldNotStart(refused.line, detail: refused.detail)
+            return refresh()
+        }
+        model.chatFollowsRun = true
+        start(
+            AssistantReply.offerButton, released: .now, fromChat: true,
+            resolved: RequestRoute(.review, context: .conversation, fromChat: true, before: offer.before),
+            question: offer.question, followsUp: true)
     }
 }

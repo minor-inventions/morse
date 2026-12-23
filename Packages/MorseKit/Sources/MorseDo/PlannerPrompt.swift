@@ -37,6 +37,8 @@ public enum PlannerPrompt {
         each is for before the next. Mark only what's on screen now; describe later steps in \
         words. Never click, type or press for a how-to question.
 
+        \(calendarRule)
+
         Write done only when the task will be complete once the lines before it have run, and \
         then right after the last of those lines, with no wait before it. To see the result \
         of an action, end the reply there without wait or done. Morse automatically waits for \
@@ -81,8 +83,8 @@ public enum PlannerPrompt {
         the user to do it with say. Never send, delete, buy or pay unless the task asks for it.
         """
 
-    public static func instructions(background: Bool, richAnswer: Bool) -> String {
-        let base = background ? backgroundInstructions : instructions
+    public static func instructions(background: Bool, richAnswer: Bool, readOnly: Bool = false) -> String {
+        let base = readOnly ? readOnlyInstructions : background ? backgroundInstructions : instructions
         guard richAnswer else { return base }
         return base.replacingOccurrences(of: plainStyle, with: chatStyle)
     }
@@ -93,6 +95,16 @@ public enum PlannerPrompt {
         Lead with the takeaway. For comparisons put the recommended name alone in **bold** before a table of up to three columns. Use consistent units and plain values in cells. For itineraries use 1. **Place · time** Description, one stop per line. Keep a short answer a single sentence.
         Keep the command on ONE physical line. Encode every line break inside the answer as \n and escape quotes as \". Never write commands after done.
         """#
+
+    static let readOnlyInstructions =
+        instructions + """
+
+
+            This is a read-only look. Only say, point, circle, highlight, arrow, ask and done work: \
+            opening, clicking, typing and scrolling are refused. Answer from what is on screen now. \
+            Say so if only part of it is visible. If what the user asked about isn't on screen, never \
+            guess at it: use done to say what to open or bring forward, then ask again.
+            """
 
     static let backgroundInstructions =
         instructions + """
@@ -146,6 +158,7 @@ public enum PlannerPrompt {
         arrow #N "words" (or arrow X Y "words")   an arrow to it, with a few words
         ask "question" ["choice"…]     ask the user and stop; at most 4 short choices to click
         done ["summary"]               the task is complete
+        \(calendarGrammar)
 
         Write text in double quotes, with \\" for a quote and \\n for a new line. Keys: \
         letters, digits, return, tab, space, delete, escape, forwarddelete, up, down, left, \

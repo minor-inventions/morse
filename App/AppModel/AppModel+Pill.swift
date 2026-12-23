@@ -33,10 +33,15 @@ extension AppModel {
         pill.showsChat = chatOpen || chatFollowsRun
         if pill.showsChat {
             pill.chat = Chat.turns(
-                history: recent.entries, live: chatFollowsRun ? doing.live : nil, choices: doing.choices,
-                drawingReplies: doing.drawingReplies)
+                history: recent.entries, live: chatFollowsRun ? doing.live : nil, choices: doing.choices)
             pill.dictationKey = activeKeys.holdKey?.label ?? dictationKey
         }
+        pill.model.memoryNote =
+            memoryNote.flatMap { note in
+                recent.entries.first(where: \.isAssistant)?.id == note.entry && !doing.session.phase.isRunning
+                    ? note : nil
+            }
+        pill.model.isPrivate = recent.isPrivate
         pill.model.recovery = doing.currentRecovery
         pill.model.continuing = doing.continuing
         if let edit = pill.model.revisionDraft, edit.recovery != pill.model.recovery {

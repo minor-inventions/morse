@@ -25,16 +25,16 @@ struct StopWork: View {
             if stop.inComposer {
                 Image(systemName: "stop.fill")
                     .font(Look.body)
-                    .foregroundStyle(Look.capsule)
+                    .litInk(.ready, else: Look.capsule)
                     .frame(width: ComposeInset.action, height: ComposeInset.action)
-                    .background(Look.capsuleInk, in: Circle())
+                    .litGlass(ComposeInset.action / 2, .ready) { Circle().fill(Look.capsuleInk) }
             } else {
                 Label(label, systemImage: "stop.fill")
                     .font(Look.detailLabel)
-                    .foregroundStyle(Look.capsuleInk)
+                    .litInk(.press, else: Look.capsuleInk)
                     .padding(.horizontal, Look.Space.x12)
                     .padding(.vertical, Look.Space.x8)
-                    .background(Look.capsule, in: Capsule())
+                    .litGlass(16, .press) { Capsule().fill(Look.capsule) }
                     .fixedSize()
             }
         }
@@ -64,10 +64,10 @@ struct WorkStrip: View {
         HStack(spacing: Look.Space.x8) {
             HStack(spacing: Look.Space.x4) {
                 ForEach(0..<3, id: \.self) { index in
-                    Capsule().fill(Look.visualLine)
+                    Capsule()
                         .frame(width: index == 1 ? Look.Space.x12 : Look.Space.x4, height: Look.Space.x4)
                 }
-            }.accessibilityHidden(true)
+            }.litInk(.alive, else: Look.capsuleInk).accessibilityHidden(true)
             Text(title(message)).font(Look.callout).foregroundStyle(Look.capsuleInk)
                 .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
             if stop.kind == .task, let turn, turn.live, let segment = turn.segments(above: message).last,

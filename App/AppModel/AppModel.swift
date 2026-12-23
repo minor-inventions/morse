@@ -74,6 +74,17 @@ final class AppModel {
         AppDefaults.snapshotting
         ? TotalsFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("morse-snapshot-totals.json"))
         : .standard
+    /// What the assistant knows about the user (`AppModel+Memory`).
+    var aboutYou = AboutYou()
+    let aboutYouFile: AboutYouFile =
+        AppDefaults.snapshotting
+        ? AboutYouFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("morse-snapshot-about.json"))
+        : .standard
+    var rememberAboutYou = AppDefaults.shared.object(forKey: AppModel.rememberKey) as? Bool ?? true {
+        didSet { AppDefaults.shared.set(rememberAboutYou, forKey: Self.rememberKey) }
+    }
+    var memoryNote: Chat.MemoryNote?
+    @ObservationIgnored var privateSince = Date.now
     /// Preferences key for the history switch.
     static let historyKey = "keepHistory"
     /// History retention is independent of the Dictation and Assistant switches.
@@ -88,6 +99,8 @@ final class AppModel {
                 saveHistory()
                 saveTotals()
             } else {
+                aboutYou = AboutYou()
+                memoryNote = nil
                 syncHistoryFiles()
             }
         }
@@ -204,9 +217,12 @@ final class AppModel {
             persist: retain)
         if AppDefaults.startupCheck { return }
         if keepHistory {
-            recent = history.load { historyUpdateFailures += 1 }
+            recent = history.load(chatAge: Self.savedChatAge) { historyUpdateFailures += 1 }
+            aboutYou = aboutYouFile.load()
             loadTotals()
         } else if !testing {
+            // Saving can come back on later, and must follow the same limit.
+            recent.chatAge = Self.savedChatAge
             // The switch survives a failed deletion. Retry without reading any history.
             syncHistoryFiles()
         }
@@ -248,6 +264,8 @@ final class AppModel {
         pill.onAnswer = { [weak self] text in self?.answerChat(text) }
         pill.onClose = { [weak self] in self?.closeChat() }
         pill.onClearChat = { [weak self] in self?.clearChat() }
+        pill.model.togglePrivate = { [weak self] in self?.togglePrivateChat() }
+        pill.model.undoMemory = { [weak self] note in self?.undoMemory(note) }
         pill.model.discardTake = { [weak self] id in self?.dictation.discard(id) }
         pill.model.finishTake = { [weak self] id in
             guard let self, self.phase == .listening, self.dictation.activeTake == id else { return }
@@ -269,6 +287,18 @@ final class AppModel {
         #if DEBUG
             if AppDefaults.launch.acceptsInput, let path = ProcessInfo.processInfo.environment["MORSE_VISUAL_EVAL"] {
                 Task { await evaluateVisuals(in: URL(fileURLWithPath: path)) }
+            }
+            if AppDefaults.launch.acceptsInput, let path = ProcessInfo.processInfo.environment["MORSE_LOOK_EVAL"] {
+                let folder = URL(fileURLWithPath: path)
+                if let script = ProcessInfo.processInfo.environment["MORSE_LOOK_LIVE"] {
+                    Task { await evaluateLiveLooks(script, into: folder) }
+                } else if let set = ProcessInfo.processInfo.environment["MORSE_TALK_SET"] {
+                    Task { await evaluateConversation(URL(fileURLWithPath: set), into: folder) }
+                } else if let set = ProcessInfo.processInfo.environment["MORSE_MEMORY_SET"] {
+                    Task { await evaluateMemory(URL(fileURLWithPath: set), into: folder) }
+                } else if let set = ProcessInfo.processInfo.environment["MORSE_LOOK_SET"] {
+                    Task { await evaluateLooks(URL(fileURLWithPath: set), into: folder) }
+                }
             }
             testReopen()
             watchPillStage()
@@ -329,7 +359,7 @@ final class AppModel {
     static let setupShownKey = "setupShown"
     /// Setup temporarily replaces the sidebar and its pages in the Morse window.
     var setupReminder: Task<Void, Never>?
-    var resumingAccessibility = false
+    var setupAccess = Setup(mode: .computer)
     var setupOpen = false {
         didSet { if !AppDefaults.snapshotting { showPill() } }
     }
@@ -347,7 +377,6 @@ final class AppModel {
         @ObservationIgnored var snapshotPopoverRow: (index: Int, fixing: Bool)?
         /// Snapshots only: the setup screen's state, and what's on its try-it page.
         var snapshotSetup: Setup.Page?
-        var snapshotAccess: SetupView.Access?
         var snapshotTried: String?
         /// Snapshots only: the speech model download the setup screen waits on.
         var snapshotDownload: Pill.Download?

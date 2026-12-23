@@ -112,7 +112,7 @@ private struct TurnView: View {
                     .foregroundStyle(Look.capsuleInk.opacity(0.85))
                     .padding(.horizontal, Look.Space.x8)
                     .padding(.vertical, Look.Space.x2)
-                    .background(Look.capsuleInk.opacity(0.10), in: Capsule())
+                    .litGlass(12) { Capsule().fill(Look.capsuleInk.opacity(0.10)) }
                     .padding(.bottom, Look.Space.x8)
             }
             let segments = turn.segments(above: message)
@@ -123,7 +123,7 @@ private struct TurnView: View {
                 let last = index == segments.count - 1
                 if last && !turn.live, let visual = turn.visual, let canvas = model.canvas {
                     GuidedAnswer(
-                        visual: visual, canvas: canvas,
+                        visual: visual, words: turn.reply == visual.flow.summary ? nil : turn.reply, canvas: canvas,
                         latest: inline,
                         previous: turn.previousVisuals,
                         reduced: model.reduceOverride == true
@@ -160,7 +160,7 @@ private struct TurnView: View {
                         width: size.width, height: min(CardInset.chatHeight, size.height + Look.Space.x16))
                 }
             }
-            if turn.live, let draft = model.canvas?.draft, draft.inline, draft.turn == turn.id {
+            if turn.live || turn.visual == nil, let draft = model.canvas?.draft, draft.inline, draft.turn == turn.id {
                 DraftCard(draft: draft, reduced: model.reduceOverride == true)
             }
             if turn.live, model.composing, let stop = model.stopControl, stop.kind == .edit {
@@ -174,11 +174,32 @@ private struct TurnView: View {
             {
                 RecoveryActions(recovery: recovery, model: model)
             }
+            if let note = model.memoryNote, String(note.entry) == turn.id { MemoryLine(note: note, model: model) }
             if !answers.isEmpty {
                 Answers(answers: answers, choose: model.answer)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+}
+
+/// What this answer kept or looked up, small, with a way to take it back.
+private struct MemoryLine: View {
+    let note: Chat.MemoryNote
+    let model: PillPanel.Model
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Look.Space.x8) {
+            Text(note.line).foregroundStyle(Look.capsuleInk.opacity(0.7)).lineLimit(3)
+            if !note.undone, !note.change.isEmpty {
+                Button("Undo") { model.undoMemory(note) }
+                    .buttonStyle(.plain)
+                    .litInk(.press, else: Look.capsuleInk)
+                    .accessibilityHint("Takes back what Morse just remembered or forgot")
+            }
+        }
+        .font(Look.callout)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -210,8 +231,10 @@ private struct Answers: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Look.Space.x12)
                     .padding(.vertical, Look.Space.x6)
-                    .background(Color.white.opacity(0.08), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+                    .litGlass(18, .press) {
+                        Capsule().fill(Color.white.opacity(0.08))
+                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+                    }
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -221,7 +244,7 @@ private struct Answers: View {
 }
 
 /// What you asked, as a light pill.
-private struct Request: View {
+struct Request: View {
     let text: String
     let lift: Bool
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -230,11 +253,13 @@ private struct Request: View {
     var body: some View {
         Text(text)
             .font(Look.reading)
-            .foregroundStyle(CardVoices.yourInk)
+            .litInk(else: CardVoices.yourInk)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Look.Space.x12)
             .padding(.vertical, Look.Space.x6)
-            .background(CardVoices.yourFill, in: RoundedRectangle(cornerRadius: Look.Radius.lg, style: .continuous))
+            .litGlass(Look.Radius.lg) {
+                RoundedRectangle(cornerRadius: Look.Radius.lg, style: .continuous).fill(CardVoices.yourFill)
+            }
             .frame(maxWidth: CardInset.bubbleWidth, alignment: .trailing)
             .offset(y: lift && !reduced && !landed ? Look.Space.x24 : 0)
             .onAppear {

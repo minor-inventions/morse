@@ -9,6 +9,7 @@ struct PillCompanion: View {
 
     var body: some View {
         MorseFace(height: 11, expression: expression, reduceOverride: reduceOverride)
+            .modifier(LitMorse(height: 11))
             .frame(width: 14.5)
             .accessibilityHidden(true)
     }
@@ -31,13 +32,15 @@ struct DesktopCompanion: View {
         HStack(spacing: Look.Space.x8) {
             MorseFace(
                 height: 15, expression: state == .processing ? .thinking : .rest,
-                pose: pose, reduceOverride: reduced)
+                pose: pose, reduceOverride: reduced
+            )
+            .modifier(LitMorse(height: 15))
             if state == .inserted {
                 Image(systemName: "checkmark").font(Look.bodyMedium)
             }
         }
         .frame(width: size.width, height: size.height)
-        .foregroundStyle(state == .inserted ? Look.visualLine : Look.capsuleInk)
+        .litInk(else: Look.capsuleInk)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(state == .inserted ? "Text inserted" : "Morse")
         .accessibilityHidden(state == .processing || state == .awake)

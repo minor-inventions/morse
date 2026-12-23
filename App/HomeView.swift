@@ -11,7 +11,7 @@ import SwiftUI
     var offset: CGFloat = 0
 }
 
-/// The dictation history, kept on this Mac for a week.
+/// The dictation history, kept on this Mac for a week. Chats can stay longer (`MemorySettings`).
 struct HomeView: View {
     @Bindable var model: AppModel
     @Bindable var state: HistoryPage
@@ -204,7 +204,7 @@ struct HomeView: View {
     private var historyControls: some View {
         let canClear = !model.recent.entries.isEmpty || model.historyUpdateFailures > 0
         let rows =
-            [PickList.Row.choice(id: "keep", name: "Keep history for 7 days")]
+            [PickList.Row.choice(id: "keep", name: "Keep history on this Mac")]
             + (canClear ? [.action(id: "clear", name: "Clear all Morse history…")] : [])
         return PaperPicker(
             title: "History options", rows: rows, current: model.keepHistory ? "keep" : nil, edge: .trailing
@@ -227,7 +227,9 @@ struct HomeView: View {
         ) {
             Button("Stop keeping history", role: .destructive) { model.keepHistory = false }
         } message: {
-            Text("Saved history is deleted. What’s here now stays until you quit Morse.")
+            Text(
+                "Saved dictations and chats are deleted, with everything Morse remembers about you. What’s here now stays until you quit Morse."
+            )
         }
         .help("History options")
         .confirmationDialog(
@@ -241,7 +243,7 @@ struct HomeView: View {
             }
         } message: {
             Text(
-                "This permanently deletes all dictations in Morse, including hidden entries. Your provider’s own history stays separate."
+                "This permanently deletes all dictations and chats in Morse, including hidden entries, and everything it remembers about you. Your provider’s own history stays separate."
             )
         }
     }

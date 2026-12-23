@@ -66,15 +66,18 @@ Dictation is free and open source. No account or subscription is needed. After y
 you can try polishing that draft locally or use your own ChatGPT plan or API key.
 Online providers may charge for usage. You choose whether to enable cleanup afterward.
 
-Setup asks for two permissions:
+Choose **Just set up dictation** for Microphone and Accessibility, or set up Mac
+control with Accessibility and Screen Recording. You can also choose **Set up later**
+and return from **Settings → Set up Morse**.
 
 | Permission | Why |
 |---|---|
 | Microphone | To hear you, only while you hold the key or have tapped it on |
-| Accessibility | To press ⌘V for you, to notice a modifier key pressed alone, and to check the app in front before pasting. Without it, Morse copies the text and you paste it |
+| Accessibility | To click and type for tasks you request, to press ⌘V for you, to notice a modifier key pressed alone, and to check the app in front before pasting. Without it, Morse copies the text and you paste it |
+| Screen Recording | To see the screen while a computer task runs |
 
-Screen Recording is asked for only when you first use Do it, which looks at the screen while
-a request runs.
+The **Open Calculator** example runs locally. To use the assistant with your own requests,
+choose a model in Settings → Assistant.
 
 This README describes `main`, which runs ahead of the latest release. Do it, below, isn't
 in a release yet. Each release's notes on
@@ -172,8 +175,8 @@ Dictation and single Assistant requests are transcribed on your Mac. The mic is 
 while you hold a key or have explicitly started a recording.
 Morse never saves your voice
 ([details](docs/guide.md#privacy)). History
-(up to 500 entries from the last 7 days) stays on the Mac, and you can turn it off or clear
-it. What you say never goes into logs.
+(dictations for 7 days, assistant chats for 30, and a short list of what you've told the
+assistant about yourself) is stored on the Mac, and you can turn it off or clear it. What you say never goes into logs.
 
 Morse goes online for these, and nothing else:
 

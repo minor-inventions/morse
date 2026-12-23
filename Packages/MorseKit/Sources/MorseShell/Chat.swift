@@ -18,9 +18,8 @@ public enum Chat {
         /// Nil while it runs.
         public let reply: String?
         public let interruption: RecentDictations.Interruption?
-        public let visual: VisualAttachment?
+        public fileprivate(set) var visual: VisualAttachment?
         public fileprivate(set) var previousVisuals: [VisualAttachment] = []
-        public let aboutDrawing: UUID?
         /// Under way, the action anchors the timeline. Afterward the reply comes first.
         public let live: Bool
         private let progress: AgentSession.ChatProgress?
@@ -30,7 +29,7 @@ public enum Chat {
 
         public init(
             id: String, day: String? = nil, request: String, steps: [String], reply: String?,
-            visual: VisualAttachment? = nil, aboutDrawing: UUID? = nil, live: Bool = false,
+            visual: VisualAttachment? = nil, live: Bool = false,
             progress: AgentSession.ChatProgress? = nil, choices: [String] = [],
             fullTyping: [Int: String] = [:], driving: Bool = false, corrections: [RecentDictations.Correction] = [],
             interruption: RecentDictations.Interruption? = nil
@@ -42,7 +41,6 @@ public enum Chat {
             self.reply = reply
             self.interruption = interruption
             self.visual = visual
-            self.aboutDrawing = aboutDrawing
             self.live = live
             self.progress = progress
             self.choices = choices
@@ -188,9 +186,31 @@ public enum Chat {
         public var entry: Int
         public var answers: [String]
         let readOnly: Bool
+        /// The question a look at the screen would answer, when that is the button. The click
+        /// carries the question itself, so it works even where chat history isn't sent.
+        public let look: Look?
         public var buttons: [String] { readOnly ? [] : answers }
 
+        public struct Look: Equatable, Sendable {
+            public let question: String
+            /// The route that led to the offer, for exports.
+            public let before: AssistantIntent
+
+            public init(question: String, before: AssistantIntent) {
+                self.question = question
+                self.before = before
+            }
+        }
+
+        public init(entry: Int, offering look: Look) {
+            self.entry = entry
+            answers = [AssistantReply.offerButton]
+            readOnly = false
+            self.look = look
+        }
+
         public init(entry: Int, answers: [String], readOnly: Bool = false) {
+            look = nil
             self.entry = entry
             self.answers = answers
             self.readOnly = readOnly
@@ -206,7 +226,7 @@ public enum Chat {
     /// the one under way. `choices` go on their entry's turn when it's the newest and nothing runs.
     public static func turns(
         history: [RecentDictations.Entry], live: Live? = nil, choices: Choices? = nil, now: Date = .now,
-        calendar: Calendar = .current, drawingReplies: [Turn] = []
+        calendar: Calendar = .current
     ) -> [Turn] {
         var turns: [Turn] = []
         var day: Date?
@@ -216,9 +236,15 @@ public enum Chat {
             day = start
             return Self.label(start, now: now, calendar: calendar)
         }
-        let kept = history.filter(\.isAssistant).prefix(live == nil ? shown : shown - 1).reversed()
+        let said = history.filter(\.isAssistant)
+        let room = live == nil ? shown : shown - 1
+        var kept = Array(said.prefix(room))
+        // A long discussion of a drawing doesn't push the drawing itself out of the card.
+        if kept.last?.aboutDrawing == true, let drawing = said.dropFirst(room).first(where: { $0.visual != nil }) {
+            kept[room - 1] = drawing
+        }
         let newest = history.first(where: \.isAssistant)?.id
-        for entry in kept {
+        for entry in kept.reversed() {
             let current = live == nil && entry.id == newest && entry.id == choices?.entry && answerable(entry, now: now)
             let offered = current ? choices : nil
             var reply = entry.answer.flatMap { $0.isEmpty ? nil : $0 }
@@ -232,9 +258,6 @@ public enum Chat {
                     fullTyping: entry.fullTyping ?? [:], corrections: entry.corrections ?? [],
                     interruption: entry.interruption))
         }
-        if let revision = turns.last?.visual?.flow.revision {
-            turns += drawingReplies.filter { $0.aboutDrawing == revision }.suffix(shown - 2)
-        }
         if let live {
             turns.append(
                 Turn(
@@ -245,7 +268,14 @@ public enum Chat {
         }
         var visible = Array(turns.suffix(shown))
         if let index = visible.lastIndex(where: { $0.visual != nil }), let visual = visible[index].visual {
-            visible[index].previousVisuals = visual.ancestors(in: history)
+            let previous = visual.ancestors(in: history)
+            visible[index].previousVisuals = previous
+            // An edited drawing moves to the newest turn. An answer it illustrated keeps its words.
+            for i in visible.indices.dropLast(visible.count - index) {
+                guard let old = visible[i].visual, previous.contains(old), visible[i].reply != old.flow.summary
+                else { continue }
+                visible[i].visual = nil
+            }
         }
         return visible
     }
@@ -281,7 +311,7 @@ public enum Chat {
     public static func task(_ request: String, history: [RecentDictations.Entry], now: Date = .now) -> String {
         var earlier: [RecentDictations.Entry] = []
         var after = now
-        for entry in history where entry.steps != nil {
+        for entry in history where entry.steps != nil && entry.aboutDrawing != true {
             guard after.timeIntervalSince(entry.date) <= followUpWindow, earlier.count < followUpMost else { break }
             earlier.append(entry)
             if entry.startsTask == true { break }

@@ -4,14 +4,100 @@ import Foundation
 public struct Setup: Equatable, Sendable {
     public enum Mic: Equatable, Sendable { case notAsked, allowed, denied }
 
-    public var mic: Mic
-    public var accessibility: Bool
-    public init(mic: Mic, accessibility: Bool) {
+    public enum Mode: Sendable { case computer, dictation }
+    public private(set) var mode: Mode
+    public private(set) var pending: PrivacyPage?
+    public private(set) var recovered: PrivacyPage?
+    public private(set) var justCompleted = false
+    /// Settings can report a screen grant after the user has opened another row.
+    /// Only a fresh process can verify the grant without requiring a restart.
+    private var screenRequested = false
+    public var restartNeeded: Bool { screenRequested && screen }
+    public private(set) var screen = false
+    public private(set) var mic: Mic
+    public private(set) var accessibility: Bool
+    public init(mic: Mic = .notAsked, accessibility: Bool = false, mode: Mode = .dictation) {
+        self.mode = mode
         self.mic = mic
         self.accessibility = accessibility
     }
 
-    public var micDone: Bool { mic == .allowed }
+    public var required: [PrivacyPage] {
+        mode == .computer ? [.accessibility, .screenRecording] : [.microphone, .accessibility]
+    }
+
+    public func allowed(_ page: PrivacyPage) -> Bool {
+        switch page {
+        case .accessibility: accessibility
+        case .microphone: mic == .allowed
+        case .screenRecording: screen && !restartNeeded
+        }
+    }
+
+    public var missing: PrivacyPage? { required.first { !allowed($0) } }
+
+    public mutating func select(_ next: Mode) {
+        justCompleted = false
+        mode = next
+        pending = nil
+    }
+
+    public mutating func request(_ page: PrivacyPage) {
+        guard required.contains(page), !allowed(page) else { return }
+        pending = page
+        if page == .screenRecording { screenRequested = true }
+    }
+
+    /// The latest helper can change while a Screen Recording restart is outstanding.
+    public func waiting(for page: PrivacyPage) -> Bool {
+        if page == .screenRecording { return mode == .computer && screenRequested }
+        return pending == page
+    }
+
+    public func offersReopen(for page: PrivacyPage) -> Bool {
+        waiting(for: page) && page.takesDrag && (page.reopens || recovered != page)
+    }
+
+    /// A drop only tells us the drag was accepted. Only these live checks grant access.
+    public mutating func refresh(mic: Mic, accessibility: Bool, screen: Bool) {
+        self.mic = mic
+        self.accessibility = accessibility
+        self.screen = screen
+        if missing != nil { justCompleted = false }
+        if let pending, allowed(pending) {
+            justCompleted = missing == nil
+            self.pending = nil
+        }
+        if let recovered, allowed(recovered) { self.recovered = nil }
+    }
+
+    /// Save only the interrupted action on quit. Always re-read grants in the new process.
+    private static let checkpointKey = "interruptedMacSetup"
+    private enum Checkpoint: String { case paste, control, screen }
+
+    public func saveOnQuit(in defaults: UserDefaults) {
+        let checkpoint: Checkpoint
+        if waiting(for: .screenRecording) {
+            checkpoint = .screen
+        } else if pending == .accessibility {
+            checkpoint = mode == .dictation ? .paste : .control
+        } else {
+            return
+        }
+        defaults.set(checkpoint.rawValue, forKey: Self.checkpointKey)
+    }
+
+    public static func resume(in defaults: UserDefaults) -> Setup? {
+        defer { defaults.removeObject(forKey: checkpointKey) }
+        let legacy = takeResume(in: defaults)
+        guard
+            let checkpoint = defaults.string(forKey: checkpointKey).flatMap(Checkpoint.init(rawValue:))
+                ?? (legacy ? .paste : nil)
+        else { return nil }
+        var setup = Setup(mode: checkpoint == .paste ? .dictation : .computer)
+        setup.recovered = checkpoint == .screen ? .screenRecording : .accessibility
+        return setup
+    }
 
     /// Only for someone who has never dictated, and only the first time:
     /// closing it early never brings it back.
@@ -19,7 +105,7 @@ public struct Setup: Equatable, Sendable {
         !hasDictated && !shown
     }
 
-    /// Only an explicit restart from the permission step resumes setup, once.
+    /// Support the old Accessibility checkpoint and the standalone relaunch test.
     private static let resumeKey = "resumeAccessibilitySetup"
 
     public static func requestResume(in defaults: UserDefaults) {
@@ -48,11 +134,16 @@ public struct Setup: Equatable, Sendable {
 
 extension Setup {
     public enum Page: Equatable, Sendable {
-        case welcome, microphone, accessibility, providers, practice, draft, result, confirm, finish, goodbye
+        case welcome, macPractice, microphone, accessibility, providers, practice, draft, result, confirm, finish,
+            goodbye
     }
 
     public var nextPermission: Page {
-        if !micDone { return .microphone }
-        return accessibility ? .practice : .accessibility
+        switch missing {
+        case .microphone: .microphone
+        case .accessibility: .accessibility
+        case .screenRecording: .welcome
+        case nil: mode == .computer ? .macPractice : .practice
+        }
     }
 }

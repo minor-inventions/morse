@@ -1,7 +1,8 @@
 import Foundation
 import MorseModels
 
-/// A short-lived thread owned by one drawing. Never persisted or supplied to computer control.
+/// What the live drawing's questions and edits need to resolve "it" and "that one". In memory
+/// only; history keeps the exchanges themselves. Never supplied to computer control.
 public struct VisualConversation: Sendable {
     private struct Exchange: Encodable, Sendable {
         let question, answer: String
@@ -9,7 +10,6 @@ public struct VisualConversation: Sendable {
     }
 
     public private(set) var revision: UUID?
-    public private(set) var replies: [Chat.Turn] = []
     private var exchanges: [Exchange] = []
     public private(set) var topic: String?
 
@@ -35,7 +35,6 @@ public struct VisualConversation: Sendable {
         revision = visual.flow.revision
         provider = visual.provider
         model = visual.model
-        replies.removeAll()
     }
 
     public mutating func edited(_ part: String, revision: UUID) {
@@ -47,9 +46,6 @@ public struct VisualConversation: Sendable {
         updateTopic(question)
         if let namedPart { topic = namedPart }
         remember(question, answer)
-        replies.append(
-            Chat.Turn(id: UUID().uuidString, request: question, steps: [], reply: answer, aboutDrawing: revision))
-        if replies.count > Chat.shown - 2 { replies.removeFirst() }
     }
 
     private mutating func updateTopic(_ question: String) {

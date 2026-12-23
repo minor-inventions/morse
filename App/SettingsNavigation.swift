@@ -7,7 +7,8 @@ import SwiftUI
 @MainActor @Observable
 final class SettingsNavigation {
     enum Screen: Equatable {
-        case dictation, accounts, macAccess, assistantModels, task(ProviderTask), shortcuts, updates, local, search
+        case dictation, accounts, macAccess, memory, assistantModels, task(ProviderTask), shortcuts, updates, local,
+            search
         case add(ProviderTask?), connection(ProviderItem)
         case editor(ProviderTask, ProviderItem, draft: ProviderChoice? = nil)
         case defaults(ProviderItem), review(ProviderChoice)
@@ -17,6 +18,7 @@ final class SettingsNavigation {
             case .dictation: "Dictation"
             case .accounts: "Accounts & API keys"
             case .macAccess: "Mac access"
+            case .memory: "Memory"
             case .assistantModels: "Change model or account"
             case .task(.speech): "Speech recognition"
             case .task(.cleanup): "Automatic polishing"
@@ -96,7 +98,7 @@ final class SettingsNavigation {
 extension SettingsView {
     /// Stable names for pill recovery actions and the synthetic snapshot driver.
     enum Section: String, CaseIterable {
-        case providers, dictation, accounts, macAccess, speech, cleanup, assistant, local, shortcuts, updates
+        case providers, dictation, accounts, macAccess, memory, speech, cleanup, assistant, local, shortcuts, updates
 
         var screen: SettingsNavigation.Screen? {
             switch self {
@@ -104,6 +106,7 @@ extension SettingsView {
             case .dictation: .dictation
             case .accounts: .accounts
             case .macAccess: .macAccess
+            case .memory: .memory
             case .speech: .task(.speech)
             case .cleanup: .task(.cleanup)
             case .assistant: .task(.assistant)

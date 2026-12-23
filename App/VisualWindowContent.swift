@@ -6,7 +6,8 @@ struct VisualWindowContent: View {
     let canvas: VisualPanel
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var dragOrigin: CGPoint?
-    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.solidAssistantControls) private var solid
+    @State private var light = PillLight()
 
     var body: some View {
         if let draft = canvas.draft, !draft.inline {
@@ -151,6 +152,8 @@ struct VisualWindowContent: View {
             .background(.ultraThinMaterial)
             .clipShape(RoundedRectangle(cornerRadius: Look.Space.x24))
             .overlay(RoundedRectangle(cornerRadius: Look.Space.x24).stroke(Look.capsuleInk.opacity(0.22), lineWidth: 1))
+            .tint(Look.capsuleInk)
+            .environment(\.lit, solid ? nil : Lit.Scene(mood: PillMood(.offer), light: light))
             .environment(\.colorScheme, .dark)
         }
     }

@@ -16,7 +16,8 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
     /// are put back after. It all happens in a copy of the preferences (`AppDefaults`),
     /// so a run stopped halfway leaves the user's own untouched. `MORSE_SNAPSHOT_WINDOWS=1`
     /// instead writes `window-trace.txt` (`WindowTrace`): every Settings route, and the
-    /// popover's frame as its content grows and shrinks.
+    /// popover's frame as its content grows and shrinks. Every run starts with Do mode's
+    /// lit window and companion cursor (`do-*.png`); `MORSE_SNAPSHOT_DO_CURSOR=1` stops there.
     struct SnapshotDriver: ViewModifier {
         let model: AppModel
         @Environment(\.openWindow) private var openWindow
@@ -45,8 +46,16 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 await replay(folder, source: URL(fileURLWithPath: source))
                 return log.notice("snapshots done")
             }
+            shootDoCursor(into: folder)
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_DO_CURSOR"] == "1" {
+                return log.notice("snapshots done")
+            }
             if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_VISUALS"] == "1" {
                 await shootVisuals(folder)
+                return log.notice("snapshots done")
+            }
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_PARTS"] == "1" {
+                if !LitSheet.save(into: folder) { log.error("snapshot failed for parts") }
                 return log.notice("snapshots done")
             }
             let page = AppDefaults.shared.string(forKey: MainWindow.pageKey)
@@ -89,15 +98,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             log.notice(
                 "settings: app active \(NSApp.isActive), window key \(window.isKeyWindow), in front of every app \(frontmost(window)), resizable \(window.styleMask.contains(.resizable)), frame \(NSStringFromRect(window.frame), privacy: .public), min \(NSStringFromSize(window.minSize), privacy: .public), max \(NSStringFromSize(window.maxSize), privacy: .public)"
             )
-            for (name, contrast, dark) in Look.snapshotLooks {
-                Look.snapshotLook(contrast: contrast, dark: dark)
-                for section in SettingsView.Section.allCases {
-                    MainWindow.settings.show(section)
-                    try? await Task.sleep(for: .milliseconds(600))
-                    save(window, to: folder.appendingPathComponent("settings-\(section.rawValue)\(name).png"))
-                }
-            }
-            Look.snapshotLook(contrast: false, dark: nil)
+            await shootSections(window, into: folder)
             await shootUpdates(window, into: folder)
 
             MainWindow.settings.show(.shortcuts)

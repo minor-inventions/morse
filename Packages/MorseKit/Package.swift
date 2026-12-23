@@ -15,6 +15,7 @@ let services = [
     "MorseKeys",  // Hotkeys.
     "MorseContext",  // What's on screen and in front: Accessibility, the screen picture, privacy.
     "MorseSearch",  // Search the folders a user chooses on this Mac.
+    "MorseCalendar",  // The Mac's calendars through EventKit, and the days and times people say.
     "MorseOverlay",  // Drawing over the screen.
     "MorseVisuals",  // Validated visual answers and layout.
 ]
@@ -78,6 +79,7 @@ let package = Package(
         .target(name: "MorseContext"),
         .target(name: "MorseVisuals"),
         .target(name: "MorseSearch"),
+        .target(name: "MorseCalendar"),
         .target(name: "MorseKeys"),
         .target(
             name: "MorseModels",
@@ -103,7 +105,8 @@ let package = Package(
         // The computer-use agent: the command grammar, the planner's turn, the run, the dry
         // run, the live executor and its safety gate. Shared services only, no other feature.
         .target(
-            name: "MorseDo", dependencies: ["MorseSearch", "MorseContext", "MorseCore", "MorseDecide", "MorseModels"]),
+            name: "MorseDo",
+            dependencies: ["MorseSearch", "MorseCalendar", "MorseContext", "MorseCore", "MorseDecide", "MorseModels"]),
         // The assistant's quick typed questions (is this risky, did that step work): rules
         // first, a decision model only for what they're unsure of.
         .target(name: "MorseDecide", dependencies: ["MorseCore", "MorseModels", safety]),
@@ -111,6 +114,7 @@ let package = Package(
             name: "MorseBenchmarks",
             dependencies: [
                 "MorseCore", "MorseContext", "MorseDo", "MorseModels", "MorseSpeech", "MorseClips", "MorseShell",
+                "MorseCalendar",
             ]),
         .target(name: "MorseClips", dependencies: ["MorseCore"]),
         .target(name: "MorseEval", dependencies: ["MorseCore", "MorseClips"]),

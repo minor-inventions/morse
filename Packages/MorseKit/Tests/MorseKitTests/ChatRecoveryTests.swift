@@ -86,4 +86,18 @@ struct ChatRecoveryTests {
         let late = history.completeReply(entry, tail: "late")
         #expect(!late)
     }
+
+    @Test func anEditOfAnOldDrawingCanStillBeRetried() throws {
+        let now = Date.now
+        let visual = VisualAttachment(
+            flow: try VisualFixture.decode(VisualFixture.drawing), provider: "Test", model: "scripted")
+        var recent = RecentDictations()
+        #expect(visual.commit("Draw a load balancer", into: &recent, at: now - 3600))
+        let entry = try #require(recent.entries.first)
+        let recovery = Chat.Recovery(
+            entry: entry.id, generation: 1, kind: .edit(visual.flow.revision, "Make the diagram simpler"), failed: now)
+        #expect(recovery.matches(entry, generation: 1, now: now + 60))
+        #expect(!recovery.matches(entry, generation: 1, now: now + 601))
+        #expect(!recovery.matches(entry, generation: 2, now: now))
+    }
 }

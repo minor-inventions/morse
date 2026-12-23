@@ -8,6 +8,7 @@ struct ComposeFace: View {
     @FocusState private var focused: Bool
 
     @Environment(\.solidAssistantControls) private var solid
+    @Environment(\.lit) private var lit
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     private var draft: String { model.draft.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -19,11 +20,11 @@ struct ComposeFace: View {
         return VStack(spacing: Look.Space.x6) {
             if let revision = model.revisionDraft {
                 HStack {
-                    Image(systemName: "pencil").foregroundStyle(Look.visualLine)
+                    Image(systemName: "pencil").litInk(else: Look.capsuleInk)
                     Text(revision.saved.text.isEmpty ? "Editing request" : "Editing request · Draft saved")
                     Spacer()
                     Button("Cancel") { model.cancelRevision() }.buttonStyle(.plain)
-                        .foregroundStyle(Look.visualLine).disabled(!ready)
+                        .litInk(.press, else: Look.capsuleInk).disabled(!ready)
                 }.font(Look.callout).foregroundStyle(Look.capsuleInk)
                     .padding(.horizontal, Look.Space.x16).padding(.top, Look.Space.x8)
             }
@@ -102,6 +103,8 @@ struct ComposeFace: View {
         .onChange(of: model.revisionDraft) { focused = true }
         .onAppear { focused = true }
         .contextMenu {
+            Button(model.isPrivate ? "End Private Chat" : "New Private Chat", action: model.togglePrivate)
+                .disabled(model.stopControl != nil)
             if !model.chat.isEmpty {
                 Button("Clear Chat", role: .destructive, action: model.clearChat)
             }
@@ -110,18 +113,25 @@ struct ComposeFace: View {
 
     private func background(_ shape: RoundedRectangle) -> some View {
         ZStack {
-            shape.fill(Look.capsule)
-            shape.fill(
-                LinearGradient(
-                    colors: [Look.capsuleInk.opacity(0.14), Look.capsuleInk.opacity(0.105)],
-                    startPoint: .top, endPoint: .bottom))
-            shape.strokeBorder(Look.capsuleInk.opacity(solid ? 0.65 : focused ? 0.3 : 0.18), lineWidth: 1)
+            if lit != nil {
+                shape.fill(Lit.field)
+            } else {
+                shape.fill(Look.capsule)
+                shape.fill(
+                    LinearGradient(
+                        colors: [Look.capsuleInk.opacity(0.14), Look.capsuleInk.opacity(0.105)],
+                        startPoint: .top, endPoint: .bottom))
+                shape.strokeBorder(Look.capsuleInk.opacity(solid ? 0.65 : focused ? 0.3 : 0.18), lineWidth: 1)
+            }
         }
     }
 
     private var field: some View {
-        let prompt = Text(model.replyTo == nil ? "Message Morse…" : "Reply to Morse…")
-            .foregroundStyle(Look.capsuleInk.opacity(0.82))
+        let prompt = Text(
+            model.replyTo != nil
+                ? "Reply to Morse…" : model.isPrivate ? "Private chat, nothing is saved…" : "Message Morse…"
+        )
+        .foregroundStyle(Look.capsuleInk.opacity(0.82))
         return TextField("Message Morse", text: $model.draft, prompt: prompt, axis: .vertical)
             .lineLimit(1...5)
             .clipped()
@@ -152,9 +162,9 @@ struct ComposeFace: View {
         } label: {
             Image(systemName: sending ? "arrow.up" : "waveform")
                 .font(Look.readingMedium)
-                .foregroundStyle(Look.capsule)
+                .litInk(sending ? .ready : .press, else: Look.capsule)
                 .frame(width: ComposeInset.action, height: ComposeInset.action)
-                .background(Look.capsuleInk, in: Circle())
+                .litGlass(ComposeInset.action / 2, sending ? .ready : .press) { Circle().fill(Look.capsuleInk) }
                 .contentShape(Circle())
                 .contentTransition(reduced ? .identity : .opacity)
                 .animation(reduced ? nil : .easeOut(duration: 0.16), value: label)
