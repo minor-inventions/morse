@@ -22,10 +22,12 @@ import Testing
         for request in [
             "Don't look at my screen, but what do my messages say?", "Without reading my screen, what's new?",
             "Never check my messages",
+            "Do not capture my display; what time is my first meeting tomorrow?",
+            "No screenshots of my screen please, but any new emails?", "You can’t use my screen. What did Sam say?",
         ] {
             #expect(AssistantReply(reading: "<look/>", to: request) == .offerLook)
         }
-        for request in ["When does my flight leave?", "Why don't I have a meeting today?"] {
+        for request in ["When does my flight leave?", "Not now. What's on my calendar?"] {
             #expect(AssistantReply(reading: "<look/>", to: request) == .look)
         }
     }
@@ -55,8 +57,8 @@ import Testing
         var recent = RecentDictations()
         recent.add("Anything new?", app: "", answer: AssistantReply.offer, steps: [])
         let entry = try #require(recent.entries.first)
-        let offered = Chat.Choices(entry: entry.id, offeringLookFor: entry.text)
-        #expect(offered.look == "Anything new?")
+        let offered = Chat.Choices(entry: entry.id, offering: .init(question: entry.text, before: .clarify))
+        #expect(offered.look == .init(question: "Anything new?", before: .clarify))
         #expect(Chat.turns(history: recent.entries, choices: offered).last?.choices == [AssistantReply.offerButton])
         #expect(Chat.Choices(entry: entry.id, answers: ["Yes"]).look == nil)
     }

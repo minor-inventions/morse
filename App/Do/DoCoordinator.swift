@@ -26,7 +26,7 @@ final class DoCoordinator {
     /// next request.
     var choices: Chat.Choices?
     /// The question the text model couldn't answer without a look, until its turn ends.
-    @ObservationIgnored var offeredLook: String?
+    @ObservationIgnored var offeredLook: Chat.Choices.Look?
     /// The request under way, the steps shown for it, and the app in front when it began:
     /// for the chat's history once it ends.
     var record: (turn: Chat.Live, front: FrontApp?)?
@@ -349,8 +349,8 @@ final class DoCoordinator {
             // Only validated drawings enter history. Keep a refusal visible until idle,
             // without sending it or the blocked request along with a later turn.
             if !visualTurn { remember(reply: result) }
-            if let question = offeredLook, let model, let entry = model.recent.entries.first?.id {
-                choices = Chat.Choices(entry: entry, offeringLookFor: question)
+            if let look = offeredLook, let model, let entry = model.recent.entries.first?.id {
+                choices = Chat.Choices(entry: entry, offering: look)
                 if model.chatFollowsRun { model.chatOpen = true }
             } else if let offered = session.choices, let model, let entry = model.recent.entries.first?.id {
                 // An answer button alone would send an instruction without its question.

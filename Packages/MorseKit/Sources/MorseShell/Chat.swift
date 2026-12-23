@@ -190,14 +190,25 @@ public enum Chat {
         let readOnly: Bool
         /// The question a look at the screen would answer, when that is the button. The click
         /// carries the question itself, so it works even where chat history isn't sent.
-        public let look: String?
+        public let look: Look?
         public var buttons: [String] { readOnly ? [] : answers }
 
-        public init(entry: Int, offeringLookFor question: String) {
+        public struct Look: Equatable, Sendable {
+            public let question: String
+            /// The route that led to the offer, for exports.
+            public let before: AssistantIntent
+
+            public init(question: String, before: AssistantIntent) {
+                self.question = question
+                self.before = before
+            }
+        }
+
+        public init(entry: Int, offering look: Look) {
             self.entry = entry
             answers = [AssistantReply.offerButton]
             readOnly = false
-            look = question
+            self.look = look
         }
 
         public init(entry: Int, answers: [String], readOnly: Bool = false) {

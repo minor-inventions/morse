@@ -94,20 +94,22 @@ extension DoCoordinator {
                     return "Stopped"
                 }
                 drawing = false
+                // A standalone question stays one when it turns into a look.
+                let followsUp = intent != .answer && state == .conversation
                 switch reply {
                 case .text(let answer):
                     record?.turn.startsTask = intent == .answer
                     return answer
                 case .offerLook:
-                    record?.turn.startsTask = state != .conversation
-                    offeredLook = text
+                    record?.turn.startsTask = !followsUp
+                    offeredLook = .init(question: text, before: intent)
                     return AssistantReply.offer
                 case .look:
                     drive = requestedDrive
                     start(
                         text, released: released, fromChat: fromChat,
                         resolved: RequestRoute(.review, context: state, fromChat: fromChat, before: intent),
-                        followsUp: state == .conversation)
+                        followsUp: followsUp)
                     return "Stopped"
                 }
             case .draw, .edit:
@@ -123,8 +125,9 @@ extension DoCoordinator {
         return true
     }
 
-    /// The offered button: the same read-only look, now that the user has chosen it.
-    func look(for question: String) {
+    /// The offered button: the same read-only look, now that the user has chosen it. It follows
+    /// the offer, whose own entry says whether anything before it belongs.
+    func look(_ offer: Chat.Choices.Look) {
         guard AppDefaults.launch.acceptsInput, let model, takesRequests, !session.phase.isRunning,
             session.stoppingID == nil
         else { return }
@@ -137,7 +140,7 @@ extension DoCoordinator {
         model.chatFollowsRun = true
         start(
             AssistantReply.offerButton, released: .now, fromChat: true,
-            resolved: RequestRoute(.review, context: .conversation, fromChat: true, before: .answer),
-            question: question, followsUp: true)
+            resolved: RequestRoute(.review, context: .conversation, fromChat: true, before: offer.before),
+            question: offer.question, followsUp: true)
     }
 }

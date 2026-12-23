@@ -1,5 +1,6 @@
 #if DEBUG
     import AppKit
+    import MorseCore
     import MorseDo
     import MorseModels
     import MorseShell
@@ -9,6 +10,9 @@
         /// Sends each line of `script` through the real chat, on what's on screen, and records the
         /// route and reply. A line that names an offered button clicks it.
         func evaluateLiveLooks(_ script: String, into folder: URL) async {
+            do { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) } catch {
+                return Log.make("eval").error("look eval: can't create the output folder, nothing was sent")
+            }
             var report = ""
             for line in script.split(separator: "|").map(String.init) {
                 while !(canOpenChat || (chatOpen && !doing.session.phase.isRunning)) {
@@ -31,7 +35,9 @@
                       \(entry?.answer ?? "no reply")
 
                     """
-                try? Data(report.utf8).write(to: folder.appendingPathComponent("live.txt"), options: .atomic)
+                do {
+                    try Data(report.utf8).write(to: folder.appendingPathComponent("live.txt"), options: .atomic)
+                } catch { return Log.make("eval").error("look eval: can't write live.txt, stopped") }
             }
             try? Data((report + "done\n").utf8).write(to: folder.appendingPathComponent("live.txt"), options: .atomic)
         }

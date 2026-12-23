@@ -31,7 +31,8 @@ public enum AssistantReply: Equatable, Sendable {
         you don't already have that content. This includes correcting or repeating such a request, or saying \
         that the thing is open now.
         3. Reply with exactly \(offerLine) and nothing else when the request may be about their screen but \
-        could reasonably mean something else.
+        could reasonably mean something else. Also use it, never \(lookLine), whenever the user says in any \
+        language or wording that you should not look at, read, capture or use their screen.
 
         Never answer that you can't see or access something: use 2 or 3. Never look just to be thorough. \
         If the user wants something done on the Mac, such as sending, deleting or opening, \
@@ -54,10 +55,17 @@ public enum AssistantReply: Equatable, Sendable {
         }
     }
 
-    /// "Don't look at my screen" leaves the look to a click, whatever the model made of it.
+    /// A second check, on the user's own words: a refusal near anything about looking leaves
+    /// the look to a click. Reading too much into one costs a click, so it errs that way.
     static func mentionsLimit(_ request: String) -> Bool {
-        request.lowercased().contains(
-            /\b(?:don['’]?t|do not|never|without|stop|avoid)\b[^.?!]{0,30}\b(?:look|read|see|check|view|watch|screen)/)
+        let text = request.lowercased()
+        let refusal = /\b(?:\w+n['’]?t|not|never|no|without|stop|avoid|refrain|skip|leave)\b/
+        let looking =
+            /\b(?:look|read|see|check|view|watch|peek|captur|record|screen|display|desktop|monitor|picture|photo|image|access|use)/
+        // Each sentence apart: "Not now. What's on my calendar?" refuses nothing about looking.
+        return text.split(whereSeparator: { ".?!;\n".contains($0) }).contains {
+            $0.contains(refusal) && $0.contains(looking)
+        }
     }
 
     /// One plain-text turn: no observer, executor, tool calls or screenshot.
