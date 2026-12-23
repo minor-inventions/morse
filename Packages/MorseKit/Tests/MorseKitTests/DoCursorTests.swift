@@ -283,6 +283,61 @@ import Testing
         #expect(dim.path?.contains(CGPoint(x: 100, y: 100), using: .evenOdd) == true)
         #expect(dim.path?.contains(CGPoint(x: 600, y: 500), using: .evenOdd) == false)
     }
+
+    @Test("Typing into a named field parks by that field when the caret is in another one")
+    func namedField() throws {
+        let (overlay, host) = overlay { [window] in [WindowList.Entry(id: 7, pid: 42, frame: window)] }
+        defer { overlay.clear() }
+        overlay.begin(.background)
+        let field = CGRect(x: 400, y: 300, width: 200, height: 24)
+        let elsewhere = CGRect(x: 700, y: 500, width: 2, height: 16)
+        overlay.act(.init(.type, control: field, caret: elsewhere, pid: 42, window: window))
+        let cursor = try #require(host.sublayers?.last?.sublayers?.first)
+        // Local, y-up: the window is at 200...800 across and 200...800 up on this display.
+        let bounds = CGRect(x: 200, y: 200, width: 800, height: 600)
+        let byField = CompanionPlan.at(.zero, control: CGRect(x: 400, y: 576, width: 200, height: 24), in: bounds)
+        #expect(cursor.position == byField.tip)
+        overlay.clear()
+        overlay.begin(.background)
+        let inside = CGRect(x: 450, y: 304, width: 2, height: 16)
+        overlay.act(.init(.type, control: field, caret: inside, pid: 42, window: window))
+        let parked = CompanionPlan.parked(
+            beside: CGRect(x: 450, y: 580, width: 2, height: 16), in: bounds, avoiding: [])
+        let again = try #require(host.sublayers?.last?.sublayers?.first)
+        #expect(again.position == parked.tip)
+    }
+
+    @Test("A window that leaves the screen stays the one: its sibling never takes the light")
+    func keepsWindow() throws {
+        let sibling = WindowList.Entry(id: 8, pid: 42, frame: CGRect(x: 1050, y: 100, width: 300, height: 400))
+        let screen = Screen([WindowList.Entry(id: 7, pid: 42, frame: window), sibling])
+        let (overlay, _) = overlay { screen.windows }
+        defer { overlay.clear() }
+        overlay.begin(.background)
+        overlay.act(.init(.click, point: CGPoint(x: 400, y: 300), pid: 42, window: window))
+        #expect(overlay.tracked?.id == 7)
+        screen.windows = [sibling]
+        overlay.refresh()
+        #expect(overlay.tracked == nil)
+        screen.windows = [WindowList.Entry(id: 7, pid: 42, frame: window), sibling]
+        overlay.refresh()
+        #expect(overlay.tracked?.id == 7)
+    }
+
+    @Test("A click outside the planned window lights the window it lands in")
+    func lands() throws {
+        let other = WindowList.Entry(id: 9, pid: 50, frame: CGRect(x: 1050, y: 100, width: 300, height: 400))
+        let (overlay, _) = overlay { [window] in [WindowList.Entry(id: 7, pid: 42, frame: window), other] }
+        defer { overlay.clear() }
+        overlay.begin(.background)
+        overlay.act(
+            .init(
+                .click, point: CGPoint(x: 1100, y: 300), pid: 42, window: window,
+                others: [CGRect(x: 300, y: 200, width: 60, height: 24)]))
+        #expect(overlay.tracked?.id == 9)
+        overlay.act(.init(.click, point: CGPoint(x: 400, y: 300), pid: 42, window: window))
+        #expect(overlay.tracked?.id == 7)
+    }
 }
 
 @Suite struct DrivePillTests {
@@ -324,16 +379,20 @@ import Testing
     }
 }
 
-@MainActor @Suite struct WorkOverlayStillTests {
-    @Test("Every still renders; MORSE_STILLS=<folder> saves them as PNGs for review")
-    func stills() throws {
-        let shots = WorkOverlay.stills(scale: 1)
-        #expect(shots.count == 3 * 5 + 2 + 2)
-        guard let folder = ProcessInfo.processInfo.environment["MORSE_STILLS"] else { return }
-        for shot in WorkOverlay.stills(scale: 2) {
-            let url = URL(fileURLWithPath: folder).appendingPathComponent("\(shot.name).png")
-            let data = try #require(NSBitmapImageRep(cgImage: shot.image).representation(using: .png, properties: [:]))
-            try data.write(to: url)
+// The stills exist only in debug builds; `just test-e2e` builds the tests for release.
+#if DEBUG
+    @MainActor @Suite struct WorkOverlayStillTests {
+        @Test("Every still renders; MORSE_STILLS=<folder> saves them as PNGs for review")
+        func stills() throws {
+            let shots = WorkOverlay.stills(scale: 1)
+            #expect(shots.count == 3 * 5 + 2 + 2)
+            guard let folder = ProcessInfo.processInfo.environment["MORSE_STILLS"] else { return }
+            for shot in WorkOverlay.stills(scale: 2) {
+                let url = URL(fileURLWithPath: folder).appendingPathComponent("\(shot.name).png")
+                let data = try #require(
+                    NSBitmapImageRep(cgImage: shot.image).representation(using: .png, properties: [:]))
+                try data.write(to: url)
+            }
         }
     }
-}
+#endif

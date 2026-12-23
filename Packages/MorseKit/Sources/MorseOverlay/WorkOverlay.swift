@@ -103,8 +103,22 @@ public final class WorkOverlay {
     public func act(_ step: Step) {
         guard let mode else { return }
         idle?.cancel()
+        var step = step
+        let landing = step.point.flatMap { point in
+            step.kind == .type || step.kind == .wait || step.control != nil
+                ? nil : WindowList.landing(point, outside: step.window, in: windows())
+        }
+        if let landing {
+            // Planned on another window: that one's controls no longer place the cursor.
+            (step.pid, step.window, step.others) = (landing.pid, landing.frame, [])
+        }
         secrets = step.secrets
-        if let pid = step.pid, target?.pid != pid || !WindowList.close(target?.frame ?? .null, step.window ?? .null) {
+        if let landing, target?.id != landing.id {
+            target = (landing.pid, landing.frame, landing.id)
+            tracked = nil
+        } else if landing == nil, let pid = step.pid,
+            target?.pid != pid || !WindowList.close(target?.frame ?? .null, step.window ?? .null)
+        {
             target = (pid, step.window, nil)
             tracked = nil
         }
@@ -192,9 +206,9 @@ public final class WorkOverlay {
     func refresh() {
         guard mode == .background, let target else { return }
         let list = windows()
-        let id =
-            target.id.flatMap { id in list.contains { $0.id == id } ? id : nil }
-            ?? WindowList.find(pid: target.pid, frame: target.frame, in: list)
+        // Once found, the window stays the one: minimised or on another Space it goes dark
+        // and comes back, never swapped for a sibling. Only a step's new target changes it.
+        let id = target.id ?? WindowList.find(pid: target.pid, frame: target.frame, in: list)
         self.target?.id = id
         let now = id.flatMap { WindowList.track($0, in: list) }
         guard now != tracked || lit?.shown != now || lit?.secrets != secrets else { return }
@@ -300,7 +314,11 @@ public final class WorkOverlay {
         let gaze: CompanionPlan.Gaze
         switch step.kind {
         case .type:
-            if let caret = step.caret {
+            // A named field may not be the focused one: the caret counts only inside it.
+            if let caret = step.caret,
+                step.control.map({ $0.insetBy(dx: -4, dy: -4).contains(CGPoint(x: caret.midX, y: caret.midY)) })
+                    ?? true
+            {
                 plan = .parked(beside: local(moved(caret)), in: bounds, avoiding: [])
             } else if let control = step.control {
                 plan = .at(.zero, control: local(moved(control)), in: bounds)

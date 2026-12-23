@@ -292,7 +292,7 @@ final class DoCoordinator {
         let observer = MacObserver(watchWindows: !drive)
         beginAssistantTrace(model, fromChat: fromChat, planner: planner)
         attemptedSend = false
-        let report = presence.reporter()
+        let report = presence.reporter(drive: drive)
         session.start(task, released: released) { hooks in
             let say: @Sendable (String) -> Void = { [weak self] text in
                 hooks.say(text)
@@ -370,7 +370,7 @@ final class DoCoordinator {
         }
         refresh()
         guide.update(phase)
-        presence.update(phase, drive: drive, visual: visualTurn)
+        presence.update(phase)
         if phase.isRunning, drive { takeover.watch() } else { takeover.stop() }
         logTimings(phase, visual: visualTurn)
     }

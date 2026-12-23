@@ -40,6 +40,13 @@ public enum WindowList {
         return overlaps.max { $0.1 < $1.1 }?.0 ?? own.first?.id
     }
 
+    /// The window a pointer step at `point` lands in when that's outside `planned`, the window
+    /// it was planned on: the front one under it (a second window in the same picture).
+    public static func landing(_ point: CGPoint, outside planned: CGRect?, in list: [Entry]) -> Entry? {
+        guard let planned, !planned.insetBy(dx: -2, dy: -2).contains(point) else { return nil }
+        return list.first { $0.frame.contains(point) }
+    }
+
     /// Window `id` and what's in front of it, or nil when it's no longer on screen (closed,
     /// minimised, on another Space).
     public static func track(_ id: Int, in list: [Entry]) -> TrackedWindow? {

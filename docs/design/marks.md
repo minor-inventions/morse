@@ -139,7 +139,7 @@ stays off its label; a control under 24 pt wide is pointed at in its middle.
 |---|---|
 | Moving | Travels in under 300 ms (`CompanionMotion.longestTravel`) alongside the step, eyes leading |
 | Clicking | One nod (to 86%, 160 ms) and a warm ring from the exact click point (300 ms) |
-| Typing | Parks just after the caret, at its foot, eyes down |
+| Typing | Parks just after the caret, at its foot, eyes down; into a named field, by that field unless the caret is in it |
 | Waiting | 700 ms after a step with no new one, or during a countdown, eyes up; it holds still |
 | Asking first | Holds still, eyes up, beside the countdown's existing ring |
 | You took over, or stopped | Fades where it was |
@@ -152,7 +152,9 @@ stays off its label; a control under 24 pt wide is pointed at in its middle.
   6 pt above the window's top edge (below the bottom edge if there's no room, inside the top
   edge for a window that fills the screen): the face, "Morse is working here" and a quiet
   "esc esc to stop". It lights on the first step, follows the window (the window list is read
-  every 100 ms while lit) and stays on until the run ends. Windows in front of it cover the
+  every 100 ms while lit) and stays on until the run ends. Minimised or on another Space it goes
+  dark and comes back with that window, never moving to another window of the app. A click
+  outside the planned window lights the window it lands in. Windows in front of it cover the
   edge, glow and cursor as they cover the window; a tab that would be covered hides.
 - **Drive mode (D, the takeover).** A 3 pt warm edge round each display with a still glow
   falling inwards, every other window dimmed, and the pill says "Morse has the pointer · move

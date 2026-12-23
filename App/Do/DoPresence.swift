@@ -16,28 +16,32 @@ final class DoPresence {
     }
 
     /// For one run: what the executor calls with each step, in order, newest kept.
-    func reporter() -> @Sendable (Activity) -> Void {
+    /// The first step on screen starts the overlay, whatever the pill showed before it.
+    func reporter(drive: Bool) -> @Sendable (Activity) -> Void {
         let (stream, sink) = AsyncStream<Activity>.makeStream(bufferingPolicy: .bufferingNewest(2))
         listening = Task { [weak self] in
             for await activity in stream {
                 guard !Task.isCancelled else { return }
                 let step = await Self.step(activity)
-                guard !Task.isCancelled else { return }
-                self?.overlay.act(step)
+                guard !Task.isCancelled, let overlay = self?.overlay else { return }
+                overlay.begin(drive ? .drive : .background)
+                overlay.act(step)
             }
         }
         return { sink.yield($0) }
     }
 
-    func update(_ phase: AgentSession.Phase, drive: Bool, visual: Bool) {
+    func update(_ phase: AgentSession.Phase) {
         ring.show(phase)
         switch phase {
-        case .thinking, .acting:
-            // A drawing turn is an answer in the chat, not work on the screen.
-            if !visual { overlay.begin(drive ? .drive : .background) }
+        case .thinking, .acting: break
         case .confirming: overlay.waiting()
-        case .finished: overlay.end(.done)
-        case .failed, .stopped: overlay.end(.stopped)
+        case .finished:
+            listening = nil
+            overlay.end(.done)
+        case .failed, .stopped:
+            listening = nil
+            overlay.end(.stopped)
         case .idle, .listening:
             listening = nil
             overlay.clear()
