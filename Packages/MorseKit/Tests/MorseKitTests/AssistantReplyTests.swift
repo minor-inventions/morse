@@ -38,7 +38,7 @@ import Testing
         history.add("Summarize my social chat", app: "", answer: "Open it, then ask again.", steps: [])
         let planner = ScriptedPlanner(pieces: ["<lo", "ok/>"])
         let reply = try await AssistantReply.ask(
-            "It's open now", planner: planner, history: history.entries, followUp: true)
+            "It's open now", planner: planner, history: history.entries)
         #expect(reply == .look)
         let turn = try #require(planner.asked.withLock { $0.last })
         #expect(turn.frame == nil)

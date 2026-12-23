@@ -274,6 +274,8 @@ final class AppModel {
                 let folder = URL(fileURLWithPath: path)
                 if let script = ProcessInfo.processInfo.environment["MORSE_LOOK_LIVE"] {
                     Task { await evaluateLiveLooks(script, into: folder) }
+                } else if let set = ProcessInfo.processInfo.environment["MORSE_TALK_SET"] {
+                    Task { await evaluateConversation(URL(fileURLWithPath: set), into: folder) }
                 } else if let set = ProcessInfo.processInfo.environment["MORSE_LOOK_SET"] {
                     Task { await evaluateLooks(URL(fileURLWithPath: set), into: folder) }
                 }

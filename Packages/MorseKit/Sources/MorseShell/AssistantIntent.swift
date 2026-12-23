@@ -14,10 +14,14 @@ public enum AssistantIntent: String, Equatable, Sendable {
         case drawing = "editable picture"
         case expired = "expired picture"
 
-        public init(history: [RecentDictations.Entry], now: Date = .now) {
-            guard let last = history.first(where: \.isAssistant) else { self = .fresh; return }
-            let recent = Chat.answerable(last, now: now)
-            self = last.visual == nil ? (recent ? .conversation : .fresh) : (recent ? .drawing : .expired)
+        public init(history: [RecentDictations.Entry], request: String? = nil, now: Date = .now) {
+            switch VisualRoute.context(history: history, request: request, now: now) {
+            case .drawing: self = .drawing
+            case .ambiguous: self = .expired
+            case .fresh:
+                let last = history.first(where: \.isAssistant)
+                self = last.map { Chat.answerable($0, now: now) } == true ? .conversation : .fresh
+            }
         }
 
         var visual: IntentPrior.Context {
@@ -55,7 +59,19 @@ public enum AssistantIntent: String, Equatable, Sendable {
     /// needs a look. Morse asks only where the choice is between places to work, such as the
     /// drawing or the Mac.
     public func asksFirst(_ text: String, context: Context) -> Bool {
-        self == .clarify && (context == .drawing || context == .expired || Self.startsContentTurn(text))
+        guard self == .clarify else { return false }
+        if Self.startsContentTurn(text) { return true }
+        // A question changes nothing, and the text turn knows the drawing.
+        return (context == .drawing || context == .expired) && !Self.isQuestion(text)
+    }
+
+    /// Any sentence that asks for words back, not a change. "Can you fix it?" is still a change.
+    private static func isQuestion(_ text: String) -> Bool {
+        text.split(whereSeparator: { ".?!;\n".contains($0) }).contains {
+            IntentPrior.normalized(String($0)).contains(
+                /^(?:(?:and|but|so|wait)[, ]+)?(?:what|why|how|which|who|when|is|are|was|were|does|did|explain|tell me|add up|total|count|compare|summarize|list)\b/
+            )
+        }
     }
 
     /// A request to produce content can start a new turn while a background
@@ -242,7 +258,7 @@ public enum AssistantIntent: String, Equatable, Sendable {
         }
         switch label {
         case .answer: return .answer
-        case .followUp: return context == .conversation || context == .drawing ? .followUp : .clarify
+        case .followUp: return context == .fresh ? .clarify : .followUp
         case .inspectComputer:
             guard visible else { return .clarify }
             guard !blocked || (pointsAtUI && words.hasPrefix("where")) else { return .clarify }

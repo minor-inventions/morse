@@ -36,6 +36,8 @@ public struct RecentDictations: Sendable, Equatable {
         public fileprivate(set) var interruption: Interruption?
         public let startsTask: Bool?
         public let requestRoute: RequestRoute?
+        /// A question about the drawing above it, which stays the current drawing.
+        public let aboutDrawing: Bool?
         /// Complete typing steps by index, under the same local history controls as their
         /// previews. Older files have only previews.
         public let fullTyping: [Int: String]?
@@ -46,8 +48,9 @@ public struct RecentDictations: Sendable, Equatable {
             id: Int, text: String, app: String, bundleID: String?, date: Date, answer: String? = nil,
             steps: [String]? = nil, fullTyping: [Int: String]? = nil, corrections: [Correction] = [],
             visual: VisualAttachment? = nil, interruption: Interruption? = nil, startsTask: Bool = false,
-            requestRoute: RequestRoute? = nil
+            requestRoute: RequestRoute? = nil, aboutDrawing: Bool = false
         ) {
+            self.aboutDrawing = aboutDrawing ? true : nil
             self.id = id
             self.text = text
             self.app = app
@@ -125,7 +128,7 @@ public struct RecentDictations: Sendable, Equatable {
         _ text: String, app: String, bundleID: String? = nil, at date: Date = .now, answer: String? = nil,
         steps: [String]? = nil, fullTyping: [Int: String]? = nil, corrections: [Correction] = [],
         visual: VisualAttachment? = nil, interruption: Interruption? = nil, startsTask: Bool = false,
-        requestRoute: RequestRoute? = nil
+        requestRoute: RequestRoute? = nil, aboutDrawing: Bool = false
     ) {
         count += 1
         entries.insert(
@@ -133,7 +136,7 @@ public struct RecentDictations: Sendable, Equatable {
                 id: count, text: text, app: app, bundleID: bundleID, date: date, answer: answer, steps: steps,
                 fullTyping: fullTyping, corrections: corrections, visual: visual, interruption: interruption,
                 startsTask: startsTask,
-                requestRoute: requestRoute), at: 0)
+                requestRoute: requestRoute, aboutDrawing: aboutDrawing), at: 0)
         prune(now: date)
     }
 
@@ -149,7 +152,8 @@ public struct RecentDictations: Sendable, Equatable {
 
     /// Replace only the provisional drawing from this exact turn, including its inline caption.
     public mutating func selectVisual(_ draft: VisualAttachment, with winner: VisualAttachment) -> Bool {
-        guard let i = entries.firstIndex(where: \.isAssistant), entries[i].visual == draft,
+        guard let i = entries.firstIndex(where: { $0.isAssistant && $0.aboutDrawing != true }),
+            entries[i].visual == draft,
             draft.parentRevision == nil, winner.parentRevision == nil,
             draft.flow.scene?.program != nil, winner.flow.scene?.program != nil,
             winner.provider == draft.provider, winner.model == draft.model,
@@ -162,7 +166,8 @@ public struct RecentDictations: Sendable, Equatable {
 
     /// Preserve turn identity, date and original reply when a background review wins.
     public mutating func refineVisual(_ original: VisualAttachment, with improved: VisualAttachment) -> Bool {
-        guard let i = entries.firstIndex(where: \.isAssistant), entries[i].visual == original,
+        guard let i = entries.firstIndex(where: { $0.isAssistant && $0.aboutDrawing != true }),
+            entries[i].visual == original,
             improved.parentRevision == original.flow.revision, improved.byteCount <= 32768,
             improved.flow.summary == entries[i].answer, improved.provider == original.provider,
             improved.model == original.model

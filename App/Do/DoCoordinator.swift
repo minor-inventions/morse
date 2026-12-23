@@ -53,7 +53,6 @@ final class DoCoordinator {
     @ObservationIgnored var refinement: Task<Void, Never>?
     var conversation = VisualConversation()
     var editableRevision: UUID? { conversation.revision }
-    var drawingReplies: [Chat.Turn] { conversation.replies }
     /// Drive mode, for the request under way.
     @ObservationIgnored var drive = false
     /// Drive mode: the user's own input stops the task.
