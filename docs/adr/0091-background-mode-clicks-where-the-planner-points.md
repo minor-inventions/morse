@@ -1,5 +1,5 @@
 ---
-code: [scripts/cua.sh, scripts/release.sh, Packages/MorseKit/Sources/MorseDo/CuaInput.swift, Packages/MorseKit/Sources/MorseDo/CuaHelper.swift, Packages/MorseKit/Sources/MorseDo/SafetyGate.swift, Packages/MorseKit/Sources/MorseDo/GatedExecutor.swift]
+code: [scripts/cua.sh, scripts/release.sh, Packages/MorseKit/Sources/MorseDo/CuaInput.swift, Packages/MorseKit/Sources/MorseDo/MacWindows.swift, Packages/MorseKit/Sources/MorseDo/CuaHelper.swift, Packages/MorseKit/Sources/MorseDo/SafetyGate.swift, Packages/MorseKit/Sources/MorseDo/GatedExecutor.swift]
 ---
 
 # 91. Background mode clicks where the planner points, through Cua Driver, and the safety gate counts down only for steps that can commit
