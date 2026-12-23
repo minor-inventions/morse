@@ -41,7 +41,8 @@ read/write. Renew it before expiry. The built-in workflow token can suppress the
 queue's check runs. If the job fails, a maintainer can use `gh pr merge --auto --squash`.
 
 The `greptile` check (`.github/workflows/greptile.yml`) waits for Greptile to finish reviewing the
-latest commit. `greptile.json` asks for a review on every push. If a review never arrives,
+latest commit. Greptile starts by itself only when a pull request opens, so after a push the
+check asks for the review with a comment. If a review never arrives,
 comment `@greptileai review` on the pull request, then re-run the check. While Greptile is
 down, only an admin can let work through, by removing the check from the main ruleset.
 

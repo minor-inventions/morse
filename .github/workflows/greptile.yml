@@ -2,8 +2,8 @@ name: Greptile
 # Waits for Greptile to finish reviewing the pull request's latest commit, so nothing merges
 # before its comments exist. The main ruleset requires the `greptile` job, and separately
 # requires every review thread to be resolved. Greptile never reviews merge queue commits:
-# there the job passes, because each pull request needed it to get in. greptile.json asks
-# for a review on every push. No secrets.
+# there the job passes, because each pull request needed it to get in. Greptile starts by itself
+# only when a pull request opens, so after a push the job asks for the review. No secrets.
 on:
   pull_request:
     types: [opened, reopened, ready_for_review, synchronize]
@@ -11,6 +11,7 @@ on:
 
 permissions:
   checks: read
+  pull-requests: write # to ask for a review; read-only on forks, where a maintainer asks
 
 concurrency:
   group: greptile-${{ github.event.pull_request.number || github.ref }}
@@ -28,6 +29,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
           # Greptile's own app, by ID: another app can't pass a check off as its review.
@@ -39,9 +41,15 @@ jobs:
               state=unreachable
             case $state in
               success) echo "Greptile reviewed $HEAD_SHA."; exit 0 ;;
-              missing | running | unreachable) sleep 20 ;;
+              missing | running | unreachable) ;;
               *) echo "::error::Greptile's review ended as $state. Comment '@greptileai review', then re-run this job."; exit 1 ;;
             esac
+            # One minute without a review starting: ask, once.
+            if [[ $state == missing && $i -eq 3 ]]; then
+              gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "@greptileai review" ||
+                echo "::warning::Couldn't ask Greptile. Comment '@greptileai review' on the pull request."
+            fi
+            sleep 20
           done
           echo "::error::No finished Greptile review after 30 minutes ($state). Comment '@greptileai review', then re-run this job."
           exit 1
