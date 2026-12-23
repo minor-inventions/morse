@@ -85,7 +85,8 @@ use `just run --here MORSE_SHOW_SETUP=1`. It uses real permissions and connectio
 For the light and dark setup fixtures, including permission recovery, use
 `just snapshots <folder> MORSE_SNAPSHOT_SETUP=1`. To test a real restart without changing
 any permissions, run `just run --here MORSE_TEST_REOPEN=setup`. The new process should
-resume setup once using the current grants. Use `MORSE_TEST_REOPEN=1` instead to exercise
+resume setup once using the current grants. Use `MORSE_TEST_REOPEN=screen-setup` to test
+the Screen Recording setup checkpoint on quit. Use `MORSE_TEST_REOPEN=1` to exercise
 the Screen Recording restart without resuming setup.
 
 ### Finding interaction bugs

@@ -6,7 +6,10 @@ that fixes it. This page covers what that button can’t.
 
 ## Permissions
 
-Morse needs two, both in System Settings → Privacy & Security:
+Return to **Settings → Set up Morse** to check access. macOS lists these permissions
+in System Settings → Privacy & Security.
+
+- **Screen Recording**, to see your screen during computer tasks. Dictation skips this.
 
 - **Microphone**, to hear you.
 - **Accessibility**, to press ⌘V in the app you're in. Without it Morse copies ordinary
@@ -14,10 +17,12 @@ Morse needs two, both in System Settings → Privacy & Security:
   its own as the dictation key (Right ⌥, Fn) also needs this permission for macOS to
   tell Morse the key was pressed.
 
-**Morse is on in the list but it still doesn't work.** This happens after updating or
-reinstalling. Select Morse in the Accessibility list, remove it with −, then turn it on
-again (or quit and reopen Morse). macOS ties the grant to the exact copy of the app it
-was given to.
+**Morse is on in the list but it still doesn't work.** Check that the row matches
+the app you opened. Morse and Morse Dev have separate permissions. Choose **Already
+listed?** then **Already on?** in the helper and reopen Morse. For Screen Recording,
+choose **Quit & Reopen** if macOS asks. If access is still missing after a restart,
+check that you’re running the copy in Applications. An older copy signed differently
+can leave a stale row. Remove that row with −, add the current copy and turn it on.
 
 ## The microphone
 

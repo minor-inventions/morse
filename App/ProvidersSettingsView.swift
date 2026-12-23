@@ -6,6 +6,7 @@ import SwiftUI
 struct SettingsOverview: View {
     let model: AppModel
     let updates: Updates
+    @Environment(\.openWindow) private var openWindow
     private var settings: ProviderSettings { model.providers }
     private var navigation: SettingsNavigation { MainWindow.settings }
 
@@ -71,6 +72,14 @@ struct SettingsOverview: View {
                 if let key = dictation.holdKey ?? dictation.tapKey { KeyCap(label: key.label).font(Look.label) }
             }
             PositionRow()
+            SettingsRow {
+                model.beginSetup()
+                MainWindow.open(with: openWindow, at: .home)
+            } label: {
+                Text("Set up Morse").font(Look.rowTitle)
+                Spacer()
+                Text("Permissions and practice").foregroundStyle(Look.windowHint)
+            }
             SettingsRow {
                 navigation.push(.updates)
             } label: {

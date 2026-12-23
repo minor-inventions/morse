@@ -1,5 +1,5 @@
 #if DEBUG
-    import AppKit
+    import SwiftUI
     import MorseShell
 
     extension SnapshotDriver {
@@ -9,35 +9,67 @@
             defer {
                 model.setupOpen = false
                 model.snapshotSetup = nil
-                model.snapshotAccess = nil
+                model.setupAccess = Setup(mode: .computer)
                 model.snapshotTried = nil
                 model.snapshotDownload = nil
                 NSApp.appearance = nil
             }
             let draft = "Hey Sam um can we move dinner to seven I’m running late"
             let states: [(String, Setup.Page, String?, Pill.Download?)] = [
-                ("new", .welcome, nil, .downloading(0.42)), ("mic", .microphone, nil, nil),
-                ("access", .accessibility, nil, nil), ("access-waiting", .accessibility, nil, nil),
-                ("access-resumed", .accessibility, nil, nil), ("preparing", .practice, nil, .preparing),
+                ("new", .welcome, nil, nil), ("dictation", .welcome, nil, nil),
+                ("mic-denied", .welcome, nil, nil), ("access-waiting", .welcome, nil, nil),
+                ("access", .welcome, nil, nil), ("restart", .welcome, nil, nil),
+                ("allowed", .welcome, nil, nil), ("computer", .macPractice, nil, nil),
+                ("preparing", .practice, nil, .preparing),
                 ("choices", .providers, nil, nil), ("practice", .practice, nil, nil),
                 ("draft", .draft, draft, nil), ("result", .result, draft, nil),
                 ("done", .finish, nil, nil), ("goodbye", .goodbye, nil, nil),
             ]
             for (name, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
                 NSApp.appearance = appearance
+                let helper = PrivacyHelper.Model()
+                helper.line = "Drag \(helper.app) into the list above"
+                helper.reopen = {}
+                let panel = NSPanel(
+                    contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+                panel.isOpaque = false
+                panel.backgroundColor = .clear
+                let host = NSHostingView(rootView: PrivacyHelperView(model: helper))
+                panel.contentView = host
+                for stage in ["drag", "listed", "stale"] {
+                    helper.step = stage == "drag" ? .drag : stage == "stale" ? .stale : .listed
+                    panel.setContentSize(host.fittingSize)
+                    panel.orderFront(nil)
+                    try? await Task.sleep(for: .milliseconds(200))
+                    save(panel, to: folder.appendingPathComponent("setup-\(stage)\(name).png"))
+                }
+                panel.orderOut(nil)
                 for (state, setup, tried, download) in states {
-                    model.snapshotAccess =
-                        switch state {
-                        case "access-waiting": .waiting
-                        case "access-resumed": .resumed
-                        default: nil
-                        }
+                    var access = Setup(mode: .computer)
+                    switch state {
+                    case "dictation", "mic-denied":
+                        access.select(.dictation)
+                        if state == "mic-denied" { access.refresh(mic: .denied, accessibility: true, screen: false) }
+                    case "access-waiting": access.request(.accessibility)
+                    case "restart", "access", "allowed", "computer":
+                        if state == "restart" { access.request(.screenRecording) }
+                        access.refresh(mic: .notAsked, accessibility: true, screen: state != "access")
+                    default: break
+                    }
+                    model.setupAccess = access
                     model.snapshotSetup = setup
                     model.snapshotTried = tried
                     model.snapshotDownload = download
                     model.setupOpen = true
                     try? await Task.sleep(for: .milliseconds(600))
                     save(window, to: folder.appendingPathComponent("setup-\(state)\(name).png"))
+                    if state == "new" {
+                        let frame = window.frame
+                        window.setContentSize(NSSize(width: 560, height: 540))
+                        try? await Task.sleep(for: .milliseconds(300))
+                        save(window, to: folder.appendingPathComponent("setup-compact\(name).png"))
+                        window.setFrame(frame, display: true)
+                    }
                 }
             }
         }

@@ -177,6 +177,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if let model, model.setupOpen, !AppDefaults.snapshotting {
+            model.setupAccess.saveOnQuit(in: AppDefaults.shared)
+        }
         guard let doing = model?.doing else { return .terminateNow }
         Task {
             await doing.stop()

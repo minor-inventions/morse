@@ -14,6 +14,19 @@ final class PrivacyHelper {
     @Observable final class Model {
         var page = PrivacyPage.accessibility
         var line = ""
+        enum Step { case drag, listed, stale }
+        var step = Step.drag
+        var listed: Bool { step != .drag }
+        var stale: Bool { step == .stale }
+        var recovery = false
+        var session = 0
+        var reopen: (@MainActor () -> Void)?
+        var app: String { AppIdentity.current.name }
+        var instruction: String {
+            if stale { return "Access hasn’t appeared yet" }
+            if listed { return "Turn on the switch next to \(app)" }
+            return line
+        }
         /// Counts each time the panel fades in, so the row nudges once per showing.
         var shown = 0
         @ObservationIgnored var close: () -> Void = {}
@@ -27,20 +40,28 @@ final class PrivacyHelper {
 
     /// Shows the panel for `page` until `granted` says yes (then `then`), Settings goes, or ✕.
     func show(
-        _ page: PrivacyPage, line: String? = nil, granted: @escaping @MainActor () -> Bool,
+        _ page: PrivacyPage, line: String? = nil, reopen: (@MainActor () -> Void)? = nil,
+        recovery: Bool = false, granted: @escaping @MainActor () -> Bool,
         then: (@MainActor () -> Void)? = nil
     ) {
+        model.session += 1
         model.page = page
-        model.line = line ?? entry.instructions(for: page, app: AppIdentity.current.name)
+        model.step = .drag
+        model.recovery = recovery
+        model.reopen = reopen
+        if page.takesDrag && (reopen != nil || recovery) {
+            model.line = "Drag \(model.app) into the list above"
+        } else {
+            model.line = line ?? entry.instructions(for: page, app: AppIdentity.current.name)
+        }
         model.close = { [weak self] in self?.close() }
         let panel = panel ?? makePanel()
         self.panel = panel
-        if !panel.isVisible { reset(panel) }
+        reset(panel)
         watching?.cancel()
         watching = Task { [weak self] in
-            var seen = false
             // Settings takes a moment to open; give up if it never does.
-            let deadline = Date().addingTimeInterval(10)
+            var deadline = Date().addingTimeInterval(10)
             while !Task.isCancelled, let self {
                 if granted() {
                     entry.granted(page)
@@ -49,11 +70,11 @@ final class PrivacyHelper {
                     return
                 }
                 let settings = SettingsWindow.current()
-                let running = !NSRunningApplication.runningApplications(
-                    withBundleIdentifier: SettingsWindow.bundleID
-                ).isEmpty
-                if settings != nil { seen = true }
-                if (seen && !running) || (!seen && Date() > deadline) { return close() }
+                if settings != nil {
+                    deadline = Date().addingTimeInterval(1)
+                } else if Date() > deadline {
+                    return close()
+                }
                 if let settings {
                     // Just above Settings' window, not above every app: another app's window
                     // over Settings covers the panel too.
@@ -72,7 +93,10 @@ final class PrivacyHelper {
         watching?.cancel()
         watching = nil
         guard let panel, panel.isVisible else { return }
-        fade(panel, to: 0) { panel.orderOut(nil) }
+        let session = model.session
+        fade(panel, to: 0) { [weak self] in
+            if self?.model.session == session { panel.orderOut(nil) }
+        }
     }
 
     /// Hidden until it first finds Settings, then faded in once.
@@ -170,7 +194,7 @@ struct PrivacyHelperView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// How far the row lifts toward the list when the panel appears.
     @State private var lift: CGFloat = 0
-    @State private var dragging = false
+
     /// The list's own icon size.
     private static let iconSize: CGFloat = 22
     private static let width: CGFloat = 400
@@ -179,13 +203,13 @@ struct PrivacyHelperView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x8) {
             HStack(alignment: .firstTextBaseline, spacing: Look.Space.x8) {
-                if model.page.takesDrag {
+                if model.page.takesDrag && !model.listed {
                     Image(systemName: "arrow.up")
-                        .font(Look.label)
-                        .foregroundStyle(Look.quiet)
+                        .font(Look.pageTitle)
+                        .foregroundStyle(Look.setupLink)
                         .accessibilityHidden(true)
                 }
-                Text(model.line)
+                Text(model.instruction)
                     .font(Look.bodyMedium)
                     .foregroundStyle(Look.ink)
                     .fixedSize(horizontal: false, vertical: true)
@@ -200,7 +224,15 @@ struct PrivacyHelperView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close")
             }
-            if model.page.takesDrag { row }
+            if model.page.takesDrag {
+                if model.listed {
+                    guidance
+                } else {
+                    row
+                    Button("Already listed?") { model.step = .listed }
+                        .buttonStyle(.plain).foregroundStyle(Look.setupLink)
+                }
+            }
         }
         .padding(Look.Space.x12)
         .frame(width: Self.width)
@@ -210,9 +242,37 @@ struct PrivacyHelperView: View {
         .onChange(of: model.shown) { nudge() }
     }
 
+    private var guidance: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if model.stale {
+                if let reopen = model.reopen {
+                    Text("If the switch is on, reopen \(model.app) to check again. Setup will continue here.")
+                    Button("Reopen \(model.app)", action: reopen).buttonStyle(SetupAction())
+                } else {
+                    Text(
+                        model.recovery
+                            ? "If the switch is on, remove \(model.app) with −, then add it again."
+                            : model.page.line(retry: true, app: model.app))
+                }
+            } else {
+                Text(
+                    model.page.reopens
+                        ? "Choose Quit & Reopen if asked." : "Confirm with Touch ID or your password if asked.")
+            }
+            HStack {
+                Button("Show app again") {
+                    model.step = .drag
+                }
+                Spacer()
+                if !model.stale { Button("Already on?") { model.step = .stale } }
+            }.buttonStyle(.plain).foregroundStyle(Look.setupLink)
+        }.font(Look.body).foregroundStyle(Look.windowHint).fixedSize(horizontal: false, vertical: true)
+    }
+
     /// Morse as the list shows an app: its icon and name, in a row with a light border.
     private var row: some View {
-        HStack(spacing: Look.Space.x8) {
+        let session = model.session
+        return HStack(spacing: Look.Space.x8) {
             Image(nsImage: NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath))
                 .resizable()
                 .frame(width: Self.iconSize, height: Self.iconSize)
@@ -228,15 +288,15 @@ struct PrivacyHelperView: View {
         .overlay(RoundedRectangle(cornerRadius: Look.Radius.sm, style: .continuous).strokeBorder(Look.rule))
         .contentShape(Rectangle())
         .offset(y: lift)
-        .pointerStyle(dragging ? .grabActive : .grabIdle)
-        .onDrag {
-            dragging = true
-            return NSItemProvider(object: Bundle.main.bundleURL as NSURL)
+        .pointerStyle(.grabIdle)
+        .overlay {
+            PrivacyDragSource {
+                if model.session == session { model.step = .listed }
+            }
         }
-        .onHover { inside in if !inside { dragging = false } }
         .help("Drag into the list in System Settings")
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Morse. Drag into the list in System Settings.")
+        .accessibilityLabel("\(model.app). Drag into the list in System Settings.")
     }
 
     /// Once per showing, after the fade: the row lifts toward the list and settles, saying it

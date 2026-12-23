@@ -329,7 +329,7 @@ final class AppModel {
     static let setupShownKey = "setupShown"
     /// Setup temporarily replaces the sidebar and its pages in the Morse window.
     var setupReminder: Task<Void, Never>?
-    var resumingAccessibility = false
+    var setupAccess = Setup(mode: .computer)
     var setupOpen = false {
         didSet { if !AppDefaults.snapshotting { showPill() } }
     }
@@ -347,7 +347,6 @@ final class AppModel {
         @ObservationIgnored var snapshotPopoverRow: (index: Int, fixing: Bool)?
         /// Snapshots only: the setup screen's state, and what's on its try-it page.
         var snapshotSetup: Setup.Page?
-        var snapshotAccess: SetupView.Access?
         var snapshotTried: String?
         /// Snapshots only: the speech model download the setup screen waits on.
         var snapshotDownload: Pill.Download?

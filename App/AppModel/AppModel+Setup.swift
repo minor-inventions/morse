@@ -24,25 +24,92 @@ extension AppModel {
         guard AppDefaults.launch.acceptsInput else { return false }
         logGrants()
         removeLeftovers()
+        if let resumed = Setup.resume(in: AppDefaults.shared) {
+            log.notice("setup: resuming after permission restart")
+            diagnostics.signal(
+                .onboarding, resumed.recovered == .screenRecording ? .screen : .accessibility,
+                .resumed, outcome: .passedThrough)
+            beginSetup(resumed)
+            return true
+        }
         #if DEBUG
+            if ProcessInfo.processInfo.environment["MORSE_TEST_REOPEN"] == "screen-setup" {
+                // Exercise the actual termination checkpoint without changing any permissions.
+                var interrupted = Setup(mode: .computer)
+                interrupted.request(.screenRecording)
+                beginSetup(interrupted)
+                log.notice("test: reopening from Screen Recording setup")
+                reopenWhenIdle()
+                return true
+            }
             if ProcessInfo.processInfo.environment["MORSE_SHOW_SETUP"] == "1" {
-                setupOpen = true
+                beginSetup()
                 return true
             }
         #endif
-        if Setup.takeResume(in: AppDefaults.shared) {
-            log.notice("setup: resuming after Accessibility restart")
-            diagnostics.signal(.onboarding, .accessibility, .resumed, outcome: .passedThrough)
-            resumingAccessibility = true
-            setupOpen = true
-            return true
-        }
         let shown = AppDefaults.shared.bool(forKey: Self.setupShownKey)
         guard Setup.opensAtLaunch(hasDictated: hasDictated, shown: shown) else { return false }
         AppDefaults.shared.set(true, forKey: Self.setupShownKey)
-        setupOpen = true
+        beginSetup()
         log.notice("first launch: showing setup")
         return true
+    }
+
+    func beginSetup(_ access: Setup? = nil) {
+        if let access { setupAccess = access } else { setupAccess.select(.computer) }
+        refreshSetup()
+        setupOpen = true
+    }
+
+    private var setupAccessibility: Bool {
+        setupAccess.mode == .computer ? AXIsProcessTrusted() : Inserter.isAllowed(prompt: false)
+    }
+
+    func refreshSetup() {
+        var access = setupAccess
+        access.refresh(
+            mic: micAccess, accessibility: setupAccessibility,
+            screen: access.mode == .computer ? ScreenFrame.isAllowed : access.screen)
+        if setupAccess != access { setupAccess = access }
+    }
+
+    func allowInSetup(_ page: PrivacyPage) {
+        guard setupOpen, !AppDefaults.snapshotting else { return }
+        refreshSetup()
+        guard setupAccess.required.contains(page), !setupAccess.allowed(page) else { return }
+        privacyHelper.close()
+        if page.takesDrag && PrivacyEntry.isTranslocated(Bundle.main.bundlePath) {
+            fail(.notInApplications)
+            return
+        }
+        setupAccess.request(page)
+        if page == .screenRecording {
+            diagnostics.signal(.onboarding, .screen, .waiting, outcome: .passedThrough)
+        } else {
+            diagnostics.setupPage(page == .microphone ? .microphone : .accessibility)
+        }
+        if page == .microphone && micAccess == .notAsked {
+            Task { await askForMic() }
+            return
+        }
+        if page == .accessibility { AppDefaults.shared.set(true, forKey: Self.askedForAccessibilityKey) }
+        showPrivacyPage(
+            page, inSetup: true,
+            granted: { [weak self] in
+                guard let self else { return false }
+                switch page {
+                case .accessibility: return setupAccessibility
+                case .screenRecording: return ScreenFrame.isAllowed
+                case .microphone: return micAccess == .allowed
+                }
+            }
+        ) { [weak self] in
+            self?.refreshSetup()
+            guard !page.reopens, NSWorkspace.shared.frontmostApplication?.bundleIdentifier == SettingsWindow.bundleID
+            else { return }
+            NSApp.activate()
+            MainWindow.window?.makeKeyAndOrderFront(nil)
+        }
     }
 
     /// Once ever: the keys and models of the assistant extras cut on 2026-12-16 (`Leftovers`),
@@ -180,7 +247,8 @@ extension AppModel {
 
     /// A pending grant may only become visible after relaunch. Leave the switch intact.
     private func showPrivacyPage(
-        _ page: PrivacyPage, granted: @escaping @MainActor () -> Bool, then: (@MainActor () -> Void)? = nil
+        _ page: PrivacyPage, inSetup: Bool = false, granted: @escaping @MainActor () -> Bool,
+        then: (@MainActor () -> Void)? = nil
     ) {
         NSWorkspace.shared.open(page.url)
         let stage: VisualDiagnostics.Stage =
@@ -190,7 +258,12 @@ extension AppModel {
             case .microphone: .microphone
             }
         diagnostics.signal(.permissions, stage, .requested, outcome: .passedThrough)
-        privacyHelper.show(page, granted: granted) { [weak self] in
+        let reopen: (@MainActor () -> Void)? =
+            if inSetup && setupAccess.recovered != page {
+                { [weak self] in self?.reopenWhenIdle() }
+            } else { nil }
+        privacyHelper.show(page, reopen: reopen, recovery: inSetup && setupAccess.recovered == page, granted: granted) {
+            [weak self] in
             self?.diagnostics.signal(.permissions, stage, .granted, outcome: .committed)
             then?()
         }
