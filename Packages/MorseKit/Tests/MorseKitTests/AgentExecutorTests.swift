@@ -31,10 +31,14 @@ private final class RecordedControls: ControlActing, Sendable {
     let selects: Bool
     let holds: Bool
     let reached: Bool
+    /// The user changes the request while the click is checked.
+    let corrects: Bool
 
     init(
-        presses: Bool = true, sets: Bool = true, selects: Bool = false, holds: Bool = false, reached: Bool = true
+        presses: Bool = true, sets: Bool = true, selects: Bool = false, holds: Bool = false, reached: Bool = true,
+        corrects: Bool = false
     ) {
+        self.corrects = corrects
         self.presses = presses
         self.reached = reached
         self.sets = sets
@@ -47,7 +51,10 @@ private final class RecordedControls: ControlActing, Sendable {
         return presses
     }
 
-    func reaches(_ number: Int, at point: CGPoint, in observation: Sight) async throws -> Bool { reached }
+    func reaches(_ number: Int, at point: CGPoint, in observation: Sight) async throws -> Bool {
+        if corrects { _ = RunReplies.current?.submit("no, the other one") }
+        return reached
+    }
 
     func focus(_ number: Int, in observation: Sight) async throws {
         calls.withLock { $0.append("focus #\(number)") }
@@ -177,6 +184,13 @@ private func observation() -> Sight {
         ) {
             _ = try await executor(input, controls: RecordedControls(presses: false, reached: false))
                 .perform(.pressControl(7), on: observation())
+        }
+        // Nor once the user has said something else.
+        await #expect(throws: StepRefusal("the user changed the request")) {
+            try await RunReplies.$current.withValue(RunReplies()) {
+                _ = try await executor(input, controls: RecordedControls(presses: false, corrects: true))
+                    .perform(.pressControl(7), on: observation())
+            }
         }
         await #expect(throws: StepRefusal("#7 isn't a text field: press it, or type into a field")) {
             _ = try await executor(input).perform(.typeInto(7, " "), on: observation())

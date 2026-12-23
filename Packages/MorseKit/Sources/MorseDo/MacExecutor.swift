@@ -98,6 +98,7 @@ public struct MacExecutor: CommandExecutor {
             guard try await controls.reaches(number, at: middle, in: observation) else {
                 throw StepRefusal("#\(number) doesn't take a press, and something may cover it: click what you see")
             }
+            if RunReplies.current?.pending == true { throw StepRefusal("the user changed the request") }
             try await input.click(at: middle, button: .left, count: 1)
             return "clicked #\(number)"
         case .focus(let number):

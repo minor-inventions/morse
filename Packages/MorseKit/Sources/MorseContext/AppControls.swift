@@ -47,6 +47,9 @@ public enum AppControls {
     static let subroles: [String: String] = [
         "AXSearchField": "search field", "AXTabButton": "tab", "AXSwitch": "switch",
     ]
+    /// Whether an Accessibility role is one a user acts on, not text or a group.
+    static func isControl(_ role: String) -> Bool { roles[role] != nil }
+
     /// Longest label or value passed on, in characters.
     static let longest = 80
 

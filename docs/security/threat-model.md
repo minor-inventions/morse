@@ -631,7 +631,10 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   Key down also sends public catalog requests for OpenRouter or one `HEAD` to the planner's provider root, for a ChatGPT plan as for a key,
   with no key, request, screen or cookie. A numbered control whose name changed since the look
   is refused, since the gate judged it by the name it was read with. One that doesn't take a
-  press is clicked in its middle, after asking the app that the click reaches it and nothing over it. After input, the next
+  press is clicked in its middle, once the app says that point is the control's own and not
+  another control's or something over it (`ScreenReader.reaches`). This is best effort: Chrome can
+  guess wrong about things drawn outside their own box or while busy, and the page can move
+  between the check and the click. After input, the next
   look waits for the screen to settle (`Settle.swift`). In Background mode, `WindowWatch.swift`
   can watch the same foreground window briefly. The fallback checks the display. Both compare
   small grayscale samples locally, check for private screens and keep the samples in memory

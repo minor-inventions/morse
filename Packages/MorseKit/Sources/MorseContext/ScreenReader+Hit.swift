@@ -51,12 +51,13 @@ extension ScreenReader {
         return naming.hit
     }
 
-    /// Whether a click at `point` reaches `target`: it, or something inside it, is what the app
-    /// finds there. A banner over it, or an answer about what's around it, is a no.
+    /// Whether a click at `point` reaches `target`: it, or something inside it that isn't a control
+    /// of its own, is what the app finds there. A banner over it, a Delete button in a card, or an
+    /// answer about what's around it, is a no.
     ///
     /// Chrome answers the first question about a point with a guess, which said yes for a button
-    /// under a fixed header, and starts the real test (done 5–22 ms later, measured): the
-    /// second answer counts.
+    /// under a fixed header, and starts the real test (done 5–22 ms later, measured), so the
+    /// second answer counts. That one is still a guess when what's on top draws outside its own box.
     package static func reaches(_ target: AXUIElement, at point: CGPoint, pid: Int32) async throws -> Bool {
         _ = finds(target, at: point, pid: pid)
         try await Task.sleep(for: .milliseconds(100))
@@ -73,6 +74,7 @@ extension ScreenReader {
         for _ in 0..<8 {
             guard let current = found else { return false }
             if CFEqual(current, target) { return true }
+            guard let (role, _) = kind(of: quick(current)), !AppControls.isControl(role) else { return false }
             found = element(quick(current), kAXParentAttribute)
         }
         return false
