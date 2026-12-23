@@ -25,7 +25,7 @@ extension CleanupSettings {
         guard enabled, source == .onDevice, let model = LocalTextModel(rawValue: model),
             let engine = engine(for: model)
         else { return false }
-        await engine.prewarm()
+        await LocalCleanup(model: model, engine: engine).prewarm()
         return engine.isReady
     }
 

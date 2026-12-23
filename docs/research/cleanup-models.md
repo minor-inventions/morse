@@ -253,3 +253,41 @@ Tuesday." was tried and dropped: review found right-looking replies it let throu
 the meaning ("Delete files over 30 days old. Scratch that, delete them over the weekend
 instead." → "Delete files over the weekend instead."). Those are in `LocalTextTests` as
 replies the check must refuse. E2B now writes "Book it for Tuesday.", which pastes.
+
+## Reading the instructions once
+
+Gemma read Morse's 328 tokens of instructions and examples again for every dictation, and that
+was most of the wait for a short one. Now it reads them once, when it opens, and each request
+starts from a copy of what it made of them (`PromptPrefix`). Only the instructions are kept,
+never what was said. A request's own text also goes in as two parts, the last of one token:
+MLX runs a prompt that fits one part (512 tokens) through every layer and scores the whole
+vocabulary at each token, though only the last token's scores are used. That second change
+reaches everything Morse sends this model.
+
+Key release → text in TextEdit, measured 2026-12-23 on the M1 Pro (macOS 27.2.1, release
+builds of ea7412cd and ad991e41, `live-test --mode hold --runs 10 --say`, two voices, Gemma
+already open; other sessions were using the Mac). Every run pasted the same text before and after:
+
+| Dictation | Runs each | Before, median / worst | After, median / worst | Cleanup span, before → after (median) |
+|---|---|---|---|---|
+| "I was going to, we should just rewrite the parser" | 10 | 1,262 / 2,214 ms | 498 / 1,137 ms | 1,055 → 284 ms |
+| The same, run again in the other order | 10 | 1,358 / 3,100 ms | 490 / 1,353 ms | 1,130 → 292 ms |
+| "the fix is, basically, to retry the request once" | 10 | 1,321 / 1,436 ms | 510 / 623 ms | 1,073 → 305 ms |
+| A 47-word sentence | 10 | 2,219 / 3,367 ms | 1,615 / 2,691 ms | 1,816 → 1,162 ms (9 and 8 runs logged) |
+
+The worst of each short set is the first dictation after a launch. The long one, where writing
+the reply takes most of the time, moved a lot between runs under the other sessions' load.
+
+The two changes apart, through the model alone (15 corrections as text, 45 calls each, a
+release build): 881 ms with neither, 323 ms with the split, 195 ms with the instructions kept,
+162 ms with both. With both, all 57 raw replies (`corrections.json`, `cleanup.json` and two long
+ones) matched the replies with neither. With the instructions kept but no split, "Scratch
+that, book it for Tuesday." came back as "Book the flight for Tuesday.", which the check
+refuses, so the two go together. `just eval` pastes as many replies as before with the same word
+accuracy: 11 of 14 and 81.1% on `cleanup.json`, 9 of 12 and 82.4% on `corrections.json`. The
+96 routing requests in `AssistantIntentTests` go where they did. Keeping the instructions takes about
+40 MB while the model is open and about 0.2 s when it opens.
+
+`just live-test --cleanup` no longer times Gemma: its messy sentences are now corrected by
+`SpokenRepair` before the gate, or arrive from Parakeet with nothing to clean. Use `--say`
+with a sentence like the ones above.
