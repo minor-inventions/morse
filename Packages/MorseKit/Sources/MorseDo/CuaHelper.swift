@@ -26,8 +26,8 @@ public struct CuaHelper: Sendable {
     /// `bundled.verified`, worked out once per launch (it hashes 50–60 MB and checks the
     /// signature): for the check at each key press. Starting the driver checks again.
     public static let bundledVerified = bundled.verified
-    static let version = "0.81.1"
-    static let pinned = "ac5b528fca6bb68f48549f5c26e2fb59b3576f67e558e87ccc0a2ce71e7cee2b"
+    static let version = "0.85.0"
+    static let pinned = "8d10be7bad4b642519c8d62634386a4ab750ae4b24b4ff654769821d6222d61b"
 
     public var present: Bool { FileManager.default.isExecutableFile(atPath: executable.path) }
 

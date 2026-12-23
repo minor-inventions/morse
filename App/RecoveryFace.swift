@@ -6,7 +6,9 @@ struct PasteKey: View {
     var body: some View {
         Text("⌘V").font(Look.bodyMedium)
             .padding(.horizontal, Look.Space.x6).padding(.vertical, Look.Space.x4)
-            .background(Look.capsuleInk.opacity(0.14), in: RoundedRectangle(cornerRadius: Look.Radius.sm))
+            .litGlass(Look.Radius.sm, .press) {
+                RoundedRectangle(cornerRadius: Look.Radius.sm).fill(Look.capsuleInk.opacity(0.14))
+            }
             .accessibilityLabel("Press Command V to paste")
     }
 }
@@ -32,10 +34,10 @@ struct RecoveryFace: View {
                 if guided {
                     Button(action: model.fix) {
                         Text("Open Settings").font(Look.bodyMedium)
-                            .foregroundStyle(Look.capsule)
+                            .litInk(.press, .trouble, else: Look.capsule)
                             .padding(.horizontal, Look.Space.x12)
                             .frame(height: 28)
-                            .background(Look.capsuleInk, in: Capsule())
+                            .litGlass(14, .press, .trouble) { Capsule().fill(Look.capsuleInk) }
                             .contentShape(Capsule())
                     }
                     .padding(.top, Look.Space.x4)

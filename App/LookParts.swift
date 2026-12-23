@@ -368,7 +368,8 @@ extension Look {
     static let drawingSky = Color(red: 0.318, green: 0.616, blue: 0.824)
     static let drawingDusk = Color(red: 0.82, green: 0.506, blue: 0.596)
     static let visualSurface = Color(white: 0.105)
-    static let visualLine = Color(red: 0.56, green: 0.894, blue: 0.788)
+    /// The light's own white. Green would say done.
+    static let visualLine = Color(red: 0.84, green: 0.9, blue: 1)
     static let visualOffline = Color(red: 1, green: 0.702, blue: 0.545)
 
     enum Artwork {

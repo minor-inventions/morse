@@ -41,6 +41,8 @@ public enum PlannerPrompt {
         each is for before the next. Mark only what's on screen now; describe later steps in \
         words. Never click, type or press for a how-to question.
 
+        \(calendarRule)
+
         Write done only when the task will be complete once the lines before it have run, and \
         then right after the last of those lines, with no wait before it. To see the result \
         of an action, end the reply there without wait or done. Morse automatically waits for \
@@ -161,6 +163,7 @@ public enum PlannerPrompt {
         arrow #N "words" (or arrow X Y "words")   an arrow to it, with a few words
         ask "question" ["choice"…]     ask the user and stop; at most 4 short choices to click
         done ["summary"]               the task is complete
+        \(calendarGrammar)
 
         Write text in double quotes, with \\" for a quote and \\n for a new line. Keys: \
         letters, digits, return, tab, space, delete, escape, forwarddelete, up, down, left, \

@@ -152,6 +152,8 @@ The agent sees an empty desktop and uses a dry-run executor. Inspect `results.tx
 and the returned answers in that folder. The checks cover structure, not factual accuracy.
 
 For unattended pill frames use `just snapshots <folder> MORSE_SNAPSHOT_FILM=only`.
+Do mode's lit window, companion cursor and Drive edge, drawn over sample desktops without
+touching the screen: `just snapshots <folder> --here MORSE_SNAPSHOT_DO_CURSOR=1` (`do-*.png`).
 The helper opens Dev in the background. Full stills, popovers, sheets and window
 traces use native windows and can change focus. Run those only on a free desktop.
 
@@ -801,13 +803,36 @@ first line, the gate, the first step) and of whole-run totals (time from each re
 reply's first line, countdowns, `wait` lines, turns) as medians, read from `agent-steps.jsonl`.
 The `form` task (two pages, the second slow to load) is the multi-turn one. A run that
 fails prints its trace: the planner's lines and what came of each, which only live-test builds
-write, to live-do's own temporary folder, deleted once read. The suite works in a new Chrome
+write, to live-do's own temporary folder, deleted once read. Once a run has read the calendar, the trace
+leaves out the planner's words. The suite works in a new Chrome
 window that it closes at the end; `--decider` and `--drive` hold for its launch only. A macOS
 dialog (a permission or password prompt) covers the page and fails every run behind it, so the
 suite stops when one stays up for 5 s, names the process showing it and its buttons, and leaves
 it for you to answer; it looks through Accessibility, so it can miss one. When it
 ends, or on ⌃C, Morse Dev quits, since it would go on tracing. `just live-do "<request>"` says
-one request the same way. Run it before landing a change to Do it.
+one request the same way. Run it before landing a change to Do it. The `cal-` tasks ask about
+the Mac's real calendars and pass by finishing: check the replies against Calendar yourself.
+`--screen-only` leaves the calendar commands out of the planner's prompt for that launch, so the
+same tasks run through the screen loop for a comparison.
+
+`just planner-calendar 3` answers two calendar questions both ways with Morse Dev's ChatGPT
+plan: through `calendar find` on made-up events held in memory (no real calendar is read and no
+picture goes online), and through the screen loop on a disposable Chrome day view of the same
+events, which starts today so the planner pages to the day itself. Only that window goes to the
+planner. Each `CAL` row gives milliseconds to the answer, model calls, whether the answer named
+what it had to, the model and the outcome; `ANSWER` rows give the made-up answer. `cal-add`
+puts an event on the in-memory calendar (checked by its title, start and length) and has no
+screen arm; its `UNDO` row gives milliseconds, model calls and whether "undo that" took it back. The screen loop
+needs the Mac unlocked: on a locked Mac its rows read `locked`. Launched from a terminal without
+Accessibility, Morse Dev inherits that; `open` it instead (see `CalendarBenchmark.swift`).
+
+`just planner-calendar-live 5` runs the same tasks on this Mac's real calendars: the questions
+and five adds through `calendar` lines, a `calendar show` of one added event, then three rounds of
+the questions and an add through the screen loop in the Calendar app. It prints only timings,
+model calls and pass or fail, worked out from EventKit (`LIVE`, `ADDED`, `UNDO`, `SHOW`), and how
+many calendars it sees by kind of account (`SOURCES`): no event text. Its own events are titled
+"Morse test …" and undone, or removed if undo failed (`CLEANED`); `UNTOUCHED` says every other
+event in the next two weeks is as it was. The first run asks for Calendar access.
 
 ## Releases
 

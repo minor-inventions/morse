@@ -115,8 +115,8 @@ question is what stops Morse, or code inside Morse, from being one.
   returning to the starting process cannot authorize a paste. A blocked private
   paste is discarded. If the switch happened while offering the
   concealed item, Morse takes it back unless the clipboard has already changed.
-- Hardened runtime is on (`project.yml`), with only audio input and Photos library entitlements
-  (`App/Morse.entitlements`). `scripts/release.sh` refuses to finish with any other entitlement
+- Hardened runtime is on (`project.yml`), with only audio input, Calendars and Photos library
+  entitlements (`App/Morse.entitlements`). `scripts/release.sh` refuses to finish with any other entitlement
   (`ENTITLEMENTS_ALLOWED`), so no `disable-library-validation` or
   `allow-dyld-environment-variables` can slip in and let another process inject code.
 - macOS ties the grants to the signing team and bundle id, so a different app can't
@@ -638,6 +638,17 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   The next observation checks privacy again. A requested pause and this check can run together.
   Background mode includes the original nonsecure control label with each successful
   numbered action in the planner's in-memory history. Labels are untrusted screen content.
+  `calendar find` reads every calendar on the Mac through EventKit (`CalendarDesk.swift`,
+  ADR 0092) after a one-time macOS prompt, asked for only when a step needs it. At most 10
+  events reach the planner, in its next turn's steps only, marked as data. Event text, like
+  screen text, is untrusted: an invite's notes can carry instructions. Notes and locations go
+  only when the line asks for them; the step's recorded effect and its timing keep counts.
+  `calendar add` creates an event with no invitees; `calendar move` on an event with
+  invitees waits on the countdown, since they're told. No line deletes an event or invites
+  anyone: `calendar show` opens the event in Calendar for the user. "Undo that" takes back
+  only Morse's own last change, within 15 minutes, with no model asked; when the event has
+  invitees it waits on the same countdown. An E-number names only an event the same request
+  found, and a request stopped at the permission prompt changes nothing.
   The planner's lines are
   untrusted: a hostile page can inject instructions. The grammar (`Grammar.swift`) is strict
   and refuses anything it can't read exactly; `open` takes only an installed app's name, an

@@ -5,6 +5,9 @@ import MorseSpeech
 import os
 
 extension DoCoordinator {
+    /// The countdown’s action button takes the step without waiting.
+    func goNow() { session.goNow() }
+
     /// Does what the take says next.
     func follow(_ step: PushToTalk.Step?) {
         switch step {

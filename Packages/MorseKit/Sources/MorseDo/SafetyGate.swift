@@ -262,7 +262,7 @@ public struct SafetyGate: Sendable {
             }
             reach.always = tabs
             return reach
-        case .move, .scroll, .focus, .open, .wait, .say, .show, .ask, .done:
+        case .move, .scroll, .focus, .open, .wait, .say, .show, .ask, .done, .calendar:
             return nil
         }
     }

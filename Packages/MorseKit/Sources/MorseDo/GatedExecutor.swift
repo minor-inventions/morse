@@ -1,5 +1,3 @@
-import Foundation
-
 /// Runs each command only once the gate lets it: a risky one waits on `confirm`, the countdown.
 /// Esc stops the whole run. A correction instead drops the step before it posts input.
 public struct GatedExecutor: CommandExecutor {
@@ -36,19 +34,28 @@ public struct GatedExecutor: CommandExecutor {
                 throw error
             }
         }
-        let verdict = await gate.check(command, on: observation)
+        let verdict = await verdict(command, on: observation)
         GateClock.current?.checked(clock.now - checking)
-        if case .confirm(let confirmation) = verdict {
-            let waiting = clock.now
-            let going = await confirm(confirmation)
-            GateClock.current?.waited(clock.now - waiting)
-            if !going, RunReplies.current?.pending != true { throw AgentError.stopped }
-        }
-        // Stopped while the gate or the countdown waited: nothing is posted.
-        try Task.checkCancellation()
-        if RunReplies.current?.pending == true { throw StepRefusal("the user changed the request") }
+        if case .confirm(let confirmation) = verdict { try await countdown(confirmation) }
+        // Stopped while the gate waited: nothing is posted.
+        try Self.stillWanted()
         let effect = try await inner.perform(command, on: observation)
         readBack.ran(command, pid: observation.pid, effect: effect)
         return effect
+    }
+
+    public func countdown(_ confirmation: Confirmation) async throws {
+        let clock = ContinuousClock()
+        let waiting = clock.now
+        let going = await confirm(confirmation)
+        GateClock.current?.waited(clock.now - waiting)
+        if !going, RunReplies.current?.pending != true { throw AgentError.stopped }
+        try Self.stillWanted()
+    }
+
+    /// Throws when the run was stopped or the user changed the request.
+    private static func stillWanted() throws {
+        try Task.checkCancellation()
+        if RunReplies.current?.pending == true { throw StepRefusal("the user changed the request") }
     }
 }

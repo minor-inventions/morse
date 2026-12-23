@@ -20,6 +20,7 @@ struct VisualSlider: NSViewRepresentable {
             value: value, minValue: range.lowerBound, maxValue: range.upperBound,
             target: context.coordinator, action: #selector(Coordinator.change(_:)))
         slider.isContinuous = true
+        slider.trackFillColor = NSColor(Look.capsuleInk)
         slider.setContentHuggingPriority(.defaultLow, for: .horizontal)
         return slider
     }

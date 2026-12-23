@@ -20,6 +20,11 @@ public struct MacExecutor: CommandExecutor {
     public let say: @Sendable (String) -> Void
     /// Draws a guide mark on screen.
     public let show: @Sendable (Pointing) -> Void
+    /// The Mac's calendars, for `calendar` lines.
+    public let calendar: CalendarDesk?
+    /// Told what each step is about to do, just before it does it: the companion cursor.
+    /// Called without waiting, so a step is never held up for a drawing.
+    public let activity: @Sendable (Activity) -> Void
 
     public init(
         input: any InputDriver, opener: Opener = Opener(), controls: any ControlActing = AccessibilityControls(),
@@ -27,9 +32,12 @@ public struct MacExecutor: CommandExecutor {
         front: @escaping @Sendable () async -> Int32? = {
             await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier }
         },
-        say: @escaping @Sendable (String) -> Void, show: @escaping @Sendable (Pointing) -> Void = { _ in }
+        say: @escaping @Sendable (String) -> Void, show: @escaping @Sendable (Pointing) -> Void = { _ in },
+        calendar: CalendarDesk? = nil, activity: @escaping @Sendable (Activity) -> Void = { _ in }
     ) {
+        self.calendar = calendar
         self.show = show
+        self.activity = activity
         self.input = input
         self.opener = opener
         self.controls = controls
@@ -55,6 +63,7 @@ public struct MacExecutor: CommandExecutor {
     }
 
     public func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
+        if let shown = Activity.of(command, on: observation) { activity(shown) }
         switch command {
         case .move(let pixel):
             let point = try place(pixel, observation)
@@ -156,6 +165,9 @@ public struct MacExecutor: CommandExecutor {
         case .done(let summary):
             if let summary { say(summary) }
             return "finished"
+        case .calendar(let step):
+            guard let calendar else { throw StepRefusal("the calendar can't be reached here") }
+            return try await calendar.perform(step, say: say)
         }
     }
 
@@ -358,10 +370,13 @@ extension GatedExecutor {
     public static func onMac(
         input: any InputDriver, decider: (any Decider)?, opener: Opener = Opener(),
         confirm: @escaping @Sendable (Confirmation) async -> Bool,
-        say: @escaping @Sendable (String) -> Void, show: @escaping @Sendable (Pointing) -> Void = { _ in }
+        say: @escaping @Sendable (String) -> Void, show: @escaping @Sendable (Pointing) -> Void = { _ in },
+        calendar: CalendarDesk? = nil, activity: @escaping @Sendable (Activity) -> Void = { _ in }
     ) -> GatedExecutor {
         let gate = SafetyGate(decisions: Decisions(model: decider), targets: MacTargets(topmost: !input.reachesBehind))
         return GatedExecutor(
-            MacExecutor(input: input, opener: opener, say: say, show: show), gate: gate, confirm: confirm)
+            MacExecutor(
+                input: input, opener: opener, say: say, show: show, calendar: calendar, activity: activity), gate: gate,
+            confirm: confirm)
     }
 }
