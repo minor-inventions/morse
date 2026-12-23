@@ -50,6 +50,14 @@
       ]
     },
     {
+      "id": "form",
+      "page": "pages/form.html",
+      "say": "fill in this form with the name Jo Chen and the city Lisbon, go to the next page, write call back Monday in the notes and save the draft",
+      "title": [
+        "Draft saved: Jo Chen, Lisbon"
+      ]
+    },
+    {
       "id": "escape",
       "say": "press the escape key twice",
       "title": [],
