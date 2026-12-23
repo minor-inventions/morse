@@ -127,7 +127,7 @@ import Testing
         say(&recent, "How would three servers share traffic?", "Evenly, 300 each.", minutesAgo: 1)
         let answer = try #require(recent.entries.first)
         let visual = try drawing()
-        let added = recent.illustrate(answer, with: visual)
+        let added = recent.illustrate(answer, with: visual, now: now)
         #expect(added)
         let entry = try #require(recent.entries.first)
         #expect(entry.isIllustrated && entry.answer == "Evenly, 300 each." && entry.visual == visual)
@@ -147,11 +147,11 @@ import Testing
         say(&recent, "How does it work?", "Like this.", minutesAgo: 2)
         let answer = try #require(recent.entries.first)
         say(&recent, "And what's for lunch?", "Soup.", minutesAgo: 1)
-        let late = recent.illustrate(answer, with: try drawing())
+        let late = recent.illustrate(answer, with: try drawing(), now: now)
         #expect(!late)
         #expect(recent.entries.allSatisfy { $0.visual == nil })
         recent.removeAssistant()
-        let cleared = recent.illustrate(answer, with: try drawing())
+        let cleared = recent.illustrate(answer, with: try drawing(), now: now)
         #expect(!cleared)
     }
 
@@ -172,5 +172,21 @@ import Testing
         let blocked = await Chat.illustration(
             "Flow diagram", history: recent, planner: good, visuals: VisualSession(), allowed: { false })
         #expect(blocked == nil)
+    }
+
+    @Test func editingAnIllustrationKeepsTheAnswerItIllustrated() throws {
+        var recent = RecentDictations()
+        say(&recent, "How would three servers share traffic?", "Evenly, 300 each.", minutesAgo: 3)
+        let visual = try drawing()
+        let added = recent.illustrate(try #require(recent.entries.first), with: visual, now: now)
+        #expect(added)
+        let edit = VisualAttachment(
+            flow: try VisualFixture.decode(VisualFixture.drawing), provider: "Test", model: "scripted",
+            parent: visual.flow.revision)
+        #expect(edit.commit("Make the diagram simpler", into: &recent, at: now))
+        let turns = Chat.turns(history: recent.entries, now: now)
+        #expect(turns.map(\.reply) == ["Evenly, 300 each.", edit.flow.summary])
+        #expect(turns[0].visual == nil && turns[1].visual == edit)
+        #expect(turns[1].previousVisuals == [visual])
     }
 }

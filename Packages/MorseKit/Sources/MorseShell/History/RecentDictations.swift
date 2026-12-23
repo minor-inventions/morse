@@ -155,12 +155,14 @@ public struct RecentDictations: Sendable, Equatable {
     }
 
     /// Adds a drawing to an answer that is still the last thing said. The words stay as they were.
-    public mutating func illustrate(_ answer: Entry, with visual: VisualAttachment) -> Bool {
+    public mutating func illustrate(
+        _ answer: Entry, with visual: VisualAttachment, now: Date = .now
+    ) -> Bool {
         guard let i = entries.firstIndex(where: \.isAssistant), entries[i] == answer, answer.visual == nil,
             answer.interruption == nil, visual.parentRevision == nil, visual.byteCount <= 32768
         else { return false }
         entries[i].visual = visual
-        prune(now: .now)
+        prune(now: now)
         return entries.contains { $0.visual == visual }
     }
 
