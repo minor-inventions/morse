@@ -221,7 +221,7 @@ private struct PillFace: View {
                                 .privacySensitive()
                             HStack(spacing: Look.Space.x6) {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .litInk(else: Look.success)
+                                    .litInk(else: Lit.Tone.done.ink)
                                     .accessibilityHidden(true)
                                 Text("Revision copied")
                                 Text("·").accessibilityHidden(true)

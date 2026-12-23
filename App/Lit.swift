@@ -31,6 +31,14 @@ enum Lit {
             case .trouble: Color(red: 1, green: 0.50, blue: 0.30)  // guard-ok: matches Lit.metal
             }
         }
+        /// For words and symbols that carry the color themselves.
+        var ink: Color {
+            switch self {
+            case .calm: Look.capsuleInk
+            case .done: Color(red: 0.36, green: 0.92, blue: 0.72)  // guard-ok: matches Lit.metal
+            case .trouble: Color(red: 1, green: 0.62, blue: 0.40)  // guard-ok: matches Lit.metal
+            }
+        }
         fileprivate var mood: Shader.Argument { .float4(0, 0, self == .done ? 1 : 0, self == .trouble ? 1 : 0) }
     }
 
@@ -56,6 +64,15 @@ extension View {
         @ViewBuilder else plain: () -> some View
     ) -> some View {
         background(LitOr(lit: LitGlass(corner: corner, level: level, tone: tone), plain: plain()))
+    }
+
+    /// A button with words, brighter the more it's what to press next.
+    func litButton(_ level: Lit.Level = .press) -> some View {
+        litInk(level, else: level == .ready ? Look.capsule : Look.capsuleInk)
+            .padding(.horizontal, Look.Space.x12).padding(.vertical, Look.Space.x6)
+            .litGlass(Look.Space.x16, level) {
+                Capsule().fill(Look.capsuleInk.opacity(level == .ready ? 1 : level == .press ? 0.16 : 0.08))
+            }
     }
 
     /// White, with the glow its level calls for, or `plain`.
@@ -136,9 +153,9 @@ struct PillBadge: View {
             let (name, color): (String, Color) =
                 switch badge {
                 case .lock: ("lock.fill", .white.opacity(0.8))
-                case .problem: ("exclamationmark.circle.fill", .white)
-                case .done: ("checkmark.circle.fill", Look.success)
-                case .failed: ("exclamationmark.circle.fill", Look.danger)
+                case .problem: ("exclamationmark.circle.fill", Lit.Tone.trouble.ink)
+                case .done: ("checkmark.circle.fill", Lit.Tone.done.ink)
+                case .failed: ("exclamationmark.circle.fill", Lit.Tone.trouble.ink)
                 case .stopped: ("stop.circle.fill", .white.opacity(0.7))
                 }
             Image(systemName: name).font(Look.bodyMedium).foregroundStyle(color)

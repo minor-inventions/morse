@@ -228,7 +228,7 @@ private struct NotchMark: View {
 
     var body: some View {
         ZStack {
-            dots.litInk(shape == .dot ? .still : .alive, else: Look.visualLine).opacity(badge == nil ? 1 : 0)
+            dots.litInk(shape == .dot ? .still : .alive, else: Look.capsuleInk).opacity(badge == nil ? 1 : 0)
             if let badge {
                 PillBadge(badge: badge).transition(.scale(scale: 0.5).combined(with: .opacity))
             }

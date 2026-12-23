@@ -201,8 +201,8 @@ Click the count to unfold a timeline above the action. It folds again at the end
 After the reply, the activity line (`App/ChatActivity.swift`) shows a neutral label at left
 and the step count at right. Unfolding adds the timeline between reply and label.
 Each countdown target stays visible even when folded. It indicates permission to proceed,
-without implying success. Stopped tasks stay neutral. Failures use the danger color and
-pending choices use amber. Entries without a recorded outcome stay neutral. Captions use the
+without implying success. Stopped tasks stay neutral. Failures are amber and
+pending choices white. Entries without a recorded outcome stay neutral. Captions use the
 full width below the count and shimmer gently. Reduce Motion keeps the mark and text
 still and removes the unfold animation. Progress wraps to two lines, keeping the start
 of a step or the latest words of a caption in view. A cut typing step

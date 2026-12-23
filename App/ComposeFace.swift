@@ -20,11 +20,11 @@ struct ComposeFace: View {
         return VStack(spacing: Look.Space.x6) {
             if let revision = model.revisionDraft {
                 HStack {
-                    Image(systemName: "pencil").litInk(else: Look.visualLine)
+                    Image(systemName: "pencil").litInk(else: Look.capsuleInk)
                     Text(revision.saved.text.isEmpty ? "Editing request" : "Editing request · Draft saved")
                     Spacer()
                     Button("Cancel") { model.cancelRevision() }.buttonStyle(.plain)
-                        .litInk(.press, else: Look.visualLine).disabled(!ready)
+                        .litInk(.press, else: Look.capsuleInk).disabled(!ready)
                 }.font(Look.callout).foregroundStyle(Look.capsuleInk)
                     .padding(.horizontal, Look.Space.x16).padding(.top, Look.Space.x8)
             }

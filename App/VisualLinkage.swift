@@ -74,7 +74,7 @@ extension ScenePen {
                 }
                 faded(state.caption).label(
                     p.label, x, i % 2 == 0 ? 32 : 327, min(16, spacing * 2 / Double(p.label.count + 1)),
-                    focus == i ? mint : .white)
+                    focus == i ? gold : .white)
             }
         case .gears:
             let teeth = scene.values ?? [12, 36]
@@ -163,13 +163,13 @@ extension ScenePen {
                     Path(CGRect(x: 309, y: 90, width: 320, height: 174)), with: .color(gold), lineWidth: 5)
             default: break
             }
-            styled(0, caption: true).label("Flywheel", 137, 28, 18, focus == 0 ? mint : .white)
+            styled(0, caption: true).label("Flywheel", 137, 28, 18, focus == 0 ? gold : .white)
             styled(3, caption: true).label("Cylinder", 529, 57)
             styled(3, caption: true).line([529, 72, 529, 90], sky, 1)
             styled(1, caption: true).line([261, 307, (x + p) / 2, (y + 177) / 2 + 10], rod, 1)
-            styled(1, caption: true).label("Connecting rod", 261, 326, 17, focus == 1 ? mint : rod)
+            styled(1, caption: true).label("Connecting rod", 261, 326, 17, focus == 1 ? gold : rod)
             styled(2, caption: true).line([525, 307, p + 21, 222], sky, 1)
-            styled(2, caption: true).label("Piston", 525, 326, 17, focus == 2 ? mint : .white)
+            styled(2, caption: true).label("Piston", 525, 326, 17, focus == 2 ? gold : .white)
         }
     }
 

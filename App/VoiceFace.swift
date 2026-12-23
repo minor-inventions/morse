@@ -40,7 +40,7 @@ struct DesktopCompanion: View {
             }
         }
         .frame(width: size.width, height: size.height)
-        .litInk(else: state == .inserted ? Look.visualLine : Look.capsuleInk)
+        .litInk(else: Look.capsuleInk)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(state == .inserted ? "Text inserted" : "Morse")
         .accessibilityHidden(state == .processing || state == .awake)

@@ -144,7 +144,6 @@ struct InlineVisual: View {
                                 canvas.comparison.open.toggle()
                             } label: {
                                 Label("\(index + 1) of \(count)", systemImage: "clock.arrow.circlepath")
-                                    .foregroundStyle(Look.visualLine)
                             }.help("Version history")
                         }
                         Spacer(minLength: 0)
@@ -165,7 +164,7 @@ struct InlineVisual: View {
                 if count > 1 && comparison.open { versions }
                 if !comparison.isCurrent {
                     Button("Return to latest for edits") { canvas.comparison = InlineComparison() }
-                        .font(Look.detailLabel).foregroundStyle(Look.visualLine)
+                        .font(Look.detailLabel).litInk(.press, else: Look.capsuleInk)
                 }
                 if let model = flow.scene?.simulation {
                     Text(verbatim: VisualPanel.readout(model, frame: playback, spread: spread)).monospacedDigit()
@@ -209,7 +208,7 @@ struct InlineVisual: View {
                     } label: {
                         Text(i == count - 1 ? "Latest" : "Version \(i+1)")
                             .padding(.horizontal, Look.Space.x12).padding(.vertical, Look.Space.x6)
-                            .background(Look.visualLine.opacity(index == i ? 0.16 : 0.04), in: Capsule())
+                            .background(Look.capsuleInk.opacity(index == i ? 0.2 : 0.06), in: Capsule())
                     }.accessibilityAddTraits(index == i ? .isSelected : [])
                 }
             }

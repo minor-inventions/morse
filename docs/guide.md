@@ -559,8 +559,8 @@ seconds to start responding, you’ll see “Waiting for a response…”.
 In Background mode, click the step count to see earlier actions above it. Click again
 to fold them. When Morse replies, the steps fold into a gray activity line below the reply.
 Actions allowed through a countdown stay visible there. The countdown records an attempt,
-so check the reply for the outcome. Amber means Morse needs an answer. Stopped tasks
-stay gray and failures appear in red. With history on, new stopped and failed requests
+so check the reply for the outcome. “Waiting for your reply” means Morse needs an answer.
+Stopped tasks stay gray and failures are amber. With history on, new stopped and failed requests
 keep that status in local history.
 
 **Stopping from chat.** Click the square beside the message field to stop a reply.
