@@ -16,6 +16,8 @@ public protocol CommandExecutor: Sendable {
     func verifies(_ command: AgentCommand, on observation: Sight) -> Bool
     /// Called after each look, while the planner writes; it never delays the run.
     func prepare(_ observation: Sight) async
+    /// The Mac's calendars, when `calendar` lines reach them.
+    var calendar: CalendarDesk? { get }
 }
 
 extension CommandExecutor {
@@ -23,6 +25,7 @@ extension CommandExecutor {
     public var readOnly: Bool { false }
     public func verifies(_ command: AgentCommand, on observation: Sight) -> Bool { false }
     public func prepare(_ observation: Sight) async {}
+    public var calendar: CalendarDesk? { nil }
 }
 
 /// Why a step could not be completed. Some input may have landed before verification failed.
@@ -95,6 +98,8 @@ public struct DryRunExecutor: CommandExecutor {
             return "would ask: \(question)" + (choices.isEmpty ? "" : " (choices: \(choices.joined(separator: ", ")))")
         case .done(let summary):
             return summary.map { "finished: \($0)" } ?? "finished"
+        case .calendar(.find(let range, _)):
+            return "would read the Mac's calendars for \(range)"
         }
     }
 

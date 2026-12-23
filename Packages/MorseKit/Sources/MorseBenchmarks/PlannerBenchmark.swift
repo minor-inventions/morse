@@ -9,6 +9,8 @@
         case tasks, models, fields, workflows, droppedSelection, fieldReplay, workflowReplay, preflight, fieldDecisions
         case ledger, ledgerReplay, ledgerNone, expensesNone
         case clarification, clarificationReplay, clarificationPairs, clarificationReasoning, clarificationAll
+        /// The calendar questions through `calendar find` and on screen (`CalendarBenchmark`).
+        case calendar
 
         var paired: Bool {
             self == .clarificationPairs || self == .clarificationReasoning || self == .clarificationAll
@@ -116,6 +118,12 @@
                     }
                     print("Morse Dev connected to ChatGPT. Terra is available.")
                     return AXIsProcessTrusted() && ScreenFrame.isAllowed && CuaHelper.bundledVerified
+                }
+                if mode == .calendar {
+                    let calendar = CalendarBenchmark()
+                    try await calendar.run(runs: runs)
+                    print("Failed trials", calendar.failures)
+                    return calendar.failures == 0
                 }
                 if mode == .fieldDecisions {
                     try await runner.fieldDecisions()

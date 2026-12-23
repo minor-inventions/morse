@@ -44,7 +44,7 @@ public struct Activity: Sendable, Equatable {
         self.others = others
     }
 
-    /// What `command` will do, or nil for steps with nothing to show (open, say, show, ask, done).
+    /// What `command` will do, or nil for steps with nothing to show (open, say, show, ask, done, calendar).
     public static func of(_ command: AgentCommand, on observation: Sight) -> Activity? {
         func at(_ pixel: PixelPoint) -> CGPoint? { try? MacExecutor.point(pixel, observation) }
         let kind: Kind
@@ -68,7 +68,7 @@ public struct Activity: Sendable, Equatable {
             } else {
                 kind = .type
             }
-        case .open, .say, .show, .ask, .done: return nil
+        case .open, .say, .show, .ask, .done, .calendar: return nil
         }
         if kind != .type && kind != .wait && point == nil { return nil }
         return Activity(
