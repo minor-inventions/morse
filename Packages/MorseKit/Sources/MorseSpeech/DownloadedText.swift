@@ -32,8 +32,7 @@ public actor DownloadedText: LocalTextEngine {
     private nonisolated let open = Mutex(false)
     /// The model has written since it loaded, so the GPU's first run is behind it.
     private var warmed = false
-    /// The instructions read ahead since the model loaded, and what the model made of them.
-    private var reading: String?
+    /// The instructions the loaded model has read ahead.
     private var prefix = PromptPrefix()
     /// Each folder's files as last checked in full, by path inside it.
     private nonisolated let checked = Mutex<[URL: [String: FileStamp]]>([:])
@@ -84,14 +83,8 @@ public actor DownloadedText: LocalTextEngine {
         active += 1
         defer { releaseWhenIdle() }
         guard let model = try? await container(), !Task.isCancelled else { return }
-        if let instructions, reading != instructions {
-            reading = instructions
-            do {
-                try await prefix.read(instructions, with: model)
-            } catch {
-                reading = nil
-            }
-        }
+        // Without it, requests still work: each reads the instructions itself.
+        if let instructions { try? await prefix.read(instructions, with: model) }
         guard !warmed, !Task.isCancelled else { return }
         warmed = true
         do {
@@ -218,7 +211,6 @@ public actor DownloadedText: LocalTextEngine {
         guard active == 0, !Task.isCancelled else { return }
         open.withLock { $0 = false }
         warmed = false
-        reading = nil
         prefix = PromptPrefix()
         loading = nil
         MLX.Memory.clearCache()

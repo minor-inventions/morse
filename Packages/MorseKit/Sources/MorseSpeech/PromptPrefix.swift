@@ -9,6 +9,7 @@ final class PromptPrefix: @unchecked Sendable {
 
     func read(_ instructions: String, with model: ModelContainer) async throws {
         try await model.perform { context in
+            guard self.saved?.instructions != instructions else { return }
             // Where two different messages part is where the fixed text ends, whatever the template.
             let one = try await Self.tokens(instructions, "a", context)
             let two = try await Self.tokens(instructions, "b", context)
@@ -49,8 +50,8 @@ final class PromptPrefix: @unchecked Sendable {
 }
 
 extension GenerateParameters {
-    /// MLX runs a prompt that fits one chunk through every layer and scores the whole vocabulary
-    /// at each token, though only the last token's scores are used. Two chunks, the last of one
+    /// MLX runs a Gemma 4 prompt that fits one chunk through every layer and scores the whole
+    /// vocabulary at each token, though only the last token's scores are used. Two chunks, the last of one
     /// token, skip that.
     fileprivate func leavingLastToken(of count: Int) -> Self {
         var parameters = self

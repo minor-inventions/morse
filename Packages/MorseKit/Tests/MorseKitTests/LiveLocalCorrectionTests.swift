@@ -67,9 +67,10 @@ struct LiveLocalCorrectionTests {
             }
             #expect(replies[0] == replies[1])
         }
-        for (readAhead, times) in times {
-            print("\(readAhead ? "read ahead" : "read every time"): median \(times.sorted()[times.count / 2]) ms")
-        }
+        let medians = times.mapValues { $0.sorted()[$0.count / 2] }
+        let (whole, reused) = (try #require(medians[false]), try #require(medians[true]))
+        print("read every time: median \(whole) ms; read ahead: median \(reused) ms")
+        #expect(reused < whole, "the instructions weren't reused")
     }
 
     @Test func apple() async throws {
