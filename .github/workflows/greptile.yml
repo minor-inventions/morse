@@ -1,6 +1,6 @@
 name: Greptile
-# Greptile reviews only pull requests labeled `greptile-review`: each review costs money, and its
-# own settings hold that filter. The main ruleset requires the `greptile` job, which passes at
+# Greptile reviews only pull requests labeled `greptile-review`: each review costs money, and
+# greptile.json holds that filter. The main ruleset requires the `greptile` job, which passes at
 # once without the label, and with it waits for Greptile to finish, so auto-merge can't beat its
 # comments. The ruleset separately requires every review thread to be resolved. No secrets.
 on:
