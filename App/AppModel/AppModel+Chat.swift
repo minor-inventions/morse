@@ -102,6 +102,10 @@ extension AppModel {
             let asked = recent.entries.first(where: { $0.id == choices.entry }),
             Chat.answerable(asked, now: .now)
         else { return showPill() }
+        if let question = choices.look {
+            doing.look(for: question)
+            return showPill()
+        }
         sendChat(text, answering: true)
     }
 }

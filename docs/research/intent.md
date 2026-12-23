@@ -22,6 +22,23 @@ can reuse eligible chat history. New answer, review and independent action
 boundaries persist with the history entry. The planner's own history restrictions
 still apply. Drawing edits must still pass the revision and provider checks.
 
+### When a text answer needs the screen
+
+Routing guesses before anyone has read the question closely, so a wrong guess must not be
+a dead end. The text-only model can return one of two fixed replies instead of an answer
+([AssistantReply](../../Packages/MorseKit/Sources/MorseShell/AssistantReply.swift)): it needs a
+look, or a look might help. The first starts a read-only review with the conversation
+when there is one. The second offers a button. A reply is a request, not a permission:
+`ReviewExecutor` refuses every input, and “don’t look” in the user’s own words turns a look into
+the button. Unclear requests take the same text turn, except where the choice is between chat,
+an app and a drawing. The history entry keeps the first route in `before`, so exports show
+how often this happens. The extra model call is paid only when the first guess was wrong.
+
+On 2026-12-22, 28 synthetic requests ([evals/looks](../../evals/looks/set.json)) ran three
+times through routing and gpt-6.2-astra. All 84 outcomes matched the expected ones. No
+general question caused a look. Asking for a look took 1.3 to 3.6 s in the first run.
+The set and prompt were written together, so this is a regression check, not an accuracy estimate.
+
 [Gemma 4 E2B](https://huggingface.co/mlx-community/gemma-4-e2b-it-4bit)
 runs through the existing MLX engine when installed. The text adapter accepts
 a complete enum label only. Apple Intelligence provides schema-constrained

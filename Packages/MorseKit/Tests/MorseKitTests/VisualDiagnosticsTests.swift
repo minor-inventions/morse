@@ -41,7 +41,9 @@ import Testing
         store.begin(feature: .assistant).assistantFailed("AgentError.inputUnconfirmed")
         store.begin(feature: .assistant).assistantFailed("AssistantError.timeout")
         store.begin(feature: .assistant).assistantFailed("private request text")
-        #expect(store.records.map { $0.events.last?.code } == [.blocked, .inputUnconfirmed, .timeout, .unknown])
+        store.begin(feature: .assistant).assistantFailed(nil)
+        #expect(
+            store.records.map { $0.events.last?.code } == [.blocked, .inputUnconfirmed, .timeout, .unknown, .limit])
         #expect(!String(decoding: try store.report(), as: UTF8.self).contains("private request"))
     }
 

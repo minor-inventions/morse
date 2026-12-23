@@ -265,6 +265,8 @@ extension VisualDiagnostics.Trace {
     /// Session failure names may come from reflection. Never persist the original string.
     public func assistantFailed(_ kind: String?) {
         switch kind {
+        // No error: the run used all its turns.
+        case nil: event(.control, .limit)
         case "AgentError.inputUnconfirmed": event(.control, .inputUnconfirmed)
         case "AgentError.privateScreen": event(.privacy, .blocked)
         case "AgentError.noApp": event(.control, .unavailable)

@@ -51,6 +51,13 @@ public enum AssistantIntent: String, Equatable, Sendable {
             || words.contains(/^(?:wait|pause|hold on|go on|say more|and then|why is that)\b/)
     }
 
+    /// A text-only turn can work out an unclear request itself: it can answer, ask, or say it
+    /// needs a look. Morse asks only where the choice is between places to work, such as the
+    /// drawing or the Mac.
+    public func asksFirst(_ text: String, context: Context) -> Bool {
+        self == .clarify && (context == .drawing || context == .expired || Self.startsContentTurn(text))
+    }
+
     /// A request to produce content can start a new turn while a background
     /// task is running. Never pass it to the driver as free-form corrections.
     public static func startsContentTurn(_ text: String) -> Bool {
@@ -263,27 +270,4 @@ public enum AssistantIntent: String, Equatable, Sendable {
             return prior == .act && target == nil ? .answer : .clarify
         }
     }
-
-    /// A plain-text reply has no observer, executor, tool calls or screenshot.
-    public static func reply(
-        _ text: String, planner: any Planner, history: [RecentDictations.Entry], followUp: Bool
-    ) async throws -> String {
-        let request = followUp ? planner.task(text, withHistory: Chat.task(text, history: history)) : text
-        let turn = PlannerTurn(
-            instructions: """
-                Answer the user's question directly in their language. You have no screen, tools or computer access.
-                Never claim to have seen or changed anything. If details are missing ask for them. Return plain prose.
-                """, text: request, frame: nil)
-        var result = ""
-        for try await part in planner.plan(turn) {
-            try Task.checkCancellation()
-            guard part.utf8.count <= 32768 - result.utf8.count else { throw ReplyError.invalid }
-            result += part
-        }
-        result = result.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !result.isEmpty else { throw ReplyError.invalid }
-        return result
-    }
-
-    private enum ReplyError: Error { case invalid }
 }

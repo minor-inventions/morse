@@ -1,0 +1,81 @@
+import Foundation
+import MorseDo
+import MorseModels
+import Testing
+
+@testable import MorseShell
+
+@Suite struct AssistantReplyTests {
+    @Test func readsALookRequestOnlyOnItsOwnLine() {
+        let question = "What did Priya say in Slack?"
+        for reply in ["<look/>", " <look/>\n", "I can't see that.\n<look/>", "<look/>\nLet me check."] {
+            #expect(AssistantReply(reading: reply, to: question) == .look)
+        }
+        #expect(AssistantReply(reading: "<offer-look/>", to: question) == .offerLook)
+        for reply in ["Use a <look/> tag.", "Add this:\n<look/>\nthen save.", "Look at my screen"] {
+            #expect(AssistantReply(reading: reply, to: question) == .text(reply))
+        }
+        #expect(AssistantReply(reading: " \n ", to: question) == nil)
+    }
+
+    @Test func userLimitsOutrankTheModel() {
+        for request in [
+            "Don't look at my screen, but what do my messages say?", "Without reading my screen, what's new?",
+            "Never check my messages",
+        ] {
+            #expect(AssistantReply(reading: "<look/>", to: request) == .offerLook)
+        }
+        for request in ["When does my flight leave?", "Why don't I have a meeting today?"] {
+            #expect(AssistantReply(reading: "<look/>", to: request) == .look)
+        }
+    }
+
+    @Test func correctionsCarryTheConversationAndNoFrame() async throws {
+        var history = RecentDictations()
+        history.add("Summarize my social chat", app: "", answer: "Open it, then ask again.", steps: [])
+        let planner = ScriptedPlanner(pieces: ["<lo", "ok/>"])
+        let reply = try await AssistantReply.ask(
+            "It's open now", planner: planner, history: history.entries, followUp: true)
+        #expect(reply == .look)
+        let turn = try #require(planner.asked.withLock { $0.last })
+        #expect(turn.frame == nil)
+        #expect(turn.text.contains("Summarize my social chat"))
+    }
+
+    @Test func onlyAChoiceOfPlaceIsAskedLocally() {
+        for context in [AssistantIntent.Context.fresh, .conversation] {
+            #expect(!AssistantIntent.clarify.asksFirst("It's already pulled up", context: context))
+            #expect(AssistantIntent.clarify.asksFirst("Draw a cat here and send it to Pat", context: context))
+        }
+        #expect(AssistantIntent.clarify.asksFirst("Fix it", context: .drawing))
+        #expect(!AssistantIntent.answer.asksFirst("Fix it", context: .drawing))
+    }
+
+    @Test func offerIsAButtonThatKeepsTheQuestion() throws {
+        var recent = RecentDictations()
+        recent.add("Anything new?", app: "", answer: AssistantReply.offer, steps: [])
+        let entry = try #require(recent.entries.first)
+        let offered = Chat.Choices(entry: entry.id, offeringLookFor: entry.text)
+        #expect(offered.look == "Anything new?")
+        #expect(Chat.turns(history: recent.entries, choices: offered).last?.choices == [AssistantReply.offerButton])
+        #expect(Chat.Choices(entry: entry.id, answers: ["Yes"]).look == nil)
+    }
+
+    @Test func aLookTellsThePlannerItIsReadOnly() {
+        #expect(ReviewExecutor(DryRunExecutor()).readOnly)
+        #expect(!DryRunExecutor().readOnly)
+        let normal = PlannerPrompt.instructions(background: true, richAnswer: true)
+        #expect(!normal.contains("read-only look"))
+        #expect(
+            PlannerPrompt.instructions(background: true, richAnswer: true, readOnly: true).contains("read-only look"))
+    }
+
+    @Test func routeBeforeTheLookIsExported() throws {
+        let route = RequestRoute(AssistantIntent.review, context: .fresh, fromChat: true, before: .answer)
+        let data = try JSONEncoder().encode(route)
+        #expect(String(decoding: data, as: UTF8.self).contains(#""before":"answer""#))
+        // Saved before this field existed.
+        let old = #"{"route":"answer","context":"fresh","source":"chat"}"#
+        #expect(try JSONDecoder().decode(RequestRoute.self, from: Data(old.utf8)).before == nil)
+    }
+}

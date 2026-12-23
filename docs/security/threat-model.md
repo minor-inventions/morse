@@ -604,7 +604,10 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   app it works in (the front app, or the app its last `open` opened), never a secure field's
   name or value, and sends both with the request and steps to the assistant's model. Nothing
   is captured between requests or while a password is in front. The first look waits for local routing after transcription.
-  Diagram generation has no observer or executor. It checks the front app, secure input
+  A text-only answer has no observer either. Its model can ask for a look, which
+  Morse runs with the same privacy checks and an executor that refuses all input
+  (`AssistantReply.swift`, `ReviewExecutor.swift`). Text in the conversation could provoke an
+  unneeded look, never an action. Diagram generation has no observer or executor. It checks the front app, secure input
   and focused role before sending text to the chosen provider. Edits require the current
   in-memory revision and provider selection. Selection or credential changes invalidate
   that revision. The bounded JSON decoder accepts graph records and native scene data.
