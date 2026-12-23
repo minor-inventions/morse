@@ -547,6 +547,16 @@ follows a drag. When Morse points to nearby controls in sequence, his eyes lead 
 move. With Reduce Motion, the marks fade in and the magnet appears only at the drop.
 Background actions leave your pointer alone.
 
+**Seeing where Morse works.** In Background mode the window Morse acts in gets a still warm
+edge, and a dark tab above it says “Morse is working here · esc esc to stop”. The rest of
+your screen is untouched. Morse’s own cursor, a small point with his face beside it, works
+inside that window next to your pointer: its eyes lead as it moves, look down while it types,
+look up while it waits for the screen, and it nods with a warm ring when it clicks. When the
+task is done it blinks once and fades. The edge follows the window and stays lit between
+steps; a window you bring in front covers it like it covers the window. Nothing is drawn on
+or near a password field. With Increase Contrast or Reduce Transparency the edge is solid
+with no glow; with Reduce Motion the cursor fades from place to place instead of moving.
+
 **Typing instead.** Once you’ve picked a model, choose **Assistant → Open Chat** in Morse
 or click the pill. Both open the same floating chat. To ask
 about a particular window, bring it forward and click the pill or hold the Assistant
@@ -1002,7 +1012,9 @@ commit a change. The planner can still misread the result.
 without moving your pointer or taking your keyboard. Morse
 reserves Esc while it works. **Drive mode** (Settings → Assistant → Mac access)
 moves your pointer and types as you would, for apps that ignore background input; touching
-the mouse or keyboard takes over and stops it. Both need Accessibility; the picture needs
+the mouse or keyboard takes over and stops it. While Drive works, a warm edge runs round the
+whole screen, other windows dim, and the pill says “Morse has the pointer · move the mouse to
+take over”. Both need Accessibility; the picture needs
 Screen Recording. If it’s missing the first time you hold the key, Morse opens System
 Settings, stops the request and reopens once it’s on. Building from source? Run
 `just prepare-cua` first, or use Drive mode.
@@ -1028,6 +1040,11 @@ dictation key never sends text to the assistant.
 Inside the card, dictation writes a draft. Closing the card stops its mic and keeps
 the draft. Dictating a correction to a running task skips cleanup. Morse sends the
 draft to your chosen assistant only when you send it.
+
+To light the window a task works in, Morse reads where windows sit on screen, and while it
+types, where the caret is in the field. It reads no window contents for this, and none of it
+leaves the Mac or goes into logs. The edge and Morse’s cursor are left out of the pictures
+Morse takes, like its other windows.
 
 Displaying a formatted chat reply doesn’t contact the websites it links to.
 When you click a link, Morse shows the full HTTPS address. If you choose **Open**,

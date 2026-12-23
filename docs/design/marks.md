@@ -57,7 +57,7 @@ If there is no room above or below, Morse highlights the control with the usual 
 In Drive, Morse shows the hand when it posts a tagged left click. Accessibility presses
 and other buttons stay unadorned. A drag gets a dark magnet with red and blue ends that
 follows the actual drag. With Reduce Motion the magnet appears only at the drop.
-Typing, waiting and background actions have no extra cursor. The drawings take no input,
+In Drive, typing and waiting have no extra cursor; Background mode has its own (below). The drawings take no input,
 and Morse excludes its own app from planner captures. A countdown keeps its plain ring.
 
 ## Where pointers and arrows come from
@@ -105,3 +105,73 @@ the user has looked.
   them at once.
 - A mark follows its window as it moves; the window resized or closed, another app in
   front, or a password showing, and it goes. It's never drawn on or near a password field.
+
+## The Do cursor and the lit window
+
+A computer task (⌃⇧Space) shows where it works, so with the sound off anyone glancing at the
+screen can tell where Morse is acting, what it's about to do and how to stop it, and Morse
+leaves alone every part of the screen it isn't using. Code: `WorkOverlay` (panels, lit window,
+Drive's edge), `CompanionCursor` and `CompanionPlan` (the cursor), `WorkArea` (the light's
+geometry) in MorseOverlay; `Activity` in MorseDo says what each step is about to do;
+`App/Do/DoPresence.swift` connects them.
+
+### Why this look
+
+Savi picked it on 2026-12-22 from a sheet of three cursors (Morse's face, an ink arrow
+labelled "Morse", a dot) and four ways to mark the work (just the cursor, a lit window, a
+live peek card, a full takeover), each played on the same task. The face won because its
+eyes can say what Morse is doing and no other agent's cursor looks like it. The lit window
+won as the default because it marks one window and leaves the user's pointer, keyboard and
+other windows alone; the cursor alone was too easy to lose, and a takeover stops the user
+working. From the market research: keep the indicator lit between steps (one that flickers
+per step made Stop impossible to hit), and never pulse (an endless glow was reported to load
+the GPU).
+
+### The cursor
+
+A small dark point with the 27 × 20 pt face (`CursorArt.face()`) riding below-right of it,
+drawn beside the user's pointer and never moving or replacing it. The face changes side when
+below-right would leave the window or cover the control next to the target. On a named control
+the tip stops 3 pt inside the edge the face hangs from, a third of the way along, so the face
+stays off its label; a control under 24 pt wide is pointed at in its middle.
+
+| State | What the face does |
+|---|---|
+| Moving | Travels in under 300 ms (`CompanionMotion.longestTravel`) alongside the step, eyes leading |
+| Clicking | One nod (to 86%, 160 ms) and a warm ring from the exact click point (300 ms) |
+| Typing | Parks just after the caret, at its foot, eyes down |
+| Waiting | 700 ms after a step with no new one, or during a countdown, eyes up; it holds still |
+| Asking first | Holds still, eyes up, beside the countdown's existing ring |
+| You took over, or stopped | Fades where it was |
+| Done | One blink, then it fades |
+
+### The overlay
+
+- **Background mode (B, the lit window).** The window Morse acts in gets a 2 pt warm edge just
+  outside it, a 1.5 pt pale halo beyond that and a still glow outside. A dark capsule tab sits
+  6 pt above the window's top edge (below the bottom edge if there's no room, inside the top
+  edge for a window that fills the screen): the face, "Morse is working here" and a quiet
+  "esc esc to stop". It lights on the first step, follows the window (the window list is read
+  every 100 ms while lit) and stays on until the run ends. Windows in front of it cover the
+  edge, glow and cursor as they cover the window; a tab that would be covered hides.
+- **Drive mode (D, the takeover).** A 3 pt warm edge round each display with a still glow
+  falling inwards, every other window dimmed, and the pill says "Morse has the pointer · move
+  the mouse to take over". Drive's click and drag feedback stays `DriveCursor`.
+- **Not yet: C, the live peek.** When the window is covered or on another Space, the pill
+  should open into a small live view of it. That records the window continuously, so it waits
+  for its own PR and privacy review; until then a covered window shows only its uncovered part.
+
+### Rules
+
+- Nothing waits for a drawing: the executor reports each step without waiting, and the cursor
+  moves alongside it.
+- Warm ink only for Morse's marks; colors come from `MarkStyle`.
+- The panels take no input. Morse's own pictures leave them out with its other windows. Drive's
+  are also kept out of captures, so its click check never mistakes them for a window on top.
+- No edge when a password field sits within 48 pt of the window's edge, and no cursor near one
+  or while one has focus.
+- Reduce Motion: the cursor fades from place to place and the click ring fades in place.
+  Increase Contrast or Reduce Transparency: a solid halo and no glow.
+- `just snapshots` draws every scene over light, dark and busy desktops (`do-*.png`,
+  `WorkOverlay.stills`).
+
