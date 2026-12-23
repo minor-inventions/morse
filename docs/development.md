@@ -815,7 +815,9 @@ plan: through `calendar find` on made-up events held in memory (no real calendar
 picture goes online), and through the screen loop on a disposable Chrome day view of the same
 events, which starts today so the planner pages to the day itself. Only that window goes to the
 planner. Each `CAL` row gives milliseconds to the answer, model calls, whether the answer named
-what it had to, the model and the outcome; `ANSWER` rows give the made-up answer. The screen loop
+what it had to, the model and the outcome; `ANSWER` rows give the made-up answer. `cal-add`
+puts an event on the in-memory calendar (checked by its title, start and length) and has no
+screen arm; its `UNDO` row gives milliseconds, model calls and whether "undo that" took it back. The screen loop
 needs the Mac unlocked: on a locked Mac its rows read `locked`. Launched from a terminal without
 Accessibility, Morse Dev inherits that; `open` it instead (see `CalendarBenchmark.swift`).
 

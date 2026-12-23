@@ -31,6 +31,9 @@ public enum StepWords {
         case .show(let mark): mark.described(observation, preview: preview)
         case .done: "Done"
         case .calendar(.find): "Checking your calendar"
+        case .calendar(.add(let title, _, _)): "Adding “\(line(title, preview))” to your calendar"
+        case .calendar(.move): "Moving an event"
+        case .calendar(.show): "Opening the event in Calendar"
         }
     }
 

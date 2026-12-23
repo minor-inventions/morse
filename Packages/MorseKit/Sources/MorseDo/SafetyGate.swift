@@ -382,7 +382,7 @@ public struct GatedExecutor: CommandExecutor {
                 throw error
             }
         }
-        let verdict = await gate.check(command, on: observation)
+        let verdict = await verdict(command, on: observation)
         GateClock.current?.checked(clock.now - checking)
         if case .confirm(let confirmation) = verdict {
             let waiting = clock.now

@@ -100,6 +100,12 @@ public struct DryRunExecutor: CommandExecutor {
             return summary.map { "finished: \($0)" } ?? "finished"
         case .calendar(.find(let range, _)):
             return "would read the Mac's calendars for \(range)"
+        case .calendar(.add(_, let start, let length)):
+            return "would add an event at \(start)" + (length.map { " for \($0)" } ?? "")
+        case .calendar(.move(let event, let start, _)):
+            return "would move E\(event) to \(start)"
+        case .calendar(.show(let event)):
+            return "would open E\(event) in Calendar"
         }
     }
 

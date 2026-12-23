@@ -1,5 +1,7 @@
+import AppKit
 import Foundation
 import MorseCalendar
+import Synchronization
 
 /// Carries out `calendar` lines on the Mac's calendars and words their results for the
 /// planner. Asks macOS for Calendar access the first time a step needs it, never sooner.
@@ -19,12 +21,25 @@ public actor CalendarDesk {
     /// The hours a day's free time is counted in.
     static let dayHours = 8..<20
 
+    /// Opens an event in Calendar; true when it opened.
+    private let open: @Sendable (String) async -> Bool
+
     public init(
         store: any CalendarStore = EventKitCalendar(),
-        dates: @escaping @Sendable () -> CalendarDates = { CalendarDates() }
+        dates: @escaping @Sendable () -> CalendarDates = { CalendarDates() },
+        open: @escaping @Sendable (String) async -> Bool = CalendarDesk.openInCalendar
     ) {
         self.store = store
         self.dates = dates
+        self.open = open
+    }
+
+    /// Calendar's own link to an event.
+    public static func openInCalendar(_ id: String) async -> Bool {
+        guard let encoded = id.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+            let url = URL(string: "ical://ekevent/\(encoded)?method=show&options=more")
+        else { return false }
+        return await MainActor.run { NSWorkspace.shared.open(url) }
     }
 
     /// What the planner is told the time is, so it can name days: "Tuesday 22 December 2026, 14:05",
@@ -48,7 +63,128 @@ public actor CalendarDesk {
             listed = Array(events.prefix(Self.mostEvents))
             CalendarReadout.current?.text = Self.readout(events, in: range, details: details, dates: dates)
             return "read \(events.count) event\(events.count == 1 ? "" : "s")"
+        case .add(let title, let start, let length):
+            let (begin, end, allDay) = try Self.span(start, length, keeping: nil, dates: dates)
+            let saved: CalendarEvent
+            do { saved = try await store.add(NewEvent(title: title, start: begin, end: end, allDay: allDay)) } catch {
+                throw StepRefusal("the calendar didn't take the event")
+            }
+            remember(.added(saved))
+            CalendarReadout.current?.text =
+                "Added " + Self.line(saved, dates: dates) + ". Tell the user what you added and that they can say "
+                + "\"undo that\" to take it back."
+            return "added an event"
+        case .move(let number, let start, let length):
+            let event = try listed(number)
+            guard event.editable else { throw StepRefusal("E\(number)'s calendar is read-only") }
+            let (begin, end, _) = try Self.span(start, length, keeping: event, dates: dates)
+            let moved: CalendarEvent
+            do { moved = try await store.move(event.id, start: begin, end: end) } catch {
+                throw StepRefusal("the calendar didn't take the change")
+            }
+            listed[number - 1] = moved
+            remember(.moved(event))
+            CalendarReadout.current?.text =
+                "Moved E\(number) to " + Self.line(moved, dates: dates)
+                + ". The user can say \"undo that\" to move it back."
+            return "moved an event"
+        case .show(let number):
+            let event = try listed(number)
+            guard await open(event.id) else { throw StepRefusal("Calendar didn't open the event") }
+            return "opened an event in Calendar"
         }
+    }
+
+    // MARK: Changes and undo
+
+    /// Whether a step waits on the countdown first, and what it says: moving an event that has
+    /// invitees tells them, so it counts as sending.
+    public func confirmation(_ step: CalendarStep) -> Confirmation? {
+        guard case .move(let number, _, _) = step, let event = try? listed(number), event.others > 0 else {
+            return nil
+        }
+        let people = event.others == 1 ? "1 person is" : "\(event.others) people are"
+        return Confirmation(
+            target: "Move “\(Self.clip(event.title, 40))” (\(people) told)", source: "rules", app: "Calendar")
+    }
+
+    /// The last change Morse made, for "undo that", while it's recent.
+    enum Change {
+        case added(CalendarEvent)
+        case moved(CalendarEvent)
+    }
+    private var change: (Change, Date)?
+    /// How long "undo that" reaches back.
+    public static let undoWindow: TimeInterval = 15 * 60
+    /// When Morse last changed the calendar, while it can be undone: routes "undo that" to the
+    /// agent before any model is asked.
+    public static let undoable = Mutex<Date?>(nil)
+
+    private func remember(_ made: Change) {
+        let now = dates().now
+        change = (made, now)
+        Self.undoable.withLock { $0 = now }
+    }
+
+    /// Takes back Morse's last calendar change: removes the event it added, or moves one back.
+    /// The words to say, or nil when there's nothing recent to undo.
+    public func undo() async -> String? {
+        guard let (made, at) = change, dates().now.timeIntervalSince(at) < Self.undoWindow else { return nil }
+        change = nil
+        Self.undoable.withLock { $0 = nil }
+        do {
+            switch made {
+            case .added(let event):
+                try await store.remove(event.id)
+                return "Removed “\(Self.clip(event.title, 60))” from your calendar."
+            case .moved(let event):
+                _ = try await store.move(event.id, start: event.start, end: event.end)
+                return "Moved “\(Self.clip(event.title, 60))” back."
+            }
+        } catch {
+            return "I couldn't undo that in your calendar. Please check it in Calendar."
+        }
+    }
+
+    private func listed(_ number: Int) throws -> CalendarEvent {
+        guard listed.indices.contains(number - 1) else {
+            throw StepRefusal("there's no E\(number): find the events first")
+        }
+        return listed[number - 1]
+    }
+
+    /// Start, end and all-day for `start` and `length`. With no length: an hour, all day for a
+    /// day alone, or a moved event's own duration.
+    static func span(_ start: String, _ length: String?, keeping event: CalendarEvent?, dates: CalendarDates)
+        throws -> (Date, Date, Bool)
+    {
+        guard let begin = dates.start(start) else { throw StepRefusal("can't read the start \(start)") }
+        let calendar = dates.calendar
+        let measured = length.flatMap(CalendarDates.length)
+        let keepsAllDay = event?.allDay == true && !begin.timed && measured == nil
+        if measured == .allDay || keepsAllDay || (measured == nil && event == nil && !begin.timed) {
+            let day = calendar.startOfDay(for: begin.date)
+            return (day, calendar.date(byAdding: .day, value: 1, to: day) ?? day, true)
+        }
+        var minutes = 60
+        if case .minutes(let written)? = measured {
+            minutes = written
+        } else if let event, !event.allDay {
+            minutes = Int(event.end.timeIntervalSince(event.start) / 60)
+        }
+        // A day alone with a length starts at 9.
+        let first =
+            begin.timed
+            ? begin.date : calendar.date(bySettingHour: 9, minute: 0, second: 0, of: begin.date) ?? begin.date
+        return (first, first.addingTimeInterval(TimeInterval(minutes * 60)), false)
+    }
+
+    /// `"Design review" Thursday 24 December 15:00–16:00 in Home`.
+    static func line(_ event: CalendarEvent, dates: CalendarDates) -> String {
+        let calendar = dates.calendar
+        let day = format("EEEE d MMMM", event.start, calendar)
+        let time = event.allDay ? "all day" : format("HH:mm", event.start, calendar) + "–" + end(event, calendar)
+        return PlannerPrompt.quoted(clip(event.title, longestTitle)) + " \(day) \(time) in " + clip(event.calendar, 40)
     }
 
     private func allowed(say: @Sendable (String) -> Void) async throws {
@@ -206,5 +342,34 @@ public enum CalendarQuestion {
             || lower.contains(
                 /^(?:what's|what is|whats|what do i have|what have i got|anything)\s+(?:on\s+)?(?:for\s+)?(?:today|tonight|tomorrow|this|next|on|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/
             )
+    }
+    /// A request to add or move an event: "put the design review on Thursday at 3", "move my 3
+    /// pm to Friday", "add lunch with Ari to my calendar". The planner writes the line.
+    public static func changes(_ task: String) -> Bool {
+        let lower = task.lowercased().replacingOccurrences(of: "’", with: "'")
+        guard lower.count <= 200,
+            lower.contains(/^(?:please\s+)?(?:can you\s+)?(?:add|put|move|schedule|book|reschedule)\b/)
+        else { return false }
+        let time = lower.contains(/\b(?:at|from)\s+\d|\b\d{1,2}(?::\d{2})?\s?(?:am|pm)\b|\bnoon\b/)
+        return lower.contains(/\b(?:calendar|meeting|appointment|event)\b/)
+            || (time && CalendarDates().range(in: lower) != nil)
+            || lower.contains(/^(?:please\s+)?(?:schedule|reschedule|book)\b/)
+                && CalendarDates().range(in: lower) != nil
+    }
+
+    /// "Undo that", said while Morse's last calendar change can still be taken back.
+    public static func undoes(_ task: String) -> Bool {
+        guard let at = CalendarDesk.undoable.withLock({ $0 }), Date().timeIntervalSince(at) < CalendarDesk.undoWindow
+        else { return false }
+        return undoPhrase(task)
+    }
+
+    /// "Undo that", "undo", "take it back", "Morse, remove that".
+    static func undoPhrase(_ task: String) -> Bool {
+        let phrase = task.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        return phrase.wholeMatch(
+            of:
+                /(?:morse[,.:]?\s+)?(?:undo(?: that| it| the last (?:one|change|event))?|take (?:that|it) back|remove (?:that|it))[.!?]?/
+        ) != nil
     }
 }

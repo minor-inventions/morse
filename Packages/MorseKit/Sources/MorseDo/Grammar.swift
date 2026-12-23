@@ -174,9 +174,43 @@ extension CalendarStep {
             guard !range.isEmpty else { throw LineError("calendar find takes a day or two: today, 2026-12-24") }
             guard CalendarDates().range(range) != nil else { throw LineError("calendar find can't read that day") }
             return .find(range, details: details)
+        case "add":
+            let title = try arguments.quoted("calendar add").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !title.isEmpty, !title.contains(where: \.isNewline), title.count <= 200 else {
+                throw LineError("calendar add takes a one-line title in double quotes")
+            }
+            let (start, length) = try when(&arguments, "calendar add")
+            return .add(title: title, start: start, length: length)
+        case "move":
+            let event = try self.event(&arguments)
+            let (start, length) = try when(&arguments, "calendar move")
+            return .move(event: event, start: start, length: length)
+        case "show", "open":
+            return .show(event: try event(&arguments))
         default:
-            throw LineError("calendar takes find")
+            throw LineError("calendar takes find, add, move or show")
         }
+    }
+
+    /// `E2`: an event the last find listed.
+    private static func event(_ arguments: inout Arguments) throws(LineError) -> Int {
+        let word = try arguments.word("an event from the last find, as E1").lowercased()
+        guard word.hasPrefix("e"), let number = digits(word.dropFirst()), (1...CalendarDesk.mostEvents).contains(number)
+        else { throw LineError("name an event from the last find, as E1") }
+        return number
+    }
+
+    /// A start (one word, or quoted words) and an optional length, both readable now.
+    private static func when(_ arguments: inout Arguments, _ command: String) throws(LineError) -> (String, String?) {
+        let start = try arguments.text(command)
+        guard CalendarDates().start(start) != nil else {
+            throw LineError("\(command) can't read that start: write 2026-12-24T15:00 or \"thursday 15:00\"")
+        }
+        let length = arguments.optionalWord() ?? arguments.optionalQuoted()
+        if let length, CalendarDates.length(length) == nil {
+            throw LineError("\(command) takes a length such as 30m, 1h, 1h30m or allday")
+        }
+        return (start, length)
     }
 }
 

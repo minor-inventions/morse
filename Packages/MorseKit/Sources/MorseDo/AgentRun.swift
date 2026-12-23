@@ -103,6 +103,7 @@ public struct AgentRun: Sendable {
             await showFiles(request)
             return .done(nil)
         }
+        if quick, let undone = await calendarUndo() { return .done(undone) }
         if quick, let command = QuickCommand.parse(task),
             let ending = try await state.open(command, using: appSearch)
         {
