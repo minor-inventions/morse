@@ -128,8 +128,7 @@
                     }
                     let reaches =
                         [.answer, .followUp].contains(route)
-                        || (route == .clarify
-                            && !route.asksFirst(item.request, context: context))
+                        || route == .clarify
                     let passed =
                         isText && reaches
                         && item.says.contains { words.localizedCaseInsensitiveContains($0) }
@@ -177,11 +176,12 @@
                     )
                     .leavingDrawingToModel(item.request, planner: planner)
                     let start = ContinuousClock.now
-                    var got = route == .review ? "look" : route.rawValue
+                    var got = route.rawValue
+                    if route == .review { got = "look" }
+                    if [.local, .act, .continueAction].contains(route) { got = "act" }
                     var words = ""
                     var sketch: (history: RecentDictations, drawing: String)?
-                    if [.answer, .followUp, .clarify].contains(route), !route.asksFirst(item.request, context: context)
-                    {
+                    if [.answer, .followUp, .clarify].contains(route) {
                         switch try? await AssistantReply.converse(
                             item.request, planner: planner, history: history.entries, memory: .init(.on), mayDraw: true
                         ).reply {
@@ -195,6 +195,8 @@
                             sketch = (history, drawing)
                         case .look: got = "look"
                         case .offerLook: got = "offerLook"
+                        case .act: got = "act"
+                        case .offerAct: got = "offerAct"
                         case nil: got = "failed"
                         }
                     }

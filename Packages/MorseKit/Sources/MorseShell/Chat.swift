@@ -186,7 +186,7 @@ public enum Chat {
         public var entry: Int
         public var answers: [String]
         let readOnly: Bool
-        /// The question a look at the screen would answer, when that is the button. The click
+        /// The question a look at the screen would answer, or the task to do, when that is the button. The click
         /// carries the question itself, so it works even where chat history isn't sent.
         public let look: Look?
         public var buttons: [String] { readOnly ? [] : answers }
@@ -195,16 +195,19 @@ public enum Chat {
             public let question: String
             /// The route that led to the offer, for exports.
             public let before: AssistantIntent
+            /// The button does the task instead of only looking.
+            public let acts: Bool
 
-            public init(question: String, before: AssistantIntent) {
+            public init(question: String, before: AssistantIntent, acts: Bool = false) {
                 self.question = question
                 self.before = before
+                self.acts = acts
             }
         }
 
         public init(entry: Int, offering look: Look) {
             self.entry = entry
-            answers = [AssistantReply.offerButton]
+            answers = [look.acts ? AssistantReply.actButton : AssistantReply.offerButton]
             readOnly = false
             self.look = look
         }

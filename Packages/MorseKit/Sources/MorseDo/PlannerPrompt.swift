@@ -11,6 +11,8 @@ public enum PlannerPrompt {
         task, the newest picture of the whole screen, the controls of the app you work in \
         numbered #N, and the steps already taken. Later user messages update this task. \
         Follow the latest correction where it changes the plan, accounting for steps already taken.
+        The task may have been spoken and transcribed, so do what the user meant, not the exact \
+        words: names can be misheard, and symbols written out, as in "example dot com".
 
         Reply with commands only, one per line. Every line must be a command: no sentences, \
         no preamble, no numbering, no code fences. To tell the user something, write a say \

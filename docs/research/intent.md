@@ -33,8 +33,7 @@ a dead end. The text-only model can return one of two fixed replies instead of a
 look, or a look might help. The first starts a read-only review, with the conversation
 when the request was routed as part of one. The second offers a button. A reply is a request, not a permission:
 `ReviewExecutor` refuses every input, and “don’t look” in the user’s own words turns a look into
-the button. Unclear requests take the same text turn, except where the choice is between chat,
-an app and a drawing. The history entry keeps the first route in `before`, so exports show
+the button. Every unclear request takes the same text turn, which asks when it has to. The history entry keeps the first route in `before`, so exports show
 how often this happens. The extra model call is paid only when the first guess was wrong.
 
 On 2026-12-22, 28 synthetic requests ran three times through routing and gpt-6.2-astra. All
@@ -42,6 +41,21 @@ On 2026-12-22, 28 synthetic requests ran three times through routing and gpt-6.2
 correction) joined [evals/looks](../../evals/looks/set.json), and one run matched 31 of 31. No
 general question caused a look. Asking for a look took 1.3 to 3.6 s in the first run.
 The set and prompt were written together, so this is a regression check, not an accuracy estimate.
+
+### When a text answer is really a task
+
+Exports from 2026-12-23 showed the same dead end for actions. “Open Chrome and go to google dot com”
+was labelled mixed and sent to a text turn that could only ask the user to say it again. Replaying the
+exported requests through this classifier reproduced it. The router also refused “then”, “quit” and any
+command not on its verb list, and replies such as “yeah” had no way back to the task.
+
+The text model now has a third fixed reply: the user wants something done. We first tried more word
+patterns in the router, and removed them: each covered one phrasing, in one language. The model
+decides what was meant. What limits it doesn’t depend on vocabulary: the task is always the user’s own
+words, a message over 400 characters or with line breaks waits for a click because it may be pasted,
+and steps that could send, delete or pay still wait on the countdown (`SafetyGate`). A short pasted
+sentence on one line isn’t caught by that check. The local classifier stays as a shortcut for
+requests it is sure of, so a request it isn’t sure of costs one extra model call.
 
 [Gemma 4 E2B](https://huggingface.co/mlx-community/gemma-4-e2b-it-4bit)
 runs through the existing MLX engine when installed. The text adapter accepts

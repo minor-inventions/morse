@@ -637,7 +637,10 @@ mention the screen: ask “What did Priya say in Slack?” and, when the model s
 answer without seeing your Mac, Morse takes one read-only look. It reads what is visible
 and can’t click, scroll or open anything, so bring the conversation or page forward first. If your
 question is ambiguous or asks Morse not to look, Morse shows **Look at my screen** instead
-and looks only if you click it. “Make the
+and looks only if you click it. The same goes for tasks: say it your way, such as “close Slack”, “no, I meant the
+app” or just “yes” after a question, and the model decides whether you want something done. Morse then
+starts the task from your own words. If your message is long or has line breaks, like a pasted email, it
+shows **Do it on my Mac** first. “Make the
 labels bigger” can edit the drawing. To create something in another app,
 name the app and say what to do there. With Claude Code selected, the card shows
 choices as text. Include the full request again when answering a question after a task ends. See Privacy for what goes
@@ -1178,8 +1181,9 @@ Morse goes online for these purposes:
   still uses Qwen3, which it replaces) and EmbeddingGemma 2 (on request), each from a fixed version on
   Hugging Face, checked against hashes built into Morse.
 - Cleanup sends text only to the provider you picked. Local cleanup stays on your Mac.
-- For a diagram, Morse checks for secure input, a password manager and the kind of
-  focused field. If it cannot check the field, it can refuse the request. It sends
+- For a text answer or a diagram, Morse checks for secure input, a password manager and the kind of
+  focused field, and sends nothing if it finds a password. An app too busy to name its field doesn’t
+  block your message. For a diagram it sends
   your words and eligible recent conversation text to your selected assistant.
   For questions and edits on the active drawing, this can include the last
   four drawing exchanges, the subject you named, object names, initial positions,
@@ -1252,7 +1256,9 @@ Morse goes online for these purposes:
   question needs your screen, Morse takes a read-only look and sends that picture of the
   display, as in a Do it task. Ambiguous questions, and requests that ask Morse not to
   look, wait for you to click **Look at my screen**. Screen reviews can read the
-  display and point at items. They cannot click, type or open apps.
+  display and point at items. They cannot click, type or open apps. If the assistant replies that
+  you want something done on your Mac, Morse starts a [Do it](#do-it) task with your own words, and that
+  task sends what is listed below. Long or multi-line messages wait for you to click **Do it on my Mac**.
 - When a chat answer calls for a drawing you didn’t ask for, Morse sends a second request to the same
   model: what to draw, with the conversation described next, including the answer it just gave.
 - A text answer, or a new drawing, sends your request with the conversation so far: up to 20
