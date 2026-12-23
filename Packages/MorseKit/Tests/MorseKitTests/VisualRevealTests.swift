@@ -21,16 +21,27 @@ struct VisualRevealTests {
     }
 
     @Test func allPartsArrive() {
-        let final = VisualReveal.Step(elapsed: VisualReveal.assembly.duration)
+        let final = VisualReveal.Step.complete
         for count in 2...8 {
-            var previous = -1.0
             for i in 0..<count {
-                let start = final.arrival(index: i, count: count)
-                #expect(start > previous)
-                #expect(final.progress(start, start + 0.42) == 1)
-                #expect(VisualReveal.Step(elapsed: 0).progress(start, start + 0.42) == 0)
-                previous = start
+                let part = final.assemblyPart(index: i, count: count, distanceFromCenter: 100)
+                #expect(part.opacity == 1 && part.caption == 1 && part.offset == 0 && part.trace == nil)
             }
+        }
+        let early = VisualReveal.Step(elapsed: 0.16)
+        #expect(early.assemblyPart(index: 0, count: 3, distanceFromCenter: -100).offset < 0)
+        #expect(early.gear(index: 0, count: 3).trace != nil)
+        #expect(early.gear(index: 2, count: 3).opacity == 0)
+        #expect(final.gear(index: 2, count: 3).caption == 1)
+    }
+
+    @Test func pistonThenRodThenWheel() {
+        for (time, index) in [(0.16, 2), (0.41, 1), (0.71, 0)] {
+            let frame = VisualReveal.Step(elapsed: time)
+            #expect((0...3).filter { frame.crank($0).trace != nil } == [index])
+            let part = frame.crank(index)
+            #expect(part.opacity > part.caption)
+            #expect(VisualReveal.Step.complete.crank(index).caption == 1)
         }
     }
 }
