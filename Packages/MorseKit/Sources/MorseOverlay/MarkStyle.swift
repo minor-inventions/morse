@@ -16,6 +16,12 @@ public struct MarkStyle: Sendable {
     public var capsule: CGColor
     public var words: CGColor
     public var fontSize: CGFloat
+    /// The quiet half of words in a capsule ("esc esc to stop").
+    public var quietWords = CGColor(gray: 1, alpha: 0.6)
+    /// The lit window's still glow, outside its warm edge. Never pulses.
+    public var glow = CGColor(srgbRed: 0.94, green: 0.33, blue: 0.16, alpha: 0.38)
+    /// Drive's takeover: other windows sit under this while Morse has the pointer.
+    public var dim = CGColor(srgbRed: 20 / 255, green: 18 / 255, blue: 16 / 255, alpha: 0.38)
 
     /// The pill's solid fill, `Look.capsule` in the app: change them together.
     public static let capsule = CGColor(srgbRed: 33 / 255, green: 31 / 255, blue: 27 / 255, alpha: 1)

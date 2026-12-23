@@ -31,10 +31,10 @@ final class DoCoordinator {
     /// The request under way, the steps shown for it, and the app in front when it began:
     /// for the chat's history once it ends.
     var record: (turn: Chat.Live, front: FrontApp?)?
-    /// The countdown's ring on screen, at what it's about to act on.
-    @ObservationIgnored private let ring = CountdownRing()
     /// Guide mode's marks on screen, where a how-to answer shows the way.
     @ObservationIgnored private let guide = GuideMarks()
+    /// Where a computer task works: the lit window, companion cursor, countdown ring or takeover.
+    @ObservationIgnored let presence = DoPresence()
     @ObservationIgnored let mic = DoMicrophone()
     @ObservationIgnored var take = PushToTalk()
     /// Background mode's driver, kept across requests (and stopped at quit) once made.
@@ -80,7 +80,7 @@ final class DoCoordinator {
     var keyLabel = ""
 
     var shown: SharedPill.Session {
-        SharedPill.Session(session.phase, said: session.said, escapeArmed: session.escapeArmed)
+        SharedPill.Session(session.phase, said: session.said, escapeArmed: session.escapeArmed, driving: drive)
     }
 
     /// The request under way and its steps so far, for the chat.
@@ -190,9 +190,6 @@ final class DoCoordinator {
         session.escape()
     }
 
-    /// The countdown’s action button takes the step without waiting.
-    func goNow() { session.goNow() }
-
     /// Dictation is starting: it gets the mic and the screen.
     func yield() {
         follow(take.drop())
@@ -295,13 +292,15 @@ final class DoCoordinator {
         let observer = MacObserver(watchWindows: !drive)
         beginAssistantTrace(model, fromChat: fromChat, planner: planner)
         attemptedSend = false
+        let report = presence.reporter(drive: drive)
         session.start(task, released: released) { hooks in
             let say: @Sendable (String) -> Void = { [weak self] text in
                 hooks.say(text)
                 Task { @MainActor in self?.said(text) }
             }
             let executor = GatedExecutor.onMac(
-                input: input, decider: decider, opener: opener, confirm: hooks.confirm, say: say, show: hooks.show)
+                input: input, decider: decider, opener: opener, confirm: hooks.confirm, say: say, show: hooks.show,
+                activity: report)
             return AgentRun(
                 task: asked, planner: planner, observer: observer,
                 executor: reviewing ? ReviewExecutor(executor) : executor,
@@ -371,7 +370,7 @@ final class DoCoordinator {
         }
         refresh()
         guide.update(phase)
-        ring.show(phase)
+        presence.update(phase)
         if phase.isRunning, drive { takeover.watch() } else { takeover.stop() }
         logTimings(phase, visual: visualTurn)
     }
