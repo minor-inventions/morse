@@ -174,11 +174,32 @@ private struct TurnView: View {
             {
                 RecoveryActions(recovery: recovery, model: model)
             }
+            if let note = model.memoryNote, String(note.entry) == turn.id { MemoryLine(note: note, model: model) }
             if !answers.isEmpty {
                 Answers(answers: answers, choose: model.answer)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+}
+
+/// What this answer kept or looked up, small, with a way to take it back.
+private struct MemoryLine: View {
+    let note: Chat.MemoryNote
+    let model: PillPanel.Model
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Look.Space.x8) {
+            Text(note.line).foregroundStyle(Look.capsuleInk.opacity(0.7)).lineLimit(3)
+            if !note.undone, !note.change.isEmpty {
+                Button("Undo") { model.undoMemory(note) }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Look.visualLine)
+                    .accessibilityHint("Takes back what Morse just remembered or forgot")
+            }
+        }
+        .font(Look.callout)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

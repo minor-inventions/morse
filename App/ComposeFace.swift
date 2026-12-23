@@ -102,6 +102,8 @@ struct ComposeFace: View {
         .onChange(of: model.revisionDraft) { focused = true }
         .onAppear { focused = true }
         .contextMenu {
+            Button(model.isPrivate ? "End Private Chat" : "New Private Chat", action: model.togglePrivate)
+                .disabled(model.stopControl != nil)
             if !model.chat.isEmpty {
                 Button("Clear Chat", role: .destructive, action: model.clearChat)
             }
@@ -120,8 +122,11 @@ struct ComposeFace: View {
     }
 
     private var field: some View {
-        let prompt = Text(model.replyTo == nil ? "Message Morse…" : "Reply to Morse…")
-            .foregroundStyle(Look.capsuleInk.opacity(0.82))
+        let prompt = Text(
+            model.replyTo != nil
+                ? "Reply to Morse…" : model.isPrivate ? "Private chat, nothing is saved…" : "Message Morse…"
+        )
+        .foregroundStyle(Look.capsuleInk.opacity(0.82))
         return TextField("Message Morse", text: $model.draft, prompt: prompt, axis: .vertical)
             .lineLimit(1...5)
             .clipped()

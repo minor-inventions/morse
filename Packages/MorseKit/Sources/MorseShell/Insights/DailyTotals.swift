@@ -2,7 +2,7 @@ import Foundation
 import MorseSpeech
 
 /// How much was dictated each day, kept past history's 7 days for Home's numbers: dates and
-/// counts only, never what was said (ADR 0089). Lives in `TotalsFile`, kept and cleared with
+/// counts only, never what was said (ADR 0090). Lives in `TotalsFile`, kept and cleared with
 /// history. Questions to the assistant don't count.
 public struct DailyTotals: Codable, Equatable, Sendable {
     /// One day where the user is.

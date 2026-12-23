@@ -15,25 +15,28 @@ public struct HistoryFile: Sendable {
     public static let standard = HistoryFile(url: AppIdentity.current.folder.appendingPathComponent("history.json"))
 
     /// A missing or unreadable file is an empty history: dictation never fails over it.
-    public func load(now: Date = .now, onPruneFailure: () -> Void = {}) -> RecentDictations {
+    public func load(
+        now: Date = .now, chatAge: TimeInterval = RecentDictations.chatAgeDefault, onPruneFailure: () -> Void = {}
+    ) -> RecentDictations {
         guard let data = try? Data(contentsOf: url),
             let entries = try? JSONDecoder().decode([RecentDictations.Entry].self, from: data)
-        else { return RecentDictations() }
-        let recent = RecentDictations(entries: entries, now: now)
+        else { return RecentDictations(entries: [], now: now, chatAge: chatAge) }
+        let recent = RecentDictations(entries: entries, now: now, chatAge: chatAge)
         // Remove expired words from disk even if there is never another dictation.
-        if recent.entries.count < entries.count {
+        if recent.entries != entries.sorted(by: { $0.date > $1.date }) {
             do { try save(recent, now: now) } catch { onPruneFailure() }
         }
         return recent
     }
 
     /// Recheck age on every write. Saving may have been off for a week, or a retry delayed.
+    /// A private chat never gets here.
     /// The new file is owner-only from the moment it exists, then takes the old one's
     /// place in one step: never readable by others, never half written.
     public func save(_ recent: RecentDictations, now: Date = .now) throws {
         var recent = recent
         recent.prune(now: now)
-        try PrivateFile.write(JSONEncoder().encode(recent.entries), to: url)
+        try PrivateFile.write(JSONEncoder().encode(recent.saved), to: url)
     }
 
     /// Deletes the file. Already gone is fine.

@@ -361,6 +361,28 @@ On macOS 26 and later, the voice pill uses dark Liquid Glass with a mint edge du
 turn on **Reduce transparency** or **Increase contrast** in System Settings →
 Accessibility → Display.
 
+### Memory
+
+**Earlier chats.** Ask “What did we plan for Lisbon?” or “What did I ask you last week?” and
+Morse searches your saved chats on this Mac, then answers from up to five that match, or up to
+ten when you only name a time. The line under the answer says how many it used.
+
+**About you.** When you mention something lasting in chat, such as your name, where you live or how you
+like answers, Morse can keep it as one short line and use it in later chats. The chat shows
+“Remembered: Lives in Porto” with **Undo**. You can also say “Remember that…” or “Forget where I
+live.” Morse doesn’t keep health, money, beliefs and similar topics unless you ask, and doesn’t keep
+passwords, card numbers or ID numbers even then. These checks can miss something, so the whole list, up
+to 60 lines, is in **Settings → Assistant → Memory**, where you can edit it, add to it, delete lines or
+turn it off. With the shortcut, Morse remembers only what you ask it to. Dictations are never used.
+
+**Private chat.** Choose **Private Chat** on the Assistant page, or right-click the message field.
+Nothing said there is saved, remembered or available to later chats, and Morse doesn’t use what it
+knows about you. Your normal chat comes back when you end it, when you quit Morse, or when you come back
+after 12 hours. Your assistant’s provider still receives what you ask.
+
+Memory needs saved history and an assistant that accepts earlier conversation, so it doesn’t work with
+Claude Code.
+
 ## Providers and cleanup
 
 **Choose models.** Open **Settings → Dictation** for **Speech recognition** and
@@ -1012,13 +1034,15 @@ When you click a link, Morse shows the full HTTPS address. If you choose **Open*
 Morse passes that address to your default browser, which requests the page from
 the site. Check the address for sensitive information before opening it.
 
-Morse keeps one local history of up to 500 entries from the last 7 days: your dictations, on
-the Dictation page, and your spoken or typed Do it requests in the card's chat. The chat
-keeps Morse's reply and the steps it took, including the full text Morse typed. That step
+Morse keeps one local history. Your dictations, on the Dictation page, stay for 7 days. Your
+requests and Morse's replies in the card's chat stay for 30 days, or 7 if you choose that in
+**Settings → Assistant → Memory**. It keeps at most 500 of each. The chat also keeps the steps Morse took,
+including the full text it typed, for 7 days. That step
 history stays on this Mac. Morse never logs it or includes it in follow-up requests.
 Open **History options** (•••, beside the page title) to turn off saving and keep only this
-session in memory. **Clear all Morse history…** clears it, the chat included, along with
-entries hidden by an app filter. Clearing history leaves a running task alone. Its request,
+session in memory. That also deletes what Morse [remembers about you](#memory).
+**Clear all Morse history…** clears it, the chat included, along with
+entries hidden by an app filter and what Morse remembers about you. Clearing history leaves a running task alone. Its request,
 corrections, steps and reply become a new entry when the task ends. These controls only affect Morse’s
 own history.
 
@@ -1220,6 +1244,11 @@ Morse goes online for these purposes:
   Morse read on your screen for an earlier request. Dictations, steps, typed text, screenshots
   and drawing programs are never included. The conversation ends when you clear the chat or
   leave it for 12 hours. Claude Code receives only the current request.
+- A text answer also sends today’s date and the list of what Morse [remembers about you](#memory), unless
+  you turned that off or are in a private chat. If the assistant asks for an earlier chat, Morse
+  searches on this Mac and sends the request again with the matches: up to ten earlier requests and replies,
+  shortened, and at most 6,000 characters. Those can come from any chat you’ve kept, including ones held
+  with another provider. Do it tasks and drawing requests don’t get the list or older chats.
 - While a [Do it](#do-it) computer task runs, the assistant's model gets your request, any
   corrections you send, a picture of the whole display (password managers and Morse's own
   windows left out), the names of the app it works in and the app in front, that app's

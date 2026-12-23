@@ -65,6 +65,11 @@ extension PillPanel {
             didSet { if recovery != oldValue { recoveryNotice = nil } }
         }
         var continuing = false
+        var memoryNote: Chat.MemoryNote?
+        @ObservationIgnored var undoMemory: (Chat.MemoryNote) -> Void = { _ in }
+        /// Nothing said in this chat is saved.
+        var isPrivate = false
+        @ObservationIgnored var togglePrivate: () -> Void = {}
         var recoveryNotice: String?
         var revisionDraft: Chat.RevisionDraft?
         @ObservationIgnored var recover: (Chat.Recovery) -> Void = { _ in }

@@ -28,6 +28,13 @@ struct AssistantSettingsView: View {
                 Spacer()
                 Text("Search and control").foregroundStyle(Look.windowHint)
             }
+            SettingsRow {
+                MainWindow.settings.push(.memory)
+            } label: {
+                Text("Memory").font(Look.rowTitle)
+                Spacer()
+                Text(model.remembers ? "On" : "Off").foregroundStyle(Look.windowHint)
+            }
         }
     }
 

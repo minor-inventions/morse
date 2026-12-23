@@ -70,6 +70,7 @@ extension AppModel {
         doing.resetVisuals()
         diagnostics.clear()
         recent.removeAssistant()
+        memoryNote = nil
         if keepHistory { saveHistory() }
         showPill()
     }

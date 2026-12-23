@@ -3,8 +3,7 @@ import MorseCore
 import MorseDictation
 import MorseShell
 
-/// The last week of what you said, on this Mac, and
-/// click-to-fix.
+/// What you said, kept on this Mac, and click-to-fix.
 extension AppModel {
     /// The app can stay open for weeks without another request. Only the oldest entry
     /// needs a wake-up. Pruning changes recent and schedules the next one.
@@ -20,11 +19,12 @@ extension AppModel {
     }
 
     func pruneHistory() {
-        let count = recent.entries.count
+        endStalePrivateChat()
+        let before = recent.saved
         recent.prune(now: .now)
         if historyUpdateFailures > 0 {
             syncHistoryFiles()  // Retry from the current list, preserving newer entries.
-        } else if keepHistory && recent.entries.count < count {
+        } else if keepHistory && recent.saved != before {
             saveHistory()
         }
     }
@@ -40,6 +40,8 @@ extension AppModel {
         if chatFollowsRun && doing.showsEnding { doing.dismissEnding() }
         if pill.showsChat { showPill() }
         totals = DailyTotals()
+        aboutYou = AboutYou()
+        memoryNote = nil
         syncHistoryFiles()
     }
 
@@ -82,7 +84,7 @@ extension AppModel {
     func syncHistoryFiles() {
         do {
             // A retry may come after another dictation. Keep new entries on disk.
-            if keepHistory && !recent.entries.isEmpty {
+            if keepHistory && !recent.saved.isEmpty {
                 try history.save(recent)
             } else {
                 try history.clear()
@@ -92,6 +94,7 @@ extension AppModel {
             } else {
                 try totalsFile.clear()
             }
+            if keepHistory { try aboutYouFile.save(aboutYou) } else { try aboutYouFile.clear() }
             try history.clearOldTimings()
             historyUpdateFailures = 0
             log.info("history files updated")

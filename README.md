@@ -175,8 +175,8 @@ Dictation and single Assistant requests are transcribed on your Mac. The mic is 
 while you hold a key or have explicitly started a recording.
 Morse never saves your voice
 ([details](docs/guide.md#privacy)). History
-(up to 500 entries from the last 7 days) stays on the Mac, and you can turn it off or clear
-it. What you say never goes into logs.
+(dictations for 7 days, assistant chats for 30, and a short list of what you've told the
+assistant about yourself) is stored on the Mac, and you can turn it off or clear it. What you say never goes into logs.
 
 Morse goes online for these, and nothing else:
 

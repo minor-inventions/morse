@@ -253,6 +253,8 @@ milliseconds, never text.
   To check that text answers remember the conversation and its drawings, use a fresh folder with
   `MORSE_TALK_SET="$PWD/evals/conversations"` in place of the look set. It sends 30 synthetic
   conversations and writes conversation.txt.
+  `MORSE_MEMORY_SET="$PWD/evals/memory"` checks what an answer remembers, forgets and looks up, and
+  writes memory.txt. `evals/memory/fresh` holds requests the wording wasn’t tuned on. It never reads your own list or history.
   For generated Three.js, create an empty folder at `.context/programs` and
   run `just run --here MORSE_VISUAL_EVAL="$PWD/.context/programs" MORSE_WORKER_TEST=1`.
   This Debug evaluation sends six synthetic prompts to the selected planner

@@ -24,7 +24,7 @@ struct AssistantPage: View {
                             Text("“Open Calculator.”")
                             Text("“What’s the shortcut for a screenshot?”")
                         }
-                        if model.recent.entries.contains(where: \.isAssistant) {
+                        if !model.recent.isPrivate, model.recent.entries.contains(where: \.isAssistant) {
                             Button {
                                 model.pruneHistory()
                                 exporting = true
@@ -96,6 +96,13 @@ struct AssistantPage: View {
                     Button("Open Chat") { model.openChat() }
                         .morseButton(primary: true)
                         .disabled(!model.canOpenChat)
+                    Button(model.recent.isPrivate ? "End Private Chat" : "Private Chat") {
+                        model.togglePrivateChat()
+                        if model.recent.isPrivate { model.openChat() }
+                    }
+                    .morseButton()
+                    .disabled(!model.canOpenChat || model.doing.session.phase.isRunning)
+                    .help("Nothing said in a private chat is saved or remembered")
                 }
             } else if model.assistant.pausedSelection == nil {
                 Text(
