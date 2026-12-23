@@ -1,3 +1,4 @@
+import EventKit
 import Foundation
 import MorseContext
 import MorseDecide
@@ -115,6 +116,146 @@ struct CalendarChangeTests {
         _ = try await gated.perform(
             .calendar(.move(event: 2, start: "friday 11:00", length: nil)), on: AgentFixtures.observation)
         #expect(asked.withLock { $0.count } == 1)
+    }
+
+    @Test func movingARepeatingEventMovesTheOccurrenceListed() async throws {
+        let weekly = ["2026-12-17", "2026-12-24"].map {
+            CalendarEvent(
+                id: "weekly", title: "1:1", start: CalendarFixtures.at($0 + "T11:00:00"),
+                end: CalendarFixtures.at($0 + "T11:30:00"), calendar: "Work")
+        }
+        let store = FakeCalendar(weekly)
+        let desk = Self.desk(store)
+        _ = try await Self.perform(desk, .find("2026-12-24"))
+        _ = try await Self.perform(desk, .move(event: 1, start: "2026-12-25T14:00", length: nil))
+        #expect(
+            store.state.withLock { $0.events.map(\.start) }
+                == [CalendarFixtures.at("2026-12-17T11:00:00"), CalendarFixtures.at("2026-12-25T14:00:00")])
+        _ = await desk.undo()
+        #expect(store.state.withLock { $0.events } == weekly)
+    }
+
+    @Test func aMoveChangesAllDayAndUndoRestoresIt() async throws {
+        let store = FakeCalendar(CalendarFixtures.thursday)
+        let desk = Self.desk(store)
+        _ = try await Self.perform(desk, .find("2026-12-24"))
+        _ = try await Self.perform(desk, .move(event: 2, start: "friday", length: "allday"))
+        #expect(store.state.withLock { $0.events[0].allDay })
+        _ = await desk.undo()
+        #expect(store.state.withLock { $0.events } == CalendarFixtures.thursday)
+        // And an all-day event given a time is timed.
+        _ = try await Self.perform(desk, .move(event: 1, start: "2026-12-24T15:00", length: nil))
+        #expect(store.state.withLock { !$0.events[2].allDay })
+        _ = await desk.undo()
+        #expect(store.state.withLock { $0.events } == CalendarFixtures.thursday)
+    }
+
+    /// The end as EventKit gives it (the last second) and as a midnight.
+    @Test(arguments: ["2026-12-26T23:59:59", "2026-12-27T00:00:00"])
+    func aThreeDayEventStaysThreeDays(end: String) async throws {
+        let trip = CalendarEvent(
+            id: "t", title: "Trip", start: CalendarFixtures.at("2026-12-24"), end: CalendarFixtures.at(end),
+            allDay: true, calendar: "Home")
+        let store = FakeCalendar([trip])
+        let desk = Self.desk(store)
+        _ = try await Self.perform(desk, .find("2026-12-24"))
+        let (_, text) = try await Self.perform(desk, .move(event: 1, start: "2026-12-28", length: nil))
+        let moved = try #require(store.state.withLock { $0.events }.first)
+        #expect(moved.start == CalendarFixtures.at("2026-12-28") && moved.end == CalendarFixtures.at("2026-12-31"))
+        #expect(text?.contains("Monday 28 December to Wednesday 30 December all day") == true)
+    }
+
+    /// EventKit itself, on an event that's never saved.
+    @Test func eventKitKeepsTheDaysOfAnAllDayEvent() {
+        let calendar = Calendar.current
+        let day = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_798_200_000))
+        let event = EKEvent(eventStore: EKEventStore())
+        for days in [1, 3, 1] {
+            let end = calendar.date(byAdding: .day, value: days, to: day)!
+            EventKitCalendar.set(event, start: day, end: end, allDay: true)
+            #expect(event.isAllDay && event.startDate == day)
+            #expect(event.endDate > end.addingTimeInterval(-2) && event.endDate <= end)
+        }
+        EventKitCalendar.set(event, start: day, end: day.addingTimeInterval(3600), allDay: false)
+        #expect(!event.isAllDay && event.endDate == day.addingTimeInterval(3600))
+    }
+
+    @Test func aRequestCantUseAnEarlierRequestsNumbers() async throws {
+        let store = FakeCalendar(CalendarFixtures.thursday)
+        let desk = Self.desk(store)
+        _ = try await Self.perform(desk, .find("2026-12-24"))
+        let run = AgentRun(
+            task: "move it to friday", planner: ScriptedPlanner(pieces: ["calendar move E2 2026-12-25T11:00\n"]),
+            observer: FixedObserver(), executor: CalendarRunTests.CalendarExecutor(desk: desk), turns: 1)
+        let refused = Mutex<[String]>([])
+        _ = try? await run.run { event in
+            if case .refused(_, _, let refusal, _) = event { refused.withLock { $0.append(refusal.reason) } }
+        }
+        #expect(refused.withLock { $0 }.first == "there's no E2: find the events first")
+        #expect(store.state.withLock { $0.events } == CalendarFixtures.thursday)
+    }
+
+    @Test(arguments: [false, true])
+    func undoingASharedMoveWaitsOnTheCountdown(goes: Bool) async throws {
+        let store = FakeCalendar(CalendarFixtures.thursday)
+        let desk = Self.desk(store)
+        _ = try await Self.perform(desk, .find("2026-12-24"))
+        _ = try await Self.perform(desk, .move(event: 3, start: "2026-12-25T15:00", length: nil))
+        // Other suites change this process-wide time, so it's set here just before it's read.
+        CalendarDesk.undoable.withLock { $0 = Date() }
+        let asked = Mutex<[String]>([])
+        let gated = GatedExecutor(
+            CalendarRunTests.CalendarExecutor(desk: desk), gate: SafetyGate(decisions: Decisions(model: nil)),
+            confirm: { confirmation in
+                asked.withLock { $0.append(confirmation.target) }
+                return goes
+            })
+        let planner = ScriptedPlanner(pieces: ["done\n"])
+        let run = AgentRun(task: "undo that", planner: planner, observer: FixedObserver(), executor: gated)
+        if goes {
+            #expect(try await run.run { _ in } == .done("Moved “Design review” back."))
+            #expect(store.state.withLock { $0.events } == CalendarFixtures.thursday)
+        } else {
+            await #expect(throws: AgentError.stopped) { _ = try await run.run { _ in } }
+            #expect(store.state.withLock { $0.events[1].start } == CalendarFixtures.at("2026-12-25T15:00:00"))
+            // Still there to undo.
+            #expect(await desk.undoConfirmation() != nil)
+        }
+        #expect(asked.withLock { $0 } == ["Move “Design review” back (3 people are told)"])
+        #expect(planner.asked.withLock { $0.isEmpty })
+    }
+
+    @Test func undoingAnAddCountsDownOnceSomeoneWasInvited() async throws {
+        let store = FakeCalendar()
+        let desk = Self.desk(store)
+        _ = try await Self.perform(desk, .add(title: "Lunch", start: "2026-12-24T12:30", length: nil))
+        #expect(await desk.undoConfirmation() == nil)
+        store.state.withLock { $0.events[0].others = 1 }
+        #expect(await desk.undoConfirmation()?.target == "Remove “Lunch” (1 person is told)")
+    }
+
+    @Test func stoppingDuringThePermissionPromptAddsNothing() async throws {
+        let store = FakeCalendar(access: .unasked)
+        let desk = Self.desk(store)
+        let task = Mutex<Task<Void, any Error>?>(nil)
+        store.prompting.withLock { $0 = { task.withLock { $0?.cancel() } } }
+        let adding = task.withLock { task in
+            let adding = Task { _ = try await Self.perform(desk, .add(title: "Lunch", start: "friday", length: nil)) }
+            task = adding
+            return adding
+        }
+        await #expect(throws: CancellationError.self) { try await adding.value }
+        #expect(store.state.withLock { $0.asked == 1 && $0.access == .full && $0.events.isEmpty })
+    }
+
+    @Test func theTraceKeepsNoTitle() {
+        for line in [
+            "calendar add \"Biopsy\" friday", "Calendar  ADD \"Biopsy\" someday", "calendar \"Biopsy\" friday",
+        ] {
+            #expect(LiveTrace.line(.unreadable(line: line, LineError("no"), at: 1)).line?.contains("Biopsy") == false)
+        }
+        #expect(LiveTrace.kept("calendar move E2 friday") == "calendar move E2 friday")
+        #expect(LiveTrace.kept("click #2") == "click #2")
     }
 
     @Test func showOpensTheListedEventAndNothingElse() async throws {

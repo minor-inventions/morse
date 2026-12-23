@@ -646,7 +646,9 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   `calendar add` creates an event with no invitees; `calendar move` on an event with
   invitees waits on the countdown, since they're told. No line deletes an event or invites
   anyone: `calendar show` opens the event in Calendar for the user. "Undo that" takes back
-  only Morse's own last change, within 15 minutes, with no model asked.
+  only Morse's own last change, within 15 minutes, with no model asked; when the event has
+  invitees it waits on the same countdown. An E-number names only an event the same request
+  found, and a request stopped at the permission prompt changes nothing.
   The planner's lines are
   untrusted: a hostile page can inject instructions. The grammar (`Grammar.swift`) is strict
   and refuses anything it can't read exactly; `open` takes only an installed app's name, an

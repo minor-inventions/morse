@@ -11,8 +11,13 @@ extension AgentRun {
     }
 
     /// "Undo that" right after Morse changed the calendar: taken back on the Mac, no model asked.
-    func calendarUndo() async -> String? {
+    /// A change that tells other people waits on the countdown first. Nil leaves it to the planner.
+    func calendarUndo() async throws -> String? {
         guard let calendar = executor.calendar, CalendarQuestion.undoes(task) else { return nil }
+        if let confirmation = await calendar.undoConfirmation() {
+            do { try await executor.countdown(confirmation) } catch is StepRefusal { return nil }
+        }
+        try Task.checkCancellation()
         return await calendar.undo()
     }
 }

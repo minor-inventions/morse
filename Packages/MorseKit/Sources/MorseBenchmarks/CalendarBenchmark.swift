@@ -341,11 +341,17 @@
             events.withLock { $0.append(saved) }
             return saved
         }
-        func move(_ id: String, start: Date, end: Date) async throws -> CalendarEvent {
+        func current(_ event: CalendarEvent) async throws -> CalendarEvent? {
+            events.withLock { $0.first { $0.id == event.id && $0.start == event.start } }
+        }
+        func move(_ event: CalendarEvent, start: Date, end: Date, allDay: Bool) async throws -> CalendarEvent {
             try events.withLock {
-                guard let index = $0.firstIndex(where: { $0.id == id }) else { throw CalendarError.missing }
+                guard let index = $0.firstIndex(where: { $0.id == event.id && $0.start == event.start }) else {
+                    throw CalendarError.missing
+                }
                 $0[index].start = start
                 $0[index].end = end
+                $0[index].allDay = allDay
                 return $0[index]
             }
         }

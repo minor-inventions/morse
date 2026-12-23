@@ -541,8 +541,9 @@ in System Settings → Privacy & Security → Calendars.
 Say "put the design review on Thursday at 3" and Morse adds it to your default calendar, an
 hour long unless you say otherwise, with nobody invited, and says what it added. Say "undo
 that" within 15 minutes and Morse takes it back without asking the model. Morse can also move
-an event ("move my standup to Friday at 11"); moving one that other people are invited to
-tells them, so it waits on the same 3-second countdown as a send, which Esc stops. Morse
+an event ("move my standup to Friday at 11"); in a repeating event, only that day's moves.
+Moving one that other people are invited to, or taking the move back, tells them, so it waits
+on the same 3-second countdown as a send, which Esc stops. Morse
 doesn't delete events or invite people: it opens the event in Calendar for you to do that.
 
 **Asking how.** Ask how to do something ("how do I share this?", "where's the export
@@ -1102,7 +1103,9 @@ Mac and sends what it found to the assistant model you chose, the same one that 
 and to nothing else: at most 10 events per lookup, each with its title, time, calendar name and
 how many others are invited; locations and notes only when the request asks about them. A
 spoken question about your calendar goes without a screenshot. Events Morse adds or moves are
-changed through macOS on your Mac; your calendar account syncs them as it syncs any change. Event text never goes into
+changed through macOS on your Mac; your calendar account syncs them as it syncs any change.
+After adding or moving one, Morse sends that model the event's title, time and calendar name,
+so it can tell you what it did. Event text never goes into
 Morse's logs, its step timings (`agent-steps.jsonl` keeps the step's type and timing only) or
 the decision model. The chat keeps the reply like any other.
 
