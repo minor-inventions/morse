@@ -121,7 +121,8 @@ let package = Package(
         .executableTarget(
             name: "morse-eval",
             dependencies: [
-                "MorseCore", "MorseSpeech", "MorseContext", "MorseModels", "MorseDictation", "MorseEval",
+                "MorseCore", "MorseSpeech", "MorseContext", "MorseModels", "MorseDictation", "MorseDo", "MorseEval",
+                "MorseShell",
             ]),
         .executableTarget(name: "morse-record", dependencies: ["MorseCore", "MorseAudio", "MorseEval"]),
         // The agent from the command line (`just do`).

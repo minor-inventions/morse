@@ -626,6 +626,10 @@ prints each reply and which check would refuse it.
 `just record-evals` records your own voice in one sitting of about 15 minutes: the 30
 dictation prompts (`just eval --mine`), 40 questions for the assistant and 10 messy dictations
 (`just eval --mine messy`). The clips stay in Application Support and never go in the repo.
+`just eval-assistant` scores how the assistant hears app names and a person's own words, before and
+after listening for them, on requests spoken by six `say` voices. `plain` holds everyday sentences with
+the same words ("cut me some slack"), which must stay as they were. `fresh` holds names no setting was
+picked on. `--set` with a recorded set checks real speech for unwanted changes.
 
 `just window-tasks 5` compares the two ways Background mode waits for changes after input.
 It needs Screen Recording, Accessibility and Google Chrome. Leave the Mac free. It opens
