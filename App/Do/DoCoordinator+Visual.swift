@@ -1,6 +1,7 @@
 import Foundation
 import MorseModels
 import MorseShell
+import MorseVisuals
 
 extension DoCoordinator {
     /// Never forward a saved drawing after a relaunch, a credential change or Clear.
@@ -19,10 +20,10 @@ extension DoCoordinator {
         }
     }
 
-    private func showDrawingReply(_ question: String, _ reply: String, revision: UUID) {
+    private func showDrawingReply(_ question: String, _ reply: String, revision: UUID, namedPart: String? = nil) {
         guard editableRevision == revision else { return }
         record = nil
-        conversation.record(question, answer: reply, revision: revision)
+        conversation.record(question, answer: reply, revision: revision, namedPart: namedPart)
     }
 
     func startVisual(
@@ -31,6 +32,7 @@ extension DoCoordinator {
         allowed: @escaping @MainActor () -> Bool = VisualSession.maySend
     ) -> Bool {
         refinement?.cancel()
+        canvas.emphasis = nil
         let history = model.recent
         let context = VisualRoute.context(history: history.entries)
         let last = history.entries.first(where: \.isAssistant)?.visual
@@ -155,7 +157,15 @@ extension DoCoordinator {
                 else { return "Stopped" }
                 trace.event(.generation, answer == nil ? .unavailable : .accepted)
                 trace.finish(answer == nil ? .degraded : .playback)
-                if let answer { showDrawingReply(text, answer, revision: revision) }
+                if let answer {
+                    let subject =
+                        fromChat && context == .drawing && focus == nil
+                        ? VisualGuide.subject(in: last.flow, question: text, previous: conversation.topic) : nil
+                    showDrawingReply(text, answer, revision: revision, namedPart: subject?.name)
+                    if let subject, canvas.comparison.isCurrent, !canvas.floating {
+                        canvas.emphasis = (revision, subject.part, .now)
+                    }
+                }
                 return answer ?? last.flow.summary
             }
             if route == .edit && (last == nil || last?.flow.revision != editableRevision) {

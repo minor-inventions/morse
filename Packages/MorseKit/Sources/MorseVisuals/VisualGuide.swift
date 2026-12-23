@@ -10,7 +10,7 @@ public struct VisualGuide: Sendable {
     public let text: String
     public let links: [Link]
 
-    public init(_ flow: Flow) {
+    public init(_ flow: Flow, text: String? = nil) {
         let names: [[String]]
         if let scene = flow.scene {
             switch scene.kind {
@@ -31,7 +31,26 @@ public struct VisualGuide: Sendable {
         } else {
             names = flow.nodes.map { [$0.label] }
         }
-        self.init(text: flow.summary, names: names)
+        self.init(text: text ?? flow.summary, names: names)
+    }
+
+    /// Match the user's question, never a supporting detail in the model's reply.
+    public static func subject(in flow: Flow, question: String, previous: String? = nil) -> (part: Int, name: String)? {
+        let guide = VisualGuide(flow, text: question)
+        if guide.links.count == 1, let link = guide.links.first {
+            return (link.part, String(question[link.range]).lowercased())
+        }
+        guard guide.links.isEmpty, let previous,
+            question.lowercased().contains(
+                /^(?:and )?(?:(?:why|how|what|where) (?:does|did|is|can|would) |(?:tell me about|explain|describe|does|could|would) )?(?:it|that one|this one)\b/
+            ),
+            !question.lowercased().contains(/\bother\b/)
+        else { return nil }
+        let prior = VisualGuide(flow, text: previous)
+        guard prior.links.count == 1, let link = prior.links.first,
+            link.range == previous.startIndex..<previous.endIndex
+        else { return nil }
+        return (link.part, previous)
     }
 
     init(text: String, names: [[String]]) {

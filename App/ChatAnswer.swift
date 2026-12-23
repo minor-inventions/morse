@@ -48,82 +48,51 @@ private struct AnswerInk: TextRenderer {
     }
 }
 
-/// A temporary selection belongs only to this inline revision. It never edits the
-/// drawing, the export, the lesson cursor or the context sent on a follow-up.
+/// Passive cues never edit the drawing, export or lesson cursor.
 struct GuidedAnswer: View {
     let visual: VisualAttachment
     let canvas: VisualPanel
     let latest: Bool
     let previous: [VisualAttachment]
     let reduced: Bool
-    @State private var selected: Int?
-    @State private var manual = false
+    @State private var highlighted: Int?
     @Environment(\.accessibilityReduceMotion) private var systemReduced
 
     var body: some View {
         let comparison = latest ? canvas.comparison : InlineComparison()
         let displayed = previous.first { $0.flow.revision == comparison.revision } ?? visual
         let flow = displayed.flow
-        let available = latest && comparison.isCurrent && canvas.current?.revision != flow.revision
+        let available = latest && comparison.isCurrent && !canvas.floating
         let fresh =
             canvas.guideStart.map { $0.revision == flow.revision && ContinuousClock.now - $0.time < .seconds(1) }
             ?? false
+        let initial = available && canvas.current?.revision != flow.revision
         let reveal = VisualReveal(
             kind: flow.scene?.kind,
-            fresh: fresh && available && canvas.guideStart?.newDrawing == true,
+            fresh: fresh && initial && canvas.guideStart?.newDrawing == true,
             reduced: systemReduced || reduced)
-        let guide = VisualGuide(flow)
-        let links = available ? guide.links : []
+        let cue = canvas.emphasis.flatMap { $0.revision == flow.revision ? $0 : nil }
+        let enabled = available && !systemReduced && !reduced && (initial || cue != nil)
+        let start = enabled ? (cue?.time ?? canvas.guideStart?.time) : nil
         VStack(spacing: Look.Space.x8) {
-            ChatAnswer(text: linked(guide.text, links), animate: false)
-                .environment(
-                    \.openURL,
-                    OpenURLAction { url in
-                        guard let link = links.first(where: { destination($0.part) == url }) else { return .discarded }
-                        selected = manual && selected == link.part ? nil : link.part
-                        manual = true
-                        canvas.cue = UUID()
-                        return .handled
-                    })
+            ChatAnswer(text: AttributedString(flow.summary), animate: false)
             InlineVisual(
-                visual: displayed, canvas: canvas, latest: latest, guide: available ? selected : nil,
+                visual: displayed, canvas: canvas, latest: latest, guide: enabled ? highlighted : nil,
                 current: visual.flow, previous: previous, reveal: reveal
             )
             .id(flow.revision)
         }
-        .task(id: available && !systemReduced && !reduced) {
-            guard available, !systemReduced, !reduced, !manual,
-                fresh
-            else { return }
-            defer { if !manual { selected = nil } }
-            for link in links {
-                guard !manual, !Task.isCancelled else { return }
-                selected = link.part
-                // timing-ok: reading time for one linked phrase, interrupted by selection or dismissal.
-                try? await Task.sleep(for: .milliseconds(1750))
+        .task(id: start) {
+            highlighted = nil
+            guard let start, ContinuousClock.now - start < .seconds(1) else { return }
+            let parts = cue.map { [$0.part] } ?? (fresh ? VisualGuide(flow).links.map(\.part) : [])
+            for part in parts {
+                guard !Task.isCancelled else { return }
+                highlighted = part
+                // timing-ok: brief reading cue, interrupted by the next question or dismissal.
+                try? await Task.sleep(for: .milliseconds(cue == nil ? 1750 : 3200))
             }
+            if !Task.isCancelled { highlighted = nil }
         }
-    }
-
-    private func destination(_ part: Int) -> URL? { URL(string: "morse-guide://part/\(part)") }
-
-    private func linked(_ text: String, _ links: [VisualGuide.Link]) -> AttributedString {
-        var result = AttributedString()
-        var cursor = text.startIndex
-        for link in links {
-            result += AttributedString(text[cursor..<link.range.lowerBound])
-            var term = AttributedString(text[link.range])
-            let color =
-                visual.flow.scene?.kind == .airfoil && link.part == 2
-                ? Look.Artwork.gold : (link.part == 0 ? Look.Artwork.sky : Look.visualLine)
-            term.link = destination(link.part)
-            term.foregroundColor = color
-            term.underlineStyle = .single
-            if selected == link.part { term.backgroundColor = color.opacity(0.24) }
-            result += term
-            cursor = link.range.upperBound
-        }
-        result += AttributedString(text[cursor...])
-        return result
     }
 }

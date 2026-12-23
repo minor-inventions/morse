@@ -1,6 +1,7 @@
 import Foundation
 import MorseModels
 import MorseShell
+import MorseVisuals
 
 extension DoCoordinator {
     /// The active canvas already had a chance to consume a control command.
@@ -30,7 +31,11 @@ extension DoCoordinator {
         }
         if direct == .draw
             || (original == .explain && IntentPrior.surface(text) == nil && direct == nil
-                && AssistantIntent.referencesDrawing(text))
+                && (AssistantIntent.referencesDrawing(text)
+                    || (fromChat
+                        && inline.map {
+                            VisualGuide.subject(in: $0, question: text, previous: conversation.topic) != nil
+                        } == true)))
         {
             let route: VisualRoute = direct == .draw ? .draw : .explain
             return renderVisual(
