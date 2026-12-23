@@ -62,4 +62,4 @@ nothing opened. Measured.
 4. Run DuplexCUA-Bench. It needs its terms accepted and a spare Mac on macOS 26 with about 80 GB free after a 23 GB download.
 5. Keep AgentNet for the day we train a model, with its instructions rewritten as speech.
 
-Phrases: Firefox Voice (Mozilla, MPL-2.0) and MASSIVE (Amazon, CC BY 4.0), unchanged.
+Phrases: Firefox Voice (Mozilla, MPL-2.0), with "query" made "jazz" in one, and MASSIVE (Amazon, CC BY 4.0), unchanged.
