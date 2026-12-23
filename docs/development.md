@@ -805,7 +805,19 @@ dialog (a permission or password prompt) covers the page and fails every run beh
 suite stops when one stays up for 5 s, names the process showing it and its buttons, and leaves
 it for you to answer; it looks through Accessibility, so it can miss one. When it
 ends, or on ⌃C, Morse Dev quits, since it would go on tracing. `just live-do "<request>"` says
-one request the same way. Run it before landing a change to Do it.
+one request the same way. Run it before landing a change to Do it. The `cal-` tasks ask about
+the Mac's real calendars and pass by finishing: check the replies against Calendar yourself.
+`--screen-only` leaves the calendar commands out of the planner's prompt for that launch, so the
+same tasks run through the screen loop for a comparison.
+
+`just planner-calendar 3` answers two calendar questions both ways with Morse Dev's ChatGPT
+plan: through `calendar find` on made-up events held in memory (no real calendar is read and no
+picture goes online), and through the screen loop on a disposable Chrome day view of the same
+events, which starts today so the planner pages to the day itself. Only that window goes to the
+planner. Each `CAL` row gives milliseconds to the answer, model calls, whether the answer named
+what it had to, the model and the outcome; `ANSWER` rows give the made-up answer. The screen loop
+needs the Mac unlocked: on a locked Mac its rows read `locked`. Launched from a terminal without
+Accessibility, Morse Dev inherits that; `open` it instead (see `CalendarBenchmark.swift`).
 
 ## Releases
 

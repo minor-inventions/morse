@@ -192,7 +192,7 @@ struct Suite {
     }
 
     /// Runs every task `runs` times; true when every run passed.
-    func run(runs: Int, only: Set<String>?, decider: String?, drive: Bool, json: String?) -> Bool {
+    func run(runs: Int, only: Set<String>?, decider: String?, drive: Bool, screenOnly: Bool, json: String?) -> Bool {
         let all = load()
         let unknown = (only ?? []).subtracting(all.map(\.id))
         guard unknown.isEmpty else {
@@ -206,7 +206,10 @@ struct Suite {
         let saved = Bundle(path: app)?.bundleIdentifier.map(Saved.init) ?? Saved("fyi.savi.morse.dev")
         let used = decider ?? saved["decisionModel"] ?? "off"
         let mode = drive || saved["doDriveMode"] == "1" ? "Drive" : "Background"
-        launch(app, settings: (decider.map { ["-decisionModel", $0] } ?? []) + (drive ? ["-doDriveMode", "YES"] : []))
+        launch(
+            app,
+            settings: (decider.map { ["-decisionModel", $0] } ?? []) + (drive ? ["-doDriveMode", "YES"] : [])
+                + (screenOnly ? ["-doAppControls", "NO"] : []))
         defer { finish() }
         browserWindow = BrowserWindow.open()
         if browserWindow == nil { print("The default browser isn't Chrome: pages the runs open stay open.") }

@@ -19,7 +19,7 @@ public struct AgentRun: Sendable {
     public let trace: LiveTrace?
     /// A request `QuickCommand` reads ("open gmail") is opened at once, with no look or planner.
     public let quick: Bool
-    private let richAnswer: Bool
+    let richAnswer: Bool
     private let appSearch: AppSearch?
     public typealias ShowFiles = @MainActor @Sendable (FileRequest) -> Void
     private let showFiles: ShowFiles?
@@ -114,6 +114,7 @@ public struct AgentRun: Sendable {
         var corrections: [String] = []
         // What the last look saw, when steps ran on it since: the next look waits for the screen.
         var acted: Sight?
+        var lookedUp = quick ? calendarLookup() : nil  // A calendar question is looked up before the first call.
         // If a reply races the last turn, either take it or tell the composer it was too late.
         while turn < turns || replies?.finishIfEmpty() == false {
             try Task.checkCancellation()
@@ -138,12 +139,7 @@ public struct AgentRun: Sendable {
                 // An earlier step alone cannot satisfy a later request.
                 state.performed = 0
             }
-            let request = PlannerTurn(
-                instructions: PlannerPrompt.instructions(
-                    background: executor.reachesBehind, richAnswer: richAnswer, readOnly: executor.readOnly),
-                text: PlannerPrompt.turn(
-                    task: task, observation: observation, steps: state.steps, reachesBehind: executor.reachesBehind),
-                frame: observation.frame, corrections: corrections)
+            let request = try await state.request(observation, corrections: corrections, lookingUp: &lookedUp)
             let reply = try await read(request, on: observation, state: &state)
             acted = reply.tally.settleTarget(observation)
             if case .finished(let summary) = reply.outcome { return .done(summary) }
@@ -259,7 +255,7 @@ public struct AgentRun: Sendable {
     }
 
     /// What a line leaves the run to do.
-    fileprivate enum Outcome: Equatable {
+    enum Outcome: Equatable {
         /// Read the reply's next line.
         case next
         /// `done`: the task is complete.
@@ -327,7 +323,7 @@ public struct AgentRun: Sendable {
         }
 
         /// Runs one line.
-        fileprivate mutating func handle(_ line: PlannedLine, on observation: Sight, tally: inout ReplyTally)
+        mutating func handle(_ line: PlannedLine, on observation: Sight, tally: inout ReplyTally)
             async throws
             -> Outcome
         {
@@ -361,16 +357,14 @@ public struct AgentRun: Sendable {
                 // The gate, when there is one, says how long it and its countdown held the step.
                 let gate = GateClock()
                 do {
-                    let effect = try await GateClock.$current.withValue(gate) {
-                        try await run.perform(command, on: observation, tally: tally)
-                    }
+                    let (effect, readout) = try await run.reading(command, on: observation, tally: tally, gate: gate)
                     // Measured before any timing is written, so a slow disk doesn't count.
                     let (took, finished) = (Self.ms(clock.now - starting - gate.held), at)
                     marks(gate, verb: command.verb, at: finished)
                     record(.command, verb: command.verb, took: took, at: finished) {
                         .ran(command, line: text, effect: effect, at: $0)
                     }
-                    remember(PlannerPrompt.step(text, command, observation, run.executor))
+                    remember(PlannerPrompt.step(text, command, observation, run.executor) + readout)
                     if run.executor.isLive, case .open(let target) = command { await run.observer.follow(target) }
                 } catch let refusal as StepRefusal {
                     marks(gate, verb: command.verb)
