@@ -668,8 +668,9 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   mode a click, keystroke or other unverified input blocks `done` until the planner
   receives a new observation. The planner judges the outcome and can be wrong.
   Each command still goes through the gate. Before every step that could commit (a
-  click or press on anything, Return, Space, Delete, a shortcut outside the everyday ones,
-  typing outside a text field or ending in a return), the safety gate (`SafetyGate.swift`)
+  click or press on anything but a click into a text field, Return outside a search field,
+  Space, Delete, a shortcut outside the everyday ones, typing outside a text field or ending
+  in a return outside a search field), the safety gate (`SafetyGate.swift`)
   reads what's under the point in the window that gets it, or focused, through Accessibility
   and asks the risk rules, then the decision model; a step either flags waits on a 3 s
   countdown in the pill or, with the card open, the last chat row. Clicking × cancels the action
@@ -679,7 +680,7 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   stops the request. In Drive mode, the user's input other than Esc (distinguished by
   `morseInputTag`) takes over. Drive's keys go only to the app worked in while it's in front, posted to its process so
   Morse's own hotkeys (Esc, its keys) never take one as the user's. Background mode posts
-  through the pinned, verified Cua Driver (ADR 0087); a lost answer after input ends the run
+  through the pinned, verified Cua Driver (ADR 0091); a lost answer after input ends the run
   and the input is never resent. Logs keep step names and milliseconds only.
 - *OpenRouter routing.* The account can allow Safety Retention even with `provider.zdr`.
   Morse intersects the model catalog with `/endpoints/zdr`, allowing only tags with

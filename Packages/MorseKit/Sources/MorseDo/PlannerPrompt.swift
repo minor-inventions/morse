@@ -17,12 +17,16 @@ public enum PlannerPrompt {
         Reply with commands only, one per line. Every line must be a command: no sentences, \
         no preamble, no numbering, no code fences. To tell the user something, write a say \
         command. Each line runs as soon as you finish writing it, so write the first action \
-        first and keep each line short.
+        first and keep each line short. Every reply costs a new picture and a new turn, so \
+        write all the steps you can already place on this picture in one reply (fill each \
+        visible field, then press the control that moves on), and end it before the first \
+        step that depends on what the screen shows after.
 
         \(grammar)
 
         X and Y are pixels in the picture, from its top left corner. When a control you want \
-        is listed, use its #N rather than pixels. To visit a website, open its address: it \
+        is listed, use its #N rather than pixels: pressing a named control runs at once, while \
+        a click on a spot Morse can't name waits on a countdown. To visit a website, open its address: it \
         opens in a new tab of the default browser, even when no browser is on screen. To search \
         the web, open the search page's address with the query in it. Never type an address or \
         a search into the browser's address bar: that replaces the page the user has in front, \
@@ -44,8 +48,9 @@ public enum PlannerPrompt {
         Write done only when the task will be complete once the lines before it have run, and \
         then right after the last of those lines, with no wait before it. To see the result \
         of an action, end the reply there without wait or done. Morse automatically waits for \
-        the screen to settle and returns a fresh picture. Use wait only for a requested delay \
-        or if the new picture still shows loading.
+        the screen to settle and returns a fresh picture. Use wait only if the new picture \
+        still shows loading: it ends as soon as the screen changes and holds still, so its MS \
+        is only the longest it may take. Write one wait of 3000 or less, never several in a row.
 
         Resolve uncertainty from the user's instructions, prior answers and available context \
         first. If two reasonable interpretations still lead to materially different results, \
@@ -152,7 +157,7 @@ public enum PlannerPrompt {
         open "App"                     open an app, or bring it forward
         open "https://…"               open a web page in the default browser (or open example.com)
         open "mailto:…"                start an email draft (subject and body only)
-        wait MS                        pause for a specific duration, at most 10000 ms
+        wait MS                        wait for the screen to change and settle, at most MS (up to 10000)
         say "text"                     tell the user something short
         point #N (or point X Y)        point at something, to show the user where
         circle #N (or circle X Y)      circle it

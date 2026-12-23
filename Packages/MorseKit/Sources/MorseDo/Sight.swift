@@ -66,6 +66,9 @@ public protocol Observer: Sendable {
     func follow(_ target: OpenTarget) async
     /// After steps ran on what `seen` showed: waits for the screen to settle before the next look.
     func settle(after seen: Sight) async
+    /// For `wait`: true once the screen differs from what `seen` showed and has held still,
+    /// within `cap`. False when it can't tell: the wait's own pause runs out then.
+    func changed(after seen: Sight, within cap: Duration) async -> Bool
     /// Throws `AgentError.privateScreen` when a password shows now. Reads nothing else.
     func check() async throws
 }
@@ -73,6 +76,7 @@ public protocol Observer: Sendable {
 extension Observer {
     public func follow(_ target: OpenTarget) async {}
     public func settle(after seen: Sight) async {}
+    public func changed(after seen: Sight, within cap: Duration) async -> Bool { false }
     public func check() async throws {}
 }
 

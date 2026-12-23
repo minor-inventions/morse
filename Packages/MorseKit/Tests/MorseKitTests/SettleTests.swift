@@ -8,17 +8,17 @@ import Testing
 @testable import MorseDo
 
 /// A clock whose sleeps pass at once, moving its time on.
-private final class SkippingClock: Sleeper {
+final class SkippingClock: Sleeper {
     let elapsed = Mutex(Duration.zero)
     private let start = ContinuousClock.now
     var now: ContinuousClock.Instant { start + elapsed.withLock { $0 } }
     func sleep(for duration: Duration) async throws { elapsed.withLock { $0 += duration } }
 }
 
-private func glance(_ level: UInt8) -> Glance { Glance(levels: [UInt8](repeating: level, count: 64 * 40)) }
+func glance(_ level: UInt8) -> Glance { Glance(levels: [UInt8](repeating: level, count: 64 * 40)) }
 
 /// Glances in order, the last one again once they run out; counts how many were taken.
-private final class Glances: Sendable {
+final class Glances: Sendable {
     let queue: Mutex<[Glance?]>
     let taken = Mutex(0)
     init(_ list: [Glance?]) { queue = Mutex(list) }

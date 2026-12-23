@@ -512,7 +512,7 @@ milliseconds, never text.
 - `Packages/MorseKit/Sources/MorseDo/` is the computer-use agent behind ⌃⇧Space: the line
   command grammar and its streaming parser, the planner's turn, the run, the dry run, the
   live executor (Background mode through Cua Driver, Drive mode with real input, `open`) and
-  the safety gate before it (ADR 0087). `AgentSession` is one request in the app, and `PushToTalk` the key's take before it. `just do --dry-run --text "…"`
+  the safety gate before it (ADR 0091). `AgentSession` is one request in the app, and `PushToTalk` the key's take before it. `just do --dry-run --text "…"`
   runs it from a terminal, `--live`/`--drive` carry it out.
 - `Packages/MorseKit/Sources/MorseDecide/` answers the assistant's quick typed checks (was
   that said to Morse, which thing, did the step work, is it risky, is the plan stale): rules
@@ -813,7 +813,9 @@ snapshots.
 Dev with `say` in place of the mic, three runs each, on the real screen with the planner picked
 in Settings. It prints whether each run ended as expected with the right page in front, and a
 table of each phase from the key's release (transcript, observe, the planner's first byte and
-first line, the gate, the first step) as medians, read from `agent-steps.jsonl`. A run that
+first line, the gate, the first step) and of whole-run totals (time from each request to its
+reply's first line, countdowns, `wait` lines, turns) as medians, read from `agent-steps.jsonl`.
+The `form` task (two pages, the second slow to load) is the multi-turn one. A run that
 fails prints its trace: the planner's lines and what came of each, which only live-test builds
 write, to live-do's own temporary folder, deleted once read. Once a run has read the calendar, the trace
 leaves out the planner's words. The suite works in a new Chrome

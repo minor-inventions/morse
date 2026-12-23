@@ -40,6 +40,10 @@ enum Timings {
         var firstStep: Int?
         var end: Int?
         var turns = 0
+        /// Whole-run totals: request to each reply's first line, countdowns, `wait` lines.
+        var model: Int?
+        var countdowns = 0
+        var waits = 0
 
         init() {}
 
@@ -54,6 +58,19 @@ enum Timings {
             firstLine = first("first_line")?["at"] as? Int
             end = steps.last?["at"] as? Int
             turns = steps.compactMap { $0["turn"] as? Int }.max() ?? 0
+            var asked: Int?
+            for step in steps {
+                let at = step["at"] as? Int ?? 0
+                switch step["step"] as? String {
+                case "request": asked = at
+                case "first_line":
+                    if let since = asked { model = (model ?? 0) + at - since }
+                    asked = nil
+                case "countdown": countdowns += step["took"] as? Int ?? 0
+                case "command" where step["verb"] as? String == "wait": waits += step["took"] as? Int ?? 0
+                default: break
+                }
+            }
             guard
                 let index = steps.firstIndex(where: {
                     $0["step"] as? String == "command" && Timings.acting.contains($0["verb"] as? String ?? "")
@@ -70,12 +87,15 @@ enum Timings {
         }
 
         static let columns = [
-            "transcript", "observe", "first byte", "first line", "gate", "step", "first step done", "end",
+            "transcript", "observe", "first byte", "first line", "gate", "step", "first step done", "end", "model",
+            "countdowns", "waits", "turns",
         ]
-        var values: [Int?] { [transcript, observe, firstByte, firstLine, gate, step, firstStep, end] }
+        var values: [Int?] {
+            [transcript, observe, firstByte, firstLine, gate, step, firstStep, end, model, countdowns, waits, turns]
+        }
 
         var written: String {
-            let parts = zip(Self.columns, values).compactMap { name, value in value.map { "\(name) \($0)" } }
+            let parts = zip(Self.columns, values).dropLast().compactMap { name, value in value.map { "\(name) \($0)" } }
             return parts.joined(separator: " · ") + " ms, \(turns) turn\(turns == 1 ? "" : "s") (\(planner))"
         }
 
@@ -294,7 +314,8 @@ struct Suite {
         }
         let planners = Set(results.map { $0.row.planner }.filter { !$0.isEmpty })
         print(
-            "\nMedians of the runs that passed, in ms from key release. Planner: "
+            "\nMedians of the runs that passed, in ms from key release (model, countdowns and waits are "
+                + "whole-run totals; turns a count). Planner: "
                 + "\(planners.sorted().joined(separator: ", ")); decision model: \(used); \(mode) mode.")
         print(
             "Pages this suite opened in the browser: \(opened), "

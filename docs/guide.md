@@ -888,8 +888,9 @@ in a new tab, not over the page you have in front. A line Morse can't read is sk
 guessed at; when it was meant as a step (a command with something wrong, or `#39` with its
 command left out), the clicks, typing and keys after it wait for the next look. After a step
 that changes the screen, Morse waits for the screen to settle (at most 1.5 s) before the
-next look. Each request has a budget of 10 turns. If you ask for a pause after a step, Morse checks
-for changes during the pause. In Background mode, Morse can watch the front window briefly
+next look. Each request has a budget of 10 turns. When the planner waits for a page that's
+still loading, the wait ends as soon as the screen changes and holds still; the time it gives is
+only the longest it can take. In Background mode, Morse can watch the front window briefly
 between steps and the next look. It compares small grayscale images of that window locally and stops
 watching before taking the next display picture. When you switch apps or the window moves
 or closes, Morse checks the display instead. A turn interrupted by your correction gets
@@ -1046,7 +1047,9 @@ badly, the step counts down. With None, a step the rules can't judge (a key like
 letter outside a text field, a typed return, typing that replaces all the text already in a
 multi-line field,
 a point or control without a name of its own Accessibility can read, not just a page's,
-group's, list's or row's around it) counts down.
+group's, list's or row's around it) counts down. Steps that can't commit never count down: a
+click into a text field, typing into one without a return, and Return in a search field (not
+the browser's address bar).
 `just decide-eval` scores the rules and the model on a labelled set (`evals/decisions/`).
 
 ## Privacy

@@ -58,7 +58,7 @@ stands; update it in the PR that changes it.
 - **Stage 3, Do it:** built. Hold ⌃⇧Space, say what to do, let go: the planner (the
   assistant's model) sees the whole screen and the front app's numbered controls and streams
   one command per line, each run as it arrives (`MorseDo`). Background mode acts through Cua
-  Driver without taking the pointer (ADR 0087); Drive mode is opt-in. A safety gate before
+  Driver without taking the pointer (ADR 0091); Drive mode is opt-in. A safety gate before
   every step that could commit asks Morse's rules, then the decision model, and a send,
   delete or payment (or, with no decision model, a step the rules can't judge) waits on a
   3-second countdown. Esc twice stops. It replaced Control's fixed command parser.
