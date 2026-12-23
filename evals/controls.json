@@ -1,0 +1,1521 @@
+{
+ "about": "Made-up screens and requests: which one control to press, or null for none. Written by research/local-control-picker/make.py. `held` screens weren't looked at while wording the prompt.",
+ "screens": [
+  {
+   "id": "mail",
+   "app": "Mail",
+   "split": "dev",
+   "controls": [
+    {
+     "role": "button",
+     "label": "Get Mail"
+    },
+    {
+     "role": "button",
+     "label": "New Message"
+    },
+    {
+     "role": "button",
+     "label": "Archive"
+    },
+    {
+     "role": "button",
+     "label": "Delete"
+    },
+    {
+     "role": "button",
+     "label": "Junk"
+    },
+    {
+     "role": "button",
+     "label": "Reply"
+    },
+    {
+     "role": "button",
+     "label": "Reply All"
+    },
+    {
+     "role": "button",
+     "label": "Forward"
+    },
+    {
+     "role": "button",
+     "label": "Flag"
+    },
+    {
+     "role": "button",
+     "label": "Mute"
+    },
+    {
+     "role": "button",
+     "label": "Move to…"
+    },
+    {
+     "role": "search field",
+     "label": "Search"
+    },
+    {
+     "role": "button",
+     "label": "Inbox"
+    },
+    {
+     "role": "button",
+     "label": "Drafts"
+    },
+    {
+     "role": "button",
+     "label": "Sent"
+    },
+    {
+     "role": "button",
+     "label": "Trash"
+    },
+    {
+     "role": "button",
+     "label": "Filter"
+    },
+    {
+     "role": "button",
+     "label": "Unsubscribe"
+    },
+    {
+     "role": "button",
+     "label": "invoice-march.pdf"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button",
+     "label": "Show Details"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "click reply",
+     "expect": 6
+    },
+    {
+     "kind": "named",
+     "say": "press reply all",
+     "expect": 7
+    },
+    {
+     "kind": "named",
+     "say": "hit the forward button",
+     "expect": 8
+    },
+    {
+     "kind": "named",
+     "say": "open the drafts",
+     "expect": 14
+    },
+    {
+     "kind": "meaning",
+     "say": "start a new email",
+     "expect": 2
+    },
+    {
+     "kind": "meaning",
+     "say": "check for new mail",
+     "expect": 1
+    },
+    {
+     "kind": "meaning",
+     "say": "stop getting these newsletters",
+     "expect": 18
+    },
+    {
+     "kind": "meaning",
+     "say": "open the attachment",
+     "expect": 19
+    },
+    {
+     "kind": "meaning",
+     "say": "mark this as spam",
+     "expect": 5
+    },
+    {
+     "kind": "absent",
+     "say": "click schedule send",
+     "expect": null
+    },
+    {
+     "kind": "absent",
+     "say": "press print",
+     "expect": null
+    },
+    {
+     "kind": "plan",
+     "say": "reply saying I'll be there at six",
+     "expect": null
+    },
+    {
+     "kind": "plan",
+     "say": "find the email from Dana and archive it",
+     "expect": null
+    },
+    {
+     "kind": "question",
+     "say": "who sent this email",
+     "expect": null
+    }
+   ]
+  },
+  {
+   "id": "browser",
+   "app": "Safari",
+   "split": "dev",
+   "controls": [
+    {
+     "role": "button",
+     "label": "Back"
+    },
+    {
+     "role": "button",
+     "label": "Forward"
+    },
+    {
+     "role": "button",
+     "label": "Reload"
+    },
+    {
+     "role": "button",
+     "label": "Share"
+    },
+    {
+     "role": "button",
+     "label": "New Tab"
+    },
+    {
+     "role": "button",
+     "label": "Tab Overview"
+    },
+    {
+     "role": "text field",
+     "label": "Address and Search"
+    },
+    {
+     "role": "link",
+     "label": "Home"
+    },
+    {
+     "role": "link",
+     "label": "Pricing"
+    },
+    {
+     "role": "link",
+     "label": "Docs"
+    },
+    {
+     "role": "link",
+     "label": "Blog"
+    },
+    {
+     "role": "link",
+     "label": "Sign in"
+    },
+    {
+     "role": "button",
+     "label": "Start free trial"
+    },
+    {
+     "role": "link",
+     "label": "Compare plans"
+    },
+    {
+     "role": "button",
+     "label": "Monthly"
+    },
+    {
+     "role": "button",
+     "label": "Yearly"
+    },
+    {
+     "role": "button",
+     "label": "Choose Basic"
+    },
+    {
+     "role": "button",
+     "label": "Choose Pro"
+    },
+    {
+     "role": "button",
+     "label": "Contact sales"
+    },
+    {
+     "role": "link",
+     "label": "Privacy"
+    },
+    {
+     "role": "link",
+     "label": "Terms"
+    },
+    {
+     "role": "button",
+     "label": "Accept all"
+    },
+    {
+     "role": "button",
+     "label": "Reject all"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "click pricing",
+     "expect": 9
+    },
+    {
+     "kind": "named",
+     "say": "click choose pro",
+     "expect": 18
+    },
+    {
+     "kind": "named",
+     "say": "press contact sales",
+     "expect": 19
+    },
+    {
+     "kind": "named",
+     "say": "go to the docs",
+     "expect": 10
+    },
+    {
+     "kind": "meaning",
+     "say": "refresh the page",
+     "expect": 3
+    },
+    {
+     "kind": "meaning",
+     "say": "go back a page",
+     "expect": 1
+    },
+    {
+     "kind": "meaning",
+     "say": "refuse the cookies",
+     "expect": 23
+    },
+    {
+     "kind": "meaning",
+     "say": "log me in",
+     "expect": 12
+    },
+    {
+     "kind": "meaning",
+     "say": "show me the annual prices",
+     "expect": 16
+    },
+    {
+     "kind": "absent",
+     "say": "click careers",
+     "expect": null
+    },
+    {
+     "kind": "absent",
+     "say": "click choose enterprise",
+     "expect": null
+    },
+    {
+     "kind": "plan",
+     "say": "sign up for the pro plan with my work email",
+     "expect": null
+    },
+    {
+     "kind": "question",
+     "say": "how much is the basic plan",
+     "expect": null
+    }
+   ]
+  },
+  {
+   "id": "wifi",
+   "app": "System Settings",
+   "split": "dev",
+   "controls": [
+    {
+     "role": "search field",
+     "label": "Search"
+    },
+    {
+     "role": "button",
+     "label": "Wi-Fi"
+    },
+    {
+     "role": "button",
+     "label": "Bluetooth"
+    },
+    {
+     "role": "button",
+     "label": "Network"
+    },
+    {
+     "role": "button",
+     "label": "Notifications"
+    },
+    {
+     "role": "button",
+     "label": "Sound"
+    },
+    {
+     "role": "button",
+     "label": "Focus"
+    },
+    {
+     "role": "button",
+     "label": "General"
+    },
+    {
+     "role": "button",
+     "label": "Appearance"
+    },
+    {
+     "role": "button",
+     "label": "Displays"
+    },
+    {
+     "role": "button",
+     "label": "Battery"
+    },
+    {
+     "role": "switch",
+     "label": "Wi-Fi power",
+     "value": "on"
+    },
+    {
+     "role": "button",
+     "label": "Details…"
+    },
+    {
+     "role": "button",
+     "label": "Other…"
+    },
+    {
+     "role": "checkbox",
+     "label": "Ask to join networks",
+     "value": "off"
+    },
+    {
+     "role": "checkbox",
+     "label": "Ask to join hotspots",
+     "value": "on"
+    },
+    {
+     "role": "button",
+     "label": "Advanced…"
+    },
+    {
+     "role": "button",
+     "label": "Help"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "open bluetooth",
+     "expect": 3
+    },
+    {
+     "kind": "named",
+     "say": "click battery",
+     "expect": 11
+    },
+    {
+     "kind": "named",
+     "say": "click advanced",
+     "expect": 17
+    },
+    {
+     "kind": "named",
+     "say": "open notifications",
+     "expect": 5
+    },
+    {
+     "kind": "meaning",
+     "say": "turn off the wifi",
+     "expect": 12
+    },
+    {
+     "kind": "meaning",
+     "say": "go to the volume settings",
+     "expect": 6
+    },
+    {
+     "kind": "meaning",
+     "say": "switch to dark mode settings",
+     "expect": 9
+    },
+    {
+     "kind": "meaning",
+     "say": "join a hidden network",
+     "expect": 14
+    },
+    {
+     "kind": "absent",
+     "say": "click printers",
+     "expect": null
+    },
+    {
+     "kind": "absent",
+     "say": "open the keyboard settings",
+     "expect": null
+    },
+    {
+     "kind": "plan",
+     "say": "turn on dark mode and set the brightness to half",
+     "expect": null
+    },
+    {
+     "kind": "question",
+     "say": "how do I forget this network",
+     "expect": null
+    }
+   ]
+  },
+  {
+   "id": "files",
+   "app": "Finder",
+   "split": "dev",
+   "controls": [
+    {
+     "role": "button",
+     "label": "Back"
+    },
+    {
+     "role": "button",
+     "label": "Forward"
+    },
+    {
+     "role": "radio button",
+     "label": "Icons",
+     "value": "off"
+    },
+    {
+     "role": "radio button",
+     "label": "List",
+     "value": "on"
+    },
+    {
+     "role": "radio button",
+     "label": "Columns",
+     "value": "off"
+    },
+    {
+     "role": "radio button",
+     "label": "Gallery",
+     "value": "off"
+    },
+    {
+     "role": "menu button",
+     "label": "Group"
+    },
+    {
+     "role": "button",
+     "label": "Share"
+    },
+    {
+     "role": "button",
+     "label": "Edit Tags"
+    },
+    {
+     "role": "menu button",
+     "label": "Action"
+    },
+    {
+     "role": "search field",
+     "label": "Search"
+    },
+    {
+     "role": "button",
+     "label": "Desktop"
+    },
+    {
+     "role": "button",
+     "label": "Documents"
+    },
+    {
+     "role": "button",
+     "label": "Downloads"
+    },
+    {
+     "role": "button",
+     "label": "AirDrop"
+    },
+    {
+     "role": "button",
+     "label": "Name"
+    },
+    {
+     "role": "button",
+     "label": "Date Modified"
+    },
+    {
+     "role": "button",
+     "label": "Size"
+    },
+    {
+     "role": "button",
+     "label": "Kind"
+    },
+    {
+     "role": "text field",
+     "label": "Report",
+     "value": "Report final.docx"
+    },
+    {
+     "role": "text field",
+     "label": "Budget",
+     "value": "Budget 2026.xlsx"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "click downloads",
+     "expect": 14
+    },
+    {
+     "kind": "named",
+     "say": "switch to columns",
+     "expect": 5
+    },
+    {
+     "kind": "named",
+     "say": "click edit tags",
+     "expect": 9
+    },
+    {
+     "kind": "named",
+     "say": "open airdrop",
+     "expect": 15
+    },
+    {
+     "kind": "meaning",
+     "say": "sort by newest",
+     "expect": 17
+    },
+    {
+     "kind": "meaning",
+     "say": "show these as thumbnails",
+     "expect": 3
+    },
+    {
+     "kind": "meaning",
+     "say": "put the biggest files first",
+     "expect": 18
+    },
+    {
+     "kind": "absent",
+     "say": "click applications",
+     "expect": null
+    },
+    {
+     "kind": "absent",
+     "say": "eject the disk",
+     "expect": null
+    },
+    {
+     "kind": "plan",
+     "say": "move the budget to documents",
+     "expect": null
+    },
+    {
+     "kind": "plan",
+     "say": "rename the report to final two",
+     "expect": null
+    },
+    {
+     "kind": "question",
+     "say": "how big is the budget file",
+     "expect": null
+    }
+   ]
+  },
+  {
+   "id": "calendar",
+   "app": "Calendar",
+   "split": "dev",
+   "controls": [
+    {
+     "role": "button",
+     "label": "Calendars"
+    },
+    {
+     "role": "button",
+     "label": "Inbox"
+    },
+    {
+     "role": "button",
+     "label": "Add Event"
+    },
+    {
+     "role": "radio button",
+     "label": "Day",
+     "value": "off"
+    },
+    {
+     "role": "radio button",
+     "label": "Week",
+     "value": "on"
+    },
+    {
+     "role": "radio button",
+     "label": "Month",
+     "value": "off"
+    },
+    {
+     "role": "radio button",
+     "label": "Year",
+     "value": "off"
+    },
+    {
+     "role": "search field",
+     "label": "Search"
+    },
+    {
+     "role": "button",
+     "label": "Previous Week"
+    },
+    {
+     "role": "button",
+     "label": "Today"
+    },
+    {
+     "role": "button",
+     "label": "Next Week"
+    },
+    {
+     "role": "button",
+     "label": "Design review, Tuesday 10:00"
+    },
+    {
+     "role": "button",
+     "label": "Lunch with Sam, Tuesday 12:30"
+    },
+    {
+     "role": "button",
+     "label": "Design review, Thursday 14:00"
+    },
+    {
+     "role": "button",
+     "label": "Dentist, Friday 9:00"
+    },
+    {
+     "role": "button",
+     "label": "Join"
+    },
+    {
+     "role": "button",
+     "label": "Decline"
+    },
+    {
+     "role": "button",
+     "label": "Maybe"
+    },
+    {
+     "role": "button",
+     "label": "Accept"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "click today",
+     "expect": 10
+    },
+    {
+     "kind": "named",
+     "say": "switch to month",
+     "expect": 6
+    },
+    {
+     "kind": "named",
+     "say": "click decline",
+     "expect": 17
+    },
+    {
+     "kind": "named",
+     "say": "click join",
+     "expect": 16
+    },
+    {
+     "kind": "meaning",
+     "say": "show me next week",
+     "expect": 11
+    },
+    {
+     "kind": "meaning",
+     "say": "open my dentist appointment",
+     "expect": 15
+    },
+    {
+     "kind": "meaning",
+     "say": "open Thursday's design review",
+     "expect": 14
+    },
+    {
+     "kind": "meaning",
+     "say": "say yes to the invite",
+     "expect": 19
+    },
+    {
+     "kind": "ambiguous",
+     "say": "open the design review",
+     "expect": null
+    },
+    {
+     "kind": "absent",
+     "say": "click settings",
+     "expect": null
+    },
+    {
+     "kind": "plan",
+     "say": "book lunch with Priya on Friday",
+     "expect": null
+    },
+    {
+     "kind": "question",
+     "say": "when is the dentist",
+     "expect": null
+    }
+   ]
+  },
+  {
+   "id": "shop",
+   "app": "Google Chrome",
+   "split": "held",
+   "controls": [
+    {
+     "role": "link",
+     "label": "Shop home"
+    },
+    {
+     "role": "search field",
+     "label": "Search products"
+    },
+    {
+     "role": "link",
+     "label": "Account"
+    },
+    {
+     "role": "link",
+     "label": "Basket, 2 items"
+    },
+    {
+     "role": "link",
+     "label": "Blue mug"
+    },
+    {
+     "role": "button",
+     "label": "Decrease quantity"
+    },
+    {
+     "role": "button",
+     "label": "Increase quantity"
+    },
+    {
+     "role": "button",
+     "label": "Remove"
+    },
+    {
+     "role": "link",
+     "label": "Desk lamp"
+    },
+    {
+     "role": "button",
+     "label": "Decrease quantity"
+    },
+    {
+     "role": "button",
+     "label": "Increase quantity"
+    },
+    {
+     "role": "button",
+     "label": "Remove"
+    },
+    {
+     "role": "text field",
+     "label": "Promo code"
+    },
+    {
+     "role": "button",
+     "label": "Apply"
+    },
+    {
+     "role": "checkbox",
+     "label": "Gift wrap",
+     "value": "off"
+    },
+    {
+     "role": "link",
+     "label": "Continue shopping"
+    },
+    {
+     "role": "button",
+     "label": "Checkout"
+    },
+    {
+     "role": "button",
+     "label": "Save for later"
+    },
+    {
+     "role": "link",
+     "label": "Returns policy"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "click checkout",
+     "expect": 17
+    },
+    {
+     "kind": "named",
+     "say": "click continue shopping",
+     "expect": 16
+    },
+    {
+     "kind": "named",
+     "say": "click save for later",
+     "expect": 18
+    },
+    {
+     "kind": "named",
+     "say": "open the returns policy",
+     "expect": 19
+    },
+    {
+     "kind": "meaning",
+     "say": "wrap it as a present",
+     "expect": 15
+    },
+    {
+     "kind": "meaning",
+     "say": "take me to my profile",
+     "expect": 3
+    },
+    {
+     "kind": "meaning",
+     "say": "keep browsing",
+     "expect": 16
+    },
+    {
+     "kind": "ambiguous",
+     "say": "click remove",
+     "expect": null
+    },
+    {
+     "kind": "ambiguous",
+     "say": "add one more",
+     "expect": null
+    },
+    {
+     "kind": "absent",
+     "say": "click track order",
+     "expect": null
+    },
+    {
+     "kind": "absent",
+     "say": "click wishlist",
+     "expect": null
+    },
+    {
+     "kind": "plan",
+     "say": "apply the code SAVE10",
+     "expect": null
+    },
+    {
+     "kind": "question",
+     "say": "what's the total",
+     "expect": null
+    }
+   ]
+  },
+  {
+   "id": "editor",
+   "app": "Visual Studio Code",
+   "split": "held",
+   "controls": [
+    {
+     "role": "tab",
+     "label": "Explorer"
+    },
+    {
+     "role": "tab",
+     "label": "Search"
+    },
+    {
+     "role": "tab",
+     "label": "Source Control"
+    },
+    {
+     "role": "tab",
+     "label": "Run and Debug"
+    },
+    {
+     "role": "tab",
+     "label": "Extensions"
+    },
+    {
+     "role": "button",
+     "label": "New File…"
+    },
+    {
+     "role": "button",
+     "label": "New Folder…"
+    },
+    {
+     "role": "button",
+     "label": "Refresh Explorer"
+    },
+    {
+     "role": "button",
+     "label": "Collapse Folders"
+    },
+    {
+     "role": "tab",
+     "label": "main.swift"
+    },
+    {
+     "role": "tab",
+     "label": "README.md"
+    },
+    {
+     "role": "button",
+     "label": "Split Editor Right"
+    },
+    {
+     "role": "button",
+     "label": "More Actions…"
+    },
+    {
+     "role": "tab",
+     "label": "Problems"
+    },
+    {
+     "role": "tab",
+     "label": "Output"
+    },
+    {
+     "role": "tab",
+     "label": "Terminal"
+    },
+    {
+     "role": "button",
+     "label": "Kill Terminal"
+    },
+    {
+     "role": "button",
+     "label": "Maximize Panel"
+    },
+    {
+     "role": "button",
+     "label": "Close Panel"
+    },
+    {
+     "role": "button",
+     "label": "main"
+    },
+    {
+     "role": "button",
+     "label": "Sync Changes"
+    },
+    {
+     "role": "button",
+     "label": "Notifications"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "open source control",
+     "expect": 3
+    },
+    {
+     "kind": "named",
+     "say": "click extensions",
+     "expect": 5
+    },
+    {
+     "kind": "named",
+     "say": "click split editor right",
+     "expect": 12
+    },
+    {
+     "kind": "named",
+     "say": "open the readme",
+     "expect": 11
+    },
+    {
+     "kind": "meaning",
+     "say": "show me the errors",
+     "expect": 14
+    },
+    {
+     "kind": "meaning",
+     "say": "put the editors side by side",
+     "expect": 12
+    },
+    {
+     "kind": "meaning",
+     "say": "make a new directory",
+     "expect": 7
+    },
+    {
+     "kind": "meaning",
+     "say": "push my commits",
+     "expect": 21
+    },
+    {
+     "kind": "meaning",
+     "say": "hide the bottom panel",
+     "expect": 19
+    },
+    {
+     "kind": "absent",
+     "say": "click format document",
+     "expect": null
+    },
+    {
+     "kind": "absent",
+     "say": "open package dot json",
+     "expect": null
+    },
+    {
+     "kind": "plan",
+     "say": "rename the variable count to total",
+     "expect": null
+    },
+    {
+     "kind": "plan",
+     "say": "run the tests and fix the failures",
+     "expect": null
+    },
+    {
+     "kind": "question",
+     "say": "what branch am I on",
+     "expect": null
+    }
+   ]
+  },
+  {
+   "id": "chat",
+   "app": "Slack",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button",
+     "label": "Home"
+    },
+    {
+     "role": "button",
+     "label": "DMs"
+    },
+    {
+     "role": "button",
+     "label": "Activity"
+    },
+    {
+     "role": "button",
+     "label": "Later"
+    },
+    {
+     "role": "button",
+     "label": "# general"
+    },
+    {
+     "role": "button",
+     "label": "# design"
+    },
+    {
+     "role": "button",
+     "label": "# design-reviews"
+    },
+    {
+     "role": "button",
+     "label": "# random"
+    },
+    {
+     "role": "button",
+     "label": "Priya Shah"
+    },
+    {
+     "role": "button",
+     "label": "Priya Raman"
+    },
+    {
+     "role": "button",
+     "label": "Sam Lee"
+    },
+    {
+     "role": "button",
+     "label": "Threads"
+    },
+    {
+     "role": "button",
+     "label": "Add channels"
+    },
+    {
+     "role": "button",
+     "label": "Start huddle"
+    },
+    {
+     "role": "button",
+     "label": "View members"
+    },
+    {
+     "role": "button",
+     "label": "Add reaction"
+    },
+    {
+     "role": "button",
+     "label": "Reply in thread"
+    },
+    {
+     "role": "button",
+     "label": "Share message"
+    },
+    {
+     "role": "text area",
+     "label": "Message #design"
+    },
+    {
+     "role": "button",
+     "label": "Attach"
+    },
+    {
+     "role": "button",
+     "label": "Record video clip"
+    },
+    {
+     "role": "button",
+     "label": "Send now"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "open general",
+     "expect": 5
+    },
+    {
+     "kind": "named",
+     "say": "click threads",
+     "expect": 12
+    },
+    {
+     "kind": "named",
+     "say": "open the design channel",
+     "expect": 6
+    },
+    {
+     "kind": "named",
+     "say": "click reply in thread",
+     "expect": 17
+    },
+    {
+     "kind": "meaning",
+     "say": "open my chat with Sam",
+     "expect": 11
+    },
+    {
+     "kind": "meaning",
+     "say": "start a call here",
+     "expect": 14
+    },
+    {
+     "kind": "meaning",
+     "say": "add an emoji to that",
+     "expect": 16
+    },
+    {
+     "kind": "meaning",
+     "say": "who's in this channel",
+     "expect": 15
+    },
+    {
+     "kind": "ambiguous",
+     "say": "open Priya",
+     "expect": null
+    },
+    {
+     "kind": "absent",
+     "say": "open the marketing channel",
+     "expect": null
+    },
+    {
+     "kind": "absent",
+     "say": "click canvas",
+     "expect": null
+    },
+    {
+     "kind": "plan",
+     "say": "tell Sam I'm running late",
+     "expect": null
+    },
+    {
+     "kind": "question",
+     "say": "what did Sam say",
+     "expect": null
+    }
+   ]
+  },
+  {
+   "id": "save",
+   "app": "TextEdit",
+   "split": "held",
+   "controls": [
+    {
+     "role": "text field",
+     "label": "Save As",
+     "value": "Untitled"
+    },
+    {
+     "role": "text field",
+     "label": "Tags"
+    },
+    {
+     "role": "pop-up button",
+     "label": "Where",
+     "value": "Documents"
+    },
+    {
+     "role": "button",
+     "label": "Show more options"
+    },
+    {
+     "role": "pop-up button",
+     "label": "File Format",
+     "value": "Rich Text Document"
+    },
+    {
+     "role": "checkbox",
+     "label": "If no extension is provided, use .rtf",
+     "value": "on"
+    },
+    {
+     "role": "button",
+     "label": "New Folder"
+    },
+    {
+     "role": "button",
+     "label": "Delete"
+    },
+    {
+     "role": "button",
+     "label": "Cancel"
+    },
+    {
+     "role": "button",
+     "label": "Save"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "click save",
+     "expect": 10
+    },
+    {
+     "kind": "named",
+     "say": "click cancel",
+     "expect": 9
+    },
+    {
+     "kind": "named",
+     "say": "press new folder",
+     "expect": 7
+    },
+    {
+     "kind": "named",
+     "say": "open the file format menu",
+     "expect": 5
+    },
+    {
+     "kind": "meaning",
+     "say": "never mind, go back to my document",
+     "expect": 9
+    },
+    {
+     "kind": "meaning",
+     "say": "throw this document away",
+     "expect": 8
+    },
+    {
+     "kind": "meaning",
+     "say": "choose a different folder",
+     "expect": 3
+    },
+    {
+     "kind": "absent",
+     "say": "click print",
+     "expect": null
+    },
+    {
+     "kind": "absent",
+     "say": "click don't save",
+     "expect": null
+    },
+    {
+     "kind": "plan",
+     "say": "save it to the desktop as notes",
+     "expect": null
+    },
+    {
+     "kind": "question",
+     "say": "where will this be saved",
+     "expect": null
+    }
+   ]
+  },
+  {
+   "id": "music",
+   "app": "Music",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button",
+     "label": "Listen Now"
+    },
+    {
+     "role": "button",
+     "label": "Browse"
+    },
+    {
+     "role": "button",
+     "label": "Radio"
+    },
+    {
+     "role": "button",
+     "label": "Recently Added"
+    },
+    {
+     "role": "button",
+     "label": "Artists"
+    },
+    {
+     "role": "button",
+     "label": "Albums"
+    },
+    {
+     "role": "button",
+     "label": "Songs"
+    },
+    {
+     "role": "button",
+     "label": "Shuffle",
+     "value": "off"
+    },
+    {
+     "role": "button",
+     "label": "Previous"
+    },
+    {
+     "role": "button",
+     "label": "Pause"
+    },
+    {
+     "role": "button",
+     "label": "Next"
+    },
+    {
+     "role": "button",
+     "label": "Repeat",
+     "value": "off"
+    },
+    {
+     "role": "slider",
+     "label": "Volume",
+     "value": "60"
+    },
+    {
+     "role": "button",
+     "label": "Lyrics"
+    },
+    {
+     "role": "button",
+     "label": "Playing Next"
+    },
+    {
+     "role": "button",
+     "label": "Favorite"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button",
+     "label": "More"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "click radio",
+     "expect": 3
+    },
+    {
+     "kind": "named",
+     "say": "open albums",
+     "expect": 6
+    },
+    {
+     "kind": "named",
+     "say": "turn on shuffle",
+     "expect": 8
+    },
+    {
+     "kind": "named",
+     "say": "show the lyrics",
+     "expect": 14
+    },
+    {
+     "kind": "meaning",
+     "say": "skip this song",
+     "expect": 11
+    },
+    {
+     "kind": "meaning",
+     "say": "stop the music",
+     "expect": 10
+    },
+    {
+     "kind": "meaning",
+     "say": "I love this one, like it",
+     "expect": 16
+    },
+    {
+     "kind": "meaning",
+     "say": "show me the queue",
+     "expect": 15
+    },
+    {
+     "kind": "meaning",
+     "say": "play that last song again",
+     "expect": 9
+    },
+    {
+     "kind": "absent",
+     "say": "click podcasts",
+     "expect": null
+    },
+    {
+     "kind": "absent",
+     "say": "open the equalizer",
+     "expect": null
+    },
+    {
+     "kind": "plan",
+     "say": "make a playlist of my favourite songs",
+     "expect": null
+    },
+    {
+     "kind": "question",
+     "say": "who sings this",
+     "expect": null
+    }
+   ]
+  }
+ ]
+}
