@@ -35,6 +35,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>SPIKE ONLY. Morse finds a message in Mail and opens a reply draft. It never sends.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Morse transcribes dictation and spoken Assistant requests on this Mac.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
