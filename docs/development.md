@@ -77,10 +77,40 @@ any permissions, run `just run --here MORSE_TEST_REOPEN=setup`. The new process 
 resume setup once using the current grants. Use `MORSE_TEST_REOPEN=1` instead to exercise
 the Screen Recording restart without resuming setup.
 
+### Finding interaction bugs
+
+On a free local Mac run `just hunt` for both suites or choose one. This uses signed
+Debug snapshots on this Mac, can change focus and stops if Morse Dev is already open.
+It uses the app lock and synthetic examples. It does not exercise live dictation.
+
+- `just hunt windows` checks window reuse, Settings, closing and reopening, menu resizing,
+  copying by click and Return, choosing the second row with ⌘C, and opening Morse.
+  Copies use a private clipboard.
+- `just hunt composer` runs the pill and chat checks below. The runner requires the
+  snapshot command to succeed and checks selected light and dark PNGs for missing or
+  truncated captures. Inspect the images for visual defects the assertions miss.
+
+Each run creates a directory under `.context/hunts/` with a JSON report, a log per
+attempted launch and available evidence. Add `--json` for machine-readable stdout.
+A nonzero exit means a check failed or could not complete. Read the first failure and
+the suite log before treating missing later steps as separate bugs.
+
+To inspect saved evidence without launching anything, run
+`just hunt windows --inspect PATH` on a folder containing `window-trace.txt` and
+`popover-shrunk.png`. For `just hunt composer --inspect PATH` keep the snapshot command
+output as `run.log` with its PNGs. Older runs can lack checks added since recording.
+For new scenarios follow `.agents/skills/bug-hunt/SKILL.md`. Test the runner with
+`python3 scripts/test_hunt.py`. CI runs these script tests, not the interactive sessions.
+
+### Chat snapshots
+
 For chat, use `just snapshots "$PWD/.context/composer" --here MORSE_SNAPSHOT_COMPOSER=1`.
 The `pill-recovery-*` frames check Continue and Check Sent clicks against stubs with an unsent draft.
 The visual snapshots also exercise a failed edit, restoring a draft and retrying against the saved revision.
-The `pill-chat-stop-*` frames cover background work, drawing edits and replies.
+The `pill-chat-stop-*` frames cover background work, new drawings, edits and replies.
+Compare `pill-chat-stop-drawing` with `pill-chat-ink-hint` and `pill-chat-ink-check`
+for the text-free opening, delayed label and renderer status. The latter two
+use simulated elapsed time. The fixture clicks Stop with an unsent draft.
 The `pill-dictation-*` frames cover the bottom pill and chat draft, transcription and
 reduced motion, insertion and clipboard fallback. A simulated pointer checks hover
 entry, immediate exit, rapid re-entry and a lost exit event without moving the Mac's
@@ -154,7 +184,7 @@ milliseconds, never text.
   dictation and connects the keys, permissions, pill and history to
   `MorseShell/Dictation/DictationSession.swift`. The session runs each take, checks
   privacy and routes the result to the chat draft or the original app. `App/Do/` wires ⌃⇧Space to the agent: push-to-talk, its capsule and countdown,
-  Settings → Assistant → Computer use.
+  Settings → Assistant → Mac access.
 - For the simulation and captioned tour evals, use empty local directories and
   wait for `done` in each report before the next launch. The first run sends
   six synthetic prompts to the selected planner and can incur provider charges.

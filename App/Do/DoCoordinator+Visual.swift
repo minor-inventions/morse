@@ -27,6 +27,7 @@ extension DoCoordinator {
 
     func startVisual(
         _ text: String, fromChat: Bool, model: AppModel, planner: any Planner, retry: UUID? = nil,
+        onRoute: (RequestRoute) -> Void = { _ in },
         allowed: @escaping @MainActor () -> Bool = VisualSession.maySend
     ) -> Bool {
         refinement?.cancel()
@@ -84,6 +85,8 @@ extension DoCoordinator {
         }
         let entry: VisualRoute.Entry = fromChat ? .chat : .shortcut
         let route: VisualRoute = retry != nil ? .edit : VisualRoute.choose(text, context: context, entry: entry)
+        let decision = RequestRoute(route, context: context, fromChat: fromChat)
+        onRoute(decision)
         guard route == .draw || route == .edit || route == .explain || route == .clarify else {
             diagnostics.begin(route: route, chat: fromChat, provider: planner.provider, model: planner.model).finish(
                 .passedThrough)
@@ -106,6 +109,7 @@ extension DoCoordinator {
             canvas.editing = nil
         }
         record = (Chat.Live(id: history.nextID, request: text, steps: []), nil)
+        record?.turn.requestRoute = decision
         let generation = model.assistant.selectionRevision
         session.answer(text) { [weak self, weak model] in
             let trace = diagnostics.begin(
@@ -153,13 +157,14 @@ extension DoCoordinator {
             let race = GeneratedScene.Race { item in sender.yield(.answer(item)) }
             race.trace = trace
             let draft =
-                route == .draw && SpatialProgram.requested(text)
+                route == .draw && (fromChat || SpatialProgram.requested(text))
                 ? canvas.beginDraft(id: history.nextID, inline: fromChat) : nil
             defer {
                 race.stopPreviews()
                 if let draft { canvas.endDraft(draft) }
             }
-            if let draft {
+            if let draft, SpatialProgram.requested(text) {
+                race.draft = draft
                 race.pacing = visualPacing
                 race.persist = model.keepHistory
                 race.onPreview = { [weak self, weak model, weak draft] data in
@@ -205,7 +210,7 @@ extension DoCoordinator {
             }
             switch result {
             case .answer(let visual):
-                guard visual.commit(text, into: &model.recent) else {
+                guard visual.commit(text, into: &model.recent, requestRoute: decision) else {
                     trace.event(.delivery, .stale)
                     trace.finish(.failed)
                     work.cancel(); return "The drawing changed. Please try again."

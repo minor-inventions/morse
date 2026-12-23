@@ -154,6 +154,7 @@ public enum Chat {
             corrections.append(.init(text, afterSteps: steps.count))
         }
 
+        public var requestRoute: RequestRoute?
         public var steps: [String]
         public private(set) var fullTyping: [Int: String] = [:]
         public var driving = false
@@ -195,6 +196,11 @@ public enum Chat {
         }
     }
 
+    /// A text turn changes the bottom of the transcript, not the owner of the inline drawing.
+    public static func inlineDrawing(in turns: [Turn]) -> Turn? {
+        turns.last { $0.visual != nil }
+    }
+
     /// Oldest first: the newest `shown` exchanges in `history` (newest first, as kept), then
     /// the one under way. `choices` go on their entry's turn when it's the newest and nothing runs.
     public static func turns(
@@ -225,9 +231,6 @@ public enum Chat {
                     fullTyping: entry.fullTyping ?? [:], corrections: entry.corrections ?? [],
                     interruption: entry.interruption))
         }
-        if let visual = turns.last?.visual {
-            turns[turns.count - 1].previousVisuals = visual.ancestors(in: history)
-        }
         if let revision = turns.last?.visual?.flow.revision {
             turns += drawingReplies.filter { $0.aboutDrawing == revision }.suffix(shown - 2)
         }
@@ -239,7 +242,11 @@ public enum Chat {
                     corrections: live.corrections)
             )
         }
-        return Array(turns.suffix(shown))
+        var visible = Array(turns.suffix(shown))
+        if let index = visible.lastIndex(where: { $0.visual != nil }), let visual = visible[index].visual {
+            visible[index].previousVisuals = visual.ancestors(in: history)
+        }
+        return visible
     }
 
     /// Whether a question's answers may still be clicked: while an answer would go as a

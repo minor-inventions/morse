@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build a Morse beta: a Developer ID signed, notarized, stapled DMG and a signed Sparkle
+# Build a Morse prerelease: a Developer ID signed, notarized, stapled DMG and a signed Sparkle
 # appcast, in .build/release/<version>/. Uploads nothing. Betas build only on GitHub,
 # and a stable release publishes a beta again unchanged (scripts/promote.sh). Steps:
 # docs/RELEASING.md.
@@ -23,6 +23,7 @@ TEAM_ID="7V37E9XS66"
 RELEASES_REPO="minor-inventions/morse-releases"
 FEED_URL="https://github.com/${RELEASES_REPO}/releases/latest/download/appcast.xml"
 BETA_FEED_URL="https://raw.githubusercontent.com/${RELEASES_REPO}/main/beta/appcast.xml"
+DEVELOPMENT_FEED_URL="https://raw.githubusercontent.com/${RELEASES_REPO}/main/development/appcast.xml"
 ENTITLEMENTS_ALLOWED="com.apple.security.device.audio-input com.apple.security.personal-information.photos-library"
 
 cd "$(dirname "$0")/.."
@@ -64,6 +65,9 @@ done
 [[ -n "$phase" ]] || fail "Betas build on GitHub (just beta). Here, only --dry-run."
 
 if [[ "$phase" != dry-run ]]; then
+    if [[ "$channel" == development && "${GITHUB_EVENT_NAME:-}" != workflow_dispatch ]]; then
+        fail "Development requires a requested run on main"
+    fi
     [[ "${GITHUB_ACTIONS:-}" == true && "${GITHUB_REPOSITORY:-}" == minor-inventions/morse &&
         "${GITHUB_REF:-}" == refs/heads/main && "${GITHUB_SHA:-}" == "$(git rev-parse HEAD)" &&
         "${GITHUB_EVENT_NAME:-}" =~ ^(workflow_dispatch|push)$ ]] || fail "Requires a beta on GitHub main"
@@ -153,6 +157,7 @@ if [[ "$phase" != sign ]]; then
         -onlyUsePackageVersionsFromResolvedFile DEPLOYMENT_POSTPROCESSING=YES \
         MARKETING_VERSION="$short_version" CURRENT_PROJECT_VERSION="$build" \
         MORSE_UPDATE_FEED="$FEED_URL" MORSE_BETA_UPDATE_FEED="$BETA_FEED_URL" MORSE_UPDATE_PUBLIC_KEY="$public_key" \
+        MORSE_DEVELOPMENT_UPDATE_FEED="$DEVELOPMENT_FEED_URL" \
         MORSE_APP_NAME="$RELEASE_APP_NAME" MORSE_BUNDLE_ID="$RELEASE_BUNDLE_ID" \
         CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO CODE_SIGNING_ALLOWED=NO
     rm -rf "$archive" && mkdir -p "$archive/Products/Applications" "$archive/dSYMs"
@@ -203,6 +208,7 @@ info="$app/Contents/Info.plist"
 [ "$(plutil -extract CFBundleVersion raw "$info")" = "$build" ] || fail "Info.plist build is not $build"
 [ "$(plutil -extract SUFeedURL raw "$info")" = "$FEED_URL" ] || fail "Info.plist has the wrong update feed"
 [ "$(plutil -extract MorseBetaUpdateFeed raw "$info")" = "$BETA_FEED_URL" ] || fail "Info.plist has the wrong beta feed"
+[ "$(plutil -extract MorseDevelopmentUpdateFeed raw "$info")" = "$DEVELOPMENT_FEED_URL" ] || fail "Info.plist has the wrong development feed"
 [ "$(plutil -extract SUPublicEDKey raw "$info")" = "$public_key" ] || fail "Info.plist has the wrong update key"
 codesign --verify --deep --strict "$app" || fail "codesign --verify failed"
 
@@ -286,7 +292,7 @@ cat >"$out/appcast.xml" <<EOF
             <sparkle:version>$build</sparkle:version>
             <sparkle:shortVersionString>$version</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>$min_macos</sparkle:minimumSystemVersion>
-            <sparkle:channel>beta</sparkle:channel>
+            <sparkle:channel>$channel</sparkle:channel>
             <enclosure url="https://github.com/$RELEASES_REPO/releases/download/v$version/Morse.dmg"
                 type="application/octet-stream" $enclosure_sig/>
         </item>

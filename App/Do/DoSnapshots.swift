@@ -57,7 +57,9 @@
     extension AppModel {
         /// For `MORSE_SNAPSHOTS`: each assistant state in the pill, then the chat open over a
         /// made-up conversation, in light and dark, each handed to `save` with its name.
-        func snapshotAssistant(composerOnly: Bool = false, _ save: (NSWindow, String) -> Void) async {
+        func snapshotAssistant(composerOnly: Bool = false, notchOnly: Bool = false, _ save: (NSWindow, String) -> Void)
+            async
+        {
             let real = recent
             let originalDrive = doing.drive
             defer {
@@ -70,6 +72,8 @@
             }
             for (look, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
                 NSApp.appearance = appearance
+                if !composerOnly { await snapshotNotch(look, save: save) }
+                if notchOnly { continue }
                 for (name, session) in DoCoordinator.snapshotSessions where !composerOnly {
                     pill.reduceOverride = name.hasSuffix("-reduced")
                     let panel = snapshotPill(SharedPill.shown(dictation: .idle, session: session), level: 0.6)

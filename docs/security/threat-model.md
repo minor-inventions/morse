@@ -524,6 +524,9 @@ request checks (`checks.yml`) get no secrets and a read-only token. No workflow 
 self-hosted runner, which a fork's workflow could otherwise reach; `scripts/guards.sh` fails
 any that asks for one.
 
+Development previews use the same signing boundary and require a manual run on
+`main`. They publish to a separate feed and cannot be promoted to stable.
+
 A beta builds after each push to `main` whose commit passed the checks in the merge queue, and
 when someone starts a run on
 `main`; a stable release only when someone starts one. Anyone with
@@ -653,7 +656,7 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   variant. It sends `only`, `zdr`, `data_collection: deny` and disables fallback. This
   relies on OpenRouter's published classification and routing, which can change
   between lookup and use. It does not control the account's logging settings.
-- *Decision model*. With Settings → Assistant → Decision model set to OpenAI or OpenRouter, a do-it step
+- *Decision model*. With Settings → Assistant → Mac access → Decision model set to OpenAI or OpenRouter, a do-it step
   the rules (`MorseDecide/RulesDecider.swift`) can't settle sends the step's text, what it
   acts on (role, label, app name, window title) and the screen's picture to
   `api.openai.com/v1/decisions` or `openrouter.ai/api/v1/decisions` with the corresponding API key (the Keychain item cleanup and

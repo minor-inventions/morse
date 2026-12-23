@@ -106,9 +106,8 @@ public struct ShareCard: Equatable, Sendable {
         func words(_ count: Int) -> String { count == 1 ? "word" : "words" }
         var week = "\(words(weekWords)) this week"
         if lastWeekWords > 0 {
-            let change = Int((Double(weekWords - lastWeekWords) / Double(lastWeekWords) * 100).rounded())
-            week +=
-                change > 0 ? ", up \(change)%" : change < 0 ? ", down \(-change)%" : ", the same as the week before"
+            let change = InsightsSummary.weekChange(weekWords, from: lastWeekWords)
+            week += ", " + (change ?? "the same as the week before")
         }
         let codes = Fact(
             number: number(codeNames), text: "\(codeNames == 1 ? "code name" : "code names") spelled right")

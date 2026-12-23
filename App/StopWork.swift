@@ -1,17 +1,28 @@
 import MorseShell
 import SwiftUI
 
+extension Chat.Stop {
+    var inComposer: Bool { kind == .reply || kind == .drawing }
+}
+
 struct StopWork: View {
     let stop: Chat.Stop
     let model: PillPanel.Model
 
-    private var label: String { stop.kind == .edit ? "Stop edit" : "Stop" }
+    private var label: String {
+        switch stop.kind {
+        case .reply: "Stop reply"
+        case .drawing: "Stop drawing"
+        case .edit: "Stop edit"
+        case .task: "Stop"
+        }
+    }
 
     var body: some View {
         Button {
             model.stopTask(stop.id)
         } label: {
-            if stop.kind == .reply {
+            if stop.inComposer {
                 Image(systemName: "stop.fill")
                     .font(Look.body)
                     .foregroundStyle(Look.capsule)
@@ -30,8 +41,8 @@ struct StopWork: View {
         .buttonStyle(.plain)
         .focusable(false)
         .disabled(stop.pending)
-        .accessibilityLabel(stop.kind == .reply ? "Stop reply" : label)
-        .help(stop.kind == .reply ? "Stop reply" : label)
+        .accessibilityLabel(label)
+        .help(label)
     }
 }
 
@@ -42,7 +53,6 @@ struct WorkStrip: View {
     private func title(_ message: Chat.Message?) -> String {
         if stop.pending { return "Stopping…" }
         if stop.kind == .edit { return "Editing drawing…" }
-        if stop.kind == .drawing { return "Drawing…" }
         if message?.typingIndex != nil { return "Typing…" }
         if let message, message.state != .saying { return message.text }
         return "Working…"

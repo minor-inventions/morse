@@ -34,6 +34,7 @@ public struct RecentDictations: Sendable, Equatable {
         /// `answer` is Morse's reply. Nil for a dictation or a question; absent in older files.
         public let steps: [String]?
         public fileprivate(set) var interruption: Interruption?
+        public let requestRoute: RequestRoute?
         /// Complete typing steps by index, under the same local history controls as their
         /// previews. Older files have only previews.
         public let fullTyping: [Int: String]?
@@ -43,7 +44,7 @@ public struct RecentDictations: Sendable, Equatable {
         public init(
             id: Int, text: String, app: String, bundleID: String?, date: Date, answer: String? = nil,
             steps: [String]? = nil, fullTyping: [Int: String]? = nil, corrections: [Correction] = [],
-            visual: VisualAttachment? = nil, interruption: Interruption? = nil
+            visual: VisualAttachment? = nil, interruption: Interruption? = nil, requestRoute: RequestRoute? = nil
         ) {
             self.id = id
             self.text = text
@@ -54,6 +55,7 @@ public struct RecentDictations: Sendable, Equatable {
             self.visual = visual
             self.steps = steps
             self.interruption = interruption
+            self.requestRoute = requestRoute
             self.corrections = corrections.isEmpty ? nil : corrections
             self.fullTyping = fullTyping?.isEmpty == false ? fullTyping : nil
         }
@@ -119,13 +121,14 @@ public struct RecentDictations: Sendable, Equatable {
     public mutating func add(
         _ text: String, app: String, bundleID: String? = nil, at date: Date = .now, answer: String? = nil,
         steps: [String]? = nil, fullTyping: [Int: String]? = nil, corrections: [Correction] = [],
-        visual: VisualAttachment? = nil, interruption: Interruption? = nil
+        visual: VisualAttachment? = nil, interruption: Interruption? = nil, requestRoute: RequestRoute? = nil
     ) {
         count += 1
         entries.insert(
             Entry(
                 id: count, text: text, app: app, bundleID: bundleID, date: date, answer: answer, steps: steps,
-                fullTyping: fullTyping, corrections: corrections, visual: visual, interruption: interruption), at: 0)
+                fullTyping: fullTyping, corrections: corrections, visual: visual, interruption: interruption,
+                requestRoute: requestRoute), at: 0)
         prune(now: date)
     }
 

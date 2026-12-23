@@ -38,7 +38,9 @@ public struct VisualAttachment: Codable, Sendable, Equatable {
         var expected = parentRevision
         var seen: Set<UUID> = [flow.revision]
         guard expected != nil else { return [] }
-        for entry in history.lazy.filter(\.isAssistant).dropFirst() {
+        // Skip text replies above this drawing, but never skip a gap between revisions.
+        let exchanges = history.lazy.filter(\.isAssistant)
+        for entry in exchanges.drop(while: { $0.visual == nil }).dropFirst() {
             guard let previous = entry.visual, previous.flow.revision == expected,
                 previous.provider == provider, previous.model == model,
                 seen.insert(previous.flow.revision).inserted
@@ -51,13 +53,16 @@ public struct VisualAttachment: Codable, Sendable, Equatable {
     }
 
     /// Check again at commit because a newer answer may have won while streaming.
-    public func commit(_ request: String, into history: inout RecentDictations, at date: Date = .now) -> Bool {
+    public func commit(
+        _ request: String, into history: inout RecentDictations, requestRoute: RequestRoute? = nil, at date: Date = .now
+    ) -> Bool {
         if let parent = payload.parent {
             guard let last = history.entries.first(where: \.isAssistant),
                 last.visual?.flow.revision == parent, Chat.answerable(last, now: date)
             else { return false }
         }
-        history.add(request, app: "Morse", at: date, answer: flow.summary, steps: [], visual: self)
+        history.add(
+            request, app: "Morse", at: date, answer: flow.summary, steps: [], visual: self, requestRoute: requestRoute)
         return true
     }
 }

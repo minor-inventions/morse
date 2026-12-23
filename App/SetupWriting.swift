@@ -33,22 +33,18 @@ extension SetupView {
     }
 
     private var question: String {
-        guard let choice else { return "Want to tidy up pauses and punctuation?" }
+        guard let choice else {
+            return
+                "Your practice stays out of history and the clipboard. Try polishing to remove filler words and tidy punctuation."
+        }
         if choice.item == .onDevice { return "Polish on this Mac with \(model.providers.label(choice))?" }
         return "Send this draft to \(destination) for polishing? Your plan or API charges apply."
     }
 
     @ViewBuilder func writing(_ compact: Bool) -> some View {
         switch page {
-        case .example:
-            Text("Example · As spoken").font(Look.readingMedium)
-            note("um can you pick up milk eggs and coffee")
-            heading("Can you pick up milk, eggs, and coffee?", compact)
-            HStack(spacing: 16) {
-                primary("Set up polishing", providers)
-                Button("Try dictation first") { go(.practice) }.buttonStyle(.plain)
-            }
         case .draft:
+            Text(choice == nil ? "Your first dictation" : "As spoken").font(Look.readingMedium)
             heading(original, compact)
             if polishing {
                 HStack {
@@ -60,10 +56,15 @@ extension SetupView {
                 note(question)
                 if let failure { note(failure) }
                 HStack(spacing: 16) {
-                    primary(choice == nil ? "Choose how to polish" : "Polish my words") {
-                        if choice == nil { providers() } else { failure = nil; polishing = true }
+                    if choice == nil {
+                        primary("Continue") { go(.finish) }
+                        Button("Try polishing…", action: providers).buttonStyle(.plain)
+                    } else {
+                        primary("Polish my words") {
+                            failure = nil; polishing = true
+                        }
+                        Button("Keep as spoken") { go(.finish) }.buttonStyle(.plain)
                     }
-                    Button("Keep as spoken") { go(.finish) }.buttonStyle(.plain)
                 }
                 if choice != nil { Button("Change model", action: providers).buttonStyle(.plain) }
             }

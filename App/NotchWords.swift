@@ -13,9 +13,10 @@ struct NotchWords: View {
     var body: some View {
         ZStack {
             switch face {
-            case .resting, .listening, .handsFree, .working, .pasted, .locked(_, explains: false),
+            case .resting, .listening, .handsFree, .pasted, .locked(_, explains: false),
                 .assistant(.listening("")):
                 EmptyView()
+            case .working: below { line("Transcribing…") }
             case .offer:
                 below { line(model.opensChat ? "Message Morse" : model.key.isEmpty ? "Talk to Morse" : model.key) }
             case .locked(let app, explains: true):
@@ -46,7 +47,7 @@ struct NotchWords: View {
                             Color.black
                         }
                     }
-                    .transition(arrival(after: 0.08))
+                    .transition(arrival(after: 0.16))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

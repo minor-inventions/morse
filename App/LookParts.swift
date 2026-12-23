@@ -364,6 +364,9 @@ extension Look {
 
 // Fixed illustration inks in the exported coordinate space, independent of window appearance.
 extension Look {
+    static let drawingGround = Color(red: 0.09, green: 0.125, blue: 0.208)
+    static let drawingSky = Color(red: 0.318, green: 0.616, blue: 0.824)
+    static let drawingDusk = Color(red: 0.82, green: 0.506, blue: 0.596)
     static let visualSurface = Color(white: 0.105)
     static let visualLine = Color(red: 0.56, green: 0.894, blue: 0.788)
     static let visualOffline = Color(red: 1, green: 0.702, blue: 0.545)

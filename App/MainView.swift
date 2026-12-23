@@ -38,7 +38,11 @@ struct MainView: View {
             MainSidebar(page: timedPage)
         } page: {
             switch page {
-            case .home: HomeView(model: model, state: home)
+            case .home:
+                HomeView(model: model, state: home) {
+                    MainWindow.settings.show(.dictation, returningTo: .home)
+                    timedPage.wrappedValue = .settings
+                }
             case .assistant:
                 AssistantPage(model: model) {
                     MainWindow.settings.show(.assistant, returningTo: .assistant)

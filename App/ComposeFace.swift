@@ -38,7 +38,7 @@ struct ComposeFace: View {
             if ready, let stop = model.stopControl {
                 if stop.kind == .task {
                     WorkStrip(stop: stop, model: model)
-                } else if stop.pending && stop.kind == .reply {
+                } else if stop.pending && stop.inComposer {
                     Text("Stopping…").font(Look.callout).foregroundStyle(Look.capsuleInk)
                 }
             } else if let notice = model.visualStopNotice {
@@ -51,7 +51,7 @@ struct ComposeFace: View {
                     .frame(width: ComposeInset.textWidth)
                     .frame(minHeight: ComposeInset.action)
                 if ready {
-                    if let stop = model.stopControl, stop.kind == .reply {
+                    if let stop = model.stopControl, stop.inComposer {
                         StopWork(stop: stop, model: model)
                     } else if draft.isEmpty {
                         Color.clear.frame(width: ComposeInset.action, height: ComposeInset.action)

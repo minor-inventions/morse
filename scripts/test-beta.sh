@@ -5,7 +5,8 @@ cd "$(dirname "$0")/.."
 . scripts/release-version.sh
 version_fields 0.4.0-beta.220 220
 [[ "$short_version" == 0.4.0 && "$build" == 220.1 && "$beta_number" == 220 ]]
-# Every build is a beta: a stable release is one published again.
+version_fields 0.4.0-development.220 220
+[[ "$channel" == development && "$short_version" == 0.4.0 && "$build" == 220.2 ]]
 for v in 0.4.0 0.4.0-beta.0 0.4.0-beta.01 0.4.0-rc.1 0.4.0-beta.1/.. 0.4 0.4.0-beta.; do
     if version_fields "$v" 220; then echo "Accepted invalid version $v"; exit 1; fi
 done
@@ -20,6 +21,7 @@ expect="Choose one of" reject 0.4.0-beta.1 --dry-run --beta-sign
 export GITHUB_ACTIONS=true GITHUB_REPOSITORY=minor-inventions/morse GITHUB_SHA
 GITHUB_SHA="$(git rev-parse HEAD)"
 export GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REF=refs/heads/main
+expect="Development requires" GITHUB_EVENT_NAME=push reject 0.4.0-development.220 --beta-sign
 expect="Give a beta version" reject 0.4.0 --beta-sign
 GITHUB_REF=refs/heads/feature reject 0.4.0-beta.1 --beta-sign
 GITHUB_EVENT_NAME=pull_request_target reject 0.4.0-beta.1 --beta-sign
@@ -34,6 +36,7 @@ promote_rejects() {
     fi
 }
 expect="Give a beta like" promote_rejects 0.4.0 /dev/null
+expect="Give a beta like" promote_rejects 0.4.0-development.220 /dev/null
 expect="Requires a requested run" GITHUB_EVENT_NAME=push promote_rejects 0.4.0-beta.1 /dev/null
 expect="Requires a requested run" GITHUB_REF=refs/heads/feature promote_rejects 0.4.0-beta.1 /dev/null
 expect="Requires a requested run" GITHUB_EVENT_NAME=workflow_run promote_rejects 0.4.0-beta.1 /dev/null

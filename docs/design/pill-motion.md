@@ -168,6 +168,10 @@ white text on the left. Each request and correction has its own step count. The
 newest turn sits by the composer. When older messages are above the scrollable viewport,
 the first 50 pt of the transcript fade toward the top edge. Reduce Transparency and Increase Contrast make it solid.
 
+Sending scrolls the same conversation to the bottom over 360 ms. The new request lifts
+24 pt into place over 320 ms. Reduce Motion skips both animations. The most recent
+drawing keeps its inline view across text requests, including while Morse is thinking.
+
 A request sent from the card keeps it up. In Background mode the composer stays
 below the live row until you click away or another app takes focus. The task continues in the pill, which
 reopens the card on click except during a countdown. Each correction sits above
@@ -231,9 +235,12 @@ Morse is only ever in one place. A take that began in the notch stays there unti
 
 - It grows out of the camera's own black. The sides are straight, black thins downward into
   clear glass, and only the bottom edge catches light. Words always sit on the black.
-- The row beside the camera is Morse: the dot, bars, dots or a result mark on the left, the
+- The row beside the camera is Morse: a dot–dash–dot signal, level bars or a result mark on the left, the
   face on the right. Words and buttons come down below it.
-- At rest nothing is drawn. A pointer that stops on the notch for 140 ms opens it (one passing
+- At rest the face sits in a black tab the width of the camera, 18 pt deep with Finder active
+  and 16 pt in other apps. It can blink unless Reduce Motion is on. Full-screen presentation
+  hides the idle tab. A click on the tab works immediately.
+- A pointer that stops on the notch for 140 ms opens it (one passing
   over it doesn't), and a click does what clicking the pill does. Without a notch, only the top
   2 pt of the screen count, so the menu bar still works, and the lock shows only on hover.
 - The chat is as tall as its conversation, up to the card's 360 pt, so a new one is only the
@@ -242,6 +249,9 @@ Morse is only ever in one place. A take that began in the notch stays there unti
   Reduce Motion changes its size at once.
 
 ## Seeing it
+
+Run `just snapshots .build/notch --here MORSE_SNAPSHOT_NOTCH=1` to capture the native
+panel in light and dark appearances with a simulated camera cutout on any Mac.
 
 ```bash
 just snapshots .build/film MORSE_SNAPSHOT_FILM=only

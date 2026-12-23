@@ -7,14 +7,20 @@ import SwiftUI
 @MainActor @Observable
 final class SettingsNavigation {
     enum Screen: Equatable {
-        case task(ProviderTask), shortcuts, updates, local, search
+        case dictation, accounts, macAccess, assistantModels, task(ProviderTask), shortcuts, updates, local, search
         case add(ProviderTask?), connection(ProviderItem)
         case editor(ProviderTask, ProviderItem, draft: ProviderChoice? = nil)
         case defaults(ProviderItem), review(ProviderChoice)
 
         var title: String {
             switch self {
-            case .task(let task): task.rawValue
+            case .dictation: "Dictation"
+            case .accounts: "Accounts & API keys"
+            case .macAccess: "Mac access"
+            case .assistantModels: "Change model or account"
+            case .task(.speech): "Speech recognition"
+            case .task(.cleanup): "Automatic polishing"
+            case .task(.assistant): "Assistant"
             case .shortcuts: "Shortcuts"
             case .updates: "Updates"
             case .local: "Local models"
@@ -33,10 +39,14 @@ final class SettingsNavigation {
     private var origin: MainView.Page?
     var previous: String { stack.dropLast().last?.title ?? origin?.title ?? "Settings" }
 
-    var startedFromTask: Bool {
-        if case .task = stack.first { return true }
-        return false
+    private var taskIndex: Int? {
+        stack.lastIndex {
+            if case .task = $0 { return true }
+            return $0 == .assistantModels
+        }
     }
+
+    var startedFromTask: Bool { taskIndex != nil }
 
     func show(_ section: SettingsView.Section? = nil, returningTo page: MainView.Page? = nil) {
         origin = page
@@ -72,15 +82,12 @@ final class SettingsNavigation {
     /// Return to the originating job after setup. Browsing Providers stays on
     /// that connection, including when a new account acquires its permanent ID.
     func connected(_ item: ProviderItem) {
-        if let index = stack.lastIndex(where: {
-            if case .task = $0 { return true }
-            return false
-        }) {
+        if let index = taskIndex {
             stack = Array(stack.prefix(through: index))
         } else if case .defaults = screen {
             stack = [.defaults(item)]
         } else {
-            stack = [.connection(item)]
+            stack = (stack.first == .accounts ? [.accounts] : []) + [.connection(item)]
         }
         visit += 1
     }
@@ -89,11 +96,14 @@ final class SettingsNavigation {
 extension SettingsView {
     /// Stable names for pill recovery actions and the synthetic snapshot driver.
     enum Section: String, CaseIterable {
-        case providers, speech, cleanup, assistant, local, shortcuts, updates
+        case providers, dictation, accounts, macAccess, speech, cleanup, assistant, local, shortcuts, updates
 
         var screen: SettingsNavigation.Screen? {
             switch self {
             case .providers: nil
+            case .dictation: .dictation
+            case .accounts: .accounts
+            case .macAccess: .macAccess
             case .speech: .task(.speech)
             case .cleanup: .task(.cleanup)
             case .assistant: .task(.assistant)

@@ -108,7 +108,7 @@ public final class AssistantSettings {
         let savedBrain =
             savedCloud.distinctMode && mode == savedCloud.rawValue
             ? Brain.cloud : mode.flatMap(Brain.init(rawValue:)) ?? .off
-        // A CLI account can change outside Morse. Never resume one from preferences.
+        // A CLI account can change outside Morse. Recheck a reviewed connection before resuming.
         let unavailable = savedCloud == .claudeCLI || stored.map { Cloud(rawValue: $0) == nil } == true
         brain = unavailable ? .off : savedBrain
         cloud = savedCloud
@@ -128,6 +128,7 @@ public final class AssistantSettings {
     }
 
     public private(set) var claudeCodePath: String?
+    @ObservationIgnored var installationTask: Task<Void, Error>?
     @ObservationIgnored private var closingClaude: Task<Void, Never>?
 
     func offerInstalledClaudeCode(home: URL, systemRoot: URL, environment: [String: String]) {
@@ -145,7 +146,10 @@ public final class AssistantSettings {
     }
 
     public func stopClaudeCode() async {
+        let installer = installationTask
+        installer?.cancel()
         withdrawClaudeCode()
+        _ = await installer?.result
         await closingClaude?.value
     }
 

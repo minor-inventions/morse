@@ -23,6 +23,22 @@ new digest in the app and checks the team and hardened runtime. Run
 `just prepare-cua` and `just test-cua-package` to check the vendor copy
 and both build configurations without accessing signing keys.
 
+## Development previews
+
+Run `just development` or choose **development** in the Morse beta workflow on
+`main`. This publishes a public, signed and notarized prerelease of the current
+`main` commit. Local changes and feature branches are excluded. The workflow
+uses the same isolated signing job as Beta. Development has its own concurrency
+group, version suffix `-development.N` and signed feed at `development/appcast.xml`.
+Build N.2 sorts after Beta N.1 and before the next commit’s beta. Stable promotion
+accepts only Beta. No push triggers Development.
+
+Share the versioned prerelease link from the releases repository. On first install
+choose **Settings → Updates → Development** to follow future previews. This is
+the normal Morse app with the same local history and permissions. It replaces
+an installed release. Local Morse Dev stays separate. A Development build from
+the same commit as Beta contains the same features.
+
 ## Beta builds
 
 Betas build on GitHub's hosted `xcode-27` runner, a standard runner that is free for public

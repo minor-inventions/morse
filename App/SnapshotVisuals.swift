@@ -61,6 +61,9 @@
                     "How much traffic can we handle?", app: "Morse",
                     answer: "Three servers can handle 1,500 requests per second.", steps: [])
                 model.showForSnapshot(recent: history)
+                var mounts: [UUID?] = []
+                InlineVisual.snapshotMount = { revision, visible in mounts.append(visible ? revision : nil) }
+                defer { InlineVisual.snapshotMount = nil }
                 model.chatOpen = true
                 // A drawing typed during a computer task must leave the old run first.
                 model.doing.session.preview(.thinking("Old task"))
@@ -78,6 +81,33 @@
                 let panel = model.snapshotPill(.chat(.ready), level: 0)
                 try? await Task.sleep(for: .milliseconds(600))
                 save(panel, to: folder.appendingPathComponent("inline.png"))
+                let pill = model.pill
+                let saved = pill.chat
+                var live = Chat.Live(id: model.recent.nextID, request: "Why three servers?", steps: [])
+                live.progress = .thinking
+                pill.chat = Chat.turns(history: model.recent.entries, live: live)
+                pill.show(.chat(.ready), progress: .assistant(.working("Thinking…")))
+                try await Task.sleep(for: .milliseconds(85))
+                save(panel, to: folder.appendingPathComponent("inline-send.png"))
+                try await Task.sleep(for: .milliseconds(400))
+                save(panel, to: folder.appendingPathComponent("inline-thinking.png"))
+                // Switching to a run that owns the keyboard locks scrolling.
+                live.driving = true
+                pill.chat = Chat.turns(history: model.recent.entries, live: live)
+                try await Task.sleep(for: .milliseconds(150))
+                let reply = Chat.Turn(
+                    id: "reply", request: live.request, steps: [],
+                    reply: "Each handles a third of the traffic.", aboutDrawing: flow.revision)
+                pill.chat = Chat.turns(history: model.recent.entries, drawingReplies: [reply])
+                pill.show(.chat(.ready))
+                try await Task.sleep(for: .milliseconds(500))
+                save(panel, to: folder.appendingPathComponent("inline-reply.png"))
+                guard mounts == [flow.revision] else {
+                    Log.make("snapshots").error("snapshot failed for inline continuity, changes \(mounts.count)")
+                    throw VisualError.invalid
+                }
+                InlineVisual.snapshotMount = nil
+                pill.chat = saved
                 canvas.present(flow, fromChat: true)
                 guard let window = canvas.window else { throw VisualError.invalid }
                 try? await Task.sleep(for: .milliseconds(400))
@@ -149,7 +179,61 @@
                 }
                 try await inlineVersions(folder)
                 try await guidedAnswers(input, folder: folder)
+                try await canvasWalkthrough(folder)
             } catch { Log.make("snapshots").error("snapshot failed for visuals") }
+        }
+
+        private func canvasWalkthrough(_ folder: URL) async throws {
+            model.clearChat()
+            defer { model.clearChat() }
+            let canvas = model.doing.canvas
+            let flow = try await fixtureTurn(
+                "Draw a moving crankshaft and piston",
+                records:
+                    #"{"kind":"crank","title":"Slider crank","summary":"The connecting rod links the rotating crank to a sliding piston."}"#,
+                chat: true)
+            canvas.present(flow, fromChat: true)
+            guard let window = canvas.window else { throw VisualError.invalid }
+            func capture(_ name: String) async throws {
+                try await Task.sleep(for: .milliseconds(360))
+                save(window, to: folder.appendingPathComponent("canvas-" + name + ".png"))
+            }
+            try await capture("explore")
+            canvas.zoom = 1.5
+            try await capture("zoom")
+            canvas.zoom = 1
+            canvas.selectPart(1)
+            _ = canvas.prepareLesson(.resume)
+            try await capture("step")
+            guard canvas.lesson?.index == 1, canvas.frame.shot?.index == 1 else { throw VisualError.invalid }
+            let ask = canvas.questions
+            ask.show(canvas)
+            try await capture("field")
+            guard let field = window.firstResponder as? NSTextView else { throw VisualError.invalid }
+            field.insertText("Why does the rod tilt?", replacementRange: field.selectedRange())
+            await Task.yield()
+            guard ask.draft == "Why does the rod tilt?" else { throw VisualError.invalid }
+            let answer =
+                "The crank pin travels in a circle while the piston slides in a straight line. The rod pivots to connect them."
+            ask.send(canvas, planner: FixtureDrawingPlanner(records: answer), allowed: { true })
+            await ask.pending?.value
+            try await capture("answer")
+            guard ask.answer == answer, canvas.frame.shot == nil else { throw VisualError.invalid }
+            ask.draft = "Stop this question"
+            ask.send(canvas, planner: FixtureDrawingPlanner(records: "Late answer"), allowed: { true })
+            let pending = ask.pending
+            ask.cancel()
+            await pending?.value
+            guard pending != nil, ask.answer == "Stopped." else { throw VisualError.invalid }
+            ask.close(canvas, resume: true)
+            try await capture("resume")
+            guard canvas.frame.shot?.index == 1, canvas.frame.focus == 1 else { throw VisualError.invalid }
+            _ = canvas.prepareLesson(.next)
+            canvas.endLesson()
+            guard canvas.lesson == nil, canvas.frame.focus == nil else { throw VisualError.invalid }
+            canvas.detach()
+            ask.show(canvas)
+            try await capture("floating")
         }
 
         private func inlineVersions(_ folder: URL) async throws {

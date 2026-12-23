@@ -30,6 +30,25 @@ struct UpdateFeedTests {
         #expect(!UpdateFeed(url: "http://example.com/appcast.xml", publicKey: key).isConfigured)
     }
 
+    @Test func developmentIsIndependentAndOptIn() {
+        let stable = "https://example.com/stable.xml"
+        let beta = "https://example.com/beta.xml"
+        let dev = "https://example.com/development.xml"
+        let feed = UpdateFeed(url: stable, betaURL: beta, developmentURL: dev, publicKey: key)
+        #expect(feed.selectedURL(betaEnabled: false) == stable)
+        #expect(feed.selectedURL(betaEnabled: true) == beta)
+        #expect(feed.selectedURL(betaEnabled: false, developmentEnabled: true) == dev)
+        let status = UpdateStatus(
+            feed: feed, shortVersion: "1", build: "201.2", beta: false, leftBetaAt: nil, development: true)
+        #expect(status.summary == "1 (201) · Development")
+        #expect(!status.staysOnBeta)
+        let invalid = UpdateFeed(url: stable, betaURL: beta, developmentURL: "http://example.com/dev", publicKey: key)
+        #expect(invalid.selectedURL(betaEnabled: true, developmentEnabled: true) == stable)
+        #expect(
+            UpdateFeed(url: nil, developmentURL: dev, publicKey: key).selectedURL(
+                betaEnabled: false, developmentEnabled: true) == nil)
+    }
+
     @Test func betaChecksRequireOptIn() {
         let stable = "https://example.com/stable.xml"
         let beta = "https://example.com/beta.xml"

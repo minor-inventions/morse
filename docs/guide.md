@@ -14,7 +14,8 @@ Look for Morse’s two eyes on a warm paper square in Finder. The same face appe
 the menu bar. The dot beside it changes to sound bars while Morse listens, three dots
 while it works, and `!` when something goes wrong. A pill at the bottom of the screen
 shows what Morse is doing even in full-screen apps. On a screen with a notch, the notch
-itself opens instead, and nothing shows at rest: stop the pointer on the notch and click.
+itself opens instead. Click the small face below the camera or pause there to see the shortcut
+or chat prompt. In full screen the face tucks away. Pause on the camera to bring it back.
 **Settings → General → Show Morse** moves Morse to the top or the bottom of every screen.
 Without a notch, push the pointer to the middle of the top edge. Wherever this guide says
 the pill, it means whichever one you use. On first launch Morse
@@ -26,7 +27,8 @@ dictate. Updating Morse usually doesn't repeat this step.
 On first launch, allow Microphone and Accessibility, then try your shortcut. While you speak, the dot in the pill
 opens into bars that move with your voice. A practice
 recording started in the practice window stays in that window, out of the clipboard and
-history. **Set up polishing** lets you choose a local model, sign in with ChatGPT, or save
+history. Review your own words, then choose **Continue** to finish without an account.
+**Try polishing…** lets you choose a local model, sign in with ChatGPT, or save
 a provider key in Keychain. Morse transcribes speech on your Mac without an API key.
 You can skip polishing. Review the draft before clicking **Polish
 my words**. Only that text goes to the model you chose. A plan or API may charge for
@@ -56,12 +58,23 @@ to see a smile. With Reduce Motion on in macOS, Morse shows still expressions.
 The window picks up a soft tint from the desktop. Reduce Transparency or Increase
 Contrast in macOS gives you a solid background.
 
-**Settings → Speech to text** also offers Cohere Nano, which keeps up better when you talk fast
+**Settings → Dictation → Speech recognition** also offers Cohere Nano, which keeps up better when you talk fast
 and mishears fewer code words. It downloads (about 570 MB) only if you pick it, and runs on
 this Mac like Parakeet. Parakeet Ultra has two modes in one download (about 630 MB).
 **English** applies English formatting rules for numbers and code. **Multilingual** supports
 25 languages including English and keeps digits as transcribed. If you previously picked
 Parakeet Multilingual, Morse keeps that selection as Ultra’s Multilingual mode.
+
+## Development updates
+
+For developer previews, look for a release with `-development.` in its name on
+the [releases page](https://github.com/minor-inventions/morse-releases/releases).
+Install its **Morse.dmg** in Applications, then select **Settings → Updates →
+Development**. Stable is the default on a fresh installation. Development
+replaces the regular Morse app and shares its settings and history. Switching
+channels waits for a higher build number. Previews are published manually.
+Share selected examples from **Assistant → Export requests…**. On a work
+computer, only include text you're allowed to share.
 
 ## Beta updates
 
@@ -70,7 +83,7 @@ beta. The page shows the build you're on, like **0.4.0 (286)**, and the Updates 
 Settings says which channel you follow: **0.4.0 (286) · Beta**.
 
 If you don't see the choice, your copy was built on your Mac, or it's older than this page.
-Download `Morse.dmg` from the newest entry marked **Pre-release** on the
+Download `Morse.dmg` from the newest entry with `-beta.` in its name on the
 [releases page](https://github.com/minor-inventions/morse-releases/releases), quit Morse,
 open the disk image and drag Morse to Applications (choose **Replace** if asked). Then pick
 **Beta** in **Settings → Updates**.
@@ -269,6 +282,13 @@ slash key” stay literal. The speech filter keeps brackets and parentheses in `
 
 ## History
 
+**Polish with Claude (Beta, Development and standalone Morse Dev).** With Claude Code selected
+for Assistant and Claude.ai reported as the sign-in, hover over a dictation and
+click the wand or right-click **Polish with Claude…**. Review the original and
+the model, then click **Send to Claude**. Compare the result and click **Copy**
+to put it on the clipboard. Closing the sheet leaves the original in history.
+This doesn’t change your automatic Cleanup choice or replace text in another app.
+
 **Browse dictations.** Open **Dictation** to see dictations grouped by day.
 Choose an app from **All apps** beside the title. In a narrow window, click
 the filter icon. Choose **All apps** again to include dictations with no
@@ -276,7 +296,9 @@ app identifier. Widen the window to see how you're doing beside the list: your w
 minute (after 2 minutes of timed talking in the last 7 days), this week's words against the 7 days
 before, and code names Morse spelled right (left out while there are none). Before there's a
 speed, this week's words come first, with "Speed shows after 2 min of talking" and how much
-is timed so far ("· 38 s so far"): words filled in from history have no timing.
+is timed so far in whole seconds ("· 38 s so far"). Words filled in from history have
+no timing. A change that rounds to zero percent shows as “up less than 1%” or
+“down less than 1%”. Only identical counts show as the same.
 Under the numbers, every day since you started is written as Morse code, one line per
 7 days ending today: a light day (under 600 words) is a dot, a heavier day a longer dash,
 a day off a gap. Today's mark is red. Nothing in the column moves.
@@ -327,15 +349,19 @@ Accessibility → Display.
 
 ## Providers and cleanup
 
-**Choose models.** Open Settings and choose **Speech to text**, **Cleanup** or
-**Assistant** to see models for that task. To set several at once,
-choose **Use defaults**, pick a provider and uncheck any changes you
+**Choose models.** Open **Settings → Dictation** for **Speech recognition** and
+**Automatic polishing**. Open **Settings → Assistant** to choose an account.
+If Assistant is already on, click **Change model or account…**. The gear on either
+feature page opens its settings. The back arrow returns to where you started.
+
+Manage connections in **Settings → Accounts & API keys**. To set several models at
+once, choose **Use defaults**, pick a provider and uncheck any changes you
 don’t want. You can review the old and new models before you apply them.
 Connecting a provider or downloading a model leaves your choices alone.
 
-**Local** lists downloads by task. Choose **Download**, then **Use** to switch speech or cleanup models.
+**Settings → Dictation → Local models** lists downloads by task. Choose **Download**, then **Use** to switch speech or cleanup models.
 A checkmark shows the current model. Pick the mode under **Parakeet Ultra** here or in
-**Speech to text**. Switching modes reuses the same download. Morse uses the mode selected
+**Speech recognition**. Switching modes reuses the same download. Morse uses the mode selected
 when it starts transcribing, so switching while you’re still speaking can affect that dictation.
 If another model is in use, Morse saves the mode for the next time you use Ultra.
 
@@ -343,7 +369,7 @@ Open the **•••** menu to delete a download or open its source on Hugging F
 Switch away from a model first.
 Apple Intelligence is part of macOS and has no download to remove.
 
-**Settings → Assistant → Search this Mac** lets you find apps, documents, pictures and recordings.
+**Settings → Assistant → Mac access → Search this Mac** lets you find apps, documents, pictures and recordings.
 The optional **EmbeddingGemma 2** download (about 839 MB) adds search by description.
 When search is on and the model is installed, Morse indexes apps in the background at launch.
 **Search settings… → Manage…** opens Local models at the search download. If indexing fails,
@@ -386,7 +412,7 @@ icon and use **Assistant** below recent dictations to switch. The row is disable
 while Morse listens or processes a recording. Morse asks before changing accounts or
 sharing more context.
 
-**Cleanup (optional, off by default).** In **Settings → Cleanup**, choose a
+**Cleanup (optional, off by default).** In **Settings → Dictation → Automatic polishing**, choose a
 local model, ChatGPT, or a connected provider. You can use an
 API key for OpenAI, Anthropic, OpenRouter, Google Gemini or Groq, or connect a
 server that speaks OpenAI’s API. Morse sends only the current text when it needs
@@ -401,22 +427,30 @@ your ChatGPT plan or an OpenAI, Anthropic or OpenRouter API key (shared with cle
 [Do it](#do-it) plans with it. A server on your Mac or the downloaded model can't plan.
 Dictation cleanup keeps its own settings.
 
-**Claude Code (Beta or standalone Debug builds of Morse Dev).** The installed app
-offers this connection while **Settings → Updates → Beta** is selected. Joining Beta
+**Claude Code (Beta, Development or standalone Debug builds of Morse Dev).** The installed app
+offers this connection while Beta or Development is selected in **Settings → Updates**. Joining Beta
 doesn’t run Claude Code. Switching to Stable stops any Claude Code request, removes
 the connection and leaves Assistant off if it was using Claude Code. This applies
 even while you’re still on the same build. Other providers keep their settings.
 
-If Claude Code is installed and signed in,
-open **Settings → Assistant → Other providers… → Claude Code → Choose assistant model…**.
-Check the installation path, click **Load models** and check the sign-in method reported
-by Claude Code. Pick a model, click **Continue**, review what it receives and click
-**Use for Assistant**. In **Assistant → Open Chat**, send a self-contained request.
-Morse remembers the model, but Assistant stays off after restarting until you reload
-models and confirm. Use Settings to switch away. Claude Code is excluded from quick
-switching, Cleanup and the decision model. The separate Anthropic API choice keeps its key.
+Open **Settings → Assistant**, click **Change model or account…** if needed, then **Use Claude…**. If Claude Code is missing, choose
+**Install Claude Code** to install Anthropic’s command-line app for your Mac account.
+Morse checks for a saved sign-in and available models. If needed, choose **Sign in
+with Claude** and finish in your browser, or choose **Use Anthropic Console** for API
+billing. Check the sign-in method shown before continuing. Claude Code may use a key
+even when you have a Claude subscription.
 
-**OpenRouter.** Save the key once under Providers. Under Cleanup or Assistant, choose
+Review the model, click **Continue**, check what Claude Code receives and click
+**Use for Assistant**. In **Assistant → Open Chat**, send a self-contained request.
+On restart, Morse can resume a verified Claude.ai choice after checking the same
+installation, account, organization and model. If these change or can't be verified,
+Assistant stays off. Choose Claude again to review the connection. Other sign-in
+methods need review each time Morse starts.
+
+Use Settings to switch away. Claude Code is excluded from quick
+switching, automatic Cleanup and the decision model. The separate Anthropic API choice keeps its key.
+
+**OpenRouter.** Save the key once under **Accounts & API keys**. Under Automatic polishing or Assistant, choose
 **Search models…**, then **Load models**. Search the list and review your choice.
 Cleanup needs text. Assistant needs a model that can also read pictures and stream
 replies. The decision model has its own list and stays off until you choose it.
@@ -437,10 +471,10 @@ effort for the built-in Claude models. Other ChatGPT models and OpenRouter use t
 provider’s default. If Morse doesn’t recognize a model’s effort levels, it leaves the
 control out and sends no effort override.
 
-**Use your ChatGPT plan without an API key.** Open **Settings → Cleanup**, click
+**Use your ChatGPT plan without an API key.** Open **Settings → Dictation → Automatic polishing**, click
 **Continue with ChatGPT** and approve plan access in your browser. Choose one of
 your account’s models. To use the plan for the assistant too, choose
-**Use defaults → ChatGPT**. Speech recognition stays as they are.
+**Settings → Accounts & API keys → Use defaults → ChatGPT**. Speech recognition stays as it is.
 
 Morse keeps a separate sign-in. Cleanup sends one transcript at a time with
 storage off, outside your ChatGPT and Codex conversations. It uses the selected
@@ -563,9 +597,10 @@ match parts of the latest inline drawing, Morse can highlight them in order.
 Click an underlined phrase to keep its part highlighted. Click again to clear it.
 Reduce Motion skips the automatic highlights. These highlights stay out of exports.
 Click it for a larger view. A single spoken shortcut request opens that view directly.
-Drag its title or use the arrow to float it beside your work. **Message Morse…** opens chat
+Drag its title or use the arrow to float it beside your work. The speech bubble opens chat
 alongside it. The back arrow returns to the conversation if you came from chat.
-Earlier drawings stay available by title. In chat, use the copy and download buttons
+The most recent drawing stays inline as you send follow-ups, until it scrolls out of
+the conversation or a newer drawing takes its place. Earlier drawings stay available by title. In chat, use the copy and download buttons
 below the drawing to copy a frame or save a PNG to the Desktop. In the larger view,
 use **•••**. The image includes the title, diagram and explanation. Existing files
 keep their names and the new file gets a number.
@@ -659,8 +694,9 @@ Morse asks your selected assistant for a 3D drawing with ordered explanations.
 If the drawing has no usable stages, you may get a regular drawing instead.
 On an existing labeled 3D scene, crank, gear train, engine or assembly,
 say “Teach me how this works” or use the walkthrough button. Each step
-uses the drawing’s existing notes. Caption length sets the reading time
-for each step. In custom 3D scenes, the camera moves toward the current
+uses the drawing’s existing notes. Select a part before clicking **Walk me through it**
+to start there. Each written step waits for **Next** or **Back**. The play and
+pause buttons control the animation separately. In custom 3D scenes, the camera moves toward the current
 part while other labeled parts dim.
 Reduce Motion keeps the camera still.
 
@@ -690,8 +726,16 @@ require a simulation that models the named failure.
 These changes belong to the open drawing. Export a PNG or GIF to keep
 them before closing, replacing or regenerating the drawing.
 
+Use **+** and **−** in the expanded viewer to zoom. Click the percentage to reset.
+In a zoomed diagram, scroll to see other areas.
+
+**Ask Morse** opens a written conversation beside the drawing, or below it in a
+floating window. It sends drawing questions to the same assistant model without
+operating other apps. Use the speech bubble in the expanded viewer for regular chat
+and editing. **Resume walkthrough** returns you to the step you left.
+
 For ten minutes after a drawing, while it is still the latest assistant reply, ask
-“Tell me about server B” or “What does that arrow mean?” in chat or by voice.
+“Tell me about server B” or “What does that arrow mean?” in the viewer, in chat or by voice.
 Morse can answer without changing the drawing. Up to four explanations stay
 visible in chat while that drawing is current. Try “Why is that one important?”,
 “Highlight it” and “What did we just change?” For questions and edits, Morse can
@@ -770,7 +814,7 @@ asked again, once per request, except with Claude Code, which stops on an interr
 After steps ran, an empty reply once that retry is used ends the request as failed ("The planner
 stopped replying"), never as done, since the task may or may not have finished. The planner is
 the assistant's model (Settings → Assistant): your ChatGPT plan or OpenAI, Anthropic or OpenRouter with your
-key. Beta and standalone Debug builds of Morse Dev also offer Claude Code for single requests. A local model
+key. Beta, Development and standalone Debug builds of Morse Dev also offer Claude Code for single requests. A local model
 can't plan these yet. A request that only opens something ("open Gmail",
 "go to example.com", "open Safari", "search the web for …") opens it at once without sending a screen or a request to the planner. A web search said this way opens Google
 in your browser. With a password showing, nothing opens.
@@ -790,7 +834,7 @@ itself, such as its category and supported file types, plus extra descriptions f
 some common apps. If several apps fit, Morse asks which one you mean. Running apps
 and those macOS says you used recently appear first among close matches.
 
-**Find files.** Ask Morse to find a file, or go to **Settings → Assistant**
+**Find files.** Ask Morse to find a file, or go to **Settings → Assistant → Mac access**
 and turn on **Search this Mac**. Morse preselects Desktop, Documents, Downloads,
 Pictures, Movies and Music when available on an internal drive. It also preselects
 projects it finds in common development folders. Uncheck any folders or projects
@@ -807,7 +851,7 @@ all locations for apps only when the model is installed. macOS may ask for acces
 Existing setups keep their choices. Removing the last location keeps app search on
 if its model is installed. Otherwise search turns off until you choose locations
 or download the model and turn it back on. To add or remove Photos later, use the
-**Apple Photos** switch under **Settings → Assistant → Search settings…**. You can
+**Apple Photos** switch under **Settings → Assistant → Mac access → Search settings…**. You can
 also select just Photos. If you denied access, you can allow Morse in
 **System Settings → Privacy & Security → Photos**. Folder search works either way.
 Selected folders include their subfolders and projects. Use **More → Exclude
@@ -898,14 +942,14 @@ commit a change. The planner can still misread the result.
 **Background or Drive.** By default Morse works in the background through the bundled
 [Cua Driver](https://cua.ai/docs/cua-driver): clicks and keys go to the app under the step
 without moving your pointer or taking your keyboard. Morse
-reserves Esc while it works. **Drive mode** (Settings → Assistant)
+reserves Esc while it works. **Drive mode** (Settings → Assistant → Mac access)
 moves your pointer and types as you would, for apps that ignore background input; touching
 the mouse or keyboard takes over and stops it. Both need Accessibility; the picture needs
 Screen Recording, which Morse opens in System Settings the first time you hold the key; that
 request stops, and Morse reopens once it's on. Building from source? Run
 `just prepare-cua` first, or use Drive mode.
 
-**Decision model.** Settings → Assistant → **Decision model** answers the checks Morse's rules
+**Decision model.** Settings → Assistant → Mac access → **Decision model** answers the checks Morse's rules
 can't settle while it acts. Choose None, OpenAI or OpenRouter. Each uses its own saved
 provider key. For OpenRouter, click **Load models** and pick a model that can judge
 pictures. Until you pick one it works as None. Once a model is selected, a missing or
@@ -960,6 +1004,26 @@ With history saving on, the traces stay in a separate file on this Mac until rep
 or cleared. Turning saving off removes the file and keeps new traces in memory only.
 Clearing chat or all history clears the recorder. Copies you've exported stay where you saved them.
 
+**Share assistant requests.** On each Mac, open **Assistant → Export requests…**.
+The button appears when there are assistant requests in local history. All available
+requests start selected. Use **None** to pick individual requests. **Clarifications**
+appears only for saved requests with that route. Temporary drawing prompts that
+never entered history are unavailable. Uncheck anything
+sensitive. You can optionally rate each request or say what you wanted instead.
+
+Choose **Share…** for the macOS share menu, or **Save JSON…** to save a file
+and reveal it in Finder. Attach the file from each Mac separately. The files have
+different names and overlapping exports can be deduplicated. Nothing is sent
+automatically. The export contains your exact selected words, a stable per-request
+ID, the rating, and when available the route, chat or shortcut source and type of
+preceding conversation. The route records what Morse decided, not whether it worked.
+Earlier requests may lack routing details. Ratings are only in the export.
+
+Your request can itself contain private information. The export excludes ordinary
+dictation, Live conversation, replies, corrections, app and device names from
+metadata, screenshots, audio and action logs. It does not extend local history.
+Clearing history does not delete files you saved or copies you already shared.
+
 **File search** has separate storage. When you open setup, Morse checks which
 standard folders exist. It also looks for project markers up to two levels inside
 common development folders in your home directory, such as Developer, Projects
@@ -975,7 +1039,7 @@ symbolic links, app bundles, common credential filenames and common dependency,
 build and cache folders such as `node_modules`, `Pods`, `vendor`, `build` and
 `__pycache__`. These filters use names. Sensitive information can
 still appear in documents and screenshots, so choose sources accordingly. Clear this
-data in **Settings → Assistant → Search settings… → Clear index…**.
+data in **Settings → Assistant → Mac access → Search settings… → Clear index…**.
 The assistant provider cannot query the index. Searches typed into **Search…**
 stay on this Mac. A recognized direct request like “find my Atlas project” stays
 out of chat history and sends no query, results or screenshot to the planner.
@@ -1005,17 +1069,28 @@ Morse never monitors typing. Saving a suggested spelling writes it to Dictionary
 What it pastes stays on the clipboard, so ⌘V pastes it again, marked so clipboard managers
 like Raycast, Maccy and Paste don't keep it, and never sent to your other devices through
 Universal Clipboard. After a private paste Morse restores the previous clipboard
-on this Mac only, or clears it if it was marked as a password too. A newer copy wins.
+on this Mac only, or clears it if it was marked as a password too. A newer copy wins, even between two private pastes.
 
-The Anthropic API connection uses the key you choose in Morse. On Beta and in standalone Debug builds of Morse Dev,
+The Anthropic API connection uses the key you choose in Morse. On Beta, Development and in standalone Debug builds of Morse Dev,
 **Claude Code** uses the installed program’s own sign-in and configured provider.
 Morse passes your Mac account name to the local CLI through the `USER` environment
 variable so it can find your saved login. Morse leaves that name out of the task prompt.
 Its sign-in method alone cannot tell you how a request will be charged.
 
 Morse goes online for these purposes:
-- **Load models** for Claude Code runs the CLI to check sign-in and available models.
-  No task goes with that check. When you send a task, Claude Code receives the Do it
+- **Install Claude Code** contacts downloads.claude.ai for the current version and
+  the installer for your Mac’s processor. Morse checks Anthropic’s code signature
+  before running its installer. Claude Code handles browser sign-in and keeps the
+  login. Leaving prerelease channels doesn’t uninstall Claude Code or sign you out of it.
+- Opening Claude Code setup or restoring a verified choice at launch runs Claude Code
+  to check sign-in and available models. Morse saves fingerprints of the installation
+  and reported account details to compare at launch, alongside the selected model.
+  No task goes with that check.
+- **Send to Claude** in dictation history sends the selected text with polishing
+  instructions through Claude Code. Morse includes no audio, screenshot, app name
+  or other history entries. The request uses the selected Assistant model and can
+  count toward usage limits. Cancel stops waiting but cannot recall sent text.
+- When you send an Assistant task, Claude Code receives the Do it
   context below, including the screen if available. Morse uses a fresh temporary
   folder per task and requests no session persistence. It keeps its usual local chat
   history. Claude Code reports active tools and skills after the first input. Morse
@@ -1125,7 +1200,7 @@ Morse goes online for these purposes:
   [its privacy settings](https://openrouter.ai/settings/privacy) for optional logging
   and set both groups to **ZDR only** for account-level enforcement.
 - Loading other cloud models sends your credential to the chosen provider, with no request or screen.
-  Opening Cleanup or Assistant in Settings or reviewing defaults can load the signed-in ChatGPT
+  Opening Automatic polishing or the Assistant model picker in Settings or reviewing defaults can load the signed-in ChatGPT
   account’s model list, as can the launch that moves a Codex assistant to ChatGPT (and the
   next two, if the list didn’t load). Morse also contacts OpenAI to sign in to ChatGPT, renew that sign-in
   and sign out.
@@ -1141,16 +1216,16 @@ Morse goes online for these purposes:
   types nothing; `--live` and `--drive` carry the steps out, and with `OPENAI_API_KEY` set the
   OpenAI decision model gets its checks. Both keep only step timings, and whether a request
   finished, failed or was stopped, on your Mac.
-- The decision model you chose (Settings → Assistant → **Decision model**; None by default):
+- The decision model you chose (Settings → Assistant → Mac access → **Decision model**; None by default):
   while a do-it request runs, when Morse's own rules can't tell whether a step could send,
   delete or pay, that model gets the step, what it acts on (its role and label, the app's
   name and the window's title) and the same picture of the screen. Nothing about a password manager's or
   Morse's own windows goes to it, nothing goes otherwise, and with None nothing goes at all.
-  The provider key (saved under Providers) and
+  The provider key (saved under Accounts & API keys) and
   what you say never reach logs.
 - A daily update check: one request for the feed on GitHub, carrying Sparkle's User-Agent
   (Morse's and Sparkle's versions) and, like any request, your IP address. No system profile,
-  nothing you said, no settings. Beta checks go to `raw.githubusercontent.com` with the same
+  nothing you said, no settings. Beta and Development checks go to `raw.githubusercontent.com` with the same
   request. Builds you make yourself never check.
 
 You can use Morse locally without an account or subscription. Morse has no server of its own:

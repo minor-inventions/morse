@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Synchronization
 
@@ -21,7 +22,7 @@ final class ClaudeCLI: Sendable {
     private let installed: Installation
 
     /// Resolve the chosen installation once. An update requires fresh discovery.
-    private struct Installation: Equatable {
+    private struct Installation: Equatable, Encodable {
         let device: UInt64
         let file: UInt64
         let modified: Date
@@ -83,6 +84,25 @@ final class ClaudeCLI: Sendable {
             }
     }
 
+    var installationID: Data? {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        guard let data = try? encoder.encode(installed) else { return nil }
+        return Data(SHA256.hash(data: data + Data(executable.path.utf8)))
+    }
+
+    var routeID: Data? {
+        guard let route = account.withLock({ $0 }), route.canRemember else { return nil }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        guard let data = try? encoder.encode(route) else { return nil }
+        return Data(SHA256.hash(data: data))
+    }
+
+    func login(console: Bool) async throws {
+        try await ClaudeTask(client: self).login(console: console)
+    }
+
     func models() async throws -> [ProviderModel] {
         try await ClaudeTask(client: self).models()
     }
@@ -133,7 +153,7 @@ final class ClaudeCLI: Sendable {
         return status
     }
 
-    private func process(in workspace: URL) throws -> Process {
+    fileprivate func process(in workspace: URL) throws -> Process {
         guard installationURL.resolvingSymlinksInPath() == executable, (try? Installation(executable)) == installed
         else { throw CLIError.installationChanged }
         let process = Process()
@@ -249,6 +269,33 @@ private actor ClaudeTask: PlannerSession {
         }
     }
 
+    private func prepare() throws -> URL {
+        try client.active.withLock { active in
+            guard active != nil else { throw CancellationError() }
+            active?.append(self)
+        }
+        let manager = FileManager.default
+        let folder = manager.temporaryDirectory.appending(path: UUID().uuidString)
+        try manager.createDirectory(
+            at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        workspace = folder
+        return folder
+    }
+
+    func login(console: Bool) async throws {
+        defer { shutdown() }
+        try await withTaskCancellationHandler {
+            let folder = try prepare()
+            let child = try client.process(in: folder)
+            child.arguments = ["auth", "login", console ? "--console" : "--claudeai"]
+            let login = try AgentProcess(child, job: job, timeout: 180)
+            defer { login.close() }
+            guard try login.response(limit: 256 * 1024, keepInputOpen: true).status == 0 else { throw CLIError.signIn }
+        } onCancel: {
+            job.cancel()
+        }
+    }
+
     private func connect(instructions: String?) throws -> ClaudeSession {
         try job.check()
         do {
@@ -257,15 +304,7 @@ private actor ClaudeTask: PlannerSession {
                 try session.pipe.beginRequest(timeout: client.timeout)
                 return session
             }
-            try client.active.withLock { active in
-                guard active != nil else { throw CancellationError() }
-                active?.append(self)
-            }
-            let manager = FileManager.default
-            let folder = manager.temporaryDirectory.appending(path: UUID().uuidString)
-            try manager.createDirectory(
-                at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-            workspace = folder
+            let folder = try prepare()
             let signIn = try client.status(in: folder, job: job)
             let child = try client.launch(in: folder, instructions: instructions)
             let started = try AgentProcess(

@@ -7,6 +7,8 @@ struct AssistantPage: View {
     let model: AppModel
     let settings: () -> Void
 
+    @State private var exporting = false
+
     var body: some View {
         GeometryReader { space in
             let inset = Look.inset(for: space.size.width)
@@ -22,6 +24,16 @@ struct AssistantPage: View {
                             Text("“Open Calculator.”")
                             Text("“What’s the shortcut for a screenshot?”")
                         }
+                        if model.recent.entries.contains(where: \.isAssistant) {
+                            Button {
+                                model.pruneHistory()
+                                exporting = true
+                            } label: {
+                                Label("Export requests…", systemImage: "square.and.arrow.up")
+                            }
+                            .morseButton()
+                            .help("Review and share recent assistant requests from this Mac")
+                        }
                     }
                     .padding(.top, Look.Space.x8)
                     .padding(.bottom, Look.Space.x32)
@@ -31,6 +43,7 @@ struct AssistantPage: View {
             .foregroundStyle(Look.ink)
         }
         .toolbar { ToolbarSteady() }
+        .sheet(isPresented: $exporting) { RequestExportSheet(model: model) }
     }
 
     private var enabled: Binding<Bool> {
@@ -54,7 +67,7 @@ struct AssistantPage: View {
 
     private func modelButton(compact: Bool) -> some View {
         let choice = model.assistant.selection ?? model.assistant.pausedSelection
-        let name = choice.map { model.providers.label(.assistant($0)) } ?? "Choose model"
+        let name = choice.map { model.providers.label(.assistant($0)) } ?? "Assistant settings"
         return Button(action: settings) {
             PaperTrigger(open: false) {
                 HStack(spacing: Look.Space.x6) {
@@ -85,8 +98,12 @@ struct AssistantPage: View {
                         .disabled(!model.canOpenChat)
                 }
             } else if model.assistant.pausedSelection == nil {
-                Text("Choose a model that can read your screen to turn on Assistant.")
-                    .settingsNote()
+                Text(
+                    model.providers.offersClaudeSetup
+                        ? "Use Claude, ChatGPT or an API key to get started."
+                        : "Use ChatGPT or an API key to get started."
+                )
+                .settingsNote()
                 Button("Set Up Assistant…", action: settings).morseButton(primary: true)
             }
         }

@@ -20,11 +20,16 @@ struct ChatBubbles: View {
     @State private var tall: CGFloat = 0
 
     @State private var position = ScrollPosition(edge: .bottom)
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private var glide: Animation? {
+        reduced || model.reduceOverride == true ? nil : .timingCurve(0.22, 0.78, 0.18, 1, duration: 0.36)
+    }
     @State private var fadeTop = false
     private var viewport: CGFloat { CardInset.chatHeight - (composing ? model.composerGrowth : 0) }
     var body: some View {
         let currentPill = model.chatPill
-        let prior = turns.last(where: { $0.visual != nil })?.previousVisuals ?? []
+        let drawing = Chat.inlineDrawing(in: turns)
+        let prior = drawing?.previousVisuals ?? []
         let locked = !model.canExpand || (!composing && model.expansion.open == nil && model.expansion.timeline == nil)
         ScrollView {
             VStack(spacing: Look.Space.x24) {
@@ -36,7 +41,7 @@ struct ChatBubbles: View {
                 ) { turn in
                     let current = turn.id == turns.last?.id ? currentPill : nil
                     TurnView(
-                        turn: turn, answers: answering ? turn.choices : [],
+                        turn: turn, inline: turn.id == drawing?.id, answers: answering ? turn.choices : [],
                         message: turn.message(during: current), model: model
                     )
                 }
@@ -47,7 +52,12 @@ struct ChatBubbles: View {
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { tall = $0 }
         }
         .defaultScrollAnchor(.bottom)
+        .defaultScrollAnchor(.top, for: .sizeChanges)
         .scrollPosition($position)
+        .onChange(of: tall) { before, _ in
+            guard before > 0, !position.isPositionedByUser else { return }
+            withAnimation(turns.last?.live == true ? glide : nil) { position.scrollTo(edge: .bottom) }
+        }
         .onChange(of: viewport) {
             if !position.isPositionedByUser { position.scrollTo(edge: .bottom) }
         }
@@ -69,13 +79,13 @@ struct ChatBubbles: View {
         }
         .frame(width: ChatCardGlass.width, height: fits ? min(tall, viewport) : viewport)
         .environment(\.colorScheme, .dark)
-        // Start each new request at the bottom, even after reading older history.
-        .id(turns.last?.id)
-        // Returning from a scrolled expansion to progress, a countdown or an ending
-        // always starts a bottom-anchored viewport before locking it.
-        .id(locked)
-        // Replacing the viewport must never leave the previous conversation over the answers.
-        .transition(.identity)
+        // Move the viewport without replacing the drawing and its playback host.
+        .onChange(of: turns.last?.id) {
+            withAnimation(glide) { position.scrollTo(edge: .bottom) }
+        }
+        .onChange(of: locked) {
+            if locked { withAnimation(glide) { position.scrollTo(edge: .bottom) } }
+        }
         .coordinateSpace(name: "chatViewport")
         .onPreferenceChange(TypingAreas.self) { areas in model.typingAreas = areas }
         .scrollDisabled(locked)
@@ -88,6 +98,7 @@ struct ChatBubbles: View {
 /// and when the reply is a question, its answers to click.
 private struct TurnView: View {
     let turn: Chat.Turn
+    let inline: Bool
     let answers: [String]
     let message: Chat.Message?
     let model: PillPanel.Model
@@ -106,15 +117,14 @@ private struct TurnView: View {
             }
             let segments = turn.segments(above: message)
             ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
-                Request(text: segment.request).frame(maxWidth: .infinity, alignment: .trailing)
+                Request(text: segment.request, lift: turn.live && model.reduceOverride != true)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                     .onAppear { if turn.live { wasLive = true } }
                 let last = index == segments.count - 1
                 if last && !turn.live, let visual = turn.visual, let canvas = model.canvas {
                     GuidedAnswer(
                         visual: visual, canvas: canvas,
-                        latest: turn.id == model.chat.last?.id || model.chat.last?.aboutDrawing == visual.flow.revision
-                            || (canvas.editing?.revision == visual.flow.revision
-                                && canvas.editing?.turn == model.chat.last?.id),
+                        latest: inline,
                         previous: turn.previousVisuals,
                         reduced: model.reduceOverride == true
                     )
@@ -151,9 +161,9 @@ private struct TurnView: View {
                 }
             }
             if turn.live, let draft = model.canvas?.draft, draft.inline, draft.turn == turn.id {
-                DraftCard(draft: draft)
+                DraftCard(draft: draft, reduced: model.reduceOverride == true)
             }
-            if turn.live, model.composing, let stop = model.stopControl, stop.isVisual {
+            if turn.live, model.composing, let stop = model.stopControl, stop.kind == .edit {
                 WorkStrip(stop: stop, model: model)
                     .padding(.bottom, Look.Space.x6)
                     .background(Look.capsuleInk.opacity(0.07), in: RoundedRectangle(cornerRadius: Look.Space.x16))
@@ -213,6 +223,9 @@ private struct Answers: View {
 /// What you asked, as a light pill.
 private struct Request: View {
     let text: String
+    let lift: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var landed = false
 
     var body: some View {
         Text(text)
@@ -223,6 +236,12 @@ private struct Request: View {
             .padding(.vertical, Look.Space.x6)
             .background(CardVoices.yourFill, in: RoundedRectangle(cornerRadius: Look.Radius.lg, style: .continuous))
             .frame(maxWidth: CardInset.bubbleWidth, alignment: .trailing)
+            .offset(y: lift && !reduced && !landed ? Look.Space.x24 : 0)
+            .onAppear {
+                // An already visible request can be reused when a turn becomes live.
+                // Mark it settled even when its initial appearance skipped motion.
+                withAnimation(lift && !reduced ? .easeOut(duration: 0.32) : nil) { landed = true }
+            }
     }
 }
 

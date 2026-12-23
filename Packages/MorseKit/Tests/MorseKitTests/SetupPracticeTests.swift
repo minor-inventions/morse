@@ -10,7 +10,7 @@ import Testing
         for mic in [Setup.Mic.notAsked, .denied, .allowed] {
             for paste in [true, false] {
                 let step = Setup(mic: mic, accessibility: paste).nextPermission
-                #expect(step == (mic == .allowed ? (paste ? .example : .accessibility) : .microphone))
+                #expect(step == (mic == .allowed ? (paste ? .practice : .accessibility) : .microphone))
             }
         }
     }

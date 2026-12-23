@@ -5,10 +5,10 @@ code: [scripts/release.sh, scripts/promote.sh, scripts/beta_publish.py, Packages
 # 84. Updates come from one GitHub feed, signed with a key every copy trusts
 
 Morse updates through Sparkle from the public repository `minor-inventions/morse-releases`:
-the stable feed is `releases/latest/download/appcast.xml` there, and the opt-in beta feed is
-`beta/appcast.xml` on its main branch, served from `raw.githubusercontent.com`. We chose
+the stable feed is `releases/latest/download/appcast.xml` there, and the opt-in feeds are
+`beta/appcast.xml` and `development/appcast.xml` on its main branch, served from `raw.githubusercontent.com`. We chose
 GitHub releases over a server of our own: there's nothing to run or pay for, and no list of
-who checked. The cost is that every installed copy has both addresses, the Sparkle EdDSA
+who checked. The cost is that every installed copy has the feed addresses, the Sparkle EdDSA
 public key (`MORSE_UPDATE_PUBLIC_KEY` in `project.yml`), the bundle id `fyi.savi.morse` and
 the Developer ID team `7V37E9XS66` built in, and none of them can simply change:
 

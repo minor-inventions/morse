@@ -21,7 +21,7 @@ struct SetupTests {
         Setup.requestResume(in: defaults)
         #expect(Setup.takeResume(in: defaults))
         #expect(!Setup.takeResume(in: defaults))
-        #expect(Setup(mic: .allowed, accessibility: true).nextPermission == .example)
+        #expect(Setup(mic: .allowed, accessibility: true).nextPermission == .practice)
         #expect(Setup(mic: .allowed, accessibility: false).nextPermission == .accessibility)
         #expect(Setup(mic: .denied, accessibility: true).nextPermission == .microphone)
     }

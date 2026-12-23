@@ -56,7 +56,12 @@ public enum Inserter {
     }
 
     /// After a password paste: the clipboard from before, and the task that puts it back.
-    private static var pending: (saved: [[NSPasteboard.PasteboardType: Data]], restore: Task<Void, Never>)?
+    struct PrivatePaste {
+        let changeCount: Int
+        let saved: [[NSPasteboard.PasteboardType: Data]]
+    }
+
+    private static var pending: (paste: PrivatePaste, restore: Task<Void, Never>)?
 
     private static func check(_ target: PasteTarget, allowed: Bool) -> PasteTarget.Decision {
         let front = NSWorkspace.shared.frontmostApplication
@@ -78,8 +83,7 @@ public enum Inserter {
         }
 
         let board = NSPasteboard.general
-        // A paste during a password's wait keeps the clipboard from before the password.
-        let saved = pending?.saved ?? (concealed ? snapshot(board) : [])
+        let saved = concealed ? snapshot(board, replacing: pending?.paste) : []
         if concealed {
             // A slow snapshot mustn't put a password on the board after a switch.
             let now = check(target, allowed: true)
@@ -124,7 +128,7 @@ public enum Inserter {
                 return
             }
         }
-        pending = (saved, later)
+        pending = (PrivatePaste(changeCount: ours, saved: saved), later)
         return result
     }
 
@@ -191,8 +195,13 @@ public enum Inserter {
         return "pressed ⌘V: key \(key), flags 0x\(flags), types \"\(types)\", to pid \(pid), keyboard holds 0x\(held)"
     }
 
-    static func snapshot(_ board: NSPasteboard) -> [[NSPasteboard.PasteboardType: Data]] {
-        (board.pasteboardItems ?? []).map { item in
+    static func snapshot(_ board: NSPasteboard, replacing previous: PrivatePaste? = nil)
+        -> [[NSPasteboard.PasteboardType: Data]]
+    {
+        // A copy can arrive before the pending restore notices. Only carry the original
+        // clipboard forward while our previous private paste still owns the board.
+        if let previous, board.changeCount == previous.changeCount { return previous.saved }
+        return (board.pasteboardItems ?? []).map { item in
             var copy: [NSPasteboard.PasteboardType: Data] = [:]
             for type in item.types {
                 if let data = item.data(forType: type) { copy[type] = data }

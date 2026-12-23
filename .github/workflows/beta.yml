@@ -9,6 +9,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      track:
+        description: Prerelease channel
+        type: choice
+        default: beta
+        options: [beta, development]
+
+env:
+  MORSE_TRACK: ${{ inputs.track || 'beta' }}
 
 permissions:
   contents: read
@@ -20,7 +29,7 @@ permissions:
 # fails without shipping; `just beta` ships what it bumped.
 concurrency:
   group: >-
-    ${{ (github.ref == 'refs/heads/main' && github.repository == 'minor-inventions/morse' &&
+    ${{ inputs.track == 'development' && 'morse-development' || (github.ref == 'refs/heads/main' && github.repository == 'minor-inventions/morse' &&
          (github.event_name == 'workflow_dispatch' || vars.MORSE_AUTO_BETA == 'enabled'))
         && 'morse-beta' || format('morse-beta-skip-{0}', github.run_id) }}
   cancel-in-progress: false
@@ -94,7 +103,7 @@ jobs:
         run: |
           scripts/ci-setup.sh xcodegen
           {
-            echo "version=$(python3 scripts/beta_publish.py beta-version)"
+            echo "version=$(python3 scripts/beta_publish.py "${MORSE_TRACK}-version")"
             echo "xcode=$(xcodebuild -version | shasum | cut -c1-12)"
             echo "pins=$(scripts/package-pins.sh)"
           } >> "$GITHUB_OUTPUT"
@@ -180,10 +189,10 @@ jobs:
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
         run: scripts/release.sh "$VERSION" --beta-sign
 
-      - name: Verify the signed beta points to its own prerelease
+      - name: Verify the signed prerelease points to its own prerelease
         run: python3 scripts/beta_publish.py verify "$VERSION"
 
-      - name: Publish the beta from main
+      - name: Publish the prerelease from main
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
@@ -193,7 +202,7 @@ jobs:
 
   homebrew:
     needs: beta
-    if: github.repository == 'minor-inventions/morse' && github.ref == 'refs/heads/main'
+    if: inputs.track != 'development' && github.repository == 'minor-inventions/morse' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     environment: homebrew-sync

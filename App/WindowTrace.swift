@@ -21,10 +21,20 @@
                 try? await Task.sleep(for: .seconds(2))
                 let lines = await run() + popover()
                 let text = lines.joined(separator: "\n") + "\n"
-                try? text.write(
-                    to: URL(fileURLWithPath: folder).appendingPathComponent("window-trace.txt"), atomically: true,
-                    encoding: .utf8)
-                for line in lines { log.notice("window trace: \(line, privacy: .public)") }
+                do {
+                    try text.write(
+                        to: URL(fileURLWithPath: folder).appendingPathComponent("window-trace.txt"), atomically: true,
+                        encoding: .utf8)
+                } catch {
+                    log.error("snapshot failed for window trace write")
+                }
+                for line in lines {
+                    if line.contains("FAILED") || line.hasPrefix("no ") {
+                        log.error("snapshot failed for \(line, privacy: .public)")
+                    } else {
+                        log.notice("window trace: \(line, privacy: .public)")
+                    }
+                }
                 log.notice("snapshots done")
             }
         }
@@ -145,10 +155,16 @@
                 }
                 press("\u{F701}", 125)  // Down selects the newest dictation.
                 try? await Task.sleep(for: .milliseconds(100))
+                // A handler that always copies the newest row would pass a one-row test.
+                if key == "c" {
+                    press("\u{F701}", 125)
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
                 press(key, code)
                 try? await Task.sleep(for: .seconds(1))
-                let pass = Self.clipboard.string(forType: .string) == "Hey what's up." && !menu.isVisible
-                let label = key == "c" ? "⌘C" : "Return"
+                let expected = said.entries[key == "c" ? 1 : 0].text
+                let pass = Self.clipboard.string(forType: .string) == expected && !menu.isVisible
+                let label = key == "c" ? "⌘C second row" : "Return"
                 results.append(pass ? "\(label) dismissed popover" : "FAILED \(label) copy dismissal")
             }
             if MenuBarPopover.window == nil { MenuBarPopover.statusButton?.performClick(nil) }
