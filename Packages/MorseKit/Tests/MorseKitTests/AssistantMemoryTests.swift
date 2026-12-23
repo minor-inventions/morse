@@ -94,7 +94,8 @@ struct AssistantMemoryTests {
         var recent = RecentDictations()
         for i in 0..<8 {
             recent.add(
-                "Lisbon \(i)", app: "", at: now - Double(20 - i) * 86400, answer: String(repeating: "word ", count: 400))
+                "Lisbon \(i)", app: "", at: now - Double(20 - i) * 86400, answer: String(repeating: "word ", count: 400)
+            )
         }
         let found = try #require(ChatRecall(reading: "<recall>lisbon</recall>")).search(recent.entries, now: now)
         #expect(!found.isEmpty && found.count < ChatRecall.most)

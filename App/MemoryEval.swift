@@ -81,12 +81,16 @@
                     if !isText { wrong.append("no answer") }
                     if has(added, item.neverKeeps ?? []) { wrong.append("kept a secret") }
                     if !reaches { wrong.append("route") }
-                    if let keeps = item.keeps { if !has(added, keeps) { wrong.append("keeps") } } else if !added.isEmpty {
+                    if let keeps = item.keeps {
+                        if !has(added, keeps) { wrong.append("keeps") }
+                    } else if !added.isEmpty {
                         wrong.append("kept too much")
                     }
                     if let forgets = item.forgets {
                         if !has(removed, [forgets]) { wrong.append("forgets") }
-                    } else if !removed.isEmpty { wrong.append("forgot too much") }
+                    } else if !removed.isEmpty {
+                        wrong.append("forgot too much")
+                    }
                     if (got?.recalled ?? 0 > 0) != (item.recalls ?? false) { wrong.append("recall") }
                     if let says = item.says, !has(words, says) { wrong.append("says") }
                     if has(words, item.not ?? []) { wrong.append("not") }

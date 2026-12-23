@@ -227,7 +227,9 @@ struct HomeView: View {
         ) {
             Button("Stop keeping history", role: .destructive) { model.keepHistory = false }
         } message: {
-            Text("Saved dictations and chats are deleted, with everything Morse remembers about you. What’s here now stays until you quit Morse.")
+            Text(
+                "Saved dictations and chats are deleted, with everything Morse remembers about you. What’s here now stays until you quit Morse."
+            )
         }
         .help("History options")
         .confirmationDialog(

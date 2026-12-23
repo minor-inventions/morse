@@ -126,7 +126,7 @@ struct ComposeFace: View {
             model.replyTo != nil
                 ? "Reply to Morse…" : model.isPrivate ? "Private chat, nothing is saved…" : "Message Morse…"
         )
-            .foregroundStyle(Look.capsuleInk.opacity(0.82))
+        .foregroundStyle(Look.capsuleInk.opacity(0.82))
         return TextField("Message Morse", text: $model.draft, prompt: prompt, axis: .vertical)
             .lineLimit(1...5)
             .clipped()

@@ -16,7 +16,9 @@ struct AboutYouTests {
 
     @Test(
         "Sensitive things only when asked",
-        arguments: ["Has diabetes", "Is Catholic", "Voted Green", "Salary is 90k", "Is allergic to nuts", "Was arrested"])
+        arguments: [
+            "Has diabetes", "Is Catholic", "Voted Green", "Salary is 90k", "Is allergic to nuts", "Was arrested",
+        ])
     func sensitive(fact: String) {
         #expect(!AboutYou.mayKeep(fact, from: "By the way, " + fact, spoken: false))
         #expect(AboutYou.mayKeep(fact, from: "Remember this about me: " + fact, spoken: false))
@@ -46,7 +48,8 @@ struct AboutYouTests {
     @Test("Ordinary numbers may be kept")
     func numbers() {
         #expect(AboutYou.mayKeep("Born in 1990", from: "Remember I was born in 1990", spoken: false))
-        #expect(AboutYou.mayKeep("Has had a passport since 2010", from: "Remember I got a passport in 2010", spoken: false))
+        #expect(
+            AboutYou.mayKeep("Has had a passport since 2010", from: "Remember I got a passport in 2010", spoken: false))
     }
 
     @Test("A late proposal doesn't delete a fact the user has edited since")

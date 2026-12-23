@@ -7,7 +7,8 @@ import SwiftUI
 @MainActor @Observable
 final class SettingsNavigation {
     enum Screen: Equatable {
-        case dictation, accounts, macAccess, memory, assistantModels, task(ProviderTask), shortcuts, updates, local, search
+        case dictation, accounts, macAccess, memory, assistantModels, task(ProviderTask), shortcuts, updates, local,
+            search
         case add(ProviderTask?), connection(ProviderItem)
         case editor(ProviderTask, ProviderItem, draft: ProviderChoice? = nil)
         case defaults(ProviderItem), review(ProviderChoice)
