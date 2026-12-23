@@ -1,0 +1,16 @@
+name: Pull request ready
+# Only a signal: it starts auto-merge.yml, which runs from main and holds the token. A pull
+# request can change this file, so it has no secrets, permissions or checkout.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, ready_for_review, synchronize]
+
+permissions: {}
+
+jobs:
+  signal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: "true"

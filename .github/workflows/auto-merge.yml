@@ -1,38 +1,42 @@
 name: Enable auto-merge
+# Always main's copy of this file. GitHub blocks pull_request_target on public repositories, so
+# pr-ready.yml signals instead.
 on:
-  pull_request_target:
-    branches: [main]
-    types: [opened, reopened, ready_for_review, synchronize]
+  workflow_run:
+    workflows: [Pull request ready]
+    types: [requested]
 
 permissions: {}
 
 jobs:
   enable:
     if: >-
-      !github.event.pull_request.draft &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.login != 'dependabot[bot]'
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 3
     environment: auto-merge
     steps:
-      # Run the trusted base workflow. The default token can suppress merge_group CI.
+      # The default token can suppress merge_group CI.
       # Never check out or run PR code here. GitHub enforces the rules on main.
       - name: Enable auto-merge or join the merge queue
         env:
           GH_TOKEN: ${{ secrets.MORSE_AUTO_MERGE_TOKEN }}
-          PR: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
           : "${GH_TOKEN:?Configure MORSE_AUTO_MERGE_TOKEN in the auto-merge environment}"
-          state=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" \
-            --json state,isDraft,baseRefName,headRefOid,autoMergeRequest)
-          if ! jq -e --arg sha "$HEAD_SHA" '
-            .state == "OPEN" and (.isDraft | not) and .baseRefName == "main" and
-            .headRefOid == $sha and .autoMergeRequest == null
-          ' <<<"$state" >/dev/null; then
-            echo "PR changed or auto-merge is already enabled."
+          # The signal says only which branch and commit. Everything else is read from GitHub.
+          prs=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$HEAD_BRANCH" --base main --state open \
+            --json number,isDraft,isCrossRepository,headRefOid,autoMergeRequest,author)
+          pr=$(jq -r --arg sha "$HEAD_SHA" '
+            map(select((.isDraft or .isCrossRepository | not) and .headRefOid == $sha and
+              .autoMergeRequest == null and (.author.login | test("dependabot") | not)))
+            | first | .number // empty
+          ' <<<"$prs")
+          if [[ -z $pr ]]; then
+            echo "No ready pull request at this commit, or auto-merge is already enabled."
             exit 0
           fi
-          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --squash --match-head-commit "$HEAD_SHA"
+          gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --auto --squash --match-head-commit "$HEAD_SHA"
