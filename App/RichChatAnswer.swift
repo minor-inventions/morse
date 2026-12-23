@@ -27,7 +27,7 @@ struct RichChatAnswer: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .foregroundStyle(CardVoices.morseInk)
-        .tint(Look.visualLine)
+        .tint(CardVoices.morseInk)
         .environment(
             \.openURL,
             OpenURLAction { url in
@@ -54,7 +54,10 @@ struct RichChatAnswer: View {
                 markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)),
             result.runs.allSatisfy({ $0.link.map(RichReply.webLink) ?? true })
         else { return AttributedString(text) }
-        return result
+        // A link is ink like the words around it, and underlined.
+        var linked = result
+        for run in result.runs where run.link != nil { linked[run.range].underlineStyle = .single }
+        return linked
     }
 
     private func steps(_ items: [RichReply.Step]) -> some View {
@@ -66,8 +69,7 @@ struct RichChatAnswer: View {
                     Text(verbatim: item.marker)
                         .font(Look.label)
                         .frame(minWidth: Look.Space.x20, minHeight: Look.Space.x20)
-                        .foregroundStyle(Look.visualLine)
-                        .background(Look.visualLine.opacity(numbered ? 0.12 : 0), in: Capsule())
+                        .background(CardVoices.morseInk.opacity(numbered ? 0.14 : 0), in: Capsule())
                     VStack(alignment: .leading, spacing: Look.Space.x2) {
                         if let title = item.title {
                             HStack(alignment: .firstTextBaseline) {
@@ -86,7 +88,7 @@ struct RichChatAnswer: View {
                 }
                 .background(alignment: .leading) {
                     if numbered && i < items.count - 1 {
-                        Rectangle().fill(Look.visualLine.opacity(0.26)).frame(width: 1)
+                        Rectangle().fill(CardVoices.morseInk.opacity(0.2)).frame(width: 1)
                             .padding(.leading, Look.Space.x20 / 2).padding(.top, Look.Space.x24).padding(
                                 .bottom, Look.Space.x4)
                     }
@@ -110,7 +112,7 @@ struct RichChatAnswer: View {
                     Text("Output").font(Look.detailLabel).opacity(0.78)
                     Text(
                         output.hasPrefix("`") && output.hasSuffix("`") ? Self.inline(output) : AttributedString(output)
-                    ).font(Look.Print.Page.foot).foregroundStyle(Look.visualLine)
+                    ).font(Look.Print.Page.foot)
                 }
                 .help("Output supplied in the reply. Morse did not run this example.")
             }
@@ -188,7 +190,7 @@ private struct ReplyTable: View {
                                         .overlay(alignment: .leading) {
                                             Capsule().fill(
                                                 row == table.recommended
-                                                    ? Look.visualLine : Look.capsuleInk.opacity(0.65)
+                                                    ? Look.capsuleInk : Look.capsuleInk.opacity(0.45)
                                             )
                                             .frame(width: g.size.width * fractions[row])
                                         }
@@ -202,8 +204,9 @@ private struct ReplyTable: View {
                         .frame(maxWidth: .infinity, alignment: column == 0 ? .leading : .trailing)
                     }
                 }
-                .font(Look.body).monospacedDigit()
-                .foregroundStyle(row == table.recommended ? Look.visualLine : Look.capsuleInk)
+                .font(row == table.recommended ? Look.bodyStrong : Look.body).monospacedDigit()
+                .foregroundStyle(Look.capsuleInk)
+                .opacity(row == table.recommended || table.recommended == nil ? 1 : 0.78)
                 .accessibilityElement(children: .combine)
             }
         }.padding(.vertical, Look.Space.x8)

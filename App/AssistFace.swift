@@ -78,9 +78,9 @@ private struct Strip: View {
                 PillCompanion(expression: .listening)
             }
         case .working: PillCompanion(expression: .thinking)
-        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(Look.success)
-        case .failed: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Look.danger)
-        case .stopped: Image(systemName: "stop.circle.fill").foregroundStyle(Look.capsuleInk.opacity(0.7))
+        case .done: PillBadge(badge: .done)
+        case .failed: PillBadge(badge: .failed)
+        case .stopped: PillBadge(badge: .stopped)
         }
     }
 
@@ -136,8 +136,10 @@ struct Countdown: View {
                     .font(Look.label)
                     .foregroundStyle(Look.capsuleInk)
                     .frame(width: AssistInset.button, height: AssistInset.button)
-                    .background(Look.capsuleInk.opacity(0.06), in: Circle())
-                    .overlay { Circle().strokeBorder(Look.capsuleInk.opacity(0.25), lineWidth: pixel) }
+                    .litGlass(AssistInset.button / 2) {
+                        Circle().fill(Look.capsuleInk.opacity(0.06))
+                            .overlay { Circle().strokeBorder(Look.capsuleInk.opacity(0.25), lineWidth: pixel) }
+                    }
                     .contentShape(Circle())
             }
             .fixedSize()
@@ -149,17 +151,16 @@ struct Countdown: View {
                     if showSeconds { Text("· \(remaining)").fixedSize() }
                 }
                 .font(Look.bodyMedium, tabular: showSeconds)
-                .foregroundStyle(Look.capsule)
+                .litInk(.ready, else: Look.capsule)
                 .padding(.horizontal, Look.Space.x12)
                 .frame(height: AssistInset.button)
                 .background {
                     if showSeconds {
-                        Look.capsuleInk
+                        Color.clear.litGlass(AssistInset.button / 2, .ready) { Capsule().fill(Look.capsuleInk) }
                     } else {
                         CountdownFill(remaining: remaining).id(remaining)
                     }
                 }
-                .clipShape(Capsule())
                 .contentShape(Capsule())
             }
             .accessibilityLabel(text)
@@ -195,18 +196,24 @@ struct Countdown: View {
 }
 
 /// Each whole-second tick starts a fresh segment, leaving both buttons in place.
-private struct CountdownFill: View {
+struct CountdownFill: View {
     let remaining: Int
     @State private var tick = ContinuousClock.now
+    @Environment(\.lit) private var lit
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30)) { _ in
             let elapsed = tick.duration(to: .now) / .seconds(1)
             let fill = SharedPill.countdownFill(remaining: remaining, elapsed: elapsed)
-            Look.capsuleInk
-                .scaleEffect(x: fill, y: 1, anchor: .leading)
-                .background(Look.capsuleInk.opacity(0.58))
-                .background(Look.capsule)
+            if lit != nil {
+                LitGlass(corner: AssistInset.button / 2, level: .ready, fill: fill)
+            } else {
+                Look.capsuleInk
+                    .scaleEffect(x: fill, y: 1, anchor: .leading)
+                    .background(Look.capsuleInk.opacity(0.58))
+                    .background(Look.capsule)
+                    .clipShape(Capsule())
+            }
         }
         .accessibilityHidden(true)
     }

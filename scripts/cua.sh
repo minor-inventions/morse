@@ -5,8 +5,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 prepared="$PWD/.build/cua"
-version=0.81.1
-source_url="https://raw.githubusercontent.com/trycua/cua/feb50f0db82006a4253d083696acafbe4ed3af5b"
+version=0.85.0
+source_url="https://raw.githubusercontent.com/trycua/cua/202c54051f97dd5f1533a4377aa9bb3860662232"
 archive="cua-driver-rs-$version-darwin-universal-binary.tar.gz"
 url="https://github.com/trycua/cua/releases/download/cua-driver-rs-v$version/$archive"
 
@@ -19,7 +19,7 @@ verify() {
 check_bundle() {
     local resources=${2:-$1}
     [[ ! -L "$1" && ! -L "$resources" && -x "$1/cua-driver" ]] || exit 1
-    verify "$1/cua-driver" ac5b528fca6bb68f48549f5c26e2fb59b3576f67e558e87ccc0a2ce71e7cee2b
+    verify "$1/cua-driver" 8d10be7bad4b642519c8d62634386a4ab750ae4b24b4ff654769821d6222d61b
     codesign --verify --strict "$1/cua-driver"
     local signature
     signature=$(codesign -dv --verbose=4 "$1/cua-driver" 2>&1)
@@ -28,7 +28,7 @@ check_bundle() {
         exit 1
     fi
     verify "$resources/Cua-LICENSE.md" c0779290c1d4783169aa3dbfb55feb505e563ef8a004bbf55298ceffcfbda8d9
-    verify "$resources/Cua-NOTICES.md" 86c61ad1c9e8067994e6df89e50497dd70b83e8a82fd6d43b2e197814f4bd6fc
+    verify "$resources/Cua-NOTICES.md" f40bbff2a1aad4076ae9c6900fb4f2f6c5d049ba218ef448b44c7907279dd334
 }
 case "$1" in
 ensure)
@@ -43,7 +43,7 @@ prepare)
     temp=$(mktemp -d "$PWD/.build/prepare-cua.XXXXXXXX")
     trap 'rm -rf "$temp"' EXIT
     curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 "$url" -o "$temp/$archive"
-    verify "$temp/$archive" 34c931d2bc803cdc64ecc989844c1ee2775ab1591d4636aa69697b39211ffe67
+    verify "$temp/$archive" 24fc322ddaf3c195206c008cd1a5366e892be426beba7c09bed685345f1c0671
     tar -xzf "$temp/$archive" -C "$temp" cua-driver
     curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 "$source_url/LICENSE.md" -o "$temp/Cua-LICENSE.md"
     curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 "$source_url/libs/cua-driver/rust/THIRD_PARTY_NOTICES.md" -o "$temp/Cua-NOTICES.md"

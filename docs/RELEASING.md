@@ -14,7 +14,7 @@ in `docs/guide.md`; why the feed can't move: ADR 0084). Builds from `just run` a
 (`fyi.savi.morse.dev`), and `release.sh` and `promote.sh` refuse to ship that name or id
 (`scripts/release-identity.sh`, ADR 0088).
 
-Control requires Cua Driver. The release build prepares version 0.81.1 in the worktree.
+Control requires Cua Driver. The release build prepares version 0.85.0 in the worktree.
 The first run needs access to the pinned GitHub release and its notices.
 The Xcode build phase copies the verified helper and notices. The archive and
 the copy used for signing must match the vendor's hashes and signature.

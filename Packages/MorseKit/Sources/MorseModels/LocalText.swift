@@ -7,6 +7,8 @@ public protocol LocalTextEngine: Sendable {
     /// Whether a request would start writing now, without loading the model first.
     var isReady: Bool { get }
     func prewarm() async
+    /// Also reads `instructions` ahead, so requests that send exactly these read only what's new.
+    func prewarm(instructions: String) async
     func generate(
         instructions: String, prompt: String, limit: Int,
         receive: @escaping @Sendable (String) -> Void
@@ -15,6 +17,7 @@ public protocol LocalTextEngine: Sendable {
 
 extension LocalTextEngine {
     public var isReady: Bool { true }
+    public func prewarm(instructions: String) async { await prewarm() }
 }
 
 public enum LocalTextModel: String, CaseIterable, Sendable {

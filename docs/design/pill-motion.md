@@ -12,12 +12,22 @@ the key and that same capsule darkens and grows into the voice bars. Let go and 
 to a transcription label. When the text lands it shrinks back to the mark, stays bright for a
 moment, then dims.
 
-The idle pill and chat share one clear glass surface (`App/ChatCardGlass.swift`).
-The sleeping face rests on smoked glass that darkens on hover. Recording
-and other active states use regular glass (`App/PillSurface.swift`) so the mint
-voice bars stay on dark glass, even over a light window. Both use Liquid Glass on
-macOS 26 and later and a tinted material on earlier systems.
-Reduce Transparency or Increase Contrast gives the mark a solid background and a white outline.
+The pill, the chat and the notch are one material (`App/Lit.swift`): black that thins downward into clear
+glass, with no rim, and a soft light around it. `PillBackdrop` in `App/ChatReveal.swift` draws the pill's.
+The glass is Liquid Glass on macOS 26 and later and a tinted material on earlier systems.
+
+- The light is made of small square pixels. It's white. A finished task turns it green and a problem amber,
+  together with the mark and Morse, over 900 ms, and it keeps its color while the glass closes. Pasted text
+  stays white.
+- It surrounds the pill. The taller the glass, the less reaches the top, so a full chat has none there.
+  The sleeping pill has no light and thinner black.
+- It swells with a voice, by the phrase rather than the syllable. It stops moving three seconds after
+  Morse has nothing to do. `MorseShell/PillLight.swift` holds its color and timing, `App/Lit.metal` draws it.
+- Buttons, marks, your messages and dates are the same glass in small, brighter the more there is to press.
+  The message field isn't glass.
+- Reduce Motion keeps the light still. Reduce Transparency or Increase Contrast takes the glass and light away:
+  solid black with a white outline, and plain controls. The small lock stays light (`App/PillSurface.swift`).
+
 The voice levels move inside the capsule without resizing its glass.
 
 Recovery keeps the face on the left and grows upward. A clipboard fallback needs
@@ -34,7 +44,7 @@ Three parts move, and only these:
 
 | Part | What changes | How |
 |---|---|---|
-| The capsule | width, height, fill, shadow | grows or shrinks from its bottom centre, which never moves |
+| The capsule | width, height, fill, light | grows or shrinks from its bottom centre, which never moves |
 | The face inside | which content shows | the new one fades in from 96% size and a 3 pt blur; the old one fades out, faster |
 | The extras on a face | Elapsed recording time, the slow cleanup’s model name | The recording timer uses fixed-width digits. The capsule fits the model name. |
 
@@ -90,9 +100,9 @@ ease-out at 150 ms. The old face always leaves in 100 ms. These are `MotionDurat
 | idle → listening (key held) | the faint mark darkens and grows into the voice bars | grow |
 | idle → hands-free (clicking the pill, with no assistant picked) | the same size as a hold | grow |
 | listening → hands-free (a quick tap: let go) | the waveform and timer stay in place | no resize |
-| listening or hands-free → working (let go, or finish) | the waveform becomes a transcription label | no resize |
+| listening or hands-free → working (let go, or finish) | the bars settle into a row of dots with a light moving out through them, beside a transcription label | no resize |
 | working → cleaning (cleanup slower than 1.5 s) | the capsule fits the provider’s name | change shape |
-| working → idle, pasted | the face smiles beside a mint check, then after 450 ms the pill returns to its sleeping pose over 300 ms | change shape, then ease |
+| working → idle, pasted | the face smiles beside a check, then after 450 ms the pill returns to its sleeping pose over 300 ms | change shape, then ease |
 | working → copied | show Copied instead and ⌘V (revisions keep the preview and selection instructions) for five seconds without taking focus, then return to idle | change shape, then shrink |
 | working → idle, nothing heard | shrinks straight to the faint mark | shrink |
 | listening or hands-free → idle (Esc) | shrinks straight to the faint mark | shrink |
@@ -133,25 +143,24 @@ keeps its own controls. Moving between them
 changes shape like any active state. A new step in the same line swaps its words in place.
 
 The action button names the target and its app when known. It fills from left to right
-over 3 seconds, with dark text across the white fill and the gray track. With Reduce Motion
-on, it stays white and shows the seconds left. In Background mode, click it to act
+over 3 seconds, with light spreading through its glass under white text. With Reduce Motion
+on, it stays lit and shows the seconds left. In Background mode, click it to act
 early. If the pill's action appears under the pointer, it ignores clicks for the first
 350 ms so a click meant for the app underneath can't confirm the action. In Drive, a
-click stops the task. An outlined round × beside the action
+click stops the task. A round × beside the action
 cancels it, as does Esc. The session controls the timing and
 the circle on the target stays in place.
 
 Clicked with an assistant picked, the pill opens into one card, after the answer card of
-macOS's Siri (`App/ChatCardGlass.swift`): dark Liquid Glass whatever the Mac's appearance,
-400 pt wide with 26 pt corners. A dark top keeps the transcript legible. The tint deepens
-toward the bottom edge to keep desktop content from showing through the composer. On macOS 27 the card tries
+macOS's Siri: dark glass whatever the Mac's appearance, 400 pt wide with 36 pt corners. Black stays behind the
+transcript and the message field is solid. The glass hangs 8 pt below the field. On macOS 27 it tries
 stronger refraction using undocumented filter inputs on its own glass view. If the filter
-is missing or rejects a setting, a fresh native glass surface keeps the same tint.
+is missing or rejects a setting, a fresh native glass surface keeps the same black.
 macOS 26 and versions after 27 use native glass directly. Older systems use a material.
 
 The glass grows from the pill's current size, even halfway through a hover.
-Its bottom edge stays put. The mark or hover label fades as the sides spread,
-then the top rises and the corners soften. The tint and shadow deepen as the
+Its bottom edge moves only those 8 pt. The mark or hover label fades as the sides spread,
+then the top rises and the corners soften. The black deepens as the
 card opens. The spring opens over 520 ms and closes over 440 ms. The mark or
 label returns as the glass reaches the pill again.
 The conversation and field lay out at full size immediately so the field can take
@@ -163,7 +172,7 @@ Once open, the transcript updates in place even when a Drive question brings the
 The composer (`App/ComposeFace.swift`) keeps the waveform button beside Send when a draft exists.
 Recording controls appear below existing text and replace an empty field. The field grows up to five lines,
 borrowing space from the 360 pt conversation above it. The conversation (`App/ChatCard.swift`)
-lays out one turn per request, 24 pt apart: your words as light pills with dark text on the right, Morse's as plain
+lays out one turn per request, 24 pt apart: your words in glass on the right, Morse's as plain
 white text on the left. Each request and correction has its own step count. The
 newest turn sits by the composer. When older messages are above the scrollable viewport,
 the first 50 pt of the transcript fade toward the top edge. Reduce Transparency and Increase Contrast make it solid.
@@ -192,8 +201,8 @@ Click the count to unfold a timeline above the action. It folds again at the end
 After the reply, the activity line (`App/ChatActivity.swift`) shows a neutral label at left
 and the step count at right. Unfolding adds the timeline between reply and label.
 Each countdown target stays visible even when folded. It indicates permission to proceed,
-without implying success. Stopped tasks stay neutral. Failures use the danger color and
-pending choices use amber. Entries without a recorded outcome stay neutral. Captions use the
+without implying success. Stopped tasks stay neutral. Failures are amber and
+pending choices white. Entries without a recorded outcome stay neutral. Captions use the
 full width below the count and shimmer gently. Reduce Motion keeps the mark and text
 still and removes the unfold animation. Progress wraps to two lines, keeping the start
 of a step or the latest words of a caption in view. A cut typing step
@@ -211,8 +220,8 @@ Click the working pill in Background mode to open the card and reply.
 
 ## Inside the window
 
-- The fixed panel has a 520 × 500 pt content area and a 64 pt click-through strip below
-  it for the chat's shadow. The shadow follows the rounded glass as it opens and closes.
+- The fixed panel has a 640 × 500 pt content area and a 112 pt click-through strip below
+  it, so the light has somewhere to go.
   The pill has the bottom 112 pt; the chat floats in the room above it. The panel takes
   clicks on the pill (`Pill.clickArea`) and on visible expandable steps in a Background
   run. While composing, a click beside the card closes it.
@@ -229,14 +238,14 @@ Click the working pill in Background mode to open the card and reply.
 
 On a screen with a notch, or any screen with Show Morse
 set to the top, everything above shows at the top instead (`App/NotchView.swift`, its words
-in `App/NotchWords.swift`, its shapes and glass in `App/NotchGlass.swift`). `PillPlace.swift`
+in `App/NotchWords.swift`, its shapes, glass and light in `App/NotchGlass.swift`). `PillPlace.swift`
 decides where, from what macOS says about the screen, and gives every state a face there, so
 Morse is only ever in one place. A take that began in the notch stays there until it ends.
 
-- It grows out of the camera's own black. The sides are straight, black thins downward into
-  clear glass, and only the bottom edge catches light. Words always sit on the black.
+- It grows out of the camera's own black, with straight sides. Words always sit on the black or on the solid
+  message field. The light rests along the bottom and goes up the sides, and is gone at the top of the screen.
 - The row beside the camera is Morse: a dot–dash–dot signal, level bars or a result mark on the left, the
-  face on the right. Words and buttons come down below it.
+  face on the right. The bars open from the middle, where the newest sound is. Words and buttons come down below.
 - At rest the face sits in a black tab the width of the camera, 18 pt deep with Finder active
   and 16 pt in other apps. It can blink unless Reduce Motion is on. Full-screen presentation
   hides the idle tab. A click on the tab works immediately.

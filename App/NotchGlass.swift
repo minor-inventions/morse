@@ -15,14 +15,16 @@ nonisolated struct NotchForm: Equatable, Sendable {
     var bend: CGFloat
     /// The curve that joins each side to the top of the screen.
     var shoulder: CGFloat
+    /// How much glass hangs below the last of the words.
+    var apron: CGFloat = 0
 
     /// Room each side of the housing for the bars and the face.
     static let side: CGFloat = 56
     static let cardWidth: CGFloat = 414
     /// Between the camera and what's written below it.
     static let gap: CGFloat = 2
-    /// The most any form needs below the housing, with its shadow.
-    static let room = CGSize(width: 520, height: 520)
+    /// The most any form needs below the housing, with the light around it.
+    static let room = CGSize(width: 720, height: 640)
 
     /// `card`: how tall the conversation and its field are.
     init(_ face: NotchFace, _ housing: PillHousing, card: CGFloat = 0) {
@@ -30,8 +32,8 @@ nonisolated struct NotchForm: Equatable, Sendable {
         /// A line or two under the camera, on black, with glass below them.
         func words(_ width: CGFloat, _ height: CGFloat) -> NotchForm {
             NotchForm(
-                width: width, height: top + height + 26, corner: 27, solid: top + height, floor: 0.30, bend: 11,
-                shoulder: 10)
+                width: width, height: top + height + 34, corner: 31, solid: top + height, floor: LitLens.floor,
+                bend: LitLens.bend, shoulder: 10)
         }
         switch face {
         case .resting:
@@ -45,7 +47,8 @@ nonisolated struct NotchForm: Equatable, Sendable {
                 width: housing.rect.width + 60, height: top, corner: 11, solid: top, floor: 1, bend: 1, shoulder: 6)
         case .listening, .handsFree, .pasted, .assistant(.listening("")):
             self.init(
-                width: strip, height: top + 22, corner: 23, solid: top - 1, floor: 0.30, bend: 11, shoulder: 9)
+                width: strip, height: top + 30, corner: 27, solid: top - 1, floor: LitLens.floor, bend: LitLens.bend,
+                shoulder: 9)
         case .offer, .working, .cleaning: self = words(strip, 20)
         case .hint, .download, .assistant(.listening), .assistant(.working), .assistant(.ended):
             self = words(max(strip, 360), 20)
@@ -54,15 +57,17 @@ nonisolated struct NotchForm: Equatable, Sendable {
         case .assistant(.confirming): self = words(Self.cardWidth, 40)
         case .copied:
             self.init(
-                width: Self.cardWidth, height: top + 82, corner: 34, solid: top + 32, floor: 0.30, bend: 20,
-                shoulder: 13)
+                width: Self.cardWidth, height: top + 90, corner: 36, solid: top + 32, floor: LitLens.floor,
+                bend: LitLens.bend, shoulder: 13)
         case .chat(let pill):
-            // Black behind every word. The glass starts halfway down the field, or below the last
-            // row while a run has none.
-            let height = top + Self.gap + card, field = if case .chat = pill { true } else { false }
+            // Black behind every word. The glass rises behind the field, which is solid, or starts below
+            // the last row while a run has none.
+            let words = top + Self.gap + card, field = if case .chat = pill { true } else { false }
+            let apron: CGFloat = field ? 12 : 8
             self.init(
-                width: ChatCardGlass.width, height: height, corner: 34,
-                solid: max(top, height - (field ? 44 : 20)), floor: 0.42, bend: 20, shoulder: 13)
+                width: ChatCardGlass.width, height: words + apron, corner: 36,
+                solid: max(top, words - (field ? 58 : 20)), floor: LitLens.floor, bend: LitLens.bend, shoulder: 13)
+            self.apron = apron
         }
     }
 
@@ -80,12 +85,31 @@ nonisolated struct NotchForm: Equatable, Sendable {
     }
 }
 
-/// Black that starts as the notch and thins downward into clear glass. The whole form
-/// interpolates together, so the glass and its black never drift apart in a spring.
-struct NotchGlass: View, Animatable {
+/// What's behind the words: one piece of glass with a light in it.
+struct NotchGlass: View {
+    let form: NotchForm
+    let scene: Lit.Scene
+    /// The newest sound, 0...1.
+    let sound: Double
+    let motion: Animation?
+    @Environment(\.lit) private var lit
+
+    var body: some View {
+        LitClock(scene: scene, sound: sound) { frame in
+            NotchPane(form: form, frame: frame, plain: lit == nil).animation(motion, value: form)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Black that starts as the notch and thins downward into clear glass, with a soft light in it and around it.
+/// The whole form interpolates together, so the glass and its black never drift apart in a spring.
+private struct NotchPane: View, Animatable {
     var form: NotchForm
+    let frame: LitFrame
     /// Reduce Transparency or Increase Contrast: black throughout, with a plain outline.
-    let opaque: Bool
+    let plain: Bool
 
     typealias Two = AnimatablePair<CGFloat, CGFloat>
     nonisolated var animatableData: AnimatablePair<AnimatablePair<Two, CGFloat>, AnimatablePair<Two, Two>> {
@@ -110,54 +134,31 @@ struct NotchGlass: View, Animatable {
 
     var body: some View {
         let shell = RoundedRectangle(cornerRadius: form.corner, style: .continuous)
-        let glass = 1 - form.floor
-        ZStack {
-            if !opaque, glass > 0 {
-                if #available(macOS 26, *) {
-                    ChatLens(radius: form.corner, profile: LensProfile.notch(bend: form.bend), fluid: true)
-                        .environment(\.appearsActive, true)
-                } else {
-                    shell.fill(.thinMaterial)
-                }
+        ZStack(alignment: .top) {
+            ZStack {
+                if !plain, form.floor < 0.99 { LitLens(corner: form.corner, bend: form.bend) }
+                // Plain shapes, not a shader: a shader's picture lands a frame late and slides off the glass.
+                // The light can be late, because it has no edge.
+                shell.fill(
+                    plain
+                        ? AnyShapeStyle(.black)
+                        : AnyShapeStyle(LitLens.smoke(from: form.solid + over, in: form.height + over, to: form.floor)))
+                if plain { shell.strokeBorder(.white.opacity(0.65 * min(1, 2 * (1 - form.floor))), lineWidth: 1) }
             }
-            // Plain shapes, not a shader: a shader's picture lands a frame late and slides off the glass.
-            shell.fill(opaque ? AnyShapeStyle(.black) : AnyShapeStyle(fall(.black, from: 1, to: form.floor)))
-            // The glass's thickness: a soft shade inside the lit edge, so it still reads on a white page.
-            shell.inset(by: 2.5).strokeBorder(fall(.black, from: 0, to: 0.22 * glass), lineWidth: 2.5)
-                .blur(radius: 1.6).clipShape(shell)
-            // Light gathers along the bottom and is gone before the sides turn straight.
-            shell.strokeBorder(fall(.white, from: 0, to: 0.8 * glass), lineWidth: 3).blur(radius: 2).clipShape(shell)
-            shell.strokeBorder(fall(.white, from: 0, to: min(1, 1.25 * glass)), lineWidth: 1)
-                .mask {
-                    LinearGradient(
-                        colors: [.white.opacity(0.5), .white, .white.opacity(0.5)], startPoint: .leading,
-                        endPoint: .trailing)
-                }
+            .frame(width: form.width, height: form.height + over)
+            .offset(y: -over)
+            .frame(width: form.width, height: form.height, alignment: .top)
+            if !plain {
+                LitGlow(
+                    size: CGSize(width: form.width, height: form.height), rise: over, corner: form.corner,
+                    solid: form.solid, lit: form.floor < 0.99 ? frame.mood.awake : 0, away: 150, frame: frame)
+            }
         }
-        .background {
-            shell.fill(.black.opacity(0.22 * glass)).blur(radius: 12).offset(y: 6)
-                .overlay { shell.fill(.black).blendMode(.destinationOut) }.compositingGroup()
-        }
-        .frame(width: form.width, height: form.height + over)
-        .offset(y: -over)
         .frame(width: form.width, height: form.height, alignment: .top)
         .overlay(alignment: .top) {
             NotchShoulders(radius: form.shoulder).fill(.black)
                 .frame(width: form.width + 2 * form.shoulder, height: form.shoulder)
         }
-        .accessibilityHidden(true)
-    }
-
-    /// From the end of the solid black to the bottom edge, eased so neither end shows a line.
-    private func fall(_ color: Color, from: CGFloat, to: CGFloat) -> LinearGradient {
-        let top = (form.solid + over) / (form.height + over)
-        return LinearGradient(
-            stops: (0...12).map { step in
-                let along = CGFloat(step) / 12, eased = min(1, along * 1.1)
-                return .init(
-                    color: color.opacity(from + (to - from) * eased * eased * (3 - 2 * eased)),
-                    location: top + (1 - top) * along)
-            }, startPoint: .top, endPoint: .bottom)
     }
 }
 

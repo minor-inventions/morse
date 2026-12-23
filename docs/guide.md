@@ -351,14 +351,14 @@ isn't there in a week you haven't dictated.
 In the menu bar, click a dictation or use ↑ and ↓ to select one and press ⌘C or Return.
 The menu closes once Morse copies the text.
 Hover over the sleeping face to see **Message Morse** or your dictation shortcut.
-Move away to collapse the pill. A mint smile and checkmark briefly confirm insertion.
+Move away to collapse the pill. A smile and checkmark briefly confirm insertion.
 The bottom pill shows a waveform and elapsed time while you dictate. Click the
-mint square to finish, release a held shortcut or tap again in hands-free mode.
+square to finish, release a held shortcut or tap again in hands-free mode.
 Click **×** while recording or transcribing to discard this take. This prevents
 delivery but can’t recall text already sent for cleanup. At the camera notch,
-hover during hands-free recording to reveal **Finish**.
-On macOS 26 and later, the voice pill uses dark Liquid Glass with a mint edge during recording. For a solid pill,
-turn on **Reduce transparency** or **Increase contrast** in System Settings →
+hover during hands-free recording to reveal **Finish**. The light around Morse swells with
+your voice. It turns green when a task is done and amber when something went wrong.
+For a solid pill or notch without the light, turn on **Reduce transparency** or **Increase contrast** in System Settings →
 Accessibility → Display.
 
 ### Memory
@@ -561,6 +561,16 @@ follows a drag. When Morse points to nearby controls in sequence, his eyes lead 
 move. With Reduce Motion, the marks fade in and the magnet appears only at the drop.
 Background actions leave your pointer alone.
 
+**Seeing where Morse works.** In Background mode the window Morse acts in gets a still warm
+edge, and a dark tab above it says “Morse is working here · esc esc to stop”. The rest of
+your screen is untouched. Morse’s own cursor, a small point with his face beside it, works
+inside that window next to your pointer: its eyes lead as it moves, look down while it types,
+look up while it waits for the screen, and it nods with a warm ring when it clicks. When the
+task is done it blinks once and fades. The edge follows the window and stays lit between
+steps; a window you bring in front covers it like it covers the window. Nothing is drawn on
+or near a password field. With Increase Contrast or Reduce Transparency the edge is solid
+with no glow; with Reduce Motion the cursor fades from place to place instead of moving.
+
 **Typing instead.** Once you’ve picked a model, choose **Assistant → Open Chat** in Morse
 or click the pill. Both open the same floating chat. To ask
 about a particular window, bring it forward and click the pill or hold the Assistant
@@ -573,8 +583,8 @@ seconds to start responding, you’ll see “Waiting for a response…”.
 In Background mode, click the step count to see earlier actions above it. Click again
 to fold them. When Morse replies, the steps fold into a gray activity line below the reply.
 Actions allowed through a countdown stay visible there. The countdown records an attempt,
-so check the reply for the outcome. Amber means Morse needs an answer. Stopped tasks
-stay gray and failures appear in red. With history on, new stopped and failed requests
+so check the reply for the outcome. “Waiting for your reply” means Morse needs an answer.
+Stopped tasks stay gray and failures are amber. With history on, new stopped and failed requests
 keep that status in local history.
 
 **Stopping from chat.** Click the square beside the message field to stop a reply.
@@ -622,7 +632,7 @@ either mode. In Drive, clicking while Morse works still stops the task. Older st
 saved with only a preview can't expand.
 Type a request and press Return or click the arrow to send. Shift-Return starts a new line.
 The field grows to five lines, then scrolls. To dictate, click the waveform or use ⌥Space.
-The draft stays visible above the waveform. Click the mint square to finish and
+The draft stays visible above the waveform. Click the square to finish and
 append the transcript, or **×** to discard the take and keep your draft. Dictation
 keeps the line breaks and indentation you typed. If another
 task is running, this button leaves it running. Review the text before sending it.
@@ -1016,7 +1026,9 @@ commit a change. The planner can still misread the result.
 without moving your pointer or taking your keyboard. Morse
 reserves Esc while it works. **Drive mode** (Settings → Assistant → Mac access)
 moves your pointer and types as you would, for apps that ignore background input; touching
-the mouse or keyboard takes over and stops it. Both need Accessibility; the picture needs
+the mouse or keyboard takes over and stops it. While Drive works, a warm edge runs round the
+whole screen, other windows dim, and the pill says “Morse has the pointer · move the mouse to
+take over”. Both need Accessibility; the picture needs
 Screen Recording. If it’s missing the first time you hold the key, Morse opens System
 Settings, stops the request and reopens once it’s on. Building from source? Run
 `just prepare-cua` first, or use Drive mode.
@@ -1042,6 +1054,11 @@ dictation key never sends text to the assistant.
 Inside the card, dictation writes a draft. Closing the card stops its mic and keeps
 the draft. Dictating a correction to a running task skips cleanup. Morse sends the
 draft to your chosen assistant only when you send it.
+
+To light the window a task works in, Morse reads where windows sit on screen, and while it
+types, where the caret is in the field. It reads no window contents for this, and none of it
+leaves the Mac or goes into logs. The edge and Morse’s cursor are left out of the pictures
+Morse takes, like its other windows.
 
 Displaying a formatted chat reply doesn’t contact the websites it links to.
 When you click a link, Morse shows the full HTTPS address. If you choose **Open**,

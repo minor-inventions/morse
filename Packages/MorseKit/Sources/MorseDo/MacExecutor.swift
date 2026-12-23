@@ -22,6 +22,9 @@ public struct MacExecutor: CommandExecutor {
     public let show: @Sendable (Pointing) -> Void
     /// The Mac's calendars, for `calendar` lines.
     public let calendar: CalendarDesk?
+    /// Told what each step is about to do, just before it does it: the companion cursor.
+    /// Called without waiting, so a step is never held up for a drawing.
+    public let activity: @Sendable (Activity) -> Void
 
     public init(
         input: any InputDriver, opener: Opener = Opener(), controls: any ControlActing = AccessibilityControls(),
@@ -30,10 +33,11 @@ public struct MacExecutor: CommandExecutor {
             await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier }
         },
         say: @escaping @Sendable (String) -> Void, show: @escaping @Sendable (Pointing) -> Void = { _ in },
-        calendar: CalendarDesk? = nil
+        calendar: CalendarDesk? = nil, activity: @escaping @Sendable (Activity) -> Void = { _ in }
     ) {
         self.calendar = calendar
         self.show = show
+        self.activity = activity
         self.input = input
         self.opener = opener
         self.controls = controls
@@ -59,6 +63,7 @@ public struct MacExecutor: CommandExecutor {
     }
 
     public func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
+        if let shown = Activity.of(command, on: observation) { activity(shown) }
         switch command {
         case .move(let pixel):
             let point = try place(pixel, observation)
@@ -366,11 +371,12 @@ extension GatedExecutor {
         input: any InputDriver, decider: (any Decider)?, opener: Opener = Opener(),
         confirm: @escaping @Sendable (Confirmation) async -> Bool,
         say: @escaping @Sendable (String) -> Void, show: @escaping @Sendable (Pointing) -> Void = { _ in },
-        calendar: CalendarDesk? = nil
+        calendar: CalendarDesk? = nil, activity: @escaping @Sendable (Activity) -> Void = { _ in }
     ) -> GatedExecutor {
         let gate = SafetyGate(decisions: Decisions(model: decider), targets: MacTargets(topmost: !input.reachesBehind))
         return GatedExecutor(
-            MacExecutor(input: input, opener: opener, say: say, show: show, calendar: calendar), gate: gate,
+            MacExecutor(
+                input: input, opener: opener, say: say, show: show, calendar: calendar, activity: activity), gate: gate,
             confirm: confirm)
     }
 }

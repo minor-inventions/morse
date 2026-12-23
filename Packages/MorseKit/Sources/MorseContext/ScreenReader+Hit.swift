@@ -153,4 +153,42 @@ extension ScreenReader {
         else { return false }
         return range.location == 0 && range.length >= length
     }
+    /// Where the caret is in the focused field of the app with `pid`, for the companion
+    /// cursor to park beside: global points, top-left origin. Reads the selection's place
+    /// only, never the text. `secure` is true for a password field, whose caret isn't read.
+    public static func caret(pid: Int32) -> (secure: Bool, caret: CGRect?) {
+        guard AXIsProcessTrusted(), pid != getpid() else { return (false, nil) }
+        let app = quick(AXUIElementCreateApplication(pid), within: 0.1)
+        guard let focused = element(app, kAXFocusedUIElementAttribute).map({ quick($0, within: 0.1) }),
+            let (_, secure) = kind(of: focused)
+        else { return (false, nil) }
+        if secure { return (true, nil) }
+        var selected: CFTypeRef?
+        var range = CFRange()
+        guard AXUIElementCopyAttributeValue(focused, kAXSelectedTextRangeAttribute as CFString, &selected) == .success,
+            let selected, CFGetTypeID(selected) == AXValueGetTypeID(),
+            AXValueGetValue(selected as! AXValue, .cfRange, &range)  // Checked by type ID above.
+        else { return (false, nil) }
+        // An empty range has no bounds in many apps: measure the character before it.
+        let tries =
+            [CFRange(location: range.location + range.length, length: 0)]
+            + (range.location + range.length > 0
+                ? [CFRange(location: range.location + range.length - 1, length: 1)] : [])
+        for var place in tries {
+            guard let value = AXValueCreate(.cfRange, &place) else { continue }
+            var bounds: CFTypeRef?
+            guard
+                AXUIElementCopyParameterizedAttributeValue(
+                    focused, kAXBoundsForRangeParameterizedAttribute as CFString, value, &bounds) == .success,
+                let bounds, CFGetTypeID(bounds) == AXValueGetTypeID()
+            else { continue }
+            var rect = CGRect.zero
+            // Checked by type ID above.
+            guard AXValueGetValue(bounds as! AXValue, .cgRect, &rect), rect.height > 0 else { continue }
+            // The character before the caret: the caret is at its trailing edge.
+            if place.length == 1 { rect = CGRect(x: rect.maxX, y: rect.minY, width: 1, height: rect.height) }
+            return (false, rect)
+        }
+        return (false, nil)
+    }
 }

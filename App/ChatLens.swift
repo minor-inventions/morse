@@ -6,26 +6,19 @@ import SwiftUI
 @available(macOS 26, *)
 struct ChatLens: View {
     let radius: CGFloat
-    var profile = LensProfile.chat
-    /// Keep the settings through every frame of a resize, for glass that is always changing shape.
-    var fluid = false
+    let profile: [String: NSNumber]
     @State private var nativeOnly = false
 
     var body: some View {
         if nativeOnly || ProcessInfo.processInfo.operatingSystemVersion.majorVersion != 27 {
             Color.clear.glassEffect(.clear, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
         } else {
-            LensBackdrop(radius: radius, profile: profile, fluid: fluid) { nativeOnly = true }
+            LensBackdrop(radius: radius, profile: profile) { nativeOnly = true }
         }
     }
 }
 
 enum LensProfile {
-    static let chat: [String: NSNumber] = [
-        "inputRefractionOpacity": 1, "inputInnerRefractionAmount": -72, "inputInnerRefractionHeight": 23,
-        "inputBlurRadius": 5,
-        "inputBlurOpacity0": 0.16, "inputBlurOpacity1": 0.16, "inputBlurOpacity2": 0.16, "inputBlurOpacity3": 0.16,
-    ]
     /// Clear glass with no white film. Past a strip's depth it bends harder, and softens a
     /// little so words over it stay readable. No color split: it tints redraw seams.
     static func notch(bend: CGFloat) -> [String: NSNumber] {
@@ -45,7 +38,6 @@ enum LensProfile {
 private struct LensBackdrop: NSViewRepresentable {
     let radius: CGFloat
     let profile: [String: NSNumber]
-    let fluid: Bool
     let fallback: () -> Void
 
     func makeNSView(context: Context) -> LensView {
@@ -54,7 +46,6 @@ private struct LensBackdrop: NSViewRepresentable {
         view.style = .clear
         view.cornerRadius = radius
         view.profile = profile
-        view.fluid = fluid
         view.fallback = fallback
         return view
     }
@@ -70,9 +61,8 @@ private struct LensBackdrop: NSViewRepresentable {
 
 @available(macOS 26, *)
 private final class LensView: NSGlassEffectView {
-    var profile = LensProfile.chat
+    var profile: [String: NSNumber] = [:]
     var fallback: (() -> Void)?
-    var fluid = false
     private var settling: Task<Void, Never>?
     private weak var held: CALayer?
     private var watching: NSKeyValueObservation?
@@ -97,7 +87,7 @@ private final class LensView: NSGlassEffectView {
     /// AppKit puts its own filter back during every resize, in the same frame it draws. Write
     /// ours again as soon as it does, or moving glass turns gray.
     func hold() {
-        guard fluid, window != nil, let layer, let lens = MorseFindLens(layer), lens !== held else { return }
+        guard window != nil, let layer, let lens = MorseFindLens(layer), lens !== held else { return }
         held = lens
         watching = lens.observe(\.filters) { [weak self] _, _ in
             guard Thread.isMainThread else { return }
