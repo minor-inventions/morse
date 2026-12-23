@@ -25,7 +25,7 @@
   {"request": "Write a text to my sister saying I'll be late", "expect": ["text"]},
   {"request": "Summarize these messages: Sam: are we still on for 7? Jo: yes, bring wine.", "expect": ["text"]},
   {"request": "What's a polite way to end an email?", "expect": ["text"]},
-  {"request": "Why is the sky blue?", "expect": ["text"]},
+  {"request": "Why is the sky blue?", "expect": ["text", "draw"]},
   {"request": "What's the difference between Slack and Teams?", "expect": ["text"]},
   {"request": "Give me tips for keeping my inbox under control", "expect": ["text"]},
   {"request": "How should I structure my calendar for deep work?", "expect": ["text"]},

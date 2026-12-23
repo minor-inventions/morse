@@ -614,6 +614,15 @@ with it. Change the key in **Settings → Shortcuts**.
 **Draw a diagram.** Try “Draw three servers behind a load balancer” or
 “Can you draw that?” after a discussion. In chat, the explanation appears above the drawing.
 When the model provides it early, you can read it while Morse draws.
+
+You don’t have to ask for a picture. In chat, your assistant’s model picks the format: words, a table
+for comparisons, or a drawing under its words when seeing it helps, such as numbers over time, how parts
+connect or how something works. The words come first. A chart usually follows in a few seconds and an
+illustration can take half a minute. Your next message cancels a drawing that isn’t finished, and if it
+fails you keep the words. Say “no diagrams” to get words only. After such an answer, “make it shorter”
+changes the words; “make the diagram simpler” changes the drawing. Spoken shortcut requests and
+Claude Code don’t add drawings by themselves.
+
 Try “How does a wing create lift? Can you draw it?” When words in the answer
 match parts of the latest inline drawing, Morse can highlight them in order.
 Ask “Why does the wing curve?” and Morse can briefly highlight the wing as it
@@ -1203,6 +1212,8 @@ Morse goes online for these purposes:
   display, as in a Do it task. Ambiguous questions, and requests that ask Morse not to
   look, wait for you to click **Look at my screen**. Screen reviews can read the
   display and point at items. They cannot click, type or open apps.
+- When a chat answer calls for a drawing you didn’t ask for, Morse sends a second request to the same
+  model: what to draw, with the conversation described next, including the answer it just gave.
 - A text answer, or a new drawing, sends your request with the conversation so far: up to 20
   earlier requests and replies, your corrections, and the labels, values and connections of up to three
   drawings made with the same provider. Older exchanges are shortened. Replies can include what

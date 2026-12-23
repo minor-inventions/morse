@@ -69,6 +69,10 @@ public struct RecentDictations: Sendable, Equatable {
         /// Said to the assistant (a question, or a request it carried out), not dictated.
         public var isAssistant: Bool { answer != nil || steps != nil }
 
+        /// Morse added the drawing to its own answer. The words are the reply, so "make it
+        /// shorter" means them. A drawing the user asked for has its caption as the reply.
+        public var isIllustrated: Bool { visual.map { $0.flow.summary != answer } ?? false }
+
         /// The text as one paragraph, for a row of one or two lines: line breaks and
         /// runs of spaces become one space.
         public var preview: String {
@@ -148,6 +152,16 @@ public struct RecentDictations: Sendable, Equatable {
         entries[i].answer = partial + "\n\n" + tail
         entries[i].interruption = nil
         return true
+    }
+
+    /// Adds a drawing to an answer that is still the last thing said. The words stay as they were.
+    public mutating func illustrate(_ answer: Entry, with visual: VisualAttachment) -> Bool {
+        guard let i = entries.firstIndex(where: \.isAssistant), entries[i] == answer, answer.visual == nil,
+            answer.interruption == nil, visual.parentRevision == nil, visual.byteCount <= 32768
+        else { return false }
+        entries[i].visual = visual
+        prune(now: .now)
+        return entries.contains { $0.visual == visual }
     }
 
     /// Replace only the provisional drawing from this exact turn, including its inline caption.

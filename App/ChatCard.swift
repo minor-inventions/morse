@@ -123,7 +123,7 @@ private struct TurnView: View {
                 let last = index == segments.count - 1
                 if last && !turn.live, let visual = turn.visual, let canvas = model.canvas {
                     GuidedAnswer(
-                        visual: visual, canvas: canvas,
+                        visual: visual, words: turn.reply == visual.flow.summary ? nil : turn.reply, canvas: canvas,
                         latest: inline,
                         previous: turn.previousVisuals,
                         reduced: model.reduceOverride == true
@@ -160,7 +160,7 @@ private struct TurnView: View {
                         width: size.width, height: min(CardInset.chatHeight, size.height + Look.Space.x16))
                 }
             }
-            if turn.live, let draft = model.canvas?.draft, draft.inline, draft.turn == turn.id {
+            if turn.live || turn.visual == nil, let draft = model.canvas?.draft, draft.inline, draft.turn == turn.id {
                 DraftCard(draft: draft, reduced: model.reduceOverride == true)
             }
             if turn.live, model.composing, let stop = model.stopControl, stop.kind == .edit {

@@ -19,7 +19,9 @@ That fallback gets current words, context type and up to 400 characters of
 the last eligible user request unless checking an explicit app destination. It receives no screen, assistant
 reply or tool. Every text-only planner turn carries the conversation, drawings included
 (`ChatThread.swift`), because the model can tell what a request refers to and the classifier
-often can't. The label no longer decides what the model remembers. New answer, review and independent action
+often can't. The label no longer decides what the model remembers.
+In chat it no longer decides the format either: the planner may answer in words, a table, or words with a
+drawing, and a guessed drawing with no visual word in the request goes to the planner instead. New answer, review and independent action
 boundaries persist with the history entry. The planner's own history restrictions
 still apply. Drawing edits must still pass the revision and provider checks.
 
