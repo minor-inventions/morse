@@ -818,9 +818,19 @@ plan: through `calendar find` on made-up events held in memory (no real calendar
 picture goes online), and through the screen loop on a disposable Chrome day view of the same
 events, which starts today so the planner pages to the day itself. Only that window goes to the
 planner. Each `CAL` row gives milliseconds to the answer, model calls, whether the answer named
-what it had to, the model and the outcome; `ANSWER` rows give the made-up answer. The screen loop
+what it had to, the model and the outcome; `ANSWER` rows give the made-up answer. `cal-add`
+puts an event on the in-memory calendar (checked by its title, start and length) and has no
+screen arm; its `UNDO` row gives milliseconds, model calls and whether "undo that" took it back. The screen loop
 needs the Mac unlocked: on a locked Mac its rows read `locked`. Launched from a terminal without
 Accessibility, Morse Dev inherits that; `open` it instead (see `CalendarBenchmark.swift`).
+
+`just planner-calendar-live 5` runs the same tasks on this Mac's real calendars: the questions
+and five adds through `calendar` lines, a `calendar show` of one added event, then three rounds of
+the questions and an add through the screen loop in the Calendar app. It prints only timings,
+model calls and pass or fail, worked out from EventKit (`LIVE`, `ADDED`, `UNDO`, `SHOW`), and how
+many calendars it sees by kind of account (`SOURCES`): no event text. Its own events are titled
+"Morse test …" and undone, or removed if undo failed (`CLEANED`); `UNTOUCHED` says every other
+event in the next two weeks is as it was. The first run asks for Calendar access.
 
 ## Releases
 

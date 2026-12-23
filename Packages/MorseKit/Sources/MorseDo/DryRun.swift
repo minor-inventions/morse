@@ -18,6 +18,8 @@ public protocol CommandExecutor: Sendable {
     func prepare(_ observation: Sight) async
     /// The Mac's calendars, when `calendar` lines reach them.
     var calendar: CalendarDesk? { get }
+    /// Returns once the countdown for `confirmation` ran out; throws when the user stopped it.
+    func countdown(_ confirmation: Confirmation) async throws
 }
 
 extension CommandExecutor {
@@ -26,6 +28,8 @@ extension CommandExecutor {
     public func verifies(_ command: AgentCommand, on observation: Sight) -> Bool { false }
     public func prepare(_ observation: Sight) async {}
     public var calendar: CalendarDesk? { nil }
+    /// With no countdown to show, what needs one doesn't happen.
+    public func countdown(_ confirmation: Confirmation) async throws { throw AgentError.stopped }
 }
 
 /// Why a step could not be completed. Some input may have landed before verification failed.
@@ -100,6 +104,12 @@ public struct DryRunExecutor: CommandExecutor {
             return summary.map { "finished: \($0)" } ?? "finished"
         case .calendar(.find(let range, _)):
             return "would read the Mac's calendars for \(range)"
+        case .calendar(.add(_, let start, let length)):
+            return "would add an event at \(start)" + (length.map { " for \($0)" } ?? "")
+        case .calendar(.move(let event, let start, _)):
+            return "would move E\(event) to \(start)"
+        case .calendar(.show(let event)):
+            return "would open E\(event) in Calendar"
         }
     }
 

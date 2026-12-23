@@ -105,6 +105,7 @@ public enum AssistantIntent: String, Equatable, Sendable {
         if IntentPrior.isScreenReview(text) { return .review }
         // The calendar answers on the Mac, through the agent's calendar lines, not a text reply.
         if CalendarQuestion.asks(text), CalendarQuestion.line(text) != nil { return .act }
+        if CalendarQuestion.changes(text) || CalendarQuestion.undoes(text) { return .act }
         if route != .guide, !IntentPrior.normalized(text).hasPrefix("show me "), QuickCommand.parse(text) != nil {
             return .local
         }

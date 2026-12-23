@@ -136,6 +136,14 @@ public enum CalendarStep: Sendable, Equatable {
     /// Events from the first day to the last: `calendar find tomorrow`, `calendar find
     /// 2026-12-24 2026-12-26 where`. Locations and notes only when asked for.
     case find(String, details: CalendarDetails = [])
+    /// A new event with no invitees: `calendar add "Design review" "thursday 15:00" 1h`. With no
+    /// length, an hour, or all day when the start names only a day.
+    case add(title: String, start: String, length: String?)
+    /// A listed event moved: `calendar move E2 "friday 15:00" [1h]`. One with invitees waits on
+    /// the countdown, since they're told.
+    case move(event: Int, start: String, length: String?)
+    /// A listed event opened in Calendar, for what Morse leaves to the user: deleting, inviting.
+    case show(event: Int)
 }
 
 /// What a `calendar find` reads besides each event's title, time and calendar.

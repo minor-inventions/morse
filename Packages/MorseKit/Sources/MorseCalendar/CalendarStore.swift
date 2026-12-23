@@ -84,8 +84,10 @@ public protocol CalendarStore: Sendable {
     func events(in interval: DateInterval) async throws -> [CalendarEvent]
     /// Adds the event to the default calendar for new events and returns it as saved.
     func add(_ event: NewEvent) async throws -> CalendarEvent
-    /// Moves an event (only this occurrence of a repeating one).
-    func move(_ id: String, start: Date, end: Date) async throws -> CalendarEvent
+    /// The event as it is now (this occurrence of a repeating one), or nil when it's gone.
+    func current(_ event: CalendarEvent) async throws -> CalendarEvent?
+    /// Moves an event (only this occurrence of a repeating one) and returns it as saved.
+    func move(_ event: CalendarEvent, start: Date, end: Date, allDay: Bool) async throws -> CalendarEvent
     /// Takes back an event Morse itself just added: only undo reaches this.
     func remove(_ id: String) async throws
 }
@@ -119,18 +121,17 @@ public actor EventKitCalendar: CalendarStore {
         let event = EKEvent(eventStore: store)
         event.calendar = calendar
         event.title = new.title
-        event.startDate = new.start
-        event.endDate = new.end
-        event.isAllDay = new.allDay
+        Self.set(event, start: new.start, end: new.end, allDay: new.allDay)
         do { try store.save(event, span: .thisEvent, commit: true) } catch { throw CalendarError.refused }
         return Self.read(event)
     }
 
-    public func move(_ id: String, start: Date, end: Date) throws -> CalendarEvent {
-        guard let event = store.event(withIdentifier: id) else { throw CalendarError.missing }
+    public func current(_ event: CalendarEvent) -> CalendarEvent? { find(event).map(Self.read) }
+
+    public func move(_ moving: CalendarEvent, start: Date, end: Date, allDay: Bool) throws -> CalendarEvent {
+        guard let event = find(moving) else { throw CalendarError.missing }
         guard event.calendar?.allowsContentModifications == true else { throw CalendarError.readOnly }
-        event.startDate = start
-        event.endDate = end
+        Self.set(event, start: start, end: end, allDay: allDay)
         do { try store.save(event, span: .thisEvent, commit: true) } catch { throw CalendarError.refused }
         return Self.read(event)
     }
@@ -138,6 +139,33 @@ public actor EventKitCalendar: CalendarStore {
     public func remove(_ id: String) throws {
         guard let event = store.event(withIdentifier: id) else { throw CalendarError.missing }
         do { try store.remove(event, span: .thisEvent, commit: true) } catch { throw CalendarError.refused }
+    }
+
+    /// The event Morse read before. Every occurrence of a repeating event has the same identifier,
+    /// and looking that up gives the first one, so the occurrence is found by its start.
+    private func find(_ event: CalendarEvent) -> EKEvent? {
+        let around = store.predicateForEvents(
+            withStart: event.start.addingTimeInterval(-1), end: max(event.start, event.end).addingTimeInterval(1),
+            calendars: nil)
+        if let same = store.events(matching: around).first(where: {
+            $0.eventIdentifier == event.id && $0.startDate == event.start
+        }) {
+            return same
+        }
+        // Its time changed since. Only an event that doesn't repeat is still surely the same one.
+        guard let moved = store.event(withIdentifier: event.id), !moved.hasRecurrenceRules, !moved.isDetached else {
+            return nil
+        }
+        return moved
+    }
+
+    /// Sets when the event is. All-day goes on last: while it's on, EventKit counts an end at
+    /// midnight as one more day.
+    static func set(_ event: EKEvent, start: Date, end: Date, allDay: Bool) {
+        event.isAllDay = false
+        event.startDate = start
+        event.endDate = end
+        event.isAllDay = allDay
     }
 
     private static func read(_ event: EKEvent) -> CalendarEvent {

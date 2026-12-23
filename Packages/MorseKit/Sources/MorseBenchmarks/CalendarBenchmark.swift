@@ -30,6 +30,7 @@
             for round in 1...runs {
                 for task in fixture.tasks {
                     try await app(round, task, fixture: fixture, planner: planner)
+                    if task.changed != nil { continue }
                     // The screen loop needs the Mac unlocked, with the page able to come forward.
                     guard FrontApp.current()?.bundleID != "com.apple.loginwindow" else {
                         print("CAL,\(round),screen,\(task.id),,,,\(planner.model),locked")
@@ -46,7 +47,20 @@
             let desk = CalendarDesk(store: fixture.store, dates: { CalendarDates() })
             let run = AgentRun(
                 task: task.say, planner: planner, observer: Unseen(), executor: DeskExecutor(desk: desk), turns: 4)
-            try await measure(round, "app", task, run)
+            try await measure(round, "app", task, run) { fixture.store.events.withLock { $0 } }
+            // "Undo that" takes it back on the Mac, with no model call.
+            if task.changed != nil {
+                let undo = AgentRun(
+                    task: "undo that", planner: planner, observer: Unseen(), executor: DeskExecutor(desk: desk))
+                let calls = Mutex(0)
+                let started = ContinuousClock.now
+                _ = try await undo.run { if case .requested = $0 { calls.withLock { $0 += 1 } } }
+                let took = Int(((ContinuousClock.now - started) / .milliseconds(1)).rounded())
+                let restored = fixture.store.events.withLock { $0.count } == fixture.events.count
+                // UNDO,round,task,ms,model_calls,restored
+                print("UNDO,\(round),\(task.id),\(took),\(calls.withLock { $0 }),\(restored)")
+                if !restored { failures += 1 }
+            }
         }
 
         private func screen(_ round: Int, _ task: CalendarFixture.Task, fixture: CalendarFixture, planner: any Planner)
@@ -73,7 +87,10 @@
             try await workspace.close(chrome)
         }
 
-        private func measure(_ round: Int, _ arm: String, _ task: CalendarFixture.Task, _ run: AgentRun) async throws {
+        private func measure(
+            _ round: Int, _ arm: String, _ task: CalendarFixture.Task, _ run: AgentRun,
+            events: () -> [CalendarEvent] = { [] }
+        ) async throws {
             let calls = Mutex(0)
             let said = Mutex<[String]>([])
             let started = ContinuousClock.now
@@ -100,7 +117,7 @@
                 print("Refused:", refusal.reason)
             }
             let end = Int(((ContinuousClock.now - started) / .milliseconds(1)).rounded())
-            let ok = outcome == "done" && task.check(answer)
+            let ok = outcome == "done" && task.check(answer) && (task.changed?(events()) ?? true)
             if !ok { failures += 1 }
             print(
                 "CAL,\(round),\(arm),\(task.id),\(end),\(calls.withLock { $0 }),\(ok),\(run.planner.model),\(outcome)")
@@ -141,7 +158,7 @@
     }
 
     /// Answers `calendar` lines from the desk; refuses input, so the app arm never touches the screen.
-    private struct DeskExecutor: CommandExecutor {
+    struct DeskExecutor: CommandExecutor {
         let desk: CalendarDesk
         var isLive: Bool { true }
         var calendar: CalendarDesk? { desk }
@@ -156,16 +173,21 @@
     }
 
     /// No screen for the app arm: a look that sees an app in front and nothing else.
-    private struct Unseen: Observer {
+    struct Unseen: Observer {
         func observe() async throws -> Sight { Sight(app: "Finder") }
     }
 
     /// The page alone: Morse's own look for the controls, and a picture of only its window.
-    private final class PageObserver: Observer {
+    final class PageObserver: Observer {
         let target: CuaWindowRef
+        /// What the window's title has to name; nil takes the target window as it is.
+        let title: String?
         let mac = MacObserver(watchWindows: false)
 
-        init(target: CuaWindowRef) { self.target = target }
+        init(target: CuaWindowRef, title: String? = "Test Calendar") {
+            self.target = target
+            self.title = title
+        }
 
         func check() async throws {
             guard await FrontApp.current()?.pid == target.pid else { throw AgentError.privateScreen }
@@ -174,7 +196,7 @@
         func observe() async throws -> Sight {
             try await check()
             var seen = try await mac.observe()
-            guard seen.pid == target.pid, seen.window?.contains("Test Calendar") == true else {
+            guard seen.pid == target.pid, title.map({ seen.window?.contains($0) == true }) ?? true else {
                 throw AgentError.privateScreen
             }
             seen.picture = try await picture()
@@ -217,6 +239,8 @@
             let id: String
             let say: String
             let check: @Sendable (String) -> Bool
+            /// For a change: whether the calendar holds it afterwards. No screen arm.
+            var changed: (@Sendable ([CalendarEvent]) -> Bool)? = nil
         }
 
         let events: [CalendarEvent]
@@ -249,7 +273,7 @@
                     calendar: "Work"),
             ]
             store = FixtureCalendar(events)
-            tasks = [
+            var tasks = [
                 Task(id: "cal-tomorrow", say: "what's on my calendar tomorrow") { answer in
                     let lower = answer.lowercased()
                     return ["dentist", "lunch", "sync"].allSatisfy { lower.contains($0) }
@@ -258,6 +282,18 @@
                     Self.namesFreeTime(answer)
                 },
             ]
+            let weekdayStart = try require(calendar.date(bySettingHour: 11, minute: 0, second: 0, of: dayAfter))
+            tasks.append(
+                Task(
+                    id: "cal-add", say: "put a dentist follow-up on my calendar on \(weekday) at 11",
+                    check: { $0.lowercased().contains("dentist") },
+                    changed: { events in
+                        events.contains {
+                            $0.title.lowercased().contains("dentist") && $0.start == weekdayStart
+                                && $0.end == weekdayStart.addingTimeInterval(3600) && $0.others == 0
+                        }
+                    }))
+            self.tasks = tasks
             html = Self.page(events, today: today, calendar: calendar)
         }
 
@@ -325,15 +361,34 @@
 
     /// The fixture's events in memory, with access already given.
     final class FixtureCalendar: CalendarStore {
-        let events: [CalendarEvent]
-        init(_ events: [CalendarEvent]) { self.events = events }
+        let events: Mutex<[CalendarEvent]>
+        init(_ events: [CalendarEvent]) { self.events = Mutex(events) }
         func access() async -> CalendarAccess { .full }
         func requestAccess() async -> Bool { true }
         func events(in interval: DateInterval) async throws -> [CalendarEvent] {
-            events.filter { $0.end > interval.start && $0.start < interval.end }
+            events.withLock { $0.filter { $0.end > interval.start && $0.start < interval.end } }
         }
-        func add(_ event: NewEvent) async throws -> CalendarEvent { throw CalendarError.refused }
-        func move(_ id: String, start: Date, end: Date) async throws -> CalendarEvent { throw CalendarError.refused }
-        func remove(_ id: String) async throws { throw CalendarError.refused }
+        func add(_ event: NewEvent) async throws -> CalendarEvent {
+            let saved = CalendarEvent(
+                id: UUID().uuidString, title: event.title, start: event.start, end: event.end, allDay: event.allDay,
+                calendar: "Home")
+            events.withLock { $0.append(saved) }
+            return saved
+        }
+        func current(_ event: CalendarEvent) async throws -> CalendarEvent? {
+            events.withLock { $0.first { $0.id == event.id && $0.start == event.start } }
+        }
+        func move(_ event: CalendarEvent, start: Date, end: Date, allDay: Bool) async throws -> CalendarEvent {
+            try events.withLock {
+                guard let index = $0.firstIndex(where: { $0.id == event.id && $0.start == event.start }) else {
+                    throw CalendarError.missing
+                }
+                $0[index].start = start
+                $0[index].end = end
+                $0[index].allDay = allDay
+                return $0[index]
+            }
+        }
+        func remove(_ id: String) async throws { events.withLock { $0.removeAll { $0.id == id } } }
     }
 #endif

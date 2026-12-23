@@ -18,7 +18,7 @@ public struct LiveTrace: Sendable {
         public var turn: Int?
         public var at: Int
         public var took: Int?
-        /// The planner's line, for `ran`, `refused` and `unreadable`.
+        /// The planner's line, for `ran`, `refused` and `unreadable`. A `calendar add` keeps no title.
         public var line: String?
         /// What came of it: the effect, or why not.
         public var result: String?
@@ -26,6 +26,16 @@ public struct LiveTrace: Sendable {
         public var app: String?
         public var controls: Int?
         public var gaps: [String]?
+    }
+
+    /// The line without what it would put on the calendar. Read from the words, not the parsed
+    /// command, so a `calendar add` that couldn't be read keeps nothing either.
+    static func kept(_ text: String) -> String {
+        let words = text.split(maxSplits: 2, whereSeparator: \.isWhitespace).map { $0.lowercased() }
+        guard words.first == "calendar", words.count > 1, !["find", "move", "show", "open"].contains(words[1]) else {
+            return text
+        }
+        return "calendar add (details left out)"
     }
 
     static func line(_ event: AgentRun.Event) -> Line {
@@ -36,11 +46,11 @@ public struct LiveTrace: Sendable {
                 gaps: seen.gaps)
         case .requested(let turn, let at): Line(step: "request", turn: turn, at: at)
         case .firstText(let turn, let at): Line(step: "first_text", turn: turn, at: at)
-        case .ran(_, let text, let effect, let at): Line(step: "ran", at: at, line: text, result: effect)
+        case .ran(_, let text, let effect, let at): Line(step: "ran", at: at, line: kept(text), result: effect)
         case .refused(_, let text, let refusal, let at):
-            Line(step: "refused", at: at, line: text, result: refusal.reason)
+            Line(step: "refused", at: at, line: kept(text), result: refusal.reason)
         case .unreadable(let text, let error, let at):
-            Line(step: "unreadable", at: at, line: text, result: error.reason)
+            Line(step: "unreadable", at: at, line: kept(text), result: error.reason)
         case .replyEnded(let turn, let at): Line(step: "reply_end", turn: turn, at: at)
         }
     }

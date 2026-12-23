@@ -80,7 +80,7 @@ targets:
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.productivity
         NSPhotoLibraryUsageDescription: Morse searches photos, screenshots, videos and their audio on this Mac. It never edits your library or uploads media for indexing.
-        NSCalendarsFullAccessUsageDescription: Morse reads your calendars to answer what you ask about them. Event details go only to the assistant model you chose.
+        NSCalendarsFullAccessUsageDescription: Morse reads your calendars to answer what you ask about them, and adds and moves events when you ask. Event details go only to the assistant model you chose.
         NSMicrophoneUsageDescription: Morse transcribes dictation and spoken Assistant requests on this Mac.
         # Plain http only to servers on this Mac (Ollama at http://localhost:11434). Everything else stays https.
         NSAppTransportSecurity:

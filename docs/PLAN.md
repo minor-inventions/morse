@@ -64,7 +64,9 @@ stands; update it in the PR that changes it.
   3-second countdown. Esc twice stops. It replaced Control's fixed command parser.
   Apps with an interface of their own are driven through it before the screen (ADR 0092):
   `calendar find` reads every calendar on the Mac through EventKit, and a spoken calendar
-  question is answered in one planner call. Adding events comes next, then Mail drafts.
+  question is answered in one planner call. `calendar add` and `calendar move` change events
+  ("undo that" takes the last change back on the Mac); a move that tells invitees waits on the
+  countdown. Mail drafts come next.
 - **Assistant:** hold the shortcut for one spoken request or type in chat. Replies use text, visual marks and captioned drawings.
 - **In progress on other branches:** skipping cleanup when there's nothing to clean, and research on speech providers and local models.
 - **Not built from "How Morse is built" and "Repo layout":** `registry/models.json` (models

@@ -9,6 +9,8 @@ import Testing
 
 /// A calendar in memory, with the access macOS would give.
 final class FakeCalendar: CalendarStore {
+    /// Runs while macOS's prompt is up.
+    let prompting = Mutex<(@Sendable () -> Void)?>(nil)
     let state: Mutex<(access: CalendarAccess, grant: Bool, events: [CalendarEvent], asked: Int, reads: Int)>
 
     init(_ events: [CalendarEvent] = [], access: CalendarAccess = .full, grant: Bool = true) {
@@ -18,7 +20,8 @@ final class FakeCalendar: CalendarStore {
     func access() async -> CalendarAccess { state.withLock { $0.access } }
 
     func requestAccess() async -> Bool {
-        state.withLock {
+        prompting.withLock { $0 }?()
+        return state.withLock {
             $0.asked += 1
             $0.access = $0.grant ? .full : .denied
             return $0.grant
@@ -42,11 +45,19 @@ final class FakeCalendar: CalendarStore {
         return saved
     }
 
-    func move(_ id: String, start: Date, end: Date) async throws -> CalendarEvent {
+    func current(_ event: CalendarEvent) async throws -> CalendarEvent? {
+        state.withLock { $0.events.first { $0.id == event.id && $0.start == event.start } }
+    }
+
+    // Occurrences of a repeating event share an id, as EventKit's do: the start tells them apart.
+    func move(_ event: CalendarEvent, start: Date, end: Date, allDay: Bool) async throws -> CalendarEvent {
         try state.withLock {
-            guard let index = $0.events.firstIndex(where: { $0.id == id }) else { throw CalendarError.missing }
+            guard let index = $0.events.firstIndex(where: { $0.id == event.id && $0.start == event.start }) else {
+                throw CalendarError.missing
+            }
             $0.events[index].start = start
             $0.events[index].end = end
+            $0.events[index].allDay = allDay
             return $0.events[index]
         }
     }

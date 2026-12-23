@@ -48,6 +48,16 @@ public struct CalendarDates: Sendable {
         return nil
     }
 
+    /// Whether a sentence names any day at all, even one `range(in:)` won't settle on.
+    public func namesDay(in sentence: String) -> Bool {
+        let all = Words(sentence)
+        return all.tokens.indices.contains { index in
+            var words = all
+            words.tokens.removeFirst(index)
+            return range(&words) != nil
+        }
+    }
+
     /// Words that, left over beside a day, could make it another day.
     private static let movers: Set<String> = [
         "after", "before", "since", "until", "till", "by", "next", "last", "past", "previous", "following", "every",

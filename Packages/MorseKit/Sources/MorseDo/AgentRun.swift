@@ -71,6 +71,7 @@ public struct AgentRun: Sendable {
 
     public func run(_ report: @escaping @Sendable (Event) -> Void) async throws -> Ending {
         var state = State(run: self, report: report)
+        await executor.calendar?.begin()
         // An early look the run never took (a quick command, a stop) stops reading.
         defer { (observer as? LookAhead)?.cancel() }
         let result: Result<Ending, any Error>
@@ -103,6 +104,7 @@ public struct AgentRun: Sendable {
             await showFiles(request)
             return .done(nil)
         }
+        if quick, let undone = try await calendarUndo() { return .done(undone) }
         if quick, let command = QuickCommand.parse(task),
             let ending = try await state.open(command, using: appSearch)
         {
