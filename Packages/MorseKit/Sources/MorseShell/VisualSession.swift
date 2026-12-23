@@ -45,7 +45,7 @@ import MorseVisuals
         preview: @escaping @MainActor @Sendable (String) -> Void = { _ in }
     ) async -> Result {
         stop()
-        if let retry, history.entries.first(where: \.isAssistant)?.visual?.flow.revision != retry {
+        if let retry, Chat.drawing(in: history.entries, now: now)?.visual.flow.revision != retry {
             return .route(.clarify)
         }
         let route: VisualRoute =
@@ -56,10 +56,14 @@ import MorseVisuals
             trace?.event(.privacy, .blocked); return .fallback("Check the focused field before asking again.")
         }
         var base: Flow?
-        var text = planner.task(request, withHistory: Chat.task(request, history: history.entries, now: now))
+        // "Draw that" can lean on anything said so far. An edit already carries its own drawing.
+        var text = planner.task(
+            request,
+            withHistory: route == .draw
+                ? Chat.conversation(request, history: history.entries, provider: planner.provider, now: now)
+                : Chat.task(request, history: history.entries, now: now))
         if route == .edit {
-            guard let last = history.entries.first(where: \.isAssistant),
-                Chat.answerable(last, now: now), let saved = last.visual,
+            guard context == .drawing, let saved = Chat.drawing(in: history.entries, now: now)?.visual,
                 saved.provider == planner.provider, saved.model == planner.model,
                 let bytes = try? JSONEncoder().encode(saved.flow)
             else { return .route(.clarify) }
@@ -302,21 +306,9 @@ extension VisualSession {
         guard flow.revision == revision, visual.provider == planner.provider, visual.model == planner.model else {
             return nil
         }
-        var notes = flow.scene?.narration ?? []
-        let focus = selected.flatMap { notes.indices.contains($0) ? $0 : nil }
-        if let scene = flow.scene {
-            if notes.isEmpty { notes = scene.labels ?? [] }
-            if !scene.targets.isEmpty {
-                notes.append("Parts in order: " + scene.targets.prefix(24).joined(separator: ", "))
-                if let index = scene.highlight { notes.append("Highlighted: " + scene.targets[index]) }
-            }
-            notes += scene.marks?.compactMap(\.text) ?? []
-            notes += scene.document?.layers.compactMap(\.label) ?? []
-            if let values = scene.values { notes.append("Values in order: " + values.description) }
-        } else {
-            notes += flow.nodes.map { "\($0.id): \($0.label) (\($0.state.rawValue))" }
-            notes += flow.edges.map { "\($0.from) → \($0.to)" }
-        }
+        let narration = flow.scene?.narration ?? []
+        let focus = selected.flatMap { narration.indices.contains($0) ? $0 : nil }
+        var notes = flow.details
         notes.append(flow.summary)
         notes += viewNotes.map { "Current view: " + $0 }
         return await explain(

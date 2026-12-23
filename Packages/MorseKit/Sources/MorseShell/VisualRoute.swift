@@ -17,8 +17,13 @@ public enum VisualRoute: String, Codable, Sendable, Equatable {
         return text
     }
 
-    public static func context(history: [RecentDictations.Entry], now: Date = .now) -> Context {
-        guard let last = history.first(where: \.isAssistant), last.visual != nil else { return .fresh }
+    /// Naming the drawing brings it back after other replies. "It" means the drawing only while
+    /// the conversation is still about it.
+    public static func context(
+        history: [RecentDictations.Entry], request: String? = nil, now: Date = .now
+    ) -> Context {
+        if let request, Chat.namesDrawing(request), Chat.drawing(in: history, now: now) != nil { return .drawing }
+        guard let last = Chat.endsOnDrawing(history) else { return .fresh }
         return Chat.answerable(last, now: now) ? .drawing : .ambiguous
     }
 

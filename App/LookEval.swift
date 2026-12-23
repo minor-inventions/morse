@@ -4,6 +4,7 @@
     import MorseDo
     import MorseModels
     import MorseShell
+    import MorseVisuals
     import Synchronization
 
     extension AppModel {
@@ -71,6 +72,72 @@
             }
         }
 
+        /// Runs evals/conversations/set.json: does a text answer know what was said and drawn before it?
+        /// Synthetic requests only, checked by the words an answer must and must not have.
+        func evaluateConversation(_ set: URL, into folder: URL) async {
+            struct Earlier: Decodable { let request: String, answer: String?, drawing: String? }
+            struct Case: Decodable {
+                let request: String
+                let says: [String]
+                let not: [String]?
+                let earlier: [Earlier]
+            }
+            var report = ""
+            func note(_ line: String) {
+                report += line + "\n"
+                try? Data(report.utf8).write(to: folder.appendingPathComponent("conversation.txt"), options: .atomic)
+            }
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                let cases = try JSONDecoder().decode(
+                    [Case].self, from: Data(contentsOf: set.appendingPathComponent("set.json")))
+                let planner = try assistant.makePlanner()
+                note(planner.provider + " " + planner.model)
+                var right = 0
+                var times: [Int] = []
+                for item in cases {
+                    var history = RecentDictations()
+                    for turn in item.earlier {
+                        if let records = turn.drawing {
+                            var stream = FlowStream()
+                            try stream.append(Data(records.utf8))
+                            _ = VisualAttachment(
+                                flow: try stream.finish(), provider: planner.provider, model: planner.model
+                            ).commit(turn.request, into: &history)
+                        } else {
+                            history.add(turn.request, app: "", answer: turn.answer, steps: [])
+                        }
+                    }
+                    let context = AssistantIntent.Context(history: history.entries, request: item.request)
+                    let route = await AssistantIntent.route(
+                        item.request, context: context, entry: .chat,
+                        previous: history.entries.first?.text, engine: intentEngine)
+                    let start = ContinuousClock.now
+                    let reply = try? await AssistantReply.ask(
+                        item.request, planner: planner, history: history.entries)
+                    let ms = Int((start.duration(to: .now) / .milliseconds(1)).rounded())
+                    times.append(ms)
+                    var words = "\(reply.map { "\($0)" } ?? "failed")"
+                    if case .text(let text) = reply { words = text }
+                    let isText = if case .text = reply { true } else { false }
+                    let reaches =
+                        [.answer, .followUp].contains(route)
+                        || (route == .clarify
+                            && !route.asksFirst(item.request, context: context))
+                    let passed =
+                        isText && reaches
+                        && item.says.contains { words.localizedCaseInsensitiveContains($0) }
+                        && !(item.not ?? []).contains { words.localizedCaseInsensitiveContains($0) }
+                    if passed { right += 1 }
+                    note(
+                        "\(passed ? "ok  " : "MISS") \(route.rawValue) \(ms) ms | \(item.request) | "
+                            + words.prefix(200).replacingOccurrences(of: "\n", with: " "))
+                }
+                note("\(right) of \(cases.count), median \(times.sorted()[times.count / 2]) ms")
+            } catch { note("failed: \(type(of: error))") }
+            note("done")
+        }
+
         /// Runs evals/looks/set.json through routing and the selected assistant's text-only turn.
         /// Synthetic requests only. It never looks at the screen or does anything: it records
         /// where each request would go.
@@ -105,7 +172,7 @@
                     if [.answer, .followUp, .clarify].contains(route), !route.asksFirst(item.request, context: context)
                     {
                         switch try? await AssistantReply.ask(
-                            item.request, planner: planner, history: history.entries, followUp: route != .answer)
+                            item.request, planner: planner, history: history.entries)
                         {
                         case .text(let text): (got, words) = ("text", String(text.prefix(160)))
                         case .look: got = "look"

@@ -671,7 +671,9 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   for every backend) leaves the check unanswered, which asks the user.
 - *Logs and history.* Production logs keep timings and counts, never the request, the
   screen, the typed text or the reply. Local history follows section 4. Follow-ups can
-  include earlier requests and replies, never saved steps or typing details. During the
+  include earlier requests and replies, never saved steps or typing details. Text answers
+  and new drawings carry up to 20 exchanges and what recent drawings contain (`ChatThread.swift`).
+  Computer control keeps three exchanges from the last 10 minutes. During the
   current run the planner can see its own earlier commands, including text it asked
   Morse to type.
 

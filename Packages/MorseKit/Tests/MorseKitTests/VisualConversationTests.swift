@@ -130,7 +130,6 @@ import Testing
         var memory = VisualConversation()
         memory.bind(original)
         for n in 0..<7 { memory.record("q\(n)", answer: "reply-\(n)", revision: original.flow.revision) }
-        #expect(memory.replies.count == 4)
         func probe(_ item: VisualAttachment, _ route: VisualRoute, _ context: VisualRoute.Context) -> String {
             let base = ScriptedPlanner(pieces: [])
             let planner = memory.planner(base, for: item, route: route, request: "it", context: context)
@@ -149,7 +148,7 @@ import Testing
         memory.record("q", answer: "private", revision: original.flow.revision)
         let other = try drawing(model: "other")
         memory.bind(other, replacing: original.flow.revision)
-        #expect(memory.replies.isEmpty && probe(other, .edit, .drawing) == "it")
+        #expect(probe(other, .edit, .drawing) == "it")
     }
     @Test func groundedEditsKeepTheOriginalScene() async throws {
         let samples = [

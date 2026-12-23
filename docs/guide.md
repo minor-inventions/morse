@@ -635,7 +635,8 @@ Morse shows up to seven previous saved revisions from this drawing’s history. 
 part changes stay in memory for the active drawing. If an edit fails, you can still
 use the last successful drawing.
 
-For the latest diagram, try “What if B goes down?” within ten minutes. Edits depend
+For the latest diagram, try “What if B goes down?” within ten minutes. Later, or after
+talking about something else, name it: “Make the diagram simpler”. Edits depend
 on keeping the same model and credentials in this run of Morse. Claude Code needs
 a complete new description. Check the
 model’s labels and calculations before relying on them. Explicit requests to draw
@@ -757,10 +758,13 @@ floating window. It sends drawing questions to the same assistant model without
 operating other apps. Use the speech bubble in the expanded viewer for regular chat
 and editing. **Resume walkthrough** returns you to the step you left.
 
-For ten minutes after a drawing, while it is still the latest assistant reply, ask
-“Tell me about server B” or “What does that arrow mean?” in the viewer, in chat or by voice.
-Morse can answer without changing the drawing. Up to four explanations stay
-visible in chat while that drawing is current. Try “Why is that one important?”,
+Ask “Tell me about server B” or “What does that arrow mean?” in the viewer, in chat or by voice.
+Morse can answer without changing the drawing, and the answer stays in the chat. The drawing is
+part of the conversation: you can talk about something else, then ask “What was the busiest
+server again?” or “Go back to the first drawing, how many servers did it have?” A conversation
+lasts until you clear the chat or leave it for 12 hours. After a relaunch Morse can still answer
+from the drawing’s saved labels and values, but editing needs a new drawing.
+“It” means the drawing for ten minutes after you last talked about it. Try “Why is that one important?”,
 “Highlight it” and “What did we just change?” For questions and edits, Morse can
 send the last four drawing exchanges, the last named subject and the selected
 part to the same model. Name the part again if more than one could fit.
@@ -775,9 +779,9 @@ less context for questions. The model can receive object names, initial position
 and colors derived from the drawing, without a desktop screenshot.
 If values tie, name the position. Other edits can still use the model and may
 change the appearance of the drawing.
-An edit clears the visible explanations but keeps the discussion in memory.
+Questions about a drawing and their answers are saved in chat history like any other exchange.
 Starting a new drawing, switching providers or models, clearing history or
-relaunching resets it. Morse does not save these explanations with the drawing.
+relaunching resets the selected part and what “it” refers to.
 
 Select a part or name it in a question like “Why does the compressor spin?”
 For the latest live drawing, Morse can send the question, title, summary, labels, values,
@@ -1199,6 +1203,12 @@ Morse goes online for these purposes:
   display, as in a Do it task. Ambiguous questions, and requests that ask Morse not to
   look, wait for you to click **Look at my screen**. Screen reviews can read the
   display and point at items. They cannot click, type or open apps.
+- A text answer, or a new drawing, sends your request with the conversation so far: up to 20
+  earlier requests and replies, your corrections, and the labels, values and connections of up to three
+  drawings made with the same provider. Older exchanges are shortened. Replies can include what
+  Morse read on your screen for an earlier request. Dictations, steps, typed text, screenshots
+  and drawing programs are never included. The conversation ends when you clear the chat or
+  leave it for 12 hours. Claude Code receives only the current request.
 - While a [Do it](#do-it) computer task runs, the assistant's model gets your request, any
   corrections you send, a picture of the whole display (password managers and Morse's own
   windows left out), the names of the app it works in and the app in front, that app's
@@ -1207,7 +1217,7 @@ Morse goes online for these purposes:
   If you choose a thinking effort, Morse sends that level with each planning request to
   your selected provider. Changing the level itself sends nothing. A
   follow-up within 10 minutes carries up to three earlier requests, your corrections
-  and Morse’s replies as text. Claude Code receives only the current task. Steps and screens stay out of
+  and Morse’s replies as text, without questions about drawings. Claude Code receives only the current task. Steps and screens stay out of
   follow-ups. For a single spoken request, the first look waits for transcription
   and the choice of a computer task. Typed requests wait for Send. It never looks between requests. It sends nothing
   while a password field is focused, secure typing is on or a password manager is in front.

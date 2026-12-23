@@ -10,10 +10,10 @@ extension DoCoordinator {
         released: ContinuousClock.Instant, allowed: @escaping @MainActor () -> Bool
     ) -> Bool {
         let history = model.recent
-        let context = VisualRoute.context(history: history.entries)
-        let last = history.entries.first(where: \.isAssistant)?.visual
+        let context = VisualRoute.context(history: history.entries, request: text)
+        let last = Chat.drawing(in: history.entries)?.visual
         let inline = context == .drawing && last?.flow.revision == editableRevision ? last?.flow : nil
-        let state = AssistantIntent.Context(history: history.entries)
+        let state = AssistantIntent.Context(history: history.entries, request: text)
         let entry: IntentPrior.Entry = fromChat ? .chat : .shortcut
         let direct = AssistantIntent.direct(text, context: state, entry: entry)
         if direct == .local || direct == .review || direct == .act, let direct {
@@ -30,7 +30,7 @@ extension DoCoordinator {
                 allowed: allowed)
         }
         if direct == .draw
-            || (original == .explain && IntentPrior.surface(text) == nil && direct == nil
+            || (original == .explain && inline != nil && IntentPrior.surface(text) == nil && direct == nil
                 && (AssistantIntent.referencesDrawing(text)
                     || (fromChat
                         && inline.map {
@@ -81,14 +81,14 @@ extension DoCoordinator {
                     ? "Should I make this here in chat or in a specific app? Please include the request and destination."
                     : "Do you mean the drawing or something on your Mac? Please name the target."
             case .answer, .followUp, .clarify:
-                if intent == .followUp && original == .explain && state == .drawing {
+                if intent == .followUp && original == .explain && inline != nil {
                     return handoff(.explain, decision)
                 }
                 guard allowed() else { return "Check the focused field before asking again." }
                 let reply: AssistantReply
                 do {
                     reply = try await AssistantReply.ask(
-                        text, planner: planner, history: history.entries, followUp: intent != .answer)
+                        text, planner: planner, history: history.entries)
                 } catch { return "I couldn’t finish that answer. Please try again." }
                 guard !Task.isCancelled, model.assistant.selectionRevision == generation, allowed() else {
                     return "Stopped"
