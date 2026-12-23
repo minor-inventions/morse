@@ -28,6 +28,13 @@ import Testing
     }
 
     @Test func combinedQuestion() {
+        for context in [AssistantIntent.Context.fresh, .drawing] {
+            #expect(
+                AssistantIntent.direct("How does a wing create lift? Can you draw it?", context: context, entry: .chat)
+                    == .draw)
+            #expect(AssistantIntent.direct("How do I type “can you draw it”?", context: context, entry: .chat) != .draw)
+            #expect(AssistantIntent.direct("How does a wing create lift?", context: context, entry: .chat) != .draw)
+        }
         for context in [VisualRoute.Context.fresh, .drawing] {
             #expect(
                 VisualRoute.choose("How does a wing create lift? Can you draw it?", context: context, entry: .chat)

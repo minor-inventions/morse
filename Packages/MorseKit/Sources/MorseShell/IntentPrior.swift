@@ -153,7 +153,7 @@ public enum IntentPrior: Sendable, Equatable {
             ].contains(
                 where: command.contains)
         let drawing =
-            study || explanation || creative || verb == "animate"
+            study || VisualRoute.questionWithDrawing(verb, command) || explanation || creative || verb == "animate"
             || (verb == "simulate" && !command.hasPrefix("simulate a failure"))
             || command.hasPrefix("teach me to clap ")
             || ["draw", "diagram", "chart", "plot", "illustrate", "map", "sketch"].contains(verb)
