@@ -10,6 +10,7 @@ struct NotchView: View {
     let housing: PillHousing
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.solidAssistantControls) private var solid
+    @State private var light = PillLight()
 
     private var face: NotchFace {
         model.atTop ? NotchFace(model.stage, chat: model.showsChat, camera: housing.camera) : .resting
@@ -22,11 +23,12 @@ struct NotchView: View {
         let face = face
         let form = NotchForm(face, housing, card: model.cardHeight)
         let mark = NotchMark.Shape(face, progress: model.progress)
-        let motion = motion(face)
+        let motion = motion(face), scene = Lit.Scene(mood: PillMood(face), light: light)
         ZStack(alignment: .top) {
-            NotchGlass(form: form, opaque: solid).animation(motion, value: form)
+            NotchGlass(form: form, scene: scene, sound: model.levels.last ?? 0, motion: motion)
             NotchWords(face: face, model: model, camera: camera, width: form.width)
-                .frame(width: form.width, height: form.height)
+                .frame(width: form.width, height: form.height - form.apron)
+                .frame(height: form.height, alignment: .top)
                 .clipShape(
                     UnevenRoundedRectangle(
                         bottomLeadingRadius: form.corner, bottomTrailingRadius: form.corner, style: .continuous)
@@ -39,8 +41,8 @@ struct NotchView: View {
             NotchCompanion(face: face, progress: model.progress, camera: camera, middle: middle, depth: depth)
                 .animation(motion, value: form)
             if face == .handsFree(finish: true) {
-                Image(systemName: "stop.fill").font(Look.caption).foregroundStyle(.black)
-                    .frame(width: 20, height: 20).background(.white, in: Circle())
+                Image(systemName: "stop.fill").font(Look.caption).litInk(.ready, else: .black)
+                    .frame(width: 20, height: 20).litGlass(10, .ready) { Circle().fill(.white) }
                     .offset(x: camera.width / 2 + 24, y: middle)
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
@@ -49,6 +51,7 @@ struct NotchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
+        .environment(\.lit, solid ? nil : scene)
         .contentShape(Rectangle())
         .onTapGesture { if clicks(face) { model.click() } }
         .accessibilityElement(children: controls(face) ? .contain : .ignore)
@@ -126,19 +129,24 @@ private struct NotchCompanion: View {
     let camera: CGSize
     let middle: CGFloat
     let depth: CGFloat
+    /// As tall as the voice bars at full volume.
+    private static let height: CGFloat = 16
 
     var body: some View {
         let card: Bool = if case .copied = face { true } else { false }
+        let height = card ? 20 : Self.height
         let at =
             card
             ? CGPoint(x: -163, y: camera.height + 21)
             : face == .resting
-                ? CGPoint(x: 0, y: camera.height + (depth - 13.5) / 2)
-                : CGPoint(x: camera.width / 2 + 24, y: middle + 3)
+                ? CGPoint(x: 0, y: camera.height + (depth - height) / 2)
+                : CGPoint(x: camera.width / 2 + 24, y: middle + (20 - height) / 2)
         var pose = CompanionPose()
         pose.smiling = happy
-        return MorseFace(height: 13.5, expression: expression, pose: pose, blinks: face == .resting && depth > 0)
-            .scaleEffect(card ? 1.5 : face == .resting && depth == 16 ? 0.86 : 1)
+        return MorseFace(height: height, expression: expression, pose: pose, blinks: face == .resting && depth > 0)
+            .modifier(LitMorse(height: height))
+            // Two and a half points of black above and below him in the idle tab.
+            .scaleEffect(face == .resting && depth > 0 ? (depth - 4.5) / height : 1)
             .offset(x: at.x, y: at.y)
             .opacity(hidden ? 0 : 1)
             .accessibilityHidden(true)
@@ -180,15 +188,15 @@ private struct NotchCompanion: View {
 private struct NotchMark: View {
     enum Shape: Equatable {
         case dot, bars, dots, signal
-        case symbol(String, Color)
+        case badge(PillBadge.Kind)
 
         init(_ face: NotchFace, progress: Pill?) {
             switch face {
             case .listening, .handsFree: self = .bars
             case .working, .cleaning: self = .dots
-            case .locked: self = .symbol("lock.fill", .white.opacity(0.8))
+            case .locked: self = .badge(.lock)
             case .assistant(let assist): self = Shape(assist)
-            case .problem, .chat(.problem): self = .symbol("exclamationmark.circle.fill", .white)
+            case .problem, .chat(.problem): self = .badge(.problem)
             case .chat(.chat(.listening)): self = .bars
             case .chat(.chat(.working)): self = .dots
             case .chat(let pill):
@@ -203,9 +211,9 @@ private struct NotchMark: View {
             case .listening: self = .bars
             case .working, .saying: self = .dots
             case .confirming: self = .dot
-            case .ended(.done, _): self = .symbol("checkmark.circle.fill", Look.success)
-            case .ended(.failed, _): self = .symbol("exclamationmark.circle.fill", Look.danger)
-            case .ended(.stopped, _): self = .symbol("stop.circle.fill", .white.opacity(0.7))
+            case .ended(.done, _): self = .badge(.done)
+            case .ended(.failed, _): self = .badge(.failed)
+            case .ended(.stopped, _): self = .badge(.stopped)
             }
         }
     }
@@ -214,19 +222,18 @@ private struct NotchMark: View {
     let levels: [Double]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var symbol: (name: String, color: Color)? {
-        if case .symbol(let name, let color) = shape { (name, color) } else { nil }
+    private var badge: PillBadge.Kind? {
+        if case .badge(let badge) = shape { badge } else { nil }
     }
 
     var body: some View {
         ZStack {
-            dots.foregroundStyle(Look.visualLine).opacity(symbol == nil ? 1 : 0)
-            if let symbol {
-                Image(systemName: symbol.name).font(Look.bodyMedium).foregroundStyle(symbol.color)
-                    .transition(.scale(scale: 0.5).combined(with: .opacity))
+            dots.litInk(shape == .dot ? .still : .alive, else: Look.visualLine).opacity(badge == nil ? 1 : 0)
+            if let badge {
+                PillBadge(badge: badge).transition(.scale(scale: 0.5).combined(with: .opacity))
             }
         }
-        .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.2), value: symbol?.name)
+        .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.2), value: badge)
         .frame(width: 40, height: 20)
         .accessibilityHidden(true)
     }
@@ -246,14 +253,15 @@ private struct NotchMark: View {
                     ForEach(levels.indices, id: \.self) { index in
                         let place = index - levels.count / 2
                         let width: CGFloat = shape == .bars ? 3 : 6
+                        // The newest sound is in the middle and moves out to both ends, as in the chat.
+                        let level = levels[levels.count - 1 - abs(place)] * [1, 0.86, 0.62, 0.38][min(3, abs(place))]
                         Color.clear.frame(width: 7, height: 20)
                             .overlay {
                                 MeterBar(
-                                    width: width, resting: width, range: shape == .bars ? 14 : 0, level: levels[index]
+                                    width: width, resting: width, range: shape == .bars ? 14 : 0, level: level
                                 )
                                 .animation(
-                                    shape == .bars && !reduceMotion ? .linear(duration: 0.05) : nil,
-                                    value: levels[index])
+                                    shape == .bars && !reduceMotion ? .linear(duration: 0.09) : nil, value: level)
                             }
                             .geometryGroup()
                             .offset(x: shape == .bars ? CGFloat(place) * 5 : 0)
