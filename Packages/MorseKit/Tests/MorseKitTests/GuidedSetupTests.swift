@@ -2,6 +2,8 @@ import Foundation
 import MorseShell
 import Testing
 
+@testable import MorseDictation
+
 @Suite struct GuidedSetupTests {
     @Test func practiceOnlyAdvancesAfterALiveGrant() {
         var setup = Setup(mode: .computer)
@@ -106,5 +108,80 @@ import Testing
         #expect(restored.nextPermission == .macPractice)
         #expect(!restored.restartNeeded)
         #expect(Setup.resume(in: defaults) == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func screenRestartSurvivesOpeningAccessibility(accessibility: Bool) throws {
+        let name = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        var setup = Setup(mode: .computer)
+        setup.request(.screenRecording)
+        setup.request(.accessibility)
+        setup.refresh(mic: .notAsked, accessibility: accessibility, screen: false)
+        #expect(setup.pending == (accessibility ? nil : .accessibility))
+        setup.saveOnQuit(in: defaults)
+        #expect(Setup.resume(in: defaults)?.recovered == .screenRecording)
+
+        setup.refresh(mic: .notAsked, accessibility: accessibility, screen: true)
+        #expect(setup.restartNeeded)
+        #expect(!setup.allowed(.screenRecording))
+        #expect(!setup.justCompleted)
+        setup.saveOnQuit(in: defaults)
+        #expect(Setup.resume(in: defaults)?.recovered == .screenRecording)
+    }
+
+    @MainActor @Test(arguments: [Setup.Mode.computer, .dictation])
+    func staleTrustDoesNotAllowPractice(mode: Setup.Mode) {
+        var setup = Setup(mode: mode)
+        setup.refresh(mic: .allowed, accessibility: true, screen: true)
+        #expect(setup.missing == nil)
+        let revoked = Inserter.canPaste(trusted: true, postEvents: false)
+        setup.refresh(mic: .allowed, accessibility: revoked, screen: true)
+        #expect(!setup.allowed(.accessibility))
+        #expect(setup.missing == .accessibility)
+        #expect(!setup.justCompleted)
+    }
+
+    @Test func recoveredScreenRetryCanReopenBeforePreflightChanges() throws {
+        let name = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        var setup = Setup(mode: .computer)
+        setup.request(.screenRecording)
+        setup.saveOnQuit(in: defaults)
+        var restored = try #require(Setup.resume(in: defaults))
+        restored.refresh(mic: .notAsked, accessibility: false, screen: false)
+        #expect(!restored.offersReopen(for: .screenRecording))
+        restored.request(.screenRecording)
+        #expect(restored.recovered == .screenRecording)
+        #expect(restored.offersReopen(for: .screenRecording))
+        restored.request(.accessibility)
+        restored.refresh(mic: .notAsked, accessibility: true, screen: false)
+        #expect(restored.offersReopen(for: .screenRecording))
+        #expect(!restored.restartNeeded)
+        restored.saveOnQuit(in: defaults)
+        var verified = try #require(Setup.resume(in: defaults))
+        verified.refresh(mic: .notAsked, accessibility: true, screen: true)
+        #expect(verified.missing == nil)
+        #expect(verified.recovered == nil)
+        #expect(!verified.offersReopen(for: .screenRecording))
+    }
+
+    @Test func screenRequestSurvivesModeChangeWithoutInterruptingDictation() throws {
+        let name = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        var setup = Setup(mode: .computer)
+        setup.request(.screenRecording)
+        setup.select(.dictation)
+        setup.refresh(mic: .allowed, accessibility: true, screen: false)
+        #expect(setup.nextPermission == .practice)
+        setup.saveOnQuit(in: defaults)
+        #expect(Setup.resume(in: defaults) == nil)
+        setup.select(.computer)
+        setup.refresh(mic: .allowed, accessibility: true, screen: true)
+        #expect(setup.restartNeeded)
+        #expect(setup.missing == .screenRecording)
     }
 }

@@ -62,7 +62,8 @@ extension AppModel {
     }
 
     private var setupAccessibility: Bool {
-        setupAccess.mode == .computer ? AXIsProcessTrusted() : Inserter.isAllowed(prompt: false)
+        // Trust can remain cached after revocation. Also verify that macOS accepts key events.
+        Inserter.isAllowed(prompt: false)
     }
 
     func refreshSetup() {
@@ -259,7 +260,7 @@ extension AppModel {
             }
         diagnostics.signal(.permissions, stage, .requested, outcome: .passedThrough)
         let reopen: (@MainActor () -> Void)? =
-            if inSetup && setupAccess.recovered != page {
+            if inSetup && setupAccess.offersReopen(for: page) {
                 { [weak self] in self?.reopenWhenIdle() }
             } else { nil }
         privacyHelper.show(page, reopen: reopen, recovery: inSetup && setupAccess.recovered == page, granted: granted) {

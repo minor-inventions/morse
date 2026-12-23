@@ -9,6 +9,26 @@ import Testing
 /// The panel beside System Settings that Morse's icon is dragged from.
 @Suite("Privacy page helper")
 struct PrivacyPageTests {
+    @Test func hidingSettingsKeepsTheWatchUntilQuit() {
+        let start = Date(timeIntervalSince1970: 0)
+        var watch = PrivacyWatch(now: start)
+        #expect(watch.update(visible: false, running: false, now: start) == .hide)
+        #expect(watch.update(visible: true, running: true, now: start) == .show)
+        #expect(watch.update(visible: false, running: true, now: start.addingTimeInterval(60)) == .hide)
+        #expect(watch.update(visible: true, running: true, now: start.addingTimeInterval(61)) == .show)
+        #expect(watch.update(visible: false, running: false, now: start.addingTimeInterval(62)) == .stop)
+    }
+
+    @Test func launchTimeoutOnlyAppliesWhenSettingsNeverStarts() {
+        let start = Date(timeIntervalSince1970: 0)
+        var watch = PrivacyWatch(now: start)
+        let later = start.addingTimeInterval(11)
+        #expect(watch.update(visible: false, running: false, now: later) == .stop)
+        var hidden = PrivacyWatch(now: start)
+        #expect(hidden.update(visible: false, running: true, now: later) == .hide)
+        #expect(hidden.update(visible: false, running: false, now: later) == .stop)
+    }
+
     @Test("Accessibility and Screen Recording take a drag; the microphone only a switch")
     func lines() {
         #expect(PrivacyPage.accessibility.takesDrag)

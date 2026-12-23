@@ -9,7 +9,10 @@ public struct Setup: Equatable, Sendable {
     public private(set) var pending: PrivacyPage?
     public private(set) var recovered: PrivacyPage?
     public private(set) var justCompleted = false
-    public private(set) var restartNeeded = false
+    /// Settings can report a screen grant after the user has opened another row.
+    /// Only a fresh process can verify the grant without requiring a restart.
+    private var screenRequested = false
+    public var restartNeeded: Bool { screenRequested && screen }
     public private(set) var screen = false
     public private(set) var mic: Mic
     public private(set) var accessibility: Bool
@@ -42,14 +45,23 @@ public struct Setup: Equatable, Sendable {
     public mutating func request(_ page: PrivacyPage) {
         guard required.contains(page), !allowed(page) else { return }
         pending = page
+        if page == .screenRecording { screenRequested = true }
+    }
+
+    /// The latest helper can change while a Screen Recording restart is outstanding.
+    public func waiting(for page: PrivacyPage) -> Bool {
+        if page == .screenRecording { return mode == .computer && screenRequested }
+        return pending == page
+    }
+
+    public func offersReopen(for page: PrivacyPage) -> Bool {
+        waiting(for: page) && page.takesDrag && (page.reopens || recovered != page)
     }
 
     /// A drop only tells us the drag was accepted. Only these live checks grant access.
     public mutating func refresh(mic: Mic, accessibility: Bool, screen: Bool) {
         self.mic = mic
         self.accessibility = accessibility
-        if !screen { restartNeeded = false }
-        if pending == .screenRecording && screen && !self.screen { restartNeeded = true }
         self.screen = screen
         if missing != nil { justCompleted = false }
         if let pending, allowed(pending) {
@@ -65,12 +77,12 @@ public struct Setup: Equatable, Sendable {
 
     public func saveOnQuit(in defaults: UserDefaults) {
         let checkpoint: Checkpoint
-        switch pending {
-        case .screenRecording: checkpoint = .screen
-        case .accessibility: checkpoint = mode == .dictation ? .paste : .control
-        default:
-            guard mode == .computer && restartNeeded else { return }
+        if waiting(for: .screenRecording) {
             checkpoint = .screen
+        } else if pending == .accessibility {
+            checkpoint = mode == .dictation ? .paste : .control
+        } else {
+            return
         }
         defaults.set(checkpoint.rawValue, forKey: Self.checkpointKey)
     }

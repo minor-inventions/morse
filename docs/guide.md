@@ -232,9 +232,12 @@ you switch back.
 When Morse opens Accessibility or Screen Recording in System Settings, turn on Morse.
 If it’s missing, drag it from the small panel under the window into the list first.
 After a drop, the panel shows how to turn on the switch. **Already listed?** takes you
-straight to that instruction. The panel closes when Morse detects access. You can also
+straight to that instruction. If you minimize System Settings or switch Spaces, the panel
+hides and returns with Settings. The panel closes when Morse detects access. You can also
 close it with ✕. For Screen Recording, choose **Quit & Reopen** if macOS asks. Setup
-checks access again when Morse returns. If you chose Later, use **Reopen** in setup.
+checks access again when Morse returns. If you chose Later, use **Reopen** in setup,
+even if you opened Accessibility in the meantime. If you had to add Morse again,
+turn on its switch and choose **Reopen Morse** to check access again.
 Outside setup, Morse reopens when it detects the change and nothing is in progress.
 For Microphone, just turn the switch on.
 

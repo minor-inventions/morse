@@ -41,3 +41,23 @@ public enum PrivacyDrag {
         !result.intersection(operations).isEmpty
     }
 }
+
+/// Window visibility controls the panel. Only the Settings process lifetime
+/// controls the watcher, with a short grace period for the initial launch.
+public struct PrivacyWatch {
+    public enum Action { case show, hide, stop }
+    private let launchDeadline: Date
+    private var started = false
+
+    public init(now: Date = Date()) {
+        launchDeadline = now.addingTimeInterval(10)
+    }
+
+    public mutating func update(visible: Bool, running: @autoclosure () -> Bool, now: Date = Date()) -> Action {
+        if visible || running() {
+            started = true
+            return visible ? .show : .hide
+        }
+        return started || now >= launchDeadline ? .stop : .hide
+    }
+}

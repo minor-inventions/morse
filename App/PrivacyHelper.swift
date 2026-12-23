@@ -60,8 +60,7 @@ final class PrivacyHelper {
         reset(panel)
         watching?.cancel()
         watching = Task { [weak self] in
-            // Settings takes a moment to open; give up if it never does.
-            var deadline = Date().addingTimeInterval(10)
+            var watch = PrivacyWatch()
             while !Task.isCancelled, let self {
                 if granted() {
                     entry.granted(page)
@@ -70,19 +69,20 @@ final class PrivacyHelper {
                     return
                 }
                 let settings = SettingsWindow.current()
-                if settings != nil {
-                    deadline = Date().addingTimeInterval(1)
-                } else if Date() > deadline {
-                    return close()
-                }
-                if let settings {
+                switch watch.update(
+                    visible: settings != nil,
+                    running: !NSRunningApplication.runningApplications(withBundleIdentifier: SettingsWindow.bundleID)
+                        .isEmpty
+                ) {
+                case .stop: return close()
+                case .hide: panel.orderOut(nil)
+                case .show:
+                    guard let settings else { return }
                     // Just above Settings' window, not above every app: another app's window
                     // over Settings covers the panel too.
                     place(panel, beside: settings.bounds)
                     panel.order(.above, relativeTo: settings.number)
                     appear(panel)
-                } else {
-                    panel.orderOut(nil)
                 }
                 try? await Task.sleep(for: .milliseconds(150))
             }
@@ -245,14 +245,17 @@ struct PrivacyHelperView: View {
     private var guidance: some View {
         VStack(alignment: .leading, spacing: 8) {
             if model.stale {
+                if model.recovery {
+                    Text("If the switch is on, remove \(model.app) with −, then add it again.")
+                }
                 if let reopen = model.reopen {
-                    Text("If the switch is on, reopen \(model.app) to check again. Setup will continue here.")
-                    Button("Reopen \(model.app)", action: reopen).buttonStyle(SetupAction())
-                } else {
                     Text(
                         model.recovery
-                            ? "If the switch is on, remove \(model.app) with −, then add it again."
-                            : model.page.line(retry: true, app: model.app))
+                            ? "After turning it on again, reopen \(model.app) to check access."
+                            : "If the switch is on, reopen \(model.app) to check again. Setup will continue here.")
+                    Button("Reopen \(model.app)", action: reopen).buttonStyle(SetupAction())
+                } else if !model.recovery {
+                    Text(model.page.line(retry: true, app: model.app))
                 }
             } else {
                 Text(

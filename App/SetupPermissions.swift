@@ -67,7 +67,7 @@ struct SetupPermissions: View {
                     let label =
                         restart
                         ? "Reopen"
-                        : access.pending == page || access.recovered == page
+                        : access.waiting(for: page) || access.recovered == page
                             || (page == .microphone && access.mic == .denied) ? "Settings" : "Allow"
                     let action = Button {
                         if restart { model.reopenWhenIdle() } else { model.allowInSetup(page) }
@@ -81,9 +81,11 @@ struct SetupPermissions: View {
                 if access.recovered == page {
                     Text("Still on? Remove \(app) with −, then add this copy again and turn it on.")
                         .font(Look.body).foregroundStyle(Look.windowHint)
-                } else if access.pending == page {
+                }
+                if access.offersReopen(for: page) {
                     HStack {
-                        Text("Already switched on?").foregroundStyle(Look.windowHint)
+                        Text(access.recovered == page ? "Added it again?" : "Already switched on?")
+                            .foregroundStyle(Look.windowHint)
                         Button("Reopen \(app)") { model.reopenWhenIdle() }
                             .buttonStyle(.plain).foregroundStyle(Look.setupLink)
                     }.font(Look.bodyMedium)

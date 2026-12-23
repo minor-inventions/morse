@@ -19,6 +19,7 @@
                 ("new", .welcome, nil, nil), ("dictation", .welcome, nil, nil),
                 ("mic-denied", .welcome, nil, nil), ("access-waiting", .welcome, nil, nil),
                 ("access", .welcome, nil, nil), ("restart", .welcome, nil, nil),
+                ("screen-retry", .welcome, nil, nil),
                 ("allowed", .welcome, nil, nil), ("computer", .macPractice, nil, nil),
                 ("preparing", .practice, nil, .preparing),
                 ("choices", .providers, nil, nil), ("practice", .practice, nil, nil),
@@ -36,8 +37,13 @@
                 panel.backgroundColor = .clear
                 let host = NSHostingView(rootView: PrivacyHelperView(model: helper))
                 panel.contentView = host
-                for stage in ["drag", "listed", "stale"] {
-                    helper.step = stage == "drag" ? .drag : stage == "stale" ? .stale : .listed
+                let stages: [(String, PrivacyHelper.Model.Step)] = [
+                    ("drag", .drag), ("listed", .listed), ("stale", .stale), ("repair", .stale),
+                ]
+                for (stage, step) in stages {
+                    helper.recovery = stage == "repair"
+                    helper.page = helper.recovery ? .screenRecording : .accessibility
+                    helper.step = step
                     panel.setContentSize(host.fittingSize)
                     panel.orderFront(nil)
                     try? await Task.sleep(for: .milliseconds(200))
@@ -51,6 +57,13 @@
                         access.select(.dictation)
                         if state == "mic-denied" { access.refresh(mic: .denied, accessibility: true, screen: false) }
                     case "access-waiting": access.request(.accessibility)
+                    case "screen-retry":
+                        // Snapshot preferences are isolated from installed Morse and Morse Dev.
+                        access.request(.screenRecording)
+                        access.saveOnQuit(in: AppDefaults.shared)
+                        access = Setup.resume(in: AppDefaults.shared) ?? access
+                        access.refresh(mic: .notAsked, accessibility: true, screen: false)
+                        access.request(.screenRecording)
                     case "restart", "access", "allowed", "computer":
                         if state == "restart" { access.request(.screenRecording) }
                         access.refresh(mic: .notAsked, accessibility: true, screen: state != "access")
