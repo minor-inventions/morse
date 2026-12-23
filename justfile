@@ -297,6 +297,12 @@ check *args:
 eval *args:
     cd Packages/MorseKit && MORSE_CALLER_DIR="{{invocation_directory()}}" swift run {{spm}} -c release morse-eval --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
 
+# Score how well the assistant hears app names and your own words: how many it gets right plainly and
+# then listening for them, and whether everyday sentences stay as they were. `--all` prints each change,
+# `--assistant mac` uses the apps on this Mac, `--mine apps` your own recordings.
+eval-assistant *args:
+    cd Packages/MorseKit && MORSE_CALLER_DIR="{{justfile_directory()}}" swift run {{spm}} -c release morse-eval --set "{{justfile_directory()}}/evals/assistant-names.json" --words evals/assistant-words.txt --assistant evals/assistant-apps.txt {{args}}
+
 # The decision model's judgment set (evals/decisions/set.json): right answers per question and
 # time per call (p50, p95) for the rules alone, and with OPENAI_API_KEY in the environment also
 # OpenAI Decisions and rules+OpenAI, billed per input token. `--backend rules|openai|combined`,
@@ -323,8 +329,9 @@ speech-bench *args:
 scoreboard *args:
     scripts/scoreboard.sh {{args}}
 
-# Record your own voice in one sitting of about 15 minutes: the 30 dictation prompts (for
-# `just eval --mine`), 40 questions for the assistant and 10 messy dictations (`just eval --mine messy`). Clips stay in
+# Record your own voice in one sitting of under 20 minutes: the 30 dictation prompts (for
+# `just eval --mine`), 40 questions for the assistant, 10 messy dictations (`just eval --mine messy`)
+# and 23 requests, most naming an app (`just eval-assistant --mine apps`, `--part apps` records them alone). Clips stay in
 # ~/Library/Application Support/Morse/Recordings, never the repo. Resume any time;
 # `--redo <id>` records one again, `--part questions` does one part.
 record-evals *args:

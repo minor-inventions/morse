@@ -1,8 +1,8 @@
 import Foundation
 
 /// Everything `just record-evals` records in one go: the dictation prompts (issue #12),
-/// the spoken questions for tuning when a turn ends, and the messy dictations
-/// the cleanup gate and meaning guard need (`docs/quality/scoreboard.md`). Each set's
+/// the spoken questions for tuning when a turn ends, the messy dictations
+/// the cleanup gate and meaning guard need (`docs/quality/scoreboard.md`), and requests that name apps. Each set's
 /// clips go in their own folder under Application Support, never in the repo.
 public struct Sitting: Sendable {
     /// How a take stops.
@@ -42,22 +42,23 @@ public struct Sitting: Sendable {
         self.parts = parts
     }
 
-    /// The three sets from `evals`, recorded into `recordings` (Application Support by default).
+    /// The four sets from `evals`, recorded into `recordings` (Application Support by default).
     public static func standard(evals: URL, recordings: Recordings = .standard) throws -> Sitting {
         func load(_ file: String) throws -> TestSet { try TestSet.load(evals.appendingPathComponent(file)) }
         let synthetic = try load("synthetic.json")
         let questions = try load("questions-mine.json")
         let messy = try load("mine-messy.json")
+        let apps = try load("apps-mine.json")
         return Sitting(parts: [
             Part(
                 name: "synthetic", prompts: synthetic.prompts, place: synthetic.place, recordings: recordings,
                 stop: .key,
-                intro: "Part 1 of 3: dictation. Read each line as you'd dictate it, then press Return."),
+                intro: "Part 1 of 4: dictation. Read each line as you'd dictate it, then press Return."),
             Part(
                 name: "questions", prompts: questions.prompts, place: questions.place,
                 recordings: recordings.part("questions"), stop: .quiet,
                 intro: """
-                    Part 2 of 3: questions for the assistant. Ask as you would about your screen, \
+                    Part 2 of 4: questions for the assistant. Ask as you would about your screen, \
                     then stay quiet: the recording stops by itself. Where you see …, \
                     pause about a second, as if you were thinking.
                     """),
@@ -65,8 +66,15 @@ public struct Sitting: Sendable {
                 name: "messy", prompts: messy.prompts, place: messy.place, recordings: recordings.part("messy"),
                 stop: .key,
                 intro: """
-                    Part 3 of 3: messy dictation. Say each line the way you really talk, ums and \
+                    Part 3 of 4: messy dictation. Say each line the way you really talk, ums and \
                     corrections included, then press Return.
+                    """),
+            Part(
+                name: "apps", prompts: apps.prompts, place: apps.place, recordings: recordings.part("apps"),
+                stop: .key,
+                intro: """
+                    Part 4 of 4: asking for apps. Say each line the way you'd ask Morse, at your normal \
+                    speed, then press Return.
                     """),
         ])
     }

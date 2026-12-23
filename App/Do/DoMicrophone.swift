@@ -2,6 +2,7 @@ import Foundation
 import MorseAudio
 import MorseCore
 import MorseDo
+import MorseShell
 import MorseSpeech
 
 /// The mic for one spoken task: on only while the key is held. The words show as they're
@@ -25,6 +26,7 @@ final class DoMicrophone {
     /// The whole take's transcription, after the key went up: cancelled with the take.
     private var final: Task<Void, Never>?
     private var engine: (any SpeechToText)?
+    private var words: AssistantWords.Lookup?
     private var report: (@MainActor (Event) -> Void)?
     private var generation = UUID()
 
@@ -42,6 +44,8 @@ final class DoMicrophone {
         capture = (recorder, queue)
         self.engine = engine
         self.report = report
+        let words = AssistantWords.lookUp(user: AppDefaults.dictionary, speech: engine)
+        self.words = words
         queue.async { [weak self] in
             do { try recorder.start(from: source) } catch {
                 Task { @MainActor [weak self] in
@@ -76,7 +80,7 @@ final class DoMicrophone {
 
     /// The key went up: the whole take to the speech model.
     func finish() {
-        guard let (recorder, queue) = capture, let engine, let report else { return }
+        guard let (recorder, queue) = capture, let engine, let words, let report else { return }
         let id = generation
         partials?.cancel()
         capture = nil
@@ -84,20 +88,22 @@ final class DoMicrophone {
             let audio = recorder.stopRecording()
             Task { @MainActor [weak self] in
                 guard let self, generation == id else { return }
-                final = Task { [weak self] in await self?.transcribe(audio, engine: engine, report: report, id: id) }
+                final = Task { [weak self] in
+                    await self?.transcribe(audio, engine: engine, words: words, report: report, id: id)
+                }
             }
         }
     }
 
     private func transcribe(
         _ audio: (samples: [Float], interrupted: Bool), engine: any SpeechToText,
-        report: @MainActor (Event) -> Void, id: UUID
+        words: AssistantWords.Lookup, report: @MainActor (Event) -> Void, id: UUID
     ) async {
         let result: Result<String, any Error>
         do {
             result = .success(
                 try await SpokenTask.text(audio.samples, interrupted: audio.interrupted) {
-                    try await engine.transcribe($0)
+                    try await AssistantWords.transcribe($0, with: engine, words: words)
                 })
         } catch {
             result = .failure(error)

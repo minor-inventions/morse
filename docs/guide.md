@@ -532,6 +532,11 @@ open it in chat. Morse answers with text and visuals. Releasing the shortcut sto
 the microphone. Morse drops requests longer than 30 seconds to avoid acting on a
 partial instruction.
 
+With Parakeet, Morse listens harder for the names of the apps on your Mac and for your own words from
+**Dictionary**, so “open Anki” is less likely to come out as “open ANCI”. Your own words are spelled
+your way here too. It leaves out Apple's apps, whose names are everyday words it already hears. The
+list is made when you press the shortcut, stays in memory on this Mac and isn't sent to anyone.
+
 **Your calendar.** Ask "what's on tomorrow?" or "when am I free Thursday?" and Morse reads
 the calendars on your Mac (iCloud, and any Google or Exchange account added in System
 Settings) and answers in one go, without opening Calendar on screen. The first time a request
