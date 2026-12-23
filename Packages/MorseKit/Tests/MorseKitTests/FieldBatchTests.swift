@@ -67,7 +67,11 @@ private final class Form: InputDriver, ControlActing, TargetReader {
         let run = AgentRun(task: "Fill Albany NY", planner: planner, observer: observer, executor: executor)
         let result = try await run.run { _ in }
         #expect(observer.looks.withLock { $0 } == 1)
-        #expect(planner.asked.withLock { $0.map(\.instructions) } == [PlannerPrompt.backgroundInstructions])
+        // Its executor reaches no calendar, so the calendar lines are left out.
+        #expect(
+            planner.asked.withLock { $0.map(\.instructions) } == [
+                PlannerPrompt.calendar(PlannerPrompt.backgroundInstructions, nil)
+            ])
         return result
     }
 

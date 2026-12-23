@@ -30,6 +30,7 @@ public enum StepWords {
         case .say(let text), .ask(let text, _): text
         case .show(let mark): mark.described(observation, preview: preview)
         case .done: "Done"
+        case .calendar(.find): "Checking your calendar"
         }
     }
 

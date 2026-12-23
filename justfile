@@ -180,6 +180,11 @@ window-tasks runs="5":
 _planner mode runs:
     if [[ -f .build/benchmark-local.xcconfig && -z "${XCODE_XCCONFIG_FILE:-}" ]]; then export XCODE_XCCONFIG_FILE="$PWD/.build/benchmark-local.xcconfig"; fi; just live-test --here --planner-benchmark {{quote(mode)}} {{quote(runs)}}
 
+# The calendar questions through `calendar find` and through the screen loop on a test page,
+# with Morse Dev's ChatGPT plan: time, model calls and right answers per task (CalendarBenchmark).
+planner-calendar runs="3":
+    just _planner calendar {{quote(runs)}}
+
 # Compare Background paths with real local transcription and Morse Dev's ChatGPT plan.
 planner-tasks runs="6":
     just _planner tasks {{quote(runs)}}

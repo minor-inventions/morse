@@ -26,8 +26,9 @@ Speak or type a request in a separate session. Outside Live the assistant can al
 draw diagrams, charts and illustrations with local controls and PNG export. Start routine steps right away,
 show progress by the target, check the results and stop when the user takes
 over. Ask when a match or effect is uncertain. Leave sending, buying, deleting
-and account changes to the user. Use Cua Driver to act and Accessibility to
-check the target. Take window pictures on request. Let the user choose local suggestions or
+and account changes to the user. Drive an app through its own interface before the
+screen where it has one: the calendar through EventKit (ADR 0092). Use Cua Driver to
+act and Accessibility to check the target. Take window pictures on request. Let the user choose local suggestions or
 share the task and controls with a provider. Sharing a picture needs its own
 choice. Background monitoring and unattended sessions remain out of scope.
 

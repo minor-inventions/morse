@@ -1,9 +1,27 @@
 import Foundation
+import MorseDo
 import MorseModels
+import MorseSearch
 import MorseShell
 import MorseVisuals
 
 extension DoCoordinator {
+    static func singleRequest(
+        _ task: String, answering: Bool, planner: any Planner, history: @autoclosure () -> [RecentDictations.Entry]
+    ) -> (text: String, local: Bool) {
+        if !answering {
+            if FileRequest.parse(task) != nil { return (task, true) }
+            if QuickCommand.parse(task) != nil { return (task, false) }
+        }
+        return (planner.task(task, withHistory: Chat.task(task, history: history())), false)
+    }
+
+    /// The calendar for a request: none with `just do-suite --screen-only`, which measures the
+    /// same tasks on screen, for that launch only.
+    var appCalendar: CalendarDesk? {
+        AppDefaults.shared.object(forKey: "doAppControls") as? Bool == false ? nil : calendar
+    }
+
     /// The active canvas already had a chance to consume a control command.
     func routeRequest(
         _ text: String, fromChat: Bool, model: AppModel, planner: any Planner,
