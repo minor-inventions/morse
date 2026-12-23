@@ -12,29 +12,41 @@ struct CanvasGuide: View {
                 let steps = lesson.visibleSteps(hidden: canvas.omittedSteps)
                 HStack {
                     if canvas.frame.shot == nil {
-                        Button("Resume walkthrough") { _ = canvas.prepareLesson(.resume) }
+                        Button {
+                            _ = canvas.prepareLesson(.resume)
+                        } label: {
+                            Text("Resume walkthrough").litButton()
+                        }
                     } else if let index = steps.firstIndex(of: lesson.index) {
-                        Text("\(index + 1) of \(steps.count)").monospacedDigit().foregroundStyle(Look.visualLine)
+                        Text("\(index + 1) of \(steps.count)").monospacedDigit()
                         Spacer()
-                        Button("Back") { _ = canvas.prepareLesson(.previous) }.disabled(index == 0)
-                        Button(index + 1 == steps.count ? "Done" : "Next →") {
+                        Button {
+                            _ = canvas.prepareLesson(.previous)
+                        } label: {
+                            Text("Back").litButton(.still)
+                        }
+                        .disabled(index == 0)
+                        Button {
                             if index + 1 == steps.count { canvas.endLesson() } else { _ = canvas.prepareLesson(.next) }
-                        }.foregroundStyle(Look.visualLine)
+                        } label: {
+                            Text(index + 1 == steps.count ? "Done" : "Next →").litButton()
+                        }
                     }
-                }.buttonStyle(.bordered)
+                }
             } else if let scene = flow.scene, scene.program == nil, !scene.narration.isEmpty {
                 GeometryReader { proxy in
                     ScrollView(.horizontal) {
                         HStack {
                             ForEach(scene.narration.indices, id: \.self) { index in
                                 if !canvas.omittedSteps.contains(index) {
-                                    Button(label(scene, index)) {
+                                    let chosen = canvas.frame.focus == index
+                                    Button {
                                         canvas.selectPart(index)
                                         if scene.kind == .engine { canvas.value = Double(index + 1) }
+                                    } label: {
+                                        Text(label(scene, index)).litButton(chosen ? .press : .still)
                                     }
-                                    .foregroundStyle(canvas.frame.focus == index ? Look.visualLine : Look.capsuleInk)
-                                    .padding(.horizontal, Look.Space.x12).padding(.vertical, Look.Space.x6)
-                                    .background(Look.capsuleInk.opacity(0.08), in: Capsule())
+                                    .accessibilityAddTraits(chosen ? .isSelected : [])
                                 }
                             }
                         }
@@ -51,16 +63,16 @@ struct CanvasGuide: View {
                 if canvas.lesson != nil {
                     Button("Exit walkthrough") { canvas.endLesson() }
                 } else if let scene = flow.scene, scene.kind != .art, !scene.narration.isEmpty {
-                    Button("Walk me through it") { _ = canvas.prepareLesson(.resume) }
-                        .padding(.horizontal, Look.Space.x16).padding(.vertical, Look.Space.x8)
-                        .background(Look.capsuleInk.opacity(0.08), in: Capsule())
+                    Button {
+                        _ = canvas.prepareLesson(.resume)
+                    } label: {
+                        Text("Walk me through it").litButton(.still)
+                    }
                 }
                 Button {
                     canvas.questions.show(canvas)
                 } label: {
-                    Label("Ask Morse", systemImage: "arrow.up.right")
-                        .foregroundStyle(.black).padding(.horizontal, Look.Space.x16)
-                        .padding(.vertical, Look.Space.x8).background(Look.visualLine, in: Capsule())
+                    Label("Ask Morse", systemImage: "arrow.up.right").litButton(.ready)
                 }
             }
         }.font(Look.bodyMedium)
@@ -98,14 +110,15 @@ struct CanvasAsk: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Look.Space.x12) {
                     if !questions.question.isEmpty {
-                        Text(verbatim: questions.question).foregroundStyle(.black)
-                            .padding(Look.Space.x12).background(
-                                Look.capsuleInk, in: RoundedRectangle(cornerRadius: Look.Space.x16)
-                            )
+                        Text(verbatim: questions.question).litInk(else: CardVoices.yourInk)
+                            .padding(.horizontal, Look.Space.x12).padding(.vertical, Look.Space.x6)
+                            .litGlass(Look.Radius.lg) {
+                                RoundedRectangle(cornerRadius: Look.Radius.lg).fill(CardVoices.yourFill)
+                            }
                             .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                     if questions.pending != nil {
-                        Text("Thinking…").foregroundStyle(Look.visualLine)
+                        Text("Thinking…").foregroundStyle(Look.capsuleInk.opacity(0.8))
                     } else if !questions.answer.isEmpty {
                         Text(verbatim: questions.answer).textSelection(.enabled)
                     } else if let flow = canvas.current {
@@ -118,23 +131,34 @@ struct CanvasAsk: View {
                     .textFieldStyle(.plain).focused($focused)
                     .onSubmit { questions.submit(canvas) }.disabled(questions.pending != nil)
                 if questions.pending != nil {
-                    Button(action: questions.cancel) { Image(systemName: "stop.circle.fill") }.help("Stop")
+                    Button(action: questions.cancel) { action("stop.fill") }.help("Stop")
                 } else {
                     Button {
                         questions.submit(canvas)
                     } label: {
-                        Image(systemName: "arrow.up.circle.fill").font(Look.section)
+                        action("arrow.up")
                     }.help("Send question")
                 }
-            }.padding(Look.Space.x12).background(Look.capsuleInk.opacity(0.10), in: Capsule())
+            }.padding(.leading, Look.Space.x16).padding([.vertical, .trailing], Look.Space.x6)
+                .background(Look.capsuleInk.opacity(0.10), in: Capsule())
             if canvas.lesson != nil {
-                Button("Resume walkthrough") { questions.close(canvas, resume: true) }.foregroundStyle(Look.visualLine)
+                Button {
+                    questions.close(canvas, resume: true)
+                } label: {
+                    Text("Resume walkthrough").litButton()
+                }
             }
         }.font(Look.reading).padding(Look.Space.x12)
             .background(Look.capsuleInk.opacity(0.05), in: RoundedRectangle(cornerRadius: Look.Space.x16))
             .onAppear { focused = true }
             .onChange(of: questions.pending == nil) { if questions.pending == nil { focused = true } }
             .onExitCommand { questions.close(canvas, resume: true) }
+    }
+
+    private func action(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(Look.label).litInk(.ready, else: Look.capsule)
+            .frame(width: 28, height: 28).litGlass(14, .ready) { Circle().fill(Look.capsuleInk) }
+            .contentShape(Circle())
     }
 }
 

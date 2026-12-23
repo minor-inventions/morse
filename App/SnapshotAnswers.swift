@@ -119,14 +119,15 @@
         }
 
         private static func controlsVisible(_ pixels: UnsafeRawBufferPointer, width: Int) -> Bool {
-            guard width >= 290, pixels.count >= 471 * width else { return false }
+            guard width >= 520, pixels.count >= 471 * width else { return false }
+            let card = (width - Int(ChatCardGlass.width)) / 2
             // Count columns crossed by lettering, allowing for font smoothing and a blinking caret.
             func letters(_ x: Range<Int>, _ y: Range<Int>, above threshold: UInt8) -> Int {
-                x.count { column in y.contains { pixels[$0 * width + column] > threshold } }
+                x.count { column in y.contains { pixels[$0 * width + card + column] > threshold } }
             }
-            return letters(90..<182, 391..<403, above: 150) > 35  // Priya Raman
-                && letters(211..<290, 391..<403, above: 150) > 30  // Priya Shah
-                && letters(168..<216, 446..<465, above: 110) > 15  // Morse… in the composer
+            return letters(30..<122, 391..<403, above: 150) > 35  // Priya Raman
+                && letters(151..<230, 391..<403, above: 150) > 30  // Priya Shah
+                && letters(108..<156, 446..<465, above: 110) > 15  // Morse… in the composer
         }
     }
 #endif

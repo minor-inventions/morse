@@ -18,8 +18,8 @@ extension ModelProviders {
     ) async throws -> any Cleanup {
         let engine = model == .apple ? LocalTextModel.makeAppleEngine() : downloadedEngine
         guard let engine else { throw CleanupError.localUnavailable }
-        await engine.prewarm()
         var cleanup = LocalCleanup(model: model, engine: engine)
+        await cleanup.prewarm()
         cleanup.refused = refused
         return cleanup
     }
@@ -29,8 +29,8 @@ extension ModelProviders {
     package static func preparedCandidateCleanup(
         name: String, engine: any LocalTextEngine, refused: (@Sendable (String) -> Void)? = nil
     ) async -> any Cleanup {
-        await engine.prewarm()
         var cleanup = LocalCleanup(name: name, engine: engine, examples: true)
+        await cleanup.prewarm()
         cleanup.refused = refused
         return cleanup
     }
@@ -106,6 +106,8 @@ struct LocalCleanup: Cleanup {
             Pick the yellow one please.
             """
     }
+
+    func prewarm() async { await engine.prewarm(instructions: instructions) }
 
     func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
         let result = Mutex("")

@@ -87,7 +87,7 @@ final class NotchPanel {
         if model.showsChat, !model.composing, case .assistant = model.stage.pill {
             // Only the conversation's last row, so a run's own clicks can land under the rest.
             return CGRect(
-                x: housing.rect.midX - model.drawn.width / 2, y: bottom, width: model.drawn.width,
+                x: housing.rect.midX - model.drawn.width / 2, y: bottom + form.apron, width: model.drawn.width,
                 height: model.drawn.height)
         }
         return CGRect(

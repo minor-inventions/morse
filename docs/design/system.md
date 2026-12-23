@@ -13,10 +13,9 @@ is private to Savi.
 - **Color**: `Look.ink` for text, `Look.quiet` for everything around it, `Look.paper2` for an
   object on the page, `Look.rule` for edges, `Look.hover` and `Look.selected` for rows.
   `Look.accent` is a fill for the one action that moves you forward; as text it's
-  `Look.accentText`; the pill and the assistant's card use none, only white on dark glass.
+  `Look.accentText`; what floats uses none (see [What floats](#what-floats)).
   Problems are `Look.danger`, attention `Look.warning`, passed checks
-  `Look.success`. On Control’s translucent bar, use `Look.controlHint` for secondary
-  text. Reserve `Look.recording` for the voice strokes and microphone control.
+  `Look.success`. Reserve `Look.recording` for the voice strokes and microphone control.
   Never a hex value or `.red`.
   For now the accent is neutral, near-black on light paper and white on dark, until the color
   work; words on an accent fill are `Look.onAccent`. Links are ink too (`Look.windowLink`),
@@ -94,9 +93,9 @@ is private to Savi.
   the trigger, or above when there's no room, and lines up with the trigger's leading edge,
   or its trailing edge when the trigger ends a row. It never animates. Menus in the window that hold actions (Dictation's ⋯, Use
   defaults) use the same sheet: a setting that turns on and off is a choice with a ✓, and one
-  that deletes something asks first. Right-click menus, the Control bar's commands and the
-  menu bar popover's Assistant switch stay the system's own: the Control bar floats over
-  other apps, and a sheet that takes the keyboard would close the popover. The Assistant switch's row still ends in a quiet `chevron.down`.
+  that deletes something asks first. Right-click menus and the
+  menu bar popover's Assistant switch stay the system's own: a sheet that takes the keyboard
+  would close the popover. The Assistant switch's row still ends in a quiet `chevron.down`.
 - **Space**: `Look.Space.x2` … `x32` (2, 4, 6, 8, 12, 16, 20, 24, 32). Menu-like rows use
   `Look.Row.inset` (10) and `Look.Row.compact` (28); rows with a subtitle
   `Look.Row.regular` (44).
@@ -107,6 +106,24 @@ is private to Savi.
   drawer curve, settle 300; nothing in the window animates on navigation. The values live
   in `MorseCore/MotionDuration.swift`. The pill, `MarkMotion` and the Control
   companion use them. App views reach them through `Look.Motion`.
+
+## What floats
+
+The notch, the pill, their chat and the drawing window share one kit, `App/Lit.swift`.
+`just snapshots <folder> MORSE_SNAPSHOT_PARTS=1` draws every part of it from the app's own
+code: `parts.png`, and `parts-plain.png` for Reduce Transparency and Increase Contrast.
+`pill-motion.md` says how the light moves.
+
+- **One meaning per color.** White is normal, green a finished task, amber a problem. Nothing
+  else is green or amber: a link is white and underlined, the best row of a table is bold,
+  and a question waiting for you is plain white. For words use `Lit.Tone.ink`.
+- **More light, more to press.** `litGlass` and `litInk` take a level: `still` to read, `press`
+  for a button, `ready` for the one to press next. A button with words is `litButton`.
+- Every lit part names its plain look in `else:`, and it follows the same colors.
+- Where you write is solid.
+- **Pictures** have their own colors. `Look.visualLine` draws lines in the light's white,
+  `Artwork.gold` marks the part in question and `Look.visualOffline` the part that's broken.
+  Code samples keep their syntax colors. Marks on your screen use the warm ink in [marks](marks.md).
 
 ## Feedback and overlays
 
@@ -164,8 +181,9 @@ VoiceOver even while hidden. Held dictation and waiting pass clicks through.
 Never show a control that looks clickable unless it performs an action.
 
 - Read dictation levels 20 times a second. Silence settles the bars. Volume changes only
-  their height. Keep the glass still.
-- No hotspots, traveling highlights, pulsing, tinted text or filled centers on the pill. The
+  their height and, more slowly, the light around the glass. Keep the glass still.
+- The light means something is going on, and its color how it went. It never flashes, and it stops
+  when Morse has nothing to do. No tinted text or filled centers on the pill. The
   contrast outline on a drawn mark helps it read over a busy background and stays neutral.
 - Increase Contrast or Reduce Transparency uses opaque glass-free controls. Preserve the
   voice cue in shape and in VoiceOver. Reduce Motion skips resizing and level interpolation.

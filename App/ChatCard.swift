@@ -112,7 +112,7 @@ private struct TurnView: View {
                     .foregroundStyle(Look.capsuleInk.opacity(0.85))
                     .padding(.horizontal, Look.Space.x8)
                     .padding(.vertical, Look.Space.x2)
-                    .background(Look.capsuleInk.opacity(0.10), in: Capsule())
+                    .litGlass(12) { Capsule().fill(Look.capsuleInk.opacity(0.10)) }
                     .padding(.bottom, Look.Space.x8)
             }
             let segments = turn.segments(above: message)
@@ -194,7 +194,7 @@ private struct MemoryLine: View {
             if !note.undone, !note.change.isEmpty {
                 Button("Undo") { model.undoMemory(note) }
                     .buttonStyle(.plain)
-                    .foregroundStyle(Look.visualLine)
+                    .litInk(.press, else: Look.capsuleInk)
                     .accessibilityHint("Takes back what Morse just remembered or forgot")
             }
         }
@@ -231,8 +231,10 @@ private struct Answers: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Look.Space.x12)
                     .padding(.vertical, Look.Space.x6)
-                    .background(Color.white.opacity(0.08), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+                    .litGlass(18, .press) {
+                        Capsule().fill(Color.white.opacity(0.08))
+                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+                    }
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -242,7 +244,7 @@ private struct Answers: View {
 }
 
 /// What you asked, as a light pill.
-private struct Request: View {
+struct Request: View {
     let text: String
     let lift: Bool
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -251,11 +253,13 @@ private struct Request: View {
     var body: some View {
         Text(text)
             .font(Look.reading)
-            .foregroundStyle(CardVoices.yourInk)
+            .litInk(else: CardVoices.yourInk)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Look.Space.x12)
             .padding(.vertical, Look.Space.x6)
-            .background(CardVoices.yourFill, in: RoundedRectangle(cornerRadius: Look.Radius.lg, style: .continuous))
+            .litGlass(Look.Radius.lg) {
+                RoundedRectangle(cornerRadius: Look.Radius.lg, style: .continuous).fill(CardVoices.yourFill)
+            }
             .frame(maxWidth: CardInset.bubbleWidth, alignment: .trailing)
             .offset(y: lift && !reduced && !landed ? Look.Space.x24 : 0)
             .onAppear {

@@ -1,70 +1,30 @@
 import MorseShell
 import SwiftUI
 
-/// The material stays behind the moving face. Its view identity and size belong
-/// to the capsule, so fresh microphone samples never rebuild the glass.
+/// The lock, which is light and small, and with Reduce Transparency or Increase Contrast the whole pill.
+/// `PillBackdrop` draws the glass one.
 struct PillSurface: View {
     let stage: PillStage
     @Environment(\.solidAssistantControls) private var solid
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var surface: Pill.Surface { stage.surface }
-
-    /// These faces can start a take. Finishing hands-free keeps the glass steady.
-    private var interactive: Bool {
-        !reduceMotion && (stage.face == .key || stage.face == .hint || stage.face == .lockNote)
-    }
+    private var frosted: Bool { stage.surface == .frosted }
 
     var body: some View {
-        material.overlay {
-            if !solid, stage.face == .voice {
-                PillShape().strokeBorder(
-                    LinearGradient(
-                        colors: [.white.opacity(0.28), .clear, Look.visualLine.opacity(0.64)],
-                        startPoint: .top, endPoint: .bottom), lineWidth: 1
-                )
-                .allowsHitTesting(false)
-            }
-        }
-    }
-
-    @ViewBuilder private var material: some View {
         if solid {
             PillShape().inset(by: 1)
-                .fill(surface == .frosted ? .white : Look.capsule)
-                .background(edge, in: PillShape())
+                .fill(frosted ? .white : Look.capsule)
+                .background(frosted ? .black : .white, in: PillShape())
         } else if #available(macOS 26, *) {
-            // The panel is never key, so macOS can mute the system glass tint.
-            // Keep the contrast layer inside the rim, below the white voice bars.
             PillShape().inset(by: 1)
-                .fill(tint)
-                .glassEffect(.regular.interactive(interactive), in: PillShape())
-                .environment(\.colorScheme, surface == .frosted ? .light : .dark)
+                .fill(.white.opacity(0.58))
+                .glassEffect(.regular, in: PillShape())
+                .environment(\.colorScheme, .light)
                 .environment(\.appearsActive, true)
         } else {
             PillShape()
-                .fill(fill)
+                .fill(.white.opacity(0.35))
                 .background(.thinMaterial, in: PillShape())
-                .overlay(PillShape().strokeBorder(edge.opacity(0.25), lineWidth: 0.5).clipShape(PillShape()))
-                .shadow(color: .black.opacity(surface == .solid ? 0.25 : 0), radius: 6, y: 3)
-        }
-    }
-
-    private var edge: Color { surface == .frosted ? .black : .white }
-
-    private var tint: Color {
-        switch surface {
-        case .faint: .black.opacity(0.22)
-        case .frosted: .white.opacity(0.58)
-        case .solid: .black.opacity(0.58)
-        }
-    }
-
-    private var fill: Color {
-        switch surface {
-        case .faint: .black.opacity(0.28)
-        case .frosted: .white.opacity(0.35)
-        case .solid: Look.capsule.opacity(0.94)
+                .overlay(PillShape().strokeBorder(.black.opacity(0.25), lineWidth: 0.5).clipShape(PillShape()))
         }
     }
 }
