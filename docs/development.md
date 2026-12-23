@@ -253,7 +253,8 @@ milliseconds, never text.
   To score how well requests are understood, use `MORSE_REQUEST_SET="$PWD/evals/requests/set.json"` in
   place of the look set, with `MORSE_REQUEST_RUNS=3`. It holds written variants of requests that failed in real
   use, and a `fresh` group the wording must not be tuned on. Your own real requests, in the same format,
-  join the set from `~/Library/Application Support/Morse/Recordings/requests.json` and never go in the repo. Tasks are planned against a made-up Mac and nothing is opened.
+  join the set from `~/Library/Application Support/Morse/Recordings/requests.json` and never go in the repo;
+  their results name only the case, not what was said. Tasks are planned against a made-up Mac and nothing is opened.
   `scripts/score_requests.py <folder>... --misses` prints percentages by group and kind.
   `MORSE_LOOK_SET="$PWD/evals/visuals"` checks which answers get a drawing or a table, draws each one and
   saves it as a PNG. `evals/visuals/fresh` holds requests the wording wasn’t tuned on.

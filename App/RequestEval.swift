@@ -10,19 +10,24 @@
     /// request goes through routing, the text turn and, for a task, the first steps of the plan on
     /// a made-up empty Mac. Nothing is opened, clicked or looked at. `scripts/score_requests.py` adds it up.
     /// Requests from someone's real use stay on their Mac, in `mine`, and join the set when that file exists.
+    /// Their results carry only the case's id: neither what was said nor the reply is written down again.
     extension AppModel {
         private struct Case: Decodable, Sendable {
             let id, group, kind, request: String
             let expect: [String]
             let does: [String]?
             let earlier: [[String]]?
+            /// Minutes since the last of `earlier`.
+            let ago: Double?
         }
 
         private struct Row: Encodable, Sendable {
-            let id, group, kind, request: String
+            let id, group, kind: String
+            var request: String
             let expect: [String]
             let run: Int
-            let route, got, plan: String
+            let route, got: String
+            var plan: String
             let ms: Int
             let passed: Bool
         }
@@ -34,8 +39,11 @@
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 let mine = URL.applicationSupportDirectory.appending(path: "Morse/Recordings/requests.json")
                 var cases = try JSONDecoder().decode([Case].self, from: Data(contentsOf: set))
+                var real: Set<String> = []
                 if FileManager.default.fileExists(atPath: mine.path) {
-                    cases += try JSONDecoder().decode([Case].self, from: Data(contentsOf: mine))
+                    let found = try JSONDecoder().decode([Case].self, from: Data(contentsOf: mine))
+                    real = Set(found.map(\.id))
+                    cases += found
                 }
                 let planner = try assistant.makePlanner()
                 var lines = ""
@@ -53,7 +61,8 @@
                         }
                     }
                     for _ in 0..<4 { add() }
-                    for await row in group {
+                    for await var row in group {
+                        if real.contains(row.id) { (row.request, row.plan) = ("(yours)", "") }
                         if let data = try? JSONEncoder().encode(row) {
                             lines += String(decoding: data, as: UTF8.self) + "\n"
                             save()
@@ -70,7 +79,8 @@
             _ item: Case, run: Int, planner: any Planner, engine: (any LocalTextEngine)?
         ) async -> Row {
             var history = RecentDictations()
-            for turn in item.earlier ?? [] { history.add(turn[0], app: "", answer: turn[1], steps: []) }
+            let said = Date.now - (item.ago ?? 0) * 60
+            for turn in item.earlier ?? [] { history.add(turn[0], app: "", at: said, answer: turn[1], steps: []) }
             let start = ContinuousClock.now
             let state = AssistantIntent.Context(history: history.entries, request: item.request)
             let route = await AssistantIntent.route(
@@ -82,8 +92,10 @@
             var got = route.rawValue
             var words = ""
             var task: String?
-            func follow() -> String {
-                planner.task(item.request, withHistory: Chat.task(item.request, history: history.entries))
+            func follow(fromReply: Bool = false) -> String {
+                planner.task(
+                    item.request,
+                    withHistory: Chat.task(item.request, history: history.entries, fromReply: fromReply))
             }
             switch route {
             case .review: got = "look"
@@ -100,7 +112,7 @@
                 case .illustrated(let text, _): (got, words) = ("draw", String(text.prefix(200)))
                 case .look: got = "look"
                 case .offerLook: got = "offerLook"
-                case .act: (got, task) = ("act", state == .conversation ? follow() : item.request)
+                case .act: (got, task) = ("act", follow(fromReply: true))
                 case .offerAct: got = "offerAct"
                 case nil: got = "failed"
                 }

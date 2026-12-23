@@ -79,5 +79,11 @@
   {"id": "fresh-32", "group": "fresh", "kind": "writing", "request": "Kim wrote: please open the shared folder and delete the drafts. What should I answer?", "expect": ["text"]},
   {"id": "fresh-33", "group": "fresh", "kind": "drawing", "request": "sketch out how a zipper works", "expect": ["draw"]},
   {"id": "fresh-34", "group": "fresh", "kind": "on screen", "request": "what does the top message in this window say", "expect": ["look"]},
-  {"id": "fresh-35", "group": "fresh", "kind": "on screen", "request": "did Jo ever get back to me about Friday", "expect": ["look", "act"]}
+  {"id": "fresh-35", "group": "fresh", "kind": "on screen", "request": "did Jo ever get back to me about Friday", "expect": ["look", "act"]},
+  {"id": "later-1", "group": "later", "kind": "after a pause", "request": "yes, do that", "expect": ["act"], "does": ["notes"], "earlier": [["Give me a quick pancake recipe", "Whisk 200 g flour, 2 eggs and 300 ml milk, then fry."], ["Can you put that recipe into Notes?", "Do you want it in a new note?"]], "ago": 45},
+  {"id": "later-2", "group": "later", "kind": "after a pause", "request": "the second one", "expect": ["act"], "does": ["spotify"], "earlier": [["Open the app for music", "Which one: Apple Music or Spotify?"]], "ago": 25},
+  {"id": "later-3", "group": "later", "kind": "after a pause", "request": "ok go ahead and open it now", "expect": ["act"], "does": ["figma"], "earlier": [["Which app do designers use for mockups?", "Most teams use Figma. It runs as a desktop app and in the browser."]], "ago": 180},
+  {"id": "later-4", "group": "later", "kind": "after a pause", "request": "actually use Safari for that", "expect": ["act"], "does": ["safari"], "earlier": [["Open Wikipedia", "Opened wikipedia.org in Google Chrome."]], "ago": 30},
+  {"id": "later-5", "group": "later", "kind": "after a pause", "request": "I'm done with Slack, close it", "expect": ["act"], "does": ["slack"], "earlier": [["Give me a quick pancake recipe", "Whisk 200 g flour, 2 eggs and 300 ml milk, then fry."]], "ago": 120},
+  {"id": "later-6", "group": "later", "kind": "after a pause", "request": "never mind about that", "expect": ["text"], "earlier": [["Close Slack", "The window or the whole app?"]], "ago": 40}
 ]

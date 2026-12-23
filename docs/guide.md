@@ -1305,7 +1305,8 @@ Morse goes online for these purposes:
   If you choose a thinking effort, Morse sends that level with each planning request to
   your selected provider. Changing the level itself sends nothing. A
   follow-up within 10 minutes carries up to three earlier requests, your corrections
-  and Morse’s replies as text, without questions about drawings. Claude Code receives only the current task. Steps and screens stay out of
+  and Morse’s replies as text, without questions about drawings. When a text reply starts the task, those
+  can be from any time in the conversation it saw. Claude Code receives only the current task. Steps and screens stay out of
   follow-ups. For a single spoken request, the first look waits for transcription
   and the choice of a computer task. Typed requests wait for Send. It never looks between requests. It sends nothing
   while a password field is focused, secure typing is on or a password manager is in front.

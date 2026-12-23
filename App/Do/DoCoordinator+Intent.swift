@@ -7,13 +7,14 @@ import MorseVisuals
 
 extension DoCoordinator {
     static func singleRequest(
-        _ task: String, answering: Bool, planner: any Planner, history: @autoclosure () -> [RecentDictations.Entry]
+        _ task: String, answering: Bool, fromReply: Bool = false, planner: any Planner,
+        history: @autoclosure () -> [RecentDictations.Entry]
     ) -> (text: String, local: Bool) {
         if !answering {
             if FileRequest.parse(task) != nil { return (task, true) }
             if QuickCommand.parse(task) != nil { return (task, false) }
         }
-        return (planner.task(task, withHistory: Chat.task(task, history: history())), false)
+        return (planner.task(task, withHistory: Chat.task(task, history: history(), fromReply: fromReply)), false)
     }
 
     /// The calendar for a request: none with `just do-suite --screen-only`, which measures the
@@ -131,17 +132,17 @@ extension DoCoordinator {
                     return AssistantReply.offer
                 case .offerAct:
                     // The click needs what came before: "the second one" says nothing by itself.
-                    record?.turn.startsTask = state != .conversation
+                    record?.turn.startsTask = !Chat.goesOn(history.entries)
                     offeredLook = .init(question: text, before: intent, acts: true)
                     return AssistantReply.actOffer
                 case .act:
                     drive = requestedDrive
-                    // Inside a conversation the task goes with it: "yes" says nothing by itself.
+                    // The task goes with the conversation the reply saw: "yes" says nothing by itself.
                     start(
                         text, released: released, fromChat: fromChat,
                         resolved: RequestRoute(
-                            state == .conversation ? .continueAction : .act, context: state, fromChat: fromChat,
-                            before: intent))
+                            Chat.goesOn(history.entries) ? .continueAction : .act, context: state,
+                            fromChat: fromChat, before: intent), fromReply: true)
                     return "Stopped"
                 case .look:
                     drive = requestedDrive
@@ -181,6 +182,6 @@ extension DoCoordinator {
             offer.acts ? AssistantReply.actButton : AssistantReply.offerButton, released: .now, fromChat: true,
             resolved: RequestRoute(
                 offer.acts ? .continueAction : .review, context: .conversation, fromChat: true, before: offer.before),
-            question: offer.question, followsUp: true)
+            question: offer.question, followsUp: true, fromReply: offer.acts)
     }
 }

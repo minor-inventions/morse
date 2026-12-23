@@ -310,14 +310,18 @@ public enum Chat {
 
     /// What the planner gets for `request`: the request alone, or after the earlier requests
     /// Morse carried out in this conversation and its replies, as text. A conversation is
-    /// requests each within `followUpWindow` of the next. Never steps or anything on screen.
-    public static func task(_ request: String, history: [RecentDictations.Entry], now: Date = .now) -> String {
+    /// requests each within `followUpWindow` of the next, or within `threadGap` when `fromReply`:
+    /// a text reply that saw the longer conversation chose to act on it, so a new subject doesn't cut it either. Never steps or anything on screen.
+    public static func task(
+        _ request: String, history: [RecentDictations.Entry], fromReply: Bool = false, now: Date = .now
+    ) -> String {
+        let window = fromReply ? threadGap : followUpWindow
         var earlier: [RecentDictations.Entry] = []
         var after = now
         for entry in history where entry.steps != nil && entry.aboutDrawing != true {
-            guard after.timeIntervalSince(entry.date) <= followUpWindow, earlier.count < followUpMost else { break }
+            guard after.timeIntervalSince(entry.date) <= window, earlier.count < followUpMost else { break }
             earlier.append(entry)
-            if entry.startsTask == true { break }
+            if entry.startsTask == true, !fromReply { break }
             after = entry.date
         }
         guard !earlier.isEmpty else { return request }
