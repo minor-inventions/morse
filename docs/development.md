@@ -32,7 +32,9 @@ work in draft. Forks and Dependabot need a maintainer to enable auto-merge. Requ
 must pass and all review threads must be resolved, including Greptile findings. Standalone
 summary comments do not block a merge.
 
-The auto-merge job runs the base branch workflow without checking out PR code. Its
+GitHub blocks `pull_request_target` on public repositories, so two workflows share the
+work. `pr-ready.yml` runs on the pull request with no secrets and only signals.
+`auto-merge.yml` answers that signal from main, without checking out PR code. Its
 `auto-merge` environment allows only the main branch. Set `MORSE_AUTO_MERGE_TOKEN`
 there to a fine-grained token for this repository with Contents and Pull requests
 read/write. Renew it before expiry. The built-in workflow token can suppress the
