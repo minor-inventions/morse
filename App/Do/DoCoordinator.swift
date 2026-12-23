@@ -303,7 +303,7 @@ final class DoCoordinator {
             let executor = GatedExecutor.onMac(
                 input: input, decider: decider, opener: opener, confirm: hooks.confirm, say: say, show: hooks.show)
             return AgentRun(
-                task: asked, planner: planner, observer: observer,
+                task: asked, said: task, planner: planner, observer: observer,
                 executor: reviewing ? ReviewExecutor(executor) : executor,
                 turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace,
                 quick: shortcuts, appSearch: model.appSearch(opener), richAnswer: fromChat, showFiles: model.fileLookup)

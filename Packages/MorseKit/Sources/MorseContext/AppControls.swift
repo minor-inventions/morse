@@ -85,6 +85,7 @@ public enum AppControls {
             }
             queue += ScreenReader.children(of: element)
         }
+        if queue.isEmpty { handles?.finish() }
         return controls
     }
 
@@ -129,11 +130,27 @@ extension AppControls {
         private let lock = NSLock()
         private var elements: [Int: AXUIElement] = [:]
         private var owner: Int32?
+        private var complete = false
 
         /// The app whose controls these are.
         public var pid: Int32? { lock.withLock { owner } }
 
+        /// The read reached the end of the window, within its limit and time.
+        public var isComplete: Bool { lock.withLock { complete } }
+
         public init() {}
+
+        func finish() { lock.withLock { complete = true } }
+
+        /// False when the app says the control can't be used now; nil when it doesn't say.
+        public func isEnabled(_ number: Int) -> Bool? {
+            guard let element = element(number) else { return nil }
+            var value: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(element, kAXEnabledAttribute as CFString, &value) == .success else {
+                return nil
+            }
+            return (value as? NSNumber)?.boolValue
+        }
 
         func keep(_ element: AXUIElement, as number: Int, pid: Int32) {
             lock.withLock {

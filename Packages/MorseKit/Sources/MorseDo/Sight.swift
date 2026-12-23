@@ -20,6 +20,8 @@ public struct Sight: Sendable {
     /// Only for local settling. Never used to target input or sent to the planner.
     var settleWindow: CuaWindowRef?
     public var controls: [AppControl]
+    /// Whether `controls` is all of the window's, not what fit the limit or the time.
+    public var readEveryControl = false
     /// Why something is missing, for the person running it: "no Screen Recording".
     public var gaps: [String]
     /// The controls' Accessibility handles, for acting on `#N`. Nil without controls.
