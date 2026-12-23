@@ -8,10 +8,12 @@ import SwiftUI
 /// (`BottomPill`). `PillPlacement` decides which, `Pill` what's in it.
 @MainActor
 final class PillPanel {
-    /// The chat casts a longer shadow below the pill. Keep that strip click-through,
+    /// The light goes on below the pill. Keep that strip click-through,
     /// including where it overlaps the Dock.
-    static let chatShadowRoom: CGFloat = 64
-    static let size = CGSize(width: 520, height: 500 + chatShadowRoom)
+    static let chatShadowRoom: CGFloat = 112
+    static let size = CGSize(width: 640, height: 500 + chatShadowRoom)
+    /// As wide as a face can be.
+    static let faceWidth: CGFloat = 500
     /// The pill's own room: tall enough for the card, and for a problem that takes two lines.
     static let room: CGFloat = 170
 

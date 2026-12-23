@@ -7,7 +7,14 @@ struct PillBackdrop: View, Animatable {
     let stage: PillStage
     let chat: ChatLayout
     let reduced: Bool
+    let scene: Lit.Scene
+    /// The newest sound, 0...1.
+    let sound: Double
     nonisolated var progress: CGFloat
+    @Environment(\.lit) private var lit
+
+    /// How far the card's glass hangs below the message field.
+    static let apron: CGFloat = 8
 
     nonisolated var animatableData: CGFloat {
         get { progress }
@@ -15,25 +22,61 @@ struct PillBackdrop: View, Animatable {
     }
 
     var body: some View {
+        if lit != nil {
+            LitClock(scene: scene, sound: sound) { frame in
+                surfaces { size, amount in glass(in: size, at: amount, frame) }
+            }
+        } else {
+            surfaces { size, amount in surface(in: size, at: amount) }
+        }
+    }
+
+    private func surfaces(@ViewBuilder _ surface: @escaping (CGSize, CGFloat) -> some View) -> some View {
         GeometryReader { pill in
             if reduced {
                 // Keep the backing under the label throughout the crossfade.
-                if progress < 1 { surface(in: pill.size, at: 0).opacity(1 - progress) }
-                if progress > 0 { surface(in: pill.size, at: 1).opacity(progress) }
+                if progress < 1 { surface(pill.size, 0).opacity(1 - progress) }
+                if progress > 0 { surface(pill.size, 1).opacity(progress) }
             } else {
-                surface(in: pill.size, at: progress)
+                surface(pill.size, progress)
             }
         }
         .animation(nil, value: progress)
         .allowsHitTesting(false)
     }
 
-    private var pillTint: CGFloat {
-        if stage.face == .key { return 0.76 }
-        if stage.surface == .faint { return 0.64 }
-        // A running task can open chat and return to a strip of white text.
-        if #available(macOS 26, *) { return 0.58 }
-        return 0.94
+    /// The same glass and light as the notch, all the way round. Asleep, the pill has no light and thinner black.
+    @ViewBuilder private func glass(in pill: CGSize, at amount: CGFloat, _ frame: LitFrame) -> some View {
+        if amount <= 0, stage.surface == .frosted {
+            PillSurface(stage: stage)
+        } else {
+            let reveal = ChatReveal(progress: amount), apron = Self.apron * reveal.tint
+            let card = reveal.size(from: pill, to: chat.size)
+            let size = CGSize(width: card.width, height: card.height + apron)
+            let corner = reveal.radius(
+                height: size.height, resting: PillShape.cardRadius + (Self.apron + 2) * reveal.tint)
+            // Behind the field, which is solid, or below the last of the words.
+            let small = max(size.height * 0.6, size.height - 20)
+            let solid = small + (size.height - apron - (chat.hasComposer ? 58 : 20) - small) * reveal.tint
+            let shell = RoundedRectangle(cornerRadius: corner, style: .continuous)
+            ZStack(alignment: .top) {
+                LitLens(corner: corner, bend: min(LitLens.bend, size.height / 3))
+                    .frame(width: size.width, height: size.height)
+                shell.fill(
+                    LitLens.smoke(
+                        0.78 + 0.22 * max(frame.mood.awake, reveal.tint), from: solid, in: size.height,
+                        to: LitLens.floor)
+                )
+                .frame(width: size.width, height: size.height)
+                // The card leaves less of the window over it.
+                LitGlow(
+                    size: size, corner: corner, solid: solid, lit: frame.mood.awake, away: 120,
+                    above: 120 - 60 * reveal.tint, frame: frame)
+            }
+            .frame(width: size.width, height: size.height, alignment: .top)
+            .position(x: pill.width / 2, y: pill.height + apron - size.height / 2)
+            .transaction { $0.animation = nil }
+        }
     }
 
     @ViewBuilder private func surface(in pill: CGSize, at amount: CGFloat) -> some View {
@@ -42,13 +85,9 @@ struct PillBackdrop: View, Animatable {
         } else {
             let reveal = ChatReveal(progress: amount)
             let size = reveal.size(from: pill, to: chat.size)
-            ChatCardGlass(
-                hasComposer: chat.hasComposer,
-                radius: reveal.radius(height: size.height, resting: PillShape.cardRadius),
-                reveal: reveal, pillTint: pillTint
-            )
-            .frame(width: size.width, height: size.height)
-            .position(x: pill.width / 2, y: pill.height - size.height / 2)
+            ChatCardGlass(radius: reveal.radius(height: size.height, resting: PillShape.cardRadius), reveal: reveal)
+                .frame(width: size.width, height: size.height)
+                .position(x: pill.width / 2, y: pill.height - size.height / 2)
         }
     }
 }

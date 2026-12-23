@@ -13,7 +13,7 @@ struct RecoveryActions: View {
                     Text(model.stopControl?.pending == true ? "Stopping…" : "Continuing…")
                 } else {
                     Button("Continue") { model.recover(recovery) }
-                        .foregroundStyle(Look.visualLine)
+                        .litInk(.press, else: Look.visualLine)
                         .help("Continue the answer as text only")
                 }
             case .edit:
@@ -28,7 +28,7 @@ struct RecoveryActions: View {
                                 model.revisionDraft = Chat.RevisionDraft(recovery, editor: &model.editor)
                             }
                             .padding(.horizontal, Look.Space.x12).padding(.vertical, Look.Space.x8)
-                            .background(Look.capsuleInk.opacity(0.09), in: Capsule())
+                            .litGlass(16) { Capsule().fill(Look.capsuleInk.opacity(0.09)) }
                         }
                     }
                 }
@@ -50,8 +50,8 @@ struct RecoveryActions: View {
 
     private func primary(_ title: String) -> some View {
         Button(title) { model.recover(recovery) }
-            .foregroundStyle(Look.capsule)
+            .litInk(.ready, else: Look.capsule)
             .padding(.horizontal, Look.Space.x12).padding(.vertical, Look.Space.x8)
-            .background(Look.visualLine, in: Capsule())
+            .litGlass(16, .ready) { Capsule().fill(Look.visualLine) }
     }
 }

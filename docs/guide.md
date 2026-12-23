@@ -351,14 +351,14 @@ isn't there in a week you haven't dictated.
 In the menu bar, click a dictation or use ↑ and ↓ to select one and press ⌘C or Return.
 The menu closes once Morse copies the text.
 Hover over the sleeping face to see **Message Morse** or your dictation shortcut.
-Move away to collapse the pill. A mint smile and checkmark briefly confirm insertion.
+Move away to collapse the pill. A smile and checkmark briefly confirm insertion.
 The bottom pill shows a waveform and elapsed time while you dictate. Click the
-mint square to finish, release a held shortcut or tap again in hands-free mode.
+square to finish, release a held shortcut or tap again in hands-free mode.
 Click **×** while recording or transcribing to discard this take. This prevents
 delivery but can’t recall text already sent for cleanup. At the camera notch,
-hover during hands-free recording to reveal **Finish**.
-On macOS 26 and later, the voice pill uses dark Liquid Glass with a mint edge during recording. For a solid pill,
-turn on **Reduce transparency** or **Increase contrast** in System Settings →
+hover during hands-free recording to reveal **Finish**. The light around Morse swells with
+your voice. It turns green when a task is done and amber when something went wrong.
+For a solid pill or notch without the light, turn on **Reduce transparency** or **Increase contrast** in System Settings →
 Accessibility → Display.
 
 ### Memory
@@ -608,7 +608,7 @@ either mode. In Drive, clicking while Morse works still stops the task. Older st
 saved with only a preview can't expand.
 Type a request and press Return or click the arrow to send. Shift-Return starts a new line.
 The field grows to five lines, then scrolls. To dictate, click the waveform or use ⌥Space.
-The draft stays visible above the waveform. Click the mint square to finish and
+The draft stays visible above the waveform. Click the square to finish and
 append the transcript, or **×** to discard the take and keep your draft. Dictation
 keeps the line breaks and indentation you typed. If another
 task is running, this button leaves it running. Review the text before sending it.
