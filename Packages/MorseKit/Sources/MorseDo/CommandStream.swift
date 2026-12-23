@@ -133,6 +133,14 @@ struct ReplyTally {
             // Any pending settle ran during this pause. A later action starts a new one.
             needsSettle = false
             doubt = doubt ?? "it came after a wait"
+        case .calendar(.show) where live:
+            // Calendar comes forward with the event.
+            needsSettle = true
+            stale = "Calendar opened"
+            leftWindow = true
+        case .calendar(.find):
+            // Its events reach the planner only in the next turn.
+            doubt = doubt ?? "it came before the calendar's events were read"
         case .open where live:
             needsSettle = true
             stale = "open changed the screen"

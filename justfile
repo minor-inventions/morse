@@ -180,6 +180,23 @@ window-tasks runs="5":
 _planner mode runs:
     if [[ -f .build/benchmark-local.xcconfig && -z "${XCODE_XCCONFIG_FILE:-}" ]]; then export XCODE_XCCONFIG_FILE="$PWD/.build/benchmark-local.xcconfig"; fi; just live-test --here --planner-benchmark {{quote(mode)}} {{quote(runs)}}
 
+# The calendar questions through `calendar find` and through the screen loop on a test page,
+# with Morse Dev's ChatGPT plan: time, model calls and right answers per task (CalendarBenchmark).
+planner-calendar runs="3":
+    just _planner calendar {{quote(runs)}}
+
+# The same tasks on this Mac's real calendars and in the Calendar app: timings, model calls and
+# pass or fail only, no event text. Its own "Morse test" events are undone (CalendarLiveBenchmark).
+# Opened through Launch Services, so macOS asks Morse Dev, not the terminal, for Calendar access.
+planner-calendar-live runs="5": build
+    #!/usr/bin/env bash
+    set -uo pipefail
+    out=$(mktemp -t calendar-live)
+    scripts/app-lock.sh open -W -n --env MORSE_LIVE_TEST=1 --env NSUnbufferedIO=YES --stdout "$out" --stderr "$out" \
+        "$PWD/{{app}}" --args --planner-benchmark calendarLive {{quote(runs)}}
+    cat "$out"
+    grep -q "^Failed trials 0" "$out"
+
 # Compare Background paths with real local transcription and Morse Dev's ChatGPT plan.
 planner-tasks runs="6":
     just _planner tasks {{quote(runs)}}

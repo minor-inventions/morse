@@ -37,6 +37,7 @@ final class DoCoordinator {
     @ObservationIgnored let presence = DoPresence()
     @ObservationIgnored let mic = DoMicrophone()
     @ObservationIgnored var take = PushToTalk()
+    @ObservationIgnored let calendar = CalendarDesk()  // Asks for access only when a request first needs it.
     /// Background mode's driver, kept across requests (and stopped at quit) once made.
     @ObservationIgnored private var cua: CuaInput?
     /// The request's planner and mode, settled when the key goes down.
@@ -231,16 +232,6 @@ final class DoCoordinator {
         if session.phase.isRunning { session.stop("Stopped for a new request") }
     }
 
-    static func singleRequest(
-        _ task: String, answering: Bool, planner: any Planner, history: @autoclosure () -> [RecentDictations.Entry]
-    ) -> (text: String, local: Bool) {
-        if !answering {
-            if FileRequest.parse(task) != nil { return (task, true) }
-            if QuickCommand.parse(task) != nil { return (task, false) }
-        }
-        return (planner.task(task, withHistory: Chat.task(task, history: history())), false)
-    }
-
     /// `question` is what a review should answer when the chat shows something shorter (a button).
     /// `followsUp` sends the conversation along: "no, the other one" says nothing by itself.
     func start(
@@ -292,6 +283,7 @@ final class DoCoordinator {
         let observer = MacObserver(watchWindows: !drive)
         beginAssistantTrace(model, fromChat: fromChat, planner: planner)
         attemptedSend = false
+        let calendar = appCalendar
         let report = presence.reporter(drive: drive)
         session.start(task, released: released) { hooks in
             let say: @Sendable (String) -> Void = { [weak self] text in
@@ -300,7 +292,7 @@ final class DoCoordinator {
             }
             let executor = GatedExecutor.onMac(
                 input: input, decider: decider, opener: opener, confirm: hooks.confirm, say: say, show: hooks.show,
-                activity: report)
+                calendar: calendar, activity: report)
             return AgentRun(
                 task: asked, planner: planner, observer: observer,
                 executor: reviewing ? ReviewExecutor(executor) : executor,

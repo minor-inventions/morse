@@ -24,7 +24,7 @@ RELEASES_REPO="minor-inventions/morse-releases"
 FEED_URL="https://github.com/${RELEASES_REPO}/releases/latest/download/appcast.xml"
 BETA_FEED_URL="https://raw.githubusercontent.com/${RELEASES_REPO}/main/beta/appcast.xml"
 DEVELOPMENT_FEED_URL="https://raw.githubusercontent.com/${RELEASES_REPO}/main/development/appcast.xml"
-ENTITLEMENTS_ALLOWED="com.apple.security.device.audio-input com.apple.security.personal-information.photos-library"
+ENTITLEMENTS_ALLOWED="com.apple.security.device.audio-input com.apple.security.personal-information.calendars com.apple.security.personal-information.photos-library"
 
 cd "$(dirname "$0")/.."
 ROOT="$PWD"

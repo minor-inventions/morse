@@ -532,6 +532,20 @@ open it in chat. Morse answers with text and visuals. Releasing the shortcut sto
 the microphone. Morse drops requests longer than 30 seconds to avoid acting on a
 partial instruction.
 
+**Your calendar.** Ask "what's on tomorrow?" or "when am I free Thursday?" and Morse reads
+the calendars on your Mac (iCloud, and any Google or Exchange account added in System
+Settings) and answers in one go, without opening Calendar on screen. The first time a request
+needs your calendar, the pill says why and macOS asks once. If you say no, turn it on later
+in System Settings → Privacy & Security → Calendars.
+
+Say "put the design review on Thursday at 3" and Morse adds it to your default calendar, an
+hour long unless you say otherwise, with nobody invited, and says what it added. Say "undo
+that" within 15 minutes and Morse takes it back without asking the model. Morse can also move
+an event ("move my standup to Friday at 11"); in a repeating event, only that day's moves.
+Moving one that other people are invited to, or taking the move back, tells them, so it waits
+on the same 3-second countdown as a send, which Esc stops. Morse
+doesn't delete events or invite people: it opens the event in Calendar for you to do that.
+
 **Asking how.** Ask how to do something ("how do I share this?", "where's the export
 button?") and Morse shows you instead of doing it: it circles, points at, highlights or draws
 an arrow to what to use on screen, one mark at a time, and answers in a sentence or two in the
@@ -1103,6 +1117,17 @@ Your request can itself contain private information. The export excludes ordinar
 dictation, Live conversation, replies, corrections, app and device names from
 metadata, screenshots, audio and action logs. It does not extend local history.
 Clearing history does not delete files you saved or copies you already shared.
+
+**Your calendar.** When a request needs your calendar, Morse reads it through macOS on your
+Mac and sends what it found to the assistant model you chose, the same one that sees your screen,
+and to nothing else: at most 10 events per lookup, each with its title, time, calendar name,
+how many others are invited and whether it shows as Free; locations and notes only when the
+request asks about them. A spoken question about your calendar goes without a screenshot.
+Events Morse adds or moves are changed through macOS on your Mac; your calendar account syncs
+them as it syncs any change. After adding or moving one, Morse sends that model the event's
+title, time and calendar name, so it can tell you what it did. Event text never goes into
+Morse's logs, its step timings (`agent-steps.jsonl` keeps the step's type and timing only) or
+the decision model. The chat keeps the reply like any other.
 
 **File search** has separate storage. When you open setup, Morse checks which
 standard folders exist. It also looks for project markers up to two levels inside
