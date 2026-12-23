@@ -824,6 +824,14 @@ screen arm; its `UNDO` row gives milliseconds, model calls and whether "undo tha
 needs the Mac unlocked: on a locked Mac its rows read `locked`. Launched from a terminal without
 Accessibility, Morse Dev inherits that; `open` it instead (see `CalendarBenchmark.swift`).
 
+`just planner-calendar-live 5` runs the same tasks on this Mac's real calendars: the questions
+and five adds through `calendar` lines, a `calendar show` of one added event, then three rounds of
+the questions and an add through the screen loop in the Calendar app. It prints only timings,
+model calls and pass or fail, worked out from EventKit (`LIVE`, `ADDED`, `UNDO`, `SHOW`), and how
+many calendars it sees by kind of account (`SOURCES`): no event text. Its own events are titled
+"Morse test …" and undone, or removed if undo failed (`CLEANED`); `UNTOUCHED` says every other
+event in the next two weeks is as it was. The first run asks for Calendar access.
+
 ## Releases
 
 Releases build, sign and publish only on GitHub, and nothing about them needs a particular

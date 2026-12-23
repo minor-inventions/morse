@@ -158,7 +158,7 @@
     }
 
     /// Answers `calendar` lines from the desk; refuses input, so the app arm never touches the screen.
-    private struct DeskExecutor: CommandExecutor {
+    struct DeskExecutor: CommandExecutor {
         let desk: CalendarDesk
         var isLive: Bool { true }
         var calendar: CalendarDesk? { desk }
@@ -173,16 +173,21 @@
     }
 
     /// No screen for the app arm: a look that sees an app in front and nothing else.
-    private struct Unseen: Observer {
+    struct Unseen: Observer {
         func observe() async throws -> Sight { Sight(app: "Finder") }
     }
 
     /// The page alone: Morse's own look for the controls, and a picture of only its window.
-    private final class PageObserver: Observer {
+    final class PageObserver: Observer {
         let target: CuaWindowRef
+        /// What the window's title has to name; nil takes the target window as it is.
+        let title: String?
         let mac = MacObserver(watchWindows: false)
 
-        init(target: CuaWindowRef) { self.target = target }
+        init(target: CuaWindowRef, title: String? = "Test Calendar") {
+            self.target = target
+            self.title = title
+        }
 
         func check() async throws {
             guard await FrontApp.current()?.pid == target.pid else { throw AgentError.privateScreen }
@@ -191,7 +196,7 @@
         func observe() async throws -> Sight {
             try await check()
             var seen = try await mac.observe()
-            guard seen.pid == target.pid, seen.window?.contains("Test Calendar") == true else {
+            guard seen.pid == target.pid, title.map({ seen.window?.contains($0) == true }) ?? true else {
                 throw AgentError.privateScreen
             }
             seen.picture = try await picture()
