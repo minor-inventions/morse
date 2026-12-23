@@ -86,14 +86,18 @@ public actor CuaInput: InputDriver {
     }
 
     public func scroll(at point: CGPoint, dx: Int, dy: Int) async throws {
+        var landed = false
         for (amount, positive, negative) in [(dy, "down", "up"), (dx, "right", "left")] where amount != 0 {
-            try perform("scroll", at: point) { window, frame in
-                let at = try Self.pixel(point, in: frame)
-                return window.arguments([
-                    "x": at.x, "y": at.y, "direction": amount > 0 ? positive : negative, "by": "line",
-                    "amount": min(50, abs(amount)),
-                ])
+            try send(after: landed) {
+                try perform("scroll", at: point, underWay: landed) { window, frame in
+                    let at = try Self.pixel(point, in: frame)
+                    return window.arguments([
+                        "x": at.x, "y": at.y, "direction": amount > 0 ? positive : negative, "by": "line",
+                        "amount": min(50, abs(amount)),
+                    ])
+                }
             }
+            landed = true
         }
     }
 
@@ -101,18 +105,25 @@ public actor CuaInput: InputDriver {
         guard let pid else { throw StepRefusal("no app to type into") }
         var landed = false
         for piece in DriveInput.pieces(text, longest: 2000) {
-            do {
+            try send(after: landed) {
                 switch piece {
                 case .key(let name): try press(KeyChord([], name), pid: pid, underWay: landed)
                 case .text(let chunk):
                     try call(
                         "type_text", Self.background(["pid": pid, "text": chunk]), posts: true, underWay: landed)
                 }
-            } catch let refusal as StepRefusal where landed && !refusal.inputPosted {
-                // Some of it went in (maybe a return that sent): never typed again whole.
-                throw StepRefusal("\(Self.partly) (\(refusal.reason)): look before doing it again", inputPosted: true)
             }
             landed = true
+        }
+    }
+
+    /// One piece of a step sent in several. Once one `landed` (maybe a return that sent), a
+    /// refusal says so, so the step is never done again whole.
+    private func send(after landed: Bool, _ piece: () throws -> Void) throws {
+        do {
+            try piece()
+        } catch let refusal as StepRefusal where landed && !refusal.inputPosted {
+            throw StepRefusal("\(Self.partly) (\(refusal.reason)): look before doing it again", inputPosted: true)
         }
     }
 
@@ -175,18 +186,19 @@ public actor CuaInput: InputDriver {
     /// lost that picture (it refuses before posting anything), it reads the window again and
     /// tries once more, with the arguments worked out from the new picture.
     private func perform(
-        _ tool: String, at point: CGPoint, _ arguments: (CuaWindowRef, CuaFrame) throws -> CuaWire.Object
+        _ tool: String, at point: CGPoint, underWay: Bool = false,
+        _ arguments: (CuaWindowRef, CuaFrame) throws -> CuaWire.Object
     ) throws {
         guard let window = windows.window(at: point), !window.isPrivate else {
             throw StepRefusal("there's no window Morse may act on at that point")
         }
         if read[window.id]?.bounds != window.bounds { try look(at: window) }
         do {
-            try call(tool, try arguments(window, try frame(window)), posts: true, retrying: true)
+            try call(tool, try arguments(window, try frame(window)), posts: true, retrying: true, underWay: underWay)
         } catch let refusal as CuaRefusal where refusal.code == Self.lostPicture {
             read[window.id] = nil
             try look(at: window)
-            try call(tool, try arguments(window, try frame(window)), posts: true)
+            try call(tool, try arguments(window, try frame(window)), posts: true, underWay: underWay)
         }
     }
 
@@ -203,7 +215,7 @@ public actor CuaInput: InputDriver {
     /// (`posts`) it ends the run too, since the input may have landed and must not be sent again.
     ///
     /// Starting the driver or reading a window can take seconds, so input is refused here if the
-    /// user changed the request meanwhile, unless typing is already `underWay`.
+    /// user changed the request meanwhile, unless the step is already `underWay`.
     @discardableResult
     private func call(
         _ tool: String, _ arguments: CuaWire.Object, timeout: TimeInterval = CuaInput.timeout, image: Bool = false,

@@ -13,7 +13,7 @@ import Testing
         case old
         /// Never answers `initialize`.
         case slow
-        /// Types the first text, then says the second was only partly typed.
+        /// Types the first text, then says the second was only partly typed. Scrolls down, not right.
         case partly
         /// Exits without answering a key press: the key may or may not have landed.
         case lost
@@ -21,6 +21,8 @@ import Testing
         case heldStart
         /// Waits for `release(_:)` before it answers its first tool call.
         case heldCall
+        /// Waits for `release(_:)` before it answers its first scroll.
+        case heldScroll
     }
 
     /// The stand-in driver in a fresh folder, and the file it creates once it's running. It
@@ -59,7 +61,9 @@ import Testing
                         calls.write(name + "\\n")
                     if mode == "lost" and name == "press_key":
                         sys.exit(0)
-                    if mode == "heldCall":
+                    if mode == "partly" and name == "scroll" and message["params"]["arguments"]["direction"] == "right":
+                        result = {"isError": True, "structuredContent": {"code": "window_gone"}}
+                    if mode == "heldCall" or (mode == "heldScroll" and name == "scroll"):
                         held()
                     if name == "get_window_state":
                         size = {"screenshot_width": 1000, "screenshot_height": 500}
@@ -146,13 +150,34 @@ import Testing
         #expect(result.calls.isEmpty)
     }
 
-    @Test("A reply never cuts short typing already under way", .timeLimit(.minutes(1)))
+    @Test("A reply never cuts short typing or a two-way scroll already under way", .timeLimit(.minutes(1)))
     func replyUnderWay() async throws {
         let typing = try await Self.whileHeld(.heldCall, after: ["type_text"], reply: "not yet") {
             try await $0.type("hello\nthere", pid: 42)
         }
         #expect(typing.thrown == nil)
         #expect(typing.calls == ["type_text", "press_key", "type_text"])
+        let scrolling = try await Self.whileHeld(
+            .heldScroll, after: ["get_window_state", "scroll"], reply: "not yet"
+        ) {
+            try await $0.scroll(at: CGPoint(x: 10, y: 10), dx: 3, dy: 5)
+        }
+        #expect(scrolling.thrown == nil)
+        #expect(scrolling.calls == ["get_window_state", "scroll", "scroll"])
+    }
+
+    @Test("A two-way scroll refused halfway says some of it landed")
+    func partlyScrolled() async throws {
+        let (helper, _, folder) = try Self.driver(.partly)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let input = CuaInput(helper: helper, startTimeout: 60, windows: OneWindow())
+        await #expect {
+            try await input.scroll(at: CGPoint(x: 10, y: 10), dx: 3, dy: 5)
+        } throws: { error in
+            (error as? StepRefusal)?.inputPosted == true
+        }
+        await input.stop()
+        #expect(Self.calls(in: folder) == ["get_window_state", "scroll", "scroll"])
     }
 
     @Test("A driver that answers well takes keys and text")
