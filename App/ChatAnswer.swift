@@ -58,7 +58,6 @@ struct GuidedAnswer: View {
     let reduced: Bool
     @State private var selected: Int?
     @State private var manual = false
-    @State private var appeared = false
     @Environment(\.accessibilityReduceMotion) private var systemReduced
 
     var body: some View {
@@ -69,7 +68,10 @@ struct GuidedAnswer: View {
         let fresh =
             canvas.guideStart.map { $0.revision == flow.revision && ContinuousClock.now - $0.time < .seconds(1) }
             ?? false
-        let reveal = fresh && !systemReduced && !reduced && !appeared
+        let reveal = VisualReveal(
+            kind: flow.scene?.kind,
+            fresh: fresh && available && canvas.guideStart?.newDrawing == true,
+            reduced: systemReduced || reduced)
         let guide = VisualGuide(flow)
         let links = available ? guide.links : []
         VStack(spacing: Look.Space.x8) {
@@ -85,12 +87,9 @@ struct GuidedAnswer: View {
                     })
             InlineVisual(
                 visual: displayed, canvas: canvas, latest: latest, guide: available ? selected : nil,
-                current: visual.flow, previous: previous
+                current: visual.flow, previous: previous, reveal: reveal
             )
             .id(flow.revision)
-            .opacity(reveal ? 0 : 1)
-            .blur(radius: reveal ? Look.Space.x8 : 0)
-            .onAppear { withAnimation(reveal ? .easeOut(duration: 0.5) : nil) { appeared = true } }
         }
         .task(id: available && !systemReduced && !reduced) {
             guard available, !systemReduced, !reduced, !manual,

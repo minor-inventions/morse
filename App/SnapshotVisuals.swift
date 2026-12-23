@@ -235,7 +235,6 @@
             ask.show(canvas)
             try await capture("floating")
         }
-
         private func inlineVersions(_ folder: URL) async throws {
             model.clearChat()
             defer { model.clearChat() }
@@ -252,6 +251,8 @@
                 records:
                     #"{"kind":"crank","title":"Slider crank","summary":"The connecting rod turns the piston’s motion into rotation at the flywheel."}"#,
                 chat: true)
+            try await captureReveal(folder)
+            try revealFrames(folder, crank: crank)
             canvas.update(crank)
             canvas.frame.changeSpeed(0.5)
             canvas.frame.paused = 1.25
@@ -289,7 +290,6 @@
             else { throw VisualError.invalid }
             try await capture("failure")
         }
-
         private func guidedAnswers(_ input: String, folder: URL) async throws {
             defer { model.pill.reduceOverride = nil; model.clearChat() }
             let session = model.doing.session

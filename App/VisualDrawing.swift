@@ -10,10 +10,15 @@ struct VisualDrawing: View {
     var animated = true
     let value: Double
     let frameState: VisualFrame
+    let reveal: VisualReveal
     @Environment(\.accessibilityReduceMotion) private var reduced
     private static var font: NSFont { MorseTypeface.font(size: 15, weight: .medium) }
 
-    init(_ flow: Flow, animated: Bool = true, value: Double? = nil, frame: VisualFrame = VisualFrame()) {
+    init(
+        _ flow: Flow, animated: Bool = true, value: Double? = nil, frame: VisualFrame = VisualFrame(),
+        reveal: VisualReveal = .immediate
+    ) {
+        self.reveal = reveal
         self.frameState = frame
         self.value = value ?? flow.scene?.initial ?? 0
         self.flow = flow
@@ -40,7 +45,8 @@ struct VisualDrawing: View {
         Group {
             if let data = flow.scene {
                 SceneSurface(
-                    scene: data.guided(frameState.guide), value: value, animate: animated && !reduced, frame: frameState
+                    scene: data.guided(frameState.guide), value: value, animate: animated && !reduced,
+                    frame: frameState, reveal: reveal
                 )
             } else if let ring = flow.ring {
                 CycleSurface(

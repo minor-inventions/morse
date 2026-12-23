@@ -40,7 +40,7 @@ import SwiftUI
         diagnostic?.revision == flow.revision ? diagnostic?.trace : nil
     }
 
-    var guideStart: (revision: UUID, time: ContinuousClock.Instant)?
+    var guideStart: (revision: UUID, time: ContinuousClock.Instant, newDrawing: Bool)?
     var spatial = SpatialHost()
     var lesson: VisualLesson?
     let questions = CanvasQuestions()

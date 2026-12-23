@@ -233,7 +233,7 @@ extension DoCoordinator {
                 } else {
                     canvas.close()
                 }
-                if fromChat { canvas.guideStart = (visual.flow.revision, .now) }
+                if fromChat { canvas.guideStart = (visual.flow.revision, .now, route == .draw) }
                 let playback = canvas.cue
                 refinement = Task { @MainActor [weak self, weak model] in
                     let final = await withTaskCancellationHandler {
