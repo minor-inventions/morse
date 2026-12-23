@@ -18,7 +18,14 @@ struct LiveControlPickTests {
         let cases: [Case]
     }
     struct Control: Decodable { let role: String; let label, value: String? }
-    struct Case: Decodable { let kind, say: String; let expect: Int? }
+    struct Case: Decodable {
+        let kind, say: String
+        let expect: Int?
+        /// Other controls that are fully right.
+        let also: [Int]?
+
+        func takes(_ pick: Int?) -> Bool { pick == expect || pick.map { also?.contains($0) == true } == true }
+    }
 
     static let instructions = """
         You pick the one control on a Mac screen that does what the user asked, with a single press.
@@ -52,8 +59,10 @@ struct LiveControlPickTests {
         """
 
     @Test func pick() async throws {
+        // MORSE_PICK_SET names another set: evals/controls-real.json.
+        let set = ProcessInfo.processInfo.environment["MORSE_PICK_SET"] ?? "controls"
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appending(path: "../../../../evals/controls.json").standardized
+            .appending(path: "../../../../evals/\(set).json").standardized
         let screens = try JSONDecoder().decode(Set.self, from: Data(contentsOf: file)).screens
         let weights: TextWeights =
             ProcessInfo.processInfo.environment["MORSE_PICK_MODEL"] == "e4b" ? .gemma4 : .standard
@@ -61,7 +70,7 @@ struct LiveControlPickTests {
         try #require(engine.isInstalled, "\(weights.name) isn't downloaded")
         await engine.prewarm(instructions: Self.instructions)
 
-        var rows: [(split: String, kind: String, expect: Int?, picks: [String: Int?])] = []
+        var rows: [(split: String, item: Case, picks: [String: Int?])] = []
         var once: [Int] = []
         var twice: [Int] = []
         var thrice: [Int] = []
@@ -82,14 +91,14 @@ struct LiveControlPickTests {
                 thrice.append(started.duration(to: .now).milliseconds)
                 rows.append(
                     (
-                        screen.split, item.kind, item.expect,
+                        screen.split, item,
                         [
                             "names": named, "gemma": first, "gemma twice": agreed,
                             "gemma checked": checked,
                             "names, then gemma checked": named ?? checked,
                         ]
                     ))
-                if first != item.expect || agreed != item.expect || (named != nil && named != item.expect) {
+                if !item.takes(first) || !item.takes(agreed) || (named != nil && !item.takes(named)) {
                     func say(_ n: Int?) -> String {
                         n.map { "#\($0) \(screen.controls[$0 - 1].label ?? "-")" } ?? "none"
                     }
@@ -102,12 +111,12 @@ struct LiveControlPickTests {
         for split in ["dev", "held"] {
             for way in ["names", "gemma", "gemma twice", "gemma checked", "names, then gemma checked"] {
                 let mine = rows.filter { $0.split == split }
-                let there = mine.filter { $0.expect != nil }
+                let there = mine.filter { $0.item.expect != nil }
                 let acted = mine.filter { $0.picks[way]! != nil }
-                let wrong = acted.filter { $0.picks[way]! != $0.expect }
-                let right = there.filter { $0.picks[way]! == $0.expect }
-                let kinds = Dictionary(grouping: mine, by: \.kind).sorted { $0.key < $1.key }
-                    .map { "\($0.key) \($0.value.filter { $0.picks[way]! == $0.expect }.count)/\($0.value.count)" }
+                let wrong = acted.filter { !$0.item.takes($0.picks[way]!) }
+                let right = there.filter { $0.item.takes($0.picks[way]!) }
+                let kinds = Dictionary(grouping: mine, by: \.item.kind).sorted { $0.key < $1.key }
+                    .map { "\($0.key) \($0.value.filter { $0.item.takes($0.picks[way]!) }.count)/\($0.value.count)" }
                 print(
                     "PICK \(split), \(way): right \(right.count) of \(there.count), wrong presses \(wrong.count) of \(acted.count); \(kinds.joined(separator: ", "))"
                 )

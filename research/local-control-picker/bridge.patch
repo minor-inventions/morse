@@ -1,0 +1,60 @@
+diff --git a/Packages/MorseKit/Sources/MorseSpeech/DownloadedText.swift b/Packages/MorseKit/Sources/MorseSpeech/DownloadedText.swift
+index 0f14c945..a199fc7c 100644
+--- a/Packages/MorseKit/Sources/MorseSpeech/DownloadedText.swift
++++ b/Packages/MorseKit/Sources/MorseSpeech/DownloadedText.swift
+@@ -66,7 +66,7 @@ public actor DownloadedText: LocalTextEngine {
+ 
+     public nonisolated var isInstalled: Bool { current != nil }
+ 
+-    public nonisolated var isReady: Bool { open.withLock { $0 } }
++    public nonisolated var isReady: Bool { Self.bridge != nil || open.withLock { $0 } }
+ 
+     /// Only the replaced weights are here: the new ones still need downloading.
+     public nonisolated var needsReplacing: Bool { replacing != nil && current == replacing }
+@@ -78,6 +78,10 @@ public actor DownloadedText: LocalTextEngine {
+     /// Loads the weights, then writes one token so the first dictation doesn't pay for
+     /// the GPU's first run either.
+     private func prewarm(reading instructions: String?) async {
++        if let bridge = Self.bridge {
++            _ = try? await Self.ask(bridge, instructions ?? "", "Hi", 512)
++            return
++        }
+         guard isInstalled, !Task.isCancelled else { return }
+         unload?.cancel()
+         active += 1
+@@ -175,6 +179,13 @@ public actor DownloadedText: LocalTextEngine {
+         instructions: String, prompt: String, limit: Int, receive: @escaping @Sendable (String) -> Void
+     ) async throws {
+         try Task.checkCancellation()
++        if ProcessInfo.processInfo.environment["MORSE_ROUTER_EVAL"] != nil { print("ASKED \(prompt.suffix(60))") }
++        if let bridge = Self.bridge {
++            let (text, finished) = try await Self.ask(bridge, instructions, prompt, limit)
++            receive(text)
++            guard finished else { throw CleanupError.unusable }
++            return
++        }
+         unload?.cancel()
+         active += 1
+         defer { releaseWhenIdle() }
+@@ -197,6 +208,21 @@ public actor DownloadedText: LocalTextEngine {
+         guard finished else { throw CleanupError.unusable }
+     }
+ 
++    /// Evals only, never committed: another local model answers instead.
++    private static let bridge = ProcessInfo.processInfo.environment["MORSE_TEXT_BRIDGE"].flatMap { URL(string: $0) }
++
++    private static func ask(_ url: URL, _ instructions: String, _ prompt: String, _ limit: Int) async throws -> (
++        String, Bool
++    ) {
++        struct Reply: Decodable { let text: String; let finished: Bool }
++        var request = URLRequest(url: url)
++        request.httpMethod = "POST"
++        request.httpBody = try JSONSerialization.data(
++            withJSONObject: ["instructions": instructions, "prompt": prompt, "limit": limit])
++        let reply = try JSONDecoder().decode(Reply.self, from: try await URLSession.shared.data(for: request).0)
++        return (reply.text, reply.finished)
++    }
++
+     private func releaseWhenIdle() {
+         active -= 1
+         guard active == 0 else { return }

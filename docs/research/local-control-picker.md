@@ -60,11 +60,54 @@ decides what kind of request it is, then a second question picks the control or 
 Left out of the copy of Skyfall's order: its hand-written rules, its high-risk word check and looking at a
 picture. `research/local-control-picker/skyfall.py` and `skyfall_score.py` repeat it.
 
+## On real screens
+
+`evals/controls-real.json`: 22 real windows with 5 to 120 controls, read by `AppControls`: 14 public
+web pages in a clean Chrome profile and 8 built-in apps, with nothing personal in them. One agent
+wrote 284 requests, a second answered them without seeing the first's answers, and the 278 they agreed on
+count. Both are the same kind of model, so they can share a blind spot. In 177 one control is right.
+
+| Way | Right, of 177 | Wrong presses | Named, of 79 | Described, of 98 | Time, median / p95 |
+|---|---|---|---|---|---|
+| Gemma, asked once | 141 | 62 of 203 | 77 | 64 | 400 / 882 ms |
+| Gemma, all its checks | 46 | 3 of 49 | 25 | 21 | 774 / 1,856 ms |
+| Skyfall, router sure | 82 | 6 of 88 | 72 | 10 | 584 / 689 ms |
+| Skyfall's full order | 92 | 6 of 98 | 75 | 17 | 907 / 1,112 ms |
+
+- **Neither is good enough.** Both press wrong about 6% of the time once checked; the bar is 1%.
+- **Skyfall is good at names, however they're said** ("named" here is often not word for word), and
+  pressed nothing in all 41 requests for something that isn't there.
+- **It leaves descriptions alone.** Its router took 29 of the 98 for opening an app and 22 for
+  something the screen can't do.
+- **What it gets wrong:** the first half of a longer request ("switch to light and make the accent color red"
+  pressed Light), and one of two that fit ("open Portland", which is two offices).
+- A Chrome just opened gave Morse only its toolbar for at least 4 s. The page's controls came after
+  `AXEnhancedUserInterface` was turned on; whether waiting alone would do wasn't tested.
+
+Skyfall can name 51 controls, so larger screens are ranked by the request's words first, as it does itself.
+
+## Skyfall for dictation cleanup
+
+Morse's own instructions, checks and sets, with Skyfall answering in Gemma's place (`bridge.py`, and
+`bridge.patch` on `DownloadedText.swift`). Two runs each on a quiet Mac, same replies both times:
+
+| | Word accuracy, before → after | Pasted | Time, median / p95 |
+|---|---|---|---|
+| `corrections.json`, Gemma | 36.8% → 82.4% | 9 of 12 | 163 / 187 ms |
+| `corrections.json`, Skyfall | 36.8% → 64.7% | 8 of 12 | 296 / 438 ms |
+| `cleanup.json`, Gemma | 65.4% → 81.1% | 11 of 14 | 171 / 821 ms |
+| `cleanup.json`, Skyfall | 65.4% → 76.1% | 11 of 14 | 351 / 1,537 ms |
+
+It pasted some corrections unresolved ("in March or rather early April"). It changed no meaning in
+these. Whether its training or Google's smaller weights cost the accuracy wasn't separated. While another
+program held the GPU at 100%, its requests took up to 13 s, and a run with the picture part loaded failed.
+
 ## What follows
 
 1. Let a rule press a control asked for by its name, with the safety gate as now. No model.
-2. Don't ship this model as it comes for the rest. Those requests stay with the planner.
-3. Don't train one yet: Skyfall is the one to beat. Next, run it and the planner on several hundred
-   real screens nobody tuned on, and see whether it can do cleanup too.
+2. Don't ship either model for the rest. Those requests stay with the planner.
+3. Don't swap Gemma for Skyfall: it's worse at cleanup and slower.
+4. Look again when a model clears 1% wrong presses on the real set.
 
 `MORSE_CONTROL_PICK=1 just test -c release --filter LiveControlPickTests` repeats it.
+Add `MORSE_PICK_SET=controls-real` for the real screens.

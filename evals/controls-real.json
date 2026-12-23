@@ -1,0 +1,6905 @@
+{
+ "about": "Real windows: public web pages in a clean Chrome profile and built-in apps, read by AppControls on 2026-12-23. One agent wrote the requests, another answered them blind; only those they agreed on are here. `also`: other controls that are fully right.",
+ "screens": [
+  {
+   "id": "apple",
+   "app": "Google Chrome",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "New Tab",
+     "role": "button"
+    },
+    {
+     "label": "Back",
+     "role": "button"
+    },
+    {
+     "label": "Forward",
+     "role": "button"
+    },
+    {
+     "label": "Reload",
+     "role": "button"
+    },
+    {
+     "label": "You",
+     "role": "button"
+    },
+    {
+     "label": "Chrome",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Tab search",
+     "role": "pop-up button"
+    },
+    {
+     "label": "View site information",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Address and search bar — Ask Google or type a URL",
+     "role": "text field",
+     "value": "apple.com/shop/buy-mac/macbook-air"
+    },
+    {
+     "label": "Buy MacBook Air - Apple",
+     "role": "tab",
+     "value": "1"
+    },
+    {
+     "label": "Bookmark this tab",
+     "role": "button"
+    },
+    {
+     "label": "Close",
+     "role": "button"
+    },
+    {
+     "label": "Add a trade-in to save on your new Mac.  Footnote  §",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Get 3% Daily Cash back with Apple Card.",
+     "role": "button"
+    },
+    {
+     "label": "Ask a Mac Specialist (Opens in a new window)",
+     "role": "link"
+    },
+    {
+     "label": "Apple",
+     "role": "link"
+    },
+    {
+     "label": "Search apple.com",
+     "role": "button"
+    },
+    {
+     "label": "13-inch Footnote  1 Buy from $1299 or $108.25  per month for 12 months  Footnot…",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "label": "15-inch Footnote  1 Buy from $1499 or $124.91  per month for 12 months  Footnot…",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "label": "Shopping Bag",
+     "role": "button"
+    },
+    {
+     "label": "Store",
+     "role": "link"
+    },
+    {
+     "label": "Store menu",
+     "role": "button"
+    },
+    {
+     "label": "Mac",
+     "role": "link"
+    },
+    {
+     "label": "Mac menu",
+     "role": "button"
+    },
+    {
+     "label": "iPad",
+     "role": "link"
+    },
+    {
+     "label": "iPad menu",
+     "role": "button"
+    },
+    {
+     "label": "iPhone",
+     "role": "link"
+    },
+    {
+     "label": "iPhone menu",
+     "role": "button"
+    },
+    {
+     "label": "Watch",
+     "role": "link"
+    },
+    {
+     "label": "Watch menu",
+     "role": "button"
+    },
+    {
+     "label": "Vision",
+     "role": "link"
+    },
+    {
+     "label": "Vision menu",
+     "role": "button"
+    },
+    {
+     "label": "AirPods",
+     "role": "link"
+    },
+    {
+     "label": "AirPods menu",
+     "role": "button"
+    },
+    {
+     "label": "Home",
+     "role": "link"
+    },
+    {
+     "label": "Home menu",
+     "role": "button"
+    },
+    {
+     "label": "Entertainment",
+     "role": "link"
+    },
+    {
+     "label": "Entertainment menu",
+     "role": "button"
+    },
+    {
+     "label": "Accessories",
+     "role": "link"
+    },
+    {
+     "label": "Accessories menu",
+     "role": "button"
+    },
+    {
+     "label": "Support",
+     "role": "link"
+    },
+    {
+     "label": "Support menu",
+     "role": "button"
+    },
+    {
+     "label": "Previous gallery image",
+     "role": "button"
+    },
+    {
+     "label": "Next gallery image",
+     "role": "button"
+    },
+    {
+     "label": "Gallery image 1 - MacBook Air Gallery",
+     "role": "tab",
+     "value": "1"
+    },
+    {
+     "label": "Gallery image 2 - MacBook Air Gallery",
+     "role": "tab",
+     "value": "0"
+    },
+    {
+     "label": "Gallery image 3 - MacBook Air Gallery",
+     "role": "tab",
+     "value": "0"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "open my shopping bag",
+     "expect": 23,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "show me the accessories menu",
+     "expect": 43,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "next gallery image please",
+     "expect": 47,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "go to the AirPods page",
+     "expect": 36,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "I want the one with the bigger screen",
+     "expect": 22,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "let me talk to someone who knows Macs",
+     "expect": 18,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "I've got an old laptop to hand in towards this",
+     "expect": 16,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "let me look for something else on Apple's site",
+     "expect": 20,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "save this page so I can find it later",
+     "expect": 14,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "make it the midnight color",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "show me the customer reviews",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "get the 15 inch with 24 gigs of memory and put it in my bag",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "how much is the 13 inch per month",
+     "expect": null,
+     "also": []
+    }
+   ]
+  },
+  {
+   "id": "bbc",
+   "app": "Google Chrome",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "New Tab",
+     "role": "button"
+    },
+    {
+     "label": "Back",
+     "role": "button"
+    },
+    {
+     "label": "Forward",
+     "role": "button"
+    },
+    {
+     "label": "Reload",
+     "role": "button"
+    },
+    {
+     "label": "You",
+     "role": "button"
+    },
+    {
+     "label": "Chrome",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Tab search",
+     "role": "pop-up button"
+    },
+    {
+     "label": "View site information",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Address and search bar — Ask Google or type a URL",
+     "role": "text field",
+     "value": "bbc.com/news"
+    },
+    {
+     "label": "BBC News - Breaking news, video and the latest top stories from the U.S. and ar…",
+     "role": "tab",
+     "value": "1"
+    },
+    {
+     "label": "Bookmark this tab",
+     "role": "button"
+    },
+    {
+     "label": "Close",
+     "role": "button"
+    },
+    {
+     "label": "Skip to content",
+     "role": "link"
+    },
+    {
+     "label": "Open menu",
+     "role": "button"
+    },
+    {
+     "label": "Subscribe",
+     "role": "button"
+    },
+    {
+     "label": "Sign In",
+     "role": "link"
+    },
+    {
+     "label": "Watch Live",
+     "role": "link"
+    },
+    {
+     "label": "British Broadcasting Corporation",
+     "role": "link"
+    },
+    {
+     "label": "Sign In",
+     "role": "button"
+    },
+    {
+     "label": "Home",
+     "role": "link"
+    },
+    {
+     "label": "News",
+     "role": "link"
+    },
+    {
+     "label": "Sport",
+     "role": "link"
+    },
+    {
+     "label": "Business",
+     "role": "link"
+    },
+    {
+     "label": "Technology",
+     "role": "link"
+    },
+    {
+     "label": "Health",
+     "role": "link"
+    },
+    {
+     "label": "Culture",
+     "role": "link"
+    },
+    {
+     "label": "Arts",
+     "role": "link"
+    },
+    {
+     "label": "Travel",
+     "role": "link"
+    },
+    {
+     "label": "Earth",
+     "role": "link"
+    },
+    {
+     "label": "Audio",
+     "role": "link"
+    },
+    {
+     "label": "Video",
+     "role": "link"
+    },
+    {
+     "label": "Live",
+     "role": "link"
+    },
+    {
+     "label": "Documentaries",
+     "role": "link"
+    },
+    {
+     "label": "US & Canada",
+     "role": "link"
+    },
+    {
+     "label": "UK",
+     "role": "link"
+    },
+    {
+     "label": "Africa",
+     "role": "link"
+    },
+    {
+     "label": "Asia",
+     "role": "link"
+    },
+    {
+     "label": "Australia",
+     "role": "link"
+    },
+    {
+     "label": "Europe",
+     "role": "link"
+    },
+    {
+     "label": "Latin America",
+     "role": "link"
+    },
+    {
+     "label": "Middle East",
+     "role": "link"
+    },
+    {
+     "label": "In Pictures",
+     "role": "link"
+    },
+    {
+     "label": "BBC InDepth",
+     "role": "link"
+    },
+    {
+     "label": "BBC Verify",
+     "role": "link"
+    },
+    {
+     "label": "Russian strikes kill at least 14 in Ukraine as Christmas ceasefire approaches T…",
+     "role": "link"
+    },
+    {
+     "label": "Left, Paul Adams stands in the recreation ground. Right, a woman clambers down …",
+     "role": "link"
+    },
+    {
+     "label": "Finland says unmanned object shot down after crossing eastern border with Russi…",
+     "role": "link"
+    },
+    {
+     "label": "Anthropic's internal AI agents could cheat safety controls, report says Indepen…",
+     "role": "link"
+    },
+    {
+     "label": "A Delta Airlines plane during a winter storm at Minneapolis-St. Paul Internatio…",
+     "role": "link"
+    },
+    {
+     "label": "Clint Eastwood in 1990 smiling at the camera while on the set of the film White…",
+     "role": "link"
+    },
+    {
+     "label": "Clint Eastwood smiling during sit-down interview in BBC studio, wears grey suit…",
+     "role": "link"
+    },
+    {
+     "label": "A man carries a sack of recyclable materials in front of a wall painted with th…",
+     "role": "link"
+    },
+    {
+     "label": "Women stand amid debris after a Russian strike on a residential neighborhood, a…",
+     "role": "link"
+    },
+    {
+     "label": "Subscribe",
+     "role": "button"
+    },
+    {
+     "label": "Close subscription banner",
+     "role": "button"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "go to the technology section",
+     "expect": 27,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "open BBC Verify",
+     "expect": 47,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "take me to Latin America news",
+     "expect": 43,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "documentaries please",
+     "expect": 36,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "get rid of that banner asking me to subscribe",
+     "expect": 58,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "show me stories about medicine and wellness",
+     "expect": 28,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "I want something to listen to",
+     "expect": 33,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "read the one about AI agents getting around safety checks",
+     "expect": 51,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "refresh this",
+     "expect": 7,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "switch this site to dark mode",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "give me today's crossword",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "look up the cricket scores and open the latest match",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "how many people were killed in the strikes on Ukraine",
+     "expect": null,
+     "also": []
+    }
+   ]
+  },
+  {
+   "id": "calculator",
+   "app": "Calculator",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "Delete",
+     "role": "button"
+    },
+    {
+     "label": "All Clear",
+     "role": "button"
+    },
+    {
+     "label": "Percent",
+     "role": "button"
+    },
+    {
+     "label": "Divide",
+     "role": "button"
+    },
+    {
+     "label": "7",
+     "role": "button"
+    },
+    {
+     "label": "8",
+     "role": "button"
+    },
+    {
+     "label": "9",
+     "role": "button"
+    },
+    {
+     "label": "Multiply",
+     "role": "button"
+    },
+    {
+     "label": "4",
+     "role": "button"
+    },
+    {
+     "label": "5",
+     "role": "button"
+    },
+    {
+     "label": "6",
+     "role": "button"
+    },
+    {
+     "label": "Subtract",
+     "role": "button"
+    },
+    {
+     "label": "1",
+     "role": "button"
+    },
+    {
+     "label": "2",
+     "role": "button"
+    },
+    {
+     "label": "3",
+     "role": "button"
+    },
+    {
+     "label": "Add",
+     "role": "button"
+    },
+    {
+     "label": "Change Sign",
+     "role": "button"
+    },
+    {
+     "label": "0",
+     "role": "button"
+    },
+    {
+     "label": "Point",
+     "role": "button"
+    },
+    {
+     "label": "Equals",
+     "role": "button"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "press seven",
+     "expect": 8,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "hit percent",
+     "expect": 6,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "all clear",
+     "expect": 5,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "put in the decimal point",
+     "expect": 22,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "make that negative",
+     "expect": 20,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "okay give me the answer",
+     "expect": 23,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "take off the last digit I typed",
+     "expect": 4,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "times",
+     "expect": 11,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "minus",
+     "expect": 15,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "take the square root of that",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "turn this into a scientific calculator",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "work out twelve times nine",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "what does the percent key actually do",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "ambiguous",
+     "say": "type an even number for me",
+     "expect": null,
+     "also": []
+    }
+   ]
+  },
+  {
+   "id": "chess",
+   "app": "Chess",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "document actions",
+     "role": "menu button"
+    },
+    {
+     "label": "white rook, a1",
+     "role": "button"
+    },
+    {
+     "label": "white knight, b1",
+     "role": "button"
+    },
+    {
+     "label": "white bishop, c1",
+     "role": "button"
+    },
+    {
+     "label": "white queen, d1",
+     "role": "button"
+    },
+    {
+     "label": "white king, e1",
+     "role": "button"
+    },
+    {
+     "label": "white bishop, f1",
+     "role": "button"
+    },
+    {
+     "label": "white knight, g1",
+     "role": "button"
+    },
+    {
+     "label": "white rook, h1",
+     "role": "button"
+    },
+    {
+     "label": "white pawn, a2",
+     "role": "button"
+    },
+    {
+     "label": "white pawn, b2",
+     "role": "button"
+    },
+    {
+     "label": "white pawn, c2",
+     "role": "button"
+    },
+    {
+     "label": "white pawn, d2",
+     "role": "button"
+    },
+    {
+     "label": "white pawn, e2",
+     "role": "button"
+    },
+    {
+     "label": "white pawn, f2",
+     "role": "button"
+    },
+    {
+     "label": "white pawn, g2",
+     "role": "button"
+    },
+    {
+     "label": "white pawn, h2",
+     "role": "button"
+    },
+    {
+     "label": "a3",
+     "role": "button"
+    },
+    {
+     "label": "b3",
+     "role": "button"
+    },
+    {
+     "label": "c3",
+     "role": "button"
+    },
+    {
+     "label": "d3",
+     "role": "button"
+    },
+    {
+     "label": "e3",
+     "role": "button"
+    },
+    {
+     "label": "f3",
+     "role": "button"
+    },
+    {
+     "label": "g3",
+     "role": "button"
+    },
+    {
+     "label": "h3",
+     "role": "button"
+    },
+    {
+     "label": "a4",
+     "role": "button"
+    },
+    {
+     "label": "b4",
+     "role": "button"
+    },
+    {
+     "label": "c4",
+     "role": "button"
+    },
+    {
+     "label": "d4",
+     "role": "button"
+    },
+    {
+     "label": "e4",
+     "role": "button"
+    },
+    {
+     "label": "f4",
+     "role": "button"
+    },
+    {
+     "label": "g4",
+     "role": "button"
+    },
+    {
+     "label": "h4",
+     "role": "button"
+    },
+    {
+     "label": "a5",
+     "role": "button"
+    },
+    {
+     "label": "b5",
+     "role": "button"
+    },
+    {
+     "label": "c5",
+     "role": "button"
+    },
+    {
+     "label": "d5",
+     "role": "button"
+    },
+    {
+     "label": "e5",
+     "role": "button"
+    },
+    {
+     "label": "f5",
+     "role": "button"
+    },
+    {
+     "label": "g5",
+     "role": "button"
+    },
+    {
+     "label": "h5",
+     "role": "button"
+    },
+    {
+     "label": "a6",
+     "role": "button"
+    },
+    {
+     "label": "b6",
+     "role": "button"
+    },
+    {
+     "label": "c6",
+     "role": "button"
+    },
+    {
+     "label": "d6",
+     "role": "button"
+    },
+    {
+     "label": "e6",
+     "role": "button"
+    },
+    {
+     "label": "f6",
+     "role": "button"
+    },
+    {
+     "label": "g6",
+     "role": "button"
+    },
+    {
+     "label": "h6",
+     "role": "button"
+    },
+    {
+     "label": "black pawn, a7",
+     "role": "button"
+    },
+    {
+     "label": "black pawn, b7",
+     "role": "button"
+    },
+    {
+     "label": "black pawn, c7",
+     "role": "button"
+    },
+    {
+     "label": "black pawn, d7",
+     "role": "button"
+    },
+    {
+     "label": "black pawn, e7",
+     "role": "button"
+    },
+    {
+     "label": "black pawn, f7",
+     "role": "button"
+    },
+    {
+     "label": "black pawn, g7",
+     "role": "button"
+    },
+    {
+     "label": "black pawn, h7",
+     "role": "button"
+    },
+    {
+     "label": "black rook, a8",
+     "role": "button"
+    },
+    {
+     "label": "black knight, b8",
+     "role": "button"
+    },
+    {
+     "label": "black bishop, c8",
+     "role": "button"
+    },
+    {
+     "label": "black queen, d8",
+     "role": "button"
+    },
+    {
+     "label": "black king, e8",
+     "role": "button"
+    },
+    {
+     "label": "black bishop, f8",
+     "role": "button"
+    },
+    {
+     "label": "black knight, g8",
+     "role": "button"
+    },
+    {
+     "label": "black rook, h8",
+     "role": "button"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "select the white queen",
+     "expect": 8,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "click on e4",
+     "expect": 33,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "pick the white pawn on d2",
+     "expect": 16,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "choose my knight on g1",
+     "expect": 11,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "grab the piece I can't afford to lose",
+     "expect": 9,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "select the piece in my bottom left corner",
+     "expect": 5,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "click my horse on the queen's side",
+     "expect": 6,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "tap the empty square right in front of my king's pawn",
+     "expect": 25,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "click the other side's queen",
+     "expect": 64,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "take back my last move",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "flip the board around",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "move the pawn from e2 to e4",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "whose turn is it",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "ambiguous",
+     "say": "pick up one of my bishops",
+     "expect": null,
+     "also": []
+    }
+   ]
+  },
+  {
+   "id": "clock",
+   "app": "Clock",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "Add a clock",
+     "role": "menu button"
+    },
+    {
+     "label": "World Clock",
+     "role": "radio button",
+     "value": "1"
+    },
+    {
+     "label": "Alarms",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "label": "Stopwatch",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "label": "Timers",
+     "role": "radio button",
+     "value": "0"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "go to alarms",
+     "expect": 6,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "open the stopwatch",
+     "expect": 7,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "I need a countdown for my pasta",
+     "expect": 8,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "put another city on here",
+     "expect": 4,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "switch it to twenty four hour time",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "wake me up at six thirty tomorrow",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "what time is it in Tokyo right now",
+     "expect": null,
+     "also": []
+    }
+   ]
+  },
+  {
+   "id": "dictionary",
+   "app": "Dictionary",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "All",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "label": "English",
+     "role": "radio button",
+     "value": "1"
+    },
+    {
+     "label": "English Thesaurus",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "label": "Japanese",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "label": "Japanese - English",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "label": "Apple",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "label": "Wikipedia",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "label": "Back",
+     "role": "button"
+    },
+    {
+     "label": "Forward",
+     "role": "button"
+    },
+    {
+     "label": "Smaller Text",
+     "role": "button"
+    },
+    {
+     "label": "Bigger Text",
+     "role": "button"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "switch to the thesaurus",
+     "expect": 6,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "use the Japanese to English one",
+     "expect": 8,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "I can't read this, make the words larger",
+     "expect": 14,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "look in every source at once",
+     "expect": 4,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "say this word out loud",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "look up serendipity in the thesaurus",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "what does ephemeral mean",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "ambiguous",
+     "say": "change the text size",
+     "expect": null,
+     "also": []
+    }
+   ]
+  },
+  {
+   "id": "duck",
+   "app": "Google Chrome",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "New Tab",
+     "role": "button"
+    },
+    {
+     "label": "Back",
+     "role": "button"
+    },
+    {
+     "label": "Forward",
+     "role": "button"
+    },
+    {
+     "label": "Reload",
+     "role": "button"
+    },
+    {
+     "label": "You",
+     "role": "button"
+    },
+    {
+     "label": "Chrome",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Tab search",
+     "role": "pop-up button"
+    },
+    {
+     "label": "View site information",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Address and search bar — Ask Google or type a URL",
+     "role": "text field",
+     "value": "duckduckgo.com/?q=sourdough+starter&ia=web"
+    },
+    {
+     "label": "sourdough starter at DuckDuckGo",
+     "role": "tab",
+     "value": "1"
+    },
+    {
+     "label": "Bookmark this tab",
+     "role": "button"
+    },
+    {
+     "label": "Close",
+     "role": "button"
+    },
+    {
+     "label": "Share Feedback",
+     "role": "button"
+    },
+    {
+     "label": "DuckDuckGo home",
+     "role": "link"
+    },
+    {
+     "label": "Open menu",
+     "role": "button"
+    },
+    {
+     "label": "All regions",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Private",
+     "role": "button"
+    },
+    {
+     "label": "Safe search: moderate",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Any time",
+     "role": "pop-up button"
+    },
+    {
+     "label": "All",
+     "role": "link"
+    },
+    {
+     "label": "Images",
+     "role": "link"
+    },
+    {
+     "label": "News",
+     "role": "link"
+    },
+    {
+     "label": "Shopping",
+     "role": "link"
+    },
+    {
+     "label": "More",
+     "role": "button"
+    },
+    {
+     "label": "Search domain kingarthurbaking.com. To get missing image descriptions, open the…",
+     "role": "link"
+    },
+    {
+     "label": "https://www.kingarthurbaking.com › recipes › sourdough-starter-recipe",
+     "role": "link"
+    },
+    {
+     "label": "Search domain marthastewart.com",
+     "role": "link"
+    },
+    {
+     "label": "https://www.marthastewart.com › how-to-make-sourdough-starter-8547141",
+     "role": "link"
+    },
+    {
+     "label": "Search domain theclevercarrot.com",
+     "role": "link"
+    },
+    {
+     "label": "https://www.theclevercarrot.com › 2019 › 03 › beginner-sourdough-starter-recipe",
+     "role": "link"
+    },
+    {
+     "label": "Search Assist",
+     "role": "link"
+    },
+    {
+     "label": "Ask Duck.ai",
+     "role": "link"
+    },
+    {
+     "label": "Search Settings ✀",
+     "role": "button"
+    },
+    {
+     "role": "pop-up button"
+    },
+    {
+     "label": "Sourdough Starter Recipe | King Arthur Baking",
+     "role": "link"
+    },
+    {
+     "role": "pop-up button"
+    },
+    {
+     "label": "How to Make Sourdough Starter (With Step-by-Step)",
+     "role": "link"
+    },
+    {
+     "role": "pop-up button"
+    },
+    {
+     "label": "Beginner Sourdough Starter Recipe - The Clever Carrot",
+     "role": "link"
+    },
+    {
+     "label": "Copy to clipboard",
+     "role": "button"
+    },
+    {
+     "label": "Share link",
+     "role": "button"
+    },
+    {
+     "label": "Learn more about Search Assist and Explore More",
+     "role": "button"
+    },
+    {
+     "label": "Change Search Assist settings",
+     "role": "button"
+    },
+    {
+     "label": "Positive feedback",
+     "role": "button"
+    },
+    {
+     "label": "Negative feedback",
+     "role": "button"
+    },
+    {
+     "label": "Search privately",
+     "role": "combo box",
+     "value": "sourdough starter"
+    },
+    {
+     "label": "Search",
+     "role": "button"
+    },
+    {
+     "label": "✀",
+     "role": "link"
+    },
+    {
+     "label": "Sourdough Discard Recipes Wondering what to do with sourdough discard? Look no …",
+     "role": "link"
+    },
+    {
+     "label": "Baking School Alexandria, VA Our newest baking school is now open in Old Town, …",
+     "role": "link"
+    },
+    {
+     "label": "Sourdough Baking Sourdough is an enticing, tangy flavor; a snapshot of American…",
+     "role": "link"
+    },
+    {
+     "label": "Learn Whether you're a seasoned baker or just starting out, you've come to the …",
+     "role": "link"
+    },
+    {
+     "label": "Shop Shop King Arthur Baking for premium flours, tools, and mixes. Trusted by b…",
+     "role": "link"
+    },
+    {
+     "label": "Recipe Box We would like to show you a description here but the site won't allo…",
+     "role": "link"
+    },
+    {
+     "label": "More",
+     "role": "button"
+    },
+    {
+     "label": "getsourdough.co.uk",
+     "role": "link"
+    },
+    {
+     "label": "rachelphipps.com",
+     "role": "link"
+    },
+    {
+     "label": "Expand Duck.ai chat input",
+     "role": "button"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "show me images",
+     "expect": 24,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "go to the shopping results",
+     "expect": 26,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "click share link",
+     "expect": 44,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "open the safe search setting",
+     "expect": 21,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "let me narrow these down by date",
+     "expect": 22,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "copy that answer",
+     "expect": 43,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "I want results from a different country",
+     "expect": 19,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "that answer is no good, thumbs down",
+     "expect": 48,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "open the page about the baking school in Alexandria",
+     "expect": 53,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "go to page two of the results",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "translate this page into French",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "search for rye bread instead",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "how long does a starter take before I can bake with it",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "ambiguous",
+     "say": "rate that answer",
+     "expect": null,
+     "also": []
+    }
+   ]
+  },
+  {
+   "id": "excalidraw",
+   "app": "Google Chrome",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "New Tab",
+     "role": "button"
+    },
+    {
+     "label": "Back",
+     "role": "button"
+    },
+    {
+     "label": "Forward",
+     "role": "button"
+    },
+    {
+     "label": "Reload",
+     "role": "button"
+    },
+    {
+     "label": "You",
+     "role": "button"
+    },
+    {
+     "label": "Chrome",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Tab search",
+     "role": "pop-up button"
+    },
+    {
+     "label": "View site information",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Address and search bar — Ask Google or type a URL",
+     "role": "text field",
+     "value": "excalidraw.com"
+    },
+    {
+     "label": "Excalidraw Whiteboard",
+     "role": "tab",
+     "value": "1"
+    },
+    {
+     "label": "Install Excalidraw",
+     "role": "button"
+    },
+    {
+     "label": "Bookmark this tab",
+     "role": "button"
+    },
+    {
+     "label": "Close",
+     "role": "button"
+    },
+    {
+     "label": "Open Cmd+O",
+     "role": "button"
+    },
+    {
+     "label": "Help ?",
+     "role": "button"
+    },
+    {
+     "label": "Live collaboration...",
+     "role": "button"
+    },
+    {
+     "label": "Sign up",
+     "role": "link"
+    },
+    {
+     "label": "Try Excalidraw+ 14-day free trial",
+     "role": "link"
+    },
+    {
+     "label": "Share",
+     "role": "button"
+    },
+    {
+     "label": "Library",
+     "role": "checkbox",
+     "value": "0"
+    },
+    {
+     "role": "pop-up button"
+    },
+    {
+     "label": "Blog post on end-to-end encryption in Excalidraw",
+     "role": "link"
+    },
+    {
+     "label": "Zoom: 100%",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Undo",
+     "role": "button"
+    },
+    {
+     "label": "Redo",
+     "role": "button"
+    },
+    {
+     "label": "Help",
+     "role": "button"
+    },
+    {
+     "label": "Keep selected tool active after drawing",
+     "role": "checkbox",
+     "value": "0"
+    },
+    {
+     "label": "Hand (panning tool)",
+     "role": "checkbox",
+     "value": "0"
+    },
+    {
+     "label": "Selection",
+     "role": "checkbox",
+     "value": "1"
+    },
+    {
+     "label": "Rectangle",
+     "role": "checkbox",
+     "value": "0"
+    },
+    {
+     "label": "Diamond",
+     "role": "checkbox",
+     "value": "0"
+    },
+    {
+     "label": "Ellipse",
+     "role": "checkbox",
+     "value": "0"
+    },
+    {
+     "label": "Arrow",
+     "role": "checkbox",
+     "value": "0"
+    },
+    {
+     "label": "Line",
+     "role": "checkbox",
+     "value": "0"
+    },
+    {
+     "label": "Draw",
+     "role": "checkbox",
+     "value": "0"
+    },
+    {
+     "label": "Text",
+     "role": "checkbox",
+     "value": "0"
+    },
+    {
+     "label": "Sticky note",
+     "role": "checkbox",
+     "value": "0"
+    },
+    {
+     "label": "Eraser",
+     "role": "checkbox",
+     "value": "0"
+    },
+    {
+     "label": "More tools",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Minimap",
+     "role": "checkbox",
+     "value": "0"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "pick the rectangle tool",
+     "expect": 33,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "give me the eraser",
+     "expect": 41,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "grab the sticky note tool",
+     "expect": 40,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "turn on the minimap",
+     "expect": 43,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "I want to sketch freehand",
+     "expect": 38,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "let me drag the whole canvas around",
+     "expect": 31,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "oops, take back what I just did",
+     "expect": 27,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "I need to write some words on here",
+     "expect": 39,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "open a drawing I saved before",
+     "expect": 17,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "make the shape's outline red",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "duplicate this shape",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "draw a box and write hello inside it",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "how far am I zoomed in",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "ambiguous",
+     "say": "give me a shape to draw",
+     "expect": null,
+     "also": []
+    }
+   ]
+  },
+  {
+   "id": "finder",
+   "app": "Finder",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "Group",
+     "role": "menu button"
+    },
+    {
+     "label": "Share",
+     "role": "button"
+    },
+    {
+     "label": "Edit Tags",
+     "role": "button"
+    },
+    {
+     "label": "Action",
+     "role": "menu button"
+    },
+    {
+     "label": "finder",
+     "role": "tab",
+     "value": "1"
+    },
+    {
+     "label": "new tab",
+     "role": "button"
+    },
+    {
+     "label": "Close tab — Close",
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "resize icon",
+     "role": "slider",
+     "value": "24"
+    },
+    {
+     "label": "back",
+     "role": "button"
+    },
+    {
+     "label": "forward",
+     "role": "button"
+    },
+    {
+     "label": "icon view",
+     "role": "radio button",
+     "value": "1"
+    },
+    {
+     "label": "list view",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "label": "column view",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "label": "gallery view",
+     "role": "radio button",
+     "value": "0"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "switch to column view",
+     "expect": 17,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "edit the tags",
+     "expect": 6,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "open a new tab",
+     "expect": 9,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "use gallery view",
+     "expect": 18,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "send this file to somebody",
+     "expect": 5,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "show the files as rows",
+     "expect": 16,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "return to the folder I was just in",
+     "expect": 13,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "let me choose how these get bunched together",
+     "expect": 4,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "I'm done with this tab",
+     "expect": 10,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "eject the USB drive",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "empty the trash",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "make a new folder called taxes and put these files in it",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "how much space does this folder take up",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "ambiguous",
+     "say": "show these files a different way",
+     "expect": null,
+     "also": []
+    }
+   ]
+  },
+  {
+   "id": "fontbook",
+   "app": "Font Book",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "Show filter bar",
+     "role": "checkbox",
+     "value": "0"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "Adjust the text size",
+     "role": "slider"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "Show info pane",
+     "role": "checkbox",
+     "value": "0"
+    },
+    {
+     "label": "View as Grid",
+     "role": "radio button",
+     "value": "1"
+    },
+    {
+     "label": "View as Samples",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "label": "View as List",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "view as samples",
+     "expect": 10,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "show the filter bar",
+     "expect": 4,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "give me the details about this font",
+     "expect": 8,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "just show them as rows of names",
+     "expect": 11,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "print a sheet of these fonts",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "find Helvetica and make a collection with it",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "how many fonts do I have installed",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "ambiguous",
+     "say": "change how the fonts are laid out",
+     "expect": null,
+     "also": []
+    }
+   ]
+  },
+  {
+   "id": "github",
+   "app": "Google Chrome",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "New Tab",
+     "role": "button"
+    },
+    {
+     "label": "Back",
+     "role": "button"
+    },
+    {
+     "label": "Forward",
+     "role": "button"
+    },
+    {
+     "label": "Reload",
+     "role": "button"
+    },
+    {
+     "label": "You",
+     "role": "button"
+    },
+    {
+     "label": "Chrome",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Tab search",
+     "role": "pop-up button"
+    },
+    {
+     "label": "View site information",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Address and search bar — Ask Google or type a URL",
+     "role": "text field",
+     "value": "github.com/swiftlang/swift-testing"
+    },
+    {
+     "label": "GitHub - swiftlang/swift-testing: A modern, expressive testing package for Swif…",
+     "role": "tab",
+     "value": "1"
+    },
+    {
+     "label": "Install GitHub",
+     "role": "button"
+    },
+    {
+     "label": "Bookmark this tab",
+     "role": "button"
+    },
+    {
+     "label": "Close",
+     "role": "button"
+    },
+    {
+     "label": "Skip to content",
+     "role": "link"
+    },
+    {
+     "label": "Search or jump to, type / to search",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Sign up",
+     "role": "link"
+    },
+    {
+     "label": "Appearance settings",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Homepage",
+     "role": "link"
+    },
+    {
+     "label": "Sign in",
+     "role": "link"
+    },
+    {
+     "label": "310 Branches",
+     "role": "link"
+    },
+    {
+     "label": "490 Tags",
+     "role": "link"
+    },
+    {
+     "label": "Code",
+     "role": "pop-up button"
+    },
+    {
+     "label": "stmontgomery",
+     "role": "link"
+    },
+    {
+     "label": "commits by stmontgomery",
+     "role": "link"
+    },
+    {
+     "label": "Guard fcntl get/set wrapper functions with SWT_NO_FILE_IO (",
+     "role": "link"
+    },
+    {
+     "label": "#2141",
+     "role": "link"
+    },
+    {
+     "label": ")",
+     "role": "link"
+    },
+    {
+     "label": "success",
+     "role": "button"
+    },
+    {
+     "label": "Commit 8e93ce7",
+     "role": "link"
+    },
+    {
+     "label": "1,571 Commits",
+     "role": "link"
+    },
+    {
+     "label": "software-quality",
+     "role": "link"
+    },
+    {
+     "label": "swift",
+     "role": "link"
+    },
+    {
+     "label": "swift-macros",
+     "role": "link"
+    },
+    {
+     "label": "testing",
+     "role": "link"
+    },
+    {
+     "label": "unit-testing",
+     "role": "link"
+    },
+    {
+     "label": "Swift 6.4.4 Release Latest last week",
+     "role": "link"
+    },
+    {
+     "label": "Products",
+     "role": "button"
+    },
+    {
+     "label": "Developers",
+     "role": "button"
+    },
+    {
+     "label": "Businesses",
+     "role": "button"
+    },
+    {
+     "label": "Resources",
+     "role": "button"
+    },
+    {
+     "label": "Pricing",
+     "role": "link"
+    },
+    {
+     "label": "swiftlang",
+     "role": "link"
+    },
+    {
+     "label": "swift-testing",
+     "role": "link"
+    },
+    {
+     "label": "Code",
+     "role": "link"
+    },
+    {
+     "label": "Issues  (70)",
+     "role": "link"
+    },
+    {
+     "label": "Pull requests  (91)",
+     "role": "link"
+    },
+    {
+     "label": "Actions",
+     "role": "link"
+    },
+    {
+     "label": "Projects",
+     "role": "link"
+    },
+    {
+     "label": "Security and quality",
+     "role": "link"
+    },
+    {
+     "label": "Insights",
+     "role": "link"
+    },
+    {
+     "label": "main branch",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Go to file",
+     "role": "combo box"
+    },
+    {
+     "label": "Readme",
+     "role": "link"
+    },
+    {
+     "label": "Apache-2.0 license",
+     "role": "link"
+    },
+    {
+     "label": "Code of conduct",
+     "role": "link"
+    },
+    {
+     "label": "Contributing",
+     "role": "link"
+    },
+    {
+     "label": "Security policy",
+     "role": "link"
+    },
+    {
+     "label": "Activity",
+     "role": "link"
+    },
+    {
+     "label": "Custom properties",
+     "role": "link"
+    },
+    {
+     "label": "176 forks",
+     "role": "link"
+    },
+    {
+     "label": "Report repository",
+     "role": "link"
+    },
+    {
+     "label": "Releases",
+     "role": "link"
+    },
+    {
+     "label": "You must be signed in to change notification settings",
+     "role": "link"
+    },
+    {
+     "label": "You must be signed in to fork a repository",
+     "role": "link"
+    },
+    {
+     "label": "Star  (2.2k)",
+     "role": "link"
+    },
+    {
+     "label": "swift-testing",
+     "role": "link"
+    },
+    {
+     "label": "Bump the swiftlang-actions group with 3 updates (",
+     "role": "link"
+    },
+    {
+     "label": "#2064",
+     "role": "link"
+    },
+    {
+     "label": ")",
+     "role": "link"
+    },
+    {
+     "label": "Initial commit for open source",
+     "role": "link"
+    },
+    {
+     "label": "Note ST-0029 in JSON.md proposals table (",
+     "role": "link"
+    },
+    {
+     "label": "#2103",
+     "role": "link"
+    },
+    {
+     "label": ")",
+     "role": "link"
+    },
+    {
+     "label": "Guard fcntl get/set wrapper functions with SWT_NO_FILE_IO (",
+     "role": "link"
+    },
+    {
+     "label": "Add tests for running with a constrained parallelization width. (",
+     "role": "link"
+    },
+    {
+     "label": "Work around a crash using",
+     "role": "link"
+    },
+    {
+     "label": "in Embedded Swift. (",
+     "role": "link"
+    },
+    {
+     "label": "Install the PAL annex header next to EmbeddedPlatform.h in the toolch…",
+     "role": "link"
+    },
+    {
+     "label": "Enable license header soundness check (",
+     "role": "link"
+    },
+    {
+     "label": "#1312",
+     "role": "link"
+    },
+    {
+     "label": ")",
+     "role": "link"
+    },
+    {
+     "label": "Add",
+     "role": "link"
+    },
+    {
+     "label": "to",
+     "role": "link"
+    },
+    {
+     "label": "(",
+     "role": "link"
+    },
+    {
+     "label": "#768",
+     "role": "link"
+    },
+    {
+     "label": ")",
+     "role": "link"
+    },
+    {
+     "label": "Enable license header soundness check (",
+     "role": "link"
+    },
+    {
+     "label": "#1312",
+     "role": "link"
+    },
+    {
+     "label": ")",
+     "role": "link"
+    },
+    {
+     "label": "Enable license header soundness check (",
+     "role": "link"
+    },
+    {
+     "label": "#1312",
+     "role": "link"
+    },
+    {
+     "label": ")",
+     "role": "link"
+    },
+    {
+     "label": "Bump the swiftlang-actions group with 3 updates (",
+     "role": "link"
+    },
+    {
+     "label": "#2064",
+     "role": "link"
+    },
+    {
+     "label": ")",
+     "role": "link"
+    },
+    {
+     "label": "Initial commit for open source",
+     "role": "link"
+    },
+    {
+     "label": "Note ST-0029 in JSON.md proposals table (",
+     "role": "link"
+    },
+    {
+     "label": "#2103",
+     "role": "link"
+    },
+    {
+     "label": ")",
+     "role": "link"
+    },
+    {
+     "label": "Guard fcntl get/set wrapper functions with SWT_NO_FILE_IO (",
+     "role": "link"
+    },
+    {
+     "label": "Add tests for running with a constrained parallelization width. (",
+     "role": "link"
+    },
+    {
+     "label": "Work around a crash using",
+     "role": "link"
+    },
+    {
+     "label": "in Embedded Swift. (",
+     "role": "link"
+    },
+    {
+     "label": "Install the PAL annex header next to EmbeddedPlatform.h in the toolch…",
+     "role": "link"
+    },
+    {
+     "label": "Enable license header soundness check (",
+     "role": "link"
+    },
+    {
+     "label": "#1312",
+     "role": "link"
+    },
+    {
+     "label": ")",
+     "role": "link"
+    },
+    {
+     "label": "Add",
+     "role": "link"
+    },
+    {
+     "label": "to",
+     "role": "link"
+    },
+    {
+     "label": "(",
+     "role": "link"
+    },
+    {
+     "label": "#768",
+     "role": "link"
+    },
+    {
+     "label": ")",
+     "role": "link"
+    },
+    {
+     "label": "Enable license header soundness check (",
+     "role": "link"
+    },
+    {
+     "label": "#1312",
+     "role": "link"
+    },
+    {
+     "label": ")",
+     "role": "link"
+    },
+    {
+     "label": "Enable license header soundness check (",
+     "role": "link"
+    },
+    {
+     "label": "#1312",
+     "role": "link"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "go to pull requests",
+     "expect": 49,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "open the actions tab",
+     "expect": 50,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "show me the security policy",
+     "expect": 60,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "click insights",
+     "expect": 53,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "show me the bugs people have reported",
+     "expect": 48,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "take me to what GitHub costs",
+     "expect": 44,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "show me every change that's ever been made here",
+     "expect": 33,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "open the notes for the newest version",
+     "expect": 39,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "let me see the rules on how people should behave here",
+     "expect": 58,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "open the wiki",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "show me the discussions",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "file a bug about the crash on Linux",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "what language is this project written in",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "ambiguous",
+     "say": "click on code",
+     "expect": null,
+     "also": []
+    }
+   ]
+  },
+  {
+   "id": "hackernews",
+   "app": "Google Chrome",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "New Tab",
+     "role": "button"
+    },
+    {
+     "label": "Back",
+     "role": "button"
+    },
+    {
+     "label": "Forward",
+     "role": "button"
+    },
+    {
+     "label": "Reload",
+     "role": "button"
+    },
+    {
+     "label": "You",
+     "role": "button"
+    },
+    {
+     "label": "Chrome",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Tab search",
+     "role": "pop-up button"
+    },
+    {
+     "label": "View site information",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Address and search bar — Ask Google or type a URL",
+     "role": "text field",
+     "value": "news.ycombinator.com"
+    },
+    {
+     "label": "Hacker News",
+     "role": "tab",
+     "value": "1"
+    },
+    {
+     "label": "Bookmark this tab",
+     "role": "button"
+    },
+    {
+     "label": "Close",
+     "role": "button"
+    },
+    {
+     "label": "To get missing image descriptions, open the context menu.",
+     "role": "link"
+    },
+    {
+     "label": "Hacker News",
+     "role": "link"
+    },
+    {
+     "label": "new",
+     "role": "link"
+    },
+    {
+     "label": "past",
+     "role": "link"
+    },
+    {
+     "label": "comments",
+     "role": "link"
+    },
+    {
+     "label": "ask",
+     "role": "link"
+    },
+    {
+     "label": "show",
+     "role": "link"
+    },
+    {
+     "label": "jobs",
+     "role": "link"
+    },
+    {
+     "label": "submit",
+     "role": "link"
+    },
+    {
+     "label": "login",
+     "role": "link"
+    },
+    {
+     "label": "Shellvetica",
+     "role": "link"
+    },
+    {
+     "label": "eieio.games",
+     "role": "link"
+    },
+    {
+     "label": "samwho",
+     "role": "link"
+    },
+    {
+     "label": "37 comments",
+     "role": "link"
+    },
+    {
+     "label": "Beating optimized CUDA with ordinary Rust",
+     "role": "link"
+    },
+    {
+     "label": "vectorware.com",
+     "role": "link"
+    },
+    {
+     "label": "solaarphunk",
+     "role": "link"
+    },
+    {
+     "label": "37 comments",
+     "role": "link"
+    },
+    {
+     "label": "Show HN: Inferrax – Rust and Metal 4.1 LLM engine running 95B MoE in 23 GiB",
+     "role": "link"
+    },
+    {
+     "label": "github.com/erfanzar",
+     "role": "link"
+    },
+    {
+     "label": "erfanzar",
+     "role": "link"
+    },
+    {
+     "label": "57 comments",
+     "role": "link"
+    },
+    {
+     "label": "Tell HN: Claude Is Stopping My Everything",
+     "role": "link"
+    },
+    {
+     "label": "cik",
+     "role": "link"
+    },
+    {
+     "label": "602 comments",
+     "role": "link"
+    },
+    {
+     "label": "Claude 5.6 kills guaranteed JSON outputs and bills you when it fails",
+     "role": "link"
+    },
+    {
+     "label": "notebookcheck.net",
+     "role": "link"
+    },
+    {
+     "label": "cromka",
+     "role": "link"
+    },
+    {
+     "label": "130 comments",
+     "role": "link"
+    },
+    {
+     "label": "Undocumented Hacker News Features",
+     "role": "link"
+    },
+    {
+     "label": "github.com/minimaxir",
+     "role": "link"
+    },
+    {
+     "label": "matheusmoreira",
+     "role": "link"
+    },
+    {
+     "label": "115 comments",
+     "role": "link"
+    },
+    {
+     "label": "Inference Engineering for Decision Models",
+     "role": "link"
+    },
+    {
+     "label": "baseten.co",
+     "role": "link"
+    },
+    {
+     "label": "philipkiely",
+     "role": "link"
+    },
+    {
+     "label": "discuss",
+     "role": "link"
+    },
+    {
+     "label": "OSS Scanner: Early results and updates",
+     "role": "link"
+    },
+    {
+     "label": "anthropic.com",
+     "role": "link"
+    },
+    {
+     "label": "dataking",
+     "role": "link"
+    },
+    {
+     "label": "13 comments",
+     "role": "link"
+    },
+    {
+     "label": "The UK Web Archive: continuing our work behind the scenes",
+     "role": "link"
+    },
+    {
+     "label": "bl.uk",
+     "role": "link"
+    },
+    {
+     "label": "latein",
+     "role": "link"
+    },
+    {
+     "label": "8 comments",
+     "role": "link"
+    },
+    {
+     "label": "Moonshot Kimi 3.2 Flash",
+     "role": "link"
+    },
+    {
+     "label": "kimi.ai",
+     "role": "link"
+    },
+    {
+     "label": "ma2kx",
+     "role": "link"
+    },
+    {
+     "label": "122 comments",
+     "role": "link"
+    },
+    {
+     "label": "Companies Race to Make Their Cochlear Implants Invisible",
+     "role": "link"
+    },
+    {
+     "label": "ieee.org",
+     "role": "link"
+    },
+    {
+     "label": "sohkamyung",
+     "role": "link"
+    },
+    {
+     "label": "44 comments",
+     "role": "link"
+    },
+    {
+     "label": "Ask HN: Will \"AI Safety and Guardrails\" ultimately lead us to a dystopia?",
+     "role": "link"
+    },
+    {
+     "label": "fouc",
+     "role": "link"
+    },
+    {
+     "label": "343 comments",
+     "role": "link"
+    },
+    {
+     "label": "C Appreciation: Curl",
+     "role": "link"
+    },
+    {
+     "label": "aartaka.me",
+     "role": "link"
+    },
+    {
+     "label": "todsacerdoti",
+     "role": "link"
+    },
+    {
+     "label": "17 comments",
+     "role": "link"
+    },
+    {
+     "label": "Air Force shoots down probable drone suspected of violating Finnish airspace",
+     "role": "link"
+    },
+    {
+     "label": "yle.fi",
+     "role": "link"
+    },
+    {
+     "label": "robotswantdata",
+     "role": "link"
+    },
+    {
+     "label": "107 comments",
+     "role": "link"
+    },
+    {
+     "label": "Baldur's Gate II",
+     "role": "link"
+    },
+    {
+     "label": "filfre.net",
+     "role": "link"
+    },
+    {
+     "label": "doppp",
+     "role": "link"
+    },
+    {
+     "label": "125 comments",
+     "role": "link"
+    },
+    {
+     "label": "The vet who bought a field near Mantua and turned it into a haven for waterbirds",
+     "role": "link"
+    },
+    {
+     "label": "repubblica.it",
+     "role": "link"
+    },
+    {
+     "label": "N19PEDL2",
+     "role": "link"
+    },
+    {
+     "label": "discuss",
+     "role": "link"
+    },
+    {
+     "label": "UTM 5 brings snapshots and disposable VMs to Apple Virtualization",
+     "role": "link"
+    },
+    {
+     "label": "github.com/utmapp",
+     "role": "link"
+    },
+    {
+     "label": "BOOSTERHIDROGEN",
+     "role": "link"
+    },
+    {
+     "label": "43 comments",
+     "role": "link"
+    },
+    {
+     "label": "Finding Shakespeare in a Haystack",
+     "role": "link"
+    },
+    {
+     "label": "resobscura.substack.com",
+     "role": "link"
+    },
+    {
+     "label": "benbreen",
+     "role": "link"
+    },
+    {
+     "label": "3 comments",
+     "role": "link"
+    },
+    {
+     "label": "Learn You Galois Fields for Great Good",
+     "role": "link"
+    },
+    {
+     "label": "xorvoid.com",
+     "role": "link"
+    },
+    {
+     "label": "signa11",
+     "role": "link"
+    },
+    {
+     "label": "2 comments",
+     "role": "link"
+    },
+    {
+     "label": "Rust Tokio Mutex vs. Std Mutex",
+     "role": "link"
+    },
+    {
+     "label": "pdiffley.dev",
+     "role": "link"
+    },
+    {
+     "label": "dhruv_ahuja",
+     "role": "link"
+    },
+    {
+     "label": "3 comments",
+     "role": "link"
+    },
+    {
+     "label": "Anthropic doesn't need you forever",
+     "role": "link"
+    },
+    {
+     "label": "ianmatson",
+     "role": "link"
+    },
+    {
+     "label": "27 comments",
+     "role": "link"
+    },
+    {
+     "label": "Calgary Compression Challenge",
+     "role": "link"
+    },
+    {
+     "label": "mattmahoney.net",
+     "role": "link"
+    },
+    {
+     "label": "palaiologos",
+     "role": "link"
+    },
+    {
+     "label": "5 comments",
+     "role": "link"
+    },
+    {
+     "label": "Shellvetica",
+     "role": "link"
+    },
+    {
+     "label": "eieio.games",
+     "role": "link"
+    },
+    {
+     "label": "samwho",
+     "role": "link"
+    },
+    {
+     "label": "37 comments",
+     "role": "link"
+    },
+    {
+     "label": "Beating optimized CUDA with ordinary Rust",
+     "role": "link"
+    },
+    {
+     "label": "vectorware.com",
+     "role": "link"
+    },
+    {
+     "label": "solaarphunk",
+     "role": "link"
+    },
+    {
+     "label": "37 comments",
+     "role": "link"
+    },
+    {
+     "label": "Show HN: Inferrax – Rust and Metal 4.1 LLM engine running 95B MoE in 23 GiB",
+     "role": "link"
+    },
+    {
+     "label": "github.com/erfanzar",
+     "role": "link"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "go to jobs",
+     "expect": 23,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "open the ask page",
+     "expect": 21,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "click past",
+     "expect": 19,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "open the UTM 5 story",
+     "expect": 88,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "read the one about hearing implants you can't see",
+     "expect": 65,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "I want to post a link of my own",
+     "expect": 24,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "open the story about the guy who made a home for birds",
+     "expect": 84,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "see what people are saying about Claude stopping everything",
+     "expect": 40,
+     "also": [
+      38
+     ]
+    },
+    {
+     "kind": "meaning",
+     "say": "open the article about that old role playing game",
+     "expect": 80,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "take me to the next page of stories",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "hide the curl story",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "log in and upvote the cochlear implant one",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "which story has the most comments",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "ambiguous",
+     "say": "open the Rust one",
+     "expect": null,
+     "also": []
+    }
+   ]
+  },
+  {
+   "id": "mdn",
+   "app": "Google Chrome",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "New Tab",
+     "role": "button"
+    },
+    {
+     "label": "Back",
+     "role": "button"
+    },
+    {
+     "label": "Forward",
+     "role": "button"
+    },
+    {
+     "label": "Reload",
+     "role": "button"
+    },
+    {
+     "label": "You",
+     "role": "button"
+    },
+    {
+     "label": "Chrome",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Tab search",
+     "role": "pop-up button"
+    },
+    {
+     "label": "View site information",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Address and search bar — Ask Google or type a URL",
+     "role": "text field",
+     "value": "developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/flex"
+    },
+    {
+     "label": "flex CSS property - CSS | MDN",
+     "role": "tab",
+     "value": "1"
+    },
+    {
+     "label": "Install MDN Web Docs",
+     "role": "button"
+    },
+    {
+     "label": "Bookmark this tab",
+     "role": "button"
+    },
+    {
+     "label": "Close",
+     "role": "button"
+    },
+    {
+     "label": "Skip to main content",
+     "role": "link"
+    },
+    {
+     "label": "Skip to search",
+     "role": "link"
+    },
+    {
+     "label": "MDN",
+     "role": "link"
+    },
+    {
+     "label": "Baseline Check Baseline WIDELY AVAILABLE Chrome check Edge check Firefox check …",
+     "role": "button"
+    },
+    {
+     "label": "Web",
+     "role": "link"
+    },
+    {
+     "label": "CSS",
+     "role": "link"
+    },
+    {
+     "label": "Reference",
+     "role": "link"
+    },
+    {
+     "label": "Properties",
+     "role": "link"
+    },
+    {
+     "label": "flex",
+     "role": "link"
+    },
+    {
+     "label": "Switch color theme",
+     "role": "button"
+    },
+    {
+     "label": "English (US)",
+     "role": "button"
+    },
+    {
+     "label": "CSS",
+     "role": "link"
+    },
+    {
+     "label": "shorthand",
+     "role": "link"
+    },
+    {
+     "label": "flex item",
+     "role": "link"
+    },
+    {
+     "label": "Try it",
+     "role": "link"
+    },
+    {
+     "label": "Constituent properties",
+     "role": "link"
+    },
+    {
+     "label": "Filter sidebar — Filter",
+     "role": "text field"
+    },
+    {
+     "label": "Search the site",
+     "role": "button"
+    },
+    {
+     "label": "CSS",
+     "role": "link"
+    },
+    {
+     "label": "Guides",
+     "role": "link"
+    },
+    {
+     "label": "How to",
+     "role": "link"
+    },
+    {
+     "label": "Reference",
+     "role": "link"
+    },
+    {
+     "label": "HTML",
+     "role": "button"
+    },
+    {
+     "label": "CSS",
+     "role": "button"
+    },
+    {
+     "label": "JavaScript",
+     "role": "button"
+    },
+    {
+     "label": "Web APIs",
+     "role": "button"
+    },
+    {
+     "label": "All",
+     "role": "button"
+    },
+    {
+     "label": "Learn",
+     "role": "button"
+    },
+    {
+     "label": "Tools",
+     "role": "button"
+    },
+    {
+     "label": "About",
+     "role": "button"
+    },
+    {
+     "label": "Blog",
+     "role": "link"
+    },
+    {
+     "label": "Log in",
+     "role": "link"
+    },
+    {
+     "label": "Try it",
+     "role": "link"
+    },
+    {
+     "label": "Constituent properties",
+     "role": "link"
+    },
+    {
+     "label": "Syntax",
+     "role": "link"
+    },
+    {
+     "label": "Description",
+     "role": "link"
+    },
+    {
+     "label": "Formal definition",
+     "role": "link"
+    },
+    {
+     "label": "Formal syntax",
+     "role": "link"
+    },
+    {
+     "label": "Examples",
+     "role": "link"
+    },
+    {
+     "label": "Specifications",
+     "role": "link"
+    },
+    {
+     "label": "Browser compatibility",
+     "role": "link"
+    },
+    {
+     "label": "See also",
+     "role": "link"
+    },
+    {
+     "label": "Reset",
+     "role": "button"
+    },
+    {
+     "label": "Modules",
+     "role": "button"
+    },
+    {
+     "label": "Anchor positioning",
+     "role": "button"
+    },
+    {
+     "label": "Animations",
+     "role": "button"
+    },
+    {
+     "label": "Backgrounds and borders",
+     "role": "button"
+    },
+    {
+     "label": "Borders and box decorations",
+     "role": "button"
+    },
+    {
+     "label": "Box alignment",
+     "role": "button"
+    },
+    {
+     "label": "Box model",
+     "role": "button"
+    },
+    {
+     "label": "Box sizing",
+     "role": "button"
+    },
+    {
+     "label": "Cascade",
+     "role": "button"
+    },
+    {
+     "label": "Cascading variables",
+     "role": "button"
+    },
+    {
+     "label": "Colors",
+     "role": "button"
+    },
+    {
+     "label": "Columns",
+     "role": "button"
+    },
+    {
+     "label": "Conditional rules",
+     "role": "button"
+    },
+    {
+     "label": "Containment",
+     "role": "button"
+    },
+    {
+     "label": "Counters",
+     "role": "button"
+    },
+    {
+     "label": "CSSOM view",
+     "role": "button"
+    },
+    {
+     "label": "Custom functions and mixins",
+     "role": "button"
+    },
+    {
+     "label": "Display",
+     "role": "button"
+    },
+    {
+     "label": "Environment variables",
+     "role": "button"
+    },
+    {
+     "label": "Filter effects",
+     "role": "button"
+    },
+    {
+     "label": "Flexbox",
+     "role": "button"
+    },
+    {
+     "label": "Fonts",
+     "role": "button"
+    },
+    {
+     "label": "Gaps",
+     "role": "button"
+    },
+    {
+     "label": "Grid",
+     "role": "button"
+    },
+    {
+     "label": "Images",
+     "role": "button"
+    },
+    {
+     "label": "Lists",
+     "role": "button"
+    },
+    {
+     "label": "Logical properties",
+     "role": "button"
+    },
+    {
+     "label": "Masking",
+     "role": "button"
+    },
+    {
+     "label": "Media queries",
+     "role": "button"
+    },
+    {
+     "label": "Nesting",
+     "role": "button"
+    },
+    {
+     "label": "Overflow",
+     "role": "button"
+    },
+    {
+     "label": "Positioning",
+     "role": "button"
+    },
+    {
+     "label": "Properties and Values API",
+     "role": "button"
+    },
+    {
+     "label": "Scroll anchoring",
+     "role": "button"
+    },
+    {
+     "label": "Scroll-driven animations",
+     "role": "button"
+    },
+    {
+     "label": "Scroll snap",
+     "role": "button"
+    },
+    {
+     "label": "Selectors",
+     "role": "button"
+    },
+    {
+     "label": "Shapes",
+     "role": "button"
+    },
+    {
+     "label": "Syntax",
+     "role": "button"
+    },
+    {
+     "label": "Text",
+     "role": "button"
+    },
+    {
+     "label": "Text decoration",
+     "role": "button"
+    },
+    {
+     "label": "Transforms",
+     "role": "button"
+    },
+    {
+     "label": "Transitions",
+     "role": "button"
+    },
+    {
+     "label": "Values and units",
+     "role": "button"
+    },
+    {
+     "label": "Writing modes",
+     "role": "button"
+    },
+    {
+     "label": "Layout cookbook",
+     "role": "button"
+    },
+    {
+     "label": "Properties",
+     "role": "button"
+    },
+    {
+     "label": "Layout cookbook",
+     "role": "link"
+    },
+    {
+     "label": "Border-image generator",
+     "role": "link"
+    },
+    {
+     "label": "Border-radius generator",
+     "role": "link"
+    },
+    {
+     "label": "Box-shadow generator",
+     "role": "link"
+    },
+    {
+     "label": "Color format converter",
+     "role": "link"
+    },
+    {
+     "label": "Color mixer",
+     "role": "link"
+    },
+    {
+     "label": "Shape generator",
+     "role": "link"
+    },
+    {
+     "label": "Properties",
+     "role": "link"
+    },
+    {
+     "role": "text area",
+     "value": "flex: 1;"
+    },
+    {
+     "role": "text area",
+     "value": "flex: 2;"
+    },
+    {
+     "role": "text area",
+     "value": "flex: 1 30px;"
+    },
+    {
+     "role": "text area",
+     "value": "flex: 1 1 100px;"
+    },
+    {
+     "label": "Custom properties (--*): CSS variables",
+     "role": "link"
+    },
+    {
+     "label": "accent-color",
+     "role": "link"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "open flexbox",
+     "expect": 80,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "go to the box shadow generator",
+     "expect": 110,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "media queries please",
+     "expect": 88,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "take me to the blog",
+     "expect": 47,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "I'd rather read this in another language",
+     "expect": 27,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "put the demo back how it was",
+     "expect": 59,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "jump to which browsers support this",
+     "expect": 57,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "open the tool for making rounded corners",
+     "expect": 109,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "I need to turn a hex color into RGB",
+     "expect": 111,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "download this page as a PDF",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "play a video explaining this",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "search the site for container queries",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "what does flex one actually do",
+     "expect": null,
+     "also": []
+    }
+   ]
+  },
+  {
+   "id": "nps",
+   "app": "Google Chrome",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "New Tab",
+     "role": "button"
+    },
+    {
+     "label": "Back",
+     "role": "button"
+    },
+    {
+     "label": "Forward",
+     "role": "button"
+    },
+    {
+     "label": "Reload",
+     "role": "button"
+    },
+    {
+     "label": "You",
+     "role": "button"
+    },
+    {
+     "label": "Chrome",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Tab search",
+     "role": "pop-up button"
+    },
+    {
+     "label": "View site information",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Address and search bar — Search Google or type a URL",
+     "role": "text field",
+     "value": "nps.gov/yose/index.htm"
+    },
+    {
+     "label": "Yosemite National Park (U.S. National Park Service)",
+     "role": "tab",
+     "value": "1"
+    },
+    {
+     "label": "Install NPS App",
+     "role": "button"
+    },
+    {
+     "label": "Bookmark this tab",
+     "role": "button"
+    },
+    {
+     "label": "Close",
+     "role": "button"
+    },
+    {
+     "label": "National Park Service",
+     "role": "link"
+    },
+    {
+     "label": "Close",
+     "role": "button"
+    },
+    {
+     "label": "Sign Up",
+     "role": "button"
+    },
+    {
+     "label": "No Thanks",
+     "role": "button"
+    },
+    {
+     "label": "About U.S. Government Websites",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Previous image in group",
+     "role": "button"
+    },
+    {
+     "label": "Next image in group",
+     "role": "button"
+    },
+    {
+     "label": "Skip to global NPS navigation",
+     "role": "link"
+    },
+    {
+     "label": "Skip to this park navigation",
+     "role": "link"
+    },
+    {
+     "label": "Skip to the main content",
+     "role": "link"
+    },
+    {
+     "label": "Skip to this park information section",
+     "role": "link"
+    },
+    {
+     "label": "Skip to the footer section",
+     "role": "link"
+    },
+    {
+     "label": "Open Menu",
+     "role": "button"
+    },
+    {
+     "label": "Plan your visit",
+     "role": "link"
+    },
+    {
+     "label": "About the park",
+     "role": "link"
+    },
+    {
+     "label": "Search or ask DOI",
+     "role": "button"
+    },
+    {
+     "label": "Info",
+     "role": "link"
+    },
+    {
+     "label": "Alerts 1",
+     "role": "link"
+    },
+    {
+     "label": "Maps",
+     "role": "link"
+    },
+    {
+     "label": "Calendar",
+     "role": "link"
+    },
+    {
+     "label": "Fees",
+     "role": "link"
+    },
+    {
+     "label": "Granite dome with trace amounts of snow.",
+     "role": "link"
+    },
+    {
+     "label": "Plan Your Visit",
+     "role": "link"
+    },
+    {
+     "label": "Learn About the Park",
+     "role": "link"
+    },
+    {
+     "label": "Get Involved",
+     "role": "link"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "open maps",
+     "expect": 35,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "go to the calendar",
+     "expect": 36,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "skip to the footer",
+     "expect": 28,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "click get involved",
+     "expect": 41,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "show me what it costs to get in",
+     "expect": 37,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "see if there are any warnings or closures",
+     "expect": 34,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "show me the picture after this one",
+     "expect": 23,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "put this on my Mac as an app",
+     "expect": 14,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "let me search this site",
+     "expect": 32,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "book me a campsite",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "pull up the live webcams",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "look up Half Dome permits and start an application",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "is the park open on Christmas Day",
+     "expect": null,
+     "also": []
+    }
+   ]
+  },
+  {
+   "id": "pypi",
+   "app": "Google Chrome",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "New Tab",
+     "role": "button"
+    },
+    {
+     "label": "Back",
+     "role": "button"
+    },
+    {
+     "label": "Forward",
+     "role": "button"
+    },
+    {
+     "label": "Reload",
+     "role": "button"
+    },
+    {
+     "label": "You",
+     "role": "button"
+    },
+    {
+     "label": "Chrome",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Tab search",
+     "role": "pop-up button"
+    },
+    {
+     "label": "View site information",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Address and search bar — Ask Google or type a URL",
+     "role": "text field",
+     "value": "pypi.org/project/requests/"
+    },
+    {
+     "label": "requests · PyPI",
+     "role": "tab",
+     "value": "1"
+    },
+    {
+     "label": "Bookmark this tab",
+     "role": "button"
+    },
+    {
+     "label": "Skip to main content",
+     "role": "link"
+    },
+    {
+     "label": "Close",
+     "role": "button"
+    },
+    {
+     "label": "Copy PIP instructions",
+     "role": "button"
+    },
+    {
+     "label": "PyPI",
+     "role": "link"
+    },
+    {
+     "label": "Search PyPI — Type '/' to search projects",
+     "role": "text field"
+    },
+    {
+     "label": "Search",
+     "role": "button"
+    },
+    {
+     "label": "Change language",
+     "role": "pop-up button"
+    },
+    {
+     "label": "graffatcolmingov",
+     "role": "link"
+    },
+    {
+     "label": "Minimize",
+     "role": "button"
+    },
+    {
+     "label": "DONATE TODAY (GREAT CHOICE!) (OPENS IN A NEW TAB)",
+     "role": "link"
+    },
+    {
+     "label": "Dismiss for 7 days",
+     "role": "button"
+    },
+    {
+     "label": "I already donated, hide this",
+     "role": "button"
+    },
+    {
+     "label": "Project description. Focus will be moved to the description.",
+     "role": "tab",
+     "value": "1"
+    },
+    {
+     "label": "Release files. Focus will be moved to the release files panel.",
+     "role": "tab",
+     "value": "0"
+    },
+    {
+     "label": "Release security. Focus will be moved to the security panel.",
+     "role": "tab",
+     "value": "0"
+    },
+    {
+     "label": "Release history. Focus will be moved to the release history panel.",
+     "role": "tab",
+     "value": "0"
+    },
+    {
+     "label": "Version",
+     "role": "link"
+    },
+    {
+     "label": "Supported Versions",
+     "role": "link"
+    },
+    {
+     "label": "Downloads",
+     "role": "link"
+    },
+    {
+     "label": "Contributors",
+     "role": "link"
+    },
+    {
+     "label": "Documentation",
+     "role": "link"
+    },
+    {
+     "label": "Data verified by PyPI on May 14, 2026 ›",
+     "role": "button"
+    },
+    {
+     "label": "PyPI data ›",
+     "role": "button"
+    },
+    {
+     "label": "PyPI data ›",
+     "role": "button"
+    },
+    {
+     "label": "Blog",
+     "role": "link"
+    },
+    {
+     "label": "Docs",
+     "role": "link"
+    },
+    {
+     "label": "Log in",
+     "role": "link"
+    },
+    {
+     "label": "Register",
+     "role": "link"
+    },
+    {
+     "label": "Source",
+     "role": "link"
+    },
+    {
+     "label": "Documentation",
+     "role": "link"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "show the release history",
+     "expect": 30,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "go to release files",
+     "expect": 28,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "log in",
+     "expect": 41,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "open the PyPI blog",
+     "expect": 39,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "copy the install command",
+     "expect": 17,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "hide this donation thing for a week",
+     "expect": 25,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "I want to read this site in a different language",
+     "expect": 21,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "set me up with a new account",
+     "expect": 42,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "I'd like to give them some money",
+     "expect": 24,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "report this package as malware",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "tell me when a new version comes out",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "look up the flask package and open it",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "which versions of Python does this work with",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "ambiguous",
+     "say": "open the docs",
+     "expect": null,
+     "also": []
+    }
+   ]
+  },
+  {
+   "id": "regex",
+   "app": "Google Chrome",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "New Tab",
+     "role": "button"
+    },
+    {
+     "label": "Back",
+     "role": "button"
+    },
+    {
+     "label": "Forward",
+     "role": "button"
+    },
+    {
+     "label": "Reload",
+     "role": "button"
+    },
+    {
+     "label": "You",
+     "role": "button"
+    },
+    {
+     "label": "Chrome",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Tab search",
+     "role": "pop-up button"
+    },
+    {
+     "label": "View site information",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Address and search bar — Ask Google or type a URL",
+     "role": "text field",
+     "value": "regex101.com"
+    },
+    {
+     "label": "regex101: Online Regex Tester, Builder, Converter & Debugger",
+     "role": "tab",
+     "value": "1"
+    },
+    {
+     "label": "Install regex101",
+     "role": "button"
+    },
+    {
+     "label": "Bookmark this tab",
+     "role": "button"
+    },
+    {
+     "label": "Close",
+     "role": "button"
+    },
+    {
+     "label": "Collapse navigation panel",
+     "role": "checkbox",
+     "value": "1"
+    },
+    {
+     "label": "Upgrade to Pro",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Enterprise",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Collapse details panel",
+     "role": "checkbox",
+     "value": "1"
+    },
+    {
+     "label": "Regex Editor",
+     "role": "link"
+    },
+    {
+     "label": "Text Pipeline",
+     "role": "link"
+    },
+    {
+     "label": "Library",
+     "role": "link"
+    },
+    {
+     "label": "My Workspaces",
+     "role": "link"
+    },
+    {
+     "label": "Quiz",
+     "role": "link"
+    },
+    {
+     "label": "Download desktop app",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Help",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Account",
+     "role": "pop-up button"
+    },
+    {
+     "label": "regular expressions 101",
+     "role": "link"
+    },
+    {
+     "label": "Download app",
+     "role": "pop-up button"
+    },
+    {
+     "label": "View Enterprise",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Save & Share",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Publish to Library",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Flavor: PCRE2 (PHP)",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Match",
+     "role": "link"
+    },
+    {
+     "label": "Substitution",
+     "role": "link"
+    },
+    {
+     "label": "Extraction",
+     "role": "link"
+    },
+    {
+     "label": "Unit Tests",
+     "role": "link"
+    },
+    {
+     "label": "Debugger",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Diagram PRO",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Converter",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Benchmark PRO",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Format PRO",
+     "role": "button"
+    },
+    {
+     "label": "Generate Code",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Export Matches",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Get Regex101 Pro",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Sponsor on GitHub",
+     "role": "link"
+    },
+    {
+     "label": "Allow ads",
+     "role": "link"
+    },
+    {
+     "label": "Add test string",
+     "role": "button"
+    },
+    {
+     "label": "Reference category",
+     "role": "combo box",
+     "value": "Frequently Used Tokens"
+    },
+    {
+     "label": "Explanation",
+     "role": "checkbox",
+     "value": "1"
+    },
+    {
+     "label": "Diagram",
+     "role": "checkbox",
+     "value": "0"
+    },
+    {
+     "label": "Match Information",
+     "role": "checkbox",
+     "value": "1"
+    },
+    {
+     "label": "Quick Reference",
+     "role": "checkbox",
+     "value": "1"
+    },
+    {
+     "label": "AI Assistant",
+     "role": "checkbox",
+     "value": "0"
+    },
+    {
+     "label": "Regex delimiter",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Regex options",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Copy to clipboard",
+     "role": "button"
+    },
+    {
+     "label": "Reorder Explanation",
+     "role": "button"
+    },
+    {
+     "label": "Copy explanation",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Minimize Explanation",
+     "role": "button"
+    },
+    {
+     "label": "Reorder Match Information",
+     "role": "button"
+    },
+    {
+     "label": "Export Matches",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Minimize Match Information",
+     "role": "button"
+    },
+    {
+     "label": "Reorder Quick Reference",
+     "role": "button"
+    },
+    {
+     "label": "Search reference",
+     "role": "button"
+    },
+    {
+     "label": "Minimize Quick Reference",
+     "role": "button"
+    },
+    {
+     "label": "A single character of: a, b or c [abc]",
+     "role": "pop-up button"
+    },
+    {
+     "label": "A character except: a, b or c [^abc]",
+     "role": "pop-up button"
+    },
+    {
+     "label": "A character in the range: a-z [a-z]",
+     "role": "pop-up button"
+    },
+    {
+     "label": "A character not in the range: a-z [^a-z]",
+     "role": "pop-up button"
+    },
+    {
+     "label": "A character in the range: a-z or A-Z [a-zA-Z]",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Any single character .",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Alternate - match either a or b a|b",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Any whitespace character \\s",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Any non-whitespace character \\S",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Any digit \\d",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Any non-digit \\D",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Any word character \\w",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Any non-word character \\W",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Non-capturing group (?:...)",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Capturing Group (...)",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Zero or one of a a?",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Zero or more of a a*",
+     "role": "pop-up button"
+    },
+    {
+     "label": "One or more of a a+",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Exactly 3 of a a{3}",
+     "role": "pop-up button"
+    },
+    {
+     "label": "3 or more of a a{3,}",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Between 3 and 6 of a a{3,6}",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Start of string ^",
+     "role": "pop-up button"
+    },
+    {
+     "label": "End of string $",
+     "role": "pop-up button"
+    },
+    {
+     "label": "A word boundary \\b",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Non-word boundary \\B",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Input 1",
+     "role": "tab",
+     "value": "1"
+    },
+    {
+     "label": "Tab actions",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Change regex flavor: PCRE2 (PHP)",
+     "role": "pop-up button"
+    },
+    {
+     "label": "regex railroad diagrams",
+     "role": "link"
+    },
+    {
+     "label": "Open AI Assistant",
+     "role": "button"
+    },
+    {
+     "label": "regex debugger",
+     "role": "link"
+    },
+    {
+     "label": "Regex Converter",
+     "role": "link"
+    },
+    {
+     "label": "Regular expression",
+     "role": "text area",
+     "value": "Insert your    regular expression here"
+    },
+    {
+     "label": "Test String",
+     "role": "text area",
+     "value": "Insert your test string here, drop a file, or  browse files . Add more test str…"
+    },
+    {
+     "label": "Change regex flavor: PCRE2 (PHP)",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Find",
+     "role": "button"
+    },
+    {
+     "label": "Line Separator: LF",
+     "role": "pop-up button"
+    },
+    {
+     "label": "browse files",
+     "role": "button"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "go to unit tests",
+     "expect": 38,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "open the text pipeline",
+     "expect": 22,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "show me the benchmark",
+     "expect": 42,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "take the quiz",
+     "expect": 25,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "turn this pattern into something I can paste in my program",
+     "expect": 44,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "give me another sample to check against",
+     "expect": 49,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "I want to send this regex to a coworker",
+     "expect": 32,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "change which kind of line endings it uses",
+     "expect": 104,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "find one of my other open tabs",
+     "expect": 10,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "switch to the light theme",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "undo my last edit",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "write a regex that matches email addresses",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "does backslash w include underscores",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "ambiguous",
+     "say": "open the diagram",
+     "expect": null,
+     "also": []
+    }
+   ]
+  },
+  {
+   "id": "settings",
+   "app": "System Settings",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "Search",
+     "role": "search field"
+    },
+    {
+     "label": "Go Back",
+     "role": "menu button"
+    },
+    {
+     "label": "Go Forward",
+     "role": "menu button"
+    },
+    {
+     "label": "Search",
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "More in Accessibility Settings…",
+     "role": "button"
+    },
+    {
+     "label": "Help",
+     "role": "button"
+    },
+    {
+     "label": "Light",
+     "role": "button"
+    },
+    {
+     "label": "Dark",
+     "role": "button"
+    },
+    {
+     "label": "Auto",
+     "role": "button"
+    },
+    {
+     "label": "Capsule Shape On A Rectangle With A Liquid Glass Effect",
+     "role": "button"
+    },
+    {
+     "label": "Liquid Glass Tint Amount",
+     "role": "slider"
+    },
+    {
+     "label": "Capsule Shape On A Rectangle",
+     "role": "button"
+    },
+    {
+     "label": "Multicolor",
+     "role": "button"
+    },
+    {
+     "label": "Blue",
+     "role": "button"
+    },
+    {
+     "label": "Purple",
+     "role": "button"
+    },
+    {
+     "label": "Pink",
+     "role": "button"
+    },
+    {
+     "label": "Red",
+     "role": "button"
+    },
+    {
+     "label": "Orange",
+     "role": "button"
+    },
+    {
+     "label": "Yellow",
+     "role": "button"
+    },
+    {
+     "label": "Green",
+     "role": "button"
+    },
+    {
+     "label": "Graphite",
+     "role": "button"
+    },
+    {
+     "role": "pop-up button",
+     "value": "Automatic"
+    },
+    {
+     "label": "Default",
+     "role": "button"
+    },
+    {
+     "label": "Dark",
+     "role": "button"
+    },
+    {
+     "label": "Clear",
+     "role": "button"
+    },
+    {
+     "label": "Tinted",
+     "role": "button"
+    },
+    {
+     "label": "Folder color",
+     "role": "pop-up button",
+     "value": "Automatic"
+    },
+    {
+     "role": "pop-up button",
+     "value": "Medium"
+    },
+    {
+     "role": "switch",
+     "value": "1"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "Alex Morgan, Apple Account",
+     "role": "button"
+    },
+    {
+     "label": "Family",
+     "role": "button"
+    },
+    {
+     "label": "Wi-Fi",
+     "role": "button"
+    },
+    {
+     "label": "Bluetooth",
+     "role": "button"
+    },
+    {
+     "label": "Network",
+     "role": "button"
+    },
+    {
+     "label": "VPN",
+     "role": "button"
+    },
+    {
+     "label": "Battery",
+     "role": "button"
+    },
+    {
+     "label": "General",
+     "role": "button"
+    },
+    {
+     "label": "Accessibility",
+     "role": "button"
+    },
+    {
+     "label": "Appearance",
+     "role": "button"
+    },
+    {
+     "label": "Desktop & Dock",
+     "role": "button"
+    },
+    {
+     "label": "Displays",
+     "role": "button"
+    },
+    {
+     "label": "Menu Bar",
+     "role": "button"
+    },
+    {
+     "label": "Siri",
+     "role": "button"
+    },
+    {
+     "label": "Spotlight",
+     "role": "button"
+    },
+    {
+     "label": "Always",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "label": "Auto",
+     "role": "radio button",
+     "value": "1"
+    },
+    {
+     "label": "Automatically based on mouse or trackpad",
+     "role": "radio button",
+     "value": "1"
+    },
+    {
+     "label": "When scrolling",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "label": "Always",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "label": "Jump to the next page",
+     "role": "radio button",
+     "value": "1"
+    },
+    {
+     "label": "Jump to the spot that’s clicked",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "role": "button"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "go to Bluetooth",
+     "expect": 38,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "open Wi-Fi settings",
+     "expect": 37,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "desktop and dock",
+     "expect": 45,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "make it purple",
+     "expect": 19,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "only show scroll bars while I'm actually scrolling",
+     "expect": 53,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "when I click in the scroll bar go right to that spot",
+     "expect": 56,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "use gray for my buttons and highlights",
+     "expect": 25,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "I need to change my screen resolution, take me there",
+     "expect": 46,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "take me to my iCloud stuff",
+     "expect": 35,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "change my wallpaper",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "turn the volume down",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "switch to light and make the accent color red",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "what are my folders colored right now",
+     "expect": null,
+     "also": []
+    }
+   ]
+  },
+  {
+   "id": "textedit",
+   "app": "TextEdit",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "document actions",
+     "role": "menu button"
+    },
+    {
+     "role": "text area",
+     "value": "Meeting notes for the garden project."
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "open document actions",
+     "expect": 4,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "show me what I can do with this file",
+     "expect": 4,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "open the little menu next to the file name",
+     "expect": 4,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "make this text bold",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "check the spelling",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "add a line at the end that says buy tomato seeds",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "rename this to spring garden",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "how many words are in this note",
+     "expect": null,
+     "also": []
+    }
+   ]
+  },
+  {
+   "id": "todomvc",
+   "app": "Google Chrome",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "New Tab",
+     "role": "button"
+    },
+    {
+     "label": "Back",
+     "role": "button"
+    },
+    {
+     "label": "Forward",
+     "role": "button"
+    },
+    {
+     "label": "Reload",
+     "role": "button"
+    },
+    {
+     "label": "You",
+     "role": "button"
+    },
+    {
+     "label": "Chrome",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Tab search",
+     "role": "pop-up button"
+    },
+    {
+     "label": "View site information",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Address and search bar — Ask Google or type a URL",
+     "role": "text field",
+     "value": "todomvc.com/examples/react/dist/"
+    },
+    {
+     "label": "TodoMVC: React",
+     "role": "tab",
+     "value": "1"
+    },
+    {
+     "label": "Bookmark this tab",
+     "role": "button"
+    },
+    {
+     "label": "Close",
+     "role": "button"
+    },
+    {
+     "label": "Source",
+     "role": "link"
+    },
+    {
+     "label": "Demo",
+     "role": "link"
+    },
+    {
+     "label": "Source",
+     "role": "link"
+    },
+    {
+     "label": "New Todo Input — What needs to be done?",
+     "role": "text field"
+    },
+    {
+     "label": "TodoMVC",
+     "role": "link"
+    },
+    {
+     "label": "React",
+     "role": "link"
+    },
+    {
+     "label": "Quick Start",
+     "role": "link"
+    },
+    {
+     "label": "API Reference",
+     "role": "link"
+    },
+    {
+     "label": "Philosophy",
+     "role": "link"
+    },
+    {
+     "label": "React Community",
+     "role": "link"
+    },
+    {
+     "label": "ReactJS on Stack Overflow",
+     "role": "link"
+    },
+    {
+     "label": "let us know",
+     "role": "link"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "open the API reference",
+     "expect": 23,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "click philosophy",
+     "expect": 24,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "go to the React community",
+     "expect": 25,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "show me the demo",
+     "expect": 17,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "take me to the beginner's guide",
+     "expect": 22,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "I spotted a mistake, I want to tell them",
+     "expect": 27,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "see questions other programmers have asked about this",
+     "expect": 26,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "put my cursor in the box for a new task",
+     "expect": 19,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "save this page to my favorites",
+     "expect": 14,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "mark everything as done",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "clear the finished ones",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "add buy milk to my list",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "how many things do I have left to do",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "ambiguous",
+     "say": "show me the source",
+     "expect": null,
+     "also": []
+    }
+   ]
+  },
+  {
+   "id": "weather",
+   "app": "Google Chrome",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "New Tab",
+     "role": "button"
+    },
+    {
+     "label": "Back",
+     "role": "button"
+    },
+    {
+     "label": "Forward",
+     "role": "button"
+    },
+    {
+     "label": "Reload",
+     "role": "button"
+    },
+    {
+     "label": "You",
+     "role": "button"
+    },
+    {
+     "label": "Chrome",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Tab search",
+     "role": "pop-up button"
+    },
+    {
+     "label": "View site information",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Address and search bar — Ask Google or type a URL",
+     "role": "text field",
+     "value": "weather.gov"
+    },
+    {
+     "label": "National Weather Service",
+     "role": "tab",
+     "value": "1"
+    },
+    {
+     "label": "Bookmark this tab",
+     "role": "button"
+    },
+    {
+     "label": "Close",
+     "role": "button"
+    },
+    {
+     "label": "National Weather Service",
+     "role": "link"
+    },
+    {
+     "label": "United States Department of Commerce",
+     "role": "link"
+    },
+    {
+     "label": "National Oceanic and Atmospheric Administration",
+     "role": "link"
+    },
+    {
+     "label": "HOME",
+     "role": "link"
+    },
+    {
+     "label": "FORECAST",
+     "role": "link"
+    },
+    {
+     "label": "PAST WEATHER",
+     "role": "link"
+    },
+    {
+     "label": "SAFETY",
+     "role": "link"
+    },
+    {
+     "label": "INFORMATION",
+     "role": "link"
+    },
+    {
+     "label": "EDUCATION",
+     "role": "link"
+    },
+    {
+     "label": "NEWS",
+     "role": "link"
+    },
+    {
+     "label": "SEARCH",
+     "role": "link"
+    },
+    {
+     "label": "ABOUT",
+     "role": "link"
+    },
+    {
+     "label": "Local forecast by \"City, St\" or ZIP code",
+     "role": "text field",
+     "value": "Enter location ..."
+    },
+    {
+     "label": "Go",
+     "role": "button"
+    },
+    {
+     "label": "Read More >",
+     "role": "link"
+    },
+    {
+     "label": "Location Help",
+     "role": "link"
+    },
+    {
+     "label": "Southern Florida",
+     "role": "link"
+    },
+    {
+     "label": "NE Gulf N of 26N E of 87W",
+     "role": "link"
+    },
+    {
+     "label": "E Gulf from 22N to 26N E of 87W Including Straits of Florida",
+     "role": "link"
+    },
+    {
+     "label": "NW Gulf including Stetson Bank",
+     "role": "link"
+    },
+    {
+     "label": "SW Louisiana Offshore Waters including Flower Garden Banks Marine Sanctuary",
+     "role": "link"
+    },
+    {
+     "label": "N Central Gulf N of 26N between 87W and 91W",
+     "role": "link"
+    },
+    {
+     "label": "W Central Gulf from 22N to 26N W of 94W",
+     "role": "link"
+    },
+    {
+     "label": "W Central Gulf from 22N to 26N between 91W and 94W",
+     "role": "link"
+    },
+    {
+     "label": "Central Gulf from 22Nto 26N between 87W and 91W",
+     "role": "link"
+    },
+    {
+     "label": "Atlantic from 29N to 31N W of 77W",
+     "role": "link"
+    },
+    {
+     "label": "Atlantic from 29N to 31N between 74W and 77W",
+     "role": "link"
+    },
+    {
+     "label": "Atlantic from 29N to 31N between 70W and 74W",
+     "role": "link"
+    },
+    {
+     "label": "Atlantic from 29N to 31N between 65W and 70W",
+     "role": "link"
+    },
+    {
+     "label": "Atlantic from 27N to 29N between 74W and 77W",
+     "role": "link"
+    },
+    {
+     "label": "Atlantic from 27N to 29N between 70W and 74W",
+     "role": "link"
+    },
+    {
+     "label": "Atlantic from 27N to 29N W of 77W",
+     "role": "link"
+    },
+    {
+     "label": "Atlantic from 25N to 27N E of Bahamas to 70W",
+     "role": "link"
+    },
+    {
+     "label": "Atlantic from 22N to 25N E of Bahamas to 70W",
+     "role": "link"
+    },
+    {
+     "label": "Northern Bahamas from 24N to 27N",
+     "role": "link"
+    },
+    {
+     "label": "Central Bahamas from 22N to 24N including Cay Sal Bank",
+     "role": "link"
+    },
+    {
+     "label": "NW Caribbean N of 20N E of 85W",
+     "role": "link"
+    },
+    {
+     "label": "Caribbean approaches to the Windward Passage",
+     "role": "link"
+    },
+    {
+     "label": "Atlantic S of 22N W of 70W including Approaches to the Windward Passage",
+     "role": "link"
+    },
+    {
+     "label": "Newport/Morehead City, NC",
+     "role": "link"
+    },
+    {
+     "label": "Brownsville, TX",
+     "role": "link"
+    },
+    {
+     "label": "Corpus Christi, TX",
+     "role": "link"
+    },
+    {
+     "label": "Houston/Galveston, TX",
+     "role": "link"
+    },
+    {
+     "label": "New Orleans, LA",
+     "role": "link"
+    },
+    {
+     "label": "Lake Charles, LA",
+     "role": "link"
+    },
+    {
+     "label": "Mobile, AL",
+     "role": "link"
+    },
+    {
+     "label": "Tallahassee, FL",
+     "role": "link"
+    },
+    {
+     "label": "Tampa, FL",
+     "role": "link"
+    },
+    {
+     "label": "Miami, FL",
+     "role": "link"
+    },
+    {
+     "label": "Key West, FL",
+     "role": "link"
+    },
+    {
+     "label": "Florida Keys",
+     "role": "link"
+    },
+    {
+     "label": "Miami, FL",
+     "role": "link"
+    },
+    {
+     "label": "Melbourne, FL",
+     "role": "link"
+    },
+    {
+     "label": "Jacksonville, FL",
+     "role": "link"
+    },
+    {
+     "label": "Charleston, SC",
+     "role": "link"
+    },
+    {
+     "label": "Wilmington, NC",
+     "role": "link"
+    },
+    {
+     "label": "Baltimore/Washington, DC",
+     "role": "link"
+    },
+    {
+     "label": "Wakefield, VA",
+     "role": "link"
+    },
+    {
+     "label": "Philadelphia/Mt. Holly, PA/NJ",
+     "role": "link"
+    },
+    {
+     "label": "New York, NY",
+     "role": "link"
+    },
+    {
+     "label": "Boston, MA",
+     "role": "link"
+    },
+    {
+     "label": "Gray/Portland, ME",
+     "role": "link"
+    },
+    {
+     "label": "Intra Coastal Waters from Schoodic Point ME to Stonington ME",
+     "role": "link"
+    },
+    {
+     "label": "Coastal Waters from Schoodic Point ME to Stonington ME out 25 NM",
+     "role": "link"
+    },
+    {
+     "label": "Waters from Eastport ME to Stonington ME from 25 to 40 NM",
+     "role": "link"
+    },
+    {
+     "label": "Northeast Minnesota and Northern Wisconsin",
+     "role": "link"
+    },
+    {
+     "label": "Northern Michigan",
+     "role": "link"
+    },
+    {
+     "label": "Northern Michigan",
+     "role": "link"
+    },
+    {
+     "label": "Northern Michigan",
+     "role": "link"
+    },
+    {
+     "label": "East Central Wisconsin - Green Bay",
+     "role": "link"
+    },
+    {
+     "label": "East Central Wisconsin - Green Bay",
+     "role": "link"
+    },
+    {
+     "label": "Southern and Southeastern Wisconsin",
+     "role": "link"
+    },
+    {
+     "label": "Northeastern Illinois and Northwestern Indiana - Chicago",
+     "role": "link"
+    },
+    {
+     "label": "Northern Indiana and Northwestern Ohio",
+     "role": "link"
+    },
+    {
+     "label": "Southwestern Michigan",
+     "role": "link"
+    },
+    {
+     "label": "Northeast Michigan - Gaylord",
+     "role": "link"
+    },
+    {
+     "label": "Northeast Michigan - Gaylord",
+     "role": "link"
+    },
+    {
+     "label": "Northeast Michigan - Gaylord",
+     "role": "link"
+    },
+    {
+     "label": "Southeastern Michigan - Detroit",
+     "role": "link"
+    },
+    {
+     "label": "Southeastern Michigan - Detroit",
+     "role": "link"
+    },
+    {
+     "label": "Southeastern Michigan - Detroit",
+     "role": "link"
+    },
+    {
+     "label": "Northern Ohio",
+     "role": "link"
+    },
+    {
+     "label": "Western New York - Buffalo",
+     "role": "link"
+    },
+    {
+     "label": "Western New York - Buffalo",
+     "role": "link"
+    },
+    {
+     "label": "Northern Michigan",
+     "role": "link"
+    },
+    {
+     "label": "Los Angeles, CA",
+     "role": "link"
+    },
+    {
+     "label": "San Diego, CA",
+     "role": "link"
+    },
+    {
+     "label": "San Francisco Bay Area/Monterey, CA",
+     "role": "link"
+    },
+    {
+     "label": "Eureka, CA",
+     "role": "link"
+    },
+    {
+     "label": "Medford, OR",
+     "role": "link"
+    },
+    {
+     "label": "Portland, OR",
+     "role": "link"
+    },
+    {
+     "label": "Seattle, WA",
+     "role": "link"
+    },
+    {
+     "label": "Los Angeles Area",
+     "role": "link"
+    },
+    {
+     "label": "Los Angeles Area",
+     "role": "link"
+    },
+    {
+     "label": "Los Angeles Area",
+     "role": "link"
+    },
+    {
+     "label": "Los Angeles Area",
+     "role": "link"
+    },
+    {
+     "label": "Los Angeles Area",
+     "role": "link"
+    },
+    {
+     "label": "Los Angeles Area",
+     "role": "link"
+    },
+    {
+     "label": "South Central California",
+     "role": "link"
+    },
+    {
+     "label": "San Francisco Area",
+     "role": "link"
+    },
+    {
+     "label": "Western Nevada",
+     "role": "link"
+    },
+    {
+     "label": "North Central California",
+     "role": "link"
+    },
+    {
+     "label": "Northwest California Coast",
+     "role": "link"
+    },
+    {
+     "label": "Southwest Oregon and Northern California",
+     "role": "link"
+    },
+    {
+     "label": "Northeast Oregon and Southeast Washington",
+     "role": "link"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "go to safety",
+     "expect": 22,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "Boston please",
+     "expect": 76,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "open Seattle",
+     "expect": 107,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "show me the Northern Bahamas",
+     "expect": 50,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "I want to see what it was like last month",
+     "expect": 21,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "show me the rest of that story",
+     "expect": 30,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "I can't work out how to enter where I am",
+     "expect": 31,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "find me something to teach kids about storms",
+     "expect": 24,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "give me a fresh tab",
+     "expect": 4,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "show the radar loop",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "change this to Celsius",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "get me the forecast for Boulder Colorado",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "is it going to snow tonight",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "ambiguous",
+     "say": "open Portland",
+     "expect": null,
+     "also": []
+    }
+   ]
+  },
+  {
+   "id": "wikipedia",
+   "app": "Google Chrome",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "New Tab",
+     "role": "button"
+    },
+    {
+     "label": "Back",
+     "role": "button"
+    },
+    {
+     "label": "Forward",
+     "role": "button"
+    },
+    {
+     "label": "Reload",
+     "role": "button"
+    },
+    {
+     "label": "You",
+     "role": "button"
+    },
+    {
+     "label": "Chrome",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Tab search",
+     "role": "pop-up button"
+    },
+    {
+     "label": "View site information",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Address and search bar — Ask Google or type a URL",
+     "role": "text field",
+     "value": "en.wikipedia.org/wiki/Lighthouse"
+    },
+    {
+     "label": "Lighthouse - Wikipedia",
+     "role": "tab",
+     "value": "1"
+    },
+    {
+     "label": "Bookmark this tab",
+     "role": "button"
+    },
+    {
+     "label": "Close",
+     "role": "button"
+    },
+    {
+     "label": "Jump to content",
+     "role": "link"
+    },
+    {
+     "label": "Wikipedia The Free Encyclopedia",
+     "role": "link"
+    },
+    {
+     "label": "Main menu",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Search",
+     "role": "button"
+    },
+    {
+     "label": "Banner logo Join Wikipedia Day NYC for our 26th birthday in Manhattan on Friday…",
+     "role": "link"
+    },
+    {
+     "label": "112 languages",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Search Wikipedia",
+     "role": "search field"
+    },
+    {
+     "label": "Donate",
+     "role": "link"
+    },
+    {
+     "label": "Create account",
+     "role": "link"
+    },
+    {
+     "label": "Log in",
+     "role": "link"
+    },
+    {
+     "label": "Tools",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Hide Contents",
+     "role": "button"
+    },
+    {
+     "label": "Lighthouse (disambiguation)",
+     "role": "link"
+    },
+    {
+     "label": "To get missing image descriptions, open the context menu.",
+     "role": "link"
+    },
+    {
+     "label": "lenses",
+     "role": "link"
+    },
+    {
+     "label": "beacon",
+     "role": "link"
+    },
+    {
+     "label": "navigational aid",
+     "role": "link"
+    },
+    {
+     "label": "maritime pilots",
+     "role": "link"
+    },
+    {
+     "label": "shoals",
+     "role": "link"
+    },
+    {
+     "label": "reefs",
+     "role": "link"
+    },
+    {
+     "label": "harbors",
+     "role": "link"
+    },
+    {
+     "label": "aerial navigation",
+     "role": "link"
+    },
+    {
+     "label": "edit",
+     "role": "link"
+    },
+    {
+     "label": "History of lighthouses",
+     "role": "link"
+    },
+    {
+     "label": "(Top)",
+     "role": "link"
+    },
+    {
+     "label": "History",
+     "role": "link"
+    },
+    {
+     "label": "Toggle History subsection",
+     "role": "button"
+    },
+    {
+     "label": "Technology",
+     "role": "link"
+    },
+    {
+     "label": "Toggle Technology subsection",
+     "role": "button"
+    },
+    {
+     "label": "Building",
+     "role": "link"
+    },
+    {
+     "label": "Toggle Building subsection",
+     "role": "button"
+    },
+    {
+     "label": "Article",
+     "role": "link"
+    },
+    {
+     "label": "Talk",
+     "role": "link"
+    },
+    {
+     "label": "Read",
+     "role": "link"
+    },
+    {
+     "label": "Edit",
+     "role": "link"
+    },
+    {
+     "label": "View history",
+     "role": "link"
+    },
+    {
+     "label": "Save",
+     "role": "link"
+    },
+    {
+     "label": "Hide Appearance",
+     "role": "button"
+    },
+    {
+     "label": "Roter Sand Lighthouse",
+     "role": "link"
+    },
+    {
+     "label": "Weser",
+     "role": "link"
+    },
+    {
+     "label": "North Sea",
+     "role": "link"
+    },
+    {
+     "label": "edit",
+     "role": "link"
+    },
+    {
+     "label": "ports",
+     "role": "link"
+    },
+    {
+     "label": "Ancient lighthouses",
+     "role": "link"
+    },
+    {
+     "label": "Modern construction",
+     "role": "link"
+    },
+    {
+     "label": "Lighting improvements",
+     "role": "link"
+    },
+    {
+     "label": "Optical systems",
+     "role": "link"
+    },
+    {
+     "label": "Modern lighthouses",
+     "role": "link"
+    },
+    {
+     "label": "Famous lighthouse builders",
+     "role": "link"
+    },
+    {
+     "label": "Power",
+     "role": "link"
+    },
+    {
+     "label": "Light source",
+     "role": "link"
+    },
+    {
+     "label": "Lens",
+     "role": "link"
+    },
+    {
+     "label": "Components",
+     "role": "link"
+    },
+    {
+     "label": "Design",
+     "role": "link"
+    },
+    {
+     "label": "Range lights",
+     "role": "link"
+    },
+    {
+     "label": "Location",
+     "role": "link"
+    },
+    {
+     "label": "Laser light",
+     "role": "link"
+    },
+    {
+     "label": "Light characteristics",
+     "role": "link"
+    },
+    {
+     "label": "Small",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "label": "Standard",
+     "role": "radio button",
+     "value": "1"
+    },
+    {
+     "label": "Large",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "label": "Standard",
+     "role": "radio button",
+     "value": "1"
+    },
+    {
+     "label": "Wide",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "label": "Automatic",
+     "role": "radio button",
+     "value": "0"
+    },
+    {
+     "label": "Light",
+     "role": "radio button",
+     "value": "1"
+    },
+    {
+     "label": "Dark",
+     "role": "radio button",
+     "value": "0"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "open the talk page",
+     "expect": 48,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "click view history",
+     "expect": 51,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "go to donate",
+     "expect": 23,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "hide the contents",
+     "expect": 27,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "make the article text bigger",
+     "expect": 76,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "give me light text on a black background",
+     "expect": 81,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "let the article fill more of the window",
+     "expect": 78,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "I want to read this in Spanish or something, show me what there is",
+     "expect": 21,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "jump to the people well known for building these",
+     "expect": 64,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "read this article out loud to me",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "show me a map of all of these",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "look up the Eddystone Lighthouse and open its page",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "when was the first lighthouse built",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "ambiguous",
+     "say": "take me to the history",
+     "expect": null,
+     "also": []
+    }
+   ]
+  },
+  {
+   "id": "youtube",
+   "app": "Google Chrome",
+   "split": "held",
+   "controls": [
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "role": "button"
+    },
+    {
+     "label": "New Tab",
+     "role": "button"
+    },
+    {
+     "label": "Back",
+     "role": "button"
+    },
+    {
+     "label": "Forward",
+     "role": "button"
+    },
+    {
+     "label": "Reload",
+     "role": "button"
+    },
+    {
+     "label": "You",
+     "role": "button"
+    },
+    {
+     "label": "Chrome",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Tab search",
+     "role": "pop-up button"
+    },
+    {
+     "label": "View site information",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Address and search bar — Ask Google or type a URL",
+     "role": "text field",
+     "value": "youtube.com/watch?v=jNQXAC9IVRw"
+    },
+    {
+     "label": "Me at the zoo - YouTube",
+     "role": "tab",
+     "value": "1"
+    },
+    {
+     "label": "Install YouTube",
+     "role": "button"
+    },
+    {
+     "label": "Bookmark this tab",
+     "role": "button"
+    },
+    {
+     "label": "Close",
+     "role": "button"
+    },
+    {
+     "label": "Guide",
+     "role": "button"
+    },
+    {
+     "label": "YouTube Home",
+     "role": "link"
+    },
+    {
+     "label": "Skip navigation",
+     "role": "button"
+    },
+    {
+     "label": "Search",
+     "role": "button"
+    },
+    {
+     "label": "Search with your voice",
+     "role": "button"
+    },
+    {
+     "label": "Sign in",
+     "role": "link"
+    },
+    {
+     "label": "Search",
+     "role": "combo box"
+    },
+    {
+     "label": "Settings",
+     "role": "button"
+    },
+    {
+     "label": "jawed",
+     "role": "link"
+    },
+    {
+     "label": "Top 50 Christmas Songs of All Time🎄🎁 Mariah Carey, Ariana Grande, Michael Buble…",
+     "role": "link"
+    },
+    {
+     "label": "More actions",
+     "role": "button"
+    },
+    {
+     "label": "5 Harvard Students vs 5 College Dropouts 27 minutes",
+     "role": "link"
+    },
+    {
+     "label": "More actions",
+     "role": "button"
+    },
+    {
+     "label": "Barack Obama and George W Bush Can't Stop Roasting Each other. 18 minutes",
+     "role": "link"
+    },
+    {
+     "label": "More actions",
+     "role": "button"
+    },
+    {
+     "label": "I Raised Venom as a Pet… (yes, really) 12 minutes, 57 seconds",
+     "role": "link"
+    },
+    {
+     "label": "More actions",
+     "role": "button"
+    },
+    {
+     "label": "The DUMBEST Student Answers 🥀 19 minutes",
+     "role": "link"
+    },
+    {
+     "label": "More actions",
+     "role": "button"
+    },
+    {
+     "label": "There is acting, but then there is also this.... 19 minutes",
+     "role": "link"
+    },
+    {
+     "label": "Subscribe to jawed.",
+     "role": "button"
+    },
+    {
+     "label": "Play",
+     "role": "button"
+    },
+    {
+     "label": "Autoplay is on",
+     "role": "button"
+    },
+    {
+     "label": "Subtitles/closed captions unavailable",
+     "role": "checkbox",
+     "value": "1"
+    },
+    {
+     "label": "Settings",
+     "role": "pop-up button"
+    },
+    {
+     "label": "Theater mode (t)",
+     "role": "button"
+    },
+    {
+     "label": "Full screen (f)",
+     "role": "button"
+    },
+    {
+     "label": "Share",
+     "role": "button"
+    },
+    {
+     "label": "More actions",
+     "role": "button"
+    },
+    {
+     "label": "Seek slider",
+     "role": "slider",
+     "value": "0"
+    },
+    {
+     "label": "Play (k)",
+     "role": "button"
+    },
+    {
+     "label": "Save to playlist",
+     "role": "button"
+    },
+    {
+     "label": "Channel watermark",
+     "role": "button"
+    },
+    {
+     "label": "Mute (m)",
+     "role": "button"
+    },
+    {
+     "label": "Intro",
+     "role": "button"
+    },
+    {
+     "label": "jawed",
+     "role": "link"
+    },
+    {
+     "label": "like this video along with 20,204,231 other people",
+     "role": "checkbox",
+     "value": "0"
+    },
+    {
+     "label": "Dislike this video",
+     "role": "checkbox",
+     "value": "0"
+    },
+    {
+     "label": "0 Minutes 0 Seconds of 0 Minutes 19 Seconds",
+     "role": "button"
+    }
+   ],
+   "cases": [
+    {
+     "kind": "named",
+     "say": "theater mode",
+     "expect": 42,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "subscribe to jawed",
+     "expect": 37,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "save this to a playlist",
+     "expect": 48,
+     "also": []
+    },
+    {
+     "kind": "named",
+     "say": "go full screen",
+     "expect": 43,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "give this a thumbs up",
+     "expect": 53,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "kill the sound",
+     "expect": 50,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "stop it from rolling into another video by itself",
+     "expect": 39,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "send this video to a friend",
+     "expect": 44,
+     "also": []
+    },
+    {
+     "kind": "meaning",
+     "say": "play the one about the guy with a pet Venom",
+     "expect": 32,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "download this video",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "absent",
+     "say": "jump down to the comments",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "plan",
+     "say": "search for lofi beats and play the first one",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "question",
+     "say": "how many people like this video",
+     "expect": null,
+     "also": []
+    },
+    {
+     "kind": "ambiguous",
+     "say": "open the settings",
+     "expect": null,
+     "also": []
+    }
+   ]
+  }
+ ]
+}
