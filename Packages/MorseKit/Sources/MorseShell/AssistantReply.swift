@@ -10,6 +10,8 @@ public enum AssistantReply: Equatable, Sendable {
     case look
     /// A look might help, but the user should choose it.
     case offerLook
+    /// A complete answer, and what to draw under it because a picture would make it clearer.
+    case illustrated(String, drawing: String)
 
     static let lookLine = "<look/>"
     static let offerLine = "<offer-look/>"
@@ -17,6 +19,32 @@ public enum AssistantReply: Equatable, Sendable {
     /// Morse's own words: the model never writes what the button or the offer says.
     public static let offer = "I’d need to see your screen to answer that."
     public static let offerButton = "Look at my screen"
+
+    static func instructions(mayDraw: Bool) -> String { mayDraw ? instructions + formats : instructions }
+
+    /// Chat only: a spoken request never opens a drawing over the user's work unasked.
+    private static let formats = """
+
+
+        Pick the format that makes an answer from 1 easiest to understand. The user won't ask for it, but \
+        when they do ask for something to look at, always draw it.
+        - Prose by default, and short.
+        - A small Markdown table when comparing several things on several points.
+        - A drawing under your words when seeing it helps more than reading it: amounts or a trend across three \
+        or more items or dates, how parts connect, a process with several stages, a cycle, or how something \
+        physical works. Finish the answer in words first. Then add one last line, exactly \
+        <draw>what to draw</draw>. In up to 60 words, in the user's language, start with the kind that \
+        fits, then give every label, link and number it needs. Kinds: bar chart or line chart, for one series \
+        of numbers; flow diagram, for 3 to 7 boxes joined by plain arrows, which can't carry words; \
+        illustration, for anything physical, a cycle, labeled arrows, exchanges between people or systems, or \
+        a chart with several series. Keep it simple: the fewest parts that make the point. Use only numbers the user \
+        gave, this conversation contains or your answer states. Never invent data for a chart.
+        Your words must stand on their own. Don't mention the drawing in them: it may not appear.
+        Don't draw for a single fact, a yes or no, an opinion, advice, a list of tips, writing or translating, \
+        code, one calculation, anything personal or painful, or when the user wants only words or a short \
+        answer. Don't repeat a drawing already in this conversation unless the user wants it changed; then \
+        describe the whole new drawing in the line. If a drawing would only decorate the answer, leave it out.
+        """
 
     static let instructions = """
         You are the text-only part of Morse, an assistant on the user's Mac. Answer directly in the user's \
@@ -56,6 +84,16 @@ public enum AssistantReply: Equatable, Sendable {
         } else if first == Self.lookLine || last == Self.lookLine {
             // The user's own words outrank the model's reading of them.
             self = Self.mentionsLimit(request) ? .offerLook : .look
+        } else if last.hasPrefix("<draw>") || last.hasSuffix("</draw>"),
+            let tag = reply.range(of: "<draw>", options: .backwards)
+        {
+            // Never show the line itself, even when it's cut short.
+            let words = reply[..<tag.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !words.isEmpty else { return nil }
+            let drawing = reply[tag.upperBound...].replacingOccurrences(of: "</draw>", with: "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let usable = last.hasSuffix("</draw>") && (1...1000).contains(drawing.count)
+            self = usable && !Self.refusesDrawing(request) ? .illustrated(words, drawing: drawing) : .text(words)
         } else {
             self = .text(lines.count == 1 ? first : reply.trimmingCharacters(in: .whitespacesAndNewlines))
         }
@@ -74,20 +112,40 @@ public enum AssistantReply: Equatable, Sendable {
         }
     }
 
+    /// "Just tell me, no charts" outranks the model's taste for a picture.
+    static func refusesDrawing(_ request: String) -> Bool {
+        let text = request.lowercased()
+        if text.contains(/\b(?:text only|only text|just text|words only|in words|just words)\b/) { return true }
+        let refusal = /\b(?:\w+n['’]?t|not|never|no|without|stop|avoid|skip)\b/
+        let picture = /\b(?:draw|diagram|chart|graph|visual|picture|image|illustrat|sketch|animat)/
+        return text.split(whereSeparator: { ".?!;\n".contains($0) }).contains {
+            $0.contains(refusal) && $0.contains(picture)
+        }
+    }
+
+    /// A drawing follows from the answer, so a provider that declines history can't make one.
+    static func mayDraw(_ text: String, planner: any Planner) -> Bool {
+        planner.task(text, withHistory: text + " context") != text
+    }
+
     /// One plain-text turn: no observer, executor, tool calls or screenshot. It always carries the
     /// conversation, because only the model can tell whether the request leans on it.
     public static func ask(
-        _ text: String, planner: any Planner, history: [RecentDictations.Entry]
+        _ text: String, planner: any Planner, history: [RecentDictations.Entry], mayDraw: Bool = false
     ) async throws -> Self {
+        let mayDraw = mayDraw && Self.mayDraw(text, planner: planner)
         let request = planner.task(
             text, withHistory: Chat.conversation(text, history: history, provider: planner.provider))
         var result = ""
-        for try await part in planner.plan(PlannerTurn(instructions: instructions, text: request, frame: nil)) {
+        for try await part in planner.plan(
+            PlannerTurn(instructions: instructions(mayDraw: mayDraw), text: request, frame: nil))
+        {
             try Task.checkCancellation()
             guard part.utf8.count <= 32768 - result.utf8.count else { throw Failure.invalid }
             result += part
         }
         guard let reply = Self(reading: result, to: text) else { throw Failure.invalid }
+        if case .illustrated(let words, _) = reply, !mayDraw { return .text(words) }
         return reply
     }
 

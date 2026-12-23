@@ -51,6 +51,8 @@ private struct AnswerInk: TextRenderer {
 /// Passive cues never edit the drawing, export or lesson cursor.
 struct GuidedAnswer: View {
     let visual: VisualAttachment
+    /// The answer, when it's fuller than the drawing's own caption.
+    let words: String?
     let canvas: VisualPanel
     let latest: Bool
     let previous: [VisualAttachment]
@@ -76,7 +78,11 @@ struct GuidedAnswer: View {
         let enabled = available && !systemReduced && !reduced && (initial || cue != nil)
         let start = enabled ? (cue?.time ?? canvas.guideStart?.time) : nil
         VStack(spacing: Look.Space.x8) {
-            ChatAnswer(text: AttributedString(flow.summary), animate: false)
+            if let words, displayed == visual {
+                RichChatAnswer(text: words, animate: false)
+            } else {
+                ChatAnswer(text: AttributedString(flow.summary), animate: false)
+            }
             InlineVisual(
                 visual: displayed, canvas: canvas, latest: latest, guide: enabled ? highlighted : nil,
                 current: visual.flow, previous: previous, reveal: reveal

@@ -52,7 +52,7 @@ extension DoCoordinator {
         let generation = model.assistant.selectionRevision
         session.answer(text) { [weak self, weak model] in
             guard let self, let model else { return "Stopped" }
-            let intent: AssistantIntent
+            var intent: AssistantIntent
             if let direct {
                 intent = direct
             } else {
@@ -61,6 +61,7 @@ extension DoCoordinator {
                     previous: state == .conversation || state == .drawing
                         ? history.entries.first(where: \.isAssistant)?.text : nil,
                     engine: model.intentEngine)
+                if fromChat { intent = intent.leavingDrawingToModel(text, planner: planner) }
             }
             guard !Task.isCancelled, model.assistant.selectionRevision == generation,
                 model.recent.entries.first(where: \.isAssistant)?.id == history.entries.first(where: \.isAssistant)?.id
@@ -88,7 +89,7 @@ extension DoCoordinator {
                 let reply: AssistantReply
                 do {
                     reply = try await AssistantReply.ask(
-                        text, planner: planner, history: history.entries)
+                        text, planner: planner, history: history.entries, mayDraw: fromChat)
                 } catch { return "I couldn’t finish that answer. Please try again." }
                 guard !Task.isCancelled, model.assistant.selectionRevision == generation, allowed() else {
                     return "Stopped"
@@ -99,6 +100,10 @@ extension DoCoordinator {
                 switch reply {
                 case .text(let answer):
                     record?.turn.startsTask = intent == .answer
+                    return answer
+                case .illustrated(let answer, let drawing):
+                    record?.turn.startsTask = intent == .answer
+                    offeredDrawing = (drawing, planner, allowed)
                     return answer
                 case .offerLook:
                     record?.turn.startsTask = !followsUp

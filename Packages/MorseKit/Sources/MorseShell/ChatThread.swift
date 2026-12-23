@@ -1,4 +1,5 @@
 import Foundation
+import MorseModels
 import MorseVisuals
 
 /// What a text answer knows about the conversation: the exchanges so far, and what each drawing
@@ -32,11 +33,26 @@ extension Chat {
         return nil
     }
 
+    /// The drawing a text answer wanted under it, made from that answer. Nil when no valid one came
+    /// back: the words stand alone.
+    @MainActor public static func illustration(
+        _ drawing: String, history: RecentDictations,
+        planner: any Planner, visuals: VisualSession, trace: VisualDiagnostics.Trace? = nil,
+        allowed: @MainActor () -> Bool
+    ) async -> VisualAttachment? {
+        // A bundled renderer draws it. Never a generated program for something nobody asked for.
+        let result = await visuals.respond(
+            drawing, entry: .chat, context: .fresh, history: history, planner: planner, resolvedRoute: .draw,
+            allowed: allowed, trace: trace)
+        guard case .answer(let visual) = result, !Task.isCancelled else { return nil }
+        return visual
+    }
+
     /// Whether the last thing said was the drawing or a question about it, and so "it" means the drawing.
     static func endsOnDrawing(_ history: [RecentDictations.Entry]) -> RecentDictations.Entry? {
-        guard let last = history.first(where: \.isAssistant), last.visual != nil || last.aboutDrawing == true else {
-            return nil
-        }
+        guard let last = history.first(where: \.isAssistant), last.visual != nil || last.aboutDrawing == true,
+            !last.isIllustrated
+        else { return nil }
         return last
     }
 

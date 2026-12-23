@@ -121,4 +121,72 @@ import Testing
         #expect(
             AssistantIntent.resolve(.followUp, text: "Say that again", context: .expired, prior: .clarify) == .followUp)
     }
+
+    @Test func followUpsToAnIllustratedAnswerMeanItsWords() throws {
+        var recent = RecentDictations()
+        say(&recent, "How would three servers share traffic?", "Evenly, 300 each.", minutesAgo: 1)
+        let answer = try #require(recent.entries.first)
+        let visual = try drawing()
+        let added = recent.illustrate(answer, with: visual, now: now)
+        #expect(added)
+        let entry = try #require(recent.entries.first)
+        #expect(entry.isIllustrated && entry.answer == "Evenly, 300 each." && entry.visual == visual)
+        // "Make it shorter" is about the answer. Naming the drawing still edits it.
+        #expect(VisualRoute.context(history: recent.entries, request: "Make it shorter", now: now) == .fresh)
+        #expect(VisualRoute.context(history: recent.entries, request: "Make the diagram simpler", now: now) == .drawing)
+        #expect(Chat.conversation("Why?", history: recent.entries, provider: "Test", now: now).contains("lb → B"))
+        // A drawing the user asked for still owns "it".
+        var asked = RecentDictations()
+        #expect(visual.commit("Draw a load balancer", into: &asked, at: now))
+        #expect(asked.entries.first?.isIllustrated == false)
+        #expect(VisualRoute.context(history: asked.entries, request: "Make it shorter", now: now) == .drawing)
+    }
+
+    @Test func aLateDrawingNeverLandsOnAnotherAnswer() throws {
+        var recent = RecentDictations()
+        say(&recent, "How does it work?", "Like this.", minutesAgo: 2)
+        let answer = try #require(recent.entries.first)
+        say(&recent, "And what's for lunch?", "Soup.", minutesAgo: 1)
+        let late = recent.illustrate(answer, with: try drawing(), now: now)
+        #expect(!late)
+        #expect(recent.entries.allSatisfy { $0.visual == nil })
+        recent.removeAssistant()
+        let cleared = recent.illustrate(answer, with: try drawing(), now: now)
+        #expect(!cleared)
+    }
+
+    @MainActor @Test func theDrawingIsMadeFromTheAnswerAndFailsQuietly() async throws {
+        var recent = RecentDictations()
+        recent.add("How would three servers share traffic?", app: "", answer: "Evenly, 300 each.", steps: [])
+        let good = ScriptedPlanner(pieces: [VisualFixture.drawing])
+        let visual = await Chat.illustration(
+            "Flow diagram: balancer to A, B and C", history: recent, planner: good, visuals: VisualSession(),
+            allowed: { true })
+        #expect(visual != nil)
+        let sent = try #require(good.asked.withLock { $0.last?.text })
+        #expect(sent.contains("Evenly, 300 each.") && sent.hasSuffix("Flow diagram: balancer to A, B and C"))
+        let bad = await Chat.illustration(
+            "Flow diagram", history: recent, planner: ScriptedPlanner(pieces: ["Sorry"]), visuals: VisualSession(),
+            allowed: { true })
+        #expect(bad == nil)
+        let blocked = await Chat.illustration(
+            "Flow diagram", history: recent, planner: good, visuals: VisualSession(), allowed: { false })
+        #expect(blocked == nil)
+    }
+
+    @Test func editingAnIllustrationKeepsTheAnswerItIllustrated() throws {
+        var recent = RecentDictations()
+        say(&recent, "How would three servers share traffic?", "Evenly, 300 each.", minutesAgo: 3)
+        let visual = try drawing()
+        let added = recent.illustrate(try #require(recent.entries.first), with: visual, now: now)
+        #expect(added)
+        let edit = VisualAttachment(
+            flow: try VisualFixture.decode(VisualFixture.drawing), provider: "Test", model: "scripted",
+            parent: visual.flow.revision)
+        #expect(edit.commit("Make the diagram simpler", into: &recent, at: now))
+        let turns = Chat.turns(history: recent.entries, now: now)
+        #expect(turns.map(\.reply) == ["Evenly, 300 each.", edit.flow.summary])
+        #expect(turns[0].visual == nil && turns[1].visual == edit)
+        #expect(turns[1].previousVisuals == [visual])
+    }
 }

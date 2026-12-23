@@ -1,0 +1,22 @@
+[
+  {"request": "How does a zipper work?", "expect": ["draw"]},
+  {"request": "My weight was 84, 82.5, 81.9 and 80.2 kilos over four weeks. Is that a good pace?", "expect": ["draw"]},
+  {"request": "What actually happens when I type a web address and hit enter?", "expect": ["draw"]},
+  {"request": "How does a bill become a law in the US?", "expect": ["draw"]},
+  {"request": "How does a vaccine teach the body to fight a virus?", "expect": ["draw"]},
+  {"request": "We sold 40 coffees Monday, 55 Tuesday, 38 Wednesday, 90 Thursday and 120 Friday. What stands out?", "expect": ["draw"]},
+  {"request": "How do noise cancelling headphones work?", "expect": ["draw"]},
+  {"request": "Walk me through how a neural network learns", "expect": ["draw"]},
+  {"request": "Electric, hybrid or gas for a family car? Look at price, running cost and range", "expect": ["table"]},
+  {"request": "What are the differences between Swift, Kotlin and Dart?", "expect": ["table"]},
+  {"request": "What year did the Berlin Wall fall?", "expect": ["text"]},
+  {"request": "What's a good birthday gift for my dad?", "expect": ["text"]},
+  {"request": "Reword this so it's friendlier: send me the file today", "expect": ["text"]},
+  {"request": "I feel really anxious about tomorrow", "expect": ["text"]},
+  {"request": "How many cups are in a liter?", "expect": ["text"]},
+  {"request": "Is it rude to leave a party early?", "expect": ["text"]},
+  {"request": "What does ubiquitous mean?", "expect": ["text"]},
+  {"request": "Come up with a name for a coffee shop", "expect": ["text"]},
+  {"request": "Say that again but simpler", "expect": ["text"], "earlier": [["What is inflation?", "Inflation is the rate at which the general level of prices rises, eroding purchasing power."]]},
+  {"request": "Words only please: how does a jet engine work?", "expect": ["text"]}
+]

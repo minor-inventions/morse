@@ -248,6 +248,8 @@ milliseconds, never text.
   It sends the synthetic requests in `evals/looks` to the selected provider, which can incur
   charges, and writes looks.txt. It never captures the screen. `MORSE_LOOK_LIVE="first|second"` in place of
   the set sends those requests through the real chat, on what is on screen.
+  `MORSE_LOOK_SET="$PWD/evals/visuals"` checks which answers get a drawing or a table, draws each one and
+  saves it as a PNG. `evals/visuals/fresh` holds requests the wording wasn’t tuned on.
   To check that text answers remember the conversation and its drawings, use a fresh folder with
   `MORSE_TALK_SET="$PWD/evals/conversations"` in place of the look set. It sends 30 synthetic
   conversations and writes conversation.txt.

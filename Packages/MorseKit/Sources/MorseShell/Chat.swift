@@ -18,7 +18,7 @@ public enum Chat {
         /// Nil while it runs.
         public let reply: String?
         public let interruption: RecentDictations.Interruption?
-        public let visual: VisualAttachment?
+        public fileprivate(set) var visual: VisualAttachment?
         public fileprivate(set) var previousVisuals: [VisualAttachment] = []
         /// Under way, the action anchors the timeline. Afterward the reply comes first.
         public let live: Bool
@@ -268,7 +268,14 @@ public enum Chat {
         }
         var visible = Array(turns.suffix(shown))
         if let index = visible.lastIndex(where: { $0.visual != nil }), let visual = visible[index].visual {
-            visible[index].previousVisuals = visual.ancestors(in: history)
+            let previous = visual.ancestors(in: history)
+            visible[index].previousVisuals = previous
+            // An edited drawing moves to the newest turn. An answer it illustrated keeps its words.
+            for i in visible.indices.dropLast(visible.count - index) {
+                guard let old = visible[i].visual, previous.contains(old), visible[i].reply != old.flow.summary
+                else { continue }
+                visible[i].visual = nil
+            }
         }
         return visible
     }

@@ -81,4 +81,44 @@ import Testing
         let old = #"{"route":"answer","context":"fresh","source":"chat"}"#
         #expect(try JSONDecoder().decode(RequestRoute.self, from: Data(old.utf8)).before == nil)
     }
+
+    @Test func aDrawingFollowsTheWordsAndItsLineNeverShows() {
+        let request = "How does a heat pump work?"
+        #expect(
+            AssistantReply(reading: "It moves heat.\n\n<draw>Flow diagram: Coil → Compressor</draw>", to: request)
+                == .illustrated("It moves heat.", drawing: "Flow diagram: Coil → Compressor"))
+        // Cut short, spread over lines, or empty.
+        #expect(AssistantReply(reading: "It moves heat.\n<draw>Flow dia", to: request) == .text("It moves heat."))
+        #expect(
+            AssistantReply(reading: "It moves heat.\n<draw>Flow\ndiagram</draw>", to: request)
+                == .illustrated("It moves heat.", drawing: "Flow\ndiagram"))
+        #expect(AssistantReply(reading: "It moves heat.\n<draw></draw>", to: request) == .text("It moves heat."))
+        #expect(AssistantReply(reading: "<draw>A coil</draw>", to: request) == nil)
+        for limit in [
+            "How does it work? No diagrams please", "Don't draw anything, how does it work?",
+            "Text only: how does it work",
+        ] {
+            #expect(
+                AssistantReply(reading: "It moves heat.\n<draw>A coil</draw>", to: limit) == .text("It moves heat."))
+        }
+    }
+
+    @Test func onlyChatMayAddADrawing() async throws {
+        let planner = ScriptedPlanner(pieces: ["It moves heat.\n<draw>Flow diagram: A → B</draw>"])
+        let spoken = try await AssistantReply.ask("How does it work?", planner: planner, history: [])
+        #expect(spoken == .text("It moves heat."))
+        #expect(planner.asked.withLock { $0.last?.instructions.contains("<draw>") } == false)
+        let typed = try await AssistantReply.ask("How does it work?", planner: planner, history: [], mayDraw: true)
+        #expect(typed == .illustrated("It moves heat.", drawing: "Flow diagram: A → B"))
+    }
+
+    @Test func theModelDecidesUnlessThePersonNamedSomethingVisual() {
+        let planner = ScriptedPlanner(pieces: [])
+        let guess = AssistantIntent.draw
+        #expect(guess.leavingDrawingToModel("Come up with a name for a coffee shop", planner: planner) == .answer)
+        for request in ["Draw a cat", "I'd like a logo for my shop", "Something visual about tides"] {
+            #expect(guess.leavingDrawingToModel(request, planner: planner) == .draw)
+        }
+        #expect(AssistantIntent.act.leavingDrawingToModel("Open Mail", planner: planner) == .act)
+    }
 }

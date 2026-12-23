@@ -1,4 +1,5 @@
 import Foundation
+import MorseDo
 import MorseModels
 import MorseShell
 import MorseVisuals
@@ -29,6 +30,48 @@ extension DoCoordinator {
         model.recent.add(
             question, app: "Morse", answer: reply, steps: [], requestRoute: route, aboutDrawing: true)
         if model.keepHistory { model.saveHistory() }
+    }
+
+    /// What the text model wants drawn under its answer, until its turn ends.
+    typealias OfferedDrawing = (what: String, planner: any Planner, allowed: @MainActor () -> Bool)
+
+    /// The answer is finished and saved. The next request cancels the drawing.
+    func illustrateOffer(after phase: AgentSession.Phase) {
+        guard let offer = offeredDrawing, !phase.isRunning else { return }
+        offeredDrawing = nil
+        if case .finished = phase { illustrate(offer.what, planner: offer.planner, allowed: offer.allowed) }
+    }
+
+    /// Draws under the answer just saved. The chat stays free to use meanwhile, and if the drawing
+    /// fails nothing is said: nobody asked for it.
+    func illustrate(_ what: String, planner: any Planner, allowed: @escaping @MainActor () -> Bool) {
+        // An open drawing window is the user's. A new drawing would close it.
+        guard let model, canvas.window == nil, let answer = model.recent.entries.first(where: \.isAssistant)
+        else { return }
+        refinement?.cancel()
+        let generation = model.assistant.selectionRevision
+        let draft = canvas.beginDraft(id: answer.id, inline: true)
+        refinement = Task { [weak self, weak model] in
+            guard let self, let model else { return }
+            defer { canvas.endDraft(draft) }
+            let trace = model.diagnostics.begin(
+                route: .draw, chat: true, provider: planner.provider, model: planner.model)
+            defer { trace.finish(Task.isCancelled ? .stopped : .failed) }
+            let visual = await Chat.illustration(
+                what, history: model.recent, planner: planner, visuals: visuals, trace: trace,
+                allowed: { model.assistant.selectionRevision == generation && allowed() })
+            guard let visual, !Task.isCancelled, model.assistant.selectionRevision == generation,
+                canvas.window == nil, model.recent.illustrate(answer, with: visual)
+            else { return }
+            trace.capture(visual.flow)
+            trace.finish(.committed, kind: visual.flow.scene?.kind)
+            canvas.close()
+            canvas.diagnostic = (visual.flow.revision, trace)
+            conversation.bind(visual)
+            canvas.guideStart = (visual.flow.revision, .now, true)
+            if model.keepHistory { model.saveHistory() }
+            refresh()
+        }
     }
 
     func startVisual(

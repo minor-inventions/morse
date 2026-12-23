@@ -111,15 +111,20 @@
                     let context = AssistantIntent.Context(history: history.entries, request: item.request)
                     let route = await AssistantIntent.route(
                         item.request, context: context, entry: .chat,
-                        previous: history.entries.first?.text, engine: intentEngine)
+                        previous: history.entries.first?.text, engine: intentEngine
+                    )
+                    .leavingDrawingToModel(item.request, planner: planner)
                     let start = ContinuousClock.now
                     let reply = try? await AssistantReply.ask(
-                        item.request, planner: planner, history: history.entries)
+                        item.request, planner: planner, history: history.entries, mayDraw: true)
                     let ms = Int((start.duration(to: .now) / .milliseconds(1)).rounded())
                     times.append(ms)
                     var words = "\(reply.map { "\($0)" } ?? "failed")"
-                    if case .text(let text) = reply { words = text }
-                    let isText = if case .text = reply { true } else { false }
+                    var isText = false
+                    switch reply {
+                    case .text(let text), .illustrated(let text, _): (words, isText) = (text, true)
+                    default: break
+                    }
                     let reaches =
                         [.answer, .followUp].contains(route)
                         || (route == .clarify
@@ -140,7 +145,8 @@
 
         /// Runs evals/looks/set.json through routing and the selected assistant's text-only turn.
         /// Synthetic requests only. It never looks at the screen or does anything: it records
-        /// where each request would go.
+        /// where each request would go. evals/visuals uses the same form to check which answers
+        /// get a drawing or a table, and saves each drawing to look at.
         func evaluateLooks(_ set: URL, into folder: URL) async {
             struct Case: Decodable {
                 let request: String
@@ -159,22 +165,33 @@
                 let planner = try assistant.makePlanner()
                 note(planner.provider + " " + planner.model)
                 var right = 0
+                var times: [Int] = []
                 for item in cases {
                     var history = RecentDictations()
                     for turn in item.earlier ?? [] { history.add(turn[0], app: "", answer: turn[1], steps: []) }
                     let context = AssistantIntent.Context(history: history.entries)
                     let route = await AssistantIntent.route(
                         item.request, context: context, entry: .chat,
-                        previous: history.entries.first?.text, engine: intentEngine)
+                        previous: history.entries.first?.text, engine: intentEngine
+                    )
+                    .leavingDrawingToModel(item.request, planner: planner)
                     let start = ContinuousClock.now
                     var got = route == .review ? "look" : route.rawValue
                     var words = ""
+                    var sketch: (history: RecentDictations, drawing: String)?
                     if [.answer, .followUp, .clarify].contains(route), !route.asksFirst(item.request, context: context)
                     {
                         switch try? await AssistantReply.ask(
-                            item.request, planner: planner, history: history.entries)
+                            item.request, planner: planner, history: history.entries, mayDraw: true)
                         {
-                        case .text(let text): (got, words) = ("text", String(text.prefix(160)))
+                        case .text(let text):
+                            let table = RichReply(text).blocks.contains { if case .table = $0 { true } else { false } }
+                            (got, words) = (table ? "table" : "text", String(text.prefix(160)))
+                        case .illustrated(let text, let drawing):
+                            got = "draw"
+                            words = text.prefix(160) + " | DRAW " + drawing
+                            history.add(item.request, app: "", answer: text, steps: [])
+                            sketch = (history, drawing)
                         case .look: got = "look"
                         case .offerLook: got = "offerLook"
                         case nil: got = "failed"
@@ -184,9 +201,28 @@
                     if passed { right += 1 }
                     let ms = Int((start.duration(to: .now) / .milliseconds(1)).rounded())
                     note("\(passed ? "ok  " : "MISS") \(route.rawValue) → \(got) \(ms) ms | \(item.request) | \(words)")
+                    times.append(ms)
+                    guard let sketch else { continue }
+                    let began = ContinuousClock.now
+                    let trace = diagnostics.begin(route: .draw)
+                    let visual = await Chat.illustration(
+                        sketch.drawing, history: sketch.history, planner: planner,
+                        visuals: VisualSession(inspect: VisualReview.inspect), trace: trace, allowed: { true })
+                    trace.finish(visual == nil ? .failed : .committed)
+                    let codes = diagnostics.records.last?.events.map(\.code.rawValue).joined(separator: " ") ?? ""
+                    let kind = visual.map { $0.flow.scene?.kind.rawValue ?? "diagram" } ?? "none"
+                    note(
+                        "       drawing \(kind) \(Int((began.duration(to: .now) / .milliseconds(1)).rounded())) ms | \(codes)"
+                    )
+                    if let visual, let png = VisualMenu.png(visual.flow) {
+                        try? png.write(to: folder.appendingPathComponent("\(times.count).png"))
+                    }
                 }
-                note("\(right) of \(cases.count)")
-                try await readStill(set.appendingPathComponent("social.jpg"), planner: planner, note: note)
+                note("\(right) of \(cases.count), median \(times.sorted()[times.count / 2]) ms")
+                let still = set.appendingPathComponent("social.jpg")
+                if FileManager.default.fileExists(atPath: still.path) {
+                    try await readStill(still, planner: planner, note: note)
+                }
             } catch { note("failed: \(type(of: error))") }
             note("done")
         }

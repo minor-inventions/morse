@@ -7,6 +7,11 @@ and calls VisualRoute before constructing a computer observer. File and explicit
 uses AgentSession.answer, which has no executor. A request to draw during a
 background task starts a new answer instead of correcting the computer driver.
 
+A chat answer can also ask for a drawing under its own words (`AssistantReply.illustrated`). The words
+are saved first. The drawing then runs in the background with the bundled renderers, never a generated
+program, and joins that entry only while it is still the last thing said. Follow-ups mean the words
+unless they name the drawing.
+
 VisualSession checks the front app, secure input and focused role. A drawing
 request starts with text only. A provider that declines history does not receive
 an earlier drawing. The conversation's newest drawing, provider, model and

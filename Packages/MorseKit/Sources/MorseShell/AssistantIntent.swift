@@ -65,6 +65,18 @@ public enum AssistantIntent: String, Equatable, Sendable {
         return (context == .drawing || context == .expired) && !Self.isQuestion(text)
     }
 
+    /// The local classifier can take "come up with a name" for a drawing. When the user's own words
+    /// name nothing visual, the text model decides, since it can answer, draw or do both.
+    public func leavingDrawingToModel(_ text: String, planner: any Planner) -> Self {
+        guard self == .draw, Self.direct(text, context: .fresh, entry: .chat) != .draw,
+            AssistantReply.mayDraw(text, planner: planner),
+            !text.lowercased().contains(
+                /\b(?:draw|sketch|diagram|chart|graph|plot|visual|picture|image|illustrat|animat|poster|logo|icon|3d|map|model|simulat|interactive|slider)/
+            )
+        else { return self }
+        return .answer
+    }
+
     /// Any sentence that asks for words back, not a change. "Can you fix it?" is still a change.
     private static func isQuestion(_ text: String) -> Bool {
         text.split(whereSeparator: { ".?!;\n".contains($0) }).contains {
