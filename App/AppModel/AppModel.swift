@@ -296,6 +296,8 @@ final class AppModel {
                     Task { await evaluateConversation(URL(fileURLWithPath: set), into: folder) }
                 } else if let set = ProcessInfo.processInfo.environment["MORSE_MEMORY_SET"] {
                     Task { await evaluateMemory(URL(fileURLWithPath: set), into: folder) }
+                } else if let set = ProcessInfo.processInfo.environment["MORSE_REQUEST_SET"] {
+                    Task { await evaluateRequests(URL(fileURLWithPath: set), into: folder) }
                 } else if let set = ProcessInfo.processInfo.environment["MORSE_LOOK_SET"] {
                     Task { await evaluateLooks(URL(fileURLWithPath: set), into: folder) }
                 }

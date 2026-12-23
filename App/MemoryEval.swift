@@ -61,7 +61,7 @@
                     .leavingDrawingToModel(item.request, planner: planner)
                     let reaches =
                         [.answer, .followUp].contains(route)
-                        || (route == .clarify && !route.asksFirst(item.request, context: context))
+                        || route == .clarify
                     let start = ContinuousClock.now
                     let got = try? await AssistantReply.converse(
                         item.request, planner: planner, history: history.entries,

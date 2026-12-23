@@ -236,7 +236,8 @@ final class DoCoordinator {
     /// `followsUp` sends the conversation along: "no, the other one" says nothing by itself.
     func start(
         _ task: String, released: ContinuousClock.Instant, answering: Bool = false, fromChat: Bool = false,
-        resolved: RequestRoute? = nil, question: String? = nil, followsUp: Bool = false
+        resolved: RequestRoute? = nil, question: String? = nil, followsUp: Bool = false,
+        fromReply: Bool = false
     ) {
         refinement?.cancel()
         guard let model, let planner else { return }
@@ -271,7 +272,8 @@ final class DoCoordinator {
         choices = nil
         let shortcuts = !answering && !reviewing
         let request = Self.singleRequest(
-            question ?? task, answering: answering, planner: planner, history: model.recent.entries)
+            question ?? task, answering: answering, fromReply: fromReply, planner: planner,
+            history: model.recent.entries)
         record =
             request.local ? nil : (Chat.Live(id: model.recent.nextID, request: task, steps: []), FrontApp.current())
         record?.turn.requestRoute = decision
@@ -299,6 +301,8 @@ final class DoCoordinator {
                 turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace,
                 quick: shortcuts, appSearch: model.appSearch(opener), richAnswer: fromChat, showFiles: model.fileLookup)
         }
+        // A text turn that hands over is already thinking about this request, so no phase change starts the watch.
+        if drive, session.phase.isRunning { takeover.watch() }
     }
 
     private func said(_ text: String) {

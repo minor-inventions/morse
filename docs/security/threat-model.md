@@ -620,8 +620,11 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   is captured between requests or while a password is in front. The first look waits for local routing after transcription.
   A text-only answer has no observer either. Its model can ask for a look, which
   Morse runs with the same privacy checks and an executor that refuses all input
-  (`AssistantReply.swift`, `ReviewExecutor.swift`). Text in the conversation could provoke an
-  unneeded look, never an action. Diagram generation has no observer or executor. It checks the front app, secure input
+  (`AssistantReply.swift`, `ReviewExecutor.swift`). The model can also
+  reply that the user wants something done, which starts a task. Text in the conversation, such as a
+  page Morse read aloud earlier, could provoke that wrongly. It can't choose the task: that is
+  always the user's latest message, and steps that could send, delete or pay still wait on the
+  countdown. A message that may be pasted (over 400 characters, or with a line break) waits for a click. A short pasted line doesn't. Diagram generation has no observer or executor. It checks the front app, secure input
   and focused role before sending text to the chosen provider. Edits require the current
   in-memory revision and provider selection. Selection or credential changes invalidate
   that revision. The bounded JSON decoder accepts graph records and native scene data.

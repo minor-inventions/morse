@@ -7,13 +7,14 @@ import MorseVisuals
 
 extension DoCoordinator {
     static func singleRequest(
-        _ task: String, answering: Bool, planner: any Planner, history: @autoclosure () -> [RecentDictations.Entry]
+        _ task: String, answering: Bool, fromReply: Bool = false, planner: any Planner,
+        history: @autoclosure () -> [RecentDictations.Entry]
     ) -> (text: String, local: Bool) {
         if !answering {
             if FileRequest.parse(task) != nil { return (task, true) }
             if QuickCommand.parse(task) != nil { return (task, false) }
         }
-        return (planner.task(task, withHistory: Chat.task(task, history: history())), false)
+        return (planner.task(task, withHistory: Chat.task(task, history: history(), fromReply: fromReply)), false)
     }
 
     /// The calendar for a request: none with `just do-suite --screen-only`, which measures the
@@ -91,22 +92,16 @@ extension DoCoordinator {
             record?.turn.requestRoute = decision
             switch intent {
             case .local, .review, .act, .continueAction:
-                guard allowed() else { return "Check the focused field before asking again." }
+                guard allowed() else { return VisualSession.withheld }
                 drawing = false
                 drive = requestedDrive
                 start(text, released: released, fromChat: fromChat, resolved: decision)
                 return "Stopped"
-            case .clarify where intent.asksFirst(text, context: state):
-                drawing = false
-                record?.turn.startsTask = true
-                return AssistantIntent.startsContentTurn(text)
-                    ? "Should I make this here in chat or in a specific app? Please include the request and destination."
-                    : "Do you mean the drawing or something on your Mac? Please name the target."
             case .answer, .followUp, .clarify:
                 if intent == .followUp && original == .explain && inline != nil {
                     return handoff(.explain, decision)
                 }
-                guard allowed() else { return "Check the focused field before asking again." }
+                guard allowed() else { return VisualSession.withheld }
                 let exchange: AssistantReply.Exchange
                 do {
                     exchange = try await AssistantReply.converse(
@@ -135,6 +130,20 @@ extension DoCoordinator {
                     record?.turn.startsTask = !followsUp
                     offeredLook = .init(question: text, before: intent)
                     return AssistantReply.offer
+                case .offerAct:
+                    // The click needs what came before: "the second one" says nothing by itself.
+                    record?.turn.startsTask = !Chat.goesOn(history.entries)
+                    offeredLook = .init(question: text, before: intent, acts: true)
+                    return AssistantReply.actOffer
+                case .act:
+                    drive = requestedDrive
+                    // The task goes with the conversation the reply saw: "yes" says nothing by itself.
+                    start(
+                        text, released: released, fromChat: fromChat,
+                        resolved: RequestRoute(
+                            Chat.goesOn(history.entries) ? .continueAction : .act, context: state,
+                            fromChat: fromChat, before: intent), fromReply: true)
+                    return "Stopped"
                 case .look:
                     drive = requestedDrive
                     start(
@@ -156,7 +165,7 @@ extension DoCoordinator {
         return true
     }
 
-    /// The offered button: the same read-only look, now that the user has chosen it. It follows
+    /// The offered button: the same read-only look or task, now that the user has chosen it. It follows
     /// the offer, whose own entry says whether anything before it belongs.
     func look(_ offer: Chat.Choices.Look) {
         guard AppDefaults.launch.acceptsInput, let model, takesRequests, !session.phase.isRunning,
@@ -170,8 +179,9 @@ extension DoCoordinator {
         }
         model.chatFollowsRun = true
         start(
-            AssistantReply.offerButton, released: .now, fromChat: true,
-            resolved: RequestRoute(.review, context: .conversation, fromChat: true, before: offer.before),
-            question: offer.question, followsUp: true)
+            offer.acts ? AssistantReply.actButton : AssistantReply.offerButton, released: .now, fromChat: true,
+            resolved: RequestRoute(
+                offer.acts ? .continueAction : .review, context: .conversation, fromChat: true, before: offer.before),
+            question: offer.question, followsUp: true, fromReply: offer.acts)
     }
 }

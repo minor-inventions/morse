@@ -55,16 +55,6 @@ public enum AssistantIntent: String, Equatable, Sendable {
             || words.contains(/^(?:wait|pause|hold on|go on|say more|and then|why is that)\b/)
     }
 
-    /// A text-only turn can work out an unclear request itself: it can answer, ask, or say it
-    /// needs a look. Morse asks only where the choice is between places to work, such as the
-    /// drawing or the Mac.
-    public func asksFirst(_ text: String, context: Context) -> Bool {
-        guard self == .clarify else { return false }
-        if Self.startsContentTurn(text) { return true }
-        // A question changes nothing, and the text turn knows the drawing.
-        return (context == .drawing || context == .expired) && !Self.isQuestion(text)
-    }
-
     /// The local classifier can take "come up with a name" for a drawing. When the user's own words
     /// name nothing visual, the text model decides, since it can answer, draw or do both.
     public func leavingDrawingToModel(_ text: String, planner: any Planner) -> Self {
@@ -75,15 +65,6 @@ public enum AssistantIntent: String, Equatable, Sendable {
             )
         else { return self }
         return .answer
-    }
-
-    /// Any sentence that asks for words back, not a change. "Can you fix it?" is still a change.
-    private static func isQuestion(_ text: String) -> Bool {
-        text.split(whereSeparator: { ".?!;\n".contains($0) }).contains {
-            IntentPrior.normalized(String($0)).contains(
-                /^(?:(?:and|but|so|wait)[, ]+)?(?:what|why|how|which|who|when|is|are|was|were|does|did|explain|tell me|add up|total|count|compare|summarize|list)\b/
-            )
-        }
     }
 
     /// A request to produce content can start a new turn while a background
