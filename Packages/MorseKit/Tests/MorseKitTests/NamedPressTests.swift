@@ -65,6 +65,8 @@ import Testing
         #expect(NamedPress.control("click ok", on: Self.sight([("button", "OK")])) != nil)
         let below = Self.sight([("button", "OK")], frames: [1: CGRect(x: 10, y: 850, width: 80, height: 18)])
         #expect(NamedPress.control("click ok", on: below) == nil)
+        let sliver = Self.sight([("button", "OK")], frames: [1: CGRect(x: 10, y: 799, width: 80, height: 1)])
+        #expect(NamedPress.control("click ok", on: sliver) == nil)
         var partial = Self.sight([("button", "OK")])
         partial.readEveryControl = false
         #expect(NamedPress.control("click ok", on: partial) == nil)

@@ -879,9 +879,9 @@ in your browser. With a password showing, nothing opens.
 
 A request that only presses something by its name (“click the Archive button”, “press Reply”)
 is matched on this Mac: Morse looks once and presses it without asking the planner. It has to be
-the whole name of one button, link or other control that Morse can see and that is turned on. If
-anything else on screen has the same name, if Morse couldn't read every control, or if the
-request says anything more, the planner decides as usual. “Press Return” and other key names go
+the whole name of one button, link or other control that's in view in the front window and turned
+on. If anything else in that window has the same name, if Morse couldn't read every control, or if
+the request says anything more, the planner decides as usual. “Press Return” and other key names go
 to the planner too. The same safety check runs first, so a Send button still counts down.
 Morse says what it pressed and doesn't look again to see what the press did.
 

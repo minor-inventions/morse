@@ -94,6 +94,10 @@ public struct MacExecutor: CommandExecutor {
             guard let window = window(at: middle), window.pid == observation.pid, !window.isPrivate else {
                 throw StepRefusal("#\(number) doesn't take a press, and another window covers it")
             }
+            // The gate judged this control, so the click may land on nothing else: not a banner over it.
+            guard try await controls.reaches(number, at: middle, in: observation) else {
+                throw StepRefusal("#\(number) doesn't take a press, and something may cover it: click what you see")
+            }
             try await input.click(at: middle, button: .left, count: 1)
             return "clicked #\(number)"
         case .focus(let number):
@@ -226,6 +230,8 @@ public struct MacExecutor: CommandExecutor {
 public protocol ControlActing: Sendable {
     /// False when the control doesn't take a press; throws when it can't be found.
     func press(_ number: Int, in observation: Sight) async throws -> Bool
+    /// Whether a click at `point` lands on the control.
+    func reaches(_ number: Int, at point: CGPoint, in observation: Sight) async throws -> Bool
     func focus(_ number: Int, in observation: Sight) async throws
     /// False when the field doesn't take a value, or didn't keep it.
     func set(_ number: Int, to text: String, in observation: Sight) async throws -> Bool
@@ -260,6 +266,12 @@ public struct AccessibilityControls: ControlActing {
         }
         guard result == .success else { throw StepRefusal("#\(number) didn't respond") }
         return true
+    }
+
+    public func reaches(_ number: Int, at point: CGPoint, in observation: Sight) async throws -> Bool {
+        let element = try handle(number, observation)
+        guard let pid = observation.pid else { return false }
+        return try await ScreenReader.reaches(element, at: point, pid: pid)
     }
 
     public func focus(_ number: Int, in observation: Sight) async throws {

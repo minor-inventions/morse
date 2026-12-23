@@ -630,7 +630,8 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   name before an exclusive write. Clipboard and Desktop copies are outside retention.
   Key down also sends public catalog requests for OpenRouter or one `HEAD` to the planner's provider root, for a ChatGPT plan as for a key,
   with no key, request, screen or cookie. A numbered control whose name changed since the look
-  is refused, since the gate judged it by the name it was read with. After input, the next
+  is refused, since the gate judged it by the name it was read with. One that doesn't take a
+  press is clicked in its middle, after asking the app that the click reaches it and nothing over it. After input, the next
   look waits for the screen to settle (`Settle.swift`). In Background mode, `WindowWatch.swift`
   can watch the same foreground window briefly. The fallback checks the display. Both compare
   small grayscale samples locally, check for private screens and keep the samples in memory
@@ -655,7 +656,7 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   receives a new observation. The planner judges the outcome and can be wrong.
   A request that is only a press and one control's whole name skips the planner
   (`NamedPress.swift`): the words are the user's, but the name is matched against untrusted
-  labels, so a page can name its own control to match. Anything else on screen with that name,
+  labels, so a page can name its own control to match. Anything else in the window with that name,
   or an incomplete read, sends the request to the planner. The press goes through the same gate,
   and the run ends without a second observation.
   Each command still goes through the gate. Before every step that could commit (a

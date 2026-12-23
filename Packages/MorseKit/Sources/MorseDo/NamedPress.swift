@@ -102,7 +102,9 @@ enum NamedPress {
 
 extension Sight {
     /// Whether the user can see `control`: its middle is on the display, and in the window when known.
+    /// A browser can leave one scrolled out of view as a sliver at the window's edge.
     fileprivate func shows(_ control: AppControl) -> Bool {
+        guard control.frame.width > 2, control.frame.height > 2 else { return false }
         let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
         if let windowFrame, !windowFrame.contains(middle) { return false }
         return geometry?.display.contains(middle) != false

@@ -30,9 +30,13 @@ private final class RecordedControls: ControlActing, Sendable {
     let sets: Bool
     let selects: Bool
     let holds: Bool
+    let reached: Bool
 
-    init(presses: Bool = true, sets: Bool = true, selects: Bool = false, holds: Bool = false) {
+    init(
+        presses: Bool = true, sets: Bool = true, selects: Bool = false, holds: Bool = false, reached: Bool = true
+    ) {
         self.presses = presses
+        self.reached = reached
         self.sets = sets
         self.selects = selects
         self.holds = holds
@@ -42,6 +46,8 @@ private final class RecordedControls: ControlActing, Sendable {
         calls.withLock { $0.append("press #\(number)") }
         return presses
     }
+
+    func reaches(_ number: Int, at point: CGPoint, in observation: Sight) async throws -> Bool { reached }
 
     func focus(_ number: Int, in observation: Sight) async throws {
         calls.withLock { $0.append("focus #\(number)") }
@@ -163,6 +169,13 @@ private func observation() -> Sight {
             CuaWindowRef(pid: 9, id: 3, bounds: CGRect(x: 0, y: 150, width: 100, height: 100)), at: 0)
         await #expect(throws: StepRefusal("#7 doesn't take a press, and another window covers it")) {
             _ = try await executor(input, controls: RecordedControls(presses: false), windows: covered)
+                .perform(.pressControl(7), on: observation())
+        }
+        // Nor through a banner of its own page.
+        await #expect(
+            throws: StepRefusal("#7 doesn't take a press, and something may cover it: click what you see")
+        ) {
+            _ = try await executor(input, controls: RecordedControls(presses: false, reached: false))
                 .perform(.pressControl(7), on: observation())
         }
         await #expect(throws: StepRefusal("#7 isn't a text field: press it, or type into a field")) {

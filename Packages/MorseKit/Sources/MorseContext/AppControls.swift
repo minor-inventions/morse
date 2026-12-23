@@ -95,7 +95,8 @@ public enum AppControls {
             } else if let control = control(element, role: role, number: controls.count + 1) {
                 handles?.keep(element, as: control.number, pid: pid)
                 controls.append(control)
-            } else if ScreenReader.frame(of: element) == nil {
+            } else if ScreenReader.frame(of: element).map({ $0.width > 0 && $0.height > 0 }) != false {
+                // One with no size can't be seen; any other was lost to a failed read.
                 whole = false
             }
             guard let children = ScreenReader.readChildren(of: element) else {
@@ -164,7 +165,7 @@ extension AppControls {
 
         func keep(other element: AXUIElement) { lock.withLock { others.append(element) } }
 
-        /// Whether anything on screen besides the controls has a name that `matches`: a sidebar
+        /// Whether anything in the window besides the controls has a name that `matches`: a sidebar
         /// row "Archive" next to the button. What's inside `control` is the control's own text.
         /// True as well when it can't be told in time.
         public func isNamed(
