@@ -23,6 +23,7 @@ import Testing
             "Don't look at my screen, but what do my messages say?", "Without reading my screen, what's new?",
             "Never check my messages",
             "Do not capture my display; what time is my first meeting tomorrow?",
+            "No screenshots, tell me what Sam said in Messages",
             "No screenshots of my screen please, but any new emails?", "You can’t use my screen. What did Sam say?",
         ] {
             #expect(AssistantReply(reading: "<look/>", to: request) == .offerLook)
