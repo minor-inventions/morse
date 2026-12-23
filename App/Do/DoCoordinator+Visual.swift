@@ -39,7 +39,9 @@ extension DoCoordinator {
         refinement?.cancel()
         canvas.emphasis = nil
         let history = model.recent
-        let context = VisualRoute.context(history: history.entries, request: text)
+        // A retry already names its drawing, however long ago it was made.
+        let context =
+            retry == nil ? VisualRoute.context(history: history.entries, request: text) : VisualRoute.Context.drawing
         let last = Chat.drawing(in: history.entries)?.visual
         let inline = context == .drawing && last?.flow.revision == editableRevision ? last?.flow : nil
         let diagnostics = model.diagnostics
@@ -104,7 +106,9 @@ extension DoCoordinator {
         route: VisualRoute, decision: RequestRoute, retry: UUID? = nil, allowed: @escaping @MainActor () -> Bool
     ) -> Bool {
         let history = model.recent
-        let context = VisualRoute.context(history: history.entries, request: text)
+        // A retry already names its drawing, however long ago it was made.
+        let context =
+            retry == nil ? VisualRoute.context(history: history.entries, request: text) : VisualRoute.Context.drawing
         let last = Chat.drawing(in: history.entries)?.visual
         let inline = context == .drawing && last?.flow.revision == editableRevision ? last?.flow : nil
         let diagnostics = model.diagnostics
