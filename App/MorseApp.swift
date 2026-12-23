@@ -160,6 +160,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     weak var model: AppModel?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+            MailSearchSpike.startIfAsked()  // PROTOTYPE, spike/mail-search
+        #endif
         NotificationCenter.default.addObserver(
             self, selector: #selector(windowWillClose(_:)), name: NSWindow.willCloseNotification, object: nil)
     }

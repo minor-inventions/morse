@@ -81,6 +81,7 @@ targets:
         LSApplicationCategoryType: public.app-category.productivity
         NSPhotoLibraryUsageDescription: Morse searches photos, screenshots, videos and their audio on this Mac. It never edits your library or uploads media for indexing.
         NSMicrophoneUsageDescription: Morse transcribes dictation and spoken Assistant requests on this Mac.
+        NSAppleEventsUsageDescription: SPIKE ONLY. Morse finds a message in Mail and opens a reply draft. It never sends.
         # Plain http only to servers on this Mac (Ollama at http://localhost:11434). Everything else stays https.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
@@ -101,6 +102,7 @@ targets:
       properties:
         com.apple.security.device.audio-input: true
         com.apple.security.personal-information.photos-library: true
+        com.apple.security.automation.apple-events: true
     settings:
       base:
         SWIFT_OBJC_BRIDGING_HEADER: App/Glass.h
