@@ -136,18 +136,22 @@ public enum AssistantReply: Equatable, Sendable {
         let mayDraw = mayDraw && Self.mayDraw(text, planner: planner)
         let request = planner.task(
             text, withHistory: Chat.conversation(text, history: history, provider: planner.provider))
-        var result = ""
-        for try await part in planner.plan(
-            PlannerTurn(instructions: instructions(mayDraw: mayDraw), text: request, frame: nil))
-        {
-            try Task.checkCancellation()
-            guard part.utf8.count <= 32768 - result.utf8.count else { throw Failure.invalid }
-            result += part
-        }
+        let result = try await complete(
+            PlannerTurn(instructions: instructions(mayDraw: mayDraw), text: request, frame: nil), planner: planner)
         guard let reply = Self(reading: result, to: text) else { throw Failure.invalid }
         if case .illustrated(let words, _) = reply, !mayDraw { return .text(words) }
         return reply
     }
 
-    private enum Failure: Error { case invalid }
+    static func complete(_ turn: PlannerTurn, planner: any Planner) async throws -> String {
+        var result = ""
+        for try await part in planner.plan(turn) {
+            try Task.checkCancellation()
+            guard part.utf8.count <= 32768 - result.utf8.count else { throw Failure.invalid }
+            result += part
+        }
+        return result
+    }
+
+    enum Failure: Error { case invalid }
 }

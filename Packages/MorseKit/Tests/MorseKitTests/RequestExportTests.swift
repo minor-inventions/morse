@@ -56,7 +56,11 @@ import Testing
         #expect(after.dropFirst().map(\.id) == before.map(\.id))
         #expect(after.last?.decision == nil)
         #expect(after[1].decision?.source == "chat")
-        #expect(RequestExport.available(in: restored, now: now + RecentDictations.maxAge + 60).isEmpty)
+        #expect(RequestExport.available(in: restored, now: now + RecentDictations.chatAgeDefault + 60).isEmpty)
+        restored.startPrivateChat()
+        restored.add("Private question", app: "", answer: "Response")
+        #expect(RequestExport.available(in: restored).isEmpty)
+        restored.endPrivateChat()
         restored.removeAssistant()
         #expect(RequestExport.available(in: restored).isEmpty)
     }

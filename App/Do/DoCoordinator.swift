@@ -27,7 +27,7 @@ final class DoCoordinator {
     var choices: Chat.Choices?
     /// The question the text model couldn't answer without a look, until its turn ends.
     @ObservationIgnored var offeredLook: Chat.Choices.Look?
-    @ObservationIgnored var offeredDrawing: OfferedDrawing?
+    @ObservationIgnored var offered = Offers()
     /// The request under way, the steps shown for it, and the app in front when it began:
     /// for the chat's history once it ends.
     var record: (turn: Chat.Live, front: FrontApp?)?
@@ -323,7 +323,7 @@ final class DoCoordinator {
         defer {
             interruptedCaption = nil
             offeredLook = nil
-            illustrateOffer(after: phase)
+            settleOffers(after: phase)
         }
         if case .stopped = phase, drawing {
             switch drawingRoute {

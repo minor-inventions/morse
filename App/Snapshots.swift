@@ -89,15 +89,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             log.notice(
                 "settings: app active \(NSApp.isActive), window key \(window.isKeyWindow), in front of every app \(frontmost(window)), resizable \(window.styleMask.contains(.resizable)), frame \(NSStringFromRect(window.frame), privacy: .public), min \(NSStringFromSize(window.minSize), privacy: .public), max \(NSStringFromSize(window.maxSize), privacy: .public)"
             )
-            for (name, contrast, dark) in Look.snapshotLooks {
-                Look.snapshotLook(contrast: contrast, dark: dark)
-                for section in SettingsView.Section.allCases {
-                    MainWindow.settings.show(section)
-                    try? await Task.sleep(for: .milliseconds(600))
-                    save(window, to: folder.appendingPathComponent("settings-\(section.rawValue)\(name).png"))
-                }
-            }
-            Look.snapshotLook(contrast: false, dark: nil)
+            await shootSections(window, into: folder)
             await shootUpdates(window, into: folder)
 
             MainWindow.settings.show(.shortcuts)

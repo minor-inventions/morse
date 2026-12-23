@@ -115,8 +115,9 @@
                     )
                     .leavingDrawingToModel(item.request, planner: planner)
                     let start = ContinuousClock.now
-                    let reply = try? await AssistantReply.ask(
-                        item.request, planner: planner, history: history.entries, mayDraw: true)
+                    let reply = try? await AssistantReply.converse(
+                        item.request, planner: planner, history: history.entries, memory: .init(.on), mayDraw: true
+                    ).reply
                     let ms = Int((start.duration(to: .now) / .milliseconds(1)).rounded())
                     times.append(ms)
                     var words = "\(reply.map { "\($0)" } ?? "failed")"
@@ -181,9 +182,9 @@
                     var sketch: (history: RecentDictations, drawing: String)?
                     if [.answer, .followUp, .clarify].contains(route), !route.asksFirst(item.request, context: context)
                     {
-                        switch try? await AssistantReply.ask(
-                            item.request, planner: planner, history: history.entries, mayDraw: true)
-                        {
+                        switch try? await AssistantReply.converse(
+                            item.request, planner: planner, history: history.entries, memory: .init(.on), mayDraw: true
+                        ).reply {
                         case .text(let text):
                             let table = RichReply(text).blocks.contains { if case .table = $0 { true } else { false } }
                             (got, words) = (table ? "table" : "text", String(text.prefix(160)))

@@ -83,6 +83,7 @@ struct SettingsView: View {
         case .accounts: ProvidersSettingsView(model: model)
         case .assistantModels: ModelPicker(model: model, task: .assistant, changingAssistant: true)
         case .macAccess: AssistantAccessSettings(model: model)
+        case .memory: MemorySettings(model: model)
         case .updates: UpdateSettings(updates: updates)
         case .local: LocalModelList(model: model)
         case .search: FileSettings(model: model)

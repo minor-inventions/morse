@@ -86,10 +86,11 @@ extension DoCoordinator {
                     return handoff(.explain, decision)
                 }
                 guard allowed() else { return "Check the focused field before asking again." }
-                let reply: AssistantReply
+                let exchange: AssistantReply.Exchange
                 do {
-                    reply = try await AssistantReply.ask(
-                        text, planner: planner, history: history.entries, mayDraw: fromChat)
+                    exchange = try await AssistantReply.converse(
+                        text, planner: planner, history: history.entries, memory: model.memory(spoken: !fromChat),
+                        mayDraw: fromChat)
                 } catch { return "I couldn’t finish that answer. Please try again." }
                 guard !Task.isCancelled, model.assistant.selectionRevision == generation, allowed() else {
                     return "Stopped"
@@ -97,13 +98,17 @@ extension DoCoordinator {
                 drawing = false
                 // A standalone question stays one when it turns into a look.
                 let followsUp = intent != .answer && state == .conversation
-                switch reply {
+                offered = Offers()
+                if !exchange.change.isEmpty || exchange.recalled > 0 {
+                    offered.memory = (exchange.change, exchange.recalled)
+                }
+                switch exchange.reply {
                 case .text(let answer):
                     record?.turn.startsTask = intent == .answer
                     return answer
                 case .illustrated(let answer, let drawing):
                     record?.turn.startsTask = intent == .answer
-                    offeredDrawing = (drawing, planner, allowed)
+                    offered.drawing = (drawing, planner, allowed)
                     return answer
                 case .offerLook:
                     record?.turn.startsTask = !followsUp

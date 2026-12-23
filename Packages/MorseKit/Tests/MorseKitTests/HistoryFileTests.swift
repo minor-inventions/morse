@@ -34,7 +34,7 @@ struct HistoryFileTests {
         #expect(file.load(now: nine + 120) == recent)
     }
 
-    @Test("Complete typing text is removed with the chat, with all history, and at both retention limits")
+    @Test("Typed text is removed after a week, with the chat, with all history, and at the limit")
     func typingRetention() throws {
         var recent = RecentDictations()
         let full = "Typing “A draft with a private tail”"
@@ -44,7 +44,8 @@ struct HistoryFileTests {
         #expect(file.load(now: nine + 2).entries.last?.fullTyping == [0: full])
         #expect(file.load(now: nine + RecentDictations.maxAge + 1).entries.allSatisfy { $0.fullTyping == nil })
         let onDisk = try JSONDecoder().decode([RecentDictations.Entry].self, from: Data(contentsOf: file.url))
-        #expect(onDisk.map(\.text) == ["Keep this"])
+        #expect(onDisk.map(\.text) == ["Keep this", "Reply"])
+        #expect(onDisk.last?.steps == [])
         #expect(try !String(contentsOf: file.url, encoding: .utf8).contains("private tail"))
         try file.save(recent, now: nine + 60)
         var cleared = recent
@@ -55,7 +56,7 @@ struct HistoryFileTests {
         try file.save(recent, now: nine + 60)
         try file.clear()
         #expect(file.load(now: nine + 2).entries.isEmpty)
-        for _ in 0..<RecentDictations.limit { recent.add("Hello", app: "Notes", at: nine + 2) }
+        for _ in 0..<RecentDictations.limit { recent.add("Hi", app: "", at: nine + 2, answer: "Hello") }
         #expect(recent.entries.allSatisfy { $0.fullTyping == nil })
         try file.save(recent, now: nine + 60)
         #expect(try !String(contentsOf: file.url, encoding: .utf8).contains("private tail"))
@@ -63,7 +64,7 @@ struct HistoryFileTests {
         #expect(recent.entries.isEmpty)
     }
 
-    @Test("Re-enabling saving after a week skips expired drafts even before opening the chat")
+    @Test("Re-enabling saving after a week drops typed text even before opening the chat")
     func resumeSaving() throws {
         var memory = RecentDictations()
         memory.add("Reply", app: "Mail", at: nine, steps: ["Typing “A…”"], fullTyping: [0: "Typing “A private tail”"])
@@ -73,14 +74,15 @@ struct HistoryFileTests {
         #expect(wake == nine + RecentDictations.maxAge + 1)
         try file.save(memory, now: wake)
         memory.prune(now: wake)
-        #expect(memory.entries.map(\.text) == ["Keep this"])
+        #expect(memory.entries.map(\.text) == ["Keep this", "Reply"])
+        #expect(memory.entries.last?.fullTyping == nil)
         #expect(memory.nextExpiry == wake + 60)
         let onDisk = try JSONDecoder().decode([RecentDictations.Entry].self, from: Data(contentsOf: file.url))
-        #expect(onDisk.map(\.text) == ["Keep this"])
+        #expect(onDisk.map(\.text) == ["Keep this", "Reply"])
         #expect(try !String(contentsOf: file.url, encoding: .utf8).contains("private tail"))
     }
 
-    @Test("A failed expiry rewrite is reported and retry keeps only the newer dictation")
+    @Test("A failed expiry rewrite is reported and retry removes the typed text")
     func retryExpiry() throws {
         var recent = RecentDictations()
         recent.add("Reply", app: "Mail", at: nine, steps: ["Typing “A…”"], fullTyping: [0: "Typing “A private tail”"])
@@ -93,22 +95,22 @@ struct HistoryFileTests {
         var failed = false
         let pruned = file.load(now: nine + RecentDictations.maxAge + 1) { failed = true }
         #expect(failed)
-        #expect(pruned.entries.map(\.text) == ["Keep this"])
+        #expect(pruned.entries.allSatisfy { $0.fullTyping == nil })
         #expect(try String(contentsOf: file.url, encoding: .utf8).contains("private tail"))
         try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder)
         try file.save(pruned, now: nine + RecentDictations.maxAge + 1)
         #expect(try !String(contentsOf: file.url, encoding: .utf8).contains("private tail"))
-        #expect(file.load(now: nine + RecentDictations.maxAge + 1).entries.map(\.text) == ["Keep this"])
+        #expect(file.load(now: nine + RecentDictations.maxAge + 1).entries == pruned.entries)
     }
 
     @Test("Retrying a failed 501st write removes the evicted draft and preserves all newer entries")
     func retryEviction() throws {
         var recent = RecentDictations()
         recent.add("Reply", app: "Mail", at: nine, steps: ["Typing “A…”"], fullTyping: [0: "Typing “A private tail”"])
-        for i in 1..<RecentDictations.limit { recent.add("Note", app: "Notes", at: nine + Double(i)) }
+        for i in 1..<RecentDictations.limit { recent.add("Note", app: "", at: nine + Double(i), answer: "Noted") }
         let now = nine + Double(RecentDictations.limit)
         try file.save(recent, now: now)
-        recent.add("Newest", app: "Notes", at: now)
+        recent.add("Newest", app: "", at: now, answer: "New")
         try expectWriteFailure {
             try file.save(recent, now: now)
         }

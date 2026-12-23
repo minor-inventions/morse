@@ -1,5 +1,4 @@
 import Foundation
-import MorseDo
 import MorseModels
 import MorseShell
 import MorseVisuals
@@ -30,16 +29,6 @@ extension DoCoordinator {
         model.recent.add(
             question, app: "Morse", answer: reply, steps: [], requestRoute: route, aboutDrawing: true)
         if model.keepHistory { model.saveHistory() }
-    }
-
-    /// What the text model wants drawn under its answer, until its turn ends.
-    typealias OfferedDrawing = (what: String, planner: any Planner, allowed: @MainActor () -> Bool)
-
-    /// The answer is finished and saved. The next request cancels the drawing.
-    func illustrateOffer(after phase: AgentSession.Phase) {
-        guard let offer = offeredDrawing, !phase.isRunning else { return }
-        offeredDrawing = nil
-        if case .finished = phase { illustrate(offer.what, planner: offer.planner, allowed: offer.allowed) }
     }
 
     /// Draws under the answer just saved. The chat stays free to use meanwhile, and if the drawing

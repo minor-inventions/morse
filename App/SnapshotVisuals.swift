@@ -179,6 +179,7 @@
                     throw VisualError.invalid
                 }
                 try await shootIllustrated(input, into: folder)
+                try await shootMemory(into: folder)
                 try await inlineVersions(folder)
                 try await guidedAnswers(input, folder: folder)
                 try await canvasWalkthrough(folder)

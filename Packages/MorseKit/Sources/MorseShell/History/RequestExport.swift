@@ -76,6 +76,8 @@ public struct RequestExport: Encodable, Sendable {
     public static func available(in recent: RecentDictations, now: Date = .now) -> [Item] {
         var current = recent
         current.prune(now: now)
+        // Nothing from a private chat leaves it.
+        guard !current.isPrivate else { return [] }
         return current.entries.filter { $0.isAssistant && !$0.preview.isEmpty }.map(Item.init)
     }
 
