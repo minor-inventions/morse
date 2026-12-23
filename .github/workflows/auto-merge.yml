@@ -1,0 +1,38 @@
+name: Enable auto-merge
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, ready_for_review, synchronize]
+
+permissions: {}
+
+jobs:
+  enable:
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # Never check out or run PR code here. GitHub enforces the rules on main.
+      - name: Enable auto-merge or join the merge queue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          state=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" \
+            --json state,isDraft,baseRefName,headRefOid,autoMergeRequest)
+          if ! jq -e --arg sha "$HEAD_SHA" '
+            .state == "OPEN" and (.isDraft | not) and .baseRefName == "main" and
+            .headRefOid == $sha and .autoMergeRequest == null
+          ' <<<"$state" >/dev/null; then
+            echo "PR changed or auto-merge is already enabled."
+            exit 0
+          fi
+          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --squash --match-head-commit "$HEAD_SHA"

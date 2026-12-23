@@ -26,8 +26,11 @@ just run
 The checks run on GitHub, on every pull request: formatting and the guards, the unit tests
 and an unsigned app build, as three jobs at once; a pull request that changes docs alone
 skips the tests and the build, and one that changes only the app, its packages and docs skips
-the scripts' own tests (`scripts/checks-scope.sh`). A pull request merges through the
-merge queue (`gh pr merge --auto --squash`), which runs every check on exactly the commit that
+the scripts' own tests (`scripts/checks-scope.sh`). For same-repository PRs to main, opening, reopening,
+marking ready or pushing enables auto-merge (`.github/workflows/auto-merge.yml`). Keep unfinished
+work in draft. Forks and Dependabot need a maintainer to enable auto-merge. Required checks
+must pass and all review threads must be resolved, including Greptile findings. Standalone
+summary comments do not block a merge. The merge queue runs every check on exactly the commit that
 will land on main and merges only if they pass; a push to main runs no checks, only the beta
 and the cache warmer below. Nothing runs before a push. `just test` gives quick feedback while
 you work, and `just check` runs everything CI runs on this Mac, at background priority so it

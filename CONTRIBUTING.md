@@ -17,8 +17,10 @@ just run
 ```
 
 Push your branch and open a pull request: GitHub runs the checks on it
-(`.github/workflows/checks.yml`). Once they pass, a maintainer adds it to the merge queue, which
-runs them again on exactly what will land and merges it only if they pass. Unless you have write
+(`.github/workflows/checks.yml`). Ready PRs from branches in this repository targeting
+`main` default to auto-merge. Keep work in draft until it can ship. A maintainer queues
+fork and Dependabot PRs. Resolve every review thread after addressing it, including Greptile
+findings. The merge queue tests the combined changes before merging. Unless you have write
 access, each run waits until a maintainer approves it. `just test` runs the unit tests
 locally in seconds; `just check --unsigned` runs everything CI runs.
 The project signs with the maintainer's Apple Development team, so set `DEVELOPMENT_TEAM` in
