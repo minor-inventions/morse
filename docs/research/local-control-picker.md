@@ -86,6 +86,22 @@ count. Both are the same kind of model, so they can share a blind spot. In 177 o
 
 Skyfall can name 51 controls, so larger screens are ranked by the request's words first, as it does itself.
 
+### Skyfall with Morse's own steps
+
+The same model, asked with Morse's prompt, asked again with the list reversed, then "does this press do
+all of it?" and the question rule, all unchanged (`bridge.py`); and Skyfall's own picks with that last check
+added (`skyfall_mixed.py`). Nothing was tuned on these sets.
+
+| Way | Made-up: right of 81, wrong | Real: right of 177, wrong | Time on real, median |
+|---|---|---|---|
+| Morse's prompt and checks | 56, 1 of 57 | 89, 7 of 96 | 454 ms |
+| Skyfall's picks twice, Morse's check | 55, 2 of 57 | 88, 12 of 100 | – |
+| Skyfall's router sure, picks twice, Morse's check | 47, 0 of 47 | 68, 2 of 70 | about 1,000 ms, added up |
+
+Morse's steps make it twice as fast for the same result as its own. The strictest mix is the most careful of
+any here at 3% wrong, still over the bar, and 61 of its 68 are names. What it still gets wrong is the first
+part of a longer request, or one of two that fit.
+
 ## Skyfall for dictation cleanup
 
 Morse's own instructions, checks and sets, with Skyfall answering in Gemma's place (`bridge.py`, and
