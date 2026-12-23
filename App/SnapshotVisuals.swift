@@ -6,7 +6,7 @@
     import MorseVisuals
     import os
 
-    private struct FixtureDrawingPlanner: Planner {
+    struct FixtureDrawingPlanner: Planner {
         let provider = "Fixture"
         let model = "Fixture"
         let records: String
@@ -22,7 +22,7 @@
     }
 
     extension SnapshotDriver {
-        private func fixtureTurn(_ text: String, records: String, chat: Bool) async throws -> Flow {
+        func fixtureTurn(_ text: String, records: String, chat: Bool) async throws -> Flow {
             let planner = FixtureDrawingPlanner(records: records)
             model.chatFollowsRun = chat
             guard model.doing.startVisual(text, fromChat: chat, model: model, planner: planner, allowed: { true })
@@ -183,58 +183,6 @@
             } catch { Log.make("snapshots").error("snapshot failed for visuals") }
         }
 
-        private func canvasWalkthrough(_ folder: URL) async throws {
-            model.clearChat()
-            defer { model.clearChat() }
-            let canvas = model.doing.canvas
-            let flow = try await fixtureTurn(
-                "Draw a moving crankshaft and piston",
-                records:
-                    #"{"kind":"crank","title":"Slider crank","summary":"The connecting rod links the rotating crank to a sliding piston."}"#,
-                chat: true)
-            canvas.present(flow, fromChat: true)
-            guard let window = canvas.window else { throw VisualError.invalid }
-            func capture(_ name: String) async throws {
-                try await Task.sleep(for: .milliseconds(360))
-                save(window, to: folder.appendingPathComponent("canvas-" + name + ".png"))
-            }
-            try await capture("explore")
-            canvas.zoom = 1.5
-            try await capture("zoom")
-            canvas.zoom = 1
-            canvas.selectPart(1)
-            _ = canvas.prepareLesson(.resume)
-            try await capture("step")
-            guard canvas.lesson?.index == 1, canvas.frame.shot?.index == 1 else { throw VisualError.invalid }
-            let ask = canvas.questions
-            ask.show(canvas)
-            try await capture("field")
-            guard let field = window.firstResponder as? NSTextView else { throw VisualError.invalid }
-            field.insertText("Why does the rod tilt?", replacementRange: field.selectedRange())
-            await Task.yield()
-            guard ask.draft == "Why does the rod tilt?" else { throw VisualError.invalid }
-            let answer =
-                "The crank pin travels in a circle while the piston slides in a straight line. The rod pivots to connect them."
-            ask.send(canvas, planner: FixtureDrawingPlanner(records: answer), allowed: { true })
-            await ask.pending?.value
-            try await capture("answer")
-            guard ask.answer == answer, canvas.frame.shot == nil else { throw VisualError.invalid }
-            ask.draft = "Stop this question"
-            ask.send(canvas, planner: FixtureDrawingPlanner(records: "Late answer"), allowed: { true })
-            let pending = ask.pending
-            ask.cancel()
-            await pending?.value
-            guard pending != nil, ask.answer == "Stopped." else { throw VisualError.invalid }
-            ask.close(canvas, resume: true)
-            try await capture("resume")
-            guard canvas.frame.shot?.index == 1, canvas.frame.focus == 1 else { throw VisualError.invalid }
-            _ = canvas.prepareLesson(.next)
-            canvas.endLesson()
-            guard canvas.lesson == nil, canvas.frame.focus == nil else { throw VisualError.invalid }
-            canvas.detach()
-            ask.show(canvas)
-            try await capture("floating")
-        }
         private func inlineVersions(_ folder: URL) async throws {
             model.clearChat()
             defer { model.clearChat() }
@@ -289,6 +237,37 @@
                 model.recent.entries.first?.visual?.flow == highlight
             else { throw VisualError.invalid }
             try await capture("failure")
+            model.doing.session.dismiss()
+            let card = model.pill.model
+            guard let recovery = card.recovery, case .edit(let revision, let request) = recovery.kind,
+                revision == highlight.revision
+            else { throw VisualError.invalid }
+            let original = card.editor
+            card.draft = "My unsent draft"
+            card.revisionDraft = Chat.RevisionDraft(recovery, editor: &card.editor)
+            guard card.draft == request else { throw VisualError.invalid }
+            try await capture("revise")
+            card.cancelRevision()
+            guard card.draft == "My unsent draft" else { throw VisualError.invalid }
+            card.editor = original
+            let planner = FixtureDrawingPlanner(records: "")
+            guard
+                !model.doing.startVisual(
+                    request, fromChat: true, model: model, planner: planner,
+                    retry: UUID(), allowed: { true })
+            else { throw VisualError.invalid }
+            guard
+                model.doing.startVisual(
+                    "Highlight the piston", fromChat: true, model: model, planner: planner,
+                    retry: revision, allowed: { true })
+            else { throw VisualError.invalid }
+            for _ in 0..<150 where model.doing.session.phase.isRunning {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            guard model.recent.entries.first?.visual?.flow.revision != revision,
+                model.doing.recovery == nil
+            else { throw VisualError.invalid }
+            try await capture("retried")
         }
         private func guidedAnswers(_ input: String, folder: URL) async throws {
             defer { model.pill.reduceOverride = nil; model.clearChat() }

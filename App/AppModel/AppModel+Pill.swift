@@ -37,6 +37,11 @@ extension AppModel {
                 drawingReplies: doing.drawingReplies)
             pill.dictationKey = activeKeys.holdKey?.label ?? dictationKey
         }
+        pill.model.recovery = doing.currentRecovery
+        pill.model.continuing = doing.continuing
+        if let edit = pill.model.revisionDraft, edit.recovery != pill.model.recovery {
+            pill.model.cancelRevision()
+        }
         let previous = pill.model.stopControl
         let run = doing.session
         pill.model.stopControl =
@@ -57,7 +62,7 @@ extension AppModel {
             SharedPill.shown(
                 dictation: snapshotQuestion ? .idle : dictationPill, session: session, chatOpen: chatOpen),
             progress: progress,
-            replyTo: doing.drawing || doing.drive ? nil : doing.session.runningID)
+            replyTo: doing.drawing || doing.drive || doing.continuing ? nil : doing.session.runningID)
         if phase == .listening || doing.hearing, AppDefaults.launch.acceptsInput {
             guard levels == nil else { return }
             levels = Task { [weak self] in

@@ -533,6 +533,19 @@ For a drawing, click **Stop** or **Stop edit** in the drawing turn. The previous
 stays available if you stop an edit. “Stopping…” means Morse is still finishing cancellation.
 Stopping keeps your unsent draft and does not undo actions already taken in other apps.
 
+**Recovering in chat.** After stopping a partial text reply with the square, click
+**Continue** to send the question and partial answer to the same assistant for more text.
+This is available for replies without actions or corrections. It cannot run commands.
+If a drawing edit fails, **Retry edit** uses the same drawing. **Edit request** puts
+the instructions in the field. Cancel or submit the revision to restore your previous draft.
+These controls apply to the latest request for up to ten minutes, within the same session
+and model selection.
+
+If a task stops or fails after an identified Send countdown in Apple Mail, **Check Sent**
+opens Mail for you to verify delivery. Morse uses Accessibility to look for a unique
+All Sent or Sent mailbox in the English sidebar. If it cannot identify one, select the
+mailbox yourself. Morse does not read the messages, infer delivery or resend anything.
+
 **Reading chat replies.** Morse can show numbered plans, code examples and tables.
 Click a numeric column heading to compare values with bars when the values share a unit.
 Code and example output come from the model. Displaying a code block never runs it.

@@ -243,6 +243,7 @@ final class AppModel {
         pill.onClick = { [weak self] in self?.pillClicked() }
         doing.canvas.model = self
         pill.model.canvas = doing.canvas
+        pill.model.recover = { [weak self] recovery in self?.recover(recovery) }
         pill.onSend = { [weak self] text in self?.sendChat(text) }
         pill.onAnswer = { [weak self] text in self?.answerChat(text) }
         pill.onClose = { [weak self] in self?.closeChat() }

@@ -105,6 +105,8 @@ For new scenarios follow `.agents/skills/bug-hunt/SKILL.md`. Test the runner wit
 ### Chat snapshots
 
 For chat, use `just snapshots "$PWD/.context/composer" --here MORSE_SNAPSHOT_COMPOSER=1`.
+The `pill-recovery-*` frames check Continue and Check Sent clicks against stubs with an unsent draft.
+The visual snapshots also exercise a failed edit, restoring a draft and retrying against the saved revision.
 The `pill-chat-stop-*` frames cover background work, new drawings, edits and replies.
 Compare `pill-chat-stop-drawing` with `pill-chat-ink-hint` and `pill-chat-ink-check`
 for the text-free opening, delayed label and renderer status. The latter two

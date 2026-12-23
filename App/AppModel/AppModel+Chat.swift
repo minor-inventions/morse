@@ -77,6 +77,10 @@ extension AppModel {
     /// Never fall through to a new request on a late send.
     func sendChat(_ text: String, answering: Bool = false) {
         guard chatOpen, doing.takesRequests, doing.session.stoppingID == nil else { return }
+        if let edit = pill.model.revisionDraft {
+            recover(edit.recovery, revised: text)
+            return
+        }
         switch pill.draft.destination {
         case .reply(let id):
             guard doing.reply(text, to: id) else { return pill.tooLate() }

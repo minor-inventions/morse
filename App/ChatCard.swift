@@ -169,20 +169,10 @@ private struct TurnView: View {
                     .background(Look.capsuleInk.opacity(0.07), in: RoundedRectangle(cornerRadius: Look.Space.x16))
             }
             if turn.live, let message, !message.inProgress { MessageRow(turn: turn, message: message, model: model) }
-            if turn.live, let canvas = model.canvas, canvas.editing?.turn == turn.id,
-                canvas.failedEdit
+            if model.composing, let recovery = model.recovery, recovery.kind != .reply,
+                String(recovery.entry) == turn.id
             {
-                HStack {
-                    if message == nil {
-                        Text("Edit failed. Drawing unchanged.").foregroundStyle(CardVoices.morseInk)
-                    }
-                    Spacer(minLength: Look.Space.x4)
-                    if model.draft.isEmpty {
-                        Button("Edit request") { model.draft = turn.request }
-                            .buttonStyle(.plain).foregroundStyle(Look.visualLine)
-                            .help("Put the request back in the composer to retry")
-                    }
-                }.font(Look.body)
+                RecoveryActions(recovery: recovery, model: model)
             }
             if !answers.isEmpty {
                 Answers(answers: answers, choose: model.answer)

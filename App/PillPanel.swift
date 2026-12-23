@@ -101,10 +101,10 @@ final class PillPanel {
         guard AppDefaults.launch.showsPill, !AppDefaults.startupCheck else { return }
         bottom.load(onPointer: pointer)
         model.revealCaret = { [weak self] in
-            guard let editor = self?.shown.firstResponder as? NSTextView,
-                editor.isFieldEditor, !editor.hasMarkedText(), editor.selectedRange().length == 0
+            guard let self, model.composing, let editor = shown.firstResponder as? NSTextView,
+                editor.string == model.draft, !editor.hasMarkedText(), editor.selectedRange().length == 0
             else { return }
-            editor.scrollRangeToVisible(editor.selectedRange())
+            editor.revealComposerCaret(expanded: model.composerGrowth > 0)
         }
         if AppDefaults.launch.acceptsInput {
             model.pointerInWindow = { [weak self] in
