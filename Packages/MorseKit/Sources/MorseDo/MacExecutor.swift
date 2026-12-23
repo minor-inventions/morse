@@ -88,7 +88,7 @@ public struct MacExecutor: CommandExecutor {
             if try await controls.press(number, in: observation) {
                 return "pressed #\(number)"
             }
-            // Some controls (many web links) don't take AXPress: click their middle instead,
+            // Some controls (most in Chrome) don't take AXPress: click their middle instead,
             // when that's where the app's own window is, not one covering it.
             let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
             guard let window = window(at: middle), window.pid == observation.pid, !window.isPrivate else {
@@ -244,6 +244,14 @@ public struct AccessibilityControls: ControlActing {
 
     public func press(_ number: Int, in observation: Sight) async throws -> Bool {
         let element = try handle(number, observation)
+        // Until something turns on its full accessibility, Chrome answers a press with success
+        // and does nothing. It doesn't list the press then, so that's a control to click.
+        var actions: CFArray?
+        if AXUIElementCopyActionNames(element, &actions) == .success, let names = actions as? [String],
+            !names.contains(kAXPressAction)
+        {
+            return false
+        }
         let result = AXUIElementPerformAction(element, kAXPressAction as CFString)
         if result == .actionUnsupported { return false }
         // A press that opens a menu or a dialog can answer only once that closes.

@@ -653,6 +653,11 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   value after typing. A failed check discards the rest of that reply. In Background
   mode a click, keystroke or other unverified input blocks `done` until the planner
   receives a new observation. The planner judges the outcome and can be wrong.
+  A request that is only a press and one control's whole name skips the planner
+  (`NamedPress.swift`): the words are the user's, but the name is matched against untrusted
+  labels, so a page can name its own control to match. Anything else on screen with that name,
+  or an incomplete read, sends the request to the planner. The press goes through the same gate,
+  and the run ends without a second observation.
   Each command still goes through the gate. Before every step that could commit (a
   click or press on anything, Return, Space, Delete, a shortcut outside the everyday ones,
   typing outside a text field or ending in a return), the safety gate (`SafetyGate.swift`)
