@@ -160,6 +160,12 @@ import Testing
     }
 }
 
+/// The window list a test changes between refreshes.
+@MainActor final class Screen {
+    var windows: [WindowList.Entry]
+    init(_ windows: [WindowList.Entry]) { self.windows = windows }
+}
+
 @MainActor @Suite struct WorkOverlayTests {
     let display = Display(frame: CGRect(x: 0, y: 0, width: 1440, height: 900), scale: 2)
     let window = CGRect(x: 200, y: 100, width: 800, height: 600)
@@ -227,35 +233,37 @@ import Testing
 
     @Test("Another window in front covers the light and cursor where it overlaps, and hides the tab")
     func covered() throws {
-        var list = [WindowList.Entry(id: 7, pid: 42, frame: window)]
-        let (overlay, host) = overlay { list }
+        let list = Screen([WindowList.Entry(id: 7, pid: 42, frame: window)])
+        let (overlay, host) = overlay { list.windows }
         defer { overlay.clear() }
         overlay.begin(.background)
         overlay.act(.init(.click, point: CGPoint(x: 400, y: 300), pid: 42, window: window))
         let light = try #require(host.sublayers?.first)
         let whole = try #require((light.mask as? CAShapeLayer)?.path?.boundingBoxOfPath)
-        list.insert(WindowList.Entry(id: 9, pid: 50, frame: CGRect(x: 0, y: 0, width: 1440, height: 400)), at: 0)
+        list.windows.insert(
+            WindowList.Entry(id: 9, pid: 50, frame: CGRect(x: 0, y: 0, width: 1440, height: 400)), at: 0)
         overlay.refresh()
         let part = try #require((light.mask as? CAShapeLayer)?.path?.boundingBoxOfPath)
         #expect(part.height < whole.height)
         let tab = try #require(light.sublayers?.last)
         #expect(tab.isHidden)
         // Gone from the screen (another Space, minimised): nothing left lit.
-        list = []
+        list.windows = []
         overlay.refresh()
         #expect(light.opacity == 0)
     }
 
     @Test("The light follows its window when it moves, and the cursor moves with it")
     func follows() throws {
-        var frame = window
-        let (overlay, host) = overlay { [WindowList.Entry(id: 7, pid: 42, frame: frame)] }
+        let screen = Screen([WindowList.Entry(id: 7, pid: 42, frame: window)])
+        let (overlay, host) = overlay { screen.windows }
         defer { overlay.clear() }
         overlay.begin(.background)
         overlay.act(.init(.click, point: CGPoint(x: 400, y: 300), pid: 42, window: window))
         let cursor = try #require(host.sublayers?.last?.sublayers?.first)
         cursor.removeAllAnimations()
-        frame = window.offsetBy(dx: 50, dy: 20)
+        let frame = window.offsetBy(dx: 50, dy: 20)
+        screen.windows = [WindowList.Entry(id: 7, pid: 42, frame: frame)]
         overlay.refresh()
         #expect(cursor.position == CGPoint(x: 450, y: 580))
         // Carried with the window: no fade in again, no travel.
