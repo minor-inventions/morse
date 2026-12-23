@@ -1,6 +1,6 @@
 name: Enable auto-merge
 on:
-  pull_request:
+  pull_request_target:
     branches: [main]
     types: [opened, reopened, ready_for_review, synchronize]
 
@@ -14,18 +14,18 @@ jobs:
       github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 3
-    permissions:
-      contents: write
-      pull-requests: write
+    environment: auto-merge
     steps:
+      # Run the trusted base workflow. The default token can suppress merge_group CI.
       # Never check out or run PR code here. GitHub enforces the rules on main.
       - name: Enable auto-merge or join the merge queue
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.MORSE_AUTO_MERGE_TOKEN }}
           PR: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
+          : "${GH_TOKEN:?Configure MORSE_AUTO_MERGE_TOKEN in the auto-merge environment}"
           state=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" \
             --json state,isDraft,baseRefName,headRefOid,autoMergeRequest)
           if ! jq -e --arg sha "$HEAD_SHA" '
