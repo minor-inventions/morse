@@ -256,7 +256,8 @@ struct CalendarRunTests {
     @Test func aFollowUpWithItsConversationIsThePlanners() async throws {
         let planner = ScriptedPlanner(pieces: ["done \"Sure\"\n"])
         let desk = CalendarDesk(store: FakeCalendar(CalendarFixtures.thursday), dates: { CalendarFixtures.dates })
-        let task = "Earlier in this conversation, oldest first:\n- The user asked: any meetings tomorrow\n"
+        let task =
+            "Earlier in this conversation, oldest first:\n- The user asked: any meetings tomorrow\n"
             + "Now the user asks: thanks"
         let run = AgentRun(
             task: task, planner: planner, observer: FixedObserver(), executor: CalendarExecutor(desk: desk), turns: 2)
