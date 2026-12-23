@@ -24,7 +24,15 @@ macOS then compiles the model for your Mac's Neural Engine: up to two minutes
 on an M1 Pro. It compiles it again after a macOS update, or after it clears caches to free
 space on a nearly full disk, and the pill says "Preparing the speech model" until you can
 dictate. Updating Morse usually doesn't repeat this step.
-On first launch, allow Microphone and Accessibility, then try your shortcut. While you speak, the dot in the pill
+
+For Mac control, click **Allow** beside Accessibility and Screen Recording. Follow the
+instructions in System Settings. Once both are allowed, choose **Try Morse**. The
+**Open Calculator** example opens Calculator locally without sending a request to a
+model. Choose **Choose a model** to connect the assistant for your own tasks. You can
+also choose **Set up later** and return from **Settings → Set up Morse**.
+
+For dictation, choose **Just set up dictation**, allow Microphone and Accessibility,
+then choose **Try Morse** and try your shortcut. While you speak, the dot in the pill
 opens into bars that move with your voice. A practice
 recording started in the practice window stays in that window, out of the clipboard and
 history. Review your own words, then choose **Continue** to finish without an account.
@@ -214,7 +222,7 @@ reports only a web view. In terminals, private fields,
 and other editors that never report a cursor, dictation works as usual and you may
 get the literal words. A follow-up edits text only. It doesn't change a calendar.
 
-**Permissions.** Setup asks for Microphone to hear you and Accessibility to press ⌘V,
+**Permissions.** Dictation setup asks for Microphone to hear you and Accessibility to press ⌘V,
 detect a modifier used alone and work with controls you request. Without Accessibility, paste ordinary dictation
 yourself. Morse treats a password field or secure input detected in the starting
 or current app as private for the rest of the take. If the target changes or
@@ -223,9 +231,15 @@ you switch back.
 
 When Morse opens Accessibility or Screen Recording in System Settings, turn on Morse.
 If it’s missing, drag it from the small panel under the window into the list first.
-The panel closes when Morse detects access. You can also close it with ✕. For Screen
-Recording, choose **Quit & Reopen** if macOS asks. Morse also reopens when it detects
-the change and nothing is in progress. For Microphone, just turn the switch on.
+After a drop, the panel shows how to turn on the switch. **Already listed?** takes you
+straight to that instruction. If you minimize System Settings or switch Spaces, the panel
+hides and returns with Settings. The panel closes when Morse detects access. You can also
+close it with ✕. For Screen Recording, choose **Quit & Reopen** if macOS asks. Setup
+checks access again when Morse returns. If you chose Later, use **Reopen** in setup,
+even if you opened Accessibility in the meantime. If you had to add Morse again,
+turn on its switch and choose **Reopen Morse** to check access again.
+Outside setup, Morse reopens when it detects the change and nothing is in progress.
+For Microphone, just turn the switch on.
 
 Opening Settings again leaves your switches alone. If Accessibility is already on
 and setup is still waiting, click **Reopen Morse** in setup. Morse checks again and
@@ -949,8 +963,8 @@ without moving your pointer or taking your keyboard. Morse
 reserves Esc while it works. **Drive mode** (Settings → Assistant → Mac access)
 moves your pointer and types as you would, for apps that ignore background input; touching
 the mouse or keyboard takes over and stops it. Both need Accessibility; the picture needs
-Screen Recording, which Morse opens in System Settings the first time you hold the key; that
-request stops, and Morse reopens once it's on. Building from source? Run
+Screen Recording. If it’s missing the first time you hold the key, Morse opens System
+Settings, stops the request and reopens once it’s on. Building from source? Run
 `just prepare-cua` first, or use Drive mode.
 
 **Decision model.** Settings → Assistant → Mac access → **Decision model** answers the checks Morse's rules

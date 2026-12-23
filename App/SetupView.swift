@@ -11,18 +11,6 @@ struct SetupView: View {
     @Environment(\.accessibilityReduceMotion) var reduced
     @Namespace var geometry
     @State private var step = Setup.Page.welcome
-    @State private var mic = Setup.Mic.notAsked
-    @State private var accessibility = false
-    enum Access { case initial, waiting, resumed }
-    @State private var access = Access.initial
-
-    private var accessStep: Access {
-        #if DEBUG
-            if let snapshot = model.snapshotAccess { return snapshot }
-        #endif
-        return access
-    }
-
     @State private var back = false
     @State private var starHovered = false
     @State var draft = SetupDraft()
@@ -49,7 +37,7 @@ struct SetupView: View {
 
     private var tapKey: String? { model.activeKeys.tapKey?.label }
     var listening: Bool { page == .practice && model.phase == .listening }
-    private var grants: Setup { Setup(mic: mic, accessibility: accessibility) }
+    private var hasFooter: Bool { page != .goodbye && page != .welcome && page != .macPractice }
 
     var body: some View {
         GeometryReader { window in
@@ -62,14 +50,14 @@ struct SetupView: View {
                             .padding(.vertical, 24)
                             .frame(
                                 maxWidth: .infinity,
-                                minHeight: max(0, window.size.height - (page == .goodbye ? 48 : 124)),
+                                minHeight: max(0, window.size.height - (hasFooter ? 124 : 48)),
                                 alignment: .center
                             )
                             .id("start")
                     }
                     .onChange(of: page) { proxy.scrollTo("start", anchor: .top) }
                 }
-                if page != .goodbye {
+                if hasFooter {
                     Hairline()
                     footer.frame(minHeight: 70)
                 }
@@ -86,19 +74,18 @@ struct SetupView: View {
         .task {
             guard !AppDefaults.snapshotting else { return }
             while !Task.isCancelled {
-                mic = model.micAccess
-                accessibility = Inserter.isAllowed(prompt: false)
-                if model.resumingAccessibility {
-                    model.resumingAccessibility = false
-                    access = .resumed
-                    advance()
+                if page == .practice || page == .macPractice || page == .welcome {
+                    model.refreshSetup()
+                    if page != .welcome && model.setupAccess.missing != nil { go(.welcome, backwards: true) }
                 }
-                if page == .microphone && grants.micDone || page == .accessibility && accessibility {
-                    advance()
-                }
-                if page == .practice && grants.nextPermission != .practice { advance() }
                 try? await Task.sleep(for: .milliseconds(450))
             }
+        }
+        .task(id: model.setupAccess) {
+            let access = model.setupAccess
+            guard !AppDefaults.snapshotting, page == .welcome, access.justCompleted else { return }
+            do { try await Task.sleep(for: .milliseconds(850)) } catch { return }
+            if page == .welcome && model.setupAccess == access { go(access.nextPermission) }
         }
         .task(id: polishing) { if polishing { await polish() } }
         .task(id: page) {
@@ -112,12 +99,9 @@ struct SetupView: View {
             if page == .practice && !draft.text.isEmpty { go(.draft) }
         }
         .onDisappear {
+            if model.setupAccess.pending != nil { model.privacyHelper.close() }
             model.setupDraft = nil; model.setupOpen = false
         }
-    }
-
-    private func advance() {
-        go(grants.nextPermission)
     }
 
     func go(_ next: Setup.Page, backwards: Bool = false) {
@@ -151,6 +135,15 @@ struct SetupView: View {
 
     @ViewBuilder private func content(_ compact: Bool) -> some View {
         switch page {
+        case .welcome:
+            SetupPermissions(model: model) {
+                model.refreshSetup()
+                if model.setupAccess.missing == nil { go(model.setupAccess.nextPermission) }
+            }
+            .transition(transition)
+        case .macPractice:
+            SetupMacPractice(model: model) { go(.welcome, backwards: true) }
+                .transition(transition)
         case .draft, .result:
             VStack(alignment: .leading, spacing: 24) {
                 HStack {
@@ -229,45 +222,6 @@ struct SetupView: View {
 
     @ViewBuilder private func panel(_ compact: Bool) -> some View {
         switch page {
-        case .welcome:
-            heading("Hi, I’m Morse.", compact)
-            VStack(alignment: .leading, spacing: 12) {
-                note("Speak, and I’ll type where your cursor is. Dictate as much as you like, right on your Mac.")
-                Text("Free and open source. No account or subscription.").font(Look.setupButton)
-            }.frame(minHeight: 94, alignment: .topLeading)
-            primary("Set up dictation", advance)
-        case .microphone:
-            heading(mic == .denied ? "Your mic is off." : "Let me hear you.", compact)
-            if mic == .denied {
-                note("In System Settings, open Privacy & Security → Microphone and turn on Morse.").frame(
-                    minHeight: 94, alignment: .topLeading)
-                primary("Open Microphone", model.openMicSettings)
-            } else {
-                note("Morse uses the microphone only when you ask it to listen.").frame(
-                    minHeight: 94, alignment: .topLeading)
-                primary("Allow microphone") { Task { await model.askForMic() } }
-            }
-        case .accessibility:
-            heading("Right at your cursor.", compact)
-            let app = AppIdentity.current.name
-            let openedAccessibility = accessStep != .initial
-            let instruction =
-                if accessStep == .resumed {
-                    "Still waiting for access. If \(app) is already on, select it, click −, then drag it back and turn it on."
-                } else if openedAccessibility {
-                    "Waiting for access. If \(app) is already on, reopen it to check again. Setup will continue here."
-                } else {
-                    "To paste your words, turn on \(app) in Accessibility. If it’s missing, drag the app from the panel into the list."
-                }
-            note(instruction).frame(minHeight: 94, alignment: .topLeading)
-            HStack(spacing: 16) {
-                primary(openedAccessibility ? "Back to Accessibility" : "Open Accessibility") {
-                    if model.openAccessibility(), access == .initial { access = .waiting }
-                }
-                if accessStep == .waiting {
-                    Button("Reopen \(app)") { model.reopenWhenIdle(resumeSetup: true) }.buttonStyle(.plain)
-                }
-            }
         case .practice:
             heading(listening ? "I’m listening." : "Your turn.", compact)
             if !model.dictationEnabled {
@@ -364,7 +318,10 @@ struct SetupView: View {
                         model.speechModels.engine == nil ? "Preparing speech recognition…" : "Speech recognition ready")
                 }
                 Spacer()
-                if page == .draft && !polishing {
+                if page == .practice && !listening && model.phase != .working {
+                    Button("Back") { go(.welcome, backwards: true) }.buttonStyle(.plain)
+                    Button("Skip") { go(.finish) }.buttonStyle(.plain)
+                } else if page == .draft && !polishing {
                     Button("Try again") { go(.practice, backwards: true) }.buttonStyle(.plain)
                 } else if page == .confirm {
                     Button("Back") { go(.result, backwards: true) }.buttonStyle(.plain)

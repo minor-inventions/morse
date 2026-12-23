@@ -221,7 +221,7 @@ import MorseVisuals
         switch page {
         case .microphone: signal(.onboarding, .microphone, .waiting, outcome: .passedThrough)
         case .accessibility: signal(.onboarding, .accessibility, .waiting, outcome: .passedThrough)
-        case .practice: signal(.onboarding, .setup, .practice, outcome: .passedThrough)
+        case .practice, .macPractice: signal(.onboarding, .setup, .practice, outcome: .passedThrough)
         case .goodbye: signal(.onboarding, .setup, .completed, outcome: .passedThrough)
         default: break
         }

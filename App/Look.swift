@@ -11,9 +11,7 @@ import SwiftUI
     import MorseCore
 #endif
 
-/// Morse's design tokens: native glass, warm paper and ink inside
-/// the window. Views take every color, font, space and corner from here;
-/// `scripts/guards.sh` counts the literals that don't (`scripts/design-literals.txt`).
+/// Shared design tokens. See `scripts/guards.sh` for the rules on design literals.
 enum Look {
     typealias Motion = MotionDuration
     // MARK: Color roles. Light, dark, and each with Increase Contrast.
@@ -33,6 +31,10 @@ enum Look {
     static let now = color(Tone(0xD63F26), Tone(0xFF5A3D))
     /// The tape's other days: ink, dimmed in dark so the numbers stay crisper than the marks.
     static let tapeMark = color(Tone(0x21201E), Tone(0xD6D2CA), Tone(0x0E0D0B), Tone(0xFFFFFF))
+    static let setupLink = color(Tone(0x095FCA), Tone(0x79B6FF), Tone(0x00439B), Tone(0xACD2FF))
+    static let setupViolet = color(Tone(0x6647B2), Tone(0xBBACFF), Tone(0x472490), Tone(0xDAD0FF))
+    static let setupActionText = Color.white
+    static let setupAction = color(Tone(0x0865D4), Tone(0x0967D6), Tone(0x00489F), Tone(0x0755B7))
     static let windowLink = color(
         Tone(MorsePalette.Desktop.ink), Tone(MorsePalette.Desktop.darkInk), Tone(0x0E0D0B), Tone(0xFFFFFF))
     /// Hairlines and edges. Solid with Increase Contrast.
@@ -284,7 +286,6 @@ enum Look {
         }
     }
 
-    /// A color for each appearance. Increase Contrast falls back to the plain value.
     #if DEBUG
         /// Snapshots set this to draw Increase Contrast values: macOS won't hand an app its
         /// high-contrast appearances unless the setting is on.
