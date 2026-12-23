@@ -17,6 +17,10 @@ import Testing
         case partly
         /// Exits without answering a key press: the key may or may not have landed.
         case lost
+        /// Waits for `release(_:)` before it answers `initialize`.
+        case heldStart
+        /// Waits for `release(_:)` before it answers its first tool call.
+        case heldCall
     }
 
     /// The stand-in driver in a fresh folder, and the file it creates once it's running. It
@@ -28,8 +32,11 @@ import Testing
         let script = folder.appending(path: "cua-driver")
         let source = """
             #!/usr/bin/python3
-            import json, sys, time
+            import json, os, sys, time
             mode, typed = "\(mode.rawValue)", 0
+            def held():
+                while not os.path.exists("\(folder.appending(path: "released").path)"):
+                    time.sleep(0.005)
             open("\(started.path)", "w").close()
             while True:
                 raw = sys.stdin.readline()
@@ -42,6 +49,8 @@ import Testing
                 if message["method"] == "initialize":
                     if mode == "slow":
                         time.sleep(60)
+                    if mode == "heldStart":
+                        held()
                     version = "0.0.0" if mode == "old" else "\(CuaHelper.version)"
                     result = {"serverInfo": {"name": "cua-driver", "version": version}}
                 else:
@@ -50,6 +59,11 @@ import Testing
                         calls.write(name + "\\n")
                     if mode == "lost" and name == "press_key":
                         sys.exit(0)
+                    if mode == "heldCall":
+                        held()
+                    if name == "get_window_state":
+                        size = {"screenshot_width": 1000, "screenshot_height": 500}
+                        result = {"structuredContent": size}
                     if name == "type_text":
                         typed += 1
                         if mode == "partly" and typed == 2:
@@ -70,6 +84,75 @@ import Testing
     static func calls(in folder: URL) -> [String] {
         let text = (try? String(contentsOf: folder.appending(path: "calls"), encoding: .utf8)) ?? ""
         return text.split(separator: "\n").map(String.init)
+    }
+
+    /// Lets a held stand-in answer.
+    static func release(_ folder: URL) throws { try Data().write(to: folder.appending(path: "released")) }
+
+    /// One window of another app, over the whole display.
+    private struct OneWindow: WindowFinder {
+        let ref = CuaWindowRef(pid: 42, id: 7, bounds: CGRect(x: 0, y: 0, width: 1000, height: 500))
+        func window(at point: CGPoint) -> CuaWindowRef? { ref }
+        func topmost(at point: CGPoint) -> CuaWindowRef? { ref }
+        func front(of pid: Int32) -> CuaWindowRef? { ref }
+    }
+
+    /// Runs `act`, and sends `reply` (if any) while the stand-in is held: it has started, and
+    /// has been called with `tools` so far. Returns what `act` threw and every tool called.
+    private static func whileHeld(
+        _ mode: Mode, after tools: [String], reply: String?,
+        _ act: @escaping @Sendable (CuaInput) async throws -> Void
+    ) async throws -> (thrown: (any Error)?, calls: [String]) {
+        let (helper, started, folder) = try driver(mode)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let input = CuaInput(helper: helper, startTimeout: 60, windows: OneWindow())
+        let replies = RunReplies()
+        let acting = Task { try await RunReplies.$current.withValue(replies) { try await act(input) } }
+        let deadline = ContinuousClock.now + .seconds(30)
+        while !FileManager.default.fileExists(atPath: started.path) || calls(in: folder) != tools {
+            try #require(ContinuousClock.now < deadline, "the stand-in driver never got there")
+            // timing-ok: a capped poll on a file; the deadline above fails it, never the pace.
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        if let reply { #expect(replies.submit(reply)) }
+        try release(folder)
+        var thrown: (any Error)?
+        do { try await acting.value } catch { thrown = error }
+        await input.stop()
+        return (thrown, calls(in: folder))
+    }
+
+    private static let changed = StepRefusal("the user changed the request")
+
+    @Test("A reply while the driver reads the window drops the click", .timeLimit(.minutes(1)))
+    func replyWhileReading() async throws {
+        let click: @Sendable (CuaInput) async throws -> Void = {
+            try await $0.click(at: CGPoint(x: 10, y: 10), button: .left, count: 1)
+        }
+        let kept = try await Self.whileHeld(.heldCall, after: ["get_window_state"], reply: nil, click)
+        #expect(kept.thrown == nil)
+        #expect(kept.calls == ["get_window_state", "click"])
+        let dropped = try await Self.whileHeld(.heldCall, after: ["get_window_state"], reply: "not yet", click)
+        #expect(dropped.thrown as? StepRefusal == Self.changed)
+        #expect(dropped.calls == ["get_window_state"])
+    }
+
+    @Test("A reply while the driver starts drops the key press", .timeLimit(.minutes(1)))
+    func replyWhileStarting() async throws {
+        let result = try await Self.whileHeld(.heldStart, after: [], reply: "not yet") {
+            try await $0.press(KeyChord([], "return"), pid: 42)
+        }
+        #expect(result.thrown as? StepRefusal == Self.changed)
+        #expect(result.calls.isEmpty)
+    }
+
+    @Test("A reply never cuts short typing already under way", .timeLimit(.minutes(1)))
+    func replyUnderWay() async throws {
+        let typing = try await Self.whileHeld(.heldCall, after: ["type_text"], reply: "not yet") {
+            try await $0.type("hello\nthere", pid: 42)
+        }
+        #expect(typing.thrown == nil)
+        #expect(typing.calls == ["type_text", "press_key", "type_text"])
     }
 
     @Test("A driver that answers well takes keys and text")

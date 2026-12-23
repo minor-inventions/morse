@@ -45,9 +45,9 @@ public actor CuaInput: InputDriver {
 
     /// A test's stand-in driver is a Python script, which can take longer than the bundled
     /// driver to start on a busy runner.
-    init(helper: CuaHelper, startTimeout: TimeInterval) {
+    init(helper: CuaHelper, startTimeout: TimeInterval, windows: any WindowFinder = MacWindows()) {
         self.helper = helper
-        windows = MacWindows()
+        self.windows = windows
         self.startTimeout = startTimeout
     }
 
@@ -103,8 +103,10 @@ public actor CuaInput: InputDriver {
         for piece in DriveInput.pieces(text, longest: 2000) {
             do {
                 switch piece {
-                case .key(let name): try await press(KeyChord([], name), pid: pid)
-                case .text(let chunk): try call("type_text", Self.background(["pid": pid, "text": chunk]), posts: true)
+                case .key(let name): try press(KeyChord([], name), pid: pid, underWay: landed)
+                case .text(let chunk):
+                    try call(
+                        "type_text", Self.background(["pid": pid, "text": chunk]), posts: true, underWay: landed)
                 }
             } catch let refusal as StepRefusal where landed && !refusal.inputPosted {
                 // Some of it went in (maybe a return that sent): never typed again whole.
@@ -116,11 +118,15 @@ public actor CuaInput: InputDriver {
 
     public func press(_ chord: KeyChord, pid: Int32?) async throws {
         guard let pid else { throw StepRefusal("no app to send keys to") }
+        try press(chord, pid: pid, underWay: false)
+    }
+
+    private func press(_ chord: KeyChord, pid: Int32, underWay: Bool) throws {
         let names = chord.parts
         if names.count == 1 {
-            try call("press_key", Self.background(["pid": pid, "key": names[0]]), posts: true)
+            try call("press_key", Self.background(["pid": pid, "key": names[0]]), posts: true, underWay: underWay)
         } else {
-            try call("hotkey", Self.background(["pid": pid, "keys": names]), posts: true)
+            try call("hotkey", Self.background(["pid": pid, "keys": names]), posts: true, underWay: underWay)
         }
     }
 
@@ -195,16 +201,21 @@ public actor CuaInput: InputDriver {
     /// One call. A refusal (nothing posted) is a `StepRefusal`, but for a lost picture when
     /// `retrying`, which `perform` handles. Any other failure ends the session; after input
     /// (`posts`) it ends the run too, since the input may have landed and must not be sent again.
+    ///
+    /// Starting the driver or reading a window can take seconds, so input is refused here if the
+    /// user changed the request meanwhile, unless typing is already `underWay`.
     @discardableResult
     private func call(
         _ tool: String, _ arguments: CuaWire.Object, timeout: TimeInterval = CuaInput.timeout, image: Bool = false,
-        posts: Bool = false, retrying: Bool = false
+        posts: Bool = false, retrying: Bool = false, underWay: Bool = false
     ) throws -> CuaWire.Object {
         try Task.checkCancellation()
         do {
             var arguments = arguments
             arguments["session"] = Self.session
-            return try connection(timeout: timeout).call(tool, arguments, image: image)
+            let wire = try connection(timeout: timeout)
+            if posts, !underWay { try GatedExecutor.stillWanted() }
+            return try wire.call(tool, arguments, image: image)
         } catch let refusal as CuaRefusal {
             if retrying, refusal.code == Self.lostPicture { throw refusal }
             // "type_text_incomplete": some of it was typed. The next look shows how much.

@@ -54,7 +54,7 @@ public struct GatedExecutor: CommandExecutor {
     }
 
     /// Throws when the run was stopped or the user changed the request.
-    private static func stillWanted() throws {
+    static func stillWanted() throws {
         try Task.checkCancellation()
         if RunReplies.current?.pending == true { throw StepRefusal("the user changed the request") }
     }
