@@ -5,6 +5,7 @@
     import MorseCore
     import MorseDo
     import MorseModels
+    import RegexBuilder
     import ScreenCaptureKit
     import Synchronization
 
@@ -254,15 +255,43 @@
                     return ["dentist", "lunch", "sync"].allSatisfy { lower.contains($0) }
                 },
                 Task(id: "cal-free", say: "when am I free on \(weekday)") { answer in
-                    // Free 10 to 3 and after 4: both gaps named, by either clock.
-                    let lower = answer.lowercased()
-                    let ten = lower.contains("10")
-                    let three = lower.contains("3") || lower.contains("15")
-                    let four = lower.contains("4") || lower.contains("16")
-                    return ten && three && four
+                    Self.namesFreeTime(answer)
                 },
             ]
             html = Self.page(events, today: today, calendar: calendar)
+        }
+
+        /// Free 10 to 3, and from 4: both gaps said as gaps, by either clock. The same hours in
+        /// "you're busy 9:30 to 10 and 3 to 4" don't count.
+        static func namesFreeTime(_ answer: String) -> Bool {
+            let text = answer.lowercased().replacingOccurrences(of: "a.m.", with: "am")
+                .replacingOccurrences(of: "p.m.", with: "pm").replacingOccurrences(of: "’", with: "'")
+            guard !text.contains(/\b(?:no|not|isn't|aren't|don't have any)\s+(?:any\s+)?free\b/) else { return false }
+            let join = /\s*(?:to|until|till|through|and|-|–|—)\s*/
+            let ten = /\b10(?::00)?\s*(?:am)?/
+            let three = /(?:3(?::00)?\s*(?:pm)?|15:00)(?![:\d])/
+            let four = /(?:\b4(?::00)?\s*(?:pm)?|\b16:00)/
+            let midday = Regex {
+                ten; join; three
+            }
+            let evening = Regex {
+                ChoiceOf {
+                    Regex {
+                        /\b(?:after|from|past)\s+/; four; /(?![:\d])/
+                    }
+                    Regex {
+                        four; join; /(?:8(?::00)?\s*(?:pm)?|20:00)(?![:\d])/
+                    }
+                    Regex {
+                        four; /\s*(?:onwards?|on)\b/
+                    }
+                }
+            }
+            // "Busy from 10 to 3" isn't free time: such a clause doesn't count.
+            let clauses = text.split(whereSeparator: { ".;\n".contains($0) }).filter {
+                !$0.contains(/\b(?:busy|booked)\b/) || $0.contains(/\bfree\b/)
+            }
+            return clauses.contains { $0.contains(midday) } && clauses.contains { $0.contains(evening) }
         }
 
         /// A day view that starts today, with Previous day and Next day buttons.

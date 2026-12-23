@@ -19,7 +19,10 @@ extension DoCoordinator {
     /// The calendar for a request: none with `just do-suite --screen-only`, which measures the
     /// same tasks on screen, for that launch only.
     var appCalendar: CalendarDesk? {
-        AppDefaults.shared.object(forKey: "doAppControls") as? Bool == false ? nil : calendar
+        // A launch argument arrives as the text "NO", which only `bool(forKey:)` reads.
+        let settings = AppDefaults.shared
+        return settings.object(forKey: "doAppControls") == nil || settings.bool(forKey: "doAppControls")
+            ? calendar : nil
     }
 
     /// The active canvas already had a chance to consume a control command.

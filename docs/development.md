@@ -799,7 +799,8 @@ in Settings. It prints whether each run ended as expected with the right page in
 table of each phase from the key's release (transcript, observe, the planner's first byte and
 first line, the gate, the first step) as medians, read from `agent-steps.jsonl`. A run that
 fails prints its trace: the planner's lines and what came of each, which only live-test builds
-write, to live-do's own temporary folder, deleted once read. The suite works in a new Chrome
+write, to live-do's own temporary folder, deleted once read. Once a run has read the calendar, the trace
+leaves out the planner's words. The suite works in a new Chrome
 window that it closes at the end; `--decider` and `--drive` hold for its launch only. A macOS
 dialog (a permission or password prompt) covers the page and fails every run behind it, so the
 suite stops when one stays up for 5 s, names the process showing it and its buttons, and leaves

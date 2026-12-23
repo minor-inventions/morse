@@ -1092,8 +1092,8 @@ Clearing history does not delete files you saved or copies you already shared.
 
 **Your calendar.** When a request needs your calendar, Morse reads it through macOS on your
 Mac and sends what it found to the assistant model you chose, the same one that sees your screen,
-and to nothing else: at most 10 events per lookup, each with its title, time, calendar name and
-how many others are invited; locations and notes only when the request asks about them. A
+and to nothing else: at most 10 events per lookup, each with its title, time, calendar name,
+how many others are invited and whether it shows as Free; locations and notes only when the request asks about them. A
 spoken question about your calendar goes without a screenshot. Event text never goes into
 Morse's logs, its step timings (`agent-steps.jsonl` keeps the step's type and timing only) or
 the decision model. The chat keeps the reply like any other.

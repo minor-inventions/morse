@@ -6,8 +6,8 @@ extension AgentRun {
     /// The `calendar find` line for a spoken calendar question, when the calendar can answer it.
     func calendarLookup() -> String? {
         // A task that carries the conversation before it is the planner's to read.
-        guard executor.calendar != nil, !task.contains(where: \.isNewline) else { return nil }
-        return CalendarQuestion.line(task)
+        guard let calendar = executor.calendar, !task.contains(where: \.isNewline) else { return nil }
+        return CalendarQuestion.line(task, dates: calendar.clock())
     }
 }
 
