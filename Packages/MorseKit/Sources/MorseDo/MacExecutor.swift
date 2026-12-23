@@ -88,12 +88,17 @@ public struct MacExecutor: CommandExecutor {
             if try await controls.press(number, in: observation) {
                 return "pressed #\(number)"
             }
-            // Some controls (many web links) don't take AXPress: click their middle instead,
+            // Some controls (most in Chrome) don't take AXPress: click their middle instead,
             // when that's where the app's own window is, not one covering it.
             let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
             guard let window = window(at: middle), window.pid == observation.pid, !window.isPrivate else {
                 throw StepRefusal("#\(number) doesn't take a press, and another window covers it")
             }
+            // The gate judged this control, so the click may land on nothing else: not a banner over it.
+            guard try await controls.reaches(number, at: middle, in: observation) else {
+                throw StepRefusal("#\(number) doesn't take a press, and something may cover it: click what you see")
+            }
+            if RunReplies.current?.pending == true { throw StepRefusal("the user changed the request") }
             try await input.click(at: middle, button: .left, count: 1)
             return "clicked #\(number)"
         case .focus(let number):
@@ -226,6 +231,8 @@ public struct MacExecutor: CommandExecutor {
 public protocol ControlActing: Sendable {
     /// False when the control doesn't take a press; throws when it can't be found.
     func press(_ number: Int, in observation: Sight) async throws -> Bool
+    /// Whether a click at `point` lands on the control.
+    func reaches(_ number: Int, at point: CGPoint, in observation: Sight) async throws -> Bool
     func focus(_ number: Int, in observation: Sight) async throws
     /// False when the field doesn't take a value, or didn't keep it.
     func set(_ number: Int, to text: String, in observation: Sight) async throws -> Bool
@@ -244,10 +251,28 @@ public struct AccessibilityControls: ControlActing {
 
     public func press(_ number: Int, in observation: Sight) async throws -> Bool {
         let element = try handle(number, observation)
+        // Until something turns on its full accessibility, Chrome answers a press with success
+        // and does nothing. It doesn't list the press then, so that's a control to click.
+        var actions: CFArray?
+        if AXUIElementCopyActionNames(element, &actions) == .success, let names = actions as? [String],
+            !names.contains(kAXPressAction)
+        {
+            return false
+        }
         let result = AXUIElementPerformAction(element, kAXPressAction as CFString)
         if result == .actionUnsupported { return false }
+        // A press that opens a menu or a dialog can answer only once that closes.
+        guard result != .cannotComplete else {
+            throw StepRefusal("#\(number) may have been pressed: look before pressing it again", inputPosted: true)
+        }
         guard result == .success else { throw StepRefusal("#\(number) didn't respond") }
         return true
+    }
+
+    public func reaches(_ number: Int, at point: CGPoint, in observation: Sight) async throws -> Bool {
+        let element = try handle(number, observation)
+        guard let pid = observation.pid else { return false }
+        return try await ScreenReader.reaches(element, at: point, pid: pid)
     }
 
     public func focus(_ number: Int, in observation: Sight) async throws {

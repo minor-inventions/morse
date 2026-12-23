@@ -30,9 +30,17 @@ private final class RecordedControls: ControlActing, Sendable {
     let sets: Bool
     let selects: Bool
     let holds: Bool
+    let reached: Bool
+    /// The user changes the request while the click is checked.
+    let corrects: Bool
 
-    init(presses: Bool = true, sets: Bool = true, selects: Bool = false, holds: Bool = false) {
+    init(
+        presses: Bool = true, sets: Bool = true, selects: Bool = false, holds: Bool = false, reached: Bool = true,
+        corrects: Bool = false
+    ) {
+        self.corrects = corrects
         self.presses = presses
+        self.reached = reached
         self.sets = sets
         self.selects = selects
         self.holds = holds
@@ -41,6 +49,11 @@ private final class RecordedControls: ControlActing, Sendable {
     func press(_ number: Int, in observation: Sight) async throws -> Bool {
         calls.withLock { $0.append("press #\(number)") }
         return presses
+    }
+
+    func reaches(_ number: Int, at point: CGPoint, in observation: Sight) async throws -> Bool {
+        if corrects { _ = RunReplies.current?.submit("no, the other one") }
+        return reached
     }
 
     func focus(_ number: Int, in observation: Sight) async throws {
@@ -164,6 +177,20 @@ private func observation() -> Sight {
         await #expect(throws: StepRefusal("#7 doesn't take a press, and another window covers it")) {
             _ = try await executor(input, controls: RecordedControls(presses: false), windows: covered)
                 .perform(.pressControl(7), on: observation())
+        }
+        // Nor through a banner of its own page.
+        await #expect(
+            throws: StepRefusal("#7 doesn't take a press, and something may cover it: click what you see")
+        ) {
+            _ = try await executor(input, controls: RecordedControls(presses: false, reached: false))
+                .perform(.pressControl(7), on: observation())
+        }
+        // Nor once the user has said something else.
+        await #expect(throws: StepRefusal("the user changed the request")) {
+            try await RunReplies.$current.withValue(RunReplies()) {
+                _ = try await executor(input, controls: RecordedControls(presses: false, corrects: true))
+                    .perform(.pressControl(7), on: observation())
+            }
         }
         await #expect(throws: StepRefusal("#7 isn't a text field: press it, or type into a field")) {
             _ = try await executor(input).perform(.typeInto(7, " "), on: observation())

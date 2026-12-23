@@ -88,6 +88,7 @@ public struct MacObserver: Observer {
                 Sight.Picture(jpeg: $0.jpeg, geometry: FrameGeometry(pixels: $0.pixels, display: $0.display))
             },
             controls: controls, gaps: gaps, handles: controls.isEmpty ? nil : handles)
+        sight.readEveryControl = handles.isComplete
         if let candidate, !candidate.isPrivate, candidate.bounds == windowFrame,
             candidate.pid == front?.pid, frame?.display.contains(candidate.bounds) == true
         {

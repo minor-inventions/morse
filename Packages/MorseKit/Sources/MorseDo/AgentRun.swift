@@ -7,6 +7,8 @@ import MorseSearch
 /// turns run out.
 public struct AgentRun: Sendable {
     public let task: String
+    /// The user's own words, when `task` carries more (earlier requests).
+    private let said: String
     public let planner: any Planner
     public let observer: any Observer
     public let executor: any CommandExecutor
@@ -17,7 +19,8 @@ public struct AgentRun: Sendable {
     public let released: ContinuousClock.Instant?
     /// `just live-do`'s record of each step in words; nil everywhere else.
     public let trace: LiveTrace?
-    /// A request `QuickCommand` reads ("open gmail") is opened at once, with no look or planner.
+    /// A request `QuickCommand` reads ("open gmail") is opened at once, with no look or planner,
+    /// and one that names a control ("click Reply") is pressed after the look (`NamedPress`).
     public let quick: Bool
     private let richAnswer: Bool
     private let appSearch: AppSearch?
@@ -30,12 +33,14 @@ public struct AgentRun: Sendable {
     public static let mostText = 16_000
 
     public init(
-        task: String, planner: any Planner, observer: any Observer, executor: any CommandExecutor, turns: Int = 1,
-        log: StepLog? = nil, released: ContinuousClock.Instant? = nil, trace: LiveTrace? = nil, quick: Bool = true,
+        task: String, said: String? = nil, planner: any Planner, observer: any Observer,
+        executor: any CommandExecutor, turns: Int = 1, log: StepLog? = nil, released: ContinuousClock.Instant? = nil,
+        trace: LiveTrace? = nil, quick: Bool = true,
         appSearch: AppSearch? = nil, richAnswer: Bool = false, showFiles: ShowFiles? = nil
     ) {
         self.richAnswer = richAnswer
         self.task = task
+        self.said = said ?? task
         self.planner = planner
         self.observer = observer
         self.executor = executor
@@ -114,6 +119,7 @@ public struct AgentRun: Sendable {
         var corrections: [String] = []
         // What the last look saw, when steps ran on it since: the next look waits for the screen.
         var acted: Sight?
+        var tryName = quick && !executor.readOnly
         // If a reply races the last turn, either take it or tell the composer it was too late.
         while turn < turns || replies?.finishIfEmpty() == false {
             try Task.checkCancellation()
@@ -133,6 +139,17 @@ public struct AgentRun: Sendable {
             state.record(.observe, took: took) { [turn] in .observed(observation, turn: turn, at: $0, took: took) }
             let executor = self.executor
             Task { await executor.prepare(observation) }
+            if tryName {
+                tryName = false
+                switch try await state.pressNamed(said, on: observation) {
+                case .done(let ending): return ending
+                case .plan: break
+                case .lookAgain(let seen):
+                    acted = seen
+                    turn -= 1
+                    continue
+                }
+            }
             if let changes = replies?.take(), !changes.isEmpty {
                 corrections += changes
                 // An earlier step alone cannot satisfy a later request.
@@ -242,33 +259,10 @@ public struct AgentRun: Sendable {
         return Reply(outcome: outcome, tally: tally, cut: nil)
     }
 
-    /// Only stateless planners can retry a broken stream.
-    static func cutOff(_ error: any Error) -> Bool {
-        switch error {
-        // A connection lost mid-reply arrives as offline (`AssistantError(URLError)`).
-        case AssistantError.cutOff, AssistantError.unreachable, AssistantError.offline: return true
-        case AssistantError.server(let status): return status >= 500
-        default: return false
-        }
-    }
-
     private struct Reply {
         var outcome: Outcome
         var tally: ReplyTally
         var cut: (any Error)?
-    }
-
-    /// What a line leaves the run to do.
-    fileprivate enum Outcome: Equatable {
-        /// Read the reply's next line.
-        case next
-        /// `done`: the task is complete.
-        case finished(String?)
-        /// `ask`: the run waits on the user's answer, which comes as the next request.
-        case asked(String, [String])
-        /// A refused step, or a `done` the run doesn't believe yet: stop reading the reply and
-        /// look again.
-        case lookAgain
     }
 
     /// The run's clock, steps and log as it goes.
@@ -327,7 +321,7 @@ public struct AgentRun: Sendable {
         }
 
         /// Runs one line.
-        fileprivate mutating func handle(_ line: PlannedLine, on observation: Sight, tally: inout ReplyTally)
+        mutating func handle(_ line: PlannedLine, on observation: Sight, tally: inout ReplyTally)
             async throws
             -> Outcome
         {
