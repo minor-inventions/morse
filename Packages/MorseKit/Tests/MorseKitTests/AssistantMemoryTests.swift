@@ -67,6 +67,10 @@ struct AssistantMemoryTests {
         #expect(ChatRecall(reading: "<recall></recall>") == nil)
         let dated = try #require(ChatRecall(reading: #"<recall from="2026-01-05" to="2026-01-05"></recall>"#))
         #expect(try #require(dated.to).timeIntervalSince(#require(dated.from)) == 86400)
+        let gmt = try #require(ChatRecall(reading: #"<recall from="2027-01-15"></recall>"#, in: .gmt))
+        #expect(try ChatRecall.day(#require(gmt.from), in: .gmt) == "2027-01-15")
+        #expect(gmt.from == Date(timeIntervalSince1970: 1_799_971_200))
+        #expect(ChatRecall(reading: #"<recall from="2027-02-31"></recall>"#) == nil)
     }
 
     @Test("A search finds the chat meant, and never repeats the conversation being held")

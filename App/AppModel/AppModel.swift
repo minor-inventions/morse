@@ -221,6 +221,8 @@ final class AppModel {
             aboutYou = aboutYouFile.load()
             loadTotals()
         } else if !testing {
+            // Saving can come back on later, and must follow the same limit.
+            recent.chatAge = Self.savedChatAge
             // The switch survives a failed deletion. Retry without reading any history.
             syncHistoryFiles()
         }

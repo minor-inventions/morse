@@ -29,6 +29,35 @@ struct AboutYouTests {
         #expect(!AboutYou.mayKeep(fact, from: "Remember my " + fact, spoken: false))
     }
 
+    @Test(
+        "ID numbers never, however they're written or labelled",
+        arguments: [
+            ("Passport number is 123456789", "Remember my passport number is 123456789"),
+            ("Document number X 1234 567", "Remember my passport is X 1234 567"),
+            ("Driver's license D1234567", "Remember my driver's license is D1234567"),
+            ("National ID 12 34 56 78", "Don't forget my national ID 12 34 56 78"),
+            ("123-45-6789", "Remember 123-45-6789"),
+            ("Bank account 00123456", "Remember my bank account 00123456"),
+        ])
+    func identifiers(fact: String, request: String) {
+        #expect(!AboutYou.mayKeep(fact, from: request, spoken: false))
+    }
+
+    @Test("Ordinary numbers may be kept")
+    func numbers() {
+        #expect(AboutYou.mayKeep("Born in 1990", from: "Remember I was born in 1990", spoken: false))
+        #expect(AboutYou.mayKeep("Has had a passport since 2010", from: "Remember I got a passport in 2010", spoken: false))
+    }
+
+    @Test("A late proposal doesn't delete a fact the user has edited since")
+    func editedMeanwhile() {
+        var about = AboutYou()
+        let seen = about.apply(.init(added: [.init(text: "Lives in Porto")])).added
+        about.edit(seen[0].id, to: "Lives in Braga")
+        #expect(about.apply(.init(removed: seen)).isEmpty)
+        #expect(about.facts.map(\.text) == ["Lives in Braga"])
+    }
+
     @Test("A spoken request keeps only what was asked for")
     func spoken() {
         #expect(!AboutYou.mayKeep("Lives in Porto", from: "I live in Porto, any good cafes?", spoken: true))

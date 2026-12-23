@@ -13,7 +13,10 @@ public struct ChatRecall: Equatable, Sendable {
 
     /// `<recall from="2026-12-20" to="2026-12-21">lisbon trip</recall>`. Dates are optional, and so
     /// are words when there's a date.
-    init?(reading line: String, calendar: Calendar = .current) {
+    init?(reading line: String, in zone: TimeZone = .current) {
+        // ISO days are Gregorian, whatever calendar the Mac uses.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
         guard
             let match = line.trimmingCharacters(in: .whitespacesAndNewlines).wholeMatch(
                 of: /<recall((?: +(?:from|to)="\d{4}-\d{2}-\d{2}")*) *>([^<]{0,200})<\/recall>/)
@@ -22,7 +25,8 @@ public struct ChatRecall: Equatable, Sendable {
             guard let range = match.1.range(of: name + "=\"") else { return nil }
             let parts = match.1[range.upperBound...].prefix(10).split(separator: "-").compactMap { Int($0) }
             guard parts.count == 3 else { return nil }
-            return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+            let date = DateComponents(calendar: calendar, year: parts[0], month: parts[1], day: parts[2])
+            return date.isValidDate ? date.date : nil
         }
         words = match.2.trimmingCharacters(in: .whitespaces)
         from = day("from")

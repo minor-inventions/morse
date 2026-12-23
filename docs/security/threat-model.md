@@ -249,7 +249,7 @@ private chat stays in memory and never reaches a file (`RecentDictations.saved`)
 - **A model that remembers what it shouldn't.** The assistant's model proposes each line about the user,
   and it may have read hostile text on a screen earlier in the conversation. `AboutYou.mayKeep` decides on
   the Mac: unasked, a line must share a word with what the user just said and avoid sensitive topics, and lines that look
-  like passwords, cards or keys are refused even when asked for. The word lists are English and can miss. Every change shows
+  like passwords, cards, keys or ID numbers are refused even when asked for. The word lists are English and can miss. Every change shows
   in the chat with Undo, and the list is in Settings. A kept line is sent as information, not instructions, and only
   with text answers, which can't act on the Mac. Likelihood low, impact low.
 - **Older chats reach the provider.** Nothing from a chat outside the current conversation is sent until
@@ -709,7 +709,7 @@ thing that leaves is the cleanup call you turned on.* What leaves today is the l
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update
 checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps
-click-to-fix words past the 7 days dictations are kept.
+click-to-fix words until the user deletes them, longer than the dictations they came from.
 
 ## Briefs, ranked
 

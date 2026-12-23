@@ -35,7 +35,8 @@ public struct AboutYou: Codable, Equatable, Sendable {
     public mutating func apply(_ change: Change) -> Change {
         var done = Change()
         for fact in change.removed {
-            guard let i = facts.firstIndex(where: { $0.id == fact.id }) else { continue }
+            // The user may have edited it since the model read it. Their words stay.
+            guard let i = facts.firstIndex(of: fact) else { continue }
             done.removed.append(facts.remove(at: i))
         }
         for fact in change.added {
@@ -76,7 +77,7 @@ public struct AboutYou: Codable, Equatable, Sendable {
     /// Whether a line the model proposed may be kept. Unasked, it must come from what the user just
     /// said, not from a page, a message or an earlier reply, and must not be sensitive.
     static func mayKeep(_ fact: String, from request: String, spoken: Bool) -> Bool {
-        guard let fact = tidy(fact), !isSecret(fact) else { return false }
+        guard let fact = tidy(fact), !isSecret(fact), !isIdentifier(fact, from: request) else { return false }
         if asks(request) { return true }
         return !spoken && !isSensitive(fact) && rests(fact, on: request)
     }
@@ -89,6 +90,16 @@ public struct AboutYou: Codable, Equatable, Sendable {
         )
             || text.contains(/(?:\d[ -]?){12,}/)
             || text.contains(/\b(?:sk|pk|ghp|gho|xox[abp])[-_][A-Za-z0-9_-]{8,}/)
+    }
+
+    /// Passport, licence, tax, bank and other ID numbers. The label may be in the fact or only in what
+    /// the user said, and the number written in any grouping.
+    static func isIdentifier(_ fact: String, from request: String) -> Bool {
+        if fact.contains(/\b\d{3}[- ]\d{2}[- ]\d{4}\b/) { return true }
+        guard fact.count(where: \.isNumber) >= 5 else { return false }
+        return (fact + "\n" + request).lowercased().contains(
+            /\b(?:passport|licen[cs]e|ids?|i\.d\.|identity|identification|social (?:security|insurance)|national insurance|insurance|medicare|medicaid|nhs|tax|taxpayer|itin|ein|tin|visa|green card|residen(?:ce|t|cy)|permit|aadhaar|iban|swift|routing|sort code|bank|account|card|debit|credit)\b/
+        )
     }
 
     /// A second check on the model's judgment. Reading too much into a word costs only a memory
