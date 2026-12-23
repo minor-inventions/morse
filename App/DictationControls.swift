@@ -42,7 +42,7 @@ struct DictationControls: View {
                     Image(systemName: "stop.fill").font(Look.bodyMedium)
                         .litInk(.ready, else: Look.capsule)
                         .frame(width: ComposeInset.action, height: ComposeInset.action)
-                        .litGlass(ComposeInset.action / 2, .ready) { Circle().fill(Look.visualLine) }
+                        .litGlass(ComposeInset.action / 2, .ready) { Circle().fill(Look.capsuleInk) }
                         .contentShape(Circle())
                 }.help("Finish dictating").accessibilityLabel("Finish dictating")
             } else if lit != nil {
@@ -76,7 +76,7 @@ private struct VoiceTrace: View {
                     still ? 0.42 : levels[j] + (levels[j + 1] - levels[j]) * (position - Double(j))
                 let h = 3 + min(1, max(0, level)) * 24 * sin(.pi * t)
                 let rect = CGRect(x: t * (size.width - 2.5), y: (size.height - h) / 2, width: 2.5, height: h)
-                context.fill(Path(roundedRect: rect, cornerRadius: rect.width / 2), with: .color(Look.visualLine))
+                context.fill(Path(roundedRect: rect, cornerRadius: rect.width / 2), with: .color(Look.capsuleInk))
             }
         }
         .allowsHitTesting(false)

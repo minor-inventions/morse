@@ -110,16 +110,17 @@ struct ChatActivity: View {
     }
 }
 
-private struct ActivityLabel: View {
+struct ActivityLabel: View {
     let status: Chat.Turn.Status?
     let targets: [String]
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x4) {
             switch status {
-            case .failed: Label("Task failed", systemImage: "exclamationmark.circle").foregroundStyle(Look.danger)
+            case .failed:
+                Label("Task failed", systemImage: "exclamationmark.circle").foregroundStyle(Lit.Tone.trouble.ink)
             case .stopped: Label("Stopped", systemImage: "stop.circle")
             case .waiting:
-                Label("Waiting for your reply", systemImage: "questionmark.circle").foregroundStyle(Look.warning)
+                Label("Waiting for your reply", systemImage: "questionmark.circle").foregroundStyle(Look.capsuleInk)
             case nil: if targets.isEmpty { Label("Activity", systemImage: "list.bullet") }
             }
             ForEach(targets.indices, id: \.self) { i in

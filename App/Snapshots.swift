@@ -49,6 +49,10 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 await shootVisuals(folder)
                 return log.notice("snapshots done")
             }
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_PARTS"] == "1" {
+                if !LitSheet.save(into: folder) { log.error("snapshot failed for parts") }
+                return log.notice("snapshots done")
+            }
             let page = AppDefaults.shared.string(forKey: MainWindow.pageKey)
             let speechModel = model.speechModels.chosen
             let keys = model.keys

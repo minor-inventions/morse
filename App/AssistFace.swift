@@ -196,7 +196,7 @@ struct Countdown: View {
 }
 
 /// Each whole-second tick starts a fresh segment, leaving both buttons in place.
-private struct CountdownFill: View {
+struct CountdownFill: View {
     let remaining: Int
     @State private var tick = ContinuousClock.now
     @Environment(\.lit) private var lit

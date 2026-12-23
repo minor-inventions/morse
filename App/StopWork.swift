@@ -67,7 +67,7 @@ struct WorkStrip: View {
                     Capsule()
                         .frame(width: index == 1 ? Look.Space.x12 : Look.Space.x4, height: Look.Space.x4)
                 }
-            }.litInk(.alive, else: Look.visualLine).accessibilityHidden(true)
+            }.litInk(.alive, else: Look.capsuleInk).accessibilityHidden(true)
             Text(title(message)).font(Look.callout).foregroundStyle(Look.capsuleInk)
                 .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
             if stop.kind == .task, let turn, turn.live, let segment = turn.segments(above: message).last,

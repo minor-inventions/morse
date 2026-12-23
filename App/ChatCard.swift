@@ -194,7 +194,7 @@ private struct MemoryLine: View {
             if !note.undone, !note.change.isEmpty {
                 Button("Undo") { model.undoMemory(note) }
                     .buttonStyle(.plain)
-                    .litInk(.press, else: Look.visualLine)
+                    .litInk(.press, else: Look.capsuleInk)
                     .accessibilityHint("Takes back what Morse just remembered or forgot")
             }
         }
@@ -244,7 +244,7 @@ private struct Answers: View {
 }
 
 /// What you asked, as a light pill.
-private struct Request: View {
+struct Request: View {
     let text: String
     let lift: Bool
     @Environment(\.accessibilityReduceMotion) private var reduced
