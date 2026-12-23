@@ -37,6 +37,13 @@ public enum VisualRoute: String, Codable, Sendable, Equatable {
             && text.hasSuffix(" works")
     }
 
+    static func questionWithDrawing(_ verb: String, _ command: String) -> Bool {
+        ["how", "what", "why"].contains(verb)
+            && ["can you draw it", "could you draw it", "can you draw that", "with a diagram"].contains(where: {
+                command.trimmingCharacters(in: .punctuationCharacters).hasSuffix(" " + $0)
+            })
+    }
+
     public static func choose(_ request: String, context: Context, entry: Entry) -> Self {
         let text = normalized(request)
         if FileRequest.parse(text) != nil { return .local }
@@ -44,13 +51,8 @@ public enum VisualRoute: String, Codable, Sendable, Equatable {
         let command = String(text.prefix { !"\"“".contains($0) })
         let words = command.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
         guard let verb = words.first else { return .clarify }
-        let questionWithDrawing =
-            ["how", "what", "why"].contains(verb)
-            && ["can you draw it", "could you draw it", "can you draw that", "with a diagram"].contains(where: {
-                command.trimmingCharacters(in: .punctuationCharacters).hasSuffix(" " + $0)
-            })
         let explanation =
-            lessonRequested(request) || questionWithDrawing
+            lessonRequested(request) || questionWithDrawing(verb, command)
             || ["help", "explain", "teach", "describe", "show"].contains(verb)
                 && ["and draw", "and sketch", "and illustrate", "with a diagram"].contains(where: command.contains)
         let creative =
