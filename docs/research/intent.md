@@ -57,6 +57,14 @@ and steps that could send, delete or pay still wait on the countdown (`SafetyGat
 sentence on one line isn’t caught by that check. The local classifier stays as a shortcut for
 requests it is sure of, so a request it isn’t sure of costs one extra model call.
 
+On 2026-12-23, 135 requests ran three times each through gpt-6.2-astra on a made-up Mac
+(`scripts/score_requests.py`): 54 real ones, kept out of the repo, and the 81 in
+[evals/requests](../../evals/requests/set.json). Main at 3e4698c2 got 63% right and this change 96%;
+on the 35 `fresh` requests, 63% and 97%. No task started for a request that didn’t ask for one. “Right”
+means the first steps aimed at the right app or site, not that a task was finished, and the replies
+before the real requests are reconstructed. Telling the model which apps are installed, and that
+speech may be misheard, scored 97%, three more passes out of 405, so the app list isn’t sent.
+
 [Gemma 4 E2B](https://huggingface.co/mlx-community/gemma-4-e2b-it-4bit)
 runs through the existing MLX engine when installed. The text adapter accepts
 a complete enum label only. Apple Intelligence provides schema-constrained

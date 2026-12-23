@@ -18,11 +18,11 @@ import MorseVisuals
     private let inspect: @MainActor (Scene) -> String?
     public init(inspect: @escaping @MainActor (Scene) -> String? = { _ in nil }) { self.inspect = inspect }
 
-    /// Read only the focused field kind. Unknown includes missing Accessibility trust.
     /// Why nothing was sent, in words that say what to do.
     public static let withheld =
         "A password field or private app is in front, so I didn’t send that. Click somewhere else and try again."
 
+    /// Read only the focused field kind. Unknown includes missing Accessibility trust.
     public static func maySend() -> Bool {
         guard let front = FrontApp.current(), front.pid != nil,
             ScreenPrivacy.verdict(front: front, secureInput: SecureInput.isSecret(front: front), passwordField: false)

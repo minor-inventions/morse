@@ -14,7 +14,7 @@ public enum AssistantReply: Equatable, Sendable {
     case offerLook
     /// The user wants something done on the Mac.
     case act
-    /// The same, but the message may carry someone else's words, or a limit: the user chooses.
+    /// The same, but the message may carry someone else's words: the user chooses.
     case offerAct
     /// A complete answer, and what to draw under it because a picture would make it clearer.
     case illustrated(String, drawing: String)
