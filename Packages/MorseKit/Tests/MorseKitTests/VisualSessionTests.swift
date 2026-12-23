@@ -1,10 +1,10 @@
 import Foundation
-import MorseShell
 import MorseVisuals
 import Testing
 
 @testable import MorseChatGPT
 @testable import MorseModels
+@testable import MorseShell
 
 @Suite @MainActor struct VisualSessionTests {
     typealias F = VisualFixture
@@ -76,17 +76,15 @@ import Testing
         #expect(answer == "B receives traffic.")
         let turn = try #require(planner.asked.withLock { $0.first })
         #expect(turn.frame == nil && turn.text.contains("lb → B") && turn.text.contains("Balancer"))
-        let replies = [
-            Chat.Turn(id: "question", request: question, steps: [], reply: answer, aboutDrawing: flow.revision)
-        ]
-        let turns = Chat.turns(history: history.entries, drawingReplies: replies)
+        history.add(question, app: "Morse", answer: answer, steps: [], aboutDrawing: true)
+        let turns = Chat.turns(history: history.entries)
         #expect(turns.count == 2 && turns.first?.visual == visual && turns.last?.reply == answer)
         let edit = await VisualSession().respond(
             "Take B offline", entry: .chat, context: VisualRoute.context(history: history.entries),
             history: history, planner: ScriptedPlanner(pieces: [F.update("offline")]), allowed: { true })
         guard case .answer(let changed) = edit else { Issue.record("Lost drawing"); return }
         #expect(changed.commit("Take B offline", into: &history))
-        #expect(Chat.turns(history: history.entries, drawingReplies: replies).last?.visual == changed)
+        #expect(Chat.turns(history: history.entries).last?.visual == changed)
         #expect(VisualPlayback.parse("Explain it", control: nil, stages: ["B: Server"]) == nil)
     }
 
@@ -149,7 +147,7 @@ import Testing
         let refused = await session.respond(
             "Draw servers", entry: .shortcut, context: .fresh, history: history, planner: planner, allowed: { false })
         guard case .fallback = refused else { Issue.record("Privacy failure"); return }
-        for offset in [601.0, 0.0] {
+        for offset in [Chat.threadGap + 1, 0] {
             if offset == 0 {
                 let other = VisualAttachment(flow: visual.flow, provider: "Other", model: planner.model)
                 #expect(other.commit("Draw", into: &history))

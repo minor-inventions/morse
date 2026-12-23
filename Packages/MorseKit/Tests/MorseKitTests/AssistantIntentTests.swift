@@ -26,18 +26,17 @@ import Testing
         #expect(!AssistantIntent.canvasEdit("Make the drawing in Keynote", nodeIDs: []))
     }
 
-    @Test func plainAnswerHasNoFrameOrPriorTask() async throws {
+    @Test func plainAnswerHasTheConversationButNoFrameStepsOrDictation() async throws {
         var history = RecentDictations()
-        history.add("secret earlier request", app: "", answer: "private", steps: [])
+        history.add("Rename my file", app: "", answer: "Renamed.", steps: ["Typing secret-name"])
+        history.add("private dictation", app: "Notes")
         history.add("What is Morse?", app: "", answer: "An assistant", steps: [], startsTask: true)
         let planner = ScriptedPlanner(pieces: ["A short answer"])
-        for follow in [true, false] {
-            _ = try await AssistantReply.ask("Explain", planner: planner, history: history.entries, followUp: follow)
-            let turn = try #require(planner.asked.withLock { $0.last })
-            #expect(turn.frame == nil)
-            #expect(!turn.text.contains("private"))
-            #expect(turn.text.contains("An assistant") == follow)
-        }
+        _ = try await AssistantReply.ask("Explain", planner: planner, history: history.entries)
+        let turn = try #require(planner.asked.withLock { $0.last })
+        #expect(turn.frame == nil)
+        #expect(turn.text.contains("Renamed.") && turn.text.contains("An assistant"))
+        #expect(!turn.text.contains("secret-name") && !turn.text.contains("private dictation"))
     }
 
     @Test func modelCannotEscalateAQuestion() async {

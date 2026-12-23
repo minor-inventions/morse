@@ -248,6 +248,9 @@ milliseconds, never text.
   It sends the synthetic requests in `evals/looks` to the selected provider, which can incur
   charges, and writes looks.txt. It never captures the screen. `MORSE_LOOK_LIVE="first|second"` in place of
   the set sends those requests through the real chat, on what is on screen.
+  To check that text answers remember the conversation and its drawings, use a fresh folder with
+  `MORSE_TALK_SET="$PWD/evals/conversations"` in place of the look set. It sends 30 synthetic
+  conversations and writes conversation.txt.
   For generated Three.js, create an empty folder at `.context/programs` and
   run `just run --here MORSE_VISUAL_EVAL="$PWD/.context/programs" MORSE_WORKER_TEST=1`.
   This Debug evaluation sends six synthetic prompts to the selected planner

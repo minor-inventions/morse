@@ -17,8 +17,9 @@ context type. It jointly predicts task, destination, format and continuity.
 Uncertain or unsupported input can fall back to a local language model.
 That fallback gets current words, context type and up to 400 characters of
 the last eligible user request unless checking an explicit app destination. It receives no screen, assistant
-reply or tool. A standalone answer uses a text-only planner turn. A follow-up
-can reuse eligible chat history. New answer, review and independent action
+reply or tool. Every text-only planner turn carries the conversation, drawings included
+(`ChatThread.swift`), because the model can tell what a request refers to and the classifier
+often can't. The label no longer decides what the model remembers. New answer, review and independent action
 boundaries persist with the history entry. The planner's own history restrictions
 still apply. Drawing edits must still pass the revision and provider checks.
 

@@ -14,17 +14,25 @@ extension Chat {
         public let entry: Int
         public let generation: Int
         public let kind: Kind
+        /// When the attempt failed. An edit can fail long after its drawing was made.
+        let failed: Date
 
-        public init(entry: Int, generation: Int, kind: Kind) {
+        public init(entry: Int, generation: Int, kind: Kind, failed: Date = .now) {
+            self.failed = failed
             self.entry = entry
             self.generation = generation
             self.kind = kind
         }
 
         public func matches(_ item: RecentDictations.Entry, generation: Int, now: Date = .now) -> Bool {
-            guard entry == item.id, self.generation == generation, Chat.answerable(item, now: now) else { return false }
+            guard entry == item.id, self.generation == generation else { return false }
+            if case .edit(let revision, _) = kind {
+                return item.visual?.flow.revision == revision
+                    && now.timeIntervalSince(failed) <= Chat.followUpWindow
+            }
+            guard Chat.answerable(item, now: now) else { return false }
             switch kind {
-            case .edit(let revision, _): return item.visual?.flow.revision == revision
+            case .edit: return false
             case .reply:
                 return item.interruption == .stopped && item.steps?.isEmpty != false
                     && item.corrections == nil && item.answer?.isEmpty == false && item.visual == nil

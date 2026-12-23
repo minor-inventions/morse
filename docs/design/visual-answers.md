@@ -9,7 +9,7 @@ background task starts a new answer instead of correcting the computer driver.
 
 VisualSession checks the front app, secure input and focused role. A drawing
 request starts with text only. A provider that declines history does not receive
-an earlier drawing. The latest eligible assistant entry, provider, model and
+an earlier drawing. The conversation's newest drawing, provider, model and
 live revision must agree before an edit can use the source. A delayed edit can
 commit only while its parent is still current. Changing accounts, clearing
 history or starting another request invalidates outstanding work.

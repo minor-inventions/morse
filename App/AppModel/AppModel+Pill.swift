@@ -33,8 +33,7 @@ extension AppModel {
         pill.showsChat = chatOpen || chatFollowsRun
         if pill.showsChat {
             pill.chat = Chat.turns(
-                history: recent.entries, live: chatFollowsRun ? doing.live : nil, choices: doing.choices,
-                drawingReplies: doing.drawingReplies)
+                history: recent.entries, live: chatFollowsRun ? doing.live : nil, choices: doing.choices)
             pill.dictationKey = activeKeys.holdKey?.label ?? dictationKey
         }
         pill.model.recovery = doing.currentRecovery

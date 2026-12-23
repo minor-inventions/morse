@@ -20,10 +20,15 @@ extension DoCoordinator {
         }
     }
 
-    private func showDrawingReply(_ question: String, _ reply: String, revision: UUID, namedPart: String? = nil) {
-        guard editableRevision == revision else { return }
+    /// A question about the drawing is part of the chat, like any other. It never replaces the drawing.
+    func showDrawingReply(_ question: String, _ reply: String, revision: UUID, namedPart: String? = nil) {
+        guard editableRevision == revision, let model else { return }
+        let route = record?.turn.requestRoute
         record = nil
         conversation.record(question, answer: reply, revision: revision, namedPart: namedPart)
+        model.recent.add(
+            question, app: "Morse", answer: reply, steps: [], requestRoute: route, aboutDrawing: true)
+        if model.keepHistory { model.saveHistory() }
     }
 
     func startVisual(
@@ -34,8 +39,10 @@ extension DoCoordinator {
         refinement?.cancel()
         canvas.emphasis = nil
         let history = model.recent
-        let context = VisualRoute.context(history: history.entries)
-        let last = history.entries.first(where: \.isAssistant)?.visual
+        // A retry already names its drawing, however long ago it was made.
+        let context =
+            retry == nil ? VisualRoute.context(history: history.entries, request: text) : VisualRoute.Context.drawing
+        let last = Chat.drawing(in: history.entries)?.visual
         let inline = context == .drawing && last?.flow.revision == editableRevision ? last?.flow : nil
         let diagnostics = model.diagnostics
         if let retry {
@@ -99,8 +106,10 @@ extension DoCoordinator {
         route: VisualRoute, decision: RequestRoute, retry: UUID? = nil, allowed: @escaping @MainActor () -> Bool
     ) -> Bool {
         let history = model.recent
-        let context = VisualRoute.context(history: history.entries)
-        let last = history.entries.first(where: \.isAssistant)?.visual
+        // A retry already names its drawing, however long ago it was made.
+        let context =
+            retry == nil ? VisualRoute.context(history: history.entries, request: text) : VisualRoute.Context.drawing
+        let last = Chat.drawing(in: history.entries)?.visual
         let inline = context == .drawing && last?.flow.revision == editableRevision ? last?.flow : nil
         let diagnostics = model.diagnostics
         let entry: VisualRoute.Entry = fromChat ? .chat : .shortcut
@@ -153,7 +162,7 @@ extension DoCoordinator {
                     model.assistant.selectionRevision == generation && self.editableRevision == revision && allowed()
                 }
                 guard !Task.isCancelled, model.assistant.selectionRevision == generation,
-                    model.recent.entries.first(where: \.isAssistant)?.visual?.flow.revision == revision
+                    Chat.drawing(in: model.recent.entries)?.visual.flow.revision == revision
                 else { return "Stopped" }
                 trace.event(.generation, answer == nil ? .unavailable : .accepted)
                 trace.finish(answer == nil ? .degraded : .playback)
@@ -286,7 +295,7 @@ extension DoCoordinator {
                         guard let self, let model, !Task.isCancelled,
                             model.assistant.selectionRevision == generation,
                             self.editableRevision == visual.flow.revision,
-                            model.recent.entries.first(where: \.isAssistant)?.visual == visual,
+                            Chat.drawing(in: model.recent.entries)?.visual == visual,
                             self.canvas.lesson?.revision != visual.flow.revision,
                             visual.flow.scene?.program == nil || self.canvas.cue == playback
                         else { return false }
@@ -322,7 +331,7 @@ extension DoCoordinator {
                 return visual.flow.summary
             case .fallback(let why):
                 if let editing = canvas.editing, editing.revision == last?.flow.revision,
-                    let entry = history.entries.first(where: \.isAssistant)
+                    let entry = Chat.drawing(in: history.entries)?.entry
                 {
                     canvas.failedEdit = true
                     recovery = .init(entry: entry.id, generation: generation, kind: .edit(editing.revision, text))

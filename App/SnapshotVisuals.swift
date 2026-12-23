@@ -95,10 +95,11 @@
                 live.driving = true
                 pill.chat = Chat.turns(history: model.recent.entries, live: live)
                 try await Task.sleep(for: .milliseconds(150))
-                let reply = Chat.Turn(
-                    id: "reply", request: live.request, steps: [],
-                    reply: "Each handles a third of the traffic.", aboutDrawing: flow.revision)
-                pill.chat = Chat.turns(history: model.recent.entries, drawingReplies: [reply])
+                var answered = model.recent
+                answered.add(
+                    live.request, app: "Morse", answer: "Each handles a third of the traffic.", steps: [],
+                    aboutDrawing: true)
+                pill.chat = Chat.turns(history: answered.entries)
                 pill.show(.chat(.ready))
                 try await Task.sleep(for: .milliseconds(500))
                 save(panel, to: folder.appendingPathComponent("inline-reply.png"))
@@ -330,8 +331,8 @@
                 for _ in 0..<100 where session.phase.isRunning {
                     try await Task.sleep(for: .milliseconds(10))  // timing-ok: bounded fixture completion
                 }
-                guard model.recent.entries.first?.visual?.flow == wing,
-                    model.doing.conversation.replies.last?.reply == reply,
+                guard Chat.drawing(in: model.recent.entries)?.visual.flow == wing,
+                    model.recent.entries.first?.answer == reply,
                     model.doing.canvas.emphasis?.revision == wing.revision,
                     model.doing.canvas.emphasis?.part == 2, model.doing.conversation.topic == "wing"
                 else { throw VisualError.invalid }

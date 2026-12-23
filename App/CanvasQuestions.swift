@@ -53,13 +53,12 @@ import MorseShell
             answer = "Wait for the current task to finish."
             return
         }
-        guard VisualRoute.context(history: model.recent.entries) == .drawing,
-            let visual = model.recent.entries.first(where: \.isAssistant)?.visual,
+        guard let visual = Chat.drawing(in: model.recent.entries)?.visual,
             canvas.current?.revision == visual.flow.revision,
             model.doing.editableRevision == visual.flow.revision,
             visual.provider == planner.provider, visual.model == planner.model
         else {
-            answer = "Ask within ten minutes of the latest drawing made with this model."
+            answer = "Ask about the latest drawing in this chat, with the model that made it."
             return
         }
         let revision = visual.flow.revision
@@ -80,8 +79,7 @@ import MorseShell
             @MainActor func current() -> Bool {
                 ticket == id && model.assistant.selectionRevision == generation
                     && model.doing.editableRevision == revision && canvas.current?.revision == revision
-                    && VisualRoute.context(history: model.recent.entries) == .drawing
-                    && model.recent.entries.first(where: \.isAssistant)?.visual?.flow.revision == revision
+                    && Chat.drawing(in: model.recent.entries)?.visual.flow.revision == revision
             }
             let trace = model.diagnostics.begin(
                 route: .explain, chat: true, provider: planner.provider, model: planner.model)
@@ -99,7 +97,12 @@ import MorseShell
                 return
             }
             answer = result
-            model.doing.conversation.record(text, answer: result, revision: revision)
+            // A chat request under way owns the chat's next entry. This answer then stays in the viewer.
+            if model.doing.session.phase.isRunning {
+                model.doing.conversation.record(text, answer: result, revision: revision)
+            } else {
+                model.doing.showDrawingReply(text, result, revision: revision)
+            }
         }
     }
 }
