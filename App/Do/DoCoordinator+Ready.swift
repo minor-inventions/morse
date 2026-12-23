@@ -22,8 +22,9 @@ extension DoCoordinator {
         return computer ? computerReady(model) : nil
     }
 
-    func computerReady(_ model: AppModel) -> Refusal? {
-        if !drive, !CuaHelper.bundledVerified {
+    /// `input` is false for a read-only look, which never needs the driver that clicks and types.
+    func computerReady(_ model: AppModel, input: Bool = true) -> Refusal? {
+        if input, !drive, !CuaHelper.bundledVerified {
             model.diagnostics.signal(.assistant, .control, .unavailable)
             return Refusal(
                 "Background mode needs Cua Driver",

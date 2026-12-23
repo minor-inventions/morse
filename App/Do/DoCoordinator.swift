@@ -25,6 +25,8 @@ final class DoCoordinator {
     /// The answers Morse's last question (`ask`) offers, for the chat's buttons, until the
     /// next request.
     var choices: Chat.Choices?
+    /// The question the text model couldn't answer without a look, until its turn ends.
+    @ObservationIgnored var offeredLook: Chat.Choices.Look?
     /// The request under way, the steps shown for it, and the app in front when it began:
     /// for the chat's history once it ends.
     var record: (turn: Chat.Live, front: FrontApp?)?
@@ -242,9 +244,11 @@ final class DoCoordinator {
         return (planner.task(task, withHistory: Chat.task(task, history: history())), false)
     }
 
+    /// `question` is what a review should answer when the chat shows something shorter (a button).
+    /// `followsUp` sends the conversation along: "no, the other one" says nothing by itself.
     func start(
         _ task: String, released: ContinuousClock.Instant, answering: Bool = false, fromChat: Bool = false,
-        resolved: RequestRoute? = nil
+        resolved: RequestRoute? = nil, question: String? = nil, followsUp: Bool = false
     ) {
         refinement?.cancel()
         guard let model, let planner else { return }
@@ -256,7 +260,9 @@ final class DoCoordinator {
         let decision = resolved
         let reviewing = decision?.route == AssistantIntent.review.rawValue
         canvas.close()
-        if let refused = computerReady(model) {
+        if let refused = computerReady(model, input: !reviewing) {
+            // Handed over by a text turn: end that turn, or its "Stopped" would hide the reason.
+            if session.phase.isRunning { session.dismiss() }
             record =
                 FileRequest.parse(task) == nil
                 ? (Chat.Live(id: model.recent.nextID, request: task, steps: []), FrontApp.current()) : nil
@@ -276,13 +282,14 @@ final class DoCoordinator {
         lastSaid = nil
         choices = nil
         let shortcuts = !answering && !reviewing
-        let request = Self.singleRequest(task, answering: answering, planner: planner, history: model.recent.entries)
+        let request = Self.singleRequest(
+            question ?? task, answering: answering, planner: planner, history: model.recent.entries)
         record =
             request.local ? nil : (Chat.Live(id: model.recent.nextID, request: task, steps: []), FrontApp.current())
         record?.turn.requestRoute = decision
-        let independent = reviewing || decision?.route == AssistantIntent.act.rawValue
+        let independent = (reviewing && !followsUp) || decision?.route == AssistantIntent.act.rawValue
         record?.turn.startsTask = independent
-        let asked = independent ? task : request.text
+        let asked = independent ? question ?? task : request.text
         let opener = model.opener()
         let trace = liveTrace()
         let observer = MacObserver(watchWindows: !drive)
@@ -313,7 +320,10 @@ final class DoCoordinator {
         if !phase.isRunning { continuing = false }
         let visualTurn = drawing
         stopNotice = nil
-        defer { interruptedCaption = nil }
+        defer {
+            interruptedCaption = nil
+            offeredLook = nil
+        }
         if case .stopped = phase, drawing {
             switch drawingRoute {
             case .edit: stopNotice = "Edit stopped. Drawing unchanged."
@@ -339,7 +349,10 @@ final class DoCoordinator {
             // Only validated drawings enter history. Keep a refusal visible until idle,
             // without sending it or the blocked request along with a later turn.
             if !visualTurn { remember(reply: result) }
-            if let offered = session.choices, let model, let entry = model.recent.entries.first?.id {
+            if let look = offeredLook, let model, let entry = model.recent.entries.first?.id {
+                choices = Chat.Choices(entry: entry, offering: look)
+                if model.chatFollowsRun { model.chatOpen = true }
+            } else if let offered = session.choices, let model, let entry = model.recent.entries.first?.id {
                 // An answer button alone would send an instruction without its question.
                 choices = Chat.Choices(
                     entry: entry, answers: offered,

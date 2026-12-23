@@ -270,6 +270,14 @@ final class AppModel {
             if AppDefaults.launch.acceptsInput, let path = ProcessInfo.processInfo.environment["MORSE_VISUAL_EVAL"] {
                 Task { await evaluateVisuals(in: URL(fileURLWithPath: path)) }
             }
+            if AppDefaults.launch.acceptsInput, let path = ProcessInfo.processInfo.environment["MORSE_LOOK_EVAL"] {
+                let folder = URL(fileURLWithPath: path)
+                if let script = ProcessInfo.processInfo.environment["MORSE_LOOK_LIVE"] {
+                    Task { await evaluateLiveLooks(script, into: folder) }
+                } else if let set = ProcessInfo.processInfo.environment["MORSE_LOOK_SET"] {
+                    Task { await evaluateLooks(URL(fileURLWithPath: set), into: folder) }
+                }
+            }
             testReopen()
             watchPillStage()
         #endif

@@ -74,31 +74,44 @@ extension DoCoordinator {
                 drive = requestedDrive
                 start(text, released: released, fromChat: fromChat, resolved: decision)
                 return "Stopped"
-            case .clarify:
+            case .clarify where intent.asksFirst(text, context: state):
                 drawing = false
                 record?.turn.startsTask = true
-                if AssistantIntent.startsContentTurn(text) {
-                    return
-                        "Should I make this here in chat or in a specific app? Please include the request and destination."
-                }
-                return state == .drawing || state == .expired
-                    ? "Do you mean the drawing or something on your Mac? Please name the target."
-                    : "What would you like me to explain or do? Please name the target."
-            case .answer, .followUp:
+                return AssistantIntent.startsContentTurn(text)
+                    ? "Should I make this here in chat or in a specific app? Please include the request and destination."
+                    : "Do you mean the drawing or something on your Mac? Please name the target."
+            case .answer, .followUp, .clarify:
                 if intent == .followUp && original == .explain && state == .drawing {
                     return handoff(.explain, decision)
                 }
                 guard allowed() else { return "Check the focused field before asking again." }
+                let reply: AssistantReply
                 do {
-                    let answer = try await AssistantIntent.reply(
-                        text, planner: planner, history: history.entries, followUp: intent == .followUp)
-                    guard !Task.isCancelled, model.assistant.selectionRevision == generation, allowed() else {
-                        return "Stopped"
-                    }
-                    drawing = false
+                    reply = try await AssistantReply.ask(
+                        text, planner: planner, history: history.entries, followUp: intent != .answer)
+                } catch { return "I couldn’t finish that answer. Please try again." }
+                guard !Task.isCancelled, model.assistant.selectionRevision == generation, allowed() else {
+                    return "Stopped"
+                }
+                drawing = false
+                // A standalone question stays one when it turns into a look.
+                let followsUp = intent != .answer && state == .conversation
+                switch reply {
+                case .text(let answer):
                     record?.turn.startsTask = intent == .answer
                     return answer
-                } catch { return "I couldn’t finish that answer. Please try again." }
+                case .offerLook:
+                    record?.turn.startsTask = !followsUp
+                    offeredLook = .init(question: text, before: intent)
+                    return AssistantReply.offer
+                case .look:
+                    drive = requestedDrive
+                    start(
+                        text, released: released, fromChat: fromChat,
+                        resolved: RequestRoute(.review, context: state, fromChat: fromChat, before: intent),
+                        followsUp: followsUp)
+                    return "Stopped"
+                }
             case .draw, .edit:
                 return handoff(intent == .draw ? .draw : .edit, decision)
             }
@@ -110,5 +123,24 @@ extension DoCoordinator {
             }
         }
         return true
+    }
+
+    /// The offered button: the same read-only look, now that the user has chosen it. It follows
+    /// the offer, whose own entry says whether anything before it belongs.
+    func look(_ offer: Chat.Choices.Look) {
+        guard AppDefaults.launch.acceptsInput, let model, takesRequests, !session.phase.isRunning,
+            session.stoppingID == nil
+        else { return }
+        canvas.stopTour()
+        choices = nil
+        if let refused = ready(model, computer: false) {
+            session.couldNotStart(refused.line, detail: refused.detail)
+            return refresh()
+        }
+        model.chatFollowsRun = true
+        start(
+            AssistantReply.offerButton, released: .now, fromChat: true,
+            resolved: RequestRoute(.review, context: .conversation, fromChat: true, before: offer.before),
+            question: offer.question, followsUp: true)
     }
 }

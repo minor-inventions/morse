@@ -136,6 +136,6 @@ private extension RequestRoute {
             case "clarify": "Asked for clarification"
             default: "Route unavailable"
             }
-        return name + (source == "chat" ? " · Chat" : " · Shortcut")
+        return name + (before == nil ? "" : " after a text answer") + (source == "chat" ? " · Chat" : " · Shortcut")
     }
 }

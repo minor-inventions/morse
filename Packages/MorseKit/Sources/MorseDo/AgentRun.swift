@@ -139,7 +139,8 @@ public struct AgentRun: Sendable {
                 state.performed = 0
             }
             let request = PlannerTurn(
-                instructions: PlannerPrompt.instructions(background: executor.reachesBehind, richAnswer: richAnswer),
+                instructions: PlannerPrompt.instructions(
+                    background: executor.reachesBehind, richAnswer: richAnswer, readOnly: executor.readOnly),
                 text: PlannerPrompt.turn(
                     task: task, observation: observation, steps: state.steps, reachesBehind: executor.reachesBehind),
                 frame: observation.frame, corrections: corrections)

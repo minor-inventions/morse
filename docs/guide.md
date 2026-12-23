@@ -600,7 +600,12 @@ from the card in Drive, the message field comes back when Morse asks a question,
 when there are no buttons.
 Morse checks whether a new request within 10 minutes continues the previous
 task. A new subject can start a separate conversation. For example, after a
-drawing, “Review my computer screen” starts a read-only review. “Make the
+drawing, “Review my computer screen” starts a read-only review. You don’t have to
+mention the screen: ask “What did Priya say in Slack?” and, when the model says it can’t
+answer without seeing your Mac, Morse takes one read-only look. It reads what is visible
+and can’t click, scroll or open anything, so bring the conversation or page forward first. If your
+question is ambiguous or asks Morse not to look, Morse shows **Look at my screen** instead
+and looks only if you click it. “Make the
 labels bigger” can edit the drawing. To create something in another app,
 name the app and say what to do there. With Claude Code selected, the card shows
 choices as text. Include the full request again when answering a question after a task ends. See Privacy for what goes
@@ -1189,7 +1194,10 @@ Morse goes online for these purposes:
   Intelligence can also use up to 400 characters of the previous request.
   Routing needs no cloud service or additional model download. Text answers
   send the request and applicable follow-up text to your chosen assistant
-  without a screen image or computer controls. Screen reviews can read the
+  without a screen image or computer controls. If the assistant replies that your
+  question needs your screen, Morse takes a read-only look and sends that picture of the
+  display, as in a Do it task. Ambiguous questions, and requests that ask Morse not to
+  look, wait for you to click **Look at my screen**. Screen reviews can read the
   display and point at items. They cannot click, type or open apps.
 - While a [Do it](#do-it) computer task runs, the assistant's model gets your request, any
   corrections you send, a picture of the whole display (password managers and Morse's own

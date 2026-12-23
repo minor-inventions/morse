@@ -243,6 +243,11 @@ milliseconds, never text.
   This sends four synthetic prompts (servers, airplane, wing and engine), which can incur
   charges. Check results.txt for render outcomes, preview times when available and
   linked part counts. A zero count means the explanation will stay plain.
+  To check when a text answer asks to see the screen, run
+  `just run --here MORSE_LOOK_EVAL="$PWD/.context/looks" MORSE_LOOK_SET="$PWD/evals/looks"`.
+  It sends the synthetic requests in `evals/looks` to the selected provider, which can incur
+  charges, and writes looks.txt. It never captures the screen. `MORSE_LOOK_LIVE="first|second"` in place of
+  the set sends those requests through the real chat, on what is on screen.
   For generated Three.js, create an empty folder at `.context/programs` and
   run `just run --here MORSE_VISUAL_EVAL="$PWD/.context/programs" MORSE_WORKER_TEST=1`.
   This Debug evaluation sends six synthetic prompts to the selected planner

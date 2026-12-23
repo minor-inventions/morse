@@ -30,7 +30,7 @@ def merge(files):
                 decision = row["decision"]
                 if (
                     not isinstance(decision, dict)
-                    or set(decision) != {"context", "route", "source"}
+                    or set(decision) - {"before"} != {"context", "route", "source"}
                     or not all(isinstance(v, str) for v in decision.values())
                 ):
                     raise ValueError("Invalid decision fields")

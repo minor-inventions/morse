@@ -32,7 +32,7 @@ import Testing
         history.add("What is Morse?", app: "", answer: "An assistant", steps: [], startsTask: true)
         let planner = ScriptedPlanner(pieces: ["A short answer"])
         for follow in [true, false] {
-            _ = try await AssistantIntent.reply("Explain", planner: planner, history: history.entries, followUp: follow)
+            _ = try await AssistantReply.ask("Explain", planner: planner, history: history.entries, followUp: follow)
             let turn = try #require(planner.asked.withLock { $0.last })
             #expect(turn.frame == nil)
             #expect(!turn.text.contains("private"))

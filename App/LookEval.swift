@@ -1,0 +1,127 @@
+#if DEBUG
+    import AppKit
+    import MorseCore
+    import MorseDo
+    import MorseModels
+    import MorseShell
+    import Synchronization
+
+    extension AppModel {
+        /// Sends each line of `script` through the real chat, on what's on screen, and records the
+        /// route and reply. A line that names an offered button clicks it.
+        func evaluateLiveLooks(_ script: String, into folder: URL) async {
+            do { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) } catch {
+                return Log.make("eval").error("look eval: can't create the output folder, nothing was sent")
+            }
+            var report = ""
+            for line in script.split(separator: "|").map(String.init) {
+                while !(canOpenChat || (chatOpen && !doing.session.phase.isRunning)) {
+                    try? await Task.sleep(for: .milliseconds(200))  // timing-ok: Debug-only evaluation
+                }
+                openChat()
+                let before = recent.nextID
+                let start = ContinuousClock.now
+                if doing.choices?.buttons.contains(line) == true { answerChat(line) } else { sendChat(line) }
+                while recent.nextID == before, start.duration(to: .now) < .seconds(60) {
+                    try? await Task.sleep(for: .milliseconds(100))  // timing-ok: Debug-only evaluation
+                }
+                let ms = Int((start.duration(to: .now) / .milliseconds(1)).rounded())
+                let entry = recent.nextID == before ? nil : recent.entries.first
+                let route = [entry?.requestRoute?.before, entry?.requestRoute?.route].compactMap(\.self)
+                report += """
+                    \(line)
+                      \(route.joined(separator: " → ")) \(ms) ms, steps \(entry?.steps ?? []), \
+                    buttons \(doing.choices?.buttons ?? [])
+                      \(entry?.answer ?? "no reply")
+
+                    """
+                do {
+                    try Data(report.utf8).write(to: folder.appendingPathComponent("live.txt"), options: .atomic)
+                } catch { return Log.make("eval").error("look eval: can't write live.txt, stopped") }
+            }
+            try? Data((report + "done\n").utf8).write(to: folder.appendingPathComponent("live.txt"), options: .atomic)
+        }
+
+        /// The read-only look itself, on a fixed picture of a made-up chat instead of the screen.
+        private func readStill(_ picture: URL, planner: any Planner, note: (String) -> Void) async throws {
+            struct Still: Observer {
+                let sight: Sight
+                func observe() async throws -> Sight { sight }
+            }
+            let jpeg = try Data(contentsOf: picture)
+            guard let image = NSBitmapImageRep(data: jpeg) else { throw CocoaError(.fileReadCorruptFile) }
+            let size = CGSize(width: image.pixelsWide, height: image.pixelsHigh)
+            let sight = Sight(
+                app: "Messages", window: "Social",
+                picture: .init(
+                    jpeg: jpeg, geometry: FrameGeometry(pixels: size, display: CGRect(origin: .zero, size: size))))
+            for request in [
+                "Read the last three messages in my social chat and give me a TL;DR", "Who is bringing the canoe?",
+                "What did Priya say in Slack?", "Read the last message and reply that I'll be there",
+            ] {
+                let refused = Mutex(0)
+                let run = AgentRun(
+                    task: request, planner: planner, observer: Still(sight: sight),
+                    executor: ReviewExecutor(DryRunExecutor()), turns: DoOptions.liveTurns, quick: false,
+                    richAnswer: true)
+                let ending = try await run.run { event in
+                    if case .refused = event { refused.withLock { $0 += 1 } }
+                }
+                note("still | \(request) | refused \(refused.withLock { $0 }) | \(ending)")
+            }
+        }
+
+        /// Runs evals/looks/set.json through routing and the selected assistant's text-only turn.
+        /// Synthetic requests only. It never looks at the screen or does anything: it records
+        /// where each request would go.
+        func evaluateLooks(_ set: URL, into folder: URL) async {
+            struct Case: Decodable {
+                let request: String
+                let expect: [String]
+                let earlier: [[String]]?
+            }
+            var report = ""
+            func note(_ line: String) {
+                report += line + "\n"
+                try? Data(report.utf8).write(to: folder.appendingPathComponent("looks.txt"), options: .atomic)
+            }
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                let cases = try JSONDecoder().decode(
+                    [Case].self, from: Data(contentsOf: set.appendingPathComponent("set.json")))
+                let planner = try assistant.makePlanner()
+                note(planner.provider + " " + planner.model)
+                var right = 0
+                for item in cases {
+                    var history = RecentDictations()
+                    for turn in item.earlier ?? [] { history.add(turn[0], app: "", answer: turn[1], steps: []) }
+                    let context = AssistantIntent.Context(history: history.entries)
+                    let route = await AssistantIntent.route(
+                        item.request, context: context, entry: .chat,
+                        previous: history.entries.first?.text, engine: intentEngine)
+                    let start = ContinuousClock.now
+                    var got = route == .review ? "look" : route.rawValue
+                    var words = ""
+                    if [.answer, .followUp, .clarify].contains(route), !route.asksFirst(item.request, context: context)
+                    {
+                        switch try? await AssistantReply.ask(
+                            item.request, planner: planner, history: history.entries, followUp: route != .answer)
+                        {
+                        case .text(let text): (got, words) = ("text", String(text.prefix(160)))
+                        case .look: got = "look"
+                        case .offerLook: got = "offerLook"
+                        case nil: got = "failed"
+                        }
+                    }
+                    let passed = item.expect.contains(got)
+                    if passed { right += 1 }
+                    let ms = Int((start.duration(to: .now) / .milliseconds(1)).rounded())
+                    note("\(passed ? "ok  " : "MISS") \(route.rawValue) → \(got) \(ms) ms | \(item.request) | \(words)")
+                }
+                note("\(right) of \(cases.count)")
+                try await readStill(set.appendingPathComponent("social.jpg"), planner: planner, note: note)
+            } catch { note("failed: \(type(of: error))") }
+            note("done")
+        }
+    }
+#endif
