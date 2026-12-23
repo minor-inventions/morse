@@ -33,21 +33,26 @@ jobs:
           if [[ -z $number && $QUEUED =~ /pr-([0-9]+)- ]]; then number=${BASH_REMATCH[1]}; fi
           : "${number:?No pull request number in the event}"
           # Greptile doesn't review later pushes, so its check can be on an older commit. By app ID:
-          # another app can't pass a check off as its review. A stacked pull request also holds
-          # the commits below it, so a check from before it was opened isn't its own.
+          # another app can't pass a check off as its review. A stacked pull request also holds the
+          # commits below it, so the check has to link to this one; and it has to have finished
+          # since the label last went on, so adding it back waits for the new review.
           query='query($owner: String!, $name: String!, $number: Int!) {
             repository(owner: $owner, name: $name) { pullRequest(number: $number) {
-              createdAt isDraft labels(first: 100) { nodes { name } }
+              isDraft labels(first: 100) { nodes { name } }
+              timelineItems(last: 100, itemTypes: [LABELED_EVENT]) { nodes {
+                ... on LabeledEvent { createdAt label { name } } } }
               commits(last: 100) { nodes { commit {
                 checkSuites(first: 5, filterBy: {appId: 867647}) { nodes {
-                  checkRuns(first: 10) { nodes { name status conclusion startedAt } } } } } } } } } }'
+                  checkRuns(first: 10) { nodes { name status conclusion completedAt detailsUrl } } } } } } } } } }'
           read='.data.repository.pullRequest as $pr
+            | ([$pr.timelineItems.nodes[] | select(.label.name | ascii_downcase == "greptile-review") | .createdAt]
+                | max) as $asked
             | if [$pr.labels.nodes[].name | ascii_downcase] | index("greptile-review") | not then "unlabeled"
               elif $pr.isDraft then "draft"
               else [$pr.commits.nodes[].commit.checkSuites.nodes[].checkRuns.nodes[]
-                  | select(.name == "Greptile Review" and .startedAt >= $pr.createdAt)]
-                | max_by(.startedAt)
-                | if . == null then "missing" elif .status != "COMPLETED" then "running" else .conclusion end
+                  | select(.name == "Greptile Review" and .status == "COMPLETED" and .completedAt >= $asked
+                    and (.detailsUrl // "" | test("(%2F|/)pull(%2F|/)'"$number"'$"; "i")))]
+                | max_by(.completedAt) | if . == null then "waiting" else .conclusion end
               end'
           again="Remove the greptile-review label and add it back for a new review, or leave it off to merge without one."
           for ((i = 0; i < 90; i++)); do
@@ -57,7 +62,7 @@ jobs:
               unlabeled) echo "#$number isn't labeled greptile-review: no review needed."; exit 0 ;;
               draft) echo "#$number is a draft. Greptile reviews it once it's ready, and this runs again."; exit 0 ;;
               SUCCESS) echo "Greptile reviewed #$number."; exit 0 ;;
-              missing | running | unreachable) ;;
+              waiting | unreachable) ;;
               *) echo "::error::Greptile's review of #$number ended as $state. $again"; exit 1 ;;
             esac
             sleep 20
