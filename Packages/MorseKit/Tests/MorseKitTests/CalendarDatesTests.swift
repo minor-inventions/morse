@@ -103,6 +103,24 @@ struct CalendarDatesTests {
         #expect(dates.range(in: "what's the weather like") == nil)
     }
 
+    @Test func theDayAfterTomorrowIsItsOwnDay() {
+        let dates = Self.dates()
+        #expect(dates.range(in: "What's on my calendar the day after tomorrow?") == dates.range("2026-12-24"))
+        #expect(
+            dates.day("the day after tomorrow") == nil && dates.day("day after tomorrow") == Self.date("2026-12-24"))
+        #expect(dates.day("day before yesterday") == Self.date("2026-12-20"))
+        #expect(dates.day("day after thursday") == nil)
+    }
+
+    @Test(arguments: [
+        "what's on the day after thursday", "what's on a week from thursday", "what's on thursday or friday",
+        "any meetings after tomorrow", "am I free every thursday", "what did I have last thursday",
+        "what's on next week thursday", "am I free two weeks from tomorrow",
+    ])
+    func aDayOtherWordsCouldMoveIsNotGuessed(_ sentence: String) {
+        #expect(Self.dates().range(in: sentence) == nil)
+    }
+
     @Test func eachTimeZoneReadsItsOwnClock() {
         let tokyo = Self.dates("Asia/Tokyo", now: "2026-12-22T14:05:00")
         let angeles = Self.dates("America/Los_Angeles", now: "2026-12-22T14:05:00")

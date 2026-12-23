@@ -118,6 +118,18 @@ struct CalendarChangeTests {
         #expect(asked.withLock { $0.count } == 1)
     }
 
+    @Test(arguments: [nil, "1h"])
+    func aMoveToADayKeepsTheTimeOfDay(length: String?) async throws {
+        let store = FakeCalendar(CalendarFixtures.thursday)
+        let desk = Self.desk(store)
+        _ = try await Self.perform(desk, .find("2026-12-24"))
+        _ = try await Self.perform(desk, .move(event: 2, start: "friday", length: length))
+        let moved = try #require(store.state.withLock { $0.events }.first { $0.id == "a" })
+        #expect(moved.start == CalendarFixtures.at("2026-12-25T09:30:00"))
+        #expect(moved.end.timeIntervalSince(moved.start) == (length == nil ? 30 : 60) * 60)
+        #expect(!moved.allDay)
+    }
+
     @Test func movingARepeatingEventMovesTheOccurrenceListed() async throws {
         let weekly = ["2026-12-17", "2026-12-24"].map {
             CalendarEvent(
@@ -311,6 +323,7 @@ struct CalendarChangeTests {
         #expect(CalendarQuestion.changes("add lunch with Ari to my calendar"))
         #expect(CalendarQuestion.changes("move my 3 pm meeting to Friday"))
         #expect(CalendarQuestion.changes("schedule a call tomorrow"))
+        #expect(CalendarQuestion.changes("schedule a call thursday or friday"))
         #expect(!CalendarQuestion.changes("add milk to the shopping list"))
         #expect(!CalendarQuestion.changes("move this window to the left"))
     }

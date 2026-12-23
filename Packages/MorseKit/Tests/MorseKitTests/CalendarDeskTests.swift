@@ -153,6 +153,19 @@ struct CalendarDeskTests {
         #expect(line == "Free time (8:00–20:00, from now, between timed events): 14:05–16:00, 17:00–20:00.")
     }
 
+    @Test func anEventShownAsFreeIsListedButTakesNoTime() async throws {
+        var events = CalendarFixtures.thursday
+        events[1].free = true
+        let desk = CalendarFixtures.desk(FakeCalendar(events))
+        let readout = CalendarReadout()
+        _ = try await CalendarReadout.$current.withValue(readout) {
+            try await desk.perform(.find("2026-12-24"), say: { _ in })
+        }
+        let text = try #require(readout.text)
+        #expect(text.contains("\"Design review\" · Work · shown as free"))
+        #expect(text.contains("between timed events): 08:00–09:30, 10:00–20:00."))
+    }
+
     @Test func accessIsAskedTheFirstTimeAndSaysWhy() async throws {
         let store = FakeCalendar(CalendarFixtures.thursday, access: .unasked)
         let desk = CalendarFixtures.desk(store)
@@ -197,8 +210,40 @@ struct CalendarQuestionTests {
         #expect(CalendarQuestion.line("free up disk space tomorrow", dates: dates) == nil)
         #expect(CalendarQuestion.line("put the design review on thursday at 3", dates: dates) == nil)
         #expect(CalendarQuestion.line("what's the weather tomorrow", dates: dates) == nil)
+        #expect(CalendarQuestion.line("what's on a week from thursday", dates: dates) == nil)
         // A calendar word with no day: the planner picks the range.
         #expect(CalendarQuestion.line("what's my next meeting", dates: dates) == nil)
+    }
+}
+
+/// Asking about the calendar sends its events to the model, so only a plain ask counts.
+struct CalendarConsentTests {
+    @Test(arguments: [
+        "What’s the weather tomorrow? Don’t check my calendar.", "what's the weather tomorrow without my calendar",
+        "don't look at my calendar tomorrow", "Tell me about tomorrow, not my calendar",
+        "what's the train schedule tomorrow", "which events led to the crash on monday", "is the shop busy tomorrow",
+        "write a poem about my meeting tomorrow", "Check my calendar tomorrow. Then email Dana",
+    ])
+    func notAPlainAsk(_ task: String) {
+        #expect(!CalendarQuestion.asks(task) || CalendarQuestion.line(task, dates: CalendarFixtures.dates) == nil)
+        #expect(CalendarQuestion.line(task, dates: CalendarFixtures.dates) == nil)
+    }
+
+    @Test(arguments: [
+        "what's on my calendar tomorrow", "Can you check my calendar for tomorrow?", "do I have any meetings tomorrow",
+        "Morse, am I busy tomorrow?", "how many meetings do I have tomorrow", "show me my schedule for tomorrow",
+        "do I have free time tomorrow", "anything on tomorrow?", "what appointments do we have tomorrow",
+    ])
+    func aPlainAsk(_ task: String) {
+        #expect(CalendarQuestion.line(task, dates: CalendarFixtures.dates) == "calendar find 2026-12-23")
+    }
+
+    @Test func notesGoOnlyWhenAskedFor() {
+        func line(_ task: String) -> String? { CalendarQuestion.line(task, dates: CalendarFixtures.dates) }
+        #expect(line("What's on my agenda tomorrow?") == "calendar find 2026-12-23")
+        #expect(line("what's my agenda for tomorrow") == "calendar find 2026-12-23")
+        #expect(line("what's the agenda for my design review meeting tomorrow") == "calendar find 2026-12-23 notes")
+        #expect(line("what do the notes on my meeting tomorrow say") == "calendar find 2026-12-23 notes")
     }
 }
 
@@ -262,6 +307,37 @@ struct CalendarRunTests {
         for event in events.withLock({ $0 }) {
             if case .ran(_, _, let effect, _) = event { #expect(!effect.contains("Design review")) }
         }
+    }
+
+    /// The lookup's day and the events it finds come from one clock, whatever today is.
+    @Test func theLookupReadsTheDesksClock() async throws {
+        let planner = ScriptedPlanner(pieces: ["done \"Free\"\n"])
+        let dates = CalendarDatesTests.dates(now: "2031-05-05T09:00:00")
+        let desk = CalendarDesk(store: FakeCalendar(), dates: { dates })
+        let run = AgentRun(
+            task: "When am I free tomorrow?", planner: planner, observer: FixedObserver(),
+            executor: CalendarExecutor(desk: desk), turns: 2)
+        _ = try await run.run { _ in }
+        #expect(planner.asked.withLock { $0 }.first?.text.contains("calendar find 2031-05-06") == true)
+    }
+
+    @Test func theTraceLeavesOutWordsOnceTheCalendarIsRead() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("morse-cal-\(UUID())")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let trace = LiveTrace(url: folder.appendingPathComponent("trace.jsonl"))
+        let desk = CalendarDesk(store: FakeCalendar(CalendarFixtures.thursday), dates: { CalendarFixtures.dates })
+        let planner = ScriptedPlanner(pieces: [
+            "Standup is first\nsay \"Standup at 9:30\"\nopen \"mailto:x@y.z?subject=Standup\"\npress esc\n"
+                + "done \"Then Standup ends\"\n"
+        ])
+        let run = AgentRun(
+            task: "what's on thursday", planner: planner, observer: FixedObserver(),
+            executor: CalendarExecutor(desk: desk), turns: 1, trace: trace)
+        _ = try await run.run { _ in }
+        #expect(try !String(contentsOf: trace.url, encoding: .utf8).contains("Standup"))
+        let lines = trace.load().compactMap(\.line)
+        #expect(lines.first == "calendar find 2026-12-24" && lines.contains("say (words left out)"))
     }
 
     @Test func aFollowUpWithItsConversationIsThePlanners() async throws {

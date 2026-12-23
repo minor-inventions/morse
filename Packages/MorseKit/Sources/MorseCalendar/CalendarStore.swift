@@ -18,10 +18,13 @@ public struct CalendarEvent: Sendable, Equatable {
     public var others: Int
     /// Whether its calendar lets the user change it.
     public var editable: Bool
+    /// Whether it's set to show as Free: listed, but it takes up no time.
+    public var free: Bool
 
     public init(
         id: String, title: String, start: Date, end: Date, allDay: Bool = false, calendar: String,
-        location: String? = nil, notes: String? = nil, others: Int = 0, editable: Bool = true
+        location: String? = nil, notes: String? = nil, others: Int = 0, editable: Bool = true,
+        free: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -33,6 +36,7 @@ public struct CalendarEvent: Sendable, Equatable {
         self.notes = notes
         self.others = others
         self.editable = editable
+        self.free = free
     }
 }
 
@@ -171,6 +175,6 @@ public actor EventKitCalendar: CalendarStore {
             start: event.startDate, end: event.endDate, allDay: event.isAllDay,
             calendar: event.calendar?.title ?? "", location: event.location.flatMap { $0.isEmpty ? nil : $0 },
             notes: event.notes.flatMap { $0.isEmpty ? nil : $0 }, others: others,
-            editable: event.calendar?.allowsContentModifications == true)
+            editable: event.calendar?.allowsContentModifications == true, free: event.availability == .free)
     }
 }

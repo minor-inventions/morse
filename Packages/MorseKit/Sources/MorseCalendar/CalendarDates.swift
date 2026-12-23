@@ -34,15 +34,40 @@ public struct CalendarDates: Sendable {
         return found
     }
 
-    /// The first day or range named anywhere in a sentence: "what's on tomorrow?".
+    /// The day or range named in a sentence: "what's on tomorrow?". Nil when other words could
+    /// change which day is meant ("a week from Thursday", "Thursday or Friday"): never a guess.
     public func range(in sentence: String) -> DateInterval? {
         let all = Words(sentence)
         for index in all.tokens.indices {
             var words = all
             words.tokens.removeFirst(index)
-            if let found = range(&words) { return found }
+            guard let found = range(&words) else { continue }
+            let rest = all.tokens.prefix(index) + words.tokens
+            return rest.contains(where: movesDay) ? nil : found
         }
         return nil
+    }
+
+    /// Whether a sentence names any day at all, even one `range(in:)` won't settle on.
+    public func namesDay(in sentence: String) -> Bool {
+        let all = Words(sentence)
+        return all.tokens.indices.contains { index in
+            var words = all
+            words.tokens.removeFirst(index)
+            return range(&words) != nil
+        }
+    }
+
+    /// Words that, left over beside a day, could make it another day.
+    private static let movers: Set<String> = [
+        "after", "before", "since", "until", "till", "by", "next", "last", "past", "previous", "following", "every",
+        "each", "except", "but", "days", "week", "weeks", "weekend", "weekends", "month", "months", "year", "years",
+        "today", "tonight", "tomorrow", "yesterday",
+    ]
+
+    private func movesDay(_ word: String) -> Bool {
+        Self.movers.contains(word) || Self.weekdays[word] != nil || Self.months[word] != nil
+            || Self.isoDay(word) != nil
     }
 
     private func range(_ words: inout Words) -> DateInterval? {
@@ -117,6 +142,14 @@ public struct CalendarDates: Sendable {
             words.drop()
             return calendar.date(byAdding: .day, value: -1, to: today)
         default: break
+        }
+        var relative = words
+        if relative.take("day") {
+            let after = relative.take("after")
+            if after ? relative.take("tomorrow") : relative.take("before") && relative.take("yesterday") {
+                words = relative
+                return calendar.date(byAdding: .day, value: after ? 2 : -2, to: today)
+            }
         }
         var lookahead = words
         let next = lookahead.take("next")

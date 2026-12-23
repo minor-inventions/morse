@@ -3,7 +3,8 @@ import Foundation
 /// A request's steps in words, for `just live-do` only: each line the planner wrote and what
 /// came of it, so a suite run that fails can say why. It holds what the request said, so only
 /// a live-test build writes it, only to the file live-do names (in its own temporary folder),
-/// owner-only, and live-do deletes it once read. Never the screen or its picture.
+/// owner-only, and live-do deletes it once read. Never the screen or its picture, and never
+/// the planner's words once it has read the calendar: they can name the user's events.
 public struct LiveTrace: Sendable {
     public let url: URL
 
@@ -54,9 +55,37 @@ public struct LiveTrace: Sendable {
         }
     }
 
+    /// The line with the planner's own words left out: what it quotes, opens or writes unreadably.
+    /// Numbers, keys and `calendar` lines stay, to say why a run failed.
+    static func withoutWords(_ event: AgentRun.Event) -> Line {
+        var line = line(event)
+        let left = "(words left out)"
+        switch event {
+        case .ran(let command, let text, _, _) where hasWords(command, text):
+            // What a step did can repeat its words.
+            line.line = command.verb + " " + left
+            line.result = nil
+        case .refused(let command, let text, _, _) where hasWords(command, text):
+            line.line = command.verb + " " + left
+            if case .open = command { line.result = nil }
+        case .unreadable: line.line = left
+        default: break
+        }
+        return line
+    }
+
+    private static func hasWords(_ command: AgentCommand, _ text: String) -> Bool {
+        switch command {
+        case .calendar: false
+        case .open: true
+        default: text.contains("\"")
+        }
+    }
+
     /// Appends the event; a trace never stops a run.
-    public func add(_ event: AgentRun.Event) {
-        guard var data = try? StepLog.encoder.encode(Self.line(event)) else { return }
+    public func add(_ event: AgentRun.Event, calendarRead: Bool = false) {
+        let line = calendarRead ? Self.withoutWords(event) : Self.line(event)
+        guard var data = try? StepLog.encoder.encode(line) else { return }
         data.append(UInt8(ascii: "\n"))
         let descriptor = open(url.path, O_WRONLY | O_CREAT | O_APPEND, 0o600)
         guard descriptor >= 0 else { return }

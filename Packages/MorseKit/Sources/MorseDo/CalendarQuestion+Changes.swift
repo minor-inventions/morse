@@ -12,9 +12,9 @@ extension CalendarQuestion {
         else { return false }
         let time = lower.contains(/\b(?:at|from)\s+\d|\b\d{1,2}(?::\d{2})?\s?(?:am|pm)\b|\bnoon\b/)
         return lower.contains(/\b(?:calendar|meeting|appointment|event)\b/)
-            || (time && CalendarDates().range(in: lower) != nil)
+            || (time && CalendarDates().namesDay(in: lower))
             || lower.contains(/^(?:please\s+)?(?:schedule|reschedule|book)\b/)
-                && CalendarDates().range(in: lower) != nil
+                && CalendarDates().namesDay(in: lower)
     }
 
     /// "Undo that", said while Morse's last calendar change can still be taken back.

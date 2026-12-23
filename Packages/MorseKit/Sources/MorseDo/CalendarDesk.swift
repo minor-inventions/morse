@@ -52,6 +52,9 @@ public actor CalendarDesk {
     /// Starts a request: an E-number means only what that request's own find listed.
     func begin() { listed = [] }
 
+    /// The clock days are read against, for a lookup made before the step runs.
+    nonisolated func clock() -> CalendarDates { dates() }
+
     /// Runs the step: the effect for the trace and the chat, and the planner's text in `CalendarReadout`.
     public func perform(_ step: CalendarStep, say: @Sendable (String) -> Void) async throws -> String {
         try await allowed(say: say)
@@ -198,10 +201,14 @@ public actor CalendarDesk {
         } else if let event, !event.allDay {
             minutes = Int(event.end.timeIntervalSince(event.start) / 60)
         }
-        // A day alone with a length starts at 9.
+        // With a day alone, a moved event keeps its time of day, and a new one starts at 9.
+        var hour = DateComponents(hour: 9, minute: 0)
+        if let event, !event.allDay { hour = calendar.dateComponents([.hour, .minute], from: event.start) }
         let first =
             begin.timed
-            ? begin.date : calendar.date(bySettingHour: 9, minute: 0, second: 0, of: begin.date) ?? begin.date
+            ? begin.date
+            : calendar.date(bySettingHour: hour.hour ?? 9, minute: hour.minute ?? 0, second: 0, of: begin.date)
+                ?? begin.date
         return (first, first.addingTimeInterval(TimeInterval(minutes * 60)), false)
     }
 
@@ -265,6 +272,7 @@ public actor CalendarDesk {
             if !oneDay { line += format("EEE d MMM", event.start, calendar) + " " }
             line += event.allDay ? "all day" : format("HH:mm", event.start, calendar) + "–" + end(event, calendar)
             line += " " + PlannerPrompt.quoted(clip(event.title, longestTitle)) + " · " + clip(event.calendar, 40)
+            if event.free { line += " · shown as free" }
             if event.others > 0 { line += " · with \(event.others) other\(event.others == 1 ? "" : "s")" }
             if details.contains(.location), let location = event.location {
                 line += " · at " + PlannerPrompt.quoted(clip(location, longestLocation))
@@ -301,7 +309,7 @@ public actor CalendarDesk {
         if dates.now > cursor { cursor = dates.now }
         guard cursor < close else { return "Free time (\(window)): none left today." }
         var gaps: [String] = []
-        let busy = events.filter { !$0.allDay }.sorted { $0.start < $1.start }
+        let busy = events.filter { !$0.allDay && !$0.free }.sorted { $0.start < $1.start }
         for event in busy where event.end > cursor {
             if event.start >= close { break }
             if event.start.timeIntervalSince(cursor) >= 15 * 60 {
@@ -346,42 +354,5 @@ public final class CalendarReadout: @unchecked Sendable {
     public var text: String? {
         get { lock.withLock { stored } }
         set { lock.withLock { stored = newValue } }
-    }
-}
-
-/// A spoken question about the calendar, read on the Mac: "what's on tomorrow?", "when am I
-/// free Thursday?". The run looks the days up before its first planner call, so the answer
-/// takes one call. Anything else is left to the planner, which can still write `calendar find`.
-public enum CalendarQuestion {
-    /// The `calendar find` line for the question, or nil.
-    public static func line(_ task: String, dates: CalendarDates = CalendarDates()) -> String? {
-        guard asks(task), let range = dates.range(in: task) else { return nil }
-        let calendar = dates.calendar
-        let first = CalendarDesk.format("yyyy-MM-dd", range.start, calendar)
-        let lastDay = calendar.date(byAdding: .day, value: -1, to: range.end) ?? range.start
-        let last = CalendarDesk.format("yyyy-MM-dd", lastDay, calendar)
-        var line = "calendar find " + (first == last ? first : first + " " + last)
-        let lower = task.lowercased()
-        if lower.contains(/\bwhere\b/) { line += " where" }
-        if lower.contains(/\bnotes?\b|\bagenda\b/) { line += " notes" }
-        return line
-    }
-
-    /// Whether the words ask about the calendar, not only name a day.
-    public static func asks(_ task: String) -> Bool {
-        let lower = task.lowercased().replacingOccurrences(of: "’", with: "'")
-        guard lower.count <= 200 else { return false }
-        // Changing the calendar or anything else on the Mac is the planner's call.
-        if lower.contains(
-            /^(?:please\s+)?(?:add|put|move|schedule|book|create|cancel|delete|remove|invite|open|send|email|reply)\b/)
-        {
-            return false
-        }
-        return lower.contains(/\b(?:calendar|schedule|agenda|meetings?|events?|appointments?|busy|booked)\b/)
-            || lower.contains(
-                /\b(?:am i|are we|i'm)\s+free\b|\bfree\s+(?:time|slots?)\b|\bwhen\s+(?:am i|are we)\s+free\b/)
-            || lower.contains(
-                /^(?:what's|what is|whats|what do i have|what have i got|anything)\s+(?:on\s+)?(?:for\s+)?(?:today|tonight|tomorrow|this|next|on|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/
-            )
     }
 }
