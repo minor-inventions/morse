@@ -253,6 +253,18 @@ struct CalendarRunTests {
         }
     }
 
+    @Test func aFollowUpWithItsConversationIsThePlanners() async throws {
+        let planner = ScriptedPlanner(pieces: ["done \"Sure\"\n"])
+        let desk = CalendarDesk(store: FakeCalendar(CalendarFixtures.thursday), dates: { CalendarFixtures.dates })
+        let task = "Earlier in this conversation, oldest first:\n- The user asked: any meetings tomorrow\n"
+            + "Now the user asks: thanks"
+        let run = AgentRun(
+            task: task, planner: planner, observer: FixedObserver(), executor: CalendarExecutor(desk: desk), turns: 2)
+        _ = try await run.run { _ in }
+        let turn = try #require(planner.asked.withLock { $0 }.first)
+        #expect(!turn.text.contains("Morse looked this up"))
+    }
+
     @Test func aDoneWrittenRightAfterAFindWaitsForTheEvents() async throws {
         let replies = Mutex(0)
         let planner = ScriptedPlanner { _ in
