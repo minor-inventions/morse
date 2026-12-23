@@ -132,3 +132,25 @@ Measured afterwards: the online planner presses wrong 2 to 4% of the time on the
 
 `MORSE_CONTROL_PICK=1 just test -c release --filter LiveControlPickTests` repeats it.
 Add `MORSE_PICK_SET=controls-real` for the real screens.
+
+## Swooplet, a smaller model with the same job
+
+[Swooplet-Omni-2B](https://huggingface.co/kareemgameel/Swooplet-Omni-2B) (1.10 GB, or 1.39 GB with ears and eyes) answers
+with an action: `click 023`, `key save`, `look` when the thing isn't listed. Its own prompt, 4-bit file, llama.cpp b13368,
+2026-12-23, same Mac, one run (`research/local-control-picker/swoop.py`). Its sureness is the product of its answer's token
+probabilities; the cut-offs were read off these same sets, so they flatter it.
+
+| Way | Made-up: right of 81, wrong | Real: right of 177, wrong | Named, of 79 | Described, of 98 |
+|---|---|---|---|---|
+| One step | 50, 9 of 59 | 85, 21 of 106 | 75 | 10 |
+| One step, sure 0.5 | 47, 6 of 53 | 83, 10 of 93 | 75 | 8 |
+| One step, sure 0.8 | 43, 3 of 46 | 72, 4 of 76 | 66 | 6 |
+| One step, sure 0.95 | 40, 2 of 42 | 64, 2 of 66 | 61 | 3 |
+
+- **As good as Skyfall on names, about ten times faster:** 79 ms median, 167 ms p95 on real screens, after 448 ms
+  (longest 1.2 s) to read a new screen's list, which can happen while the user talks. 1.7 GB of memory.
+- **It knows what isn't one press.** On real screens it pressed nothing for all 23 longer requests and all 22 questions.
+- **It doesn't understand descriptions:** 10 of 98.
+- **It is no planner for everyday phrases.** On the 150 in `evals/phrases.json`, over a Wikipedia page, it was sure and wrong:
+  "i want to hear some rap please" clicked Talk (0.84), "Close all windows" closed one (0.91).
+- LFM Open License: not for commercial use by companies with $10 million or more in yearly revenue. Not tried: speech straight in, screenshots.
