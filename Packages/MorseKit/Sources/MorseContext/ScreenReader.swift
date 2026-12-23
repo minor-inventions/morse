@@ -102,12 +102,16 @@ public enum ScreenReader {
         }
     }
 
-    static func children(of element: AXUIElement) -> [AXUIElement] {
+    static func children(of element: AXUIElement) -> [AXUIElement] { readChildren(of: element) ?? [] }
+
+    /// Nil when they couldn't be read, which isn't the same as having none.
+    static func readChildren(of element: AXUIElement) -> [AXUIElement]? {
         var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &value) == .success,
-            let children = value as? [AXUIElement]
-        else { return [] }
-        return children
+        switch AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &value) {
+        case .success: return value as? [AXUIElement]
+        case .noValue, .attributeUnsupported: return []
+        default: return nil
+        }
     }
 
     package static func element(_ parent: AXUIElement, _ attribute: String) -> AXUIElement? {

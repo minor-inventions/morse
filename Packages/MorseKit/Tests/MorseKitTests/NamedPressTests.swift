@@ -16,7 +16,8 @@ import Testing
             picture: .init(jpeg: Data([1]), geometry: AgentFixtures.geometry),
             controls: controls.enumerated().map { index, control in
                 AppControl(
-                    number: index + 1, role: control.0, label: control.1, value: nil,
+                    number: index + 1, role: control.0, label: control.1,
+                    title: control.1 == "Archive — Move to the archive" ? "Archive" : nil, value: nil,
                     frame: frames[index + 1] ?? CGRect(x: 10, y: 20 * index + 10, width: 80, height: 18),
                     secure: control.0 == "secure text field")
             })
@@ -29,6 +30,9 @@ import Testing
         ("search field", "Search"), ("button", "Move to…"), ("button", "Remove"), ("button", "Remove"),
         ("link", "Pricing"), ("tab", "main.swift"), ("button", "Archive — Move to the archive"), ("button", "+ New"),
         ("button", nil), ("checkbox", "Wi-Fi"), ("button", "Don’t Save"), ("button", "On"), ("button", "5"),
+        ("link", "Terms & Conditions"),
+        ("button", "A+"), ("button", "Option"), ("button", "On Hold"), ("button", "Hold"), ("pop-up button", "Sort by"),
+        ("link", "Sign up"), ("button", "Sign up"), ("tab", "Notes — Draft"),
     ])
 
     @Test(
@@ -38,7 +42,7 @@ import Testing
             ("Can you click pricing, please?", 9), ("click the pricing link", 9), ("press move to", 6),
             ("click main.swift", 10), ("click the main swift tab", 10), ("click archive", 11), ("click wi-fi", 14),
             ("click don't save", 15), ("press the delete button", 3), ("click delete", 3), ("click on", 16),
-            ("click plus new", 12), ("click 5", 17),
+            ("click 5", 17), ("click terms and conditions", 18),
         ])
     func finds(request: String, number: Int) {
         #expect(NamedPress.control(request, on: Self.mail)?.number == number, "\(request)")
@@ -49,7 +53,8 @@ import Testing
         arguments: [
             "click remove", "click search", "click print", "click repl", "click new", "press delete", "press 5",
             "press return", "click reply and say thanks", "reply", "how do I click reply", "don't click reply",
-            "click", "click the", "click the reply link", "open pricing", "click it", "", "click reply twice",
+            "click", "click the", "click a", "press option", "click on hold", "click the sign up button", "click notes",
+            "click the reply link", "open pricing", "click it", "", "click reply twice",
         ])
     func leaves(request: String) {
         #expect(NamedPress.control(request, on: Self.mail) == nil, "\(request)")
@@ -75,6 +80,16 @@ import Testing
         let twice = Self.sight([("button", "OK"), ("button", "OK")], frames: [1: frame, 2: frame])
         #expect(NamedPress.control("click ok", on: twice)?.number == 1)
         #expect(NamedPress.control("click ok", on: Self.sight([("button", "OK"), ("link", "OK")])) == nil)
+    }
+
+    @Test("A name that is also another control's value is two")
+    func shownElsewhere() {
+        var sight = Self.sight([("button", "Name")])
+        sight.controls.append(
+            AppControl(
+                number: 2, role: "pop-up button", label: "Sort by", value: "Name",
+                frame: CGRect(x: 200, y: 10, width: 80, height: 18)))
+        #expect(NamedPress.control("click name", on: sight) == nil)
     }
 
     private final class Hands: CommandExecutor {

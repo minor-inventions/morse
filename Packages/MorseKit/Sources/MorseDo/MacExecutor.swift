@@ -246,6 +246,10 @@ public struct AccessibilityControls: ControlActing {
         let element = try handle(number, observation)
         let result = AXUIElementPerformAction(element, kAXPressAction as CFString)
         if result == .actionUnsupported { return false }
+        // A press that opens a menu or a dialog can answer only once that closes.
+        guard result != .cannotComplete else {
+            throw StepRefusal("#\(number) may have been pressed: look before pressing it again", inputPosted: true)
+        }
         guard result == .success else { throw StepRefusal("#\(number) didn't respond") }
         return true
     }

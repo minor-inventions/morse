@@ -20,56 +20,84 @@ enum NamedPress {
 
     static func control(_ request: String, on sight: Sight) -> AppControl? {
         // One that wasn't read could have the same name; one behind another app isn't what the user sees.
-        guard sight.readEveryControl, sight.front == nil, var name = name(request) else { return nil }
-        var found = named(name.words, on: sight)
-        if name.words.count > 1, let kind = name.words.last.flatMap({ kinds[$0] }) {
-            name.words.removeLast()
-            found += named(name.words, on: sight).filter { kind.contains($0.role) }
-        } else if name.verb != "click", name.words.count == 1, isKey(name.words[0]) {
-            // "Press delete" is the key; "press the delete button" isn't.
-            return nil
+        guard sight.readEveryControl, sight.front == nil, let readings = readings(request) else { return nil }
+        // Every reading counts against the others: "click on hold" is "On Hold" or "Hold".
+        let found = sight.controls.filter { control in
+            readings.contains { isNamed(control, $0.name) || control.value.map(words) == $0.name }
         }
         // Chrome can list one button twice, through its row and its column.
-        var distinct: [AppControl] = []
-        for control in found where !distinct.contains(where: { $0.frame == control.frame && $0.role == control.role }) {
-            distinct.append(control)
-        }
-        guard distinct.count == 1, let control = distinct.first, pressable.contains(control.role), !control.secure,
-            sight.shows(control), sight.handles?.isEnabled(control.number) != false
+        guard let control = found.first,
+            found.allSatisfy({ $0.frame == control.frame && $0.role == control.role && $0.label == control.label }),
+            readings.contains(where: { isNamed(control, $0.name) && $0.roles.contains(control.role) }),
+            !control.secure, sight.shows(control)
         else { return nil }
+        if let handles = sight.handles {
+            guard handles.isEnabled(control.number) != false,
+                !handles.isNamed(outside: control.frame, { text in readings.contains { $0.name == words(text) } })
+            else { return nil }
+        }
         return control
     }
 
-    /// The press word and the name after it, or nil when the request isn't one.
-    private static func name(_ request: String) -> (verb: String, words: [String])? {
+    private struct Reading {
+        let name: [String]
+        var roles = pressable
+    }
+
+    /// The names the request could be asking for, or nil when it isn't only a press word and a name.
+    private static func readings(_ request: String) -> [Reading]? {
         var words = words(request)
         if words.first == "please" { words.removeFirst() }
         if words.count > 2, ["can", "could"].contains(words[0]), words[1] == "you" { words.removeFirst(2) }
         if words.last == "please" { words.removeLast() }
         guard let verb = words.first, verbs.contains(verb) else { return nil }
         words.removeFirst()
-        if words.count > 1, words[0] == "on" { words.removeFirst() }
-        if words.count > 1, words[0] == "the" { words.removeFirst() }
-        return words.isEmpty ? nil : (verb, words)
+        var names = [words]
+        for filler in ["on", "the"] where words.count > 1 && words[0] == filler {
+            words.removeFirst()
+            names.append(words)
+        }
+        // "Press delete" is the key; "press the delete button" isn't.
+        guard !words.isEmpty, verb == "click" || words.count > 1 || !isKey(words[0]) else { return nil }
+        return names.map { Reading(name: $0) }
+            + names.compactMap { name in
+                guard name.count > 1, let roles = name.last.flatMap({ kinds[$0] }) else { return nil }
+                return Reading(name: name.dropLast(), roles: roles)
+            }
     }
 
-    private static func named(_ name: [String], on sight: Sight) -> [AppControl] {
-        sight.controls.filter { control in
-            guard let label = control.label else { return false }
-            // A title and a description are read as "Reply — Reply to the sender": the title names it.
-            return words(label) == name || label.range(of: " — ").map { words(String(label[..<$0.lowerBound])) } == name
-        }
+    private static func isNamed(_ control: AppControl, _ name: [String]) -> Bool {
+        control.label.map(words) == name || control.title.map(words) == name
     }
 
     private static func isKey(_ word: String) -> Bool {
-        KeyCodes.codes[word] != nil || KeyCodes.aliases[word] != nil
+        KeyCodes.codes[word] != nil || KeyCodes.aliases[word] != nil || KeyCodes.modifiers[word] != nil
     }
 
-    /// Lowercased words. A plus counts as one, so "New" isn't the whole name of "+ New".
+    /// Lowercased words. Punctuation that isn't said is dropped; any other symbol counts as a
+    /// word, so "A" isn't the whole name of "A+", nor "New" of "+ New".
     private static func words(_ text: String) -> [String] {
-        text.lowercased().replacingOccurrences(of: "+", with: " plus ")
-            .split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        let letters = Array(text.lowercased().replacingOccurrences(of: "&", with: " and "))
+        var words: [String] = []
+        var word = ""
+        for (index, letter) in letters.enumerated() {
+            if letter.isLetter || letter.isNumber {
+                word.append(letter)
+                continue
+            }
+            if !word.isEmpty { words.append(word) }
+            word = ""
+            let joins =
+                letter == "-" && index > 0 && index + 1 < letters.count && !letters[index - 1].isWhitespace
+                && !letters[index + 1].isWhitespace
+            if !joins, !letter.isWhitespace, !unsaid.contains(letter) { words.append(String(letter)) }
+        }
+        return word.isEmpty ? words : words + [word]
     }
+
+    private static let unsaid: Set<Character> = [
+        ".", ",", ":", ";", "…", "'", "’", "‘", "\"", "“", "”", "(", ")", "/", "!", "?", "–", "—", "_",
+    ]
 }
 
 extension Sight {
