@@ -1,6 +1,7 @@
 #if DEBUG
     import AppKit
     import MorseCore
+    import MorseDo
     import MorseShell
     import os
 
@@ -11,7 +12,7 @@
             let model = PillPanel.Model()
             model.atTop = true
             model.opensChat = true
-            let panel = NotchPanel(model: model, onPointer: {})
+            var panel = NotchPanel(model: model, onPointer: {})
             defer { panel.hide(now: true) }
             let camera = PillHousing(
                 screen: 1,
@@ -43,13 +44,55 @@
                 .assistant(.working("Checking your calendar for a time that works for everyone next week")),
                 landed: false)
             await capture("working", on: tab)
+            let states: [(String, Pill)] = [
+                ("confirming", .assistant(.confirming(label: "Send in Gmail", remaining: 2))),
+                ("done", .assistant(.ended(.done, "Turned on Do Not Disturb"))),
+                ("failed", .assistant(.ended(.failed, "Couldn’t find that calendar"))),
+                ("problem", .problem(.micNotAllowed)),
+                ("copied", .copied("Let’s move the review to tomorrow morning", revision: false)),
+            ]
+            for (name, pill) in states {
+                _ = model.stage.show(pill, landed: false)
+                await capture(name, on: tab)
+            }
             model.showsChat = true
             model.chat = Chat.turns(history: Self.snapshotChat.entries, live: nil)
             model.draft = "Can you move the design review to tomorrow morning and let everyone know?"
             _ = model.stage.show(.chat(.ready), landed: false)
             await capture("chat", on: tab)
+            for (name, pill) in [("chat-listening", Pill.Compose.listening), ("chat-transcribing", .working)] {
+                _ = model.stage.show(.chat(pill), landed: false)
+                await capture(name, on: tab)
+            }
+            model.draft = ""
+            _ = model.stage.show(.chat(.ready), landed: false)
+            if let last = model.chat.last.flatMap({ Int($0.id) }) {
+                model.recovery = Chat.Recovery(entry: last, generation: 0, kind: .edit(UUID(), "Use a dashed line."))
+                await capture("chat-recovery", on: tab)
+                model.recovery = nil
+            }
+            let session = AgentSession()
+            session.preview(.thinking("Draft a note asking to move it to 3."))
+            var live = Chat.Live(
+                id: 1, request: "Draft a note asking to move it to 3.", steps: ["Opened Mail", "Drafting note"])
+            live.progress = .step("Drafting note")
+            model.chat = Chat.turns(history: [], live: live)
+            model.progress = .assistant(.working("Drafting note"))
+            model.stopControl = Chat.Stop(session: session, drive: false, route: nil, hasSteps: true)
+            await capture("chat-stop", on: tab)
+            (model.stopControl, model.progress) = (nil, nil)
             if model.cardHeight <= 0 { Log.make("snapshots").error("snapshot failed for notch chat height") }
+            let contrast = Look.snapshotContrast
+            Look.snapshotContrast = true
+            // A view reads the setting once, so it takes a new one.
+            panel.hide(now: true)
+            panel = NotchPanel(model: model, onPointer: {})
+            model.chat = Chat.turns(history: Self.snapshotChat.entries, live: nil)
+            await capture("chat-contrast", on: tab)
             model.showsChat = false
+            _ = model.stage.show(.assistant(.ended(.done, "Turned on Do Not Disturb")), landed: false)
+            await capture("done-contrast", on: tab)
+            Look.snapshotContrast = contrast
             _ = model.stage.show(.idle, landed: false)
             panel.place(tab.presented(fullScreen: true, desktop: false))
             try? await Task.sleep(for: .milliseconds(550))

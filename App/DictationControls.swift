@@ -6,6 +6,7 @@ struct DictationControls: View {
     let model: PillPanel.Model
     let listening: Bool
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.lit) private var lit
 
     var body: some View {
         let id = model.takeID
@@ -15,12 +16,19 @@ struct DictationControls: View {
             } label: {
                 Image(systemName: "xmark").font(Look.bodyMedium)
                     .frame(width: ComposeInset.action, height: ComposeInset.action)
-                    .background(Look.capsuleInk.opacity(0.08), in: Circle())
+                    .litGlass(ComposeInset.action / 2) { Circle().fill(Look.capsuleInk.opacity(0.08)) }
                     .contentShape(Circle())
             }.help("Cancel dictation").accessibilityLabel("Cancel dictation")
+            let still = reduced || model.reduceOverride == true
+            // One trace throughout, so the bars settle into the dots.
+            if lit != nil {
+                // In the notch Morse is already up beside the camera.
+                if !listening, !model.atTop { DesktopCompanion(state: .processing, reduced: model.reduceOverride) }
+                LitTrace(levels: model.levels, listening: listening, still: still).frame(height: ComposeInset.action)
+            } else if listening {
+                VoiceTrace(levels: model.levels, still: still).frame(height: ComposeInset.action)
+            }
             if listening {
-                VoiceTrace(levels: model.levels, still: reduced || model.reduceOverride == true)
-                    .frame(height: ComposeInset.action)
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     let elapsed = max(0, model.listeningSince.duration(to: .now).components.seconds)
                     let duration = String(format: "%lld:%02lld", elapsed / 60, elapsed % 60)
@@ -32,10 +40,13 @@ struct DictationControls: View {
                     if let id { model.finishTake(id) }
                 } label: {
                     Image(systemName: "stop.fill").font(Look.bodyMedium)
-                        .foregroundStyle(Look.capsule)
+                        .litInk(.ready, else: Look.capsule)
                         .frame(width: ComposeInset.action, height: ComposeInset.action)
-                        .background(Look.visualLine, in: Circle()).contentShape(Circle())
+                        .litGlass(ComposeInset.action / 2, .ready) { Circle().fill(Look.visualLine) }
+                        .contentShape(Circle())
                 }.help("Finish dictating").accessibilityLabel("Finish dictating")
+            } else if lit != nil {
+                Text("Transcribing…").font(Look.callout).fixedSize().padding(.trailing, Look.Space.x12)
             } else {
                 HStack(spacing: Look.Space.x8) {
                     DesktopCompanion(state: .processing, reduced: model.reduceOverride)

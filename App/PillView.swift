@@ -10,6 +10,8 @@ import SwiftUI
 /// (docs/design/pill-motion.md).
 struct PillView: View {
     let model: PillPanel.Model
+    @Environment(\.solidAssistantControls) private var solid
+    @State private var light = PillLight()
     /// The capsule's size as drawn; animates to fit each new face.
     @State private var size = CGSize.zero
     @State private var chat = ChatLayout(
@@ -19,6 +21,7 @@ struct PillView: View {
         let card = model.composing
         let runInChat: Bool = if case .assistant = model.stage.pill { model.showsChat } else { false }
         let reveal = ChatMotion(motion: model.motion)
+        let scene = Lit.Scene(mood: PillMood(NotchFace(model.stage, chat: model.showsChat)), light: light)
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             ZStack(alignment: .bottom) {
@@ -36,6 +39,7 @@ struct PillView: View {
                         Color.clear
                             .contentShape(RoundedRectangle(cornerRadius: PillShape.cardRadius, style: .continuous))
                             .onTapGesture {}
+                            .padding(.bottom, solid ? 0 : -PillBackdrop.apron)
                             .accessibilityHidden(true)
                     }
                     .onGeometryChange(for: ChatLayout.self) { proxy in
@@ -54,7 +58,8 @@ struct PillView: View {
                 let base = size == .zero ? Look.Voice.resting : size
                 let stage = model.chatOrigin ?? model.stage
                 PillBackdrop(
-                    stage: stage, chat: chat, reduced: reveal.reduced, progress: model.showsChat ? 1 : 0
+                    stage: stage, chat: chat, reduced: reveal.reduced, scene: scene, sound: model.levels.last ?? 0,
+                    progress: model.showsChat ? 1 : 0
                 )
                 .animation(model.showsChat ? reveal.open : reveal.close, value: model.showsChat)
                 .animation(model.motion.shape?.animation, value: stage)
@@ -63,6 +68,7 @@ struct PillView: View {
             .padding(.bottom, Pill.shadowRoom)
         }
         .font(Look.body)
+        .environment(\.lit, solid ? nil : scene)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
             // With the card open the whole panel takes clicks: one outside the card and the
@@ -83,7 +89,7 @@ struct PillView: View {
             // Reserve the field's own height immediately, even when the previous capsule was tiny.
             face
         } else {
-            let room = inset ? ChatCardGlass.width - 2 * Look.Space.x12 : PillPanel.size.width - 20
+            let room = inset ? ChatCardGlass.width - 2 * Look.Space.x12 : PillPanel.faceWidth
             Color.clear
                 .frame(width: size.width, height: size.height)
                 .overlay(alignment: .bottom) {
@@ -92,7 +98,9 @@ struct PillView: View {
                         .frame(width: room, height: PillPanel.room, alignment: .bottom)
                 }
                 .clipShape(PillShape())
-                .background { if inset { PillSurface(stage: stage) } }
+                .background {
+                    if inset { if solid { PillSurface(stage: stage) } else { PillShape().fill(Lit.field) } }
+                }
                 // Only the capsule changes shape. Animating the card here too would
                 // cross-fade two transcripts when a Drive question unlocks scrolling.
                 .animation(model.motion.shape?.animation, value: stage)
@@ -213,7 +221,7 @@ private struct PillFace: View {
                                 .privacySensitive()
                             HStack(spacing: Look.Space.x6) {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(Look.success)
+                                    .litInk(else: Look.success)
                                     .accessibilityHidden(true)
                                 Text("Revision copied")
                                 Text("·").accessibilityHidden(true)
@@ -284,10 +292,10 @@ struct ProblemFace: View {
                 Button(action: model.fix) {
                     Text(fix.label)
                         .font(Look.label)
-                        .foregroundStyle(.black)
+                        .litInk(.press, .trouble, else: .black)
                         .padding(.horizontal, PillInset.buttonText)
                         .frame(height: 22)
-                        .background(.white.opacity(0.9), in: Capsule())
+                        .litGlass(11, .press, .trouble) { Capsule().fill(.white.opacity(0.9)) }
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)

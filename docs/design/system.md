@@ -13,7 +13,8 @@ is private to Savi.
 - **Color**: `Look.ink` for text, `Look.quiet` for everything around it, `Look.paper2` for an
   object on the page, `Look.rule` for edges, `Look.hover` and `Look.selected` for rows.
   `Look.accent` is a fill for the one action that moves you forward; as text it's
-  `Look.accentText`; the pill and the assistant's card use none, only white on dark glass.
+  `Look.accentText`; the pill and the assistant's card use none, only white on dark glass. Their
+  glass and light (`App/Lit.swift`) are described in `pill-motion.md`: color there means a finished task or a problem.
   Problems are `Look.danger`, attention `Look.warning`, passed checks
   `Look.success`. On Control’s translucent bar, use `Look.controlHint` for secondary
   text. Reserve `Look.recording` for the voice strokes and microphone control.
@@ -164,8 +165,9 @@ VoiceOver even while hidden. Held dictation and waiting pass clicks through.
 Never show a control that looks clickable unless it performs an action.
 
 - Read dictation levels 20 times a second. Silence settles the bars. Volume changes only
-  their height. Keep the glass still.
-- No hotspots, traveling highlights, pulsing, tinted text or filled centers on the pill. The
+  their height and, more slowly, the light around the glass. Keep the glass still.
+- The light means something is going on, and its color how it went. It never flashes, and it stops
+  when Morse has nothing to do. No tinted text or filled centers on the pill. The
   contrast outline on a drawn mark helps it read over a busy background and stays neutral.
 - Increase Contrast or Reduce Transparency uses opaque glass-free controls. Preserve the
   voice cue in shape and in VoiceOver. Reduce Motion skips resizing and level interpolation.
