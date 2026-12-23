@@ -55,6 +55,7 @@ struct GuidedAnswer: View {
     let latest: Bool
     let previous: [VisualAttachment]
     let reduced: Bool
+    @State private var visible = false
     @State private var highlighted: Int?
     @Environment(\.accessibilityReduceMotion) private var systemReduced
 
@@ -81,10 +82,11 @@ struct GuidedAnswer: View {
                 current: visual.flow, previous: previous, reveal: reveal
             )
             .id(flow.revision)
+            .onScrollVisibilityChange(threshold: 0.6) { visible = $0 }
         }
-        .task(id: start) {
+        .task(id: cue != nil && !visible ? nil : start) {
             highlighted = nil
-            guard let start, ContinuousClock.now - start < .seconds(1) else { return }
+            guard let start, cue != nil ? visible : ContinuousClock.now - start < .seconds(1) else { return }
             let parts = cue.map { [$0.part] } ?? (fresh ? VisualGuide(flow).links.map(\.part) : [])
             for part in parts {
                 guard !Task.isCancelled else { return }
@@ -92,7 +94,9 @@ struct GuidedAnswer: View {
                 // timing-ok: brief reading cue, interrupted by the next question or dismissal.
                 try? await Task.sleep(for: .milliseconds(cue == nil ? 1750 : 3200))
             }
-            if !Task.isCancelled { highlighted = nil }
+            guard !Task.isCancelled else { return }
+            highlighted = nil
+            if cue != nil, canvas.emphasis?.time == start { canvas.emphasis = nil }
         }
     }
 }

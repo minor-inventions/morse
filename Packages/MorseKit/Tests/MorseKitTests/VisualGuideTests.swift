@@ -84,6 +84,11 @@ import Testing
         let flow = try VisualFixture.decode(
             #"{"kind":"airfoil","title":"Lift across a wing","summary":"Turning air downward pushes the wing upward. That’s lift."}"#
         )
+        let question = "How does it affect the airflow?"
+        let subject = try #require(VisualGuide.subject(in: flow, question: question, previous: "wing"))
+        #expect(subject.name == "wing" && subject.part == 2)
+        #expect(VisualGuide.subject(in: flow, question: question) == nil)
+        #expect(VisualGuide.subject(in: flow, question: "Why does it do that?", previous: subject.name)?.part == 2)
         let guide = VisualGuide(flow)
         #expect(guide.links.map(\.part) == [0, 2, 1])
         let chart = try VisualFixture.decode(

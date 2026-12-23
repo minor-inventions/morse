@@ -313,10 +313,16 @@
                 try await Task.sleep(for: .milliseconds(delay))
                 save(window, to: folder.appendingPathComponent("guide-\(name).png"))
             }
-            for (question, name) in [("Why does the wing curve?", "named"), ("Why does it do that?", "pronoun")] {
-                let reply =
+            for (question, name) in [
+                ("Why does the wing curve?", "named"), ("How does it affect the airflow?", "object"),
+                ("Why does it do that?", "pronoun"),
+            ] {
+                let shortReply =
                     name == "named"
                     ? "Its shape helps turn the airflow downward." : "Pushing air down gives the wing an upward force."
+                let reply =
+                    name == "pronoun"
+                    ? String(repeating: shortReply + " ", count: 12).trimmingCharacters(in: .whitespaces) : shortReply
                 let planner = FixtureDrawingPlanner(records: reply)
                 guard
                     model.doing.startVisual(question, fromChat: true, model: model, planner: planner, allowed: { true })
@@ -332,6 +338,14 @@
                 model.showPill()
                 try await Task.sleep(for: .milliseconds(350))
                 save(window, to: folder.appendingPathComponent("guide-\(name).png"))
+                if name == "pronoun" {
+                    try await Task.sleep(for: .milliseconds(3500))
+                    guard model.doing.canvas.emphasis != nil else { throw VisualError.invalid }
+                    await window.snapshotScroll(toEnd: false)
+                    save(window, to: folder.appendingPathComponent("guide-return.png"))
+                    try await Task.sleep(for: .milliseconds(3500))
+                    guard model.doing.canvas.emphasis == nil else { throw VisualError.invalid }
+                }
             }
             model.clearChat()
             model.chatOpen = true
