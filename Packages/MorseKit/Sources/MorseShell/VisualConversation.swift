@@ -42,9 +42,10 @@ public struct VisualConversation: Sendable {
         if revision == self.revision { topic = part }
     }
 
-    public mutating func record(_ question: String, answer: String, revision: UUID) {
+    public mutating func record(_ question: String, answer: String, revision: UUID, namedPart: String? = nil) {
         guard revision == self.revision else { return }
         updateTopic(question)
+        if let namedPart { topic = namedPart }
         remember(question, answer)
         replies.append(
             Chat.Turn(id: UUID().uuidString, request: question, steps: [], reply: answer, aboutDrawing: revision))

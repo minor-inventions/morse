@@ -40,6 +40,7 @@ import SwiftUI
         diagnostic?.revision == flow.revision ? diagnostic?.trace : nil
     }
 
+    var emphasis: (revision: UUID, part: Int, time: ContinuousClock.Instant)?
     var guideStart: (revision: UUID, time: ContinuousClock.Instant, newDrawing: Bool)?
     var spatial = SpatialHost()
     var lesson: VisualLesson?
@@ -331,6 +332,7 @@ import SwiftUI
         comparison = InlineComparison()
         localVersions = []
         inlineStart = .now
+        emphasis = nil
         guideStart = nil
         draft = nil
         lesson = nil

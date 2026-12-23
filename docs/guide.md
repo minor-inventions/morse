@@ -597,7 +597,8 @@ with it. Change the key in **Settings → Shortcuts**.
 When the model provides it early, you can read it while Morse draws.
 Try “How does a wing create lift? Can you draw it?” When words in the answer
 match parts of the latest inline drawing, Morse can highlight them in order.
-Click an underlined phrase to keep its part highlighted. Click again to clear it.
+Ask “Why does the wing curve?” and Morse can briefly highlight the wing as it
+answers. Follow up with “Why does it do that?” to keep talking about the same part.
 Reduce Motion skips the automatic highlights. These highlights stay out of exports.
 Click it for a larger view. A single spoken shortcut request opens that view directly.
 Drag its title or use the arrow to float it beside your work. The speech bubble opens chat

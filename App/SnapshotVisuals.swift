@@ -313,14 +313,39 @@
                 try await Task.sleep(for: .milliseconds(delay))
                 save(window, to: folder.appendingPathComponent("guide-\(name).png"))
             }
-            let snapshot = folder.appendingPathComponent("pill-chat-guide-links.png")
-            save(window, to: snapshot)
-            let cue = model.doing.canvas.cue
-            try clickAirflow(snapshot, window: window)
-            try await Task.sleep(for: .milliseconds(300))
-            save(window, to: folder.appendingPathComponent("guide-selected.png"))
-            guard model.recent.entries.first?.visual?.flow == wing, model.doing.canvas.cue != cue else {
-                throw VisualError.invalid
+            for (question, name) in [
+                ("Why does the wing curve?", "named"), ("How does it affect the airflow?", "object"),
+                ("Why does it do that?", "pronoun"),
+            ] {
+                let shortReply =
+                    name == "named"
+                    ? "Its shape helps turn the airflow downward." : "Pushing air down gives the wing an upward force."
+                let reply =
+                    name == "pronoun"
+                    ? String(repeating: shortReply + " ", count: 12).trimmingCharacters(in: .whitespaces) : shortReply
+                let planner = FixtureDrawingPlanner(records: reply)
+                guard
+                    model.doing.startVisual(question, fromChat: true, model: model, planner: planner, allowed: { true })
+                else { throw VisualError.invalid }
+                for _ in 0..<100 where session.phase.isRunning {
+                    try await Task.sleep(for: .milliseconds(10))  // timing-ok: bounded fixture completion
+                }
+                guard model.recent.entries.first?.visual?.flow == wing,
+                    model.doing.conversation.replies.last?.reply == reply,
+                    model.doing.canvas.emphasis?.revision == wing.revision,
+                    model.doing.canvas.emphasis?.part == 2, model.doing.conversation.topic == "wing"
+                else { throw VisualError.invalid }
+                model.showPill()
+                try await Task.sleep(for: .milliseconds(350))
+                save(window, to: folder.appendingPathComponent("guide-\(name).png"))
+                if name == "pronoun" {
+                    try await Task.sleep(for: .milliseconds(3500))
+                    guard model.doing.canvas.emphasis != nil else { throw VisualError.invalid }
+                    await window.snapshotScroll(toEnd: false)
+                    save(window, to: folder.appendingPathComponent("guide-return.png"))
+                    try await Task.sleep(for: .milliseconds(3500))
+                    guard model.doing.canvas.emphasis == nil else { throw VisualError.invalid }
+                }
             }
             model.clearChat()
             model.chatOpen = true
@@ -347,33 +372,6 @@
             model.showPill()
             try await Task.sleep(for: .milliseconds(600))
             save(window, to: folder.appendingPathComponent("guide-text-only.png"))
-        }
-
-        // Click the first blue underline in this fixture, entirely inside our own window.
-        private func clickAirflow(_ url: URL, window: NSWindow) throws {
-            guard let pixels = NSBitmapImageRep(data: try Data(contentsOf: url)) else { throw VisualError.invalid }
-            let scale = CGFloat(pixels.pixelsWide) / window.frame.width
-            let length = Int(42 * scale)
-            for y in 0..<pixels.pixelsHigh {
-                var run = 0
-                for x in 0..<pixels.pixelsWide {
-                    guard let c = pixels.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
-                    run = c.blueComponent > 0.65 && c.blueComponent - c.redComponent > 0.24 ? run + 1 : 0
-                    guard run >= length else { continue }
-                    let point = NSPoint(x: CGFloat(x) / scale - 20, y: window.frame.height - CGFloat(y) / scale + 6)
-                    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                        guard
-                            let event = NSEvent.mouseEvent(
-                                with: type, location: point, modifierFlags: [],
-                                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                                context: nil, eventNumber: 1, clickCount: 1, pressure: 1)
-                        else { throw VisualError.invalid }
-                        window.sendEvent(event)
-                    }
-                    return
-                }
-            }
-            throw VisualError.invalid
         }
     }
 #endif

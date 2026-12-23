@@ -51,6 +51,7 @@ extension AppModel {
     /// Esc, a click elsewhere, or a request starting.
     func closeChat() {
         guard chatOpen else { return }
+        doing.canvas.emphasis = nil
         chatOpen = false
         chatFollowsRun = false
         // Never leave an invisible mic recording behind the running assistant.

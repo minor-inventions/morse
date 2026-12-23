@@ -62,10 +62,33 @@ import Testing
         #expect(repeated.links.map(\.part) == [0, 1, 2, 3])
     }
 
+    @Test func followUpUsesOnlyOneRecognizedSubject() throws {
+        let flow = try VisualFixture.decode(
+            #"{"kind":"crank","title":"Crank","summary":"The piston slides."}"#)
+        let question = "Why does the connecting rod move like that?"
+        let part = try #require(VisualGuide.subject(in: flow, question: question, previous: "piston"))
+        #expect(part.part == 1 && part.name == "connecting rod")
+        #expect(VisualRoute.choose(question, context: .drawing, entry: .chat) == .explain)
+        #expect(VisualGuide.subject(in: flow, question: "Why does it do that?", previous: part.name)?.part == 1)
+        #expect(VisualGuide.subject(in: flow, question: "How does the piston slide?", previous: part.name)?.part == 2)
+        for text in [
+            "What time is it?", "Compare the flywheel and piston", "What about the other one?", "Explain gears",
+        ] {
+            #expect(VisualGuide.subject(in: flow, question: text, previous: part.name) == nil)
+        }
+        #expect(VisualGuide.subject(in: flow, question: "Why does it spin?", previous: "wing") == nil)
+        #expect(flow.scene?.highlight == nil)
+    }
+
     @Test func wingAndChartStayUnchanged() throws {
         let flow = try VisualFixture.decode(
             #"{"kind":"airfoil","title":"Lift across a wing","summary":"Turning air downward pushes the wing upward. That’s lift."}"#
         )
+        let question = "How does it affect the airflow?"
+        let subject = try #require(VisualGuide.subject(in: flow, question: question, previous: "wing"))
+        #expect(subject.name == "wing" && subject.part == 2)
+        #expect(VisualGuide.subject(in: flow, question: question) == nil)
+        #expect(VisualGuide.subject(in: flow, question: "Why does it do that?", previous: subject.name)?.part == 2)
         let guide = VisualGuide(flow)
         #expect(guide.links.map(\.part) == [0, 2, 1])
         let chart = try VisualFixture.decode(
