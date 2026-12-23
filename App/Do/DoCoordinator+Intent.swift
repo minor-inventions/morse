@@ -1,0 +1,109 @@
+import Foundation
+import MorseModels
+import MorseShell
+
+extension DoCoordinator {
+    /// The active canvas already had a chance to consume a control command.
+    func routeRequest(
+        _ text: String, fromChat: Bool, model: AppModel, planner: any Planner,
+        released: ContinuousClock.Instant, allowed: @escaping @MainActor () -> Bool
+    ) -> Bool {
+        let history = model.recent
+        let context = VisualRoute.context(history: history.entries)
+        let last = history.entries.first(where: \.isAssistant)?.visual
+        let inline = context == .drawing && last?.flow.revision == editableRevision ? last?.flow : nil
+        let state = AssistantIntent.Context(history: history.entries)
+        let entry: IntentPrior.Entry = fromChat ? .chat : .shortcut
+        let direct = AssistantIntent.direct(text, context: state, entry: entry)
+        if direct == .local || direct == .review || direct == .act, let direct {
+            start(
+                text, released: released, fromChat: fromChat,
+                resolved: RequestRoute(direct, context: state, fromChat: fromChat))
+            return true
+        }
+        let original = VisualRoute.choose(text, context: context, entry: fromChat ? .chat : .shortcut)
+        if original == .edit, let inline, AssistantIntent.canvasEdit(text, nodeIDs: inline.nodes.map(\.id)) {
+            return renderVisual(
+                text, fromChat: fromChat, model: model, planner: planner,
+                route: .edit, decision: RequestRoute(AssistantIntent.edit, context: state, fromChat: fromChat),
+                allowed: allowed)
+        }
+        if direct == .draw
+            || (original == .explain && IntentPrior.surface(text) == nil && direct == nil
+                && AssistantIntent.referencesDrawing(text))
+        {
+            let route: VisualRoute = direct == .draw ? .draw : .explain
+            return renderVisual(
+                text, fromChat: fromChat, model: model, planner: planner,
+                route: route, decision: RequestRoute(route, context: context, fromChat: fromChat), allowed: allowed)
+        }
+        let requestedDrive = drive
+        drive = false
+        choices = nil
+        lastSaid = nil
+        drawing = true
+        drawingRoute = nil
+        record = (Chat.Live(id: history.nextID, request: text, steps: []), nil)
+        let generation = model.assistant.selectionRevision
+        session.answer(text) { [weak self, weak model] in
+            guard let self, let model else { return "Stopped" }
+            let intent: AssistantIntent
+            if let direct {
+                intent = direct
+            } else {
+                intent = await AssistantIntent.route(
+                    text, context: state, entry: entry,
+                    previous: state == .conversation || state == .drawing
+                        ? history.entries.first(where: \.isAssistant)?.text : nil,
+                    engine: model.intentEngine)
+            }
+            guard !Task.isCancelled, model.assistant.selectionRevision == generation,
+                model.recent.entries.first(where: \.isAssistant)?.id == history.entries.first(where: \.isAssistant)?.id
+            else { return "Stopped" }
+            let decision = RequestRoute(intent, context: state, fromChat: fromChat)
+            record?.turn.requestRoute = decision
+            switch intent {
+            case .local, .review, .act, .continueAction:
+                guard allowed() else { return "Check the focused field before asking again." }
+                drawing = false
+                drive = requestedDrive
+                start(text, released: released, fromChat: fromChat, resolved: decision)
+                return "Stopped"
+            case .clarify:
+                drawing = false
+                record?.turn.startsTask = true
+                if AssistantIntent.startsContentTurn(text) {
+                    return
+                        "Should I make this here in chat or in a specific app? Please include the request and destination."
+                }
+                return state == .drawing || state == .expired
+                    ? "Do you mean the drawing or something on your Mac? Please name the target."
+                    : "What would you like me to explain or do? Please name the target."
+            case .answer, .followUp:
+                if intent == .followUp && original == .explain && state == .drawing {
+                    return handoff(.explain, decision)
+                }
+                guard allowed() else { return "Check the focused field before asking again." }
+                do {
+                    let answer = try await AssistantIntent.reply(
+                        text, planner: planner, history: history.entries, followUp: intent == .followUp)
+                    guard !Task.isCancelled, model.assistant.selectionRevision == generation, allowed() else {
+                        return "Stopped"
+                    }
+                    drawing = false
+                    record?.turn.startsTask = intent == .answer
+                    return answer
+                } catch { return "I couldn’t finish that answer. Please try again." }
+            case .draw, .edit:
+                return handoff(intent == .draw ? .draw : .edit, decision)
+            }
+            @MainActor func handoff(_ route: VisualRoute, _ choice: RequestRoute) -> String {
+                _ = self.renderVisual(
+                    text, fromChat: fromChat, model: model, planner: planner,
+                    route: route, decision: choice, allowed: allowed)
+                return "Stopped"
+            }
+        }
+        return true
+    }
+}

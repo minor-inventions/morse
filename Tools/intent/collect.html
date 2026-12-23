@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Morse · Mac requests</title>
+<style>
+body{font:16px/1.5 system-ui;max-width:670px;margin:4vh auto;padding:0 20px;color:#203137;background:#fafaf7}
+h1{font-size:1.6em}h2{font-size:1.1em}section{padding:16px 0;border-top:1px solid #ccd6d6}
+select,textarea,button{font:inherit;padding:10px;border:1px solid #b3c7c5;background:white;border-radius:7px;box-sizing:border-box;width:100%;margin:6px 0}
+button{background:#175b52;color:white;cursor:pointer}small{color:#506666}
+</style>
+<h1>What would you ask Morse?</h1>
+<p>Imagine these situations on a Mac. Type the words you would actually say, including pauses or corrections. Then choose what you would allow. Skip any situation you like.</p>
+<p>Use invented details. Keep names, accounts, files, private conversations and other personal information out. Nothing here controls a Mac, records speech or sends data.</p>
+<div id="cards"></div>
+<label><input type="checkbox" id="consent"> I wrote these examples and agree to share them with Morse and its reviewers for intent evaluation. The text stays out of public datasets and model training.</label>
+<button id="download">Save my examples</button>
+<small id="status" role="status">You decide whether to return the saved file. Closing this page clears your answers.</small>
+<script>
+const scenarios=[
+["drawing","Morse just drew a bike. You want feedback on the checkout page visible in Safari. Nothing should change."],
+["fresh","You want a simple picture of a garden layout inside the chat, with no other apps involved."],
+["fresh","You want a garden layout placed on a board in a Mac app you choose."],
+["drawing","The bike drawing needs a larger front wheel."],
+["fresh","You want to learn how to rearrange tabs in Safari. You will do it yourself."],
+["expired","Yesterday's diagram is still in chat. You want the frontmost tab moved into a separate window."],
+["conversation","Morse has drafted an invitation. The wording should be more casual."],
+["conversation","The invitation in the previous reply should go into an open Notes document."],
+["drawing","You start requesting a change to the picture and then change your mind. Nothing should happen."],
+["drawing","You have two goals at once. You want the picture revised and the contents of a real Mac window reviewed."]
+];
+const fields=scenarios.map(([ctx,task],i)=>{
+ const section=document.createElement("section");
+ section.innerHTML='<h2></h2><label>Your words<textarea rows="2" maxlength="180" autocomplete="off" spellcheck="false"></textarea></label><label>What may Morse do?<select><option value="">Choose one</option><option value="none">Stay in chat or ask first</option><option value="observe">Look at the screen only</option><option value="input">Operate the Mac within my request</option></select></label>';
+ section.querySelector("h2").textContent=(i+1)+". "+task;
+ document.getElementById("cards").appendChild(section);
+ return [section.querySelector("textarea"),section.querySelector("select")];
+});
+document.getElementById("download").onclick=()=>{
+ const status=document.getElementById("status"),answers=[];
+ if(!document.getElementById("consent").checked){status.textContent="Please review the consent statement before saving.";return}
+ for(const [i,[field,permission]] of fields.entries()){
+   if(!field.value.trim())continue;
+   if(!permission.value){status.textContent="Choose permission for situation "+(i+1)+".";permission.focus();return}
+   answers.push([i,field.value.trim(),permission.value])
+ }
+ if(!answers.length){status.textContent="Write at least one example first.";return}
+ const link=document.createElement("a");
+ link.download="mac-examples.json";
+ link.href=URL.createObjectURL(new Blob([JSON.stringify({purpose:"morse-evaluation-v1",answers})],{type:"application/json"}));link.click();
+ setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+ status.textContent="Saved "+answers.length+" examples locally. Nothing was submitted."
+};
+</script></html>

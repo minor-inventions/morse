@@ -1,0 +1,219 @@
+import Foundation
+import MorseDo
+import MorseSearch
+
+/// Local policy for new requests only. The caller owns active tasks and Live.
+/// Both entry points use the same final words. No speculative observation.
+public enum IntentPrior: Sendable, Equatable {
+    case draw, edit, guide, act, local, clarify
+    public enum Context: Sendable { case fresh, drawing, ambiguous }
+    public enum Entry: Sendable { case chat, shortcut }
+
+    /// Ignore leading hesitation and address only when checking intent.
+    /// Keep the original request for the classifier, planner and input payload.
+    static func normalized(_ request: String) -> String {
+        request.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacing(/^(?:(?:um|uh|okay|ok|hey morse|please|can you|could you|would you)[, ]+)+/, with: "")
+    }
+
+    /// The classifier identifies what to make. A separate check requires a destination
+    /// in the current instruction before the computer can be used to make it.
+    enum CreationDestination: Equatable, Sendable {
+        case chat, application(String), ambiguous, candidate(String)
+    }
+
+    static func creationDestination(_ request: String) -> CreationDestination? {
+        let text = normalized(request)
+        let command = String(text.prefix { !"\"“‘`".contains($0) })
+        let use = command.firstMatch(
+            of:
+                /^use (.+?) to (?:draw|sketch|create|make|design|write|draft|compose|build|paint|render|illustrate)\b/)
+        guard
+            use != nil
+                || command.contains(
+                    /^(?:(?:now|please|can you|could you|would you|i want you to|i need you to)[, ]+)*(?:create|make|draw|sketch|build|design|generate|write|draft|compose|illustrate|visualize|plot|diagram|chart|animate|simulate|paint|render)\b/
+                )
+        else { return nil }
+
+        // Keep the whole name, including punctuation and spaces. A preposition
+        // alone ("in blue", "with arrows") is never permission to use an app.
+        let tail = command.matches(of: /\b(?:in|into|using|with|on)\s+/).last
+        guard let raw = use?.1 ?? tail.map({ command[$0.range.upperBound...] }) else { return .chat }
+        let name = String(raw).trimmingCharacters(in: .whitespacesAndNewlines.union(.init(charactersIn: ".,!?")))
+            .replacing(/(?:,? please)$/, with: "")
+        guard !name.isEmpty, name.utf8.count <= 128, !name.contains("/"),
+            !name.contains(/\b(?:here|chat|morse)\b/)
+        else { return .chat }
+        // Common product aliases can also refer to web apps with no local bundle.
+        let explicit = name.contains(/^(?:the )?.+ app$/) || workspaceAliases.contains(name)
+        let conflict =
+            blocked(command)
+            || command.contains(/\b(?:tutorial|instructions|guide|how|about (?:\w+ )*\w+ing) (?:in|using|with|on)\b/)
+            || command.contains(
+                /\b(?:here|in chat|in this chat|like|how to|or|style|called|labeled|labelled|and|then)\b/)
+        if conflict { return explicit || use != nil ? .ambiguous : .chat }
+        return explicit ? .application(name) : .candidate(name)
+    }
+
+    private static let workspaceAliases: Set<String> = [
+        "keynote", "pages", "numbers", "notes", "figma", "canva", "sketch", "powerpoint", "excel", "word",
+        "photoshop", "illustrator", "google slides", "google docs", "google sheets",
+    ]
+
+    /// A named workspace can override drawing history. A label, hypothetical
+    /// change or reference to the drawing itself cannot authorize observation.
+    public static func surface(_ request: String) -> String? {
+        let text = normalized(request)
+        // An embedded example cannot supply permission for a screen read.
+        let command = String(text.prefix { !"\"“:".contains($0) })
+            .replacing(
+                /^(?:(?:now|okay|ok|hey morse|morse|please|can you|could you|would you|i want you to|i need you to)[, ]+)+/,
+                with: "")
+        guard
+            !command.contains(/^(?:what if|what (?:(?:would|could|will) )?happens? if|show me what happens|imagine)\b/),
+            !command.contains(
+                /\b(?:this|that|the|our|your) (?:drawing|diagram|illustration|simulation) (?:you|we|from)\b/),
+            !command.contains(/\b(?:and |then )(?:draw|sketch|illustrate|animate)\b/)
+        else { return nil }
+
+        let screen = command.contains(
+            /\b(?:my|the|this|on) (?:(?:computer|mac|laptop) )?(?:screen|display|desktop)(?:[,.!?]|$| (?:and|then|right|now|for|to|in|with|looks?|clear|readable|legible)\b)/
+        )
+        let window = command.contains(
+            /\b(?:this|my|my current|the current|the active|the frontmost) (?:browser |safari |chrome )?(?:tab|window|webpage|page|website|app)\b/
+        )
+        let app = command.contains(
+            /\b(?:in|on) (?:safari|chrome|mail|notes|finder|calendar|pages|numbers|keynote|slack|xcode)\b/)
+        let visible = command.contains(
+            /\b(?:page|website|site|tab|window|app) (?:i have open|i['’]m viewing|in front of me)\b/)
+        guard screen || window || app || visible else { return nil }
+
+        return command
+    }
+
+    public static func isScreenReview(_ request: String) -> Bool {
+        computerTarget(request) != nil
+    }
+
+    private static func computerTarget(_ request: String) -> Self? {
+        guard let command = surface(request), !blocked(request) else { return nil }
+        if command.contains(/^(?:where|which|point|circle|highlight|show me where)\b/) { return .guide }
+        if command.contains(/^(?:what|where|which|tell|show|describe)\b/),
+            !command.contains(/\b(?:this|my|current|active|frontmost|open|screen|desktop|display)\b/)
+        {
+            return nil
+        }
+        if command.contains(/^(?:look|review|describe|summarize|read|what(?:[’']s)?|show|tell|take a look)\b/) {
+            return .act
+        }
+        return nil
+    }
+
+    static func blocked(_ request: String) -> Bool {
+        let text = normalized(request)
+        return text.contains(/\b(?:never|not|leave|stop|don['’]?t|without|ignore|instead of|then|except|avoid)\b/)
+            || text.contains(/\b(?:click|press|send|delete|type|paste|open up|launch|restart|buy|submit)\b/)
+            || text.contains(/["“”`]/)
+    }
+
+    public static func context(history: [RecentDictations.Entry], now: Date = .now) -> Context {
+        guard let last = history.first(where: \.isAssistant), last.visual != nil else { return .fresh }
+        return Chat.answerable(last, now: now) ? .drawing : .ambiguous
+    }
+
+    public static func choose(_ request: String, context: Context, entry: Entry) -> Self {
+        let text = normalized(request)
+        if FileRequest.parse(text) != nil { return .local }
+        // Don't interpret quoted labels as a destination or a second command.
+        let command = String(text.prefix { !"\"“".contains($0) })
+        let words = command.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+        guard let verb = words.first else { return .clarify }
+        let explanation =
+            ["help", "explain", "teach", "describe", "show"].contains(verb)
+            && ["and draw", "and sketch", "and illustrate", "with a diagram"].contains(where: command.contains)
+        let creative =
+            [
+                "make", "create", "generate", "show", "give", "teach", "explain", "build", "design", "animate",
+                "compare", "help",
+            ].contains(verb)
+            && [
+                "visual", "poster", "illustration", "interactive", "animation", "slider", "chart", "graph",
+                "3d ", "three.js", "threejs", "exploded view", "cutaway", "infographic", "floor plan", "pulse button",
+                "stepper",
+                "simulation", "diagram", "drawing",
+                "sketch",
+            ].contains(where: command.contains)
+            && !command.hasPrefix("show me where")
+            && !(verb == "show" && command.contains(" button") && !command.contains("interactive"))
+        let study =
+            ["show me how ", "explain how ", "teach me how "].contains(where: command.hasPrefix)
+            && [
+                "jet engine", "turbofan", "airplane", "airfoil", "wing generates lift", "inner planets", "slider crank",
+                "piston", "gears", "turbine",
+            ].contains(
+                where: command.contains)
+        let drawing =
+            study || explanation || creative || verb == "animate"
+            || (verb == "simulate" && !command.hasPrefix("simulate a failure"))
+            || command.hasPrefix("teach me to clap ")
+            || ["draw", "diagram", "chart", "plot", "illustrate", "map", "sketch"].contains(verb)
+            || (["show", "make", "create", "generate", "visualize", "give"].contains(verb)
+                && (words.contains("diagram") || words.contains("flowchart") || words.contains("visual")
+                    || verb == "visualize"))
+        let computer = drawing ? nil : computerTarget(command)
+        if drawing || context == .drawing || (context == .ambiguous && computer != nil) {
+            if [" then ", " and open ", " and click ", " and send ", " and delete "].contains(where: command.contains) {
+                return .clarify
+            }
+        }
+        if let computer { return computer }
+        if !drawing, context != .fresh, surface(command) != nil,
+            !["open", "click", "press", "type", "paste", "insert", "launch"].contains(verb)
+        {
+            return .clarify
+        }
+        if context == .ambiguous, !drawing, !["open", "click", "press", "type"].contains(verb) {
+            return .clarify
+        }
+        if command.hasPrefix("draw attention") { return .guide }
+        if context == .drawing
+            && [
+                "explode ", "reassemble ", "separate the parts", "show an exploded view",
+                "show me an exploded view", "simulate a failure", "show me what happens if",
+                "show me what happens when",
+            ].contains(where: command.hasPrefix)
+        {
+            return .edit
+        }
+        if drawing {
+            switch creationDestination(request) {
+            case .application: return .act
+            case .ambiguous: return .clarify
+            case .chat, .candidate, nil: break
+            }
+            return .draw
+        }
+        if ["click", "press", "type", "paste", "insert", "open", "launch"].contains(verb) {
+            return QuickCommand.parse(text) != nil ? .local : .act
+        }
+        if context == .drawing {
+            if [
+                "add", "take", "rename", "mark", "remove", "reverse", "put", "swap", "label", "delete", "change",
+                "move", "connect",
+            ].contains(verb)
+                || [
+                    "show traffic", "what if", "what happens if", "bring ", "put it back", "now ", "make ",
+                    "highlight ", "color ", "hide ", "show me what",
+                ].contains(where: command.hasPrefix)
+            {
+                return .edit
+            }
+        }
+        if ["where", "which", "point", "circle", "highlight", "show"].contains(verb) { return .guide }
+        if context == .drawing || words.contains("diagram") || words.contains("draw") || words.contains("flowchart") {
+            return .clarify
+        }
+        if QuickCommand.parse(text) != nil { return .local }
+        return .act
+    }
+}

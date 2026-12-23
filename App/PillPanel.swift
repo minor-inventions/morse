@@ -104,23 +104,7 @@ final class PillPanel {
             guard let self, model.composing, let editor = shown.firstResponder as? NSTextView,
                 editor.string == model.draft, !editor.hasMarkedText(), editor.selectedRange().length == 0
             else { return }
-            let caret = editor.selectedRange()
-            editor.scrollRangeToVisible(caret)
-            // The vertical field can finish laying out a paste after SwiftUI reports its height.
-            guard caret.location > 0, caret.location == editor.string.utf16.count,
-                model.composerGrowth > 0
-            else { return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(100)) { [weak editor] in
-                guard let editor, editor.window?.firstResponder === editor, !editor.hasMarkedText(),
-                    editor.selectedRange() == caret, editor.string.utf16.count == caret.location
-                else { return }
-                let rect = editor.firstRect(forCharacterRange: caret, actualRange: nil)
-                guard let window = editor.window else { return }
-                let field = window.convertToScreen(editor.convert(editor.visibleRect, to: nil))
-                if rect == .zero || !field.contains(CGPoint(x: rect.midX, y: rect.midY)) {
-                    editor.scrollToEndOfDocument(nil)
-                }
-            }
+            editor.revealComposerCaret(expanded: model.composerGrowth > 0)
         }
         if AppDefaults.launch.acceptsInput {
             model.pointerInWindow = { [weak self] in

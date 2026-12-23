@@ -10,7 +10,7 @@ import Testing
         var history = RecentDictations()
         history.add("private dictation", app: "private editor")
         history.add("excluded prompt", app: "", answer: "private reply")
-        let route = RequestRoute(.clarify, context: .drawing, fromChat: false)
+        let route = RequestRoute(AssistantIntent.clarify, context: .drawing, fromChat: false)
         history.add(
             "Review my screen\nplease", app: "private client", bundleID: "private.bundle",
             answer: "private answer", steps: ["private step"], fullTyping: [0: "private payload"],

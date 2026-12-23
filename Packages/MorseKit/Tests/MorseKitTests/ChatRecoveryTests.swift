@@ -24,7 +24,7 @@ struct ChatRecoveryTests {
         func retry(_ id: UUID) async -> VisualSession.Result {
             await session.respond(
                 "Open Mail", entry: .chat, context: .drawing,
-                history: history, planner: planner, retry: id, allowed: { true })
+                history: history, planner: planner, retry: id, resolvedRoute: .act, allowed: { true })
         }
         guard case .route(.clarify) = await retry(UUID()) else { Issue.record("Accepted stale edit"); return }
         #expect(planner.asked.withLock { $0.isEmpty })
