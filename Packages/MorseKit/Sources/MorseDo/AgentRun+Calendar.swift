@@ -5,7 +5,8 @@ import MorseModels
 extension AgentRun {
     /// The `calendar find` line for a spoken calendar question, when the calendar can answer it.
     func calendarLookup() -> String? {
-        guard executor.calendar != nil else { return nil }
+        // A task that carries the conversation before it is the planner's to read.
+        guard executor.calendar != nil, !task.contains(where: \.isNewline) else { return nil }
         return CalendarQuestion.line(task)
     }
 }
