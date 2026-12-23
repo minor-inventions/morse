@@ -623,13 +623,14 @@ E2B loads, so with Morse running set `MORSE_TEXT_STORE` to another folder for `q
 `--all` also prints a local model's reply the checks turned down. `just test-corrections`
 sends the same sentences as text, without speech, to Gemma 4 E2B and Apple Intelligence, and
 prints each reply and which check would refuse it.
-`just record-evals` records your own voice in one sitting of about 15 minutes: the 30
-dictation prompts (`just eval --mine`), 40 questions for the assistant and 10 messy dictations
-(`just eval --mine messy`). The clips stay in Application Support and never go in the repo.
+`just record-evals` records your own voice in one sitting of under 20 minutes: the 30
+dictation prompts (`just eval --mine`), 40 questions for the assistant, 10 messy dictations
+(`just eval --mine messy`) and 23 requests, most naming an app (`just eval-assistant --mine apps`;
+`--part apps` records them alone, in about 4 minutes). The clips stay in Application Support and never go in the repo.
 `just eval-assistant` scores how the assistant hears app names and a person's own words, before and
 after listening for them, on requests spoken by six `say` voices. `plain` holds everyday sentences with
 the same words ("cut me some slack"), which must stay as they were. `fresh` holds names no setting was
-picked on. `--set` with a recorded set checks real speech for unwanted changes.
+picked on. `--mine apps` scores your own recordings.
 
 `just window-tasks 5` compares the two ways Background mode waits for changes after input.
 It needs Screen Recording, Accessibility and Google Chrome. Leave the Mac free. It opens

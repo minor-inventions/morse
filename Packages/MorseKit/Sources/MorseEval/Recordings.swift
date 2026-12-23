@@ -29,6 +29,9 @@ public struct Recordings: Sendable {
     /// The messy dictations (`evals/mine-messy.json`), for the cleanup gate and guard.
     public static var messy: Recordings { standard.part("messy") }
 
+    /// Requests that name apps (`evals/apps-mine.json`), for `just eval-assistant --mine apps`.
+    public static var apps: Recordings { standard.part("apps") }
+
     public var listURL: URL { folder.appendingPathComponent("recordings.json") }
 
     public var exists: Bool { FileManager.default.fileExists(atPath: listURL.path) }

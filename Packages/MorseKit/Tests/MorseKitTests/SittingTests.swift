@@ -27,16 +27,17 @@ private func feed(_ end: inout TakeEnd, level: Float, seconds: Double, from: Dou
     @Test("One sitting records the dictation prompts, the questions and the messy dictations, in that order")
     func threeParts() throws {
         let sitting = try Sitting.standard(evals: evals, recordings: recordings)
-        #expect(sitting.parts.map(\.name) == ["synthetic", "questions", "messy"])
+        #expect(sitting.parts.map(\.name) == ["synthetic", "questions", "messy", "apps"])
         #expect(sitting.parts[0].prompts.count == 30)
         #expect(sitting.parts[1].prompts.count == 40)
         #expect(sitting.parts[2].prompts.count == 10)
+        #expect(sitting.parts[3].prompts.count == 23)
     }
 
     @Test("Questions stop by themselves after a quiet stretch, so the clip keeps the real pause after the last word")
     func questionsStopThemselves() throws {
         let sitting = try Sitting.standard(evals: evals, recordings: recordings)
-        #expect(sitting.parts.map(\.stop) == [.key, .quiet, .key])
+        #expect(sitting.parts.map(\.stop) == [.key, .quiet, .key, .key])
     }
 
     @Test("The dictation clips stay where `just eval --mine` reads them; the others get their own folders")
@@ -46,6 +47,7 @@ private func feed(_ end: inout TakeEnd, level: Float, seconds: Double, from: Dou
         #expect(sitting.parts[0].recordings.folder.path == root.folder.path)
         #expect(sitting.parts[1].recordings.folder.path == root.folder.appendingPathComponent("questions").path)
         #expect(sitting.parts[2].recordings.folder.path == root.folder.appendingPathComponent("messy").path)
+        #expect(sitting.parts[3].recordings.folder.path == root.folder.appendingPathComponent("apps").path)
         #expect(Recordings.questions.folder.path.hasSuffix("/Application Support/Morse/Recordings/questions"))
     }
 
@@ -59,10 +61,10 @@ private func feed(_ end: inout TakeEnd, level: Float, seconds: Double, from: Dou
         #expect(sitting.find("nope") == nil)
     }
 
-    @Test("The whole sitting is estimated under 15 minutes")
+    @Test("The whole sitting is estimated under 20 minutes")
     func fitsInFifteenMinutes() throws {
         let sitting = try Sitting.standard(evals: evals, recordings: recordings)
-        #expect(sitting.estimatedMinutes <= 15)
+        #expect(sitting.estimatedMinutes <= 20)
         #expect(sitting.estimatedMinutes >= 8)
     }
 

@@ -34,7 +34,9 @@ func assistantNames(_ set: TestSet, at url: URL, speech: any SpeechToText, words
             let after = try await words.transcribe(samples, with: speech)
             rows.append(
                 Row(
-                    group: set.voices.isEmpty ? "recorded" : String(prompt.id.prefix { $0 != "-" }), voice: voice,
+                    group: set.voices.isEmpty
+                        ? (prompt.codeWords.isEmpty ? "plain" : "names") : String(prompt.id.prefix { $0 != "-" }),
+                    voice: voice,
                     expected: prompt.expected, names: prompt.codeWords, before: before, after: after,
                     took: (start.duration(to: middle).milliseconds, middle.duration(to: .now).milliseconds)))
         }

@@ -56,6 +56,7 @@ import Testing
     func quickTap() async throws {
         let speech = Speech("open slack")
         let lookup = AssistantWords.lookUp(user: UserWords(folder: store.url), speech: speech) {
+            // timing-ok: a list that never comes; the test only needs it to be unfinished.
             try? await Task.sleep(for: .seconds(60))
             return ["Slack"]
         }
