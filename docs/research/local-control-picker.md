@@ -118,12 +118,17 @@ It pasted some corrections unresolved ("in March or rather early April"). It cha
 these. Whether its training or Google's smaller weights cost the accuracy wasn't separated. While another
 program held the GPU at 100%, its requests took up to 13 s, and a run with the picture part loaded failed.
 
+## The bar was too strict
+
+Measured afterwards: the online planner presses wrong 2 to 4% of the time on the real set
+([computer-use-direction.md](computer-use-direction.md)), so 1% is more than Morse manages today.
+
 ## What follows
 
 1. Let a rule press a control asked for by its name, with the safety gate as now. No model.
 2. Don't ship either model for the rest. Those requests stay with the planner.
 3. Don't swap Gemma for Skyfall: it's worse at cleanup and slower.
-4. Look again when a model clears 1% wrong presses on the real set.
+4. Parked: whole tasks matter more ([computer-use-direction.md](computer-use-direction.md)).
 
 `MORSE_CONTROL_PICK=1 just test -c release --filter LiveControlPickTests` repeats it.
 Add `MORSE_PICK_SET=controls-real` for the real screens.

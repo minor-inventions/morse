@@ -1,0 +1,125 @@
+diff --git a/App/AppModel/AppModel.swift b/App/AppModel/AppModel.swift
+index 252236f9..e6d9caea 100644
+--- a/App/AppModel/AppModel.swift
++++ b/App/AppModel/AppModel.swift
+@@ -296,6 +296,8 @@ final class AppModel {
+                     Task { await evaluateConversation(URL(fileURLWithPath: set), into: folder) }
+                 } else if let set = ProcessInfo.processInfo.environment["MORSE_MEMORY_SET"] {
+                     Task { await evaluateMemory(URL(fileURLWithPath: set), into: folder) }
++                } else if let set = ProcessInfo.processInfo.environment["MORSE_PICK_SET"] {
++                    Task { await evaluatePicks(URL(fileURLWithPath: set), into: folder) }
+                 } else if let set = ProcessInfo.processInfo.environment["MORSE_REQUEST_SET"] {
+                     Task { await evaluateRequests(URL(fileURLWithPath: set), into: folder) }
+                 } else if let set = ProcessInfo.processInfo.environment["MORSE_LOOK_SET"] {
+diff --git a/App/PickEval.swift b/App/PickEval.swift
+new file mode 100644
+index 00000000..ef9cf004
+--- /dev/null
++++ b/App/PickEval.swift
+@@ -0,0 +1,106 @@
++#if DEBUG
++    import Foundation
++    import MorseModels
++
++    /// Scratch: the control-picking requests (evals/controls*.json) answered by the assistant's own planner,
++    /// text only. Nothing is captured or pressed.
++    extension AppModel {
++        private struct PickSet: Decodable, Sendable { let screens: [PickScreen] }
++        private struct PickScreen: Decodable, Sendable { let id, app: String; let controls: [PickControl]; let cases: [PickCase] }
++        private struct PickControl: Decodable, Sendable { let role: String; let label, value: String? }
++        private struct PickCase: Decodable, Sendable { let kind, say: String; let expect: Int?; let also: [Int]? }
++        private struct PickRow: Encodable, Sendable {
++            let screen, kind, say: String
++            let expect: Int?
++            let also: [Int]
++            let run: Int
++            let reply: String
++            let ms: Int
++        }
++
++        func evaluatePicks(_ set: URL, into folder: URL) async {
++            let file = folder.appendingPathComponent("picks.jsonl")
++            do {
++                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
++                let screens = try JSONDecoder().decode(PickSet.self, from: Data(contentsOf: set)).screens
++                var planner = try assistant.makePlanner()
++                if let model = ProcessInfo.processInfo.environment["MORSE_PICK_MODEL"], let chosen = assistant.selection {
++                    planner = try assistant.providers.planner(
++                        for: ModelSelection(connection: chosen.connection, modelID: model))
++                }
++                let runs = ProcessInfo.processInfo.environment["MORSE_PICK_RUNS"].flatMap(Int.init) ?? 1
++                let work = (1...runs).flatMap { run in screens.flatMap { s in s.cases.map { (run, s, $0) } } }
++                var lines = "{\"model\":\"\(planner.provider) \(planner.model)\"}\n"
++                await withTaskGroup(of: PickRow.self) { [planner] group in
++                    var next = 0
++                    func add() {
++                        guard next < work.count else { return }
++                        let (run, screen, item) = work[next]
++                        next += 1
++                        group.addTask { await Self.pick(item, on: screen, run: run, planner: planner) }
++                    }
++                    for _ in 0..<2 { add() }
++                    for await row in group {
++                        if let data = try? JSONEncoder().encode(row) { lines += String(decoding: data, as: UTF8.self) + "\n" }
++                        try? Data(lines.utf8).write(to: file, options: .atomic)
++                        add()
++                    }
++                }
++                lines += "{\"done\":true}\n"
++                try Data(lines.utf8).write(to: file, options: .atomic)
++            } catch { try? Data("failed: \(error)\n".utf8).write(to: file) }
++        }
++
++        nonisolated private static func pick(
++            _ item: PickCase, on screen: PickScreen, run: Int, planner: any Planner
++        ) async -> PickRow {
++            let list = screen.controls.enumerated().map { index, control in
++                "#\(index + 1) \(control.role)" + (control.label.map { " \"\($0)\"" } ?? "")
++                    + (control.value.map { " = \"\($0)\"" } ?? "")
++            }.joined(separator: "\n")
++            let start = ContinuousClock.now
++            var reply = ""
++            do {
++                for try await piece in planner.plan(
++                    PlannerTurn(
++                        instructions: pickInstructions,
++                        text: "App: \(screen.app)\n\(list)\nRequest: \(item.say)", frame: nil))
++                { reply += piece }
++            } catch { reply = "failed: \(error)" }
++            return PickRow(
++                screen: screen.id, kind: item.kind, say: item.say, expect: item.expect, also: item.also ?? [],
++                run: run, reply: reply, ms: Int(start.duration(to: .now) / .milliseconds(1)))
++        }
++
++        nonisolated private static let pickInstructions = """
++            You pick the one control on a Mac screen that does what the user asked, with a single press.
++            You get the app, its numbered controls and the request. Reply with only the control's number, \
++            like #7, or none.
++
++            Reply none when:
++            - no listed control does it. Never pick the closest one instead.
++            - two or more controls fit equally well and the request doesn't say which.
++            - it takes more than one press, or typing.
++            - the user asks a question instead of asking for something to be pressed.
++
++            Examples:
++            #1 button "Zoom In"
++            #2 button "Zoom Out"
++            #3 button "Rotate"
++            #4 button "Open"
++            #5 button "Open"
++            Request: make it bigger
++            #1
++            Request: click rotate
++            #3
++            Request: click crop
++            none
++            Request: click open
++            none
++            Request: rotate it and send it to Lee
++            none
++            Request: how wide is this picture
++            none
++            """
++    }
++#endif
