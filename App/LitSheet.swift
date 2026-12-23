@@ -80,11 +80,12 @@
             .environment(\.colorScheme, .dark)
         }
 
+        private static let link = "https://example.com/plans"  // network-ok: only drawn, never opened
         private static let answer = """
             1. Open **Settings**
             2. Choose a plan
 
-            I’d pick **Team**. The [plan page](https://example.com/plans) has both.
+            I’d pick **Team**. The [plan page](\(link)) has both.
 
             | Plan | Price | Seats |
             | --- | ---: | ---: |
