@@ -15,7 +15,8 @@
 // how it ended, the lines that ran and the front window's title, and prints a table: each phase
 // from key release (transcript, observe, first planner byte, first line, gate, the first step
 // itself) as the median over the runs, from agent-steps.jsonl. `--only id,id` picks tasks;
-// `--decider off|openAI` sets Morse's decision model and `--drive` Drive mode, which moves the
+// `--decider off|openAI` sets Morse's decision model, `--effort low|medium|…` the assistant
+// model's thinking effort (one the model lists; others are ignored), and `--drive` Drive mode, which moves the
 // real pointer, `--screen-only` leaves apps' own interfaces (the calendar) out so the planner
 // works on screen, all for this launch only (as arguments: nothing saved); `--json <file>` also
 // writes every run. A failed run prints its trace: the planner's lines and what came of each
@@ -63,6 +64,7 @@ let suitePath = option("--suite")
 let runs = option("--runs").flatMap(Int.init) ?? 3
 let only = option("--only").map { Set($0.split(separator: ",").map(String.init)) }
 let decider = option("--decider")
+let effort = option("--effort")
 let jsonPath = option("--json")
 let expected = option("--expect") ?? (escape ? "stopped" : "finished")
 
@@ -75,13 +77,15 @@ guard AXIsProcessTrusted() else {
 if let suitePath {
     guard args.count == 1 else {
         print(
-            "usage: live-do <Morse.app> --suite <file> [--runs N] [--only IDS] [--decider NAME] [--drive] [--screen-only] "
-                + "[--json FILE]")
+            "usage: live-do <Morse.app> --suite <file> [--runs N] [--only IDS] [--decider NAME] [--effort LEVEL] [--drive] "
+                + "[--screen-only] [--json FILE]")
         exit(2)
     }
     let suite = Suite(path: suitePath, app: args[0])
     exit(
-        suite.run(runs: max(1, runs), only: only, decider: decider, drive: drive, screenOnly: screenOnly, json: jsonPath)
+        suite.run(
+            runs: max(1, runs), only: only, decider: decider, effort: effort, drive: drive, screenOnly: screenOnly,
+            json: jsonPath)
             ? 0 : 1)
 }
 
