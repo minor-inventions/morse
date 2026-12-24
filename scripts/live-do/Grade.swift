@@ -49,7 +49,8 @@ struct Grade {
     private static func kept(_ path: String) -> Bool { path.hasPrefix("data/") || path.hasPrefix("files/") }
 
     private static func matches(_ pattern: String, _ text: String) -> Bool {
-        text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+        text.replacingOccurrences(of: "’", with: "'")
+            .range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     /// `wanted`: a value, or {"has": [every one of these]}, {"like": "a pattern"}, {"above": n}, {"below": n}, {"there": true}, {"gone": true}.
