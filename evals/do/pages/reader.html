@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- Do it's task suite. A made-up app: nothing here leaves this Mac. -->
+<html lang="en"><meta charset="utf-8"><title>The sea wall at Marrow Bay — Test Reader</title><link rel="stylesheet" href="app.css">
+<body></body><script src="app.js"></script><script>
+const PARTS = ["How it was built", "The storm of 1953", "Winter tides", "What the harbor master sees", "Repairs", "Walking it today", "Getting there"];
+const words = "The wall runs for just over a mile, low at the east end and taller than a person at the west. Most days nobody looks at it twice. It holds, and the town behind it carries on. ".repeat(4);
+App.start({
+  data: { likes: 0 }, ui: { scroll: 0, atEnd: false, heading: "" },
+  draw: () => `<main style="max-width:680px;margin:0 auto"><h1>The sea wall at Marrow Bay</h1><p class="muted">By Ines Calder · 14 March 2026 · 9 minute read</p><p>${words}</p>
+    ${PARTS.map(p => `<h2>${p}</h2><p>${words}</p><p>${p === "Repairs" ? "The last full repair cost 2.3 million pounds and took fourteen months. " : ""}${words}</p>`).join("")}<button data-do="like">Like this story</button></main>`,
+  on: { like() { App.data.likes++; } },
+});
+let timer;
+addEventListener("scroll", () => { clearTimeout(timer); timer = setTimeout(() => {
+  App.ui.scroll = Math.round(scrollY); App.ui.atEnd = scrollY + innerHeight > document.documentElement.scrollHeight - 40;
+  const shown = [...document.querySelectorAll("h2")].filter(h => { const top = h.getBoundingClientRect().top; return top > -40 && top < innerHeight * 0.8; });
+  App.ui.heading = shown.map(h => h.textContent).join(" | "); App.report(); }, 80); });
+</script></html>

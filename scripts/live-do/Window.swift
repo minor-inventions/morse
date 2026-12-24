@@ -39,11 +39,52 @@ struct BrowserWindow {
         return nil
     }
 
+    /// The browser windows open besides the suite's own. A request that goes wrong can close or change
+    /// what's in them, and Morse sends its planner a picture of the screen: the suite never runs over any.
+    static func others(than mine: BrowserWindow? = nil) -> Int {
+        guard let browser = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!),
+            let id = Bundle(url: browser)?.bundleIdentifier
+        else { return 0 }
+        return NSRunningApplication.runningApplications(withBundleIdentifier: id)
+            .flatMap { windows(of: $0.processIdentifier) }
+            .filter { window in mine.map { !CFEqual(window, $0.window) } ?? true }.count
+    }
+
+    /// Whether no window is open, waiting for one that is still closing.
+    static func gone(within seconds: Int) -> Bool {
+        for _ in 0..<seconds * 4 where others() > 0 { sleep(ms: 250) }
+        return others() == 0
+    }
+
+    /// False once it has been closed.
+    var isOpen: Bool { Self.windows(of: pid).contains { CFEqual($0, window) } }
+
     /// In front, so what a request opens lands here.
     func raise() {
         NSRunningApplication(processIdentifier: pid)?.activate()
         AXUIElementPerformAction(window, kAXRaiseAction as CFString)
         sleep(ms: 300)
+    }
+
+    /// How many tabs it holds, as Chrome lists them to Accessibility.
+    func tabs() -> Int {
+        func count(_ element: AXUIElement, _ depth: Int) -> Int {
+            var subrole: CFTypeRef?
+            AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole)
+            if subrole as? String == "AXTabButton" { return 1 }
+            var children: CFTypeRef?
+            guard depth < 12,
+                AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &children) == .success
+            else { return 0 }
+            return (children as? [AXUIElement] ?? []).reduce(0) { $0 + count($1, depth + 1) }
+        }
+        return count(window, 0)
+    }
+
+    /// Closes another app's window by its title: one the suite opened.
+    static func close(in pid: pid_t, titled wanted: String) {
+        guard let found = windows(of: pid).first(where: { title(of: $0) == wanted }) else { return }
+        BrowserWindow(pid: pid, window: found).close()
     }
 
     /// Closes the window with its close button, and every tab in it.
@@ -65,8 +106,9 @@ struct BrowserWindow {
 
     private static func windows(of pid: pid_t) -> [AXUIElement] {
         var list: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), kAXWindowsAttribute as CFString, &list)
-            == .success
+        guard
+            AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), kAXWindowsAttribute as CFString, &list)
+                == .success
         else { return [] }
         return list as? [AXUIElement] ?? []
     }

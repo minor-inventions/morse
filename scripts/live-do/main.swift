@@ -11,18 +11,21 @@
 // as expected: `--expect finished` (the default), `failed` or `stopped`. `--escape` presses
 // Esc once a countdown starts, to stop a send, and expects `stopped`.
 //
-// `--suite <file>` (evals/do/suite.json) runs each task there `--runs N` times (3), checks
-// how it ended, the lines that ran and the front window's title, and prints a table: each phase
-// from key release (transcript, observe, first planner byte, first line, gate, the first step
-// itself) as the median over the runs, from agent-steps.jsonl. `--only id,id` picks tasks;
-// `--decider off|openAI` sets Morse's decision model and `--drive` Drive mode, which moves the
-// real pointer, `--screen-only` leaves apps' own interfaces (the calendar) out so the planner
-// works on screen, all for this launch only (as arguments: nothing saved); `--json <file>` also
-// writes every run. A failed run prints its trace: the planner's lines and what came of each
-// (LiveTrace), kept only until read.
+// `--suite <file>` (evals/do/suite.json) runs each task there `--runs N` times (3), each time in
+// another voice, a fresh browser window and with nothing remembered, and grades what's then in the
+// app and on the Mac (Grade.swift). It prints totals by kind, and each phase from key release
+// (transcript, observe, first planner byte, first line, gate, the first step itself) as the
+// median of the runs that passed, from agent-steps.jsonl. `--held-out` runs the tasks no one tunes on
+// and prints totals only. `--check` grades the suite itself, with no Morse (Rehearse.swift).
+// `--only id,id` picks tasks; `--decider off|openAI` sets Morse's decision model and `--drive`
+// Drive mode, which moves the real pointer, `--screen-only` leaves apps' own interfaces (the
+// calendar) out so the planner works on screen, all for this launch only (as arguments: nothing
+// saved); `--json <file>` also writes every run. A failed run prints its trace: the planner's lines
+// and what came of each (LiveTrace), kept only until read.
 //
-// Runs on what's on screen. The suite works in a new window of the default browser (Chrome or
-// another Chromium browser; any other keeps its pages open) and closes it at the end. A request
+// Runs on what's on screen. The suite needs Chrome (or another Chromium browser) as the default
+// browser, works in windows of its own and closes them, and puts back what it set (the volume,
+// its folder "Morse suite" in the home folder, apps it opened). A request
 // that doesn't end in time gets Esc twice. At the end, or on ⌃C, Morse (still tracing) quits.
 // Needs: Accessibility for whatever runs this (to press the keys), Morse's Do it key left at
 // ⌃⇧Space, and Morse's own Microphone, Accessibility and Screen Recording grants.
@@ -33,6 +36,12 @@
 import AppKit
 
 AppUnderTest.requireExclusive()
+
+if CommandLine.arguments.contains("--check"), let at = CommandLine.arguments.firstIndex(of: "--suite"),
+    CommandLine.arguments.count > at + 1
+{
+    exit(Rehearsal(suite: Suite(path: CommandLine.arguments[at + 1], app: "")).run() ? 0 : 1)
+}
 
 // Each line as it's printed, even into a file or a pipe: a suite takes minutes.
 setvbuf(stdout, nil, _IOLBF, 0)
@@ -51,7 +60,8 @@ var args = Array(CommandLine.arguments.dropFirst())
 let escape = args.contains("--escape")
 let drive = args.contains("--drive")
 let screenOnly = args.contains("--screen-only")
-args.removeAll { $0 == "--escape" || $0 == "--drive" || $0 == "--screen-only" }
+let heldOut = args.contains("--held-out")
+args.removeAll { ["--escape", "--drive", "--screen-only", "--held-out"].contains($0) }
 /// The value after `flag`, taken out of the arguments.
 func option(_ flag: String) -> String? {
     guard let at = args.firstIndex(of: flag), at + 1 < args.count else { return nil }
@@ -76,12 +86,14 @@ if let suitePath {
     guard args.count == 1 else {
         print(
             "usage: live-do <Morse.app> --suite <file> [--runs N] [--only IDS] [--decider NAME] [--drive] [--screen-only] "
-                + "[--json FILE]")
+                + "[--held-out] [--json FILE]")
         exit(2)
     }
     let suite = Suite(path: suitePath, app: args[0])
     exit(
-        suite.run(runs: max(1, runs), only: only, decider: decider, drive: drive, screenOnly: screenOnly, json: jsonPath)
+        suite.run(
+            runs: max(1, runs), only: only, held: heldOut, decider: decider, drive: drive, screenOnly: screenOnly,
+            json: jsonPath)
             ? 0 : 1)
 }
 

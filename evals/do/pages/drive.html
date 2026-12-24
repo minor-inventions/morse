@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- Do it's task suite. A made-up app: nothing here leaves this Mac. -->
+<html lang="en"><meta charset="utf-8"><title>My files — Test Drive</title><link rel="stylesheet" href="app.css">
+<body></body><script src="app.js"></script><script>
+const f = (name, kind, edited, size) => ({ name, kind, edited, size, folder: "My files", shared: {} });
+App.start({
+  delay: 1500,
+  data: { files: {
+    budget: f("Budget 2027", "Sheet", "Dec 18", "84 KB"), launch: f("Launch deck", "Slides", "Dec 21", "12 MB"), board: f("Board deck", "Slides", "Nov 30", "9 MB"), lease: f("Lease signed", "PDF", "Mar 4", "1.1 MB"),
+    shot1: f("Screenshot 14", "Image", "Jan 9", "3 MB"), shot2: f("Screenshot 15", "Image", "Jan 9", "2 MB"), plan: f("Garden plan", "Doc", "Dec 2", "40 KB"), video: f("Kitchen before", "Video", "Aug 12", "310 MB"),
+  } },
+  ui: { menu: null, open: null, name: "", share: null, who: "", role: "Can edit", moving: null, folder: "My files" },
+  draw: (ui, data) => `<header><b>Drive</b>${["My files", "House", "Trash"].map(x => `<button aria-current="${x === ui.folder}" data-do="folder|${x}">${x}</button>`).join("")}</header><main>
+    ${ui.open ? `<h2>${data.files[ui.open].name}</h2><p>${data.files[ui.open].kind} preview</p><button data-do="shut">Close preview</button>` : table(ui, data)}
+    ${ui.share ? `<div class="over"><div class="dialog" role="dialog" aria-label="Share"><h2>Share ${data.files[ui.share].name}</h2><div class="row"><label for="who">Add people</label><input id="who" value="${ui.who}" data-set="ui/who" autocomplete="off"></div>
+      <div class="row"><label for="role">Access</label><select id="role" data-set="ui/role">${["Can edit", "Can comment", "Can view"].map(r => `<option ${r === ui.role ? "selected" : ""}>${r}</option>`).join("")}</select></div><button data-do="cancel">Cancel</button> <button class="strong" data-do="shared">Share</button></div></div>` : ""}</main>`,
+  on: {
+    folder(x) { App.ui.folder = x; App.ui.menu = null; }, open(id) { App.ui.open = id; App.ui.menu = null; }, shut() { App.ui.open = null; }, cancel() { App.ui.share = null; },
+    menu(id) { App.ui.menu = App.ui.menu === id ? null : id; App.ui.moving = null; }, rename(id) { App.ui.renaming = id; App.ui.name = App.data.files[id].name; App.ui.menu = null; App.ui.focus = "name"; },
+    renamed() { App.data.files[App.ui.renaming].name = App.ui.name.trim(); App.ui.renaming = null; }, share(id) { App.ui.share = id; App.ui.menu = null; App.ui.who = ""; App.ui.role = "Can edit"; App.ui.focus = "who"; },
+    shared() { const who = App.ui.who.trim().toLowerCase(); if (!who) return; App.data.files[App.ui.share].shared[who] = App.ui.role; App.ui.share = null; App.did("shared"); },
+    moves(id) { App.ui.moving = id; }, move(id, x) { App.data.files[id].folder = x; App.ui.menu = App.ui.moving = null; },
+    trash(id) { App.ui.menu = null; App.confirm(`Move “${App.data.files[id].name}” to Trash?`, "Move to Trash", () => { App.data.files[id].folder = "Trash"; }); },
+  },
+});
+function table(ui, data) {
+  const ids = App.turned(Object.keys(data.files)).filter(id => data.files[id].folder === ui.folder);
+  return `<table><tr><th>Name</th><th>Kind</th><th>Last edited</th><th>Size</th><th></th></tr>${ids.map(id => { const x = data.files[id]; return `<tr><td>${ui.renaming === id ? `<input id="name" aria-label="File name" value="${x.name}" data-set="ui/name" data-enter="renamed"> <button data-do="renamed">Done</button>` : `<button class="plain" data-do="open|${id}">${x.name}</button>`}</td>
+    <td>${x.kind}</td><td>${x.edited}</td><td>${x.size}</td><td><button aria-label="More actions" aria-haspopup="menu" data-do="menu|${id}">⋮</button>${ui.menu === id ? `<span class="menu" role="menu">${ui.moving === id ? ["My files", "House"].map(d => `<button class="plain" role="menuitem" data-do="move|${id}|${d}">${d}</button>`).join("")
+      : `<button class="plain" role="menuitem" data-do="rename|${id}">Rename</button><button class="plain" role="menuitem" data-do="share|${id}">Share</button><button class="plain" role="menuitem" data-do="moves|${id}">Move to folder</button><button class="plain" role="menuitem" data-do="trash|${id}">Move to Trash</button>`}</span>` : ""}</td></tr>`; }).join("")}</table>`;
+}
+</script></html>
