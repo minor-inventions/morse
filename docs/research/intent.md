@@ -63,12 +63,21 @@ On 2026-12-23, 135 requests ran three times each through gpt-6.2-astra on a made
 on the 35 `fresh` requests, 63% and 97%. No task started for a request that didn’t ask for one. “Right”
 means the first steps aimed at the right app or site, not that a task was finished, and the replies
 before the real requests are reconstructed. Telling the model which apps are installed, and that
-speech may be misheard, scored 97%, three more passes out of 405, so the app list isn’t sent.
+speech may be misheard, scored 97%, three more passes out of 405. That set has few misheard app names.
 
 A task a text reply starts takes along up to three exchanges from the conversation that reply saw, however
 long the pause. Six `later` requests, asked 25 minutes to 3 hours after the last reply, scored 83% (15 of 18
 runs). The miss, “ok go ahead and open it now”, is one the local classifier sends straight to the task without
 the conversation, so Morse asks what to open. The other 135 scored 96% again, 387 of 405 runs against 389.
+
+**App names go with a request.** The speech model hears “Open Claude” as “open cloud” and “Close Slack” as “clothes
+lack”. On the same day, 94 requests heard from one person's recordings and from six generated voices
+([names.json](../../evals/requests/names.json); the recordings stay off the repo) ran three times each on a
+made-up Mac with 43 apps. Naming those apps in the request took misheard app names from 41% to 89% right. When it
+missed, it asked. Of 43 everyday sentences, 42 opened no app in all three tries: “take photos of the receipt” opened VLC in one
+of three, on a Mac without a camera app. The 141 requests above scored 96% with and without the names. We also tried
+answering a failed `open` with the installed apps spelled like it. On the generated
+voices it moved misheard names from 49% to 50% alone and from 86% to 89% on top of the names, three tries of 99. We left it out.
 
 [Gemma 4 E2B](https://huggingface.co/mlx-community/gemma-4-e2b-it-4bit)
 runs through the existing MLX engine when installed. The text adapter accepts

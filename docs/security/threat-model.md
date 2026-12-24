@@ -616,7 +616,9 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   look (`MacObserver.swift`) captures the whole display (password managers and Morse's own
   windows left out; Morse's capsule has `sharingType = .none`) and reads the controls of the
   app it works in (the front app, or the app its last `open` opened), never a secure field's
-  name or value, and sends both with the request and steps to the assistant's model. Nothing
+  name or value, and sends both with the request and steps to the assistant's model. The names of up to 60
+  installed apps go too, without Apple's own (`AppNames.swift`), here and with a text answer. They tell the provider what
+  the user has installed. An app chooses its own name, so names over 40 characters are left out. Nothing
   is captured between requests or while a password is in front. The first look waits for local routing after transcription.
   A text-only answer has no observer either. Its model can ask for a look, which
   Morse runs with the same privacy checks and an executor that refuses all input

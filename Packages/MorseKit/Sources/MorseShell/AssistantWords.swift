@@ -3,7 +3,7 @@ import MorseDo
 import MorseSpeech
 
 /// The words the assistant listens harder for: the names of the apps on this Mac and the
-/// user's own words. They steer the speech model on the Mac and go nowhere else.
+/// user's own words. Here they only steer the speech model on the Mac.
 public struct AssistantWords: Sendable {
     /// What the word checker listens for. The user's words come last, so they win and are kept
     /// when there are too many.

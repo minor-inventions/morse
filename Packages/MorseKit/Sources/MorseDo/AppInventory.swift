@@ -13,8 +13,7 @@ extension MacWorkspace {
         return AppInventory.scan(in: AppInventory.roots, running: running)
     }
 
-    /// The names people say for the apps on this Mac, the most recently used last. They stay on
-    /// the Mac: only the speech model gets them.
+    /// The names people say for the apps on this Mac, the most recently used last.
     public func spokenAppNames() async -> [String] {
         await installedApps().sorted { $1.preferred(to: $0) }.compactMap(\.spokenName)
     }

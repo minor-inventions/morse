@@ -106,6 +106,7 @@ public struct MacExecutor: CommandExecutor {
             guard let window = window(at: middle), window.pid == observation.pid, !window.isPrivate else {
                 throw StepRefusal("#\(number) doesn't take a press, and another window covers it")
             }
+            try GatedExecutor.stillWanted()
             try await input.click(at: middle, button: .left, count: 1)
             return "clicked #\(number)"
         case .focus(let number):
@@ -114,41 +115,7 @@ public struct MacExecutor: CommandExecutor {
             try await controls.focus(number, in: observation)
             return "focused #\(number)"
         case .typeInto(let number, let text):
-            let control = try Self.control(number, observation)
-            guard !control.secure else { throw StepRefusal("#\(number) is a password field: the user types those") }
-            guard SafetyGate.textRoles.contains(AppControls.role(named: control.role)) else {
-                throw StepRefusal("#\(number) isn't a text field: press it, or type into a field")
-            }
-            // A field already holding text is set whole; an empty one is typed into, so web
-            // pages see real key events.
-            if let value = control.value, !value.isEmpty,
-                try await controls.set(number, to: text, in: observation)
-            {
-                return "set #\(number) to \(text.count) characters"
-            }
-            try await controls.focus(number, in: observation)
-            var selected = true
-            if let value = control.value, !value.isEmpty {
-                // A set taken late leaves the text in place, and typing it again blanks the field.
-                if try await controls.holds(number, text, in: observation) {
-                    return "set #\(number) to \(text.count) characters"
-                }
-                // Cua's ⌘A selects nothing in a window behind others: the text would be added on.
-                selected = try await controls.selectAll(number, in: observation)
-            }
-            // Another edit can autofill a later field in the same reply. Recheck the
-            // original handle after focus, even if it was blank in the planner's picture.
-            let verify = verifies(command, on: observation)
-            if verify, try await !controls.readyForTyping(number, in: observation) {
-                throw StepRefusal("#\(number) must be empty and focused. Look again before typing.")
-            }
-            let pid = try await keys(observation)
-            if !selected { try await input.press(KeyChord([.command], "a"), pid: pid) }
-            try Task.checkCancellation()
-            if RunReplies.current?.pending == true { throw StepRefusal("the user changed the request") }
-            try await input.type(text, pid: pid)
-            if verify { try await verifyTyping(text, number, observation) }
-            return "typed \(text.count) characters into #\(number)"
+            return try await type(text, into: number, on: observation)
         case .open(let target):
             return try await opener.open(target)
         case .wait(let ms):
@@ -192,24 +159,9 @@ public struct MacExecutor: CommandExecutor {
         input.reachesBehind ? windows.window(at: point) : windows.topmost(at: point)
     }
 
-    /// A posted keystroke can take a moment to appear. Retry the read only, never the input.
-    private func verifyTyping(_ text: String, _ number: Int, _ observation: Sight) async throws {
-        for attempt in 0..<2 {
-            try Task.checkCancellation()
-            do {
-                if try await controls.holds(number, text, in: observation) { return }
-            } catch is StepRefusal {
-                break
-            }
-            if attempt == 0 { try await Task.sleep(for: .milliseconds(150)) }  // timing-ok: delayed field update
-        }
-        throw StepRefusal(
-            "typed once into #\(number) but unverified. Check the new picture before repeating.", inputPosted: true)
-    }
-
     /// The app keys go to, checked right before they're sent: never into a password field,
     /// and in Drive mode, where keys go to the app in front, only while that's the app worked in.
-    private func keys(_ observation: Sight) async throws -> Int32 {
+    func keys(_ observation: Sight) async throws -> Int32 {
         guard let pid = observation.pid else { throw StepRefusal("no app to send keys to") }
         guard pid != getpid() else { throw StepRefusal("Morse never types into its own windows") }
         if !input.reachesBehind, await front() != pid {
@@ -242,8 +194,7 @@ public protocol ControlActing: Sendable {
     /// False when the control doesn't take a press; throws when it can't be found.
     func press(_ number: Int, in observation: Sight) async throws -> Bool
     func focus(_ number: Int, in observation: Sight) async throws
-    /// False when the field doesn't take a value, or didn't keep it.
-    func set(_ number: Int, to text: String, in observation: Sight) async throws -> Bool
+    func set(_ number: Int, to text: String, in observation: Sight) async throws -> SetOutcome
     /// Selects all of the field's text; false when it can't.
     func selectAll(_ number: Int, in observation: Sight) async throws -> Bool
     /// Whether this exact field has focus and is still empty after taking focus.
@@ -252,14 +203,27 @@ public protocol ControlActing: Sendable {
     func holds(_ number: Int, _ text: String, in observation: Sight) async throws -> Bool
 }
 
+/// What became of setting a field's whole value.
+public enum SetOutcome: Sendable {
+    case kept
+    /// The field took it, but doesn't read back as it: it may show late, or changed.
+    case unconfirmed
+    /// The field doesn't take a value.
+    case refused
+}
+
 /// Through Accessibility, on the handle read with the controls: never a control found again
 /// by number, which could be another one by now. One that moved since is refused.
 public struct AccessibilityControls: ControlActing {
-    public init() {}
+    private let calls: AccessibilityCalls
+
+    public init() { self.init(calls: AccessibilityCalls()) }
+    init(calls: AccessibilityCalls) { self.calls = calls }
 
     public func press(_ number: Int, in observation: Sight) async throws -> Bool {
         let element = try handle(number, observation)
-        let result = AXUIElementPerformAction(element, kAXPressAction as CFString)
+        try GatedExecutor.stillWanted()
+        let result = calls.perform(element, kAXPressAction)
         if result == .actionUnsupported { return false }
         guard result == .success else { throw StepRefusal("#\(number) didn't respond") }
         return true
@@ -267,18 +231,23 @@ public struct AccessibilityControls: ControlActing {
 
     public func focus(_ number: Int, in observation: Sight) async throws {
         let element = try handle(number, observation)
-        guard AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success
-        else { throw StepRefusal("#\(number) can't take focus") }
+        try GatedExecutor.stillWanted()
+        guard calls.set(element, kAXFocusedAttribute, kCFBooleanTrue) == .success else {
+            throw StepRefusal("#\(number) can't take focus")
+        }
     }
 
     /// Chrome takes a new value a few milliseconds after saying it did (6–30 ms measured), so
     /// the read waits up to 300 ms. Read too soon, the typed fallback ran on text already in
     /// place, and Cua Driver, seeing it there, sent only a space and a delete: a blank field.
-    public func set(_ number: Int, to text: String, in observation: Sight) async throws -> Bool {
+    public func set(_ number: Int, to text: String, in observation: Sight) async throws -> SetOutcome {
         let element = try handle(number, observation)
-        guard AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, text as CFString) == .success
-        else { return false }
-        return try await Self.settles(Self.trimmed(text)) { ScreenReader.string(element, kAXValueAttribute) }
+        try GatedExecutor.stillWanted()
+        guard calls.set(element, kAXValueAttribute, text as CFString) == .success else { return .refused }
+        let kept = try await Self.settles(Self.trimmed(text)) {
+            (calls.value(element, kAXValueAttribute) as? String).map(Self.trimmed)
+        }
+        return kept ? .kept : .unconfirmed
     }
 
     public func readyForTyping(_ number: Int, in observation: Sight) async throws -> Bool {
@@ -286,7 +255,7 @@ public struct AccessibilityControls: ControlActing {
         // Poll just that flag. Never refocus or wait for existing text to go away.
         let element = try handle(number, observation)
         let deadline = ContinuousClock.now + .milliseconds(150)
-        while ScreenReader.Attributes(element, [kAXFocusedAttribute])?.focused != true {
+        while !calls.focused(element) {
             guard ContinuousClock.now < deadline else { return false }
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -306,14 +275,10 @@ public struct AccessibilityControls: ControlActing {
     }
 
     private func fieldValue(_ element: AXUIElement, number: Int) throws -> String? {
-        guard let kind = ScreenReader.kind(of: element), !kind.secure, SafetyGate.textRoles.contains(kind.role) else {
+        guard let kind = calls.kind(element), !kind.secure, SafetyGate.textRoles.contains(kind.role) else {
             throw StepRefusal("#\(number) is no longer a readable text field")
         }
-        var raw: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &raw) == .success else {
-            return nil
-        }
-        return raw as? String
+        return calls.value(element, kAXValueAttribute) as? String
     }
 
     /// Reads until `read` gives `wanted`, `tries` times `every` apart: false if it never does.
@@ -331,13 +296,12 @@ public struct AccessibilityControls: ControlActing {
 
     public func selectAll(_ number: Int, in observation: Sight) async throws -> Bool {
         let element = try handle(number, observation)
-        var count: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXNumberOfCharactersAttribute as CFString, &count) == .success,
-            let length = (count as? NSNumber)?.intValue, length > 0
+        guard let length = (calls.value(element, kAXNumberOfCharactersAttribute) as? NSNumber)?.intValue, length > 0
         else { return false }
         var range = CFRange(location: 0, length: length)
         guard let value = AXValueCreate(.cfRange, &range) else { return false }
-        return AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, value) == .success
+        try GatedExecutor.stillWanted()
+        return calls.set(element, kAXSelectedTextRangeAttribute, value) == .success
     }
 
     private func handle(_ number: Int, _ observation: Sight) throws -> AXUIElement {
@@ -347,11 +311,11 @@ public struct AccessibilityControls: ControlActing {
             throw StepRefusal("there's no control #\(number)")
         }
         AXUIElementSetMessagingTimeout(element, 0.25)
-        guard let frame = ScreenReader.frame(of: element), Self.same(frame, control.frame) else {
+        guard let frame = calls.frame(element), Self.same(frame, control.frame) else {
             throw StepRefusal("#\(number) moved or closed since the picture: look again")
         }
         // The gate judged the name it was read with: a "Continue" that became "Pay" is refused.
-        guard control.secure || AppControls.label(of: element) == control.label else {
+        guard control.secure || calls.label(element) == control.label else {
             throw StepRefusal("#\(number) changed since the picture: look again")
         }
         return element

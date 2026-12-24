@@ -80,6 +80,17 @@ extension Observer {
     public func check() async throws {}
 }
 
+extension AgentRun {
+    public enum Ending: Sendable, Equatable {
+        /// The planner wrote `done`.
+        case done(String?)
+        /// The planner wrote `ask`: a question for the user, with any choices to offer.
+        case asked(String, choices: [String])
+        /// Every turn was used without a `done`.
+        case outOfTurns
+    }
+}
+
 public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
     /// A password field or password manager is in front: nothing is looked at or sent.
     case privateScreen

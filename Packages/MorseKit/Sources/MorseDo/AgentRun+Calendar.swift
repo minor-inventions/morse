@@ -48,6 +48,7 @@ extension AgentRun.State {
             if try await lookUp(pending, on: observation) { shown.picture = nil }
         }
         let executor = run.executor
+        let apps = executor.readOnly ? [] : AppNames.sent(await run.apps(), to: run.planner)
         return PlannerTurn(
             instructions: PlannerPrompt.calendar(
                 PlannerPrompt.gmail(
@@ -56,7 +57,7 @@ extension AgentRun.State {
                     executor.readOnly ? nil : executor.gmail),
                 executor.calendar),
             text: PlannerPrompt.turn(
-                task: run.task, observation: shown, steps: steps, reachesBehind: executor.reachesBehind)
+                task: run.task, observation: shown, steps: steps, reachesBehind: executor.reachesBehind, apps: apps)
                 + PlannerPrompt.clock(executor.calendar, gmail: executor.gmail != nil),
             frame: shown.frame, corrections: corrections)
     }

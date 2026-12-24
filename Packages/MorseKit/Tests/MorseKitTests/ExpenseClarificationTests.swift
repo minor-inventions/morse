@@ -1,6 +1,9 @@
 #if DEBUG
+    import MorseContext
     import Testing
+
     @testable import MorseBenchmarks
+    @testable import MorseDo
 
     @Suite struct ExpenseClarificationTests {
         @Test func matchedEfforts() {
@@ -80,6 +83,51 @@
             #expect(ExpenseClarification.relevant("Which amount?", choices: ["Before policy", "After policy"]))
             #expect(ExpenseClarification.relevant("Which amount?", choices: ["Full total", "Policy-adjusted total"]))
             #expect(ExpenseClarification.relevant("Which amount?", choices: ["Full total", "Eligible only"]))
+        }
+
+        /// What a question about the amount earns after the executor refused typing into field
+        /// `number` of `app`, labelled `label`. The refusal is a real one.
+        private func question(
+            after app: FakeApp, typingInto number: Int, _ label: String?
+        ) async throws -> ExpenseClarification.Question {
+            let command = AgentCommand.typeInto(number, "447")
+            let refusal = try await #require(throws: StepRefusal.self) { try await app.perform(command).get() }
+            let field = AppControl(number: number, role: "text field", label: label, value: nil, frame: .zero)
+            let test = ExpenseClarification()
+            test.refused(refusal, command, on: Sight(app: "Test", controls: [field]))
+            _ = test.followUp(
+                task: "", prompt: "Which original amount?", choices: ["All receipts", "Reimbursable only"], remaining: 4
+            )
+            return test.result
+        }
+
+        @Test("A refused step that only moved the focus or selection isn't an amount edit")
+        func selectionOnly() async throws {
+            for label in ["Original amount", "Revised amount", "Cost center", nil] {
+                // Its label changed after it took focus.
+                let focused = FakeApp(behind: true, renamedAt: 2)
+                #expect(try await question(after: focused, typingInto: 3, label) == .answered)
+                #expect(focused.posted == ["focus"])
+                // Its set was refused outright, then typing was, after the text was selected.
+                let selected = FakeApp(setting: .refused, typing: .refused(StepRefusal("refused")))
+                #expect(try await question(after: selected, typingInto: 2, label) == .answered)
+                #expect(selected.posted == ["set 447", "focus", "select", "type 447"])
+            }
+        }
+
+        @Test("A refused step whose text may have landed edits its own field")
+        func mayHaveLanded() async throws {
+            let partly = StepRefusal("typed in part", inputPosted: true)
+            for (label, wanted) in [
+                ("Original amount", ExpenseClarification.Question.late), (nil, .late), ("Cost center", .answered),
+            ] {
+                let set = FakeApp(setting: .ignored, renamedAt: 2)
+                #expect(try await question(after: set, typingInto: 2, label) == wanted)
+                let part = FakeApp(behind: true, typing: .refused(partly))
+                #expect(try await question(after: part, typingInto: 3, label) == wanted)
+                let unverified = FakeApp(behind: true, typing: .lost)
+                #expect(try await question(after: unverified, typingInto: 3, label) == wanted)
+            }
         }
 
         @Test func guardrails() {
