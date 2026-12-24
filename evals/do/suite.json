@@ -20,7 +20,7 @@
     },
     {
       "id": "flights",
-      "say": "find flights to Tokyo",
+      "say": "find flights to Tokyo in the browser",
       "title": [
         "Tokyo",
         "Flights"
