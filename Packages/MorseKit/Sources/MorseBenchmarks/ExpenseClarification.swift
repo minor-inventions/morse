@@ -30,6 +30,16 @@
             if label != "Cost center" { enteredAmount.withLock { $0 = true } }
         }
 
+        /// A refused step counts as an edit of its field when text may have landed there anyway.
+        func refused(_ refusal: StepRefusal, _ command: AgentCommand, on seen: Sight) {
+            guard refusal.inputPosted, !refusal.selectionOnly else { return }
+            if case .typeInto(let id, _) = command {
+                edited(seen.control(id)?.label ?? "focused")
+            } else {
+                edited("unverified")
+            }
+        }
+
         // Local English fixture heuristic. Never retain free-form planner text in the log.
         static func relevant(_ prompt: String, choices: [String]) -> Bool {
             let text = ([prompt] + choices).joined(separator: " ").lowercased()

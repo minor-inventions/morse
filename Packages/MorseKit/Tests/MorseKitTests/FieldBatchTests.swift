@@ -38,7 +38,9 @@ private final class Form: InputDriver, ControlActing, TargetReader {
     }
 
     func press(_ number: Int, in observation: Sight) async throws -> Bool { throw StepRefusal("press") }
-    func set(_ number: Int, to text: String, in observation: Sight) async throws -> Bool { throw StepRefusal("set") }
+    func set(_ number: Int, to text: String, in observation: Sight) async throws -> SetOutcome {
+        throw StepRefusal("set")
+    }
     func selectAll(_ number: Int, in observation: Sight) async throws -> Bool { throw StepRefusal("select") }
     func move(to point: CGPoint) async throws { throw StepRefusal("move") }
     func click(at point: CGPoint, button: MouseButton, count: Int) async throws { throw StepRefusal("click") }

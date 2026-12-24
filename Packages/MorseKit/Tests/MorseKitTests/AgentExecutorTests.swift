@@ -47,9 +47,9 @@ private final class RecordedControls: ControlActing, Sendable {
         calls.withLock { $0.append("focus #\(number)") }
     }
 
-    func set(_ number: Int, to text: String, in observation: Sight) async throws -> Bool {
+    func set(_ number: Int, to text: String, in observation: Sight) async throws -> SetOutcome {
         calls.withLock { $0.append("set #\(number) \(text)") }
-        return sets
+        return sets ? .kept : .refused
     }
 
     func selectAll(_ number: Int, in observation: Sight) async throws -> Bool {
@@ -155,6 +155,14 @@ private func observation() -> Sight {
             _ = try await executor(input, focused: secret).perform(.type("hunter2"), on: observation())
         }
         await #expect(throws: StepRefusal("in Drive mode keys go to the app in front, and Mail isn't")) {
+            _ = try await executor(input, front: 7).perform(.type("hi"), on: observation())
+        }
+        // Into a field by number, it took focus first.
+        await #expect(
+            throws: StepRefusal(
+                "in Drive mode keys go to the app in front, and Mail isn't "
+                    + "(the focus or selection already changed in #2)", inputPosted: true, selectionOnly: true)
+        ) {
             _ = try await executor(input, front: 7).perform(.typeInto(2, "hi"), on: observation())
         }
         // A control that won't take a press isn't clicked through another app's window.
