@@ -49,8 +49,8 @@ extension MacExecutor {
             try await input.type(text, pid: pid)
             if verify { try await verifyTyping(text, number, observation) }
             return "typed \(text.count) characters into #\(number)"
-        } catch let refusal as StepRefusal where !refusal.inputPosted {
-            guard focused || unconfirmed else { throw refusal }
+        } catch let refusal as StepRefusal where !refusal.inputPosted || refusal.selectionOnly {
+            guard unconfirmed || (focused && !refusal.inputPosted) else { throw refusal }
             let landed =
                 unconfirmed
                 ? "#\(number) may already hold the text: look before typing it again"

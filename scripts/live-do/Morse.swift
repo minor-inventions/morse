@@ -241,6 +241,17 @@ func readTrace() -> [[String: Any]] {
     }
 }
 
+/// The front window's title, given up to 2 s to show one of `wanted` (case aside): a browser
+/// can name the tab a moment after the page changed it, as it does right after typing.
+func settledTitle(_ title: String, matching wanted: [String]) -> String {
+    var title = title
+    for _ in 0..<8 where !wanted.isEmpty && !wanted.contains(where: { title.localizedCaseInsensitiveContains($0) }) {
+        sleep(ms: 250)
+        title = frontTitle() ?? title
+    }
+    return title
+}
+
 /// The title of the front app's focused window (a browser's: its tab's), via Accessibility.
 func frontTitle() -> String? {
     guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return nil }

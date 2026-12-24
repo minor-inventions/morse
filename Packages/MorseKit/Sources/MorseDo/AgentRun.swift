@@ -197,7 +197,7 @@ public struct AgentRun: Sendable {
         var outcome = Outcome.next
         // The provider's counts arrive with the reply (OpenAI's only once it completes).
         let (request, counts) = CacheCounts.attach(to: request)
-        defer { counts.get().map(state.markCache) }
+        defer { counts.get().map(state.markTokens) }
         // Only the reply's own errors can be a cut-off: a step's error always ends the run.
         let source = state.session?.plan(request) ?? planner.plan(request)
         let replies = RunReplies.current

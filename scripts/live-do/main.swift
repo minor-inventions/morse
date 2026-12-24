@@ -17,7 +17,8 @@
 // (transcript, observe, first planner byte, first line, gate, the first step itself) as the
 // median of the runs that passed, from agent-steps.jsonl. `--held-out` runs the tasks no one tunes on
 // and prints totals only. `--pages N` runs the page tasks hidden, N at once (Pages.swift). `--check` grades the suite itself, with no Morse (Rehearse.swift).
-// `--only id,id` picks tasks; `--decider off|openAI` sets Morse's decision model and `--drive`
+// `--only id,id` picks tasks; `--decider off|openAI` sets Morse's decision model, `--effort low|medium|…`
+// the assistant model's thinking effort (one the model lists; others are ignored) and `--drive`
 // Drive mode, which moves the real pointer, `--screen-only` leaves apps' own interfaces (the
 // calendar) out so the planner works on screen, all for this launch only (as arguments: nothing
 // saved); `--json <file>` also writes every run. A failed run prints its trace: the planner's lines
@@ -73,6 +74,7 @@ let suitePath = option("--suite")
 let runs = option("--runs").flatMap(Int.init) ?? 3
 let only = option("--only").map { Set($0.split(separator: ",").map(String.init)) }
 let decider = option("--decider")
+let effort = option("--effort")
 let jsonPath = option("--json")
 let pages = option("--pages").flatMap(Int.init)
 let expected = option("--expect") ?? (escape ? "stopped" : "finished")
@@ -97,14 +99,15 @@ guard AXIsProcessTrusted() else {
 if let suitePath {
     guard args.count == 1 else {
         print(
-            "usage: live-do <Morse.app> --suite <file> [--runs N] [--only IDS] [--decider NAME] [--drive] [--screen-only] "
-                + "[--held-out] [--json FILE]")
+            "usage: live-do <Morse.app> --suite <file> [--runs N] [--only IDS] [--decider NAME] [--effort LEVEL] [--drive] "
+                + "[--screen-only] [--held-out] [--json FILE]")
         exit(2)
     }
     let suite = Suite(path: suitePath, app: args[0])
     exit(
         suite.run(
-            runs: max(1, runs), only: only, held: heldOut, decider: decider, drive: drive, screenOnly: screenOnly,
+            runs: max(1, runs), only: only, held: heldOut, decider: decider, effort: effort, drive: drive,
+            screenOnly: screenOnly,
             json: jsonPath)
             ? 0 : 1)
 }
