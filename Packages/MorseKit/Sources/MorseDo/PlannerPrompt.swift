@@ -124,6 +124,10 @@ public enum PlannerPrompt {
             If a choice was rejected or became unavailable, use the updated options. \
             After a click, selection, key or other unverified input, end the reply without done. \
             Check the next picture or controls for the requested result before reporting success. \
+            If that result will show as words that aren't on screen now (the window's title, a message, \
+            a field's value), end the reply with done "summary" when "those words" instead: Morse \
+            looks after the steps and finishes only if the words appear, and otherwise shows you the \
+            new screen. Use words only the requested result would show. \
             If a reversible draft choice clearly did not take effect and is still available, \
             select it once more and check again. Never retry an uncertain toggle or an action \
             that could send, submit, delete, pay or otherwise commit. If you cannot verify the \
@@ -140,6 +144,10 @@ public enum PlannerPrompt {
             type #4 "Jo"
             type #5 "Chen"
             done "Filled in both names."
+
+            Task: save this note (Save is #7). Apps usually say "saved" once a save works.
+            press #7
+            done "Saved the note." when "saved"
             """
 
     public static let grammar = """
@@ -164,7 +172,7 @@ public enum PlannerPrompt {
         highlight #N                   highlight a control or field
         arrow #N "words" (or arrow X Y "words")   an arrow to it, with a few words
         ask "question" ["choice"…]     ask the user and stop; at most 4 short choices to click
-        done ["summary"]               the task is complete
+        done ["summary"] [when "words"]   the task is complete (with when: once those words show)
         \(calendarGrammar)
 
         Write text in double quotes, with \\" for a quote and \\n for a new line. Keys: \

@@ -67,7 +67,7 @@ enum Timings {
             firstByte = first("first_token")?["at"] as? Int
             firstLine = first("first_line")?["at"] as? Int
             end = steps.last?["at"] as? Int
-            turns = steps.compactMap { $0["turn"] as? Int }.max() ?? 0
+            turns = steps.filter { $0["step"] as? String == "request" }.count  // Planner calls, not looks.
             var asked: Int?
             for step in steps {
                 let at = step["at"] as? Int ?? 0
@@ -286,9 +286,9 @@ struct Suite {
                 // A page opened by an earlier run (a draft left for the user) would show in the
                 // tabs: each run of a page starts in a new window of its own.
                 if task.page != nil, opened > 0, let window = browserWindow {
-                    window.close()
-                    sleep(ms: 500)
+                    if !window.close() { print("The suite's window didn't close: earlier tabs may show.") }
                     browserWindow = BrowserWindow.open()
+                    if browserWindow == nil { print("No new suite window: this run uses the browser's own.") }
                 }
                 browserWindow?.raise()
                 if let page = task.page {
