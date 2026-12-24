@@ -14,8 +14,11 @@ public enum AppNames {
         // An app picks its own name, so a sentence for a name is left out.
         let names = names.filter { $0.count <= 40 }
         guard !names.isEmpty else { return "" }
+        // In a fixed order, so the request starts the same way from one task to the next and
+        // the provider's prompt cache covers it.
+        let listed = names.prefix(most).sorted { ($0.lowercased(), $0) < ($1.lowercased(), $1) }
         return """
-            Apps on this Mac besides Apple's own: \(names.prefix(most).joined(separator: ", ")). Speech recognition \
+            Apps on this Mac besides Apple's own: \(listed.joined(separator: ", ")). Speech recognition \
             can write an app's name as other words that sound like it. If the request makes sense only with one of \
             these apps, that is what the user said. A word that makes sense as it stands is not an app.
             """

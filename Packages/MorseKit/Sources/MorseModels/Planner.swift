@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import MorseChatGPT
 import MorseModelCore
@@ -224,6 +225,14 @@ struct ResponsesPlanner: Planner {
         }
     }
 
+    /// Requests that start the same way share a key, so OpenAI sends them to a server that
+    /// already holds that start in its prompt cache. Made from the fixed instructions alone:
+    /// nothing the user said or has on screen.
+    static func cacheKey(_ instructions: String) -> String {
+        let digest = SHA256.hash(data: Data(instructions.utf8))
+        return "morse-" + digest.prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
     static func usage(_ turn: PlannerTurn) -> (Int, Int) -> Void {
         { prompt, cached in turn.cache?(PromptCache(prompt: prompt, cached: cached)) }
     }
@@ -240,6 +249,7 @@ struct ResponsesPlanner: Planner {
         var body: [String: Any] = [
             "model": model, "instructions": turn.instructions,
             "input": turn.messages(content, textType: "input_text"), "store": false, "stream": true,
+            "prompt_cache_key": Self.cacheKey(turn.instructions),
         ]
         if let effort {
             body["reasoning"] = ["effort": effort.rawValue]
