@@ -282,8 +282,8 @@ public struct AgentRun: Sendable {
         var steps: [String] = []
         /// Commands that ran since the latest user message.
         var performed = 0
-        /// The planner has calendar events: its words can repeat them, so the trace leaves them out.
-        var calendarRead = false
+        /// The planner read calendar events or opened Gmail: the trace leaves its words out.
+        var mailOrCalendarRead = false
 
         init(run: AgentRun, report: @escaping @Sendable (Event) -> Void) {
             self.run = run
@@ -305,7 +305,7 @@ public struct AgentRun: Sendable {
             let at = at ?? self.at
             let happened = event(at)
             report(happened)
-            run.trace?.add(happened, calendarRead: calendarRead)
+            run.trace?.add(happened, mailOrCalendarRead: mailOrCalendarRead)
             mark(step, verb: verb, took: took, at: at)
         }
 
@@ -362,7 +362,7 @@ public struct AgentRun: Sendable {
                 let gate = GateClock()
                 do {
                     let (effect, readout) = try await run.reading(command, on: observation, tally: tally, gate: gate)
-                    if !readout.isEmpty { calendarRead = true }
+                    if !readout.isEmpty { mailOrCalendarRead = true }
                     // Measured before any timing is written, so a slow disk doesn't count.
                     let (took, finished) = (Self.ms(clock.now - starting - gate.held), at)
                     marks(gate, verb: command.verb, at: finished)
@@ -370,6 +370,7 @@ public struct AgentRun: Sendable {
                         .ran(command, line: text, effect: effect, at: $0)
                     }
                     remember(PlannerPrompt.step(text, command, observation, run.executor) + readout)
+                    if case .open(.gmail) = command { mailOrCalendarRead = true }  // Next picture: the mail.
                     if run.executor.isLive, case .open(let target) = command { await run.observer.follow(target) }
                 } catch let refusal as StepRefusal {
                     marks(gate, verb: command.verb)

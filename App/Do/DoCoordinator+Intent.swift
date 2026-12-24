@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import MorseDo
 import MorseModels
@@ -24,6 +25,14 @@ extension DoCoordinator {
         let settings = AppDefaults.shared
         return settings.object(forKey: "doAppControls") == nil || settings.bool(forKey: "doAppControls")
             ? calendar : nil
+    }
+
+    /// Gmail in the browser for a request, unless app controls are off for this launch. The Mail
+    /// app open means it holds the user's mail: Gmail then only when the request names it.
+    var appGmail: GmailUse? {
+        guard appCalendar != nil else { return nil }
+        let mailOpen = NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == "com.apple.mail" }
+        return mailOpen ? .whenNamed : .first
     }
 
     /// The active canvas already had a chance to consume a control command.

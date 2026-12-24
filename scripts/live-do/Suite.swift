@@ -168,7 +168,10 @@ enum Trace {
 
     /// Pages the run opened in a browser: they stay open.
     static func opened(_ lines: [[String: Any]]) -> Int {
-        lines.filter { $0["step"] as? String == "ran" && ($0["line"] as? String ?? "").hasPrefix("open ") }.count
+        lines.filter {
+            let line = $0["line"] as? String ?? ""
+            return $0["step"] as? String == "ran" && (line.hasPrefix("open ") || line.hasPrefix("gmail "))
+        }.count
     }
 }
 

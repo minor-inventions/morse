@@ -84,6 +84,7 @@ public enum QuickCommand: Sendable {
         switch target {
         case .app(let name): "open " + PlannerPrompt.quoted(name)
         case .web(let url), .mail(let url): "open " + PlannerPrompt.quoted(url.absoluteString)
+        case .gmail(let link): link.line
         }
     }
 

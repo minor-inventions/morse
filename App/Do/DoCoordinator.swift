@@ -286,6 +286,7 @@ final class DoCoordinator {
         beginAssistantTrace(model, fromChat: fromChat, planner: planner)
         attemptedSend = false
         let calendar = appCalendar
+        let gmail = appGmail
         let report = presence.reporter(drive: drive)
         session.start(task, released: released) { hooks in
             let say: @Sendable (String) -> Void = { [weak self] text in
@@ -294,7 +295,7 @@ final class DoCoordinator {
             }
             let executor = GatedExecutor.onMac(
                 input: input, decider: decider, opener: opener, confirm: hooks.confirm, say: say, show: hooks.show,
-                calendar: calendar, activity: report)
+                calendar: calendar, gmail: gmail, activity: report)
             return AgentRun(
                 task: asked, planner: planner, observer: observer,
                 executor: reviewing ? ReviewExecutor(executor) : executor,

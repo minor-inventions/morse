@@ -18,6 +18,8 @@ public protocol CommandExecutor: Sendable {
     func prepare(_ observation: Sight) async
     /// The Mac's calendars, when `calendar` lines reach them.
     var calendar: CalendarDesk? { get }
+    /// Whether `gmail` lines open Gmail in the browser, and when the planner should use them.
+    var gmail: GmailUse? { get }
     /// Returns once the countdown for `confirmation` ran out; throws when the user stopped it.
     func countdown(_ confirmation: Confirmation) async throws
 }
@@ -28,6 +30,7 @@ extension CommandExecutor {
     public func verifies(_ command: AgentCommand, on observation: Sight) -> Bool { false }
     public func prepare(_ observation: Sight) async {}
     public var calendar: CalendarDesk? { nil }
+    public var gmail: GmailUse? { nil }
     /// With no countdown to show, what needs one doesn't happen.
     public func countdown(_ confirmation: Confirmation) async throws { throw AgentError.stopped }
 }
@@ -90,6 +93,8 @@ public struct DryRunExecutor: CommandExecutor {
             return "would open \(url.absoluteString) in the default browser"
         case .open(.mail(let url)):
             return "would start a draft in the default mail app (\(url.scheme ?? "mailto"):…)"
+        case .open(.gmail(let link)):
+            return "would open \(link.url.absoluteString) in the default browser"
         case .wait(let ms):
             return "would wait \(ms) ms"
         case .say(let text):

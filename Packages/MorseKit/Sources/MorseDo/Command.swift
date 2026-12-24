@@ -63,6 +63,7 @@ public enum AgentCommand: Sendable, Equatable {
         case .type, .typeInto: "type"
         case .press, .pressControl: "press"
         case .focus: "focus"
+        case .open(.gmail): "gmail"
         case .open: "open"
         case .wait: "wait"
         case .say: "say"
@@ -128,6 +129,8 @@ public enum OpenTarget: Sendable, Equatable {
     case web(URL)
     /// A mail draft: `mailto:` with at most `subject` and `body`.
     case mail(URL)
+    /// Gmail in the browser, by an address Morse builds: a search or a new draft.
+    case gmail(GmailLink)
 }
 
 /// A `calendar` line. Days and times stay as written until the step runs, read then by

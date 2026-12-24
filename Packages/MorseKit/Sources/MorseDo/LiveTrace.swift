@@ -4,7 +4,8 @@ import Foundation
 /// came of it, so a suite run that fails can say why. It holds what the request said, so only
 /// a live-test build writes it, only to the file live-do names (in its own temporary folder),
 /// owner-only, and live-do deletes it once read. Never the screen or its picture, and never
-/// the planner's words once it has read the calendar: they can name the user's events.
+/// the planner's words once it has read the calendar or opened Gmail: they can name the user's
+/// events and mail.
 public struct LiveTrace: Sendable {
     public let url: URL
 
@@ -83,8 +84,8 @@ public struct LiveTrace: Sendable {
     }
 
     /// Appends the event; a trace never stops a run.
-    public func add(_ event: AgentRun.Event, calendarRead: Bool = false) {
-        let line = calendarRead ? Self.withoutWords(event) : Self.line(event)
+    public func add(_ event: AgentRun.Event, mailOrCalendarRead: Bool = false) {
+        let line = mailOrCalendarRead ? Self.withoutWords(event) : Self.line(event)
         guard var data = try? StepLog.encoder.encode(line) else { return }
         data.append(UInt8(ascii: "\n"))
         let descriptor = open(url.path, O_WRONLY | O_CREAT | O_APPEND, 0o600)
