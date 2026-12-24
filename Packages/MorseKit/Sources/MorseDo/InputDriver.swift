@@ -50,20 +50,10 @@ public struct DriveInput: InputDriver {
     /// Between events, so apps see each one.
     static let gap: Duration = .milliseconds(8)
 
-    /// A pause that a stop doesn't cut short: every button or key pressed is released.
-    /// Stopping is checked before each action starts instead.
-    private static func pause(_ duration: Duration = gap) async {
-        try? await Task.sleep(for: duration)
-    }
-
-    private var source: CGEventSource? { DriveCalls.source }
+    /// A stop cuts the pause short but never throws here: every button or key pressed is released.
+    private func pause(_ duration: Duration = gap) async { await calls.pause(duration) }
 
     private static let refused = "macOS refused the input event"
-
-    private func post(_ event: CGEvent?, dropping: Bool = false) throws {
-        guard let event else { throw StepRefusal(Self.refused) }
-        send(event, dropping: dropping)
-    }
 
     /// To `pid`'s process when given (keys), otherwise through the system (the pointer).
     private func send(_ event: CGEvent, to pid: Int32? = nil, dropping: Bool = false) {
@@ -72,57 +62,94 @@ public struct DriveInput: InputDriver {
         if let feedback, let sample = DriveFeedback(event, dropping: dropping) { feedback(sample) }
     }
 
+    private func mouse(_ type: CGEventType, at point: CGPoint, _ button: CGMouseButton = .left) throws -> CGEvent {
+        guard let event = calls.mouse(type, point, button) else { throw StepRefusal(Self.refused) }
+        return event
+    }
+
     public func move(to point: CGPoint) async throws {
-        try post(
-            CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left))
+        let move = try mouse(.mouseMoved, at: point)
+        try GatedExecutor.stillWanted()
+        send(move)
     }
 
+    /// `event`, made earlier, with the modifiers the user holds now: one let go since then, like the
+    /// ones in Morse's own shortcut, would otherwise make a click a Control-click.
+    private func current(_ event: CGEvent) -> CGEvent {
+        event.flags = calls.flags()
+        return event
+    }
+
+    // A click or drag makes every event before it sends any: a button that goes down always comes
+    // up, and nothing is left to refuse by then. Before that at most the pointer moved, which
+    // presses nothing and can be done again, so those refusals don't say input was posted.
+
+    /// A stop ends it between clicks. A correction only keeps it from starting.
     public func click(at point: CGPoint, button: MouseButton, count: Int) async throws {
-        try Task.checkCancellation()
         let (down, up, cg) = Self.types(button)
-        try await move(to: point)
-        await Self.pause()
-        for click in 1...max(1, count) {
-            for type in [down, up] {
-                let event = CGEvent(
-                    mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: cg)
-                event?.setIntegerValueField(.mouseEventClickState, value: Int64(click))
-                try post(event)
-                await Self.pause()
+        let clicks = try (1...max(1, count)).map { click in
+            let events = (down: try mouse(down, at: point, cg), up: try mouse(up, at: point, cg))
+            for event in [events.down, events.up] {
+                event.setIntegerValueField(.mouseEventClickState, value: Int64(click))
             }
+            return events
+        }
+        try await move(to: point)
+        await pause()
+        var landed = false
+        for click in clicks {
+            let down = current(click.down)
+            if landed { try Task.checkCancellation() } else { try GatedExecutor.stillWanted() }
+            send(down)
+            landed = true
+            await pause()
+            send(current(click.up))
+            await pause()
         }
     }
 
+    /// A stop takes it back to `start` before letting go: dropped on the target it would finish
+    /// what was stopped, and on the way there it would land on whatever is under it. A correction
+    /// only keeps it from starting.
     public func drag(from start: CGPoint, to end: CGPoint) async throws {
-        try Task.checkCancellation()
-        try await move(to: start)
-        try post(
-            CGEvent(mouseEventSource: source, mouseType: .leftMouseDown, mouseCursorPosition: start, mouseButton: .left)
-        )
+        let press = try mouse(.leftMouseDown, at: start)
         let steps = 12
-        for step in 1...steps {
-            await Self.pause(.milliseconds(16))
+        let path = try (1...steps).map { step in
             let t = Double(step) / Double(steps)
-            let point = CGPoint(x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t)
-            try post(
-                CGEvent(
-                    mouseEventSource: source, mouseType: .leftMouseDragged, mouseCursorPosition: point,
-                    mouseButton: .left))
+            return try mouse(
+                .leftMouseDragged, at: CGPoint(x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t))
         }
-        try post(
-            CGEvent(mouseEventSource: source, mouseType: .leftMouseUp, mouseCursorPosition: end, mouseButton: .left),
-            dropping: true)
+        let drop = try mouse(.leftMouseUp, at: end)
+        let back = (drag: try mouse(.leftMouseDragged, at: start), drop: try mouse(.leftMouseUp, at: start))
+        try await move(to: start)
+        let down = current(press)
+        try GatedExecutor.stillWanted()
+        send(down)
+        do {
+            for step in path {
+                await pause(.milliseconds(16))
+                let step = current(step)
+                try Task.checkCancellation()
+                send(step)
+            }
+            let drop = current(drop)
+            try Task.checkCancellation()
+            send(drop, dropping: true)
+        } catch {
+            send(current(back.drag))
+            send(current(back.drop), dropping: true)
+            throw error
+        }
     }
 
     public func scroll(at point: CGPoint, dx: Int, dy: Int) async throws {
-        try Task.checkCancellation()
         try await move(to: point)
-        await Self.pause()
-        // A positive wheel value scrolls up or left.
-        try post(
-            CGEvent(
-                scrollWheelEvent2Source: source, units: .line, wheelCount: 2, wheel1: Int32(-dy), wheel2: Int32(-dx),
-                wheel3: 0))
+        await pause()
+        // Made only now, since it goes where the pointer is as it's made, with the modifiers held
+        // then. A positive wheel value scrolls up or left.
+        guard let scroll = calls.scroll(Int32(-dy), Int32(-dx)) else { throw StepRefusal(Self.refused) }
+        try GatedExecutor.stillWanted()
+        send(scroll)
     }
 
     /// A stop ends typing between pieces. A correction only keeps it from starting.
@@ -162,9 +189,9 @@ public struct DriveInput: InputDriver {
 
     private func send(_ key: Keystroke, to pid: Int32?) async {
         send(key.down, to: pid)
-        if key.held { await Self.pause() }
+        if key.held { await pause() }
         send(key.up, to: pid)
-        await Self.pause()
+        await pause()
     }
 
     private func keystroke(_ piece: Piece) throws -> Keystroke {
