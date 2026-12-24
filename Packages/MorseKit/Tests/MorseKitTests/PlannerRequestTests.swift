@@ -201,7 +201,8 @@ import Testing
         for (reply, want) in zip(replies, expected) {
             let http = ProviderTestHTTP { _ in (200, reply) }
             let planner: any Planner =
-                reply.contains("response.") ? Planners.openAI(model: "gpt-6-luna", key: "k", http: http)
+                reply.contains("response.")
+                ? Planners.openAI(model: "gpt-6-luna", key: "k", http: http)
                 : Planners.anthropic(model: "claude-haiku-5-5", key: "k", http: http)
             let got = Mutex<[PromptCache]>([])
             var counted = turn

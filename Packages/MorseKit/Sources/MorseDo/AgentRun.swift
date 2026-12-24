@@ -1,7 +1,6 @@
 import Foundation
 import MorseModels
 import MorseSearch
-import Synchronization
 
 /// One request carried out: look, ask the planner, and run each command line the moment it
 /// is complete, while the planner writes the next; then look again, until a `done` or the
@@ -194,11 +193,9 @@ public struct AgentRun: Sendable {
         var lined = false
         var tally = ReplyTally()
         var outcome = Outcome.next
-        // The provider's cache counts arrive with the reply (OpenAI's only once it completes).
-        let counts = CacheCounts()
-        var request = request
-        request.cache = { counts.set($0) }
-        defer { if let got = counts.get() { state.markCache(got) } }
+        // The provider's counts arrive with the reply (OpenAI's only once it completes).
+        let (request, counts) = CacheCounts.attach(to: request)
+        defer { counts.get().map(state.markCache) }
         // Only the reply's own errors can be a cut-off: a step's error always ends the run.
         let source = state.session?.plan(request) ?? planner.plan(request)
         let replies = RunReplies.current
@@ -319,14 +316,6 @@ public struct AgentRun: Sendable {
             if let countdown { mark(.countdown, verb: verb, took: Self.ms(countdown), at: at) }
         }
 
-        func markCache(_ counts: PromptCache) {
-            let timing = StepTiming(
-                run: id, date: date, provider: run.planner.provider, model: run.planner.model,
-                live: run.executor.isLive, turn: turn, step: .cache, at: at, prompt: counts.prompt,
-                cached: counts.cached)
-            try? run.log?.add(timing)
-        }
-
         /// Keeps a timing that has no event of its own.
         func mark(_ step: StepTiming.Step, verb: String? = nil, took: Int? = nil, at: Int? = nil) {
             let timing = StepTiming(
@@ -408,11 +397,4 @@ public struct AgentRun: Sendable {
             if steps.count > AgentRun.remembered { steps.removeFirst(steps.count - AgentRun.remembered) }
         }
     }
-}
-
-/// One reply's prompt-cache counts, set from the stream's task and read when the reply ends.
-private final class CacheCounts: Sendable {
-    private let value = Mutex<PromptCache?>(nil)
-    func set(_ counts: PromptCache) { value.withLock { $0 = counts } }
-    func get() -> PromptCache? { value.withLock { $0 } }
 }

@@ -41,7 +41,8 @@ import Testing
         defer { try? FileManager.default.removeItem(at: folder) }
         let log = StepLog(url: folder.appendingPathComponent("steps.jsonl"))
         let run = AgentRun(
-            task: "summarize the news", planner: CountingPlanner(), observer: FixedObserver(), executor: DryRunExecutor(),
+            task: "summarize the news", planner: CountingPlanner(), observer: FixedObserver(),
+            executor: DryRunExecutor(),
             log: log)
         _ = try await run.run { _ in }
         let cache = log.load().filter { $0.step == .cache }
