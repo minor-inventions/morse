@@ -557,8 +557,10 @@ week" and Morse opens that search in Gmail, in a new tab of your default browser
 results off the screen. "Email ari@example.com that Friday works" opens a new Gmail draft with
 the address, subject and text filled in. Morse never sends it: you read it and press Send. When
 you name someone without an address, Morse leaves To empty, types the name into it and picks
-Gmail's suggestion. Morse uses the Gmail account your browser is signed in to; it has no Google
-sign-in of its own. Morse tells which mail you use by whether the Mail app is running: while
+Gmail's suggestion. Morse says the draft is ready only once it sees it on screen; if Gmail asks
+you to sign in, Morse tells you. Morse uses the first Gmail account your browser is signed in
+to and has no Google sign-in of its own; for another of your accounts, it works in that account
+on screen. Morse tells which mail you use by whether the Mail app is running: while
 it is, Morse takes Mail as your mail app and uses Gmail only when you say "Gmail"; while it
 isn't, every email request goes to Gmail.
 

@@ -353,6 +353,8 @@ public struct AgentRun: Sendable {
                     if RunReplies.current?.finishIfEmpty() == false { return .lookAgain }
                 default: break
                 }
+                // Its words and the next picture's mail stay out of the trace.
+                if case .open(.gmail) = command { mailOrCalendarRead = true }
                 let starting = clock.now
                 // The gate, when there is one, says how long it and its countdown held the step.
                 let gate = GateClock()
@@ -366,7 +368,6 @@ public struct AgentRun: Sendable {
                         .ran(command, line: text, effect: effect, at: $0)
                     }
                     remember(PlannerPrompt.step(text, command, observation, run.executor) + readout)
-                    if case .open(.gmail) = command { mailOrCalendarRead = true }  // Next picture: the mail.
                     if run.executor.isLive, case .open(let target) = command { await run.observer.follow(target) }
                 } catch let refusal as StepRefusal {
                     marks(gate, verb: command.verb)

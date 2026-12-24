@@ -79,6 +79,15 @@ private struct GmailExecutor: CommandExecutor {
         #expect(try AgentCommand.parse(link.line) == .open(.gmail(link)))
     }
 
+    @Test func aDraftIsReadyOnlyOnceItsSeen() {
+        var tally = ReplyTally()
+        tally.ran(.open(.gmail(.draft(to: [], subject: "Hi", body: ""))), live: true, on: Sight(app: nil))
+        #expect(tally.held(.done("Your draft is ready")) != nil)
+        var search = ReplyTally()
+        search.ran(.open(.gmail(.search("is:unread"))), live: true, on: Sight(app: nil))
+        #expect(search.held(.done(nil)) == nil)
+    }
+
     @Test func openingSaysWhatOpenedButNoneOfItsWords() async throws {
         let workspace = FakeWorkspace()
         let opener = Opener(workspace: workspace)
@@ -129,8 +138,9 @@ private struct GmailExecutor: CommandExecutor {
             task: "find dana's email", planner: planner, observer: FixedObserver(),
             executor: GmailExecutor(use: .first), turns: 2, trace: trace)
         _ = try await run.run { _ in }
-        #expect(try !String(contentsOf: trace.url, encoding: .utf8).contains("Budget"))
+        let written = try String(contentsOf: trace.url, encoding: .utf8)
+        #expect(!written.contains("Budget") && !written.contains("dana"))
         let lines = trace.load().compactMap(\.line)
-        #expect(lines.first == "gmail search \"from:dana\"" && lines.contains("say (words left out)"))
+        #expect(lines.first == "gmail (words left out)" && lines.contains("say (words left out)"))
     }
 }

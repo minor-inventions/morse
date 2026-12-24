@@ -663,7 +663,9 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   character but letters, digits and `-._~` percent-encoded, so nothing the planner writes adds
   a parameter or leaves Gmail. A draft's recipients must be plain email addresses, at most 10,
   its subject one line and its body at most 2,000 characters; longer is refused, never cut. No
-  line sends: the draft opens for the user to send. The step's effect and timing keep no words.
+  line sends: the draft opens for the user to send, and a `done` after it waits for a new look,
+  so a Gmail sign-in page is never reported as a draft. The step's effect, its timing and the
+  live-test trace keep no words.
   For the app name Claude Code, Morse itself passes the fixed link `claude://code/new`
   to Claude Desktop by bundle ID, without any arguments (`Opener.swift`). A
   reply is cut at 40 lines or 16 KB; a refused step, or one planned before an `open` changed
