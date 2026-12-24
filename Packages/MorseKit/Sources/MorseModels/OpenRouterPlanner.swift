@@ -71,7 +71,7 @@ struct OpenRouterPlanner: Planner {
         if choices.isEmpty, let usage = json["usage"] as? [String: Any] {
             guard let prompt = usage["prompt_tokens"] as? Int else { return nil }
             let cached = (usage["prompt_tokens_details"] as? [String: Any])?["cached_tokens"] as? Int ?? 0
-            return StreamEvent(cache: PromptCache(prompt: prompt, cached: cached))
+            return StreamEvent(cache: TokenCounts(prompt: prompt, cached: cached))
         }
         guard choices.count == 1, let choice = choices.first,
             choice["index"] == nil || firstIndex(choice["index"]),

@@ -198,7 +198,7 @@ public struct AgentRun: Sendable {
         let counts = CacheCounts()
         var request = request
         request.cache = { counts.set($0) }
-        defer { if let got = counts.get() { state.markCache(got) } }
+        defer { if let got = counts.get() { state.markTokens(got) } }
         // Only the reply's own errors can be a cut-off: a step's error always ends the run.
         let source = state.session?.plan(request) ?? planner.plan(request)
         let replies = RunReplies.current
@@ -319,11 +319,11 @@ public struct AgentRun: Sendable {
             if let countdown { mark(.countdown, verb: verb, took: Self.ms(countdown), at: at) }
         }
 
-        func markCache(_ counts: PromptCache) {
+        func markTokens(_ counts: TokenCounts) {
             let timing = StepTiming(
                 run: id, date: date, provider: run.planner.provider, model: run.planner.model,
-                live: run.executor.isLive, turn: turn, step: .cache, at: at, prompt: counts.prompt,
-                cached: counts.cached)
+                live: run.executor.isLive, turn: turn, step: .tokens, at: at, prompt: counts.prompt,
+                cached: counts.cached, output: counts.output, thinking: counts.thinking)
             try? run.log?.add(timing)
         }
 
@@ -410,9 +410,18 @@ public struct AgentRun: Sendable {
     }
 }
 
-/// One reply's prompt-cache counts, set from the stream's task and read when the reply ends.
+/// One reply's token counts, set from the stream's task and read when the reply ends.
 private final class CacheCounts: Sendable {
-    private let value = Mutex<PromptCache?>(nil)
-    func set(_ counts: PromptCache) { value.withLock { $0 = counts } }
-    func get() -> PromptCache? { value.withLock { $0 } }
+    private let value = Mutex<TokenCounts?>(nil)
+    /// A later event can add what the model wrote to the prompt's counts (Anthropic's do).
+    func set(_ counts: TokenCounts) {
+        value.withLock { kept in
+            guard var merged = kept else { return kept = counts }
+            if counts.prompt > 0 { (merged.prompt, merged.cached) = (counts.prompt, counts.cached) }
+            merged.output = counts.output ?? merged.output
+            merged.thinking = counts.thinking ?? merged.thinking
+            kept = merged
+        }
+    }
+    func get() -> TokenCounts? { value.withLock { $0 } }
 }
