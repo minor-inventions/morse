@@ -43,11 +43,16 @@ enum Timings {
         /// Whole-run totals: request to each reply's first line, countdowns, `wait` lines.
         var model: Int?
         var countdowns = 0
+        /// How many steps waited on a countdown.
+        var counted = 0
         var waits = 0
         /// Prompt tokens over the run's requests whose provider gave counts, and the part read
         /// from its prompt cache, as a percentage.
         var prompt = 0
         var cached = 0
+        /// What the model wrote over the run, and the part of it spent thinking, in tokens.
+        var output: Int?
+        var thinking: Int?
         var cachePercent: Int? { prompt > 0 ? Int((Double(cached) * 100 / Double(prompt)).rounded()) : nil }
 
         init() {}
@@ -71,10 +76,14 @@ enum Timings {
                 case "first_line":
                     if let since = asked { model = (model ?? 0) + at - since }
                     asked = nil
-                case "cache":
+                case "tokens":
                     prompt += step["prompt"] as? Int ?? 0
                     cached += step["cached"] as? Int ?? 0
-                case "countdown": countdowns += step["took"] as? Int ?? 0
+                    if let written = step["output"] as? Int { output = (output ?? 0) + written }
+                    if let thought = step["thinking"] as? Int { thinking = (thinking ?? 0) + thought }
+                case "countdown":
+                    countdowns += step["took"] as? Int ?? 0
+                    counted += 1
                 case "command" where step["verb"] as? String == "wait": waits += step["took"] as? Int ?? 0
                 default: break
                 }
@@ -96,20 +105,21 @@ enum Timings {
 
         static let columns = [
             "transcript", "observe", "first byte", "first line", "gate", "step", "first step done", "end", "model",
-            "countdowns", "waits", "cached %", "turns",
+            "countdowns", "waits", "cached %", "output tokens", "thinking tokens", "turns",
         ]
         var values: [Int?] {
             [
                 transcript, observe, firstByte, firstLine, gate, step, firstStep, end, model, countdowns, waits,
-                cachePercent, turns,
+                cachePercent, output, thinking, turns,
             ]
         }
 
         var written: String {
-            let parts = zip(Self.columns, values).dropLast(2).compactMap { name, value in
+            let parts = zip(Self.columns, values).dropLast(4).compactMap { name, value in
                 value.map { "\(name) \($0)" }
             }
-            let cache = cachePercent.map { ", \($0)% of \(prompt) prompt tokens cached" } ?? ""
+            var cache = cachePercent.map { ", \($0)% of \(prompt) prompt tokens cached" } ?? ""
+            if let output { cache += ", \(output) written (\(thinking ?? 0) thinking)" }
             return parts.joined(separator: " · ") + " ms\(cache), \(turns) turn\(turns == 1 ? "" : "s") (\(planner))"
         }
 

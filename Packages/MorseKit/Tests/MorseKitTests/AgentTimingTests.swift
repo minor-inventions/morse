@@ -35,7 +35,7 @@ import Testing
         #expect(mode == 0o600)
     }
 
-    @Test("A turn whose provider sent cache counts keeps them, as numbers alone")
+    @Test("A turn whose provider sent token counts keeps them, as numbers alone, merged from each event")
     func cacheCounts() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("morse-do-\(UUID())")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -45,8 +45,10 @@ import Testing
             executor: DryRunExecutor(),
             log: log)
         _ = try await run.run { _ in }
-        let cache = log.load().filter { $0.step == .cache }
-        #expect(cache.count == 1 && cache.first?.prompt == 4000 && cache.first?.cached == 2304)
+        let counts = log.load().filter { $0.step == .tokens }
+        #expect(counts.count == 1)
+        #expect(counts.first?.prompt == 4000 && counts.first?.cached == 2304)
+        #expect(counts.first?.output == 90 && counts.first?.thinking == 64)
         #expect(!(try String(contentsOf: log.url, encoding: .utf8)).contains("news"))
     }
 
@@ -54,7 +56,8 @@ import Testing
         let provider = "Fake", model = "fake"
         func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error> {
             .init {
-                turn.cache?(PromptCache(prompt: 4000, cached: 2304))
+                turn.cache?(TokenCounts(prompt: 4000, cached: 2304))
+                turn.cache?(TokenCounts(prompt: 0, cached: 0, output: 90, thinking: 64))
                 $0.yield("done\n")
                 $0.finish()
             }

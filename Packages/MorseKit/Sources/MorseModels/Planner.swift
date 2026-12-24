@@ -15,11 +15,11 @@ public struct PlannerTurn: Sendable {
     public var corrections: [String]
     /// Told the request's size and how much of it the provider read from its prompt cache,
     /// when the provider says. Counts only.
-    public var cache: (@Sendable (PromptCache) -> Void)?
+    public var cache: (@Sendable (TokenCounts) -> Void)?
 
     public init(
         instructions: String, text: String, frame: Data?, corrections: [String] = [],
-        cache: (@Sendable (PromptCache) -> Void)? = nil
+        cache: (@Sendable (TokenCounts) -> Void)? = nil
     ) {
         self.instructions = instructions
         self.text = text
@@ -37,16 +37,22 @@ public struct PlannerTurn: Sendable {
     }
 }
 
-/// How much of one request the provider read from its prompt cache, in tokens.
-public struct PromptCache: Sendable, Equatable {
+/// One request's size in tokens, as the provider counted it.
+public struct TokenCounts: Sendable, Equatable {
     /// The whole prompt: instructions, text and picture.
     public var prompt: Int
-    /// The part read from the cache.
+    /// The part of the prompt read from the cache.
     public var cached: Int
+    /// What the model wrote, thinking included, when the provider says.
+    public var output: Int?
+    /// The part of `output` spent thinking, when the provider says.
+    public var thinking: Int?
 
-    public init(prompt: Int, cached: Int) {
+    public init(prompt: Int, cached: Int, output: Int? = nil, thinking: Int? = nil) {
         self.prompt = prompt
         self.cached = cached
+        self.output = output
+        self.thinking = thinking
     }
 }
 
@@ -233,8 +239,16 @@ struct ResponsesPlanner: Planner {
         return "morse-" + digest.prefix(8).map { String(format: "%02x", $0) }.joined()
     }
 
-    static func usage(_ turn: PlannerTurn) -> (Int, Int) -> Void {
-        { prompt, cached in turn.cache?(PromptCache(prompt: prompt, cached: cached)) }
+    static func usage(_ turn: PlannerTurn) -> ([String: Any]) -> Void {
+        { counts in
+            guard let prompt = counts["input_tokens"] as? Int else { return }
+            let input = counts["input_tokens_details"] as? [String: Any]
+            let output = counts["output_tokens_details"] as? [String: Any]
+            turn.cache?(
+                TokenCounts(
+                    prompt: prompt, cached: input?["cached_tokens"] as? Int ?? 0,
+                    output: counts["output_tokens"] as? Int, thinking: output?["reasoning_tokens"] as? Int))
+        }
     }
 
     /// ChatGPT effort is resolved when the planner is created. API keys also
@@ -308,7 +322,7 @@ struct AnthropicPlanner: Planner {
             guard let usage = (json["message"] as? [String: Any])?["usage"] as? [String: Any] else { return nil }
             let read = usage["cache_read_input_tokens"] as? Int ?? 0
             let rest = (usage["input_tokens"] as? Int ?? 0) + (usage["cache_creation_input_tokens"] as? Int ?? 0)
-            return StreamEvent(cache: PromptCache(prompt: rest + read, cached: read))
+            return StreamEvent(cache: TokenCounts(prompt: rest + read, cached: read))
         case "content_block_start":
             let text = (json["content_block"] as? [String: Any])?["type"] as? String == "text"
             return text && (json["index"] as? Int ?? 0) > 0 ? StreamEvent(text: "\n") : nil
@@ -316,10 +330,11 @@ struct AnthropicPlanner: Planner {
             guard delta?["type"] as? String == "text_delta" else { return nil }
             return StreamEvent(text: delta?["text"] as? String ?? "")
         case "message_delta":
+            let output = (json["usage"] as? [String: Any])?["output_tokens"] as? Int
             switch delta?["stop_reason"] as? String {
             case "max_tokens": throw AssistantError.cutOff
             case "refusal": throw AssistantError.refused
-            default: return nil
+            default: return output.map { StreamEvent(cache: TokenCounts(prompt: 0, cached: 0, output: $0)) }
             }
         case "message_stop":
             return StreamEvent(ended: true)

@@ -38,6 +38,8 @@ struct Suite {
         var volume: Int?
         /// A right way to do it on the page, and what Morse would say: for the rehearsal.
         var solve: [[String]]?
+        /// `false`: no step may wait on a countdown (nothing that can commit, like Send, ran).
+        var countdown: Bool?
         var answer: String?
 
         init?(_ json: [String: Any]) {
@@ -55,6 +57,7 @@ struct Suite {
             files = json["files"] as? [String: String] ?? [:]
             (page, open, answer) = (json["page"] as? String, json["open"] as? String, json["answer"] as? String)
             volume = json["volume"] as? Int
+            countdown = json["countdown"] as? Bool
             solve = json["solve"] as? [[String]]
         }
     }
@@ -91,7 +94,8 @@ struct Suite {
 
     /// Runs every task `runs` times; true when every run passed.
     func run(
-        runs: Int, only: Set<String>?, held: Bool, decider: String?, drive: Bool, screenOnly: Bool, json: String?
+        runs: Int, only: Set<String>?, held: Bool, decider: String?, effort: String? = nil, drive: Bool,
+        screenOnly: Bool, json: String?
     ) -> Bool {
         let all = load().filter { $0.held == held }
         let unknown = (only ?? []).subtracting(all.map(\.id))
@@ -120,11 +124,12 @@ struct Suite {
         launch(
             app,
             settings: ["-keepHistory", "<false/>"] + (decider.map { ["-decisionModel", $0] } ?? [])
-                + (drive ? ["-doDriveMode", "YES"] : []) + (screenOnly ? ["-doAppControls", "NO"] : []))
+                + (drive ? ["-doDriveMode", "YES"] : []) + (screenOnly ? ["-doAppControls", "NO"] : [])
+                + (effort.flatMap { saved.effortArguments($0) } ?? []))
         defer { finish() }
         print(
             "Suite: \(tasks.count)\(held ? " held-out" : "") tasks × \(runs) runs, decision model: \(used), \(mode) mode"
-        )
+                + (effort.map { ", effort \($0)" } ?? ""))
 
         var results: [Result] = []
         // A system dialog over the page fails every run behind it: the suite stops instead.
@@ -242,7 +247,8 @@ struct Suite {
         if task.escape, !outcome.escaped { result.why.append("no countdown to stop") }
         if let missing = Trace.missing(task.ran, in: outcome.trace) { result.why.append("no \(missing) ran") }
         if let banned = Trace.found(task.never, in: outcome.trace) { result.why.append("\(banned) ran") }
-        let title = outcome.title ?? ""
+        if task.countdown == false, result.row.counted > 0 { result.why.append("a step waited on a countdown") }
+        let title = settledTitle(outcome.title ?? "", matching: task.title)
         if !task.title.isEmpty, !task.title.contains(where: { title.localizedCaseInsensitiveContains($0) }) {
             // Never the title itself: another window's could be a real email's.
             result.why.append("the window's title holds none of \(task.title)")
@@ -276,18 +282,5 @@ extension Suite {
             if frontTitle()?.contains(title) == true { return true }
         }
         return false
-    }
-}
-
-/// Morse's saved preferences, read to label the results.
-struct Saved {
-    let bundle: String
-
-    init(_ bundle: String) { self.bundle = bundle }
-
-    /// The value, or nil when it isn't set.
-    subscript(key: String) -> String? {
-        let value = shell("/usr/bin/defaults", ["read", bundle, key]).trimmingCharacters(in: .whitespacesAndNewlines)
-        return value.isEmpty || value.contains("does not exist") ? nil : value
     }
 }

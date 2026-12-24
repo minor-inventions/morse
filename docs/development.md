@@ -828,9 +828,11 @@ check files, tabs, the volume or what Morse said. It prints passes and unasked c
 task, how many tasks passed every run with the range that number could really be in, and
 each phase from the key's release (transcript, observe, the planner's first byte and first line, the
 gate, the first step) and whole-run totals (time from each request to its reply's first line,
-countdowns, `wait` lines, the share of prompt tokens the provider read from its prompt cache, turns) as
-medians, read from `agent-steps.jsonl`. OpenAI sends its cache counts only with a reply that
-completes, so a turn whose `done` ends the reply early has none. A run that
+countdowns, `wait` lines, the share of prompt tokens the provider read from its prompt cache, the tokens
+the model wrote and the part spent thinking, turns) as medians, read from `agent-steps.jsonl`. OpenAI
+sends its counts only with a reply that completes, so a turn whose `done` ends the reply early has none.
+`--effort low|medium|…` sets the assistant model's thinking effort for that launch only (one the model
+lists), as Settings would. A run that
 fails prints its trace: the planner's lines and what came of each, which only live-test builds
 write, to live-do's own temporary folder, deleted once read. Once a run has read the calendar, the trace
 leaves out the planner's words.
