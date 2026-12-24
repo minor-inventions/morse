@@ -16,17 +16,26 @@ The pill, the chat and the notch are one material (`App/Lit.swift`): black that 
 glass, with no rim, and a soft light around it. `PillBackdrop` in `App/ChatReveal.swift` draws the pill's.
 The glass is Liquid Glass on macOS 26 and later and a tinted material on earlier systems.
 
-- The light is made of small square pixels. It's white. A finished task turns it green and a problem amber,
-  together with the mark and Morse, over 900 ms, and it keeps its color while the glass closes. Pasted text
-  stays white.
+- The light is smooth: a soft glow that rests in the clear glass at the bottom and falls away outside it. It's
+  white. A finished task turns it green and a problem amber, together with the mark and Morse, and it keeps its
+  color while the glass closes. Pasted text stays white.
 - It surrounds the pill. The taller the glass, the less reaches the top, so a full chat has none there.
   The sleeping pill has no light and thinner black.
-- It swells with a voice, by the phrase rather than the syllable. It stops moving three seconds after
-  Morse has nothing to do. `MorseShell/PillLight.swift` holds its color and timing, `App/Lit.metal` draws it.
+- It swells with a voice, by the phrase rather than the syllable, and otherwise holds still: no drift, no sway,
+  no wave. A change of state crosses over in 300 ms (`Look.Motion.settle`). Nothing redraws it unless the voice or
+  what Morse is doing changes. `MorseShell/PillLight.swift` follows the voice and holds the color,
+  `App/LitGlow.swift` crosses over and `App/Lit.metal` draws it. A still dither on its color and edge keeps it
+  from banding on black.
 - Buttons, marks, your messages and dates are the same glass in small, brighter the more there is to press.
   The message field isn't glass.
-- Reduce Motion keeps the light still. Reduce Transparency or Increase Contrast takes the glass and light away:
-  solid black with a white outline, and plain controls. The small lock stays light (`App/PillSurface.swift`).
+- Reduce Motion keeps the light still and changes its color at once. Reduce Transparency or Increase Contrast
+  takes the glass and light away: solid black with a white outline, and plain controls. The small lock stays light (`App/PillSurface.swift`).
+
+Why smooth: Savi picked it on 2026-12-24 over keeping the pixels or moving the light into the rim. The light
+used to be a grid of small square dots, each breathing at its own pace, bent at the corners and redrawn about 25
+times a second. Up close that read as texture crawling on the glass, and on light or busy wallpapers as dirt. A
+still, smooth light removes every one of those at once, and is the calm glow people know from the best Mac
+products.
 
 The voice levels move inside the capsule without resizing its glass.
 
