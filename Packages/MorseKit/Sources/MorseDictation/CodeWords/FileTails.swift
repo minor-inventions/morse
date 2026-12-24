@@ -105,6 +105,8 @@ extension NearMisses {
             ("th", "t"), ("ph", "f"), ("wh", "w"), ("ck", "k"), ("ch", "j"), ("sh", "s"), ("x", "ks"), ("qu", "kw"),
             ("dg", "j"),
         ] {
+            // Few words hold both letters: skip Foundation's slow search in the rest.
+            guard from.utf8.allSatisfy(text.utf8.contains) else { continue }
             text = text.replacingOccurrences(of: from, with: to)
         }
         var out: [Character] = []
