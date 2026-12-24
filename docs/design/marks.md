@@ -159,9 +159,23 @@ stays off its label; a control under 24 pt wide is pointed at in its middle.
 - **Drive mode (D, the takeover).** A 3 pt warm edge round each display with a still glow
   falling inwards, every other window dimmed, and the pill says "Morse has the pointer · move
   the mouse to take over". Drive's click and drag feedback stays `DriveCursor`.
-- **Not yet: C, the live peek.** When the window is covered or on another Space, the pill
-  should open into a small live view of it. That records the window continuously, so it waits
-  for its own PR and privacy review; until then a covered window shows only its uncovered part.
+- **The live peek (C), in Background mode only.** When the lit window is hidden (off screen,
+  minimised, on another Space, under half of it visible, or the cursor's spot covered), a card
+  opens in the bottom-right corner of that window's display, 16 pt in from the usable edges
+  (above the Dock): a live picture of that one window with Morse's cursor drawn on it at 0.65
+  of its size, under a header with the face, "Working in <app>" and "esc esc to stop". The card
+  is 300 pt wide; the picture fits the window into at most 288 × 196 pt, never enlarged, with
+  the same 2 pt warm edge. It opens after 200 ms hidden (two window-list reads) and closes
+  after 300 ms back in sight (three), so a window passing behind another doesn't flash it.
+  Why there: about a fifth of a 1440 pt display across and under a quarter of a 900 pt one
+  high, big enough to see the text being typed, small enough to leave the work alone. The
+  bottom-right corner is far from the pill, which sits centred, and below where notifications
+  arrive, and it's the last place the eye sweeps to. It shows 15 frames a second and stops
+  the moment the window is back, the run ends or you stop it. It never shows in Drive (the
+  takeover already shows the whole screen), and closes at once while a password field has focus
+  or sits in the window. It opens with a 200 ms fade and a grow from 96%, and closes with a
+  150 ms fade; with Reduce Motion it only fades; with Increase Contrast or Reduce Transparency
+  the card is solid with no shadow. Stills: `do-peek-{light,dark,busy,contrast}.png`.
 
 ### Rules
 
@@ -169,7 +183,8 @@ stays off its label; a control under 24 pt wide is pointed at in its middle.
   moves alongside it.
 - Warm ink only for Morse's marks; colors come from `MarkStyle`.
 - The panels take no input. Morse's own pictures leave them out with its other windows. Drive's
-  are also kept out of captures, so its click check never mistakes them for a window on top.
+  are also kept out of captures, so its click check never mistakes them for a window on top,
+  and so is the peek, so a screen share or recording never shows the window it pictures.
 - No edge when a password field sits within 48 pt of the window's edge, and no cursor near one
   or while one has focus.
 - Reduce Motion: the cursor fades from place to place and the click ring fades in place.

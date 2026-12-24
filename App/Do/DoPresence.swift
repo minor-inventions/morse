@@ -6,10 +6,17 @@ import MorseOverlay
 /// cursor in Background mode, the takeover edge in Drive, and the countdown's ring at what
 /// it's about to act on (`CountdownRing`). Each step's activity arrives from
 /// the executor without holding it up; the caret and a focused password field are read here,
-/// off the main thread, before the cursor is drawn.
+/// off the main thread, before the cursor is drawn. A hidden window's live peek is captured
+/// by `WindowFeed`, one window at a time, in memory only.
 @MainActor
 final class DoPresence {
-    private let overlay = WorkOverlay()
+    private let overlay: WorkOverlay = {
+        let overlay = WorkOverlay()
+        overlay.peekSource = { id, pid, pixels, show in
+            WindowFeed.start(window: id, pid: pid, pixels: pixels) { show(PeekFrame($0)) }
+        }
+        return overlay
+    }()
     private let ring = CountdownRing()
     private var listening: Task<Void, Never>? {
         willSet { listening?.cancel() }
@@ -71,3 +78,5 @@ final class DoPresence {
             window: activity.window, secrets: activity.secrets, others: activity.others, password: password)
     }
 }
+
+extension WindowFeed: @retroactive PeekFeed {}
