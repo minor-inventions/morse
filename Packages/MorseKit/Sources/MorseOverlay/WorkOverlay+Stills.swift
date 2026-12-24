@@ -17,7 +17,7 @@
                     }
                 }
             }
-            for scene in [Scene.click, .drive] {
+            for scene in [Scene.click, .drive, .peek] {
                 if let image = still(scene, backdrop: .light, plain: true, scale: scale) {
                     shots.append(("do-\(scene.rawValue)-contrast", image))
                 }
@@ -30,12 +30,14 @@
             return shots
         }
 
-        enum Scene: String, CaseIterable { case click, type, wait, covered, drive }
+        enum Scene: String, CaseIterable { case click, type, wait, covered, peek, drive }
 
         static let desk = CGSize(width: 960, height: 600)
         /// The sample windows, in Accessibility's points (top-left origin), as the mockup placed them.
         static let mail = CGRect(x: 380, y: 96, width: 548, height: 404)
         static let notes = CGRect(x: 28, y: 56, width: 400, height: 420)
+        /// The user's window, pulled over Mail: the peek's scene.
+        static let wideNotes = CGRect(x: 300, y: 60, width: 600, height: 470)
         static let reply = CGRect(x: 760, y: 104, width: 52, height: 22)
         static let field = CGRect(x: 560, y: 360, width: 356, height: 64)
         static let send = CGRect(x: 852, y: 466, width: 60, height: 24)
@@ -46,24 +48,32 @@
             root.addSublayer(Self.backdrop(backdrop))
             let dark = backdrop == .dark
             let mailWindow = window(mail, title: "Inbox", dark: dark, mail: true)
-            let notesWindow = window(notes, title: "Launch checklist", dark: dark, mail: false)
-            let notesFront = scene == .covered
+            let notesFrame = scene == .peek ? wideNotes : notes
+            let notesWindow = window(notesFrame, title: "Launch checklist", dark: dark, mail: false)
+            let notesFront = scene == .covered || scene == .peek
             for layer in notesFront ? [mailWindow, notesWindow] : [notesWindow, mailWindow] { root.addSublayer(layer) }
             let overlay = CALayer()
             overlay.frame = root.bounds
             root.addSublayer(overlay)
             let display = Display(frame: CGRect(origin: .zero, size: desk), scale: scale)
             let mailEntry = WindowList.Entry(id: 1, pid: 1, frame: mail)
-            let notesEntry = WindowList.Entry(id: 2, pid: 2, frame: notes)
+            let notesEntry = WindowList.Entry(id: 2, pid: 2, frame: notesFrame)
             let list = notesFront ? [notesEntry, mailEntry] : [mailEntry, notesEntry]
             let work = WorkOverlay(windows: { list }, displays: { [display] }, every: .seconds(60))
             work.hosts = { _ in overlay }
             work.reduceMotion = { true }
             work.plainLook = { plain }
+            // The peek shows the sample Mail window, drawn alone, as the capture would.
+            let picture = Self.picture(of: window(mail, title: "Inbox", dark: dark, mail: true), scale: scale)
+            work.appName = { _ in "Mail" }
+            work.peekSource = { _, _, _, show in
+                if let picture { show(PeekFrame(picture)) }
+                return nil
+            }
             let others = [reply, field, send]
             work.begin(scene == .drive ? .drive : .background)
             switch scene {
-            case .click, .covered, .drive:
+            case .click, .covered, .peek, .drive:
                 work.act(
                     Step(
                         .click, point: CGPoint(x: reply.midX, y: reply.midY), control: reply, pid: 1, window: mail,
@@ -80,6 +90,8 @@
                         others: others))
                 work.waiting()
             }
+            // A few refreshes: the peek opens once the window has stayed hidden.
+            for _ in 0..<PeekArea.openAfter { work.refresh() }
             if scene == .click || scene == .covered, let host = work.lit?.cursorHost {
                 let local = CGPoint(x: reply.midX, y: desk.height - reply.midY)
                 let ring = CompanionCursor.ring(at: local, style: work.style, scale: scale)
@@ -304,6 +316,16 @@
                 }
             }
             return window
+        }
+
+        /// A sample window on its own, as ScreenCaptureKit gives a single window.
+        static func picture(of window: CALayer, scale: CGFloat) -> CGImage? {
+            window.frame.origin = .zero
+            window.shadowOpacity = 0
+            let holder = CALayer()
+            holder.frame = window.bounds
+            holder.addSublayer(window)
+            return render(holder, scale: scale)
         }
 
         /// The model state, with every animation's end applied: what the frame looks like at rest.

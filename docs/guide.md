@@ -588,6 +588,10 @@ task is done it blinks once and fades. The edge follows the window and stays lit
 steps; a window you bring in front covers it like it covers the window. Nothing is drawn on
 or near a password field. With Increase Contrast or Reduce Transparency the edge is solid
 with no glow; with Reduce Motion the cursor fades from place to place instead of moving.
+If the window is hidden while Morse works in it, behind another window, off screen or on
+another Space, a small live picture of it opens in the bottom-right corner, with Morse’s
+cursor on it and “esc esc to stop”. It closes when the window is back in sight or the task
+ends. Drive mode doesn’t use it.
 
 **Typing instead.** Once you’ve picked a model, choose **Assistant → Open Chat** in Morse
 or click the pill. Both open the same floating chat. To ask
@@ -1084,6 +1088,15 @@ types, where the caret is in the field. It reads no window contents for this, an
 leaves the Mac or goes into logs. The edge and Morse’s cursor are left out of the pictures
 Morse takes, like its other windows.
 
+When that window is hidden, the live picture in the corner is a capture of that one window
+and nothing else, taken only while a Background task runs in it and stopped the moment the
+window is back, the task ends or you stop it. Frames stay in memory: they’re never written to
+disk, logs or traces and never sent to any model (the picture the assistant sees to plan
+its steps is separate and unchanged). Nothing is captured while a password field has focus
+or sits in that window, and never a password manager’s window or Morse’s own. The live
+picture is left out of every screen capture, including your own screen shares and
+recordings. It uses the Screen Recording access Morse already has to see your screen.
+
 Displaying a formatted chat reply doesn’t contact the websites it links to.
 When you click a link, Morse shows the full HTTPS address. If you choose **Open**,
 Morse passes that address to your default browser, which requests the page from
@@ -1148,7 +1161,8 @@ Events Morse adds or moves are changed through macOS on your Mac; your calendar 
 them as it syncs any change. After adding or moving one, Morse sends that model the event's
 title, time and calendar name, so it can tell you what it did. Event text never goes into
 Morse's logs, its step timings (`agent-steps.jsonl` keeps the step's type and timing, and for a
-request to the assistant how many tokens it was and how many the provider read from its cache) or
+request to the assistant how many tokens it was, how many the provider read from its cache and how
+many the model wrote, thinking included) or
 the decision model. The chat keeps the reply like any other.
 
 **Your Gmail.** Morse opens Gmail searches and drafts as web addresses in your default browser,
