@@ -40,7 +40,7 @@ assistant nobody uses daily dies (Humane's pin, OpenAI's Atlas browser).
 1. **Talk to your AI tools.** Dictation that knows which app you're in and writes code
    names, file names and jargon correctly. Pick your own models. This is the habit.
 2. **Show me.** A second key: ask about what's on screen, get a spoken answer, and Morse
-   points at the thing you need. Read-only, so it's safe.
+   points at the thing you need. If the answer isn't there it goes and finds it, changing nothing.
 3. **Do it.** Commands that act: open, file, reply, run, schedule. Through the apps' own
    connections (MCP, Shortcuts, AppleScript) first and clicking around the screen last.
 4. **Make it.** Charts, diagrams, documents and small tools created on the spot, shown

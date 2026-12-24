@@ -26,7 +26,6 @@ public struct AgentRun: Sendable {
     private let appSearch: AppSearch?
     public typealias ShowFiles = @MainActor @Sendable (FileRequest) -> Void
     private let showFiles: ShowFiles?
-    static let remembered = 20
     /// Lines one reply may hold before the run stops it: a turn is a handful of commands,
     /// and a reply that repeats itself would otherwise go on costing (and, live, typing).
     public static let mostLines = 40
@@ -106,7 +105,7 @@ public struct AgentRun: Sendable {
         {
             return ending
         }
-        // Retry an unusable reply once without charging a turn.
+        // Retry an unusable reply once, until a step runs again, without charging a turn.
         var reasked = false
         var turn = 0
         var corrections: [String] = []
@@ -129,6 +128,7 @@ public struct AgentRun: Sendable {
             let observation = try await observer.observe()
             try Task.checkCancellation()
             let took = State.ms(state.clock.now - looking)
+            if let acted { state.compare(acted, observation) }
             state.record(.observe, took: took) { [turn] in .observed(observation, turn: turn, at: $0, took: took) }
             let executor = self.executor
             Task { await executor.prepare(observation) }
@@ -174,6 +174,8 @@ public struct AgentRun: Sendable {
                 guard !reasked else { throw AgentError.nothingPlanned }
                 state.remember("(your reply had no command Morse could run: write commands, one per line)")
             } else {
+                if state.onlyTalks(tally), replies?.finishIfEmpty() != false { return .done(nil) }
+                if tally.performed > 0 { reasked = false }
                 continue
             }
             if tally.performed == 0 {
@@ -281,6 +283,7 @@ public struct AgentRun: Sendable {
         var steps: [String] = []
         /// Commands that ran since the latest user message.
         var performed = 0
+        var memo = Memo()
         /// The planner read calendar events or opened Gmail: the trace leaves its words out.
         var mailOrCalendarRead = false
 
@@ -392,9 +395,6 @@ public struct AgentRun: Sendable {
             }
         }
 
-        mutating func remember(_ step: String) {
-            steps.append("turn \(turn): " + step)
-            if steps.count > AgentRun.remembered { steps.removeFirst(steps.count - AgentRun.remembered) }
-        }
+        mutating func remember(_ step: String) { keep("turn \(turn): " + step) }
     }
 }

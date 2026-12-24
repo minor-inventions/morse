@@ -16,7 +16,7 @@
 // app and on the Mac (Grade.swift). It prints totals by kind, and each phase from key release
 // (transcript, observe, first planner byte, first line, gate, the first step itself) as the
 // median of the runs that passed, from agent-steps.jsonl. `--held-out` runs the tasks no one tunes on
-// and prints totals only. `--check` grades the suite itself, with no Morse (Rehearse.swift).
+// and prints totals only. `--pages N` runs the page tasks hidden, N at once (Pages.swift). `--check` grades the suite itself, with no Morse (Rehearse.swift).
 // `--only id,id` picks tasks; `--decider off|openAI` sets Morse's decision model and `--drive`
 // Drive mode, which moves the real pointer, `--screen-only` leaves apps' own interfaces (the
 // calendar) out so the planner works on screen, all for this launch only (as arguments: nothing
@@ -74,9 +74,21 @@ let runs = option("--runs").flatMap(Int.init) ?? 3
 let only = option("--only").map { Set($0.split(separator: ",").map(String.init)) }
 let decider = option("--decider")
 let jsonPath = option("--json")
+let pages = option("--pages").flatMap(Int.init)
 let expected = option("--expect") ?? (escape ? "stopped" : "finished")
 
 if let app = args.first { AppUnderTest.requireDev(app) }
+if let suitePath, let pages {
+    guard args.count == 1 else {
+        print(
+            "usage: live-do <Morse.app> --suite <file> --pages <how many at once> [--runs N] [--only IDS] [--held-out] [--json FILE]"
+        )
+        exit(2)
+    }
+    let hidden = Pages(
+        suite: Suite(path: suitePath, app: args[0]), folder: folder.appendingPathComponent(UUID().uuidString))
+    exit(hidden.run(runs: max(1, runs), only: only, held: heldOut, width: max(1, pages), json: jsonPath) ? 0 : 1)
+}
 guard AXIsProcessTrusted() else {
     print("This needs Accessibility (to press ⌃⇧Space and Esc) for the app running it.")
     exit(1)

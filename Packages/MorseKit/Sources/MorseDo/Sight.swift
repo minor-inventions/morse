@@ -20,6 +20,8 @@ public struct Sight: Sendable {
     /// Only for local settling. Never used to target input or sent to the planner.
     var settleWindow: CuaWindowRef?
     public var controls: [AppControl]
+    /// The window's own text, in view: compared between looks and to tell controls apart, never sent whole.
+    public var words: [AppControls.Word]
     /// Why something is missing, for the person running it: "no Screen Recording".
     public var gaps: [String]
     /// The controls' Accessibility handles, for acting on `#N`. Nil without controls.
@@ -38,7 +40,8 @@ public struct Sight: Sendable {
 
     public init(
         app: String?, pid: Int32? = nil, window: String? = nil, windowFrame: CGRect? = nil, front: String? = nil,
-        picture: Picture? = nil, controls: [AppControl] = [], gaps: [String] = [], handles: AppControls.Handles? = nil
+        picture: Picture? = nil, controls: [AppControl] = [], words: [AppControls.Word] = [], gaps: [String] = [],
+        handles: AppControls.Handles? = nil
     ) {
         self.windowFrame = windowFrame
         self.app = app
@@ -48,6 +51,7 @@ public struct Sight: Sendable {
         self.front = front
         self.picture = picture
         self.controls = controls
+        self.words = words
         self.gaps = gaps
     }
 

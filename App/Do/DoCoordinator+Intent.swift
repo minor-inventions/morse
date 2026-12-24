@@ -115,7 +115,7 @@ extension DoCoordinator {
                 do {
                     exchange = try await AssistantReply.converse(
                         text, planner: planner, history: history.entries, memory: model.memory(spoken: !fromChat),
-                        apps: await knownApps.names(), mayDraw: fromChat)
+                        apps: await knownApps.names(), mayDraw: fromChat, spoken: !fromChat)
                 } catch { return "I couldn’t finish that answer. Please try again." }
                 guard !Task.isCancelled, model.assistant.selectionRevision == generation, allowed() else {
                     return "Stopped"
@@ -180,7 +180,7 @@ extension DoCoordinator {
         return true
     }
 
-    /// The offered button: the same read-only look or task, now that the user has chosen it. It follows
+    /// The offered button: the same look or task, now that the user has chosen it. It follows
     /// the offer, whose own entry says whether anything before it belongs.
     func look(_ offer: Chat.Choices.Look) {
         guard AppDefaults.launch.acceptsInput, let model, takesRequests, !session.phase.isRunning,

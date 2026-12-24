@@ -58,6 +58,7 @@ public struct MacObserver: Observer {
         if let target, app == nil { throw AgentError.noApp(target) }
         var gaps: [String] = []
         var controls: [AppControl] = []
+        var words: [AppControls.Word] = []
         var windowFrame: CGRect?
         var window: String?
         let handles = AppControls.Handles()
@@ -65,7 +66,7 @@ public struct MacObserver: Observer {
             // Its windows hold what the user said; the capture leaves them out too.
             gaps.append("Morse's own windows are never read")
         } else if let pid = app?.pid, AXIsProcessTrusted() {
-            controls = AppControls.read(pid: pid, into: handles)
+            controls = AppControls.read(pid: pid, into: handles, words: &words)
             // A dropped take's early look stops here: nothing more is read or captured.
             try Task.checkCancellation()
             windowFrame = ScreenReader.windowFrame(pid: pid)
@@ -91,7 +92,7 @@ public struct MacObserver: Observer {
             picture: frame.map {
                 Sight.Picture(jpeg: $0.jpeg, geometry: FrameGeometry(pixels: $0.pixels, display: $0.display))
             },
-            controls: controls, gaps: gaps, handles: controls.isEmpty ? nil : handles)
+            controls: controls, words: words, gaps: gaps, handles: controls.isEmpty ? nil : handles)
         if let candidate, !candidate.isPrivate, candidate.bounds == windowFrame,
             candidate.pid == front?.pid, frame?.display.contains(candidate.bounds) == true
         {

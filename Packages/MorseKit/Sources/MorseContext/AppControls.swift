@@ -15,6 +15,8 @@ public struct AppControl: Sendable, Equatable {
     public let frame: CGRect
     /// A password field: listed so the planner knows it's there, nothing in it read.
     public let secure: Bool
+    /// The text next to it, when its label alone doesn't say which it is (`AppControls.telling`).
+    public internal(set) var beside: [String] = []
 
     public init(number: Int, role: String, label: String?, value: String?, frame: CGRect, secure: Bool = false) {
         self.number = number
@@ -56,7 +58,20 @@ public enum AppControls {
     public static func read(
         pid: Int32, into handles: Handles? = nil, limit: Int = 120, deadline: Duration = .milliseconds(400)
     ) -> [AppControl] {
-        guard pid != getpid(), let window = ScreenReader.focusedWindow(pid: pid) else { return [] }
+        var words: [Word] = []
+        return read(pid: pid, into: handles, words: &words, limit: limit, deadline: deadline)
+    }
+
+    /// `read`, and in `words` the window's plain text in view, at most `limit` pieces, each clipped
+    /// like a label. Controls that share a name come with the text beside them.
+    public static func read(
+        pid: Int32, into handles: Handles? = nil, words: inout [Word], limit: Int = 120,
+        deadline: Duration = .milliseconds(400)
+    ) -> [AppControl] {
+        guard pid != getpid() else { return [] }
+        ScreenReader.wake(pid: pid)
+        guard let window = ScreenReader.focusedWindow(pid: pid) else { return [] }
+        let view = ScreenReader.frame(of: window)
         let ends = ContinuousClock.now.advanced(by: deadline)
         var controls: [AppControl] = []
         var queue = [window]
@@ -77,21 +92,32 @@ public enum AppControls {
                 }
                 continue
             }
-            // Subroles only refine roles in this list, so anything else is never read: most of a
-            // window is groups and text.
+            if role == kAXStaticTextRole, words.count < limit, let text = text(element, in: view) { words.append(text) }
+            // Subroles only refine roles in this list, so nothing is read of the groups most of a
+            // window is.
             if roles[role] != nil, let control = control(element, role: role, number: controls.count + 1) {
                 handles?.keep(element, as: control.number, pid: pid)
                 controls.append(control)
             }
             queue += ScreenReader.children(of: element)
         }
-        return controls
+        return telling(controls, by: words)
     }
 
     /// `element`'s label now, as a read would give it: nil for a secure field or none.
     public static func label(of element: AXUIElement) -> String? {
         guard let (role, secure) = ScreenReader.kind(of: element), !secure else { return nil }
         return control(element, role: role, number: 0)?.label
+    }
+
+    private static func text(_ element: AXUIElement, in view: CGRect?) -> Word? {
+        guard
+            let attributes = ScreenReader.Attributes(
+                element, [kAXValueAttribute, kAXPositionAttribute, kAXSizeAttribute]),
+            let text = attributes.string(kAXValueAttribute), let frame = attributes.frame,
+            view.map(frame.intersects) ?? true
+        else { return nil }
+        return Word(clipped(text), frame: frame)
     }
 
     private static func control(_ element: AXUIElement, role: String, number: Int) -> AppControl? {
@@ -114,7 +140,7 @@ public enum AppControls {
             value: value.map(clipped), frame: frame)
     }
 
-    static func clipped(_ text: String) -> String {
+    package static func clipped(_ text: String) -> String {
         let line = text.replacingOccurrences(of: "\n", with: " ")
         return line.count <= longest ? line : String(line.prefix(longest - 1)) + "…"
     }

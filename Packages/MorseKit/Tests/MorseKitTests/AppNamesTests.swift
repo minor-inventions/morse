@@ -56,7 +56,7 @@ import Testing
         #expect(await known.names() == ["Slack", "Old app"])
     }
 
-    @Test("A computer task asks for the names at each turn; a read-only look never does")
+    @Test("A computer task asks for the names at each turn, and so does a question: it opens apps too")
     func turns() async throws {
         let asked = Mutex(0)
         let planner = ScriptedPlanner(pieces: ["done\n"])
@@ -69,11 +69,11 @@ import Testing
         #expect(planner.asked.withLock { $0.first?.text.contains("Claude") } == true)
         let look = AgentRun(
             task: "what is this", planner: ScriptedPlanner(pieces: ["done\n"]), observer: FixedObserver(),
-            executor: ReviewExecutor(DryRunExecutor()), quick: false,
+            executor: AnswerExecutor(confirm: { _ in true }) { _ in DryRunExecutor() }, quick: false,
             apps: {
                 asked.withLock { $0 += 1 }; return ["Claude"]
             })
         _ = try await look.run { _ in }
-        #expect(asked.withLock { $0 } == 1)
+        #expect(asked.withLock { $0 } == 2)
     }
 }

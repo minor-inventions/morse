@@ -1,17 +1,54 @@
 import Foundation
+import MorseContext
+import MorseDecide
 import MorseDo
 import Testing
 
 @testable import MorseShell
 
 @Suite struct TaskIntentTests {
-    @Test func reviewCannotAct() async throws {
-        let executor = ReviewExecutor(DryRunExecutor())
-        let sight = Sight(app: nil)
-        for command in [AgentCommand.type("hello"), .open(.app("Mail")), .pressControl(2), .focus(1)] {
+    @Test func aQuestionGetsAboutButChangesNothing() async throws {
+        let button = { (number: Int, label: String) in
+            AppControl(
+                number: number, role: "button", label: label, value: nil, frame: .init(x: 0, y: 0, width: 9, height: 9))
+        }
+        let sight = Sight(app: "Mail", controls: [button(1, "Your trip to Leeds"), button(2, "Send")])
+        let executor = answering { _ in true }
+        for command in [
+            AgentCommand.open(.app("Mail")), .open(.gmail(.search("Leeds"))), .pressControl(1), .done("At 7:42"),
+        ] {
+            _ = try await executor.perform(command, on: sight)
+        }
+        for command in [
+            AgentCommand.pressControl(2), .calendar(.add(title: "Trip", start: "today", length: nil)),
+            .open(.gmail(.draft(to: [], subject: "Trip", body: ""))),
+        ] {
             await #expect(throws: StepRefusal.self) { try await executor.perform(command, on: sight) }
         }
-        _ = try await executor.perform(.done("Reviewed"), on: sight)
+    }
+
+    private func answering(_ confirm: @escaping @Sendable (MorseDo.Confirmation) async -> Bool) -> AnswerExecutor {
+        AnswerExecutor(confirm: confirm) { confirm in
+            GatedExecutor(
+                DryRunExecutor(), gate: SafetyGate(decisions: Decisions(model: nil), targets: Nameless()),
+                confirm: confirm)
+        }
+    }
+
+    private struct Nameless: TargetReader {
+        func hit(at point: CGPoint) async -> ScreenReader.Hit? { nil }
+        func focus(pid: Int32) async -> ScreenReader.Hit? { nil }
+    }
+
+    /// Many apps' rows have no name: refusing the click would hide the answer behind them.
+    @Test func aQuestionsUnnamedClickCountsDown() async throws {
+        let area = CGRect(x: 0, y: 0, width: 100, height: 100)
+        let sight = Sight(
+            app: "Mail", picture: .init(jpeg: Data(), geometry: FrameGeometry(pixels: area.size, display: area)))
+        let row = AgentCommand.click(PixelPoint(5, 5), button: .left, count: 1)
+        _ = try await answering { _ in true }.perform(row, on: sight)
+        // Stopped at the countdown: the run ends, it doesn't look for another way.
+        await #expect(throws: AgentError.stopped) { try await answering { _ in false }.perform(row, on: sight) }
     }
 
     @Test func incorrectPredictions() async {

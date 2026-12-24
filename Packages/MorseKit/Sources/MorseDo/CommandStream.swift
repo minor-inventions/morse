@@ -95,7 +95,7 @@ struct ReplyTally {
 
     /// Why `command` must wait for a new look, or nil when it can run now.
     func held(_ command: AgentCommand) -> String? {
-        if command.looks { return stale }
+        if command.looks { return stale ?? (command.pressed.map(pressed.contains) == true ? Self.again : nil) }
         if case .done = command { return doubt ?? unverified }
         if case .say = command { return unverified }
         if case .ask = command { return doubt }
@@ -113,6 +113,14 @@ struct ReplyTally {
         unverified = "check the result on the new screen before claiming success"
     }
 
+    /// What this reply has already pressed. A second press of the same thing waits for a look: most
+    /// are the model saying its step twice, and the ones that aren't cost one more look.
+    private var pressed: Set<AgentCommand.Pressed> = []
+    private static let again = "you already pressed that in this reply"
+    /// The reply told the user something and did nothing else.
+    var onlySpoke: Bool { commands > 0 && spoke == lines }
+    private var spoke = 0
+
     private var needsSettle = false
 
     func settleTarget(_ sight: Sight) -> Sight? {
@@ -128,6 +136,8 @@ struct ReplyTally {
     /// What a step that ran says about the lines after it.
     mutating func ran(_ command: AgentCommand, live: Bool, on sight: Sight) {
         if live && command.acts { needsSettle = true }
+        if live, let target = command.pressed { pressed.insert(target) }
+        if case .say = command { spoke += 1 }
         switch command {
         case .wait:
             // Any pending settle ran during this pause. A later action starts a new one.

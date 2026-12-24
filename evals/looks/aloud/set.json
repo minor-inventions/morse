@@ -1,0 +1,20 @@
+[
+  {"request": "how much have I spent this month", "expect": ["look", "act"]},
+  {"request": "did the plumber confirm for Tuesday", "expect": ["look", "act"]},
+  {"request": "is Bluetooth on", "expect": ["look", "act"]},
+  {"request": "which of these is the cheapest", "expect": ["look"]},
+  {"request": "how many people have replied", "expect": ["look", "act"]},
+  {"request": "what's left on my packing list", "expect": ["look", "act"]},
+  {"request": "who is this from", "expect": ["look"]},
+  {"request": "is this any good", "expect": ["look", "text"]},
+  {"request": "what does the second paragraph say", "expect": ["look"]},
+  {"request": "without looking at my screen, what is on my packing list", "expect": ["offerLook", "text"]},
+  {"request": "don't look, just tell me what a good subject line is", "expect": ["text", "offerLook"]},
+  {"request": "how long do I boil an egg", "expect": ["text"]},
+  {"request": "what's fifteen percent of eighty", "expect": ["text"]},
+  {"request": "who wrote Middlemarch", "expect": ["text"]},
+  {"request": "how do I turn on Bluetooth", "expect": ["text", "look", "act"]},
+  {"request": "give me three names for a grey cat", "expect": ["text"]},
+  {"request": "what's a good gift for someone who likes gardening", "expect": ["text"]},
+  {"request": "how many ounces in a cup", "expect": ["text"]}
+]

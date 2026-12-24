@@ -621,8 +621,11 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   the user has installed. An app chooses its own name, so names over 40 characters are left out. Nothing
   is captured between requests or while a password is in front. The first look waits for local routing after transcription.
   A text-only answer has no observer either. Its model can ask for a look, which
-  Morse runs with the same privacy checks and an executor that refuses all input
-  (`AssistantReply.swift`, `ReviewExecutor.swift`). The model can also
+  Morse runs with the same privacy checks and an executor that may open, scroll, search and press to
+  find the answer. A click on a spot with no name waits on the countdown, as in a task; it refuses every other step
+  the gate would put on one, calendar changes and new email drafts
+  (`AssistantReply.swift`, `AnswerExecutor.swift`). So text on a page can lead a question astray, to another
+  page or a reversible press, as it can a task, but not to a send, delete or payment the gate knows. The model can also
   reply that the user wants something done, which starts a task. Text in the conversation, such as a
   page Morse read aloud earlier, could provoke that wrongly. It can't choose the task: that is
   always the user's latest message, and steps that could send, delete or pay still wait on the
