@@ -833,7 +833,8 @@ The `form` task (two pages, the second slow to load) is the multi-turn one. A ru
 fails prints its trace: the planner's lines and what came of each, which only live-test builds
 write, to live-do's own temporary folder, deleted once read. Once a run has read the calendar, the trace
 leaves out the planner's words. The suite works in a new Chrome
-window that it closes at the end; `--decider` and `--drive` hold for its launch only. A macOS
+window that it closes at the end, and each run of a task with a page starts in a new one, so a
+draft an earlier run left for the user never shows in its tabs; `--decider` and `--drive` hold for its launch only. A macOS
 dialog (a permission or password prompt) covers the page and fails every run behind it, so the
 suite stops when one stays up for 5 s, names the process showing it and its buttons, and leaves
 it for you to answer; it looks through Accessibility, so it can miss one. When it
