@@ -76,7 +76,9 @@ extension DoCoordinator {
             guard let self else { return }
             switch event {
             case .partial(let text): if case .held = take.state { session.listening(text) }
-            case .finished(let result): follow(take.heard(result))
+            case .finished(let result):
+                if case .success(let words) = result { liveTrace()?.heard(words) }
+                follow(take.heard(result))
             case .tooLong: follow(take.tooLong())
             }
         }

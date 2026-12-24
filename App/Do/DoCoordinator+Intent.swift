@@ -119,6 +119,12 @@ extension DoCoordinator {
                     offered.memory = (exchange.change, exchange.recalled)
                 }
                 switch exchange.reply {
+                case .text(let words), .illustrated(let words, _): liveTrace()?.answered(words)
+                case .offerLook: liveTrace()?.answered(AssistantReply.offer)
+                case .offerAct: liveTrace()?.answered(AssistantReply.actOffer)
+                default: break
+                }
+                switch exchange.reply {
                 case .text(let answer):
                     record?.turn.startsTask = intent == .answer
                     return answer

@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- Do it's task suite. A made-up app: nothing here leaves this Mac. -->
+<html lang="en"><meta charset="utf-8"><title>Settings — Test Account</title><link rel="stylesheet" href="app.css">
+<body></body><script src="app.js"></script><script>
+const SECTIONS = ["Profile", "Notifications", "Appearance", "Security"];
+App.start({
+  data: { name: "J. Chen", language: "English", zone: "London", email: true, push: true, weekly: false, size: 14, theme: "Light", twoStep: true, alerts: false },
+  ui: { section: "Profile", name: "J. Chen", saved: false },
+  draw: (ui, data) => `<header><b>Account settings</b></header><div class="split"><nav>${SECTIONS.map(s => `<button class="plain" aria-current="${s === ui.section}" data-do="section|${s}">${s}</button>`).join("")}</nav>
+    <main><h2>${ui.section}</h2>${{ Profile: profile, Notifications: () => toggle("Email notifications", "email") + toggle("Push notifications", "push") + toggle("Weekly summary", "weekly"),
+      Appearance: appearance, Security: () => toggle("Two-step sign-in", "twoStep") + toggle("Sign-in alerts", "alerts") }[ui.section](ui, data)}</main></div>`,
+  on: { section(s) { App.ui.section = s; }, flip(key) { App.data[key] = !App.data[key]; }, theme(t) { App.data.theme = t; }, save() { App.data.name = App.ui.name.trim(); App.ui.saved = true; } },
+});
+function toggle(label, key) { return `<div class="row"><button role="switch" aria-checked="${App.data[key]}" aria-label="${label}" data-do="flip|${key}"></button><span>${label}</span></div>`; }
+function choice(label, key, options) { return `<div class="row"><label for="${key}">${label}</label><select id="${key}" data-set="data/${key}">${options.map(o => `<option ${o === App.data[key] ? "selected" : ""}>${o}</option>`).join("")}</select></div>`; }
+function profile(ui) { return `<div class="row"><label for="name">Display name</label><input id="name" value="${ui.name}" data-set="ui/name" data-enter="save" autocomplete="off"><button class="strong" data-do="save">Save changes</button>${ui.saved ? "<span>Saved</span>" : ""}</div>`
+  + choice("Language", "language", ["English", "French", "Portuguese", "Spanish", "Hindi"]) + choice("Time zone", "zone", ["London", "Lisbon", "New York", "Chicago", "Delhi"]); }
+function appearance(ui, data) { return `<div class="row" role="radiogroup" aria-label="Theme">${["Light", "Dark", "Match system"].map(t => `<button role="radio" aria-checked="${t === data.theme}" data-do="theme|${t}">${t}${t === data.theme ? " ✓" : ""}</button>`).join("")}</div>
+  <div class="row"><label for="size">Text size</label><input id="size" type="range" min="10" max="24" value="${data.size}" data-set="data/size" data-redraw><span>${data.size} pt</span></div>`; }
+</script></html>

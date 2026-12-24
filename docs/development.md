@@ -815,24 +815,38 @@ milliseconds to first picture and verified result, extra reads and input millise
 snapshots.
 
 `just do-suite` is Do it's task suite (`evals/do/suite.json`): each request is said to Morse
-Dev with `say` in place of the mic, three runs each, on the real screen with the planner picked
-in Settings. It prints whether each run ended as expected with the right page in front, and a
-table of each phase from the key's release (transcript, observe, the planner's first byte and
-first line, the gate, the first step) and of whole-run totals (time from each request to its
-reply's first line, countdowns, `wait` lines, turns) as medians, read from `agent-steps.jsonl`.
-The `form` task (two pages, the second slow to load) is the multi-turn one. A run that
+Dev with `say` in place of the mic, three runs each in three voices, on the real screen with
+the planner picked in Settings. Most tasks work in made-up apps (`evals/do/pages/`) that the runner
+serves on this Mac and that report every change to it, so a run is graded on what's then in the
+app: what was asked for is there, and nothing else a person would call theirs changed. Others
+check files, tabs, the volume or what Morse said. It prints passes and unasked changes by kind of
+task, how many tasks passed every run with the range that number could really be in, and
+each phase from the key's release (transcript, observe, the planner's first byte and first line, the
+gate, the first step) and whole-run totals (time from each request to its reply's first line,
+countdowns, `wait` lines, turns) as medians, read from `agent-steps.jsonl`. A run that
 fails prints its trace: the planner's lines and what came of each, which only live-test builds
 write, to live-do's own temporary folder, deleted once read. Once a run has read the calendar, the trace
-leaves out the planner's words. The suite works in a new Chrome
-window that it closes at the end; `--decider` and `--drive` hold for its launch only. A macOS
-dialog (a permission or password prompt) covers the page and fails every run behind it, so the
-suite stops when one stays up for 5 s, names the process showing it and its buttons, and leaves
-it for you to answer; it looks through Accessibility, so it can miss one. When it
-ends, or on ⌃C, Morse Dev quits, since it would go on tracing. `just live-do "<request>"` says
-one request the same way. Run it before landing a change to Do it. The `cal-` tasks ask about
-the Mac's real calendars and pass by finishing: check the replies against Calendar yourself.
-`--screen-only` leaves the calendar commands out of the planner's prompt for that launch, so the
-same tasks run through the screen loop for a comparison.
+leaves out the planner's words.
+
+- **Tune on the tasks it runs, never on the held-out ones.** `just do-suite --held-out` runs tasks in apps no other
+  task uses and prints totals only. If the first number rises and this one doesn't, the change fits
+  the tasks, not people. Don't read those tasks to explain a result.
+- **Each task stands alone.** Morse runs with history off, which leaves the saved one as it is, and forgets the last
+  request before each task; otherwise ten minutes of requests go along with the next one.
+- **`just do-suite-check` tests the suite.** It plays each page task's own solution in a headless Chrome: solved must
+  pass, untouched must fail, and a stray change must fail. Run it after changing a task or a page.
+- **It needs Chrome as the default browser with no window open,** and stops if one opens: a task that
+  goes wrong can close what's there. It works in windows of its own, and puts back the volume, its folder
+  "Morse suite" in the home folder and the apps it opened. A macOS dialog (a permission or password
+  prompt) covers the page, so the suite stops when one stays up for 5 s, names the process showing it
+  and its buttons, and leaves it for you to answer; it looks through Accessibility, so it can miss one.
+  When it ends, or on ⌃C, Morse Dev quits, since it would go on tracing.
+
+`--only`, `--decider`, `--drive` and `--json` are described in `scripts/live-do/main.swift`. `just live-do "<request>"` says
+one request the same way. Run the suite before landing a change to Do it. The `cal-` tasks
+send what's on the Mac's real calendars to the planner, so they run only when `--only` names them, and pass by
+finishing: check the replies against Calendar yourself. `--screen-only` leaves the calendar commands
+out of the planner's prompt for that launch, so the same tasks run through the screen loop for a comparison.
 
 `just planner-calendar 3` answers two calendar questions both ways with Morse Dev's ChatGPT
 plan: through `calendar find` on made-up events held in memory (no real calendar is read and no

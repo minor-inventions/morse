@@ -111,9 +111,15 @@ live-do request *flags: build _live-do
 # Do it's task suite (evals/do/suite.json), live like live-do: each task `--runs N` times (3),
 # then a table of passes and each phase from key release (transcript, observe, first planner
 # byte, first line, gate, the step) as medians. `--only gmail,reply`, `--decider off|openAI`,
-# `--json <file>`. Opens pages in the default browser; uses the planner picked in Settings.
+# `--json <file>`. `--held-out` runs the tasks nobody tunes on, totals only. Works in Chrome windows of
+# its own; uses the planner picked in Settings.
 do-suite *flags: build _live-do
     scripts/app-lock.sh .build/live-do "{{app}}" --suite evals/do/suite.json {{flags}}
+
+# Is the suite itself right? Plays each page task's own solution in a headless Chrome and grades it:
+# solved passes, untouched fails, a stray change fails. No Morse, no model, nothing on screen.
+do-suite-check: _live-do
+    .build/live-do --suite evals/do/suite.json --check
 
 _live-do:
     swiftc -o .build/live-do scripts/live-test/AppUnderTest.swift scripts/live-do/*.swift
