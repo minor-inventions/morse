@@ -141,6 +141,12 @@ struct ReplyTally {
         case .calendar(.find):
             // Its events reach the planner only in the next turn.
             doubt = doubt ?? "it came before the calendar's events were read"
+        case .open(.gmail(.draft)) where live:
+            // Gmail may show its sign-in page instead: the draft is ready only once it's seen.
+            needsSettle = true
+            stale = "open changed the screen"
+            leftWindow = true
+            doubt = doubt ?? "the Gmail draft hasn't been seen yet"
         case .open where live:
             needsSettle = true
             stale = "open changed the screen"

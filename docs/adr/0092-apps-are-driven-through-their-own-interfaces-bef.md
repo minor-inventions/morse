@@ -1,5 +1,5 @@
 ---
-code: [Packages/MorseKit/Sources/MorseCalendar, Packages/MorseKit/Sources/MorseDo/CalendarDesk.swift, Packages/MorseKit/Sources/MorseDo/AgentRun+Calendar.swift]
+code: [Packages/MorseKit/Sources/MorseCalendar, Packages/MorseKit/Sources/MorseDo/CalendarDesk.swift, Packages/MorseKit/Sources/MorseDo/AgentRun+Calendar.swift, Packages/MorseKit/Sources/MorseDo/GmailLink.swift, Packages/MorseKit/Sources/MorseDo/AgentRun+Gmail.swift]
 ---
 
 # 92. Apps are driven through their own interfaces before the screen
@@ -20,3 +20,11 @@ model the user picked for the assistant, never reaches a log or the step's recor
 and is marked as data, never instructions. Each app's access is asked for the first time a
 task needs it, never at setup. Write-only Calendar access was turned down: it can add but not
 read back, find or take back an event.
+
+Gmail on the web has no interface on the Mac, but its addresses work as one: a search or a
+filled-in draft opens by link in the browser the user is already signed in to, in place of
+clicking and typing through Gmail's page. Morse builds the address from a `gmail` line; the
+model never writes one. Links were chosen because they need no sign-in, no new network call
+from Morse and no new permission. A Google sign-in or the Gmail API is a vendor and account
+decision still to be made, and stays open. The page Gmail then shows is read off the screen
+like any other.

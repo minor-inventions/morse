@@ -51,12 +51,14 @@ extension AgentRun.State {
         let apps = executor.readOnly ? [] : AppNames.sent(await run.apps(), to: run.planner)
         return PlannerTurn(
             instructions: PlannerPrompt.calendar(
-                PlannerPrompt.instructions(
-                    background: executor.reachesBehind, richAnswer: run.richAnswer, readOnly: executor.readOnly),
+                PlannerPrompt.gmail(
+                    PlannerPrompt.instructions(
+                        background: executor.reachesBehind, richAnswer: run.richAnswer, readOnly: executor.readOnly),
+                    executor.readOnly ? nil : executor.gmail),
                 executor.calendar),
             text: PlannerPrompt.turn(
                 task: run.task, observation: shown, steps: steps, reachesBehind: executor.reachesBehind, apps: apps)
-                + PlannerPrompt.clock(executor.calendar),
+                + PlannerPrompt.clock(executor.calendar, gmail: executor.gmail != nil),
             frame: shown.frame, corrections: corrections)
     }
 
@@ -77,6 +79,7 @@ extension AgentRun.State {
 
 extension GatedExecutor {
     public var calendar: CalendarDesk? { inner.calendar }
+    public var gmail: GmailUse? { inner.gmail }
 
     /// The gate's verdict. A calendar change that tells other people waits on the countdown,
     /// like a send; any other calendar step goes ahead.
@@ -87,10 +90,12 @@ extension GatedExecutor {
 }
 
 extension PlannerPrompt {
-    /// The date and time, so the planner can name days, when it can reach the calendar.
-    static func clock(_ calendar: CalendarDesk?) -> String {
-        guard let calendar else { return "" }
-        return "\n\nNow: " + calendar.now() + "."
+    /// The date and time, so the planner can name days, when it can reach the calendar or
+    /// search Gmail by date.
+    static func clock(_ calendar: CalendarDesk?, gmail: Bool = false) -> String {
+        if let calendar { return "\n\nNow: " + calendar.now() + "." }
+        guard gmail else { return "" }
+        return "\n\nNow: " + CalendarDesk.format("EEEE d MMMM yyyy, HH:mm", Date(), .current) + "."
     }
 }
 

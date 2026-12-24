@@ -31,6 +31,10 @@ public struct MacObserver: Observer {
                 return app.lowercased() == "claude code" ? Opener.claudeID : app
             case .web(let url), .mail(let url):
                 return NSWorkspace.shared.urlForApplication(toOpen: url).flatMap { Bundle(url: $0)?.bundleIdentifier }
+            case .gmail(let link):
+                return NSWorkspace.shared.urlForApplication(toOpen: link.url).flatMap {
+                    Bundle(url: $0)?.bundleIdentifier
+                }
             }
         }
         if let app { self.opened.app.withLock { $0 = app } }

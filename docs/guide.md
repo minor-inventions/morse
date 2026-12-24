@@ -552,6 +552,18 @@ Moving one that other people are invited to, or taking the move back, tells them
 on the same 3-second countdown as a send, which Esc stops. Morse
 doesn't delete events or invite people: it opens the event in Calendar for you to do that.
 
+**Your Gmail.** If you read mail in Gmail in your browser, say "find the emails from Dana this
+week" and Morse opens that search in Gmail, in a new tab of your default browser, then reads the
+results off the screen. "Email ari@example.com that Friday works" opens a new Gmail draft with
+the address, subject and text filled in. Morse never sends it: you read it and press Send. When
+you name someone without an address, Morse leaves To empty, types the name into it and picks
+Gmail's suggestion. Morse says the draft is ready only once it sees it on screen; if Gmail asks
+you to sign in, Morse tells you. Morse uses the first Gmail account your browser is signed in
+to and has no Google sign-in of its own; for another of your accounts, it works in that account
+on screen. Morse tells which mail you use by whether the Mail app is running: while
+it is, Morse takes Mail as your mail app and uses Gmail only when you say "Gmail"; while it
+isn't, every email request goes to Gmail.
+
 **Asking how.** Ask how to do something ("how do I share this?", "where's the export
 button?") and Morse shows you instead of doing it: it circles, points at, highlights or draws
 an arrow to what to use on screen, one mark at a time, and answers in a sentence or two in the
@@ -1137,6 +1149,13 @@ them as it syncs any change. After adding or moving one, Morse sends that model 
 title, time and calendar name, so it can tell you what it did. Event text never goes into
 Morse's logs, its step timings (`agent-steps.jsonl` keeps the step's type and timing only) or
 the decision model. The chat keeps the reply like any other.
+
+**Your Gmail.** Morse opens Gmail searches and drafts as web addresses in your default browser,
+which loads them from Google with your own sign-in, as if you'd typed them. The address holds the
+search words, or the draft's recipients, subject and text (at most 2,000 characters), so your
+browser's history keeps it. Morse doesn't call Google itself. What the Gmail page then shows
+reaches the assistant model as any screen does. The search words and drafts never go into
+Morse's logs or step timings.
 
 **File search** has separate storage. When you open setup, Morse checks which
 standard folders exist. It also looks for project markers up to two levels inside

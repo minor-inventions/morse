@@ -26,6 +26,12 @@ extension DoCoordinator {
             ? calendar : nil
     }
 
+    /// Gmail in the browser for a request, unless app controls are off for this launch. The Mail
+    /// app open means it holds the user's mail: Gmail then only when the request names it.
+    var appGmail: GmailUse? {
+        appCalendar == nil ? nil : GmailUse.current()
+    }
+
     /// The active canvas already had a chance to consume a control command.
     func routeRequest(
         _ text: String, fromChat: Bool, model: AppModel, planner: any Planner,

@@ -33,6 +33,13 @@ public struct Opener: Sendable {
         case .mail(let url):
             try await workspace.open(url)
             return "started a draft in the default mail app"
+        case .gmail(let link):
+            try await workspace.open(link.url)
+            // Never the search words or the draft: they can name people.
+            switch link {
+            case .search: return "opened a Gmail search in the default browser"
+            case .draft: return "opened a Gmail draft in the default browser, not sent"
+            }
         case .app(let written):
             if let refusal = Self.refusal(written) { throw StepRefusal(refusal) }
             let name = Self.appName(written)
