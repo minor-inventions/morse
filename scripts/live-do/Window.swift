@@ -83,6 +83,17 @@ struct BrowserWindow {
         sleep(ms: 300)
     }
 
+    /// `covered()`, once `seconds` have passed without it clearing: another session's window often leaves by itself.
+    func covered(for seconds: Int) -> String? {
+        var other = covered()
+        for _ in 0..<seconds where other != nil {
+            sleep(ms: 1000)
+            other = covered()
+        }
+        if other == nil { raise() }
+        return other
+    }
+
     /// The app whose window floats over a good part of this one, raised or not: Morse would see that instead.
     func covered() -> String? {
         let shown = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)

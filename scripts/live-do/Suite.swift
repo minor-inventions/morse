@@ -179,6 +179,8 @@ struct Suite {
             desk.putBack()
             browserWindow?.close()
             browserWindow = nil
+            // Left running, it would take the next task's sites in place of the user's own browser.
+            BrowserWindow.quitSignedOut()
             // The ending shows for 3 s before Morse goes idle and takes the next request.
             sleep(ms: 3500)
         }
@@ -187,7 +189,7 @@ struct Suite {
             return failed("no window of the suite's own: is Chrome the default browser?")
         }
         browserWindow?.raise()
-        if let other = browserWindow?.covered() { return failed("\(other) floats over the page: hide it") }
+        if let other = browserWindow?.covered(for: 300) { return failed("\(other) floats over the page: hide it") }
         guard desk.set() else { return failed("what it starts from never came to the front") }
         let runID = UUID().uuidString
         if let page = task.page {
