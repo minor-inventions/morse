@@ -43,8 +43,6 @@ public enum AppControls {
     ]
     /// Longest label or value passed on, in characters.
     static let longest = 80
-    /// The most controls read from one window.
-    public static let most = 120
 
     /// The Accessibility role behind a plain role name, for rules that read roles: a subrole's
     /// name gives its subrole ("tab" is AXTabButton).
@@ -56,7 +54,7 @@ public enum AppControls {
     /// control's Accessibility handle in `handles` (if given) for acting on it by number later
     /// in the turn. Empty without Accessibility, for Morse itself, or with no window.
     public static func read(
-        pid: Int32, into handles: Handles? = nil, limit: Int = most, deadline: Duration = .milliseconds(400)
+        pid: Int32, into handles: Handles? = nil, limit: Int = 120, deadline: Duration = .milliseconds(400)
     ) -> [AppControl] {
         guard pid != getpid(), let window = ScreenReader.focusedWindow(pid: pid) else { return [] }
         let ends = ContinuousClock.now.advanced(by: deadline)

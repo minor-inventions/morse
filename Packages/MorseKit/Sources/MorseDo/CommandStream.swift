@@ -81,8 +81,6 @@ public struct CommandStream: Sendable {
 struct ReplyTally {
     var lines = 0
     var commands = 0
-    /// A command placed by the picture's pixels, not by a control's number.
-    var pointed = false
     /// Commands that ran.
     var performed = 0
     /// UTF-8 bytes received.
@@ -159,16 +157,6 @@ struct ReplyTally {
             {
                 leftWindow = true
             }
-        default: break
-        }
-    }
-}
-
-extension ReplyTally {
-    mutating func count(_ command: AgentCommand) {
-        commands += 1
-        switch command {
-        case .move, .click, .double, .drag, .scroll, .show: pointed = true
         default: break
         }
     }

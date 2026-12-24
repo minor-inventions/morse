@@ -43,9 +43,6 @@ extension AgentRun.State {
         async throws -> PlannerTurn
     {
         var shown = observation
-        if !PlannerTrial.sendsPicture(turn: turn, pointed: pointed, controls: observation.controls.count) {
-            shown.picture = nil
-        }
         if let pending = line {
             line = nil
             if try await lookUp(pending, on: observation) { shown.picture = nil }

@@ -139,7 +139,7 @@ public struct AgentRun: Sendable {
             }
             let request = try await state.request(observation, corrections: corrections, lookingUp: &lookedUp)
             let reply = try await read(request, on: observation, state: &state)
-            (acted, state.pointed) = (reply.tally.settleTarget(observation), reply.tally.pointed)
+            acted = reply.tally.settleTarget(observation)
             if case .finished(let summary) = reply.outcome { return .done(summary) }
             if case .asked(let question, let choices) = reply.outcome { return .asked(question, choices: choices) }
             // A correction or refusal abandons the stream. Never reuse its tail on a fresh look.
@@ -193,6 +193,7 @@ public struct AgentRun: Sendable {
         var lined = false
         var tally = ReplyTally()
         var outcome = Outcome.next
+        // The provider's counts arrive with the reply (OpenAI's only once it completes).
         let (request, counts) = CacheCounts.attach(to: request)
         defer { counts.get().map(state.markTokens) }
         // Only the reply's own errors can be a cut-off: a step's error always ends the run.
@@ -280,7 +281,6 @@ public struct AgentRun: Sendable {
         var steps: [String] = []
         /// Commands that ran since the latest user message.
         var performed = 0
-        var pointed = false  // The last reply placed a step by its pixels (`PlannerTrial`).
         /// The planner read calendar events or opened Gmail: the trace leaves its words out.
         var mailOrCalendarRead = false
 
@@ -342,7 +342,7 @@ public struct AgentRun: Sendable {
                 if AgentCommand.meant(text) { tally.stale = tally.stale ?? "a step before it couldn't be read" }
                 return .next
             case .command(let command, let text):
-                tally.count(command)
+                tally.commands += 1
                 if let reason = tally.held(command) {
                     let refusal = StepRefusal("held back: \(reason), so Morse looks again first")
                     record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
