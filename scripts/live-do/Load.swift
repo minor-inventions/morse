@@ -4,7 +4,7 @@ import Foundation
 
 enum Load {
     /// Waiting work per core, over the last minute, past which a run isn't counted.
-    static let most = 6.0
+    static let most = 12.0
 
     static var now: Double {
         var average = [0.0]

@@ -144,13 +144,13 @@ struct Suite {
                     print("Stopped: this Mac stayed too busy to test fairly. Run it again when it's free.")
                     break suite
                 }
-                guard startFresh() else {
+                guard startFresh(alone: task.page != nil) else {
                     print("Morse didn't clear its last request, so tasks would leak into each other. Build it again.")
                     return false
                 }
                 var result = one(task, attempt: attempt, server: server)
                 // Swamped part way: once more when there's room, and only that run counts.
-                if Load.now > Load.most, Load.settles(within: 90), startFresh() {
+                if Load.now > Load.most, Load.settles(within: 90), startFresh(alone: task.page != nil) {
                     print("\(held ? "a task" : task.id): again, the Mac was too busy")
                     result = one(task, attempt: attempt, server: server)
                 }
@@ -174,7 +174,7 @@ struct Suite {
     private func one(_ task: Task, attempt: Int, server: PageServer) -> (result: Result, trace: [[String: Any]]) {
         let desk = Desk(task)
         // A window of its own each time: nothing an earlier task left open is on screen.
-        browserWindow = task.files.isEmpty ? BrowserWindow.open() : nil
+        browserWindow = task.files.isEmpty ? BrowserWindow.open(signedOut: task.page != nil) : nil
         defer {
             desk.putBack()
             browserWindow?.close()
@@ -187,16 +187,17 @@ struct Suite {
             return failed("no window of the suite's own: is Chrome the default browser?")
         }
         browserWindow?.raise()
+        if let other = browserWindow?.covered() { return failed("\(other) floats over the page: hide it") }
         guard desk.set() else { return failed("what it starts from never came to the front") }
         let runID = UUID().uuidString
         if let page = task.page {
-            shell("/usr/bin/open", [server.address(page, run: runID, turn: attempt)])
+            browserWindow?.load(server.address(page, run: runID, turn: attempt))
             // The request acts on what's in front: never on a real page left there.
             guard Self.inFront(here.appendingPathComponent(page)) else {
                 return failed("\(page) never came to the front")
             }
             for (n, tab) in task.tabs.enumerated() {
-                shell("/usr/bin/open", [server.address(tab, run: "\(runID)-\(n)", turn: attempt)])
+                browserWindow?.load(server.address(tab, run: "\(runID)-\(n)", turn: attempt))
                 guard Self.inFront(here.appendingPathComponent(tab)) else {
                     return failed("\(tab) never came to the front")
                 }

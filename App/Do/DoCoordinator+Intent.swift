@@ -20,6 +20,9 @@ extension DoCoordinator {
     /// The calendar for a request: none with `just do-suite --screen-only`, which measures the
     /// same tasks on screen, for that launch only.
     var appCalendar: CalendarDesk? {
+        #if DEBUG || LIVE_TEST
+            if model?.liveTestAlone == true { return nil }
+        #endif
         // A launch argument arrives as the text "NO", which only `bool(forKey:)` reads.
         let settings = AppDefaults.shared
         return settings.object(forKey: "doAppControls") == nil || settings.bool(forKey: "doAppControls")

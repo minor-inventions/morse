@@ -842,7 +842,9 @@ leaves out the planner's words.
   request before each task; otherwise ten minutes of requests go along with the next one.
 - **`just do-suite-check` tests the suite.** It plays each page task's own solution in a headless Chrome: solved must
   pass, untouched must fail, and a stray change must fail. Run it after changing a task or a page.
-- **It waits for a free Mac.** When other work piles up past six times the cores, it waits (up to 90 min) and
+- **Made-up apps never lead to real ones.** Their tasks run in a Chrome of their own, signed in to nothing, and Morse
+  can't open another app, site, calendar or Gmail until the next task: "reply to Ana and send it" must not find a real inbox.
+- **It waits for a free Mac.** When other work piles up past twelve times the cores, it waits (up to 90 min) and
   runs again the task that was cut across.
 - **It needs Chrome as the default browser with no window open,** and stops if one opens: a task that
   goes wrong can close what's there. It works in windows of its own, and puts back the volume, its folder

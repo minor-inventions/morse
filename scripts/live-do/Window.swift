@@ -9,6 +9,9 @@ nonisolated(unsafe) var browserWindow: BrowserWindow?
 struct BrowserWindow {
     let pid: pid_t
     let window: AXUIElement
+    let browser: URL
+    /// The arguments that reach this window's Chrome: its own folder, when signed out.
+    let arguments: [String]
 
     /// Browsers that take `--new-window`: Chrome and other Chromium browsers.
     static let chromium: Set<String> = [
@@ -19,25 +22,39 @@ struct BrowserWindow {
     /// A new window of the default browser, or nil when that isn't a Chromium browser or no
     /// window showed up within 10 s. It opens on a page of live-do's own with a title no other
     /// window has, and only a window showing that title is taken: never a window Chrome
-    /// restored, or one of the user's.
-    static func open() -> BrowserWindow? {
+    /// restored, or one of the user's. `signedOut`: a Chrome with a folder of its own, so a task in a made-up
+    /// app that wanders off finds none of the user's accounts.
+    static func open(signedOut: Bool) -> BrowserWindow? {
         guard let browser = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!),
             let id = Bundle(url: browser)?.bundleIdentifier, chromium.contains(id)
         else { return nil }
         let marker = "Morse suite window \(UUID().uuidString)"
         let page = folder.appendingPathComponent("window.html")
         guard (try? Data("<title>\(marker)</title>".utf8).write(to: page)) != nil else { return nil }
-        shell("/usr/bin/open", ["-na", browser.path, "--args", "--new-window", page.absoluteString])
+        let arguments =
+            signedOut
+            ? ["--user-data-dir=\(profile.path)", "--no-first-run", "--no-default-browser-check"] : []
+        shell("/usr/bin/open", ["-na", browser.path, "--args"] + arguments + ["--new-window", page.absoluteString])
         for _ in 0..<20 {
             sleep(ms: 500)
-            guard let pid = NSRunningApplication.runningApplications(withBundleIdentifier: id).first?.processIdentifier
-            else { continue }
-            if let mine = windows(of: pid).first(where: { title(of: $0)?.contains(marker) == true }) {
-                return BrowserWindow(pid: pid, window: mine)
+            for running in NSRunningApplication.runningApplications(withBundleIdentifier: id) {
+                let pid = running.processIdentifier
+                if let mine = windows(of: pid).first(where: { title(of: $0)?.contains(marker) == true }) {
+                    return BrowserWindow(pid: pid, window: mine, browser: browser, arguments: arguments)
+                }
             }
         }
         return nil
     }
+
+    /// The signed-out Chrome's folder, gone with live-do's own at the end.
+    private static let profile = folder.appendingPathComponent("suite-chrome")
+
+    /// Quits the signed-out Chrome.
+    static func quitSignedOut() { shell("/usr/bin/pkill", ["-f", "user-data-dir=\(profile.path)"]) }
+
+    /// Opens a page in a tab of this window's Chrome.
+    func load(_ address: String) { shell("/usr/bin/open", ["-na", browser.path, "--args"] + arguments + [address]) }
 
     /// The browser windows open besides the suite's own. A request that goes wrong can close or change
     /// what's in them, and Morse sends its planner a picture of the screen: the suite never runs over any.
@@ -66,6 +83,31 @@ struct BrowserWindow {
         sleep(ms: 300)
     }
 
+    /// The app whose window floats over a good part of this one, raised or not: Morse would see that instead.
+    func covered() -> String? {
+        let shown = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+        // One as large as a screen is a system overlay, clear but for its own controls.
+        let screens = NSScreen.screens.map(\.frame.size)
+        var above: [(owner: String, frame: CGRect)] = []
+        for one in shown as? [[String: Any]] ?? [] {
+            guard let owner = one[kCGWindowOwnerName as String] as? String,
+                let bounds = one[kCGWindowBounds as String] as? NSDictionary,
+                let frame = CGRect(dictionaryRepresentation: bounds)
+            else { continue }
+            guard one[kCGWindowOwnerPID as String] as? pid_t == pid, frame.width > 400 else {
+                if (one[kCGWindowAlpha as String] as? Double ?? 1) > 0.1 { above.append((owner, frame)) }
+                continue
+            }
+            // Front to back: everything so far is over the browser's window.
+            return above.first {
+                let shared = $0.frame.intersection(frame)
+                return $0.owner != AppUnderTest.process && !screens.contains($0.frame.size)
+                    && shared.width * shared.height > frame.width * frame.height * 0.1
+            }?.owner
+        }
+        return nil
+    }
+
     /// How many tabs it holds, as Chrome lists them to Accessibility.
     func tabs() -> Int {
         func count(_ element: AXUIElement, _ depth: Int) -> Int {
@@ -84,11 +126,13 @@ struct BrowserWindow {
     /// Closes another app's window by its title: one the suite opened.
     static func close(in pid: pid_t, titled wanted: String) {
         guard let found = windows(of: pid).first(where: { title(of: $0) == wanted }) else { return }
-        BrowserWindow(pid: pid, window: found).close()
+        close(found)
     }
 
     /// Closes the window with its close button, and every tab in it.
-    func close() {
+    func close() { Self.close(window) }
+
+    private static func close(_ window: AXUIElement) {
         var button: CFTypeRef?
         guard AXUIElementCopyAttributeValue(window, kAXCloseButtonAttribute as CFString, &button) == .success,
             let button

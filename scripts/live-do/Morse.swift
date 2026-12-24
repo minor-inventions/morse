@@ -109,11 +109,12 @@ func launch(_ app: String, settings: [String] = []) {
 }
 
 /// Clears what Morse remembers of the requests before (AppModel+Testing): each task stands alone.
-/// False when it didn't, as with history on or an older build.
-func startFresh() -> Bool {
+/// `alone`: Morse then opens no other app, site or calendar until the next task. False when it
+/// didn't, as with history on or an older build.
+func startFresh(alone: Bool) -> Bool {
     let since = Date()
     DistributedNotificationCenter.default().postNotificationName(
-        .init("fyi.savi.morse.live-test.fresh"), object: nil, userInfo: nil, deliverImmediately: true)
+        .init("fyi.savi.morse.live-test.fresh"), object: alone ? "alone" : nil, userInfo: nil, deliverImmediately: true)
     for _ in 0..<10 {
         sleep(ms: 300)
         if !morseLog(containing: "live test: started fresh", since: since).isEmpty { return true }
@@ -126,6 +127,7 @@ func startFresh() -> Bool {
 func finish() {
     browserWindow?.close()
     browserWindow = nil
+    BrowserWindow.quitSignedOut()
     if let launchedProcess { shell("/usr/bin/pkill", ["-x", launchedProcess]) }
     try? FileManager.default.removeItem(at: folder)
 }
