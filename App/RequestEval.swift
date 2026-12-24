@@ -19,6 +19,8 @@
             let earlier: [[String]]?
             /// Minutes since the last of `earlier`.
             let ago: Double?
+            /// False for everyday words that must not open one of `ImaginaryMac.others`.
+            let opens: Bool?
         }
 
         private struct Row: Encodable, Sendable {
@@ -37,7 +39,8 @@
             let runs = ProcessInfo.processInfo.environment["MORSE_REQUEST_RUNS"].flatMap(Int.init) ?? 1
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                let mine = URL.applicationSupportDirectory.appending(path: "Morse/Recordings/requests.json")
+                let own = set.lastPathComponent == "set.json" ? "requests.json" : "requests-" + set.lastPathComponent
+                let mine = URL.applicationSupportDirectory.appending(path: "Morse/Recordings/" + own)
                 var cases = try JSONDecoder().decode([Case].self, from: Data(contentsOf: set))
                 var real: Set<String> = []
                 if FileManager.default.fileExists(atPath: mine.path) {
@@ -104,7 +107,8 @@
             case .continueAction: (got, task) = ("act", follow())
             case .answer, .followUp, .clarify:
                 switch try? await AssistantReply.converse(
-                    item.request, planner: planner, history: history.entries, memory: .init(.on), mayDraw: true
+                    item.request, planner: planner, history: history.entries, memory: .init(.on),
+                    apps: ImaginaryMac.sent, mayDraw: true
                 ).reply {
                 case .text(let text):
                     let table = RichReply(text).blocks.contains { if case .table = $0 { true } else { false } }
@@ -122,41 +126,56 @@
                 let mac = ImaginaryMac(wanted: item.does ?? [])
                 let agent = AgentRun(
                     task: task, planner: planner, observer: mac, executor: mac, turns: 3,
-                    quick: route == .local || QuickCommand.parse(item.request) != nil, richAnswer: true)
+                    quick: route == .local || QuickCommand.parse(item.request) != nil, richAnswer: true,
+                    apps: { ImaginaryMac.sent })
                 let ending = try? await agent.run { _ in }
                 if case .asked = ending, item.expect.contains("ask") { got = "ask" }
                 words = mac.said
-                aimed = mac.reached
+                aimed = mac.reached && (item.opens != false || !mac.openedOther)
             }
             let ms = Int((start.duration(to: .now) / .milliseconds(1)).rounded())
             return Row(
                 id: item.id, group: item.group, kind: item.kind, request: item.request,
                 expect: item.expect, run: run,
                 route: route.rawValue, got: got, plan: words, ms: ms,
-                passed: item.expect.contains(got) && (got != "act" || aimed))
+                passed: (item.opens == false || item.expect.contains(got)) && (got != "act" || aimed))
         }
     }
 
     /// A Mac with an empty screen and a fixed set of apps. It writes down what a plan would do and
     /// ends it as soon as it has aimed at the right thing.
     private final class ImaginaryMac: Observer, CommandExecutor {
-        static let apps = [
-            "google chrome", "chrome", "safari", "slack", "messages", "mail", "notes", "calendar", "reminders", "music",
-            "spotify", "notion", "figma", "discord", "zoom", "zoom.us", "facetime", "terminal", "activity monitor",
-            "system settings", "maps", "photos", "finder", "textedit", "preview", "app store",
+        static let apps =
+            [
+                "google chrome", "chrome", "safari", "slack", "messages", "mail", "notes", "calendar", "reminders",
+                "music",
+                "spotify", "notion", "figma", "discord", "zoom", "zoom.us", "facetime", "terminal", "activity monitor",
+                "system settings", "maps", "photos", "finder", "textedit", "preview", "app store", "keynote", "clock",
+            ] + others.map { $0.lowercased() }
+        /// The ones whose names go with a request, as in the app. The same list as evals/assistant-apps.txt.
+        static let others = [
+            "1Password", "Anki", "Arc", "Audacity", "Bear", "Blender", "Claude", "Craft", "Cursor", "Discord",
+            "Docker", "Evernote", "Fantastical", "Figma", "Firefox", "Framer", "Ghostty", "GitHub Desktop",
+            "Google Chrome", "Linear", "Loom", "Microsoft Excel", "Microsoft Word", "Miro", "Notion",
+            "Obsidian", "Postman", "Raycast", "Signal", "Sketch", "Slack", "Spotify", "Superhuman", "TablePlus",
+            "Telegram", "Things", "Todoist", "Tuple", "VLC", "Warp", "WhatsApp", "Zed", "Zoom",
         ]
+        /// `MORSE_REQUEST_NAMES=0` leaves the names out of the request, to compare.
+        static let sent = ProcessInfo.processInfo.environment["MORSE_REQUEST_NAMES"] == "0" ? [] : others
         static func has(_ name: String) -> Bool { apps.contains(name.lowercased()) }
 
         private let wanted: [String]
         private let lines = Mutex([String]())
         private let hit = Mutex(false)
         private let front = Mutex("Finder")
+        private let other = Mutex(false)
         init(wanted: [String]) { self.wanted = wanted }
 
         var isLive: Bool { false }
         var reachesBehind: Bool { true }
         var said: String { lines.withLock { $0.joined(separator: " | ") } }
         var reached: Bool { wanted.isEmpty || hit.withLock { $0 } }
+        var openedOther: Bool { other.withLock { $0 } }
         func note(_ line: String) { lines.withLock { $0.append(String(line.prefix(160))) } }
 
         /// The app the last `open` brought forward, as on a real Mac.
@@ -172,6 +191,9 @@
                     throw StepRefusal("there's no app named \(name)")
                 }
                 front.withLock { $0 = name }
+                if Self.others.contains(where: { $0.lowercased() == name.lowercased() }) {
+                    other.withLock { $0 = true }
+                }
             case .open(.web(let url)):
                 line = "open \(url.absoluteString)"
                 front.withLock { $0 = "Google Chrome" }

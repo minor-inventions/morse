@@ -43,7 +43,7 @@ for field in ("group", "kind"):
         line(name, lambda r: r[field] == name)
 print()
 # Doing something nobody asked for is worse than asking.
-wrong = [sum(r["got"] == "act" and "act" not in r["expect"] for r in a) for a in arms]
+wrong = [sum(r["got"] == "act" and bool(r["expect"]) and "act" not in r["expect"] for r in a) for a in arms]
 print(f"{'started, not asked for':28}" + "".join(f"{w:>9}" for w in wrong))
 print(f"{'median ms':28}" + "".join(f"{statistics.median(r['ms'] for r in a):>9.0f}" for a in arms))
 if "--misses" in sys.argv:

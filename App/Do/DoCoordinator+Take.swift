@@ -72,7 +72,8 @@ extension DoCoordinator {
                 log.notice("live test: playing a recording")
             }
         #endif
-        mic.start(queue: model.audio, engine: engine, source: source) { [weak self] event in
+        let apps = knownApps.refresh()
+        mic.start(queue: model.audio, engine: engine, source: source, apps: { await apps.value }) { [weak self] event in
             guard let self else { return }
             switch event {
             case .partial(let text): if case .held = take.state { session.listening(text) }

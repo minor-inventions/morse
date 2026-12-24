@@ -263,6 +263,9 @@ milliseconds, never text.
   use, and a `fresh` group the wording must not be tuned on. Your own real requests, in the same format,
   join the set from `~/Library/Application Support/Morse/Recordings/requests.json` and never go in the repo;
   their results name only the case, not what was said. Tasks are planned against a made-up Mac and nothing is opened.
+  `evals/requests/names.json` in place of `set.json` holds app names misheard in generated voices and everyday
+  sentences that must not open an app; your own lines join from `requests-names.json`. `MORSE_REQUEST_NAMES=0`
+  leaves the app names out of each request, to compare.
   `scripts/score_requests.py <folder>... --misses` prints percentages by group and kind.
   `MORSE_LOOK_SET="$PWD/evals/visuals"` checks which answers get a drawing or a table, draws each one and
   saves it as a PNG. `evals/visuals/fresh` holds requests the wording wasn’t tuned on.

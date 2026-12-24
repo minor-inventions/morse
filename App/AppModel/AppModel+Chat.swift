@@ -45,6 +45,7 @@ extension AppModel {
         chatFollowsRun = doing.session.phase.isRunning
         pruneHistory()
         chatOpen = true
+        doing.knownApps.refresh()
         showPill()
     }
 

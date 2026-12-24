@@ -20,6 +20,9 @@ public struct AgentRun: Sendable {
     /// A request `QuickCommand` reads ("open gmail") is opened at once, with no look or planner.
     public let quick: Bool
     let richAnswer: Bool
+    /// Read when a model is asked, not when the run starts: the list may still be on its way.
+    public typealias Apps = @Sendable () async -> [String]
+    let apps: Apps
     private let appSearch: AppSearch?
     public typealias ShowFiles = @MainActor @Sendable (FileRequest) -> Void
     private let showFiles: ShowFiles?
@@ -32,8 +35,10 @@ public struct AgentRun: Sendable {
     public init(
         task: String, planner: any Planner, observer: any Observer, executor: any CommandExecutor, turns: Int = 1,
         log: StepLog? = nil, released: ContinuousClock.Instant? = nil, trace: LiveTrace? = nil, quick: Bool = true,
-        appSearch: AppSearch? = nil, richAnswer: Bool = false, showFiles: ShowFiles? = nil
+        appSearch: AppSearch? = nil, richAnswer: Bool = false, apps: @escaping Apps = { [] },
+        showFiles: ShowFiles? = nil
     ) {
+        self.apps = apps
         self.richAnswer = richAnswer
         self.task = task
         self.planner = planner
@@ -58,15 +63,6 @@ public struct AgentRun: Sendable {
         case refused(AgentCommand, line: String, StepRefusal, at: Int)
         case unreadable(line: String, LineError, at: Int)
         case replyEnded(turn: Int, at: Int)
-    }
-
-    public enum Ending: Sendable, Equatable {
-        /// The planner wrote `done`.
-        case done(String?)
-        /// The planner wrote `ask`: a question for the user, with any choices to offer.
-        case asked(String, choices: [String])
-        /// Every turn was used without a `done`.
-        case outOfTurns
     }
 
     public func run(_ report: @escaping @Sendable (Event) -> Void) async throws -> Ending {

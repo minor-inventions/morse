@@ -1,4 +1,5 @@
 import Foundation
+import MorseDo
 import MorseModels
 
 /// What a text answer may know beyond this conversation, and what it may add to it.
@@ -118,15 +119,17 @@ extension AssistantReply {
     /// asks once more with what it found.
     public static func converse(
         _ text: String, planner: any Planner, history: [RecentDictations.Entry], memory: AssistantMemory,
-        mayDraw: Bool = false, now: Date = .now
+        apps: [String] = [], mayDraw: Bool = false, now: Date = .now
     ) async throws -> Exchange {
         // A provider that declines history gets no memory either.
         guard Self.mayDraw(text, planner: planner) else {
             return Exchange(
                 reply: try await ask(text, planner: planner, history: history), change: .init(), recalled: 0)
         }
-        let request = memory.text(
-            before: Chat.conversation(text, history: history, provider: planner.provider, now: now))
+        let known = apps.isEmpty ? "" : AppNames.note(apps) + "\n\n"
+        let request =
+            known
+            + memory.text(before: Chat.conversation(text, history: history, provider: planner.provider, now: now))
         let base = instructions(mayDraw: mayDraw)
         var raw = try await complete(
             PlannerTurn(
