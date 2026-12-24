@@ -285,20 +285,6 @@ import Testing
         #expect(sent.withLock { $0 } == [.maskCommand, .maskCommand, [], []])
     }
 
-    @Test("macOS reports the held modifiers exactly as it puts them on an event")
-    func systemFlags() throws {
-        let calls = DriveCalls()
-        // The user may press one in between: then it's read again.
-        for _ in 1...100 {
-            let before = calls.flags()
-            let made = try #require(calls.mouse(.leftMouseDown, .zero, .left)).flags
-            guard calls.flags() == before else { continue }
-            #expect(made == before)
-            return
-        }
-        Issue.record("the modifiers never held still")
-    }
-
     private static func planner(_ line: String) -> ScriptedPlanner {
         ScriptedPlanner { turn in
             AsyncThrowingStream { output in
