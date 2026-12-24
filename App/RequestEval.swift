@@ -200,6 +200,9 @@
             case .open(.mail(let url)):
                 line = "open \(url.absoluteString)"
                 front.withLock { $0 = "Mail" }
+            case .open(.gmail(let link)):
+                line = "open \(link.url.absoluteString)"
+                front.withLock { $0 = "Google Chrome" }
             case .say(let text): line = "say \(text)"
             case .done(let text): line = "done \(text ?? "")"
             default: break

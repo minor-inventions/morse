@@ -22,6 +22,7 @@ public struct MacExecutor: CommandExecutor {
     public let show: @Sendable (Pointing) -> Void
     /// The Mac's calendars, for `calendar` lines.
     public let calendar: CalendarDesk?
+    public let gmail: GmailUse?
     /// Told what each step is about to do, just before it does it: the companion cursor.
     /// Called without waiting, so a step is never held up for a drawing.
     public let activity: @Sendable (Activity) -> Void
@@ -33,9 +34,11 @@ public struct MacExecutor: CommandExecutor {
             await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier }
         },
         say: @escaping @Sendable (String) -> Void, show: @escaping @Sendable (Pointing) -> Void = { _ in },
-        calendar: CalendarDesk? = nil, activity: @escaping @Sendable (Activity) -> Void = { _ in }
+        calendar: CalendarDesk? = nil, gmail: GmailUse? = nil,
+        activity: @escaping @Sendable (Activity) -> Void = { _ in }
     ) {
         self.calendar = calendar
+        self.gmail = gmail
         self.show = show
         self.activity = activity
         self.input = input
@@ -335,12 +338,15 @@ extension GatedExecutor {
         input: any InputDriver, decider: (any Decider)?, opener: Opener = Opener(),
         confirm: @escaping @Sendable (Confirmation) async -> Bool,
         say: @escaping @Sendable (String) -> Void, show: @escaping @Sendable (Pointing) -> Void = { _ in },
-        calendar: CalendarDesk? = nil, activity: @escaping @Sendable (Activity) -> Void = { _ in }
+        calendar: CalendarDesk? = nil, gmail: GmailUse? = nil,
+        activity: @escaping @Sendable (Activity) -> Void = { _ in }
     ) -> GatedExecutor {
         let gate = SafetyGate(decisions: Decisions(model: decider), targets: MacTargets(topmost: !input.reachesBehind))
         return GatedExecutor(
             MacExecutor(
-                input: input, opener: opener, say: say, show: show, calendar: calendar, activity: activity), gate: gate,
+                input: input, opener: opener, say: say, show: show, calendar: calendar, gmail: gmail, activity: activity
+            ),
+            gate: gate,
             confirm: confirm)
     }
 }

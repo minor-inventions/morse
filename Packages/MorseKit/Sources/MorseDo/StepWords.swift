@@ -16,6 +16,8 @@ public enum StepWords {
         switch command {
         case .open(.web(let url)): "Opening \(url.host ?? "the page")"
         case .open(.mail): "Starting an email"
+        case .open(.gmail(.search)): "Searching Gmail"
+        case .open(.gmail(.draft)): "Writing a Gmail draft"
         case .open(.app(let name)): "Opening \(name)"
         case .click, .double: "Clicking"
         case .move: "Pointing"

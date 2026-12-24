@@ -552,6 +552,18 @@ Moving one that other people are invited to, or taking the move back, tells them
 on the same 3-second countdown as a send, which Esc stops. Morse
 doesn't delete events or invite people: it opens the event in Calendar for you to do that.
 
+**Your Gmail.** If you read mail in Gmail in your browser, say "find the emails from Dana this
+week" and Morse opens that search in Gmail, in a new tab of your default browser, then reads the
+results off the screen. "Email ari@example.com that Friday works" opens a new Gmail draft with
+the address, subject and text filled in. Morse never sends it: you read it and press Send. When
+you name someone without an address, Morse leaves To empty, types the name into it and picks
+Gmail's suggestion. Morse says the draft is ready only once it sees it on screen; if Gmail asks
+you to sign in, Morse tells you. Morse uses the first Gmail account your browser is signed in
+to and has no Google sign-in of its own; for another of your accounts, it works in that account
+on screen. Morse tells which mail you use by whether the Mail app is running: while
+it is, Morse takes Mail as your mail app and uses Gmail only when you say "Gmail"; while it
+isn't, every email request goes to Gmail.
+
 **Asking how.** Ask how to do something ("how do I share this?", "where's the export
 button?") and Morse shows you instead of doing it: it circles, points at, highlights or draws
 an arrow to what to use on screen, one mark at a time, and answers in a sentence or two in the
@@ -1139,10 +1151,17 @@ Morse's logs, its step timings (`agent-steps.jsonl` keeps the step's type and ti
 request to the assistant how many tokens it was and how many the provider read from its cache) or
 the decision model. The chat keeps the reply like any other.
 
+**Your Gmail.** Morse opens Gmail searches and drafts as web addresses in your default browser,
+which loads them from Google with your own sign-in, as if you'd typed them. The address holds the
+search words, or the draft's recipients, subject and text (at most 2,000 characters), so your
+browser's history keeps it. Morse doesn't call Google itself. What the Gmail page then shows
+reaches the assistant model as any screen does. The search words and drafts never go into
+Morse's logs or step timings.
+
 **The provider's prompt cache.** A provider can keep the start of a recent request in a
 short-lived cache, so the next request that starts the same way gets an answer sooner. OpenAI
-(an API key or a ChatGPT plan) does this for every request on its own; Morse asks Anthropic to
-cache only Morse's fixed instructions. To make the most of it, a task's request starts with what
+decides that on its own (with an API key or a ChatGPT plan); Morse asks Anthropic to cache only
+Morse's fixed instructions. To make the most of it, a task's request starts with what
 stays the same: those instructions, then the names of the apps on your Mac in alphabetical
 order, then your request. Requests to OpenAI also carry a cache key made from Morse's
 instructions alone, never from what you said or what's on screen.

@@ -284,8 +284,8 @@ public struct AgentRun: Sendable {
         var steps: [String] = []
         /// Commands that ran since the latest user message.
         var performed = 0
-        /// The planner has calendar events: its words can repeat them, so the trace leaves them out.
-        var calendarRead = false
+        /// The planner read calendar events or opened Gmail: the trace leaves its words out.
+        var mailOrCalendarRead = false
 
         init(run: AgentRun, report: @escaping @Sendable (Event) -> Void) {
             self.run = run
@@ -307,7 +307,7 @@ public struct AgentRun: Sendable {
             let at = at ?? self.at
             let happened = event(at)
             report(happened)
-            run.trace?.add(happened, calendarRead: calendarRead)
+            run.trace?.add(happened, mailOrCalendarRead: mailOrCalendarRead)
             mark(step, verb: verb, took: took, at: at)
         }
 
@@ -367,12 +367,14 @@ public struct AgentRun: Sendable {
                     if RunReplies.current?.finishIfEmpty() == false { return .lookAgain }
                 default: break
                 }
+                // Its words and the next picture's mail stay out of the trace.
+                if case .open(.gmail) = command { mailOrCalendarRead = true }
                 let starting = clock.now
                 // The gate, when there is one, says how long it and its countdown held the step.
                 let gate = GateClock()
                 do {
                     let (effect, readout) = try await run.reading(command, on: observation, tally: tally, gate: gate)
-                    if !readout.isEmpty { calendarRead = true }
+                    if !readout.isEmpty { mailOrCalendarRead = true }
                     // Measured before any timing is written, so a slow disk doesn't count.
                     let (took, finished) = (Self.ms(clock.now - starting - gate.held), at)
                     marks(gate, verb: command.verb, at: finished)
