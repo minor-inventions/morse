@@ -20,6 +20,10 @@ public struct StepTiming: Codable, Sendable, Equatable {
     public var at: Int
     /// How long the step itself took, in milliseconds, when it isn't a moment.
     public var took: Int?
+    /// For `cache`: the planner request's size in tokens, and how many the provider read from
+    /// its prompt cache.
+    public var prompt: Int?
+    public var cached: Int?
 
     public enum Step: String, Codable, Sendable {
         /// The key went up and the take was transcribed: the run starts. Only when the run
@@ -35,6 +39,8 @@ public struct StepTiming: Codable, Sendable, Equatable {
         case firstToken = "first_token"
         /// The reply's first whole line, ready to run.
         case firstLine = "first_line"
+        /// The provider's token counts for the request, when it sent them (`prompt`, `cached`).
+        case cache
         /// The safety gate's check of a step, decision model included; `took` is the check.
         case gate
         /// A countdown the step waited on; `took` is the wait.
@@ -54,7 +60,7 @@ public struct StepTiming: Codable, Sendable, Equatable {
 
     public init(
         run: UUID, date: Date, provider: String, model: String, live: Bool, turn: Int, step: Step,
-        verb: String? = nil, at: Int, took: Int? = nil
+        verb: String? = nil, at: Int, took: Int? = nil, prompt: Int? = nil, cached: Int? = nil
     ) {
         self.run = run
         self.date = date
@@ -66,6 +72,8 @@ public struct StepTiming: Codable, Sendable, Equatable {
         self.verb = verb
         self.at = at
         self.took = took
+        self.prompt = prompt
+        self.cached = cached
     }
 }
 

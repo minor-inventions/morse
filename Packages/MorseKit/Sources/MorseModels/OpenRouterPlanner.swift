@@ -22,7 +22,8 @@ struct OpenRouterPlanner: Planner {
                     let stream = http.streamText(
                         OpenAICompatibleCleanup.endpoint(for: OpenRouterCatalog.base),
                         headers: ["Authorization": "Bearer " + key], body: body(turn, row: row),
-                        timeout: Planners.timeout(for: effort), requireStop: true, event: Self.event, whole: Self.whole)
+                        timeout: Planners.timeout(for: effort), requireStop: true, cache: turn.cache, event: Self.event,
+                        whole: Self.whole)
                     for try await text in stream { output.yield(text) }
                     output.finish()
                 } catch let error as CleanupError {
@@ -67,7 +68,11 @@ struct OpenRouterPlanner: Planner {
         guard json["error"] == nil || json["error"] is NSNull,
             let choices = json["choices"] as? [[String: Any]]
         else { throw AssistantError.cutOff }
-        if choices.isEmpty, json["usage"] is [String: Any] { return nil }
+        if choices.isEmpty, let usage = json["usage"] as? [String: Any] {
+            guard let prompt = usage["prompt_tokens"] as? Int else { return nil }
+            let cached = (usage["prompt_tokens_details"] as? [String: Any])?["cached_tokens"] as? Int ?? 0
+            return StreamEvent(cache: PromptCache(prompt: prompt, cached: cached))
+        }
         guard choices.count == 1, let choice = choices.first,
             choice["index"] == nil || firstIndex(choice["index"]),
             let delta = choice["delta"] as? [String: Any],
