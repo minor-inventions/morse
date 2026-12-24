@@ -188,7 +188,8 @@ public struct MacExecutor: CommandExecutor {
 
 /// Acts on `#N` controls.
 public protocol ControlActing: Sendable {
-    /// False when the control doesn't take a press; throws when it can't be found.
+    /// False when the control doesn't take a press; throws when it can't be found, or never
+    /// confirmed the press.
     func press(_ number: Int, in observation: Sight) async throws -> Bool
     func focus(_ number: Int, in observation: Sight) async throws
     func set(_ number: Int, to text: String, in observation: Sight) async throws -> SetOutcome
@@ -220,17 +221,31 @@ public struct AccessibilityControls: ControlActing {
     public func press(_ number: Int, in observation: Sight) async throws -> Bool {
         let element = try handle(number, observation)
         try GatedExecutor.stillWanted()
-        let result = calls.perform(element, kAXPressAction)
-        if result == .actionUnsupported { return false }
-        guard result == .success else { throw StepRefusal("#\(number) didn't respond") }
-        return true
+        let answer = calls.perform(element, kAXPressAction)
+        switch Delivery(answer) {
+        case .delivered: return true
+        case .refused:
+            if answer == .actionUnsupported { return false }
+            throw StepRefusal("#\(number) didn't respond")
+        case .uncertain:
+            throw StepRefusal(
+                "#\(number) never confirmed the press, so it may have happened: look before pressing it again",
+                inputPosted: true)
+        }
     }
 
     public func focus(_ number: Int, in observation: Sight) async throws {
         let element = try handle(number, observation)
         try GatedExecutor.stillWanted()
-        guard calls.set(element, kAXFocusedAttribute, kCFBooleanTrue) == .success else {
-            throw StepRefusal("#\(number) can't take focus")
+        switch Delivery(calls.set(element, kAXFocusedAttribute, kCFBooleanTrue)) {
+        case .delivered: return
+        case .refused: throw StepRefusal("#\(number) can't take focus")
+        case .uncertain:
+            guard try await Self.shows({ calls.focused(element) }) else {
+                throw StepRefusal(
+                    "#\(number) never confirmed taking focus: look before typing", inputPosted: true,
+                    selectionOnly: true)
+            }
         }
     }
 
@@ -240,11 +255,17 @@ public struct AccessibilityControls: ControlActing {
     public func set(_ number: Int, to text: String, in observation: Sight) async throws -> SetOutcome {
         let element = try handle(number, observation)
         try GatedExecutor.stillWanted()
-        guard calls.set(element, kAXValueAttribute, text as CFString) == .success else { return .refused }
-        let kept = try await Self.settles(Self.trimmed(text)) {
-            (calls.value(element, kAXValueAttribute) as? String).map(Self.trimmed)
+        let read = { (calls.value(element, kAXValueAttribute) as? String).map(Self.trimmed) }
+        switch Delivery(calls.set(element, kAXValueAttribute, text as CFString)) {
+        case .delivered: return try await Self.settles(Self.trimmed(text), read: read) ? .kept : .unconfirmed
+        case .refused: return .refused
+        case .uncertain:
+            guard try await Self.shows({ read().map { $0 == Self.trimmed(text) } }) else {
+                throw StepRefusal(
+                    "#\(number) may already hold the text: look before typing it again", inputPosted: true)
+            }
+            return .kept
         }
-        return kept ? .kept : .unconfirmed
     }
 
     public func readyForTyping(_ number: Int, in observation: Sight) async throws -> Bool {
@@ -252,7 +273,7 @@ public struct AccessibilityControls: ControlActing {
         // Poll just that flag. Never refocus or wait for existing text to go away.
         let element = try handle(number, observation)
         let deadline = ContinuousClock.now + .milliseconds(150)
-        while !calls.focused(element) {
+        while calls.focused(element) != true {
             guard ContinuousClock.now < deadline else { return false }
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -289,6 +310,18 @@ public struct AccessibilityControls: ControlActing {
         return false
     }
 
+    /// After an uncertain write: whether the app shows, within 300 ms, that it landed. A read it
+    /// doesn't answer (nil) ends the wait: each can take the whole messaging timeout.
+    private static func shows(_ landed: () -> Bool?) async throws -> Bool {
+        let deadline = ContinuousClock.now + .milliseconds(300)
+        while let answer = landed() {
+            if answer { return true }
+            guard ContinuousClock.now < deadline else { return false }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        return false
+    }
+
     private static func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     public func selectAll(_ number: Int, in observation: Sight) async throws -> Bool {
@@ -298,7 +331,18 @@ public struct AccessibilityControls: ControlActing {
         var range = CFRange(location: 0, length: length)
         guard let value = AXValueCreate(.cfRange, &range) else { return false }
         try GatedExecutor.stillWanted()
-        return calls.set(element, kAXSelectedTextRangeAttribute, value) == .success
+        switch Delivery(calls.set(element, kAXSelectedTextRangeAttribute, value)) {
+        case .delivered: return true
+        case .refused: return false
+        case .uncertain:
+            let selected = { calls.value(element, kAXSelectedTextRangeAttribute).map { CFEqual($0, value) } }
+            guard try await Self.shows(selected) else {
+                throw StepRefusal(
+                    "#\(number) never confirmed selecting its text: look before typing", inputPosted: true,
+                    selectionOnly: true)
+            }
+            return true
+        }
     }
 
     private func handle(_ number: Int, _ observation: Sight) throws -> AXUIElement {

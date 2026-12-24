@@ -1,198 +1,8 @@
-import ApplicationServices
 import MorseDecide
-import Synchronization
 import Testing
 
 @testable import MorseContext
 @testable import MorseDo
-
-/// What the user does while Morse is in the middle of a step.
-enum Interruption: CaseIterable {
-    case stop, reply
-
-    /// From inside a system call, so it always arrives before that call answers.
-    func arrive() {
-        switch self {
-        case .stop: withUnsafeCurrentTask { $0?.cancel() }
-        case .reply: #expect(RunReplies.current?.submit("not yet") == true)
-        }
-    }
-}
-
-/// An app with a Send button (#1), a Subject field holding "Hi" (#2), an empty To field (#3) and
-/// a password field (#4). It stands in for macOS only: the gate, the executor and
-/// `AccessibilityControls` are real.
-final class FakeApp: InputDriver, TargetReader, WindowFinder {
-    enum Call: Equatable {
-        case frame, label, value, count, window, keys
-        case press, focus, setValue, select
-    }
-    /// `late(n)` still reads "Hi" `n` times after taking the new value.
-    enum Setting: Equatable { case late(Int), ignored, refused }
-    /// What becomes of typed text: `lost` never shows, and the driver can refuse it.
-    enum Typing { case shown, lost, refused(StepRefusal) }
-
-    var reachesBehind: Bool { behind }
-    private let behind: Bool
-    private let pressable: Bool
-    private let setting: Setting
-    private let countable: Bool
-    private let renamedAt: Int?
-    private let typing: Typing
-    private let interruption: Interruption?
-    private let moment: (call: Call, nth: Int)
-    private let state = Mutex((calls: [Call](), posted: [String](), values: [2: "Hi"], readsUntilSet: 0))
-
-    /// The label changes from the `renamedAt`th read of it. `interruption` arrives during the
-    /// `nth` system call of the kind `call`.
-    init(
-        behind: Bool = false, pressable: Bool = true, setting: Setting = .late(0), countable: Bool = true,
-        renamedAt: Int? = nil, typing: Typing = .shown, _ interruption: Interruption? = nil, during call: Call = .label,
-        nth: Int = 1
-    ) {
-        self.behind = behind
-        self.pressable = pressable
-        self.setting = setting
-        self.countable = countable
-        self.renamedAt = renamedAt
-        self.typing = typing
-        self.interruption = interruption
-        moment = (call, nth)
-    }
-
-    /// Everything sent to the app, in order.
-    var posted: [String] { state.withLock { $0.posted } }
-
-    @discardableResult
-    private func note(_ call: Call, posts: String? = nil) -> Int {
-        let nth = state.withLock { state in
-            state.calls.append(call)
-            if let posts { state.posted.append(posts) }
-            return state.calls.count { $0 == call }
-        }
-        if call == moment.call, nth == moment.nth { interruption?.arrive() }
-        return nth
-    }
-
-    static let controls = [
-        AppControl(number: 1, role: "button", label: "Send", value: nil, frame: frame(1)),
-        AppControl(number: 2, role: "text field", label: "Subject", value: "Hi", frame: frame(2)),
-        AppControl(number: 3, role: "text field", label: "To", value: nil, frame: frame(3)),
-        AppControl(number: 4, role: "secure text field", label: nil, value: nil, frame: frame(4), secure: true),
-    ]
-    private static func frame(_ number: Int) -> CGRect { CGRect(x: 0, y: number * 40, width: 100, height: 20) }
-
-    /// Only a name here: past any real process, and nothing is ever asked of it.
-    private static func handle(_ number: Int) -> AXUIElement { AXUIElementCreateApplication(1_000_000 + Int32(number)) }
-    private static func number(_ element: AXUIElement) -> Int { (1...4).first { CFEqual(handle($0), element) }! }
-
-    static func sight() -> Sight {
-        let kept = AppControls.Handles()
-        for control in controls { kept.keep(handle(control.number), as: control.number, pid: 42) }
-        return Sight(app: "Mail", pid: 42, controls: controls, handles: kept)
-    }
-
-    private var system: AccessibilityCalls {
-        AccessibilityCalls(
-            frame: {
-                self.note(.frame)
-                return Self.frame(Self.number($0))
-            },
-            label: {
-                let nth = self.note(.label)
-                return nth >= self.renamedAt ?? .max ? "Pay" : Self.controls[Self.number($0) - 1].label
-            },
-            kind: { _ in (kAXTextFieldRole, false) },
-            focused: { _ in true },
-            value: { element, attribute in
-                if attribute == kAXNumberOfCharactersAttribute {
-                    self.note(.count)
-                    return self.countable ? 2 as CFNumber : nil
-                }
-                self.note(.value)
-                return self.read(Self.number(element)) as CFString
-            },
-            set: { element, attribute, value in
-                switch attribute {
-                case kAXFocusedAttribute: self.note(.focus, posts: "focus")
-                case kAXSelectedTextRangeAttribute: self.note(.select, posts: "select")
-                default:
-                    self.note(.setValue, posts: "set \(value)")
-                    guard self.setting != .refused else { return .attributeUnsupported }
-                    let number = Self.number(element)
-                    self.state.withLock { state in
-                        if self.setting != .ignored { state.values[number] = value as? String }
-                        if case .late(let reads) = self.setting { state.readsUntilSet = reads }
-                    }
-                }
-                return .success
-            },
-            perform: { _, _ in
-                self.note(.press, posts: "press")
-                return self.pressable ? .success : .actionUnsupported
-            })
-    }
-
-    private func read(_ number: Int) -> String {
-        state.withLock { state in
-            if state.readsUntilSet > 0 {
-                state.readsUntilSet -= 1
-                return "Hi"
-            }
-            return state.values[number] ?? ""
-        }
-    }
-
-    var executor: GatedExecutor {
-        let mac = MacExecutor(
-            input: self, controls: AccessibilityControls(calls: system), windows: self, targets: self,
-            front: { 42 }, say: { _ in })
-        return GatedExecutor(mac, gate: SafetyGate(decisions: Decisions(model: nil), targets: self)) { _ in true }
-    }
-
-    /// Runs one step the way a run does, in a task of its own for a stop to cancel.
-    func perform(_ command: AgentCommand) async -> Result<String, any Error> {
-        await Task {
-            await RunReplies.$current.withValue(RunReplies()) {
-                do { return .success(try await executor.perform(command, on: Self.sight())) } catch {
-                    return .failure(error)
-                }
-            }
-        }.value
-    }
-
-    // Keys and clicks, refused after a stop as `DriveInput` does. It doesn't look for replies.
-    private func post(_ input: String) throws {
-        try Task.checkCancellation()
-        state.withLock { $0.posted.append(input) }
-    }
-    func move(to point: CGPoint) async throws { try post("move") }
-    func click(at point: CGPoint, button: MouseButton, count: Int) async throws { try post("click") }
-    func drag(from start: CGPoint, to end: CGPoint) async throws { try post("drag") }
-    func scroll(at point: CGPoint, dx: Int, dy: Int) async throws { try post("scroll") }
-    func type(_ text: String, pid: Int32?) async throws {
-        try post("type \(text)")
-        switch typing {
-        case .shown: state.withLock { $0.values[3] = text }
-        case .lost: break
-        case .refused(let refusal): throw refusal
-        }
-    }
-    func press(_ chord: KeyChord, pid: Int32?) async throws { try post(chord.written) }
-
-    func hit(at point: CGPoint) async -> ScreenReader.Hit? { nil }
-    func focus(pid: Int32) async -> ScreenReader.Hit? {
-        note(.keys)
-        return nil
-    }
-
-    func window(at point: CGPoint) -> CuaWindowRef? { topmost(at: point) }
-    func topmost(at point: CGPoint) -> CuaWindowRef? {
-        note(.window)
-        return CuaWindowRef(pid: 42, id: 1, bounds: CGRect(x: 0, y: 0, width: 1000, height: 1000))
-    }
-    func front(of pid: Int32) -> CuaWindowRef? { nil }
-}
 
 /// A stop or a reply can arrive while an app is slow to answer an Accessibility read. The input
 /// that read was for is never sent, and nothing else is sent in its place.
@@ -362,27 +172,18 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder {
 
     @Test("After a set that may have landed, the run waits for the screen and tells the planner")
     func planner() async throws {
-        final class Watching: Observer {
-            let events = Mutex<[String]>([])
-            func observe() async throws -> Sight {
-                events.withLock { $0.append("look") }
-                return FakeApp.sight()
-            }
-            func settle(after seen: Sight) async { events.withLock { $0.append("settle") } }
-        }
         let app = FakeApp(setting: .ignored, .reply, during: .value)
-        let observer = Watching()
         let planner = ScriptedPlanner { turn in
             AsyncThrowingStream { output in
                 output.yield(turn.text.contains("turn 1:") ? "done\n" : "type #2 \"Lunch\"\npress #1\n")
                 output.finish()
             }
         }
-        let run = AgentRun(task: "Subject Lunch", planner: planner, observer: observer, executor: app.executor)
+        let run = AgentRun(task: "Subject Lunch", planner: planner, observer: app, executor: app.executor)
         let ending = try await RunReplies.$current.withValue(RunReplies()) { try await run.run { _ in } }
         #expect(ending == .done(nil))
         #expect(app.posted == ["set Lunch"])
-        #expect(observer.events.withLock { $0 } == ["look", "settle", "look"])
+        #expect(app.calls([.look, .settle]) == [.look, .settle, .look])
         let told = try #require(planner.asked.withLock { $0.last })
         #expect(told.text.contains(Self.held) && told.corrections == ["not yet"])
     }
