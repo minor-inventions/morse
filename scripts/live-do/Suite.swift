@@ -44,6 +44,11 @@ enum Timings {
         var model: Int?
         var countdowns = 0
         var waits = 0
+        /// Prompt tokens over the run's requests whose provider gave counts, and the part read
+        /// from its prompt cache, as a percentage.
+        var prompt = 0
+        var cached = 0
+        var cachePercent: Int? { prompt > 0 ? Int((Double(cached) * 100 / Double(prompt)).rounded()) : nil }
 
         init() {}
 
@@ -66,6 +71,9 @@ enum Timings {
                 case "first_line":
                     if let since = asked { model = (model ?? 0) + at - since }
                     asked = nil
+                case "cache":
+                    prompt += step["prompt"] as? Int ?? 0
+                    cached += step["cached"] as? Int ?? 0
                 case "countdown": countdowns += step["took"] as? Int ?? 0
                 case "command" where step["verb"] as? String == "wait": waits += step["took"] as? Int ?? 0
                 default: break
@@ -88,19 +96,25 @@ enum Timings {
 
         static let columns = [
             "transcript", "observe", "first byte", "first line", "gate", "step", "first step done", "end", "model",
-            "countdowns", "waits", "turns",
+            "countdowns", "waits", "cached %", "turns",
         ]
         var values: [Int?] {
-            [transcript, observe, firstByte, firstLine, gate, step, firstStep, end, model, countdowns, waits, turns]
+            [
+                transcript, observe, firstByte, firstLine, gate, step, firstStep, end, model, countdowns, waits,
+                cachePercent, turns,
+            ]
         }
 
         var written: String {
-            let parts = zip(Self.columns, values).dropLast().compactMap { name, value in value.map { "\(name) \($0)" } }
-            return parts.joined(separator: " · ") + " ms, \(turns) turn\(turns == 1 ? "" : "s") (\(planner))"
+            let parts = zip(Self.columns, values).dropLast(2).compactMap { name, value in
+                value.map { "\(name) \($0)" }
+            }
+            let cache = cachePercent.map { ", \($0)% of \(prompt) prompt tokens cached" } ?? ""
+            return parts.joined(separator: " · ") + " ms\(cache), \(turns) turn\(turns == 1 ? "" : "s") (\(planner))"
         }
 
         var json: [String: Any] {
-            var out: [String: Any] = ["planner": planner, "turns": turns]
+            var out: [String: Any] = ["planner": planner, "turns": turns, "prompt": prompt, "cached": cached]
             for (name, value) in zip(Self.columns, values) { if let value { out[name] = value } }
             if let countdown { out["countdown"] = countdown }
             return out

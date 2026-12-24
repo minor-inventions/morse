@@ -7,11 +7,13 @@ extension HTTP {
     /// `reject` turns an error status (nil inside the stream) and its body into the error to
     /// throw: the plan's, unless the request went with an API key. `separateParts` starts
     /// each output part (a model's preamble, then its answer) on a new line, where the
-    /// service would join them with nothing between.
+    /// service would join them with nothing between. `usage` gets the prompt's size and how much
+    /// of it the provider read from its prompt cache, in tokens, when the reply completes.
     public func planResponse(
         _ request: URLRequest,
         reject: (_ status: Int?, _ body: Data) throws -> Never = { try ChatGPTError.reject(status: $0, body: $1) },
         separateParts: Bool = false,
+        usage: (_ prompt: Int, _ cached: Int) -> Void = { _, _ in },
         text: (String) -> Void
     ) async throws {
         let (lines, response) = try await self.lines(request)
@@ -37,6 +39,12 @@ extension HTTP {
                 part = here
                 if !delta.isEmpty { text(delta) }
             case "response.completed":
+                if let counts = (event["response"] as? [String: Any])?["usage"] as? [String: Any],
+                    let prompt = counts["input_tokens"] as? Int
+                {
+                    let details = counts["input_tokens_details"] as? [String: Any]
+                    usage(prompt, details?["cached_tokens"] as? Int ?? 0)
+                }
                 return
             case "response.refusal.delta", "response.refusal.done": throw AssistantError.refused
             case "response.failed", "error":

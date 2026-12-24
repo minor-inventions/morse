@@ -1160,7 +1160,8 @@ request asks about them. A spoken question about your calendar goes without a sc
 Events Morse adds or moves are changed through macOS on your Mac; your calendar account syncs
 them as it syncs any change. After adding or moving one, Morse sends that model the event's
 title, time and calendar name, so it can tell you what it did. Event text never goes into
-Morse's logs, its step timings (`agent-steps.jsonl` keeps the step's type and timing only) or
+Morse's logs, its step timings (`agent-steps.jsonl` keeps the step's type and timing, and for a
+request to the assistant how many tokens it was and how many the provider read from its cache) or
 the decision model. The chat keeps the reply like any other.
 
 **Your Gmail.** Morse opens Gmail searches and drafts as web addresses in your default browser,
@@ -1169,6 +1170,14 @@ search words, or the draft's recipients, subject and text (at most 2,000 charact
 browser's history keeps it. Morse doesn't call Google itself. What the Gmail page then shows
 reaches the assistant model as any screen does. The search words and drafts never go into
 Morse's logs or step timings.
+
+**The provider's prompt cache.** A provider can keep the start of a recent request in a
+short-lived cache, so the next request that starts the same way gets an answer sooner. OpenAI
+decides that on its own (with an API key or a ChatGPT plan); Morse asks Anthropic to cache only
+Morse's fixed instructions. To make the most of it, a task's request starts with what
+stays the same: those instructions, then the names of the apps on your Mac in alphabetical
+order, then your request. Requests to OpenAI also carry a cache key made from Morse's
+instructions alone, never from what you said or what's on screen.
 
 **File search** has separate storage. When you open setup, Morse checks which
 standard folders exist. It also looks for project markers up to two levels inside

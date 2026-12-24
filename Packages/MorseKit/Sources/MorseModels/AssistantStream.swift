@@ -12,6 +12,7 @@ extension HTTP {
     /// the request.
     func streamText(
         _ url: URL, headers: [String: String], body: [String: Any], timeout: TimeInterval, requireStop: Bool = false,
+        cache: (@Sendable (PromptCache) -> Void)? = nil,
         event: @escaping @Sendable ([String: Any]) throws -> StreamEvent?,
         whole: @escaping @Sendable ([String: Any]) throws -> String
     ) -> AsyncThrowingStream<String, any Error> {
@@ -24,7 +25,8 @@ extension HTTP {
         return AsyncThrowingStream { continuation in
             let reading = Task {
                 do {
-                    try await read(request, into: continuation, requireStop: requireStop, event: event, whole: whole)
+                    try await read(
+                        request, into: continuation, requireStop: requireStop, cache: cache, event: event, whole: whole)
                     continuation.finish()
                 } catch let error as URLError {
                     continuation.finish(
@@ -41,7 +43,7 @@ extension HTTP {
 
     private func read(
         _ request: URLRequest, into continuation: AsyncThrowingStream<String, any Error>.Continuation,
-        requireStop: Bool,
+        requireStop: Bool, cache: (@Sendable (PromptCache) -> Void)?,
         event: ([String: Any]) throws -> StreamEvent?, whole: ([String: Any]) throws -> String
     ) async throws {
         let (lines, response) = try await self.lines(request)
@@ -75,6 +77,7 @@ extension HTTP {
                 continue
             }
             guard let event = try event(json) else { continue }
+            if let counts = event.cache { cache?(counts) }
             if !event.text.isEmpty { continuation.yield(event.text) }
             if event.ended { return }
         }

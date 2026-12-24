@@ -824,7 +824,9 @@ Dev with `say` in place of the mic, three runs each, on the real screen with the
 in Settings. It prints whether each run ended as expected with the right page in front, and a
 table of each phase from the key's release (transcript, observe, the planner's first byte and
 first line, the gate, the first step) and of whole-run totals (time from each request to its
-reply's first line, countdowns, `wait` lines, turns) as medians, read from `agent-steps.jsonl`.
+reply's first line, countdowns, `wait` lines, the share of prompt tokens the provider read from
+its prompt cache, turns) as medians, read from `agent-steps.jsonl`. OpenAI sends its cache counts
+only with a reply that completes, so a turn whose `done` ends the reply early has none.
 The `form` task (two pages, the second slow to load) is the multi-turn one. A run that
 fails prints its trace: the planner's lines and what came of each, which only live-test builds
 write, to live-do's own temporary folder, deleted once read. Once a run has read the calendar, the trace

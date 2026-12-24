@@ -16,6 +16,15 @@ import Testing
         #expect(text.contains("App60") && !text.contains("App61") && !text.contains("instruction"))
     }
 
+    @Test("The apps come first and in a fixed order, so the provider's cache covers them from task to task")
+    func stableStart() {
+        let sight = Sight(app: nil)
+        let one = PlannerPrompt.turn(task: "open slack", observation: sight, steps: [], apps: ["Zed", "slack", "Arc"])
+        let two = PlannerPrompt.turn(task: "go", observation: sight, steps: [], apps: ["Arc", "Zed", "slack"])
+        #expect(one.hasPrefix("Apps on this Mac besides Apple's own: Arc, slack, Zed."))
+        #expect(one.components(separatedBy: "Task:").first == two.components(separatedBy: "Task:").first)
+    }
+
     private struct Private: Planner {
         let provider = "Fake", model = "fake"
         func task(_ request: String, withHistory: @autoclosure () -> String) -> String { request }
