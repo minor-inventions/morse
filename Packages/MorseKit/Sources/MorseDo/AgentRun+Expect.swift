@@ -21,12 +21,19 @@ struct Expectation: Equatable {
         return words
     }
 
-    /// Whether the window's title or a control's label or value holds the words (case aside).
-    /// A secure field's value is never read.
+    /// Whether the window's title or a control's label or value holds the words (case aside),
+    /// in a text that doesn't read as a failure ("not saved", "couldn't save"). A secure field's
+    /// value is never read.
     static func shows(_ words: String, in sight: Sight) -> Bool {
         let texts = [sight.window] + sight.controls.flatMap { [$0.label, $0.secure ? nil : $0.value] }
-        return texts.contains { $0?.localizedCaseInsensitiveContains(words) == true }
+        return texts.compactMap(\.self).contains { text in
+            text.localizedCaseInsensitiveContains(words)
+                && !failure.contains { text.localizedCaseInsensitiveContains($0) }
+        }
     }
+
+    /// Words that turn a match into a failure message.
+    private static let failure = ["not ", "n't", "n’t", "fail", "error", "unable"]
 }
 
 extension AgentRun.State {

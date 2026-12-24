@@ -144,6 +144,10 @@ public enum PlannerPrompt {
             type #4 "Jo"
             type #5 "Chen"
             done "Filled in both names."
+
+            Task: save this note (Save is #7). Apps usually say "saved" once a save works.
+            press #7
+            done "Saved the note." when "saved"
             """
 
     public static let grammar = """

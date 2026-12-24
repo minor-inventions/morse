@@ -41,6 +41,8 @@ struct AgentExpectTests {
     @Test("The words come after when, with at least 3 letters")
     func words() {
         #expect(Expectation.words(in: #"done "Saved" when "Draft saved""#) == "Draft saved")
+        let curly = #"done "Saved Jo’s draft with “call back Monday” in it." when "saved""#
+        #expect(Expectation.words(in: curly) == "saved")
         #expect(Expectation.words(in: #"done when "Draft saved""#) == "Draft saved")
         #expect(Expectation.words(in: #"done "Saved""#) == nil)
         #expect(Expectation.words(in: #"done "Saved" when "ok""#) == nil)
@@ -55,6 +57,10 @@ struct AgentExpectTests {
         #expect(!Expectation.shows("Draft saved", in: sight))
         sight.window = "Draft saved: Ada"
         #expect(Expectation.shows("draft saved", in: sight))
+        for failure in ["Draft not saved", "Couldn't save: draft saved elsewhere", "Error: draft saved?"] {
+            sight.window = failure
+            #expect(!Expectation.shows("draft saved", in: sight))
+        }
         sight.controls[2] = AppControl(
             number: 3, role: "secure text field", label: nil, value: "hunter2", frame: .zero, secure: true)
         #expect(!Expectation.shows("hunter2", in: sight))

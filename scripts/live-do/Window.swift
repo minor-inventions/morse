@@ -46,14 +46,20 @@ struct BrowserWindow {
         sleep(ms: 300)
     }
 
-    /// Closes the window with its close button, and every tab in it.
-    func close() {
+    /// Closes the window with its close button, and every tab in it. False when it stays open
+    /// after 2 s.
+    @discardableResult func close() -> Bool {
         var button: CFTypeRef?
         guard AXUIElementCopyAttributeValue(window, kAXCloseButtonAttribute as CFString, &button) == .success,
             let button
-        else { return }
+        else { return !isOpen }
         AXUIElementPerformAction(button as! AXUIElement, kAXPressAction as CFString)
+        for _ in 0..<10 where isOpen { sleep(ms: 200) }
+        return !isOpen
     }
+
+    /// Whether the window is still one of the browser's.
+    var isOpen: Bool { Self.windows(of: pid).contains { CFEqual($0, window) } }
 
     private static func title(of window: AXUIElement) -> String? {
         var title: CFTypeRef?
