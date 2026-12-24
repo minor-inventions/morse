@@ -240,19 +240,14 @@ struct LitMorse: ViewModifier {
 
     func body(content: Content) -> some View {
         if let scene {
-            let mood = scene.mood, light = scene.light
-            let head = CGSize(width: height * 25 / 18.5, height: height)
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || !mood.busy)) { tick in
-                let _ = light.advance(to: tick.date)
-                content.modifier(
-                    Glass(
-                        finished: mood.finished, trouble: mood.trouble, awake: mood.awake,
-                        voice: reduceMotion ? 0 : light.voice, mood: mood, head: head,
-                        time: reduceMotion ? 0 : light.time)
-                )
-                .animation(
-                    reduceMotion ? nil : .easeInOut(duration: PillLight.turn), value: [mood.finished, mood.trouble])
-            }
+            let mood = scene.mood
+            content.modifier(
+                Glass(
+                    finished: mood.finished, trouble: mood.trouble, awake: mood.awake, mood: mood,
+                    head: CGSize(width: height * 25 / 18.5, height: height))
+            )
+            .animation(
+                reduceMotion ? nil : .easeInOut(duration: Look.Motion.settle), value: [mood.finished, mood.trouble])
         } else {
             content
         }
@@ -263,10 +258,8 @@ struct LitMorse: ViewModifier {
         nonisolated var trouble: Double
         /// At rest there's hardly any black around him for a glow to fall on.
         let awake: Double
-        let voice: Double
         let mood: PillMood
         let head: CGSize
-        let time: Double
 
         nonisolated var animatableData: AnimatablePair<Double, Double> {
             get { .init(finished, trouble) }
@@ -276,10 +269,10 @@ struct LitMorse: ViewModifier {
         func body(content: Content) -> some View {
             content
                 .padding(8)
-                .visualEffect { [head, time, voice, mood, finished, trouble] view, area in
+                .visualEffect { [head, mood, finished, trouble] view, area in
                     view.layerEffect(
                         ShaderLibrary.lit_morse(
-                            .float2(area.size), .float2(head), .float(time), .float(voice),
+                            .float2(area.size), .float2(head),
                             .float4(mood.listening, mood.working, finished, trouble)),
                         maxSampleOffset: .zero)
                 }
