@@ -1,7 +1,6 @@
 import Foundation
 import MorseModels
 import MorseSearch
-import Synchronization
 
 /// One request carried out: look, ask the planner, and run each command line the moment it
 /// is complete, while the planner writes the next; then look again, until a `done` or the
@@ -194,11 +193,9 @@ public struct AgentRun: Sendable {
         var lined = false
         var tally = ReplyTally()
         var outcome = Outcome.next
-        // The provider's cache counts arrive with the reply (OpenAI's only once it completes).
-        let counts = CacheCounts()
-        var request = request
-        request.cache = { counts.set($0) }
-        defer { if let got = counts.get() { state.markTokens(got) } }
+        // The provider's counts arrive with the reply (OpenAI's only once it completes).
+        let (request, counts) = CacheCounts.attach(to: request)
+        defer { counts.get().map(state.markTokens) }
         // Only the reply's own errors can be a cut-off: a step's error always ends the run.
         let source = state.session?.plan(request) ?? planner.plan(request)
         let replies = RunReplies.current
@@ -319,14 +316,6 @@ public struct AgentRun: Sendable {
             if let countdown { mark(.countdown, verb: verb, took: Self.ms(countdown), at: at) }
         }
 
-        func markTokens(_ counts: TokenCounts) {
-            let timing = StepTiming(
-                run: id, date: date, provider: run.planner.provider, model: run.planner.model,
-                live: run.executor.isLive, turn: turn, step: .tokens, at: at, prompt: counts.prompt,
-                cached: counts.cached, output: counts.output, thinking: counts.thinking)
-            try? run.log?.add(timing)
-        }
-
         /// Keeps a timing that has no event of its own.
         func mark(_ step: StepTiming.Step, verb: String? = nil, took: Int? = nil, at: Int? = nil) {
             let timing = StepTiming(
@@ -408,20 +397,4 @@ public struct AgentRun: Sendable {
             if steps.count > AgentRun.remembered { steps.removeFirst(steps.count - AgentRun.remembered) }
         }
     }
-}
-
-/// One reply's token counts, set from the stream's task and read when the reply ends.
-private final class CacheCounts: Sendable {
-    private let value = Mutex<TokenCounts?>(nil)
-    /// A later event can add what the model wrote to the prompt's counts (Anthropic's do).
-    func set(_ counts: TokenCounts) {
-        value.withLock { kept in
-            guard var merged = kept else { return kept = counts }
-            if counts.prompt > 0 { (merged.prompt, merged.cached) = (counts.prompt, counts.cached) }
-            merged.output = counts.output ?? merged.output
-            merged.thinking = counts.thinking ?? merged.thinking
-            kept = merged
-        }
-    }
-    func get() -> TokenCounts? { value.withLock { $0 } }
 }
