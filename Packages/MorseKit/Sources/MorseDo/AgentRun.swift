@@ -20,7 +20,9 @@ public struct AgentRun: Sendable {
     /// A request `QuickCommand` reads ("open gmail") is opened at once, with no look or planner.
     public let quick: Bool
     let richAnswer: Bool
-    let apps: [String]
+    /// Read when a model is asked, not when the run starts: the list may still be on its way.
+    public typealias Apps = @Sendable () async -> [String]
+    let apps: Apps
     private let appSearch: AppSearch?
     public typealias ShowFiles = @MainActor @Sendable (FileRequest) -> Void
     private let showFiles: ShowFiles?
@@ -33,7 +35,8 @@ public struct AgentRun: Sendable {
     public init(
         task: String, planner: any Planner, observer: any Observer, executor: any CommandExecutor, turns: Int = 1,
         log: StepLog? = nil, released: ContinuousClock.Instant? = nil, trace: LiveTrace? = nil, quick: Bool = true,
-        appSearch: AppSearch? = nil, richAnswer: Bool = false, apps: [String] = [], showFiles: ShowFiles? = nil
+        appSearch: AppSearch? = nil, richAnswer: Bool = false, apps: @escaping Apps = { [] },
+        showFiles: ShowFiles? = nil
     ) {
         self.apps = apps
         self.richAnswer = richAnswer

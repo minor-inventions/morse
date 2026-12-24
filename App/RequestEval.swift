@@ -127,7 +127,7 @@
                 let agent = AgentRun(
                     task: task, planner: planner, observer: mac, executor: mac, turns: 3,
                     quick: route == .local || QuickCommand.parse(item.request) != nil, richAnswer: true,
-                    apps: ImaginaryMac.sent)
+                    apps: { ImaginaryMac.sent })
                 let ending = try? await agent.run { _ in }
                 if case .asked = ending, item.expect.contains("ask") { got = "ask" }
                 words = mac.said

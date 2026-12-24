@@ -287,7 +287,6 @@ final class DoCoordinator {
         beginAssistantTrace(model, fromChat: fromChat, planner: planner)
         attemptedSend = false
         let calendar = appCalendar
-        let apps = AppNames.sent(knownApps.names, to: planner)
         let report = presence.reporter(drive: drive)
         session.start(task, released: released) { hooks in
             let say: @Sendable (String) -> Void = { [weak self] text in
@@ -302,7 +301,7 @@ final class DoCoordinator {
                 executor: reviewing ? ReviewExecutor(executor) : executor,
                 turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace,
                 quick: shortcuts, appSearch: model.appSearch(opener), richAnswer: fromChat,
-                apps: reviewing ? [] : apps, showFiles: model.fileLookup)
+                apps: { [knownApps] in await knownApps.names() }, showFiles: model.fileLookup)
         }
         // A text turn that hands over is already thinking about this request, so no phase change starts the watch.
         if drive, session.phase.isRunning { takeover.watch() }

@@ -106,7 +106,7 @@ extension DoCoordinator {
                 do {
                     exchange = try await AssistantReply.converse(
                         text, planner: planner, history: history.entries, memory: model.memory(spoken: !fromChat),
-                        apps: knownApps.names, mayDraw: fromChat)
+                        apps: await knownApps.names(), mayDraw: fromChat)
                 } catch { return "I couldn’t finish that answer. Please try again." }
                 guard !Task.isCancelled, model.assistant.selectionRevision == generation, allowed() else {
                     return "Stopped"
