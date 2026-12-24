@@ -1,5 +1,6 @@
 import ApplicationServices
 import MorseContext
+import MorseCore
 
 /// Whether an app got a write, as far as its answer says. From AXError.h, and the results
 /// AXUIElement.h lists for `AXUIElementPerformAction` and `AXUIElementSetAttributeValue`
@@ -45,4 +46,6 @@ struct AccessibilityCalls: Sendable {
         AXUIElementSetAttributeValue($0, $1 as CFString, $2)
     }
     var perform: @Sendable (AXUIElement, String) -> AXError = { AXUIElementPerformAction($0, $1 as CFString) }
+    /// Paces the reads that look for an uncertain write.
+    var clock: any Sleeper = RealSleeper()
 }

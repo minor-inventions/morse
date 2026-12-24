@@ -215,6 +215,42 @@ import Testing
             posted: ["set Lunch", "focus", "select"])
     }
 
+    // MARK: Time
+
+    @Test("A write that shows is confirmed however late this Mac gets around to looking")
+    func starved() async throws {
+        let uncertain: [FakeApp.Call: AXError] = [.setValue: .cannotComplete]
+        // Three reads always happen, and the last one starts after the app had its 300 ms.
+        for (late, clock) in [
+            (2, SlowClock(pause: .seconds(1))), (3, SlowClock(read: .milliseconds(100))),
+        ] {
+            let app = FakeApp(setting: .late(late), answers: uncertain, clock: clock)
+            #expect(try await app.perform(Self.lunch).get() == "set #2 to 5 characters", "late by \(late)")
+            #expect(app.posted == ["set Lunch"])
+        }
+    }
+
+    @Test("An app that takes nearly 250 ms for each answer is asked three times, no more")
+    func slowApp() async {
+        func app(_ call: FakeApp.Call, _ setting: FakeApp.Setting = .refused, grows: FakeApp.Call? = nil) -> FakeApp {
+            FakeApp(
+                setting: setting, answers: [call: .cannotComplete], dropped: grows == nil ? [call] : [], grows: grows,
+                clock: SlowClock(read: .milliseconds(249)))
+        }
+        let (focus, set) = (app(.focus), app(.setValue, .late(0)))
+        await expect(focus, .focus(2), throws: Self.focus(2), posted: ["focus"])
+        #expect(focus.calls([.focused]).count <= 3)
+        await expect(set, Self.lunch, throws: Self.set, posted: ["set Lunch"])
+        #expect(set.calls([.value]).count <= 3)
+        // The length, read once before selecting, is read again only once the range is right.
+        let selecting = ["set Lunch", "focus", "select"]
+        let (select, grown) = (app(.select), app(.select, grows: .select))
+        await expect(select, Self.lunch, throws: Self.selection, posted: selecting)
+        #expect(select.calls([.selection]).count <= 3 && select.calls([.count]).count == 1)
+        await expect(grown, Self.lunch, throws: Self.selection, posted: selecting)
+        #expect(grown.calls([.selection, .count]) == [.count, .selection, .count])
+    }
+
     // MARK: Before a write, and after it
 
     @Test("A read that times out before the write means nothing was sent", arguments: [FakeApp.Call.frame, .label])

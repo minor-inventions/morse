@@ -57,7 +57,7 @@ public struct AccessibilityControls: ControlActing {
         case .delivered: return
         case .refused: throw StepRefusal("#\(number) can't take focus")
         case .uncertain:
-            guard try await Self.shows({ calls.focused(element) }) else {
+            guard try await shows({ calls.focused(element) }) else {
                 throw StepRefusal(
                     "#\(number) never confirmed taking focus: look before typing", inputPosted: true,
                     selectionOnly: true)
@@ -79,7 +79,7 @@ public struct AccessibilityControls: ControlActing {
         case .refused: return .refused
         case .uncertain:
             // Spaces count: an edit to them alone may be what was lost.
-            guard try await Self.shows({ read().map { $0 == text } }) else {
+            guard try await shows({ read().map { $0 == text } }) else {
                 throw StepRefusal(
                     "#\(number) may already hold the text: look before typing it again", inputPosted: true)
             }
@@ -129,16 +129,20 @@ public struct AccessibilityControls: ControlActing {
         return false
     }
 
-    /// After an uncertain write: whether the app shows, within 300 ms, that it landed. A read it
-    /// doesn't answer (nil) ends the wait: each can take the whole messaging timeout.
-    private static func shows(_ landed: () -> Bool?) async throws -> Bool {
-        let deadline = ContinuousClock.now + .milliseconds(300)
-        while let answer = landed() {
-            if answer { return true }
-            guard ContinuousClock.now < deadline else { return false }
-            try await Task.sleep(for: .milliseconds(10))
+    /// After an uncertain write: whether the app shows that it landed. It gets 300 ms, and three
+    /// reads, one of them after that: a Mac too busy to run Morse on time never cuts it short. A
+    /// read it doesn't answer (nil) ends the wait. An app that takes nearly the whole messaging
+    /// timeout for each read holds it up 0.8 s, or 1.1 s with the length that settles a selection.
+    private func shows(_ landed: () -> Bool?) async throws -> Bool {
+        let deadline = calls.clock.now + .milliseconds(300)
+        var reads = 0
+        while true {
+            reads += 1
+            let last = reads >= 3 && calls.clock.now >= deadline
+            guard let answer = landed() else { return false }
+            if answer || last { return answer }
+            try await calls.clock.sleep(for: .milliseconds(10))
         }
-        return false
     }
 
     private static func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -155,12 +159,12 @@ public struct AccessibilityControls: ControlActing {
         case .refused: return false
         case .uncertain:
             // Still all of the text? Counted after the range, so text added in between shows.
-            let selected = {
-                calls.value(element, kAXSelectedTextRangeAttribute).flatMap { range in
-                    count().map { CFEqual(range, value) && $0 == length }
-                }
+            let selected = { () -> Bool? in
+                guard let range = calls.value(element, kAXSelectedTextRangeAttribute) else { return nil }
+                guard CFEqual(range, value) else { return false }
+                return count() == length ? true : nil
             }
-            guard try await Self.shows(selected) else {
+            guard try await shows(selected) else {
                 throw StepRefusal(
                     "#\(number) never confirmed selecting its text: look before typing", inputPosted: true,
                     selectionOnly: true)

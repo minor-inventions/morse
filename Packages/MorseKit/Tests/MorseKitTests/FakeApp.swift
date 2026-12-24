@@ -1,4 +1,5 @@
 import ApplicationServices
+import MorseCore
 import MorseDecide
 import Synchronization
 import Testing
@@ -16,6 +17,25 @@ enum Interruption: CaseIterable {
         case .stop: withUnsafeCurrentTask { $0?.cancel() }
         case .reply: #expect(RunReplies.current?.submit("not yet") == true)
         }
+    }
+}
+
+/// Time as it goes on a Mac that's too busy: each pause takes `pause` however short it was meant
+/// to be, and each read an app answers takes `read`. It passes at once.
+final class SlowClock: Sleeper {
+    private let pause: Duration
+    private let read: Duration
+    private let elapsed = Mutex(Duration.zero)
+    private let start = ContinuousClock.now
+    init(pause: Duration = .milliseconds(10), read: Duration = .zero) {
+        self.pause = pause
+        self.read = read
+    }
+    var now: ContinuousClock.Instant { start + elapsed.withLock { $0 } }
+    func answer() { elapsed.withLock { $0 += read } }
+    func sleep(for duration: Duration) async throws {
+        try Task.checkCancellation()
+        elapsed.withLock { $0 += pause }
     }
 }
 
@@ -44,6 +64,7 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
     private let dropped: Set<Call>
     private let silent: [Call: Int]
     private let grows: Call?
+    private let clock: SlowClock?
     private let interruption: Interruption?
     private let moment: (call: Call, nth: Int)
     private let state = Mutex(State())
@@ -61,10 +82,12 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
     /// `nth` system call of the kind `call`. `answers` are what writes answer in place of success,
     /// landed or not; the ones in `dropped` don't land. A read in `silent` answers nothing from
     /// that time on. The user adds to the Subject during the first call of the kind `grows`.
+    /// Real time passes unless there's a `clock`.
     init(
         behind: Bool = false, pressable: Bool = true, setting: Setting = .late(0), countable: Bool = true,
         renamedAt: Int? = nil, typing: Typing = .shown, answers: [Call: AXError] = [:], dropped: Set<Call> = [],
-        silent: [Call: Int] = [:], grows: Call? = nil, _ interruption: Interruption? = nil,
+        silent: [Call: Int] = [:], grows: Call? = nil, clock: SlowClock? = nil,
+        _ interruption: Interruption? = nil,
         during call: Call = .label, nth: Int = 1
     ) {
         self.behind = behind
@@ -77,6 +100,7 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
         self.dropped = dropped
         self.silent = silent
         self.grows = grows
+        self.clock = clock
         self.interruption = interruption
         moment = (call, nth)
     }
@@ -103,7 +127,8 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
 
     /// A read the app may leave unanswered.
     private func reads<Value>(_ call: Call, _ value: () -> Value?) -> Value? {
-        note(call) < silent[call] ?? .max ? value() : nil
+        clock?.answer()
+        return note(call) < silent[call] ?? .max ? value() : nil
     }
 
     /// A write: carried out by `land` unless dropped, then answered.
@@ -187,7 +212,8 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
                     return .actionUnsupported
                 }
                 return self.writes(.press, "press")
-            })
+            },
+            clock: clock ?? RealSleeper())
     }
 
     private func read(_ number: Int) -> String {
