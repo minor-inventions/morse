@@ -105,7 +105,8 @@ extension CGImage {
 
     func overlay(_ screen: Screen, reduced: Bool = false) -> (WorkOverlay, CALayer, FakeFeeds) {
         let host = CALayer()
-        let overlay = WorkOverlay(windows: { screen.windows }, displays: { [display] in [display] }, every: .seconds(60))
+        let overlay = WorkOverlay(
+            windows: { screen.windows }, displays: { [display] in [display] }, every: .seconds(60))
         overlay.hosts = { _ in host }
         overlay.reduceMotion = { reduced }
         overlay.plainLook = { false }

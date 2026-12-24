@@ -76,7 +76,8 @@ public final class WindowFeed: NSObject, SCStreamOutput, SCStreamDelegate, Senda
         config.preservesAspectRatio = true
         config.queueDepth = 3
         config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(Self.framesPerSecond))
-        let stream = SCStream(filter: SCContentFilter(desktopIndependentWindow: window), configuration: config, delegate: self)
+        let stream = SCStream(
+            filter: SCContentFilter(desktopIndependentWindow: window), configuration: config, delegate: self)
         do { try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue) } catch { return }
         let started = state.withLock { state -> Bool in
             guard !state.stopped else { return false }
@@ -105,7 +106,7 @@ public final class WindowFeed: NSObject, SCStreamOutput, SCStreamDelegate, Senda
         guard type == .screen,
             let info = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false)
                 as? [[SCStreamFrameInfo: Any]], info.first?[.status] as? Int == SCFrameStatus.complete.rawValue,
-            let buffer = sample.imageBuffer, let surface = CVPixelBufferGetIOSurface(buffer)?.takeUnretainedValue()
+            let buffer = sample.imageBuffer, CVPixelBufferGetIOSurface(buffer) != nil
         else { return }
         let send = state.withLock { state -> Bool in
             guard !state.stopped, !state.pending else { return false }
@@ -113,26 +114,35 @@ public final class WindowFeed: NSObject, SCStreamOutput, SCStreamDelegate, Senda
             return true
         }
         guard send else { return }
-        let frame = Surface(surface)
+        let frame = Surface(buffer)
         DispatchQueue.main.async { [self] in
             MainActor.assumeIsolated {
                 let live = state.withLock { state -> Bool in
                     state.pending = false
                     return !state.stopped
                 }
-                if live { deliver(frame.surface) }
+                // The buffer stays held until the layer has the surface, which then keeps it out
+                // of ScreenCaptureKit's pool until the next frame replaces it.
+                if live, let surface = CVPixelBufferGetIOSurface(frame.buffer)?.takeUnretainedValue() {
+                    deliver(surface)
+                }
             }
         }
     }
 
     /// The stream, shared between the start and `stop()` under the lock.
     private struct Running: @unchecked Sendable {
+        // @unchecked: SCStream isn't Sendable; `state`'s Mutex guards it, and only its
+        // thread-safe start and stop calls are made, never under the lock.
         let stream: SCStream
     }
 
-    /// The surface, carried to the main thread and held only by the peek's layer.
+    /// A frame's pixel buffer, carried to the main thread. Holding the buffer, not just its
+    /// surface, keeps ScreenCaptureKit from drawing a newer frame into it on the way.
     private struct Surface: @unchecked Sendable {
-        let surface: IOSurfaceRef
-        init(_ surface: IOSurfaceRef) { self.surface = surface }
+        // @unchecked: handed over once, from the sample queue to the main queue; the sample
+        // queue keeps no reference, and nothing writes the pixels after the frame completes.
+        let buffer: CVPixelBuffer
+        init(_ buffer: CVPixelBuffer) { self.buffer = buffer }
     }
 }

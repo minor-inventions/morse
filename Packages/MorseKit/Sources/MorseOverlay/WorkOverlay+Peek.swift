@@ -3,6 +3,8 @@ import AppKit
 /// One picture of the window for the peek: an IOSurface from the app's capture, or an image
 /// in the stills. Held only by the peek's layer.
 public struct PeekFrame: @unchecked Sendable {
+    // @unchecked: made and used on the main thread (the feed delivers there); its contents,
+    // an IOSurface or a CGImage, are only read, never changed, once the frame exists.
     public let contents: AnyObject
     public init(_ contents: AnyObject) { self.contents = contents }
 }
@@ -15,7 +17,8 @@ public struct PeekFrame: @unchecked Sendable {
 /// Starts a capture of window `id` of `pid` at `pixels`, sending each frame to `show`;
 /// nil when it can't. The app supplies ScreenCaptureKit's (`WindowFeed`); with none, no peek.
 public typealias PeekSource =
-    @MainActor (_ id: Int, _ pid: Int32, _ pixels: CGSize, _ show: @escaping @MainActor @Sendable (PeekFrame) -> Void) ->
+    @MainActor (_ id: Int, _ pid: Int32, _ pixels: CGSize, _ show: @escaping @MainActor @Sendable (PeekFrame) -> Void)
+    ->
     PeekFeed?
 
 extension WorkOverlay {
@@ -144,7 +147,8 @@ extension WorkOverlay {
     /// Each refresh: whether the window is hidden, counted over a few refreshes, opens or
     /// closes the peek. Never while a password field is in the window or has focus.
     func updatePeek(_ now: TrackedWindow?) {
-        guard mode == .background, peekSource != nil, let target, let id = target.id, let frame = now?.frame ?? peekFrame,
+        guard mode == .background, peekSource != nil, let target, let id = target.id,
+            let frame = now?.frame ?? peekFrame,
             !peekBlocked
         else { return closePeek() }
         let all = displays()
@@ -160,7 +164,8 @@ extension WorkOverlay {
         }
         let hidden = PeekArea.hidden(now, cursor: spot, screens: screens)
         // Counted only as far as it matters, so a long stretch either way turns quickly.
-        peekVotes = hidden ? min(max(1, peekVotes + 1), PeekArea.openAfter) : max(min(-1, peekVotes - 1), -PeekArea.closeAfter)
+        peekVotes =
+            hidden ? min(max(1, peekVotes + 1), PeekArea.openAfter) : max(min(-1, peekVotes - 1), -PeekArea.closeAfter)
         if peek == nil, peekVotes >= PeekArea.openAfter {
             openPeek(window: id, pid: target.pid, frame: frame)
         } else if peek != nil, peekVotes <= -PeekArea.closeAfter {
