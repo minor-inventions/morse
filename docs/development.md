@@ -162,6 +162,8 @@ and the returned answers in that folder. The checks cover structure, not factual
 For unattended pill frames use `just snapshots <folder> MORSE_SNAPSHOT_FILM=only`.
 Do mode's lit window, companion cursor and Drive edge, drawn over sample desktops without
 touching the screen: `just snapshots <folder> --here MORSE_SNAPSHOT_DO_CURSOR=1` (`do-*.png`).
+The live peek is kept out of every capture; to see it in a screenshot of a live run, launch
+Debug with `MORSE_PEEK_IN_CAPTURES=1` (Debug builds only).
 The helper opens Dev in the background. Full stills, popovers, sheets and window
 traces use native windows and can change focus. Run those only on a free desktop.
 

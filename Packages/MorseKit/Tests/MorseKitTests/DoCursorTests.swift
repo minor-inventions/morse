@@ -385,7 +385,7 @@ import Testing
         @Test("Every still renders; MORSE_STILLS=<folder> saves them as PNGs for review")
         func stills() throws {
             let shots = WorkOverlay.stills(scale: 1)
-            #expect(shots.count == 3 * 5 + 2 + 2)
+            #expect(shots.count == 3 * 6 + 3 + 2)
             guard let folder = ProcessInfo.processInfo.environment["MORSE_STILLS"] else { return }
             for shot in WorkOverlay.stills(scale: 2) {
                 let url = URL(fileURLWithPath: folder).appendingPathComponent("\(shot.name).png")

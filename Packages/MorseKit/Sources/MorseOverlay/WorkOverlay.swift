@@ -5,7 +5,9 @@ import AppKit
 /// Background mode: the window Morse acts in is lit (a still warm edge, a pale halo, a soft
 /// glow and a tab above it saying so), and the companion cursor works inside it beside the
 /// user's own pointer. The light follows the window and stays on between steps; windows in
-/// front of it cover it as they cover the window.
+/// front of it cover it as they cover the window. When the window is hidden (mostly covered,
+/// the cursor's spot covered, or off screen), a live peek of it opens in the screen's
+/// bottom-right corner with the cursor on it (`PeekArea`), and closes when it's back in sight.
 ///
 /// Drive mode: a still warm edge round each display, and the other windows dimmed, while Morse
 /// has the real pointer. Drive's own click feedback stays `DriveCursor`.
@@ -64,13 +66,29 @@ public final class WorkOverlay {
             || NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
     }
 
-    private var mode: Mode?
+    private(set) var mode: Mode?
     private var panels: [CGRect: NSPanel] = [:]
+    /// The peek's own panels: kept out of every capture, so a window the user hid never
+    /// reaches their screen shares or recordings through it.
+    private var peekPanels: [CGRect: NSPanel] = [:]
+    /// The app's capture for the peek. Nil: no peek, the lit window only.
+    public var peekSource: PeekSource?
+    /// The name the peek's heading gives the app, read on the Mac and kept there.
+    var appName: (Int32) -> String? = { NSRunningApplication(processIdentifier: $0)?.localizedName }
+    var peek: Peek?
+    /// Where the peek's cursor is, in window-local points, kept while the peek is closed.
+    var peekPlan: (CompanionPlan, CompanionPlan.Gaze)?
+    /// Hidden refreshes in a row (positive) or in sight (negative).
+    var peekVotes = 0
+    /// A password field is in the window or has focus: nothing is captured.
+    var peekBlocked = false
+    /// The window's last frame from a step, for a window that isn't on screen.
+    var peekFrame: CGRect?
     /// Tests draw into plain layers instead of panels on screen.
     var hosts: ((Display) -> CALayer)?
     /// The lit window and the cursor, on the display showing the window.
     private(set) var lit: Lit?
-    private var target: (pid: Int32, frame: CGRect?, id: Int?)?
+    private(set) var target: (pid: Int32, frame: CGRect?, id: Int?)?
     private(set) var tracked: TrackedWindow?
     /// The last step, and the cursor's tip on screen when it was drawn: the cursor moves with its window.
     private var last: (step: Step, frame: CGRect)?
@@ -78,7 +96,7 @@ public final class WorkOverlay {
     private var watching: Task<Void, Never>?
     private var idle: Task<Void, Never>?
     var drive: [CGRect: CALayer] = [:]
-    private var generation = 0
+    private(set) var generation = 0
 
     public init(
         style: MarkStyle = .morse, windows: @escaping @MainActor () -> [WindowList.Entry] = WindowList.now,
@@ -127,11 +145,17 @@ public final class WorkOverlay {
             if let window = step.window { dimAround(window) }
             return
         }
+        if let window = step.window { peekFrame = window }
+        peekBlocked =
+            step.password
+            || (step.window ?? peekFrame).map { window in step.secrets.contains { $0.intersects(window) } } ?? false
+        if peekBlocked { closePeek(fading: false) }
+        if let window = tracked?.frame ?? step.window ?? peekFrame { drawPeek(step, window: window) }
+        if watching == nil { watch() }
         refresh()
         guard let lit, let tracked else { return }
         draw(step, in: lit, window: tracked.frame)
         last = (step, tracked.frame)
-        if watching == nil { watch() }
         let settle = CompanionMotion.longestTravel + CompanionMotion.nod
         idle = Task { [weak self] in
             do { try await Task.sleep(for: CompanionMotion.idle + .seconds(settle)) } catch { return }
@@ -141,6 +165,7 @@ public final class WorkOverlay {
 
     /// Waiting for the screen or the planner: the eyes look up and it holds still.
     public func waiting() {
+        if let cursor = peek?.cursor, cursor.plan != nil { cursor.look(.up, reduced: reduceMotion()) }
         guard let cursor = lit?.cursor, cursor.plan != nil else { return }
         cursor.look(.up, reduced: reduceMotion())
     }
@@ -150,6 +175,8 @@ public final class WorkOverlay {
     public func end(_ ending: Ending) {
         guard mode != nil else { return }
         mode = nil
+        // The capture stops first, before any fade.
+        closePeek()
         idle?.cancel()
         watching?.cancel()
         watching = nil
@@ -175,6 +202,11 @@ public final class WorkOverlay {
     public func clear() {
         generation += 1
         mode = nil
+        closePeek(fading: false)
+        peekPlan = nil
+        peekFrame = nil
+        peekBlocked = false
+        peekVotes = 0
         idle?.cancel()
         watching?.cancel()
         watching = nil
@@ -187,6 +219,7 @@ public final class WorkOverlay {
         tracked = nil
         last = nil
         for panel in panels.values { panel.orderOut(nil) }
+        for panel in peekPanels.values { panel.orderOut(nil) }
     }
 
     // MARK: - Background: the lit window
@@ -211,6 +244,7 @@ public final class WorkOverlay {
         let id = target.id ?? WindowList.find(pid: target.pid, frame: target.frame, in: list)
         self.target?.id = id
         let now = id.flatMap { WindowList.track($0, in: list) }
+        updatePeek(now)
         guard now != tracked || lit?.shown != now || lit?.secrets != secrets else { return }
         let moved = tracked.map { now?.frame.origin != $0.frame.origin } ?? false
         tracked = now
@@ -310,37 +344,10 @@ public final class WorkOverlay {
         let bounds = frame.intersection(CGRect(origin: .zero, size: display.frame.size))
         let secrets = step.secrets.map { local(moved($0)) }
         guard !step.password else { return lit.cursor.hide() }
-        let plan: CompanionPlan
-        let gaze: CompanionPlan.Gaze
-        switch step.kind {
-        case .type:
-            // A named field may not be the focused one: the caret counts only inside it.
-            if let caret = step.caret,
-                step.control.map({ $0.insetBy(dx: -4, dy: -4).contains(CGPoint(x: caret.midX, y: caret.midY)) })
-                    ?? true
-            {
-                plan = .parked(beside: local(moved(caret)), in: bounds, avoiding: [])
-            } else if let control = step.control {
-                plan = .at(.zero, control: local(moved(control)), in: bounds)
-            } else if let current = lit.cursor.plan {
-                plan = current
-            } else {
-                return
-            }
-            gaze = .down
-        case .wait:
-            guard let current = lit.cursor.plan else { return }
-            plan = current
-            gaze = .up
-        case .point, .click, .scroll:
-            guard let point = step.point else { return }
-            let spot = local(moved(CGRect(origin: point, size: .zero)))
-            let target = step.control.map { local(moved($0)) }
-            let avoid = Placement(window: nil, others: step.others.map { local(moved($0)) })
-                .avoid(target ?? CGRect(x: spot.minX - 5, y: spot.minY - 5, width: 10, height: 10))
-            plan = .at(spot.origin, control: target, in: bounds, avoiding: avoid)
-            gaze = .ahead
-        }
+        guard
+            let (plan, gaze) = Self.companion(
+                for: step, local: { local(moved($0)) }, bounds: bounds, current: lit.cursor.plan)
+        else { return }
         guard WorkArea.cursorAllowed(plan.frame, secrets: secrets) else { return lit.cursor.hide() }
         let reduced = reduceMotion()
         let from = lit.cursor.plan?.tip
@@ -354,7 +361,64 @@ public final class WorkOverlay {
             at: spot, on: lit.cursorHost, style: style, scale: display.scale, reduced: reduced, after: arrive)
     }
 
+    /// Where the cursor goes for `step` and where it looks: in the points `local` converts
+    /// Accessibility's into, inside `bounds`, from `current`. Nil when the step has nowhere to go.
+    static func companion(
+        for step: Step, local: (CGRect) -> CGRect, bounds: CGRect, current: CompanionPlan?
+    ) -> (CompanionPlan, CompanionPlan.Gaze)? {
+        switch step.kind {
+        case .type:
+            // A named field may not be the focused one: the caret counts only inside it.
+            if let caret = step.caret,
+                step.control.map({ $0.insetBy(dx: -4, dy: -4).contains(CGPoint(x: caret.midX, y: caret.midY)) })
+                    ?? true
+            {
+                return (.parked(beside: local(caret), in: bounds, avoiding: []), .down)
+            } else if let control = step.control {
+                return (.at(.zero, control: local(control), in: bounds), .down)
+            } else if let current {
+                return (current, .down)
+            }
+            return nil
+        case .wait:
+            return current.map { ($0, .up) }
+        case .point, .click, .scroll:
+            guard let point = step.point else { return nil }
+            let spot = local(CGRect(origin: point, size: .zero))
+            let target = step.control.map(local)
+            let avoid = Placement(window: nil, others: step.others.map(local))
+                .avoid(target ?? CGRect(x: spot.minX - 5, y: spot.minY - 5, width: 10, height: 10))
+            return (.at(spot.origin, control: target, in: bounds, avoiding: avoid), .ahead)
+        }
+    }
+
     // MARK: - Panels and fades
+
+    func peekHost(for display: Display) -> CALayer? {
+        if let hosts { return hosts(display) }
+        let panel: NSPanel
+        if let existing = peekPanels[display.frame] {
+            panel = existing
+        } else {
+            for (_, old) in peekPanels { old.orderOut(nil) }
+            peekPanels = [:]
+            panel = OverlayCanvas.makePanel(frame: display.frame)
+            peekPanels[display.frame] = panel
+        }
+        if panel.frame != display.frame { panel.setFrame(display.frame, display: false) }
+        panel.sharingType = Self.peekInCaptures ? .readOnly : .none
+        if !panel.isVisible { panel.orderFrontRegardless() }
+        return panel.contentView?.layer
+    }
+
+    /// Debug builds only, for screenshots of the peek as evidence: `MORSE_PEEK_IN_CAPTURES=1`.
+    static var peekInCaptures: Bool {
+        #if DEBUG
+            ProcessInfo.processInfo.environment["MORSE_PEEK_IN_CAPTURES"] == "1"
+        #else
+            false
+        #endif
+    }
 
     private func panel(for display: Display) -> NSPanel {
         let panel: NSPanel
