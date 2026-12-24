@@ -36,6 +36,7 @@ final class DoMicrophone {
 
     func start(
         queue: DispatchQueue, engine: any SpeechToText, source: any AudioSource = Microphone(),
+        apps: @escaping @Sendable () async -> [String],
         report: @escaping @MainActor (Event) -> Void
     ) {
         cancel()
@@ -44,7 +45,7 @@ final class DoMicrophone {
         capture = (recorder, queue)
         self.engine = engine
         self.report = report
-        let words = AssistantWords.lookUp(user: AppDefaults.dictionary, speech: engine)
+        let words = AssistantWords.lookUp(user: AppDefaults.dictionary, speech: engine, apps: apps)
         self.words = words
         queue.async { [weak self] in
             do { try recorder.start(from: source) } catch {

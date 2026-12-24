@@ -36,6 +36,7 @@ final class DoCoordinator {
     /// Where a computer task works: the lit window, companion cursor, countdown ring or takeover.
     @ObservationIgnored let presence = DoPresence()
     @ObservationIgnored let mic = DoMicrophone()
+    @ObservationIgnored let knownApps = KnownApps()
     @ObservationIgnored var take = PushToTalk()
     @ObservationIgnored let calendar = CalendarDesk()  // Asks for access only when a request first needs it.
     /// Background mode's driver, kept across requests (and stopped at quit) once made.
@@ -286,6 +287,7 @@ final class DoCoordinator {
         beginAssistantTrace(model, fromChat: fromChat, planner: planner)
         attemptedSend = false
         let calendar = appCalendar
+        let apps = AppNames.sent(knownApps.names, to: planner)
         let report = presence.reporter(drive: drive)
         session.start(task, released: released) { hooks in
             let say: @Sendable (String) -> Void = { [weak self] text in
@@ -299,7 +301,8 @@ final class DoCoordinator {
                 task: asked, planner: planner, observer: observer,
                 executor: reviewing ? ReviewExecutor(executor) : executor,
                 turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace,
-                quick: shortcuts, appSearch: model.appSearch(opener), richAnswer: fromChat, showFiles: model.fileLookup)
+                quick: shortcuts, appSearch: model.appSearch(opener), richAnswer: fromChat,
+                apps: reviewing ? [] : apps, showFiles: model.fileLookup)
         }
         // A text turn that hands over is already thinking about this request, so no phase change starts the watch.
         if drive, session.phase.isRunning { takeover.watch() }

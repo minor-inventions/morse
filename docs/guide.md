@@ -535,7 +535,8 @@ partial instruction.
 With Parakeet, Morse listens harder for the names of the apps on your Mac and for your own words from
 **Dictionary**, so “open Anki” is less likely to come out as “open ANCI”. Your own words are spelled
 your way here too. It leaves out Apple's apps, whose names are everyday words it already hears. The
-list is made when you press the shortcut, stays in memory on this Mac and isn't sent to anyone.
+list is made when you press the shortcut or open the chat. If a name is still misheard, such as “open cloud” for
+Claude, your assistant's model works out which app you meant, so it gets the app names too (see Privacy).
 
 **Your calendar.** Ask "what's on tomorrow?" or "when am I free Thursday?" and Morse reads
 the calendars on your Mac (iCloud, and any Google or Exchange account added in System
@@ -1292,6 +1293,9 @@ Morse goes online for these purposes:
   display and point at items. They cannot click, type or open apps. If the assistant replies that
   you want something done on your Mac, Morse starts a [Do it](#do-it) task with your own words, and that
   task sends what is listed below. Long or multi-line messages wait for you to click **Do it on my Mac**.
+- Text answers and computer tasks also send the names of up to 60 apps you have installed, most recently
+  used first, so the model can recognize one that was misheard. Apple’s own apps are left out, as is
+  anything else about the apps. The list isn’t sent for read-only looks or to Claude Code.
 - When a chat answer calls for a drawing you didn’t ask for, Morse sends a second request to the same
   model: what to draw, with the conversation described next, including the answer it just gave.
 - A text answer, or a new drawing, sends your request with the conversation so far: up to 20
@@ -1319,7 +1323,7 @@ Morse goes online for these purposes:
   and the choice of a computer task. Typed requests wait for Send. It never looks between requests. It sends nothing
   while a password field is focused, secure typing is on or a password manager is in front.
 - When Do it handles an open locally, including with EmbeddingGemma 2, it sends no request
-  or screenshot to the planner. App matching uses text only. The app inventory stays
+  or screenshot to the planner. App matching uses text only and stays
   on your Mac. The index holds app descriptions and their vectors in memory and
   doesn’t record a history of app use. With search set up or the model downloaded,
   Morse asks for an app name locally if it can’t match a description, even when

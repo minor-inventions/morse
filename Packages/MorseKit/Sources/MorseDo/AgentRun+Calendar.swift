@@ -54,7 +54,7 @@ extension AgentRun.State {
                     background: executor.reachesBehind, richAnswer: run.richAnswer, readOnly: executor.readOnly),
                 executor.calendar),
             text: PlannerPrompt.turn(
-                task: run.task, observation: shown, steps: steps, reachesBehind: executor.reachesBehind)
+                task: run.task, observation: shown, steps: steps, reachesBehind: executor.reachesBehind, apps: run.apps)
                 + PlannerPrompt.clock(executor.calendar),
             frame: shown.frame, corrections: corrections)
     }
