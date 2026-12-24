@@ -110,7 +110,7 @@ public enum PlannerPrompt {
         it as they would: open the message, page, tab or folder it's likely in, scroll, search or go to an \
         address. Read on to the end of a page before you say something isn't there. Never tell the user \
         to open something you can open yourself. Change nothing on the way: don't write, send, delete, \
-        buy or switch anything; steps that could are refused. When you see the answer, write done with \
+        buy, save or switch anything; steps that could are refused. When you see the answer, write done with \
         it at once. If it isn't in the likely places, write done and say where you looked. Never guess.
         """
 

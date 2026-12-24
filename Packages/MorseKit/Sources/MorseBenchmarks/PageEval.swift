@@ -132,17 +132,15 @@
                 return "finished"
             }
             let mac = PageMac(page: page)
-            let gated = { (confirm: @escaping @Sendable (Confirmation) async -> Bool) in
-                GatedExecutor(
-                    MacExecutor(
-                        input: mac, opener: Opener(workspace: mac), controls: mac, windows: mac, targets: mac,
-                        front: { HiddenPage.pid }, say: { _ in }),
-                    gate: SafetyGate(decisions: Decisions(model: nil), targets: mac), confirm: confirm)
-            }
+            // Nobody stops a countdown here, so it runs out at once.
+            let executor = GatedExecutor(
+                MacExecutor(
+                    input: mac, opener: Opener(workspace: mac), controls: mac, windows: mac, targets: mac,
+                    front: { HiddenPage.pid }, say: { _ in }),
+                gate: SafetyGate(decisions: Decisions(model: nil), targets: mac), confirm: { _ in true })
             let run = AgentRun(
                 task: job.say, planner: planner, observer: mac,
-                // Nobody stops a countdown here, so it runs out at once.
-                executor: looking ? AnswerExecutor(confirm: { _ in true }, gated) : gated { _ in true },
+                executor: looking ? AnswerExecutor(executor) : executor,
                 turns: DoOptions.liveTurns, log: log, released: .now, trace: trace, quick: false)
             switch try await run.run({ _ in }) {
             case .done, .asked: return "finished"

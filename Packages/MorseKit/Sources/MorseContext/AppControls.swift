@@ -58,26 +58,37 @@ public enum AppControls {
     public static func read(
         pid: Int32, into handles: Handles? = nil, limit: Int = 120, deadline: Duration = .milliseconds(400)
     ) -> [AppControl] {
-        var words: [Word] = []
-        return read(pid: pid, into: handles, words: &words, limit: limit, deadline: deadline)
+        look(pid: pid, into: handles, limit: limit, deadline: deadline).controls
     }
 
-    /// `read`, and in `words` the window's plain text in view, at most `limit` pieces, each clipped
-    /// like a label. Controls that share a name come with the text beside them.
-    public static func read(
-        pid: Int32, into handles: Handles? = nil, words: inout [Word], limit: Int = 120,
-        deadline: Duration = .milliseconds(400)
-    ) -> [AppControl] {
-        guard pid != getpid() else { return [] }
+    /// One read of a window.
+    public struct Look: Sendable {
+        /// Controls that share a name come with the text beside them.
+        public var controls: [AppControl]
+        /// The window's plain text in view, each piece clipped like a label.
+        public var words: [Word]
+        /// It stopped at the limit or the deadline: what's missing may well be there.
+        public var partial: Bool
+
+        public init(controls: [AppControl] = [], words: [Word] = [], partial: Bool = false) {
+            (self.controls, self.words, self.partial) = (controls, words, partial)
+        }
+    }
+
+    /// `read`, with the window's plain text in view, at most `limit` pieces.
+    public static func look(
+        pid: Int32, into handles: Handles? = nil, limit: Int = 120, deadline: Duration = .milliseconds(400)
+    ) -> Look {
+        guard pid != getpid() else { return Look() }
         ScreenReader.wake(pid: pid)
-        guard let window = ScreenReader.focusedWindow(pid: pid) else { return [] }
+        guard let window = ScreenReader.focusedWindow(pid: pid) else { return Look() }
         let view = ScreenReader.frame(of: window)
         let ends = ContinuousClock.now.advanced(by: deadline)
-        var controls: [AppControl] = []
+        var controls: [AppControl] = [], words: [Word] = []
         var queue = [window]
         var visited = 0
         while !queue.isEmpty, controls.count < limit, ContinuousClock.now < ends, visited < 4000 {
-            guard !Task.isCancelled else { return [] }
+            guard !Task.isCancelled else { return Look() }
             let element = queue.removeFirst()
             visited += 1
             // Check before reading any content. Never visit a secure field's children.
@@ -101,7 +112,8 @@ public enum AppControls {
             }
             queue += ScreenReader.children(of: element)
         }
-        return telling(controls, by: words)
+        return Look(
+            controls: telling(controls, by: words), words: words, partial: !queue.isEmpty || words.count >= limit)
     }
 
     /// `element`'s label now, as a read would give it: nil for a secure field or none.

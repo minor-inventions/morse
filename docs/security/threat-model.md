@@ -616,16 +616,21 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   look (`MacObserver.swift`) captures the whole display (password managers and Morse's own
   windows left out; Morse's capsule has `sharingType = .none`) and reads the controls of the
   app it works in (the front app, or the app its last `open` opened), never a secure field's
-  name or value, and sends both with the request and steps to the assistant's model. The names of up to 60
+  name or value, and sends both with the request and steps to the assistant's model. With them go the title of the
+  window the user asked from, the text beside controls that share a name or have none, and the names of controls and
+  text that appeared or went after each step; the rest of the window's text is read and compared only on this Mac. The names of up to 60
   installed apps go too, without Apple's own (`AppNames.swift`), here and with a text answer. They tell the provider what
   the user has installed. An app chooses its own name, so names over 40 characters are left out. Nothing
   is captured between requests or while a password is in front. The first look waits for local routing after transcription.
   A text-only answer has no observer either. Its model can ask for a look, which
   Morse runs with the same privacy checks and an executor that may open, scroll, search and press to
-  find the answer. A click on a spot with no name waits on the countdown, as in a task; it refuses every other step
-  the gate would put on one, calendar changes and new email drafts
-  (`AssistantReply.swift`, `AnswerExecutor.swift`). So text on a page can lead a question astray, to another
-  page or a reversible press, as it can a task, but not to a send, delete or payment the gate knows. The model can also
+  find the answer. It refuses what would change something: a button named for a change, a checkbox or switch, a drag,
+  cut and paste, typing anywhere but a search or empty one-line field, calendar changes and new email drafts. What else
+  the gate would flag, such as a link about an order or a click on a spot with no name, waits on the countdown
+  (`AssistantReply.swift`, `AnswerExecutor.swift`, `SafetyGate+Question.swift`). Buttons are judged by name, so one
+  with a harmless name that changes something still goes through. Text on a page can lead a question astray, as it can
+  a task: to another page, or to an address made up of words from the screen, which `open` loads without a countdown.
+  The model can also
   reply that the user wants something done, which starts a task. Text in the conversation, such as a
   page Morse read aloud earlier, could provoke that wrongly. It can't choose the task: that is
   always the user's latest message, and steps that could send, delete or pay still wait on the

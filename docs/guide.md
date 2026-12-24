@@ -671,8 +671,9 @@ task. A new subject can start a separate conversation. For example, after a
 drawing, “Review my computer screen” starts a look. You don’t have to
 mention the screen: ask “What did Priya say in Slack?” and, when the model says it can’t
 answer without seeing your Mac, Morse looks. If the answer isn’t on screen, it goes and finds it:
-it can open, scroll and search as in a task. A click on a spot Morse can’t name waits on the
-countdown below, and it refuses every other step that would, such as a send, delete or payment. If you ask Morse not to look, or a question
+it can open, scroll and search as in a task, but it refuses to send, save, delete, move or switch
+anything, or to type over what you wrote. A step it can’t be sure about, such as a link about an order or a click on
+a spot with no name, waits on the countdown below. If you ask Morse not to look, or a question
 typed in the chat could mean something else, Morse shows **Look at my screen** instead
 and looks only if you click it. The same goes for tasks: say it your way, such as “close Slack”, “no, I meant the
 app” or just “yes” after a question, and the model decides whether you want something done. Morse then
@@ -1353,7 +1354,7 @@ Morse goes online for these purposes:
 - While a [Do it](#do-it) computer task runs, the assistant's model gets your request, any
   corrections you send, a picture of the whole display (password managers and Morse's own
   windows left out), the names of the app it works in and the app in front, that app's
-  controls (their names, values and places, and the text beside ones that share a name; a password
+  controls (their names, values and places, and the text beside ones that share a name or have none; a password
   field's place only, never its name or contents), the title of the window you asked from, and the
   steps taken so far, with the controls and text that appeared or went in that app's window after
   each, once per look, only while the request runs.

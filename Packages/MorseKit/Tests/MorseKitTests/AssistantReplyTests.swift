@@ -1,4 +1,5 @@
 import Foundation
+import MorseDecide
 import MorseDo
 import MorseModels
 import Testing
@@ -78,7 +79,11 @@ import Testing
     }
 
     @Test func aQuestionTellsThePlannerToFindTheAnswerAndChangeNothing() {
-        #expect(AnswerExecutor(confirm: { _ in true }) { _ in DryRunExecutor() }.answersOnly)
+        #expect(
+            AnswerExecutor(
+                GatedExecutor(
+                    DryRunExecutor(), gate: SafetyGate(decisions: Decisions(model: nil)), confirm: { _ in true })
+            ).answersOnly)
         #expect(!DryRunExecutor().answersOnly)
         let rule = "This task is a question"
         #expect(!PlannerPrompt.instructions(background: true, richAnswer: true).contains(rule))

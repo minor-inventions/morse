@@ -21,7 +21,8 @@ enum ScreenChange {
         let tabs = { (sight: Sight) in sight.controls.filter { $0.role == "tab" } }
         let closed = missing(tabs(before).map(bare), from: tabs(after).map(bare))
         let others = missing(lines(before, bare), from: lines(after, bare)).filter { !closed.contains($0) }
-        let gone = anotherView ? closed : closed + others
+        // Cut short, a look doesn't say what isn't there.
+        let gone = anotherView || after.partial ? closed : closed + others
         var parts: [String] = []
         if !gone.isEmpty { parts.append("gone: " + list(gone)) }
         if let title = after.window, title != before.window {
@@ -68,6 +69,8 @@ extension AgentRun {
 
 extension AgentRun.State {
     struct Memo {
+        /// The first look was taken.
+        var looked = false
         /// The last reply only told the user something.
         var talked = false
         /// Where the user was when they asked.
@@ -77,7 +80,8 @@ extension AgentRun.State {
     /// The steps for the next turn, under where the user was when they asked: once "close this tab" has
     /// run, another tab is in front, and "this" read against it would close that one too.
     mutating func reminded(on sight: Sight) -> [String] {
-        if memo.asked == nil, let app = sight.app, let window = sight.window, !window.isEmpty {
+        defer { memo.looked = true }
+        if !memo.looked, let app = sight.app, let window = sight.window, !window.isEmpty {
             memo.asked = "\(app), window \(PlannerPrompt.quoted(AppControls.clipped(window)))"
         }
         guard run.executor.reachesBehind, !steps.isEmpty, let asked = memo.asked else { return steps }

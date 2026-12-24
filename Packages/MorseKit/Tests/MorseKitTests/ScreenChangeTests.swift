@@ -83,6 +83,14 @@ import Testing
         #expect(ScreenChange.describe(from: star("1"), to: star("")) == #"appeared: checkbox "Star""#)
     }
 
+    @Test("A look cut short doesn't call what it didn't reach gone")
+    func partial() {
+        let before = Sight(app: "Shop", controls: ["Lamp", "Mug", "Bell", "Vase"].map { Self.button(1, $0) })
+        var after = Sight(app: "Shop", controls: ["Menu", "Lamp", "Mug", "Bell"].map { Self.button(1, $0) })
+        after.partial = true
+        #expect(ScreenChange.describe(from: before, to: after) == #"appeared: button "Menu""#)
+    }
+
     @Test("Another app in front, or nothing readable, is said plainly")
     func elsewhere() {
         let mail = Sight(app: "Mail", controls: [Self.button(1, "Send")])

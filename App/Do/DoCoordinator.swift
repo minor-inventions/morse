@@ -294,14 +294,12 @@ final class DoCoordinator {
                 hooks.say(text)
                 Task { @MainActor in self?.said(text) }
             }
-            let gated = { (confirm: @escaping @Sendable (Confirmation) async -> Bool) in
-                GatedExecutor.onMac(
-                    input: input, decider: decider, opener: opener, confirm: confirm, say: say, show: hooks.show,
-                    calendar: calendar, gmail: gmail, activity: report)
-            }
+            let executor = GatedExecutor.onMac(
+                input: input, decider: decider, opener: opener, confirm: hooks.confirm, say: say, show: hooks.show,
+                calendar: calendar, gmail: gmail, activity: report)
             return AgentRun(
                 task: asked, planner: planner, observer: observer,
-                executor: reviewing ? AnswerExecutor(confirm: hooks.confirm, gated) : gated(hooks.confirm),
+                executor: reviewing ? AnswerExecutor(executor) : executor,
                 turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace,
                 quick: shortcuts, appSearch: model.appSearch(opener), richAnswer: fromChat,
                 apps: { [knownApps] in await knownApps.names() }, showFiles: model.fileLookup)

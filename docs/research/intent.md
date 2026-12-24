@@ -32,7 +32,7 @@ a dead end. The text-only model can return one of two fixed replies instead of a
 ([AssistantReply](../../Packages/MorseKit/Sources/MorseShell/AssistantReply.swift)): it needs a
 look, or a look might help. The first starts a look, with the conversation
 when the request was routed as part of one. The second offers a button. A reply is a request, not a permission:
-`AnswerExecutor` lets it open, scroll and search counts down before a click on a spot it can't name and refuses every other step that would need a countdown, and “don’t look” in the user’s own words turns a look into
+`AnswerExecutor` lets it open, scroll and search, refuses steps that would change something and counts down before one it can't be sure about, and “don’t look” in the user’s own words turns a look into
 the button. Every unclear request takes the same text turn, which asks when it has to. The history entry keeps the first route in `before`, so exports show
 how often this happens. The extra model call is paid only when the first guess was wrong.
 

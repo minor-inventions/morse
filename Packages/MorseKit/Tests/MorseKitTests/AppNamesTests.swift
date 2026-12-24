@@ -1,4 +1,5 @@
 import Foundation
+import MorseDecide
 import MorseModels
 import Synchronization
 import Testing
@@ -69,7 +70,10 @@ import Testing
         #expect(planner.asked.withLock { $0.first?.text.contains("Claude") } == true)
         let look = AgentRun(
             task: "what is this", planner: ScriptedPlanner(pieces: ["done\n"]), observer: FixedObserver(),
-            executor: AnswerExecutor(confirm: { _ in true }) { _ in DryRunExecutor() }, quick: false,
+            executor: AnswerExecutor(
+                GatedExecutor(
+                    DryRunExecutor(), gate: SafetyGate(decisions: Decisions(model: nil)), confirm: { _ in true })),
+            quick: false,
             apps: {
                 asked.withLock { $0 += 1 }; return ["Claude"]
             })

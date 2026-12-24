@@ -1,6 +1,7 @@
 #if DEBUG
     import AppKit
     import MorseCore
+    import MorseDecide
     import MorseDo
     import MorseModels
     import MorseShell
@@ -63,7 +64,10 @@
                 let refused = Mutex(0)
                 let run = AgentRun(
                     task: request, planner: planner, observer: Still(sight: sight),
-                    executor: AnswerExecutor(confirm: { _ in true }) { _ in DryRunExecutor() },
+                    executor: AnswerExecutor(
+                        GatedExecutor(
+                            DryRunExecutor(), gate: SafetyGate(decisions: Decisions(model: nil)), confirm: { _ in true }
+                        )),
                     turns: DoOptions.liveTurns, quick: false,
                     richAnswer: true)
                 let ending = try await run.run { event in

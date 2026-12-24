@@ -135,7 +135,7 @@ public struct AgentRun: Sendable {
             if let changes = replies?.take(), !changes.isEmpty {
                 corrections += changes
                 // An earlier step alone cannot satisfy a later request.
-                state.performed = 0
+                (state.performed, state.memo.talked) = (0, false)
             }
             let request = try await state.request(observation, corrections: corrections, lookingUp: &lookedUp)
             let reply = try await read(request, on: observation, state: &state)
