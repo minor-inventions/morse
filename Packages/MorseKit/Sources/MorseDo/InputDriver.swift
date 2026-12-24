@@ -138,7 +138,8 @@ public struct DriveInput: InputDriver {
                 throw StepRefusal(
                     "only part of it was typed (\(refusal.reason)): look before typing it again", inputPosted: true)
             }
-            if !landed { try GatedExecutor.stillWanted() }
+            // Making the events takes time too: a stop meanwhile still keeps this piece back.
+            if landed { try Task.checkCancellation() } else { try GatedExecutor.stillWanted() }
             await send(key, to: pid)
             landed = true
         }

@@ -229,6 +229,20 @@ private final class FakeMac: TargetReader, WindowFinder, ControlActing {
         }
     }
 
+    @Test("A stop while macOS makes a later piece keeps that piece from going out", arguments: 3...6)
+    func stopMakingLater(nth: Int) async {
+        // The return, which could send, is the 3rd and 4th event made: ⌘A makes two before that.
+        let whole = Self.typed.prefix((nth - 1) / 2 * 2)
+        let type = FakeMac(.stop, during: .making(nth))
+        let typed = await type.perform(.type(Self.text))
+        #expect(throws: CancellationError.self) { try typed.get() }
+        #expect(type.sent == Array(whole))
+        let into = FakeMac(.stop, during: .making(nth + 2))
+        let filled = await into.perform(.typeInto(1, Self.text))
+        #expect(throws: CancellationError.self) { try filled.get() }
+        #expect(into.sent == Self.all + whole)
+    }
+
     @Test("A key that went down comes up, whatever arrives meanwhile", arguments: Interruption.allCases)
     fileprivate func pressUnderWay(_ interruption: Interruption) async throws {
         for nth in 1...2 {
