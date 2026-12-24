@@ -16,7 +16,10 @@
 // from key release (transcript, observe, first planner byte, first line, gate, the first step
 // itself) as the median over the runs, from agent-steps.jsonl. `--only id,id` picks tasks;
 // `--decider off|openAI` sets Morse's decision model, `--effort low|medium|…` the assistant
-// model's thinking effort (one the model lists; others are ignored), and `--drive` Drive mode, which moves the
+// model's thinking effort (one the model lists; others are ignored), `--picture N`, `--controls N`
+// and `--no-follow-up-picture` the planner's picture size, how many controls it gets and whether
+// a turn after steps that all named controls goes without a picture (`PlannerTrial`, debug builds
+// only), and `--drive` Drive mode, which moves the
 // real pointer, `--screen-only` leaves apps' own interfaces (the calendar) out so the planner
 // works on screen, all for this launch only (as arguments: nothing saved); `--json <file>` also
 // writes every run. A failed run prints its trace: the planner's lines and what came of each
@@ -52,7 +55,8 @@ var args = Array(CommandLine.arguments.dropFirst())
 let escape = args.contains("--escape")
 let drive = args.contains("--drive")
 let screenOnly = args.contains("--screen-only")
-args.removeAll { $0 == "--escape" || $0 == "--drive" || $0 == "--screen-only" }
+let noFollowUpPicture = args.contains("--no-follow-up-picture")
+args.removeAll { ["--escape", "--drive", "--screen-only", "--no-follow-up-picture"].contains($0) }
 /// The value after `flag`, taken out of the arguments.
 func option(_ flag: String) -> String? {
     guard let at = args.firstIndex(of: flag), at + 1 < args.count else { return nil }
@@ -65,6 +69,11 @@ let runs = option("--runs").flatMap(Int.init) ?? 3
 let only = option("--only").map { Set($0.split(separator: ",").map(String.init)) }
 let decider = option("--decider")
 let effort = option("--effort")
+// Debug builds only: the planner picture's longest side and the most controls read.
+let trial =
+    (option("--picture").map { ["-doTrialPictureSide", $0] } ?? [])
+    + (option("--controls").map { ["-doTrialControls", $0] } ?? [])
+    + (noFollowUpPicture ? ["-doTrialNoFollowUpPicture", "YES"] : [])
 let jsonPath = option("--json")
 let expected = option("--expect") ?? (escape ? "stopped" : "finished")
 
@@ -78,14 +87,14 @@ if let suitePath {
     guard args.count == 1 else {
         print(
             "usage: live-do <Morse.app> --suite <file> [--runs N] [--only IDS] [--decider NAME] [--effort LEVEL] [--drive] "
-                + "[--screen-only] [--json FILE]")
+                + "[--screen-only] [--picture N] [--controls N] [--no-follow-up-picture] [--json FILE]")
         exit(2)
     }
     let suite = Suite(path: suitePath, app: args[0])
     exit(
         suite.run(
-            runs: max(1, runs), only: only, decider: decider, effort: effort, drive: drive, screenOnly: screenOnly,
-            json: jsonPath)
+            runs: max(1, runs), only: only, decider: decider, effort: effort, trial: trial, drive: drive,
+            screenOnly: screenOnly, json: jsonPath)
             ? 0 : 1)
 }
 

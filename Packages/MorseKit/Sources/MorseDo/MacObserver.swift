@@ -65,7 +65,7 @@ public struct MacObserver: Observer {
             // Its windows hold what the user said; the capture leaves them out too.
             gaps.append("Morse's own windows are never read")
         } else if let pid = app?.pid, AXIsProcessTrusted() {
-            controls = AppControls.read(pid: pid, into: handles)
+            controls = AppControls.read(pid: pid, into: handles, limit: PlannerTrial.controls)
             // A dropped take's early look stops here: nothing more is read or captured.
             try Task.checkCancellation()
             windowFrame = ScreenReader.windowFrame(pid: pid)
@@ -81,7 +81,8 @@ public struct MacObserver: Observer {
         if watchWindows, let pid = app?.pid, let windowFrame {
             candidate = WindowWatch.focused(pid: pid, frame: windowFrame)
         }
-        let frame = await ScreenFrame.capture(showing: windowFrame.map { CGPoint(x: $0.midX, y: $0.midY) })
+        let frame = await ScreenFrame.capture(
+            showing: windowFrame.map { CGPoint(x: $0.midX, y: $0.midY) }, longestSide: PlannerTrial.pictureSide)
         try Task.checkCancellation()
         let (front, _) = try await privacyCheck(target)
         if frame == nil { gaps.append(ScreenFrame.isAllowed ? "the screen capture failed" : "no Screen Recording") }

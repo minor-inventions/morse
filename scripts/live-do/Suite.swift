@@ -44,6 +44,8 @@ enum Timings {
         var model: Int?
         var countdowns = 0
         var waits = 0
+        /// Steps placed by the picture's pixels (`click`, `double`), not by a control's number.
+        var clicks = 0
         /// Prompt tokens over the run's requests whose provider gave counts, and the part read
         /// from its prompt cache, as a percentage.
         var prompt = 0
@@ -81,6 +83,7 @@ enum Timings {
                     if let thought = step["thinking"] as? Int { thinking = (thinking ?? 0) + thought }
                 case "countdown": countdowns += step["took"] as? Int ?? 0
                 case "command" where step["verb"] as? String == "wait": waits += step["took"] as? Int ?? 0
+                case "command" where ["click", "double"].contains(step["verb"] as? String ?? ""): clicks += 1
                 default: break
                 }
             }
@@ -101,17 +104,17 @@ enum Timings {
 
         static let columns = [
             "transcript", "observe", "first byte", "first line", "gate", "step", "first step done", "end", "model",
-            "countdowns", "waits", "cached %", "output tokens", "thinking tokens", "turns",
+            "countdowns", "waits", "cached %", "output tokens", "thinking tokens", "pixel clicks", "turns",
         ]
         var values: [Int?] {
             [
                 transcript, observe, firstByte, firstLine, gate, step, firstStep, end, model, countdowns, waits,
-                cachePercent, output, thinking, turns,
+                cachePercent, output, thinking, clicks, turns,
             ]
         }
 
         var written: String {
-            let parts = zip(Self.columns, values).dropLast(4).compactMap { name, value in
+            let parts = zip(Self.columns, values).dropLast(5).compactMap { name, value in
                 value.map { "\(name) \($0)" }
             }
             var cache = cachePercent.map { ", \($0)% of \(prompt) prompt tokens cached" } ?? ""
@@ -236,8 +239,8 @@ struct Suite {
 
     /// Runs every task `runs` times; true when every run passed.
     func run(
-        runs: Int, only: Set<String>?, decider: String?, effort: String? = nil, drive: Bool, screenOnly: Bool,
-        json: String?
+        runs: Int, only: Set<String>?, decider: String?, effort: String? = nil, trial: [String] = [], drive: Bool,
+        screenOnly: Bool, json: String?
     ) -> Bool {
         let all = load()
         let unknown = (only ?? []).subtracting(all.map(\.id))
@@ -256,13 +259,13 @@ struct Suite {
             app,
             settings: (decider.map { ["-decisionModel", $0] } ?? []) + (drive ? ["-doDriveMode", "YES"] : [])
                 + (screenOnly ? ["-doAppControls", "NO"] : [])
-                + (effort.flatMap { saved.effortArguments($0) } ?? []))
+                + (effort.flatMap { saved.effortArguments($0) } ?? []) + trial)
         defer { finish() }
         browserWindow = BrowserWindow.open()
         if browserWindow == nil { print("The default browser isn't Chrome: pages the runs open stay open.") }
         print(
             "Suite: \(tasks.count) tasks × \(runs) runs, decision model: \(used), \(mode) mode"
-                + (effort.map { ", effort \($0)" } ?? ""))
+                + (effort.map { ", effort \($0)" } ?? "") + (trial.isEmpty ? "" : ", \(trial.joined(separator: " "))"))
 
         var results: [(task: Task, ok: Bool, row: Timings.Row)] = []
         var opened = 0
