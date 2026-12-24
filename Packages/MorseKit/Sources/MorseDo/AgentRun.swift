@@ -132,6 +132,7 @@ public struct AgentRun: Sendable {
             state.record(.observe, took: took) { [turn] in .observed(observation, turn: turn, at: $0, took: took) }
             let executor = self.executor
             Task { await executor.prepare(observation) }
+            if case .some(let summary) = try await state.finishExpected(on: observation) { return .done(summary) }
             if let changes = replies?.take(), !changes.isEmpty {
                 corrections += changes
                 // An earlier step alone cannot satisfy a later request.
@@ -239,22 +240,6 @@ public struct AgentRun: Sendable {
         return Reply(outcome: outcome, tally: tally, cut: nil)
     }
 
-    /// Only stateless planners can retry a broken stream.
-    static func cutOff(_ error: any Error) -> Bool {
-        switch error {
-        // A connection lost mid-reply arrives as offline (`AssistantError(URLError)`).
-        case AssistantError.cutOff, AssistantError.unreachable, AssistantError.offline: return true
-        case AssistantError.server(let status): return status >= 500
-        default: return false
-        }
-    }
-
-    private struct Reply {
-        var outcome: Outcome
-        var tally: ReplyTally
-        var cut: (any Error)?
-    }
-
     /// What a line leaves the run to do.
     enum Outcome: Equatable {
         /// Read the reply's next line.
@@ -281,6 +266,7 @@ public struct AgentRun: Sendable {
         var steps: [String] = []
         /// Commands that ran since the latest user message.
         var performed = 0
+        var expecting: Expectation?  // A held `done … when "words"` (`AgentRun+Expect`).
         /// The planner read calendar events or opened Gmail: the trace leaves its words out.
         var mailOrCalendarRead = false
 
@@ -344,6 +330,7 @@ public struct AgentRun: Sendable {
             case .command(let command, let text):
                 tally.commands += 1
                 if let reason = tally.held(command) {
+                    expect(command, line: text, on: observation)
                     let refusal = StepRefusal("held back: \(reason), so Morse looks again first")
                     record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
                     remember(text + " (held back: \(reason); look at the new picture first)")
