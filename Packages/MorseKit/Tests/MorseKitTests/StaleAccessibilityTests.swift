@@ -7,7 +7,7 @@ import Testing
 @testable import MorseDo
 
 /// What the user does while Morse is in the middle of a step.
-private enum Interruption: CaseIterable {
+enum Interruption: CaseIterable {
     case stop, reply
 
     /// From inside a system call, so it always arrives before that call answers.
@@ -22,13 +22,15 @@ private enum Interruption: CaseIterable {
 /// An app with a Send button (#1), a Subject field holding "Hi" (#2), an empty To field (#3) and
 /// a password field (#4). It stands in for macOS only: the gate, the executor and
 /// `AccessibilityControls` are real.
-private final class FakeApp: InputDriver, TargetReader, WindowFinder {
+final class FakeApp: InputDriver, TargetReader, WindowFinder {
     enum Call: Equatable {
         case frame, label, value, count, window, keys
         case press, focus, setValue, select
     }
     /// `late(n)` still reads "Hi" `n` times after taking the new value.
     enum Setting: Equatable { case late(Int), ignored, refused }
+    /// What becomes of typed text: `lost` never shows, and the driver can refuse it.
+    enum Typing { case shown, lost, refused(StepRefusal) }
 
     var reachesBehind: Bool { behind }
     private let behind: Bool
@@ -36,6 +38,7 @@ private final class FakeApp: InputDriver, TargetReader, WindowFinder {
     private let setting: Setting
     private let countable: Bool
     private let renamedAt: Int?
+    private let typing: Typing
     private let interruption: Interruption?
     private let moment: (call: Call, nth: Int)
     private let state = Mutex((calls: [Call](), posted: [String](), values: [2: "Hi"], readsUntilSet: 0))
@@ -44,13 +47,15 @@ private final class FakeApp: InputDriver, TargetReader, WindowFinder {
     /// `nth` system call of the kind `call`.
     init(
         behind: Bool = false, pressable: Bool = true, setting: Setting = .late(0), countable: Bool = true,
-        renamedAt: Int? = nil, _ interruption: Interruption? = nil, during call: Call = .label, nth: Int = 1
+        renamedAt: Int? = nil, typing: Typing = .shown, _ interruption: Interruption? = nil, during call: Call = .label,
+        nth: Int = 1
     ) {
         self.behind = behind
         self.pressable = pressable
         self.setting = setting
         self.countable = countable
         self.renamedAt = renamedAt
+        self.typing = typing
         self.interruption = interruption
         moment = (call, nth)
     }
@@ -167,7 +172,11 @@ private final class FakeApp: InputDriver, TargetReader, WindowFinder {
     func scroll(at point: CGPoint, dx: Int, dy: Int) async throws { try post("scroll") }
     func type(_ text: String, pid: Int32?) async throws {
         try post("type \(text)")
-        state.withLock { $0.values[3] = text }
+        switch typing {
+        case .shown: state.withLock { $0.values[3] = text }
+        case .lost: break
+        case .refused(let refusal): throw refusal
+        }
     }
     func press(_ chord: KeyChord, pid: Int32?) async throws { try post(chord.written) }
 
@@ -201,7 +210,9 @@ private final class FakeApp: InputDriver, TargetReader, WindowFinder {
         case .stop:
             #expect(throws: CancellationError.self, sourceLocation: sourceLocation) { try result.get() }
         case .reply:
-            let refusal = StepRefusal(Self.changed + (landed.map { " (\($0))" } ?? ""), inputPosted: landed != nil)
+            let refusal = StepRefusal(
+                Self.changed + (landed.map { " (\($0))" } ?? ""), inputPosted: landed != nil,
+                selectionOnly: landed != nil && landed != Self.held)
             #expect(throws: refusal, sourceLocation: sourceLocation) { try result.get() }
         }
     }
@@ -318,10 +329,25 @@ private final class FakeApp: InputDriver, TargetReader, WindowFinder {
         let nothing = FakeApp(setting: .refused, renamedAt: 2)
         await #expect(throws: StepRefusal("#2 \(changed)")) { try await nothing.perform(.typeInto(2, "Lunch")).get() }
         let focused = FakeApp(behind: true, renamedAt: 2)
-        await #expect(throws: StepRefusal("#3 \(changed) (\(Self.moved)3)", inputPosted: true)) {
+        await #expect(throws: StepRefusal("#3 \(changed) (\(Self.moved)3)", inputPosted: true, selectionOnly: true)) {
             try await focused.perform(.typeInto(3, "Sam")).get()
         }
         #expect(focused.posted == ["focus"])
+    }
+
+    @Test("Focus and selection after a set that may have landed don't hide that it may have")
+    func heldThroughSelection() async {
+        let app = FakeApp(setting: .ignored, .reply, during: .keys)
+        expect(await app.perform(.typeInto(2, "Lunch")), endedBy: .reply, landed: Self.held)
+        #expect(app.posted == ["set Lunch", "focus", "select"])
+    }
+
+    @Test("A driver's own word on what it typed comes through as it is")
+    func partlyTyped() async {
+        let partly = StepRefusal("only part of it was typed: look before doing it again", inputPosted: true)
+        let app = FakeApp(typing: .refused(partly))
+        await #expect(throws: partly) { try await app.perform(.typeInto(3, "Sam")).get() }
+        #expect(app.posted == ["focus", "type Sam"])
     }
 
     @Test("Interrupted after an empty field took focus, nothing is typed", arguments: Interruption.allCases)

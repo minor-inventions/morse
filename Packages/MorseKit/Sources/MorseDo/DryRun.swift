@@ -37,14 +37,17 @@ public struct StepRefusal: Error, Sendable, Equatable, CustomStringConvertible {
     public let reason: String
 
     package let inputPosted: Bool
+    /// What was posted only moved the focus or selection: no text can have landed.
+    package let selectionOnly: Bool
 
     public init(_ reason: String) {
         self.init(reason, inputPosted: false)
     }
 
-    package init(_ reason: String, inputPosted: Bool) {
+    package init(_ reason: String, inputPosted: Bool, selectionOnly: Bool = false) {
         self.reason = reason
         self.inputPosted = inputPosted
+        self.selectionOnly = selectionOnly
     }
 
     public var description: String { reason }

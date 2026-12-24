@@ -185,7 +185,7 @@
                 }
                 let effect: String
                 do { effect = try await gate.perform(command, on: seen) } catch let refusal as StepRefusal {
-                    if refusal.inputPosted { clarification?.edited("unverified") }
+                    clarification?.refused(refusal, command, on: seen)
                     throw refusal
                 }
                 // Only successful digit-only edits allowed by the synthetic ledger above.

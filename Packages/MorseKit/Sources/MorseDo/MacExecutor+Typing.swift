@@ -10,20 +10,21 @@ extension MacExecutor {
             throw StepRefusal("#\(number) isn't a text field: press it, or type into a field")
         }
         let filled = control.value?.isEmpty == false
-        var landed: String?
+        var focused = false
+        var unconfirmed = false
         do {
             // A field already holding text is set whole; an empty one is typed into, so web
             // pages see real key events.
             if filled {
                 switch try await controls.set(number, to: text, in: observation) {
                 case .kept: return "set #\(number) to \(text.count) characters"
-                case .unconfirmed: landed = "#\(number) may already hold the text: look before typing it again"
+                case .unconfirmed: unconfirmed = true
                 case .refused: break
                 }
                 try GatedExecutor.stillWanted()
             }
             try await controls.focus(number, in: observation)
-            landed = landed ?? "the focus or selection already changed in #\(number)"
+            focused = true
             var selected = true
             if filled {
                 // A set taken late leaves the text in place, and typing it again blanks the field.
@@ -49,8 +50,12 @@ extension MacExecutor {
             if verify { try await verifyTyping(text, number, observation) }
             return "typed \(text.count) characters into #\(number)"
         } catch let refusal as StepRefusal where !refusal.inputPosted {
-            guard let landed else { throw refusal }
-            throw StepRefusal("\(refusal.reason) (\(landed))", inputPosted: true)
+            guard focused || unconfirmed else { throw refusal }
+            let landed =
+                unconfirmed
+                ? "#\(number) may already hold the text: look before typing it again"
+                : "the focus or selection already changed in #\(number)"
+            throw StepRefusal("\(refusal.reason) (\(landed))", inputPosted: true, selectionOnly: !unconfirmed)
         }
     }
 

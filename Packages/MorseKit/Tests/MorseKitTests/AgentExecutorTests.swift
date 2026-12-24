@@ -161,7 +161,7 @@ private func observation() -> Sight {
         await #expect(
             throws: StepRefusal(
                 "in Drive mode keys go to the app in front, and Mail isn't "
-                    + "(the focus or selection already changed in #2)", inputPosted: true)
+                    + "(the focus or selection already changed in #2)", inputPosted: true, selectionOnly: true)
         ) {
             _ = try await executor(input, front: 7).perform(.typeInto(2, "hi"), on: observation())
         }
