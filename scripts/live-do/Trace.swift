@@ -67,7 +67,7 @@ enum Timings {
             firstByte = first("first_token")?["at"] as? Int
             firstLine = first("first_line")?["at"] as? Int
             end = steps.last?["at"] as? Int
-            turns = steps.compactMap { $0["turn"] as? Int }.max() ?? 0
+            turns = steps.filter { $0["step"] as? String == "request" }.count  // Planner calls, not looks.
             var asked: Int?
             for step in steps {
                 let at = step["at"] as? Int ?? 0

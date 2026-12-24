@@ -48,7 +48,8 @@ extension PlannerPrompt {
     }
 
     /// The grammar's last fixed line, after which `gmail` lines go.
-    private static let doneLine = "done [\"summary\"]               the task is complete\n"
+    private static let doneLine =
+        "done [\"summary\"] [when \"words\"]   the task is complete (with when: once those words show)\n"
     /// The paragraph the Gmail rule goes before: in every variant of the instructions.
     private static let doneRule = "Write done only when the task will be complete"
 

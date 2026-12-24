@@ -1045,7 +1045,10 @@ Morse checks that the original empty field has focus and is still empty, then re
 it back before continuing. If the check fails, it drops the remaining steps and
 looks again. When those verified edits are the only steps left, Morse can finish
 immediately. After a click, key press or selection, the planner gets another look
-before Morse accepts a completion command. Morse asks the planner to retry a reversible
+before Morse accepts a completion command, unless the planner said which words the result
+would show (such as "saved"): then Morse looks itself and finishes without asking the planner
+again when the window's title or a control newly shows them, never as part of a failure
+message ("not saved"). Otherwise the planner gets the look. Morse asks the planner to retry a reversible
 draft selection once if it clearly had no effect, and to ask for help if a retry could
 commit a change. The planner can still misread the result.
 
