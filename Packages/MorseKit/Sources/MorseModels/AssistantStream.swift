@@ -12,7 +12,7 @@ extension HTTP {
     /// the request.
     func streamText(
         _ url: URL, headers: [String: String], body: [String: Any], timeout: TimeInterval, requireStop: Bool = false,
-        cache: (@Sendable (PromptCache) -> Void)? = nil,
+        cache: (@Sendable (TokenCounts) -> Void)? = nil,
         event: @escaping @Sendable ([String: Any]) throws -> StreamEvent?,
         whole: @escaping @Sendable ([String: Any]) throws -> String
     ) -> AsyncThrowingStream<String, any Error> {
@@ -43,7 +43,7 @@ extension HTTP {
 
     private func read(
         _ request: URLRequest, into continuation: AsyncThrowingStream<String, any Error>.Continuation,
-        requireStop: Bool, cache: (@Sendable (PromptCache) -> Void)?,
+        requireStop: Bool, cache: (@Sendable (TokenCounts) -> Void)?,
         event: ([String: Any]) throws -> StreamEvent?, whole: ([String: Any]) throws -> String
     ) async throws {
         let (lines, response) = try await self.lines(request)

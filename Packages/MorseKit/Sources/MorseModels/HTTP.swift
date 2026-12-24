@@ -12,7 +12,7 @@ struct StreamEvent {
     /// A stream that stops without this was cut off: its text is never used.
     var ended = false
     /// The request's prompt-cache counts, when the provider sent them.
-    var cache: PromptCache?
+    var cache: TokenCounts?
 }
 
 extension HTTP {

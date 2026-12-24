@@ -50,6 +50,9 @@ enum Timings {
         /// from its prompt cache, as a percentage.
         var prompt = 0
         var cached = 0
+        /// What the model wrote over the run, and the part of it spent thinking, in tokens.
+        var output: Int?
+        var thinking: Int?
         var cachePercent: Int? { prompt > 0 ? Int((Double(cached) * 100 / Double(prompt)).rounded()) : nil }
 
         init() {}
@@ -73,9 +76,11 @@ enum Timings {
                 case "first_line":
                     if let since = asked { model = (model ?? 0) + at - since }
                     asked = nil
-                case "cache":
+                case "tokens":
                     prompt += step["prompt"] as? Int ?? 0
                     cached += step["cached"] as? Int ?? 0
+                    if let written = step["output"] as? Int { output = (output ?? 0) + written }
+                    if let thought = step["thinking"] as? Int { thinking = (thinking ?? 0) + thought }
                 case "countdown":
                     countdowns += step["took"] as? Int ?? 0
                     counted += 1
@@ -100,20 +105,21 @@ enum Timings {
 
         static let columns = [
             "transcript", "observe", "first byte", "first line", "gate", "step", "first step done", "end", "model",
-            "countdowns", "waits", "cached %", "turns",
+            "countdowns", "waits", "cached %", "output tokens", "thinking tokens", "turns",
         ]
         var values: [Int?] {
             [
                 transcript, observe, firstByte, firstLine, gate, step, firstStep, end, model, countdowns, waits,
-                cachePercent, turns,
+                cachePercent, output, thinking, turns,
             ]
         }
 
         var written: String {
-            let parts = zip(Self.columns, values).dropLast(2).compactMap { name, value in
+            let parts = zip(Self.columns, values).dropLast(4).compactMap { name, value in
                 value.map { "\(name) \($0)" }
             }
-            let cache = cachePercent.map { ", \($0)% of \(prompt) prompt tokens cached" } ?? ""
+            var cache = cachePercent.map { ", \($0)% of \(prompt) prompt tokens cached" } ?? ""
+            if let output { cache += ", \(output) written (\(thinking ?? 0) thinking)" }
             return parts.joined(separator: " · ") + " ms\(cache), \(turns) turn\(turns == 1 ? "" : "s") (\(planner))"
         }
 
@@ -236,7 +242,10 @@ struct Suite {
     }
 
     /// Runs every task `runs` times; true when every run passed.
-    func run(runs: Int, only: Set<String>?, decider: String?, drive: Bool, screenOnly: Bool, json: String?) -> Bool {
+    func run(
+        runs: Int, only: Set<String>?, decider: String?, effort: String? = nil, drive: Bool, screenOnly: Bool,
+        json: String?
+    ) -> Bool {
         let all = load()
         let unknown = (only ?? []).subtracting(all.map(\.id))
         guard unknown.isEmpty else {
@@ -253,11 +262,14 @@ struct Suite {
         launch(
             app,
             settings: (decider.map { ["-decisionModel", $0] } ?? []) + (drive ? ["-doDriveMode", "YES"] : [])
-                + (screenOnly ? ["-doAppControls", "NO"] : []))
+                + (screenOnly ? ["-doAppControls", "NO"] : [])
+                + (effort.flatMap { saved.effortArguments($0) } ?? []))
         defer { finish() }
         browserWindow = BrowserWindow.open()
         if browserWindow == nil { print("The default browser isn't Chrome: pages the runs open stay open.") }
-        print("Suite: \(tasks.count) tasks × \(runs) runs, decision model: \(used), \(mode) mode")
+        print(
+            "Suite: \(tasks.count) tasks × \(runs) runs, decision model: \(used), \(mode) mode"
+                + (effort.map { ", effort \($0)" } ?? ""))
 
         var results: [(task: Task, ok: Bool, row: Timings.Row)] = []
         var opened = 0
@@ -383,18 +395,5 @@ extension Suite {
             if frontTitle()?.contains(title) == true { return true }
         }
         return false
-    }
-}
-
-/// Morse's saved preferences, read to label the results.
-struct Saved {
-    let bundle: String
-
-    init(_ bundle: String) { self.bundle = bundle }
-
-    /// The value, or nil when it isn't set.
-    subscript(key: String) -> String? {
-        let value = shell("/usr/bin/defaults", ["read", bundle, key]).trimmingCharacters(in: .whitespacesAndNewlines)
-        return value.isEmpty || value.contains("does not exist") ? nil : value
     }
 }

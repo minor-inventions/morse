@@ -1161,7 +1161,8 @@ Events Morse adds or moves are changed through macOS on your Mac; your calendar 
 them as it syncs any change. After adding or moving one, Morse sends that model the event's
 title, time and calendar name, so it can tell you what it did. Event text never goes into
 Morse's logs, its step timings (`agent-steps.jsonl` keeps the step's type and timing, and for a
-request to the assistant how many tokens it was and how many the provider read from its cache) or
+request to the assistant how many tokens it was, how many the provider read from its cache and how
+many the model wrote, thinking included) or
 the decision model. The chat keeps the reply like any other.
 
 **Your Gmail.** Morse opens Gmail searches and drafts as web addresses in your default browser,
