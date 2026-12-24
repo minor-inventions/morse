@@ -139,8 +139,11 @@ public struct AccessibilityControls: ControlActing {
         while true {
             reads += 1
             let last = reads >= 3 && calls.clock.now >= deadline
-            guard let answer = landed() else { return false }
-            if answer || last { return answer }
+            let answer = landed()
+            if answer == true { return true }
+            // A stop during the read ends the run: it's not this step's refusal.
+            try Task.checkCancellation()
+            if answer == nil || last { return false }
             try await calls.clock.sleep(for: .milliseconds(10))
         }
     }

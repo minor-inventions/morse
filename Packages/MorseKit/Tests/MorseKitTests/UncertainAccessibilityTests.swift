@@ -1,5 +1,6 @@
 import ApplicationServices
 import MorseDecide
+import Synchronization
 import Testing
 
 @testable import MorseContext
@@ -249,6 +250,54 @@ import Testing
         #expect(select.calls([.selection]).count <= 3 && select.calls([.count]).count == 1)
         await expect(grown, Self.lunch, throws: Self.selection, posted: selecting)
         #expect(grown.calls([.selection, .count]) == [.count, .selection, .count])
+    }
+
+    /// On the last turn nothing else notices a stop. With a second between reads the third is the last.
+    @Test("A stop during any read that would end the wait ends the run as stopped, not as a refused step")
+    func stoppedReading() async {
+        func app(
+            _ write: FakeApp.Call, _ setting: FakeApp.Setting = .refused, silent: [FakeApp.Call: Int] = [:],
+            grows: FakeApp.Call? = nil, during read: FakeApp.Call, nth: Int
+        ) -> FakeApp {
+            FakeApp(
+                setting: setting, answers: [write: .cannotComplete], dropped: grows == nil ? [write] : [],
+                silent: silent, grows: grows, clock: SlowClock(pause: .seconds(1)), .stop, during: read, nth: nth)
+        }
+        let selecting = ["set Lunch", "focus", "select"]
+        for (why, line, posted, app) in [
+            ("focus unread", "focus #2", ["focus"], app(.focus, silent: [.focused: 1], during: .focused, nth: 1)),
+            ("focus, last read", "focus #2", ["focus"], app(.focus, during: .focused, nth: 3)),
+            (
+                "set unread", "type #2 \"Lunch\"", ["set Lunch"],
+                app(.setValue, .late(0), silent: [.value: 1], during: .value, nth: 1)
+            ),
+            ("set, last read", "type #2 \"Lunch\"", ["set Lunch"], app(.setValue, .late(0), during: .value, nth: 3)),
+            (
+                "range unread", "type #2 \"Lunch\"", selecting,
+                app(.select, silent: [.selection: 1], during: .selection, nth: 1)
+            ),
+            ("range, last read", "type #2 \"Lunch\"", selecting, app(.select, during: .selection, nth: 3)),
+            (
+                "length unread", "type #2 \"Lunch\"", selecting,
+                app(.select, silent: [.count: 2], grows: .select, during: .count, nth: 2)
+            ),
+            ("length wrong", "type #2 \"Lunch\"", selecting, app(.select, grows: .select, during: .count, nth: 2)),
+        ] {
+            let planner = ScriptedPlanner(pieces: [line + "\n"])
+            let run = AgentRun(task: "Lunch", planner: planner, observer: app, executor: app.executor, turns: 1)
+            let steps = Mutex(0)
+            let result = await Task {
+                try await run.run { event in
+                    switch event {
+                    case .ran, .refused: steps.withLock { $0 += 1 }
+                    default: break
+                    }
+                }
+            }.result
+            #expect(throws: CancellationError.self, "\(why)") { try result.get() }
+            #expect(steps.withLock { $0 } == 0, "\(why)")
+            #expect(app.posted == posted, "\(why)")
+        }
     }
 
     // MARK: Before a write, and after it
