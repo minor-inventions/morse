@@ -28,62 +28,44 @@ public struct PillMood: Equatable, Sendable {
     public var busy: Bool { listening + working > 0 }
 }
 
-/// What Morse's light, under the notch or around the pill, needs from one frame to the next. Everything that draws it shares one,
-/// so it moves together.
+/// What Morse's light, under the notch or around the pill, needs from one moment to the next. Everything that draws it
+/// shares one, so it moves together. It holds no clock: the light changes only when a voice or what Morse is doing does.
 @MainActor public final class PillLight {
-    /// Seconds a color takes to arrive.
-    public nonisolated static let turn = 0.9
     /// The light follows a voice by the phrase. The bars show every syllable.
     private static let breath = 0.22
+    /// How often to listen again while the light is still catching up with a voice: as often as the microphone's
+    /// levels arrive.
+    public nonisolated static let sample = 0.05
 
-    /// Seconds it has moved for. It stands still while nothing draws it, and carries on from there.
-    public private(set) var time = 0.0
-    /// Seconds since what Morse is doing last changed.
-    public private(set) var since = 0.0
     /// The voice as the light follows it.
     public private(set) var voice = 0.0
-    /// The newest sound, 0...1.
-    public var sound = 0.0
     private var near = 0.0, last: Date?
-    private var color = (finished: 0.0, trouble: 0.0), colored = 0.0, rested = true
+    private var held = (finished: 0.0, trouble: 0.0), resting = true
 
     public init() {}
 
-    /// Something else is going on.
-    public func change() { since = 0 }
-
-    /// Moves to this frame. Drawing the same one again changes nothing.
-    public func advance(to now: Date) {
-        // A pause isn't time passed.
+    /// Hears the newest sound, 0...1, at `now`, and returns the voice as the light follows it, in steps of 1/200 so it
+    /// comes to rest once it has caught up. A pause isn't time passed.
+    @discardableResult public func hear(_ sound: Double, at now: Date) -> Double {
         let gone = min(0.1, max(0, now.timeIntervalSince(last ?? now)))
         last = max(now, last ?? now)
-        time += gone
-        since += gone
         let step = 1 - exp(-gone / Self.breath)
         near += (min(1, max(0, sound)) - near) * step
         voice += (near - voice) * step
+        return (voice * 200).rounded() / 200
     }
 
-    /// The light's color, eased toward what the mood means. It keeps it while the glass closes, so it never
-    /// turns back to white on the way out. `lit`: how much of the light is left.
-    public func color(_ mood: PillMood, lit: Double, still: Bool) -> (finished: Double, trouble: Double) {
-        let step = still ? 1 : max(0, time - colored) / Self.turn
-        colored = time
-        if mood.awake == 0 {
-            // Cleared in the dark: SwiftUI would fade the old color into the next thing that opens.
-            if lit < 0.02 { color = (0, 0) }
-            rested = true
-        } else {
-            if rested { (color, rested) = ((0, 0), false) }
-            color.finished = Self.near(color.finished, mood.finished, step)
-            color.trouble = Self.near(color.trouble, mood.trouble, step)
+    /// The light's color for a mood. It keeps the last one while the glass closes, so it never turns back to white
+    /// on the way out. `fresh`: the glass is opening from rest, so the color is there at once instead of crossing
+    /// over from the last one.
+    public func tone(_ mood: PillMood) -> (finished: Double, trouble: Double, fresh: Bool) {
+        guard mood.awake > 0 else {
+            resting = true
+            return (held.finished, held.trouble, false)
         }
-        return (Self.soft(color.finished), Self.soft(color.trouble))
-    }
-
-    private static func soft(_ value: Double) -> Double { value * value * (3 - 2 * value) }
-
-    private static func near(_ value: Double, _ target: Double, _ step: Double) -> Double {
-        value < target ? min(target, value + step) : max(target, value - step)
+        let fresh = resting
+        resting = false
+        held = (mood.finished, mood.trouble)
+        return (held.finished, held.trouble, fresh)
     }
 }

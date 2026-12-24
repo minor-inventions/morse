@@ -29,49 +29,44 @@ import Testing
         }
     }
 
-    @Test("A color arrives over its turn, holds while the glass closes and is gone before it opens again")
+    @Test("A color holds while the glass closes and is there at once when it opens again")
     func color() {
         let light = PillLight()
-        light.sound = 0
-        light.advance(to: start)
-        #expect(light.color(PillMood(.assistant(.working("Sending"))), lit: 1, still: false).finished == 0)
-        var frame = 0, before = 0.0
-        while frame < 30 {
-            frame += 1
-            light.sound = 0
-            light.advance(to: start + Double(frame) / 30)
-            let now = light.color(done, lit: 1, still: false).finished
-            // No frame may jump: that reads as a flash.
-            #expect(now >= before && now - before < 0.06)
-            before = now
-        }
-        #expect(before == 1)
-        #expect(light.color(PillMood(.resting), lit: 0.5, still: false).finished == 1)
-        #expect(light.color(PillMood(.resting), lit: 0.01, still: false).finished == 0)
-        #expect(light.color(PillMood(.offer), lit: 0.1, still: false).finished == 0)
+        let working = light.tone(PillMood(.assistant(.working("Sending"))))
+        #expect(working.finished == 0 && working.fresh)
+        let ended = light.tone(done)
+        #expect(ended.finished == 1 && !ended.fresh)
+        let closing = light.tone(PillMood(.resting))
+        #expect(closing.finished == 1 && !closing.fresh)
+        let reopened = light.tone(PillMood(.offer))
+        #expect(reopened.finished == 0 && reopened.fresh)
     }
 
-    @Test("Reduce Motion shows the color at once")
-    func still() {
-        #expect(PillLight().color(done, lit: 1, still: true).finished == 1)
-    }
-
-    @Test("A sudden sound swells the light, and a pause in drawing isn't time passed")
+    @Test("A sudden sound swells the light by the phrase, and a pause in hearing isn't time passed")
     func voice() {
         let light = PillLight()
-        light.sound = 0
-        light.advance(to: start)
-        light.sound = 1
-        light.advance(to: start + 1.0 / 30)
-        #expect(light.voice > 0 && light.voice < 0.05)
-        for frame in 2...60 { light.advance(to: start + Double(frame) / 30) }
+        light.hear(0, at: start)
+        let first = light.hear(1, at: start + PillLight.sample)
+        #expect(first > 0 && first < 0.06)
+        for sample in 2...60 { light.hear(1, at: start + Double(sample) * PillLight.sample) }
         #expect(light.voice > 0.98)
-        let time = light.time
-        light.sound = 0
-        light.advance(to: start + 3600)
-        #expect(light.time - time <= 0.1 + 1e-9)
-        light.sound = 0
-        light.advance(to: start + 3600)
-        #expect(light.time - time <= 0.1 + 1e-9)
+        light.hear(0, at: start + 3600)
+        #expect(light.voice > 0.8)
+    }
+
+    @Test("Silence brings the light to rest, so nothing goes on redrawing it")
+    func rest() {
+        let light = PillLight()
+        for sample in 0...100 { light.hear(1, at: start + Double(sample) * PillLight.sample) }
+        var last = light.voice
+        var sample = 100
+        while sample < 500 {
+            sample += 1
+            let now = light.hear(0, at: start + Double(sample) * PillLight.sample)
+            // No step may jump: that reads as a flicker.
+            #expect(now <= last && last - now < 0.1)
+            last = now
+        }
+        #expect(last == 0)
     }
 }
