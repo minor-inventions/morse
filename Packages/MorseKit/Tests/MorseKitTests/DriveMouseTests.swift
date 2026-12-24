@@ -200,6 +200,105 @@ import Testing
         }
     }
 
+    /// Control or Option, with the side it's on, and Caps Lock, all on top of what's always there.
+    private static let modifiers = [0x40001, 0x80040, 0x10000].map { FakeMouse.idle.union(.init(rawValue: $0)) }
+
+    @Test("Each event carries the modifiers held as it goes out, let go or pressed since it was made")
+    func modifiers() async throws {
+        let drags = Self.events(Self.dragged)
+        for (command, events) in [
+            (.move(Self.from), [Self.move]), (Self.click, Self.events(Self.once)),
+            (.double(Self.from), Self.events(Self.twice)), (Self.drag, drags),
+            (Self.scroll, Self.events(Self.scrolled)),
+        ] as [(AgentCommand, [Step])] {
+            for held in Self.modifiers {
+                for (before, after) in [(held, FakeMouse.idle), (FakeMouse.idle, held)] {
+                    for nth in 1...events.count {
+                        let mac = FakeMouse(holding: before, change: (.sending(nth), after))
+                        let result = await mac.perform(command)
+                        #expect(throws: Never.self) { try result.get() }
+                        #expect(
+                            mac.sent == Self.holding(before, then: after, from: nth, events), "\(command.verb), \(nth)")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test("A stopped drag goes back with the modifiers held by then", arguments: 0...12)
+    func modifiersGoingBack(steps: Int) async {
+        let events = [Self.move, Self.press] + Self.path.prefix(steps) + Self.back
+        for held in Self.modifiers {
+            for (before, after) in [(held, FakeMouse.idle), (FakeMouse.idle, held)] {
+                // As the last event before it goes back goes out, or between the two that do.
+                for nth in [steps + 2, steps + 3] {
+                    let mac = FakeMouse(
+                        .stop, during: .sending(steps + 2), holding: before, change: (.sending(nth), after))
+                    expect(await mac.perform(Self.drag), endedBy: .stop, "\(nth)")
+                    #expect(mac.sent == Self.holding(before, then: after, from: nth, events), "\(nth)")
+                }
+            }
+        }
+    }
+
+    private static func holding(
+        _ before: CGEventFlags, then after: CGEventFlags, from nth: Int, _ events: [Step]
+    ) -> [Step] {
+        events.enumerated().map { index, event in
+            var event = event
+            event.flags = index < nth ? before : after
+            return event
+        }
+    }
+
+    @Test("An interruption while the modifiers are read still counts", arguments: Interruption.allCases)
+    func readingModifiers(_ interruption: Interruption) async {
+        for command in [Self.click, .double(Self.from), Self.drag] {
+            let mac = FakeMouse(interruption, during: .reading(1))
+            expect(await mac.perform(command), endedBy: interruption, "\(command.verb)")
+            #expect(mac.sent == [Self.move], "\(command.verb)")
+        }
+    }
+
+    @Test("Once under way, a stop while the modifiers are read keeps back the event they were for")
+    func readingModifiersUnderWay() async {
+        // The second click's press is the third read. The drag reads for its press, 12 steps and drop.
+        let double = FakeMouse(.stop, during: .reading(3))
+        expect(await double.perform(.double(Self.from)), endedBy: .stop, "double")
+        #expect(double.sent == Self.events(Self.once))
+        for nth in 2...14 {
+            let mac = FakeMouse(.stop, during: .reading(nth))
+            expect(await mac.perform(Self.drag), endedBy: .stop, "\(nth)")
+            #expect(mac.sent == [Self.move, Self.press] + Self.path.prefix(nth - 2) + Self.back, "\(nth)")
+        }
+    }
+
+    @Test("Keys and typing never take the modifiers the user holds")
+    func keys() async throws {
+        let sent = Mutex<[CGEventFlags]>([])
+        let input = DriveInput(
+            calls: DriveCalls(
+                key: { CGEvent(keyboardEventSource: nil, virtualKey: $0, keyDown: $1) }, flags: { .maskControl },
+                pause: { _ in }, post: { event, _ in sent.withLock { $0.append(event.flags) } }))
+        try await input.press(KeyChord([.command], "s"), pid: 42)
+        try await input.type("a", pid: 42)
+        #expect(sent.withLock { $0 } == [.maskCommand, .maskCommand, [], []])
+    }
+
+    @Test("macOS reports the held modifiers exactly as it puts them on an event")
+    func systemFlags() throws {
+        let calls = DriveCalls()
+        // The user may press one in between: then it's read again.
+        for _ in 1...100 {
+            let before = calls.flags()
+            let made = try #require(calls.mouse(.leftMouseDown, .zero, .left)).flags
+            guard calls.flags() == before else { continue }
+            #expect(made == before)
+            return
+        }
+        Issue.record("the modifiers never held still")
+    }
+
     private static func planner(_ line: String) -> ScriptedPlanner {
         ScriptedPlanner { turn in
             AsyncThrowingStream { output in

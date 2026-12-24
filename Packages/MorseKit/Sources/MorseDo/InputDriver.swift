@@ -73,6 +73,13 @@ public struct DriveInput: InputDriver {
         send(move)
     }
 
+    /// `event`, made earlier, with the modifiers the user holds now: one let go since then, like the
+    /// ones in Morse's own shortcut, would otherwise make a click a Control-click.
+    private func current(_ event: CGEvent) -> CGEvent {
+        event.flags = calls.flags()
+        return event
+    }
+
     // A click or drag makes every event before it sends any: a button that goes down always comes
     // up, and nothing is left to refuse by then. Before that at most the pointer moved, which
     // presses nothing and can be done again, so those refusals don't say input was posted.
@@ -89,12 +96,14 @@ public struct DriveInput: InputDriver {
         }
         try await move(to: point)
         await pause()
-        try GatedExecutor.stillWanted()
+        var landed = false
         for click in clicks {
-            try Task.checkCancellation()
-            send(click.down)
+            let down = current(click.down)
+            if landed { try Task.checkCancellation() } else { try GatedExecutor.stillWanted() }
+            send(down)
+            landed = true
             await pause()
-            send(click.up)
+            send(current(click.up))
             await pause()
         }
     }
@@ -103,7 +112,7 @@ public struct DriveInput: InputDriver {
     /// what was stopped, and on the way there it would land on whatever is under it. A correction
     /// only keeps it from starting.
     public func drag(from start: CGPoint, to end: CGPoint) async throws {
-        let down = try mouse(.leftMouseDown, at: start)
+        let press = try mouse(.leftMouseDown, at: start)
         let steps = 12
         let path = try (1...steps).map { step in
             let t = Double(step) / Double(steps)
@@ -113,28 +122,31 @@ public struct DriveInput: InputDriver {
         let drop = try mouse(.leftMouseUp, at: end)
         let back = (drag: try mouse(.leftMouseDragged, at: start), drop: try mouse(.leftMouseUp, at: start))
         try await move(to: start)
+        let down = current(press)
         try GatedExecutor.stillWanted()
         send(down)
         do {
             for step in path {
                 await pause(.milliseconds(16))
+                let step = current(step)
                 try Task.checkCancellation()
                 send(step)
             }
+            let drop = current(drop)
             try Task.checkCancellation()
+            send(drop, dropping: true)
         } catch {
-            send(back.drag)
-            send(back.drop, dropping: true)
+            send(current(back.drag))
+            send(current(back.drop), dropping: true)
             throw error
         }
-        send(drop, dropping: true)
     }
 
     public func scroll(at point: CGPoint, dx: Int, dy: Int) async throws {
         try await move(to: point)
         await pause()
-        // Made only now, since it goes where the pointer is as it's made. A positive wheel value
-        // scrolls up or left.
+        // Made only now, since it goes where the pointer is as it's made, with the modifiers held
+        // then. A positive wheel value scrolls up or left.
         guard let scroll = calls.scroll(Int32(-dy), Int32(-dx)) else { throw StepRefusal(Self.refused) }
         try GatedExecutor.stillWanted()
         send(scroll)

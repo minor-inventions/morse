@@ -19,6 +19,8 @@ final class FakeMouse: TargetReader, WindowFinder {
         case sending(Int)
         /// During the `n`th pause.
         case pausing(Int)
+        /// While the modifiers are read the `n`th time.
+        case reading(Int)
     }
     /// An event as the app would get it, or a pause.
     struct Step: Equatable {
@@ -28,6 +30,7 @@ final class FakeMouse: TargetReader, WindowFinder {
         var clicks: Int64 = 0
         /// Wheel lines, up and left.
         var wheel: [Int64] = [0, 0]
+        var flags = FakeMouse.idle
         var pid: Int32?
         var tag = morseInputTag
         var pause: Duration?
@@ -37,16 +40,35 @@ final class FakeMouse: TargetReader, WindowFinder {
         var at: CGPoint
     }
 
+    /// No modifier held. macOS sets other bits too, and they have to survive.
+    static let idle = CGEventFlags.maskNonCoalesced
+
     private let interruption: Interruption?
     private let moment: Moment?
     private let failing: Int?
-    private let state = Mutex((looked: 0, made: 0, paused: 0, steps: [Step](), drawn: [Drawn]()))
+    private let change: (during: Moment, to: CGEventFlags)?
+    private let state: Mutex<State>
+    private struct State {
+        var looked = 0
+        var made = 0
+        var paused = 0
+        var read = 0
+        var steps: [Step] = []
+        var drawn: [Drawn] = []
+        var flags: CGEventFlags
+    }
 
-    /// `interruption` arrives during `moment`. macOS refuses to make the `failing`th event.
-    init(_ interruption: Interruption? = nil, during moment: Moment? = nil, failing: Int? = nil) {
+    /// `interruption` arrives during `moment`. macOS refuses to make the `failing`th event. The
+    /// user holds `flags` until the `change`.
+    init(
+        _ interruption: Interruption? = nil, during moment: Moment? = nil, failing: Int? = nil,
+        holding flags: CGEventFlags = idle, change: (during: Moment, to: CGEventFlags)? = nil
+    ) {
         self.interruption = interruption
         self.moment = moment
         self.failing = failing
+        self.change = change
+        state = Mutex(State(flags: flags))
     }
 
     /// Everything done, in order.
@@ -61,7 +83,10 @@ final class FakeMouse: TargetReader, WindowFinder {
             - types.count { [.leftMouseUp, .rightMouseUp, .otherMouseUp].contains($0) }
     }
 
-    private func now(_ moment: Moment) { if moment == self.moment { interruption?.arrive() } }
+    private func now(_ moment: Moment) {
+        if moment == self.moment { interruption?.arrive() }
+        if let change, moment == change.during { state.withLock { $0.flags = change.to } }
+    }
 
     private func make(_ event: () -> CGEvent?) -> CGEvent? {
         let nth = state.withLock { state in
@@ -69,7 +94,9 @@ final class FakeMouse: TargetReader, WindowFinder {
             return state.made
         }
         now(.making(nth))
-        return nth == failing ? nil : event()
+        let made = nth == failing ? nil : event()
+        made?.flags = state.withLock { $0.flags }
+        return made
     }
 
     private var input: DriveInput {
@@ -94,6 +121,14 @@ final class FakeMouse: TargetReader, WindowFinder {
                         return event
                     }
                 },
+                flags: {
+                    let (nth, flags) = self.state.withLock { state in
+                        state.read += 1
+                        return (state.read, state.flags)
+                    }
+                    self.now(.reading(nth))
+                    return flags
+                },
                 pause: { duration in
                     let nth = self.state.withLock { state in
                         state.paused += 1
@@ -114,7 +149,7 @@ final class FakeMouse: TargetReader, WindowFinder {
             type: event.type, at: event.location, button: event.getIntegerValueField(.mouseEventButtonNumber),
             clicks: event.getIntegerValueField(.mouseEventClickState),
             wheel: [.scrollWheelEventDeltaAxis1, .scrollWheelEventDeltaAxis2].map(event.getIntegerValueField),
-            pid: pid, tag: event.getIntegerValueField(.eventSourceUserData))
+            flags: event.flags, pid: pid, tag: event.getIntegerValueField(.eventSourceUserData))
     }
 
     var executor: GatedExecutor {

@@ -16,6 +16,8 @@ struct DriveCalls: Sendable {
     var scroll: @Sendable (_ up: Int32, _ left: Int32) -> CGEvent? = {
         CGEvent(scrollWheelEvent2Source: source, units: .line, wheelCount: 2, wheel1: $0, wheel2: $1, wheel3: 0)
     }
+    /// The modifiers held now, bit for bit as an event made now gets them.
+    var flags: @Sendable () -> CGEventFlags = { CGEventSource.flagsState(.hidSystemState) }
     /// A stop cuts it short.
     var pause: @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
     /// To the process given, otherwise through the system.
