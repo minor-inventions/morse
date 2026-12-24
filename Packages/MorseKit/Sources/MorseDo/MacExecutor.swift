@@ -255,12 +255,15 @@ public struct AccessibilityControls: ControlActing {
     public func set(_ number: Int, to text: String, in observation: Sight) async throws -> SetOutcome {
         let element = try handle(number, observation)
         try GatedExecutor.stillWanted()
-        let read = { (calls.value(element, kAXValueAttribute) as? String).map(Self.trimmed) }
+        let read = { calls.value(element, kAXValueAttribute) as? String }
         switch Delivery(calls.set(element, kAXValueAttribute, text as CFString)) {
-        case .delivered: return try await Self.settles(Self.trimmed(text), read: read) ? .kept : .unconfirmed
+        case .delivered:
+            let kept = try await Self.settles(Self.trimmed(text)) { read().map(Self.trimmed) }
+            return kept ? .kept : .unconfirmed
         case .refused: return .refused
         case .uncertain:
-            guard try await Self.shows({ read().map { $0 == Self.trimmed(text) } }) else {
+            // Spaces count: an edit to them alone may be what was lost.
+            guard try await Self.shows({ read().map { $0 == text } }) else {
                 throw StepRefusal(
                     "#\(number) may already hold the text: look before typing it again", inputPosted: true)
             }
@@ -326,8 +329,8 @@ public struct AccessibilityControls: ControlActing {
 
     public func selectAll(_ number: Int, in observation: Sight) async throws -> Bool {
         let element = try handle(number, observation)
-        guard let length = (calls.value(element, kAXNumberOfCharactersAttribute) as? NSNumber)?.intValue, length > 0
-        else { return false }
+        let count = { (calls.value(element, kAXNumberOfCharactersAttribute) as? NSNumber)?.intValue }
+        guard let length = count(), length > 0 else { return false }
         var range = CFRange(location: 0, length: length)
         guard let value = AXValueCreate(.cfRange, &range) else { return false }
         try GatedExecutor.stillWanted()
@@ -335,7 +338,12 @@ public struct AccessibilityControls: ControlActing {
         case .delivered: return true
         case .refused: return false
         case .uncertain:
-            let selected = { calls.value(element, kAXSelectedTextRangeAttribute).map { CFEqual($0, value) } }
+            // Still all of the text? Counted after the range, so text added in between shows.
+            let selected = {
+                calls.value(element, kAXSelectedTextRangeAttribute).flatMap { range in
+                    count().map { CFEqual(range, value) && $0 == length }
+                }
+            }
             guard try await Self.shows(selected) else {
                 throw StepRefusal(
                     "#\(number) never confirmed selecting its text: look before typing", inputPosted: true,

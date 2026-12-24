@@ -43,6 +43,7 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
     private let answers: [Call: AXError]
     private let dropped: Set<Call>
     private let silent: [Call: Int]
+    private let grows: Call?
     private let interruption: Interruption?
     private let moment: (call: Call, nth: Int)
     private let state = Mutex(State())
@@ -59,11 +60,12 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
     /// The label changes from the `renamedAt`th read of it. `interruption` arrives during the
     /// `nth` system call of the kind `call`. `answers` are what writes answer in place of success,
     /// landed or not; the ones in `dropped` don't land. A read in `silent` answers nothing from
-    /// that time on.
+    /// that time on. The user adds to the Subject during the first call of the kind `grows`.
     init(
         behind: Bool = false, pressable: Bool = true, setting: Setting = .late(0), countable: Bool = true,
         renamedAt: Int? = nil, typing: Typing = .shown, answers: [Call: AXError] = [:], dropped: Set<Call> = [],
-        silent: [Call: Int] = [:], _ interruption: Interruption? = nil, during call: Call = .label, nth: Int = 1
+        silent: [Call: Int] = [:], grows: Call? = nil, _ interruption: Interruption? = nil,
+        during call: Call = .label, nth: Int = 1
     ) {
         self.behind = behind
         self.pressable = pressable
@@ -74,6 +76,7 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
         self.answers = answers
         self.dropped = dropped
         self.silent = silent
+        self.grows = grows
         self.interruption = interruption
         moment = (call, nth)
     }
@@ -90,7 +93,9 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
         let nth = state.withLock { state in
             state.calls.append(call)
             if let posts { state.posted.append(posts) }
-            return state.calls.count { $0 == call }
+            let nth = state.calls.count { $0 == call }
+            if call == grows, nth == 1 { state.values[2, default: ""] += " Sam" }
+            return nth
         }
         if call == moment.call, nth == moment.nth { interruption?.arrive() }
         return nth
@@ -146,7 +151,9 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
             value: { element, attribute in
                 switch attribute {
                 case kAXNumberOfCharactersAttribute:
-                    return self.reads(.count) { self.countable ? 2 as CFNumber : nil }
+                    return self.reads(.count) {
+                        self.countable ? self.read(Self.number(element)).utf16.count as CFNumber : nil
+                    }
                 case kAXSelectedTextRangeAttribute:
                     return self.reads(.selection) {
                         var range = self.state.withLock { $0.selection }

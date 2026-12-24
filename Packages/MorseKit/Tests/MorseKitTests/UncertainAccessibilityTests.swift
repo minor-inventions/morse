@@ -134,6 +134,15 @@ import Testing
         #expect(app.calls([.value]) == [.value], "each read of an app that hangs takes 250 ms")
     }
 
+    // A field that drops the spaces itself reads the same as one that never took the text.
+    @Test("Set: an edit to the spaces around the text counts only once they show", arguments: ["Hi ", " Hi", "Hi\n"])
+    func setSpaces(_ text: String) async throws {
+        let landed = FakeApp(answers: [.setValue: .cannotComplete])
+        #expect(try await landed.perform(.typeInto(2, text)).get() == "set #2 to 3 characters")
+        let lost = FakeApp(answers: [.setValue: .cannotComplete], dropped: [.setValue])
+        await expect(lost, .typeInto(2, text), throws: Self.set, posted: ["set \(text)"], landed: [])
+    }
+
     @Test("Set: nothing more is sent once interrupted")
     func setInterrupted() async throws {
         let landed = FakeApp(answers: [.setValue: .cannotComplete], .reply, during: .setValue)
@@ -158,6 +167,21 @@ import Testing
             lost, Self.lunch, throws: Self.selection, posted: ["set Lunch", "focus", "select"], landed: [.focus])
         let unread = FakeApp(setting: .refused, answers: [.select: .cannotComplete], silent: [.selection: 1])
         await expect(unread, Self.lunch, throws: Self.selection, posted: ["set Lunch", "focus", "select"])
+    }
+
+    @Test("Select all: a range that isn't all of the field's text now confirms nothing")
+    func selectAllGrown() async {
+        let uncertain: [FakeApp.Call: AXError] = [.select: .cannotComplete]
+        for app in [
+            FakeApp(setting: .refused, answers: uncertain, grows: .select),
+            // Between reading the range and the length.
+            FakeApp(setting: .refused, answers: uncertain, grows: .selection),
+            FakeApp(setting: .refused, answers: uncertain, silent: [.count: 2]),
+        ] {
+            await expect(
+                app, Self.lunch, throws: Self.selection, posted: ["set Lunch", "focus", "select"],
+                landed: [.focus, .select])
+        }
     }
 
     @Test("Select all: nothing is typed once interrupted")
