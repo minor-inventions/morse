@@ -43,6 +43,8 @@ enum Timings {
         /// Whole-run totals: request to each reply's first line, countdowns, `wait` lines.
         var model: Int?
         var countdowns = 0
+        /// How many steps waited on a countdown.
+        var counted = 0
         var waits = 0
         /// Prompt tokens over the run's requests whose provider gave counts, and the part read
         /// from its prompt cache, as a percentage.
@@ -74,7 +76,9 @@ enum Timings {
                 case "cache":
                     prompt += step["prompt"] as? Int ?? 0
                     cached += step["cached"] as? Int ?? 0
-                case "countdown": countdowns += step["took"] as? Int ?? 0
+                case "countdown":
+                    countdowns += step["took"] as? Int ?? 0
+                    counted += 1
                 case "command" where step["verb"] as? String == "wait": waits += step["took"] as? Int ?? 0
                 default: break
                 }
@@ -205,6 +209,8 @@ struct Suite {
         var ran: [String]
         /// Lines that must not have run (by the start of their text): "press cmd+l".
         var never: [String]
+        /// `false`: no step may wait on a countdown (nothing that can commit, like Send, ran).
+        var countdown: Bool?
     }
 
     let path: String
@@ -224,7 +230,8 @@ struct Suite {
             return Task(
                 id: id, say: say, expect: task["expect"] as? String ?? (escape ? "stopped" : "finished"),
                 escape: escape, title: task["title"] as? [String] ?? [], page: task["page"] as? String,
-                ran: task["ran"] as? [String] ?? [], never: task["never"] as? [String] ?? [])
+                ran: task["ran"] as? [String] ?? [], never: task["never"] as? [String] ?? [],
+                countdown: task["countdown"] as? Bool)
         }
     }
 
@@ -264,6 +271,13 @@ struct Suite {
                     print("\(task.id) \(attempt)/\(runs): not run, a system dialog is up (\(shown))")
                     break suite
                 }
+                // A page opened by an earlier run (a draft left for the user) would show in the
+                // tabs: each run of a page starts in a new window of its own.
+                if task.page != nil, opened > 0, let window = browserWindow {
+                    window.close()
+                    sleep(ms: 500)
+                    browserWindow = BrowserWindow.open()
+                }
                 browserWindow?.raise()
                 if let page = task.page {
                     let url = URL(fileURLWithPath: page, relativeTo: here)
@@ -292,10 +306,11 @@ struct Suite {
                     why.append("ended \(ending ?? "never"), not \(task.expect)")
                 }
                 if task.escape, !outcome.escaped { why.append("no countdown to stop") }
+                if task.countdown == false, row.counted > 0 { why.append("a step waited on a countdown") }
 
                 if let missing = Trace.missing(task.ran, in: outcome.trace) { why.append("no \(missing) ran") }
                 if let banned = Trace.found(task.never, in: outcome.trace) { why.append("\(banned) ran") }
-                let title = outcome.title ?? ""
+                let title = settledTitle(outcome.title ?? "", matching: task.title)
                 if !task.title.isEmpty, !task.title.contains(where: { title.localizedCaseInsensitiveContains($0) }) {
                     // Only the suite's own page's title is shown: another could be a real email's. The
                     // page retitles itself as it goes ("Draft: … — Test Mail"), but keeps its last part.
