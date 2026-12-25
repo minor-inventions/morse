@@ -19,7 +19,9 @@ id, signing or granted permissions, publishes something, or changes a file forma
 versions read): one line on why. What could break, in user terms. Call out anything that
 touches privacy, permissions, the network or speed.
 
-<!-- Greptile's review is paid. Add the `greptile-review` label when you open this only if it sends
+<!-- Greptile's review is paid and optional. It answers only GitHub accounts given access in Greptile
+(today: `saviii`); from any other, leave the label off, or the `greptile` check waits 30 minutes and
+fails. With access, add the `greptile-review` label when you open this only if it sends
 new data off the Mac or asks for a new permission; can send, delete or change something of the
 user's; or touches signing, updates or releases. Leave it off everything else. -->
 
