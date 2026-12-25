@@ -111,6 +111,8 @@ public struct AgentRun: Sendable {
         var corrections: [String] = []
         // What the last look saw, when steps ran on it since: the next look waits for the screen.
         var acted: Sight?
+        // The same, a `wait` after them or not: what the next look is compared with.
+        var before: Sight?
         var lookedUp = quick ? calendarLookup() : nil  // A calendar question is looked up before the first call.
         // If a reply races the last turn, either take it or tell the composer it was too late.
         while turn < turns || replies?.finishIfEmpty() == false {
@@ -128,7 +130,7 @@ public struct AgentRun: Sendable {
             let observation = try await observer.observe()
             try Task.checkCancellation()
             let took = State.ms(state.clock.now - looking)
-            if let acted { state.compare(acted, observation) }
+            if let before { state.compare(before, observation) }
             state.record(.observe, took: took) { [turn] in .observed(observation, turn: turn, at: $0, took: took) }
             let executor = self.executor
             Task { await executor.prepare(observation) }
@@ -141,6 +143,7 @@ public struct AgentRun: Sendable {
             let request = try await state.request(observation, corrections: corrections, lookingUp: &lookedUp)
             let reply = try await read(request, on: observation, state: &state)
             acted = reply.tally.settleTarget(observation)
+            before = reply.tally.changed ? observation : nil
             if case .finished(let summary) = reply.outcome { return .done(summary) }
             if case .asked(let question, let choices) = reply.outcome { return .asked(question, choices: choices) }
             // A correction or refusal abandons the stream. Never reuse its tail on a fresh look.

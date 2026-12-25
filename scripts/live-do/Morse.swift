@@ -125,6 +125,7 @@ func startFresh(alone: Bool) -> Bool {
 /// Quits the Morse live-do launched, which would trace every request after, and deletes the
 /// recordings and the trace. At the end, and on ⌃C.
 func finish() {
+    activeDesk?.putBack()
     browserWindow?.close()
     browserWindow = nil
     BrowserWindow.quitSignedOut()

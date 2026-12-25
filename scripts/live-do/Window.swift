@@ -83,6 +83,42 @@ struct BrowserWindow {
         sleep(ms: 300)
     }
 
+    /// Over the whole of its screen but the menu bar and the Dock, so no other window beside it is seen or
+    /// clicked: Morse looks at the screen, not at one window. False when it didn't take the size.
+    func fill() -> Bool {
+        guard let first = NSScreen.screens.first, let now = frame() else { return false }
+        // Accessibility counts down from the top of the first screen, AppKit up from its bottom.
+        func flipped(_ area: CGRect) -> CGRect {
+            CGRect(x: area.minX, y: first.frame.maxY - area.maxY, width: area.width, height: area.height)
+        }
+        let middle = CGPoint(x: now.midX, y: now.midY)
+        let screen = NSScreen.screens.first { flipped($0.frame).contains(middle) } ?? first
+        let wanted = flipped(screen.visibleFrame)
+        var (origin, size) = (wanted.origin, wanted.size)
+        for _ in 0..<2 {
+            guard let place = AXValueCreate(.cgPoint, &origin), let extent = AXValueCreate(.cgSize, &size) else {
+                break
+            }
+            AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, place)
+            AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, extent)
+            sleep(ms: 300)
+        }
+        return frame().map { $0.insetBy(dx: -8, dy: -8).contains(wanted) } ?? false
+    }
+
+    private func frame() -> CGRect? {
+        var (place, extent): (CFTypeRef?, CFTypeRef?)
+        var (origin, size) = (CGPoint.zero, CGSize.zero)
+        guard AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &place) == .success,
+            AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &extent) == .success,
+            AXValueGetValue(place as! AXValue, .cgPoint, &origin), AXValueGetValue(extent as! AXValue, .cgSize, &size)
+        else { return nil }
+        return CGRect(origin: origin, size: size)
+    }
+
+    /// Its title now: its tab's in front.
+    var title: String { Self.title(of: window) ?? "" }
+
     /// `covered()`, once `seconds` have passed without it clearing: another session's window often leaves by itself.
     func covered(for seconds: Int) -> String? {
         var other = covered()
@@ -119,25 +155,54 @@ struct BrowserWindow {
         return nil
     }
 
-    /// How many tabs it holds, as Chrome lists them to Accessibility.
-    func tabs() -> Int {
-        func count(_ element: AXUIElement, _ depth: Int) -> Int {
-            var subrole: CFTypeRef?
-            AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole)
-            if subrole as? String == "AXTabButton" { return 1 }
+    /// The names of its tabs, as Chrome lists them to Accessibility.
+    func tabs() -> [String] {
+        func text(_ element: AXUIElement, _ attribute: String) -> String {
+            var value: CFTypeRef?
+            AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
+            return value as? String ?? ""
+        }
+        func names(_ element: AXUIElement, _ depth: Int) -> [String] {
+            if text(element, kAXSubroleAttribute) == "AXTabButton" {
+                let title = text(element, kAXTitleAttribute)
+                return [title.isEmpty ? text(element, kAXDescriptionAttribute) : title]
+            }
             var children: CFTypeRef?
             guard depth < 12,
                 AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &children) == .success
-            else { return 0 }
-            return (children as? [AXUIElement] ?? []).reduce(0) { $0 + count($1, depth + 1) }
+            else { return [] }
+            return (children as? [AXUIElement] ?? []).flatMap { names($0, depth + 1) }
         }
-        return count(window, 0)
+        return names(window, 0)
     }
 
-    /// Closes another app's window by its title: one the suite opened.
-    static func close(in pid: pid_t, titled wanted: String) {
-        guard let found = windows(of: pid).first(where: { title(of: $0) == wanted }) else { return }
-        close(found)
+    /// Closes another app's windows on `folder` or a file in it: the ones the suite opened. Finder names no
+    /// file for its windows, so there it's the folder's own name.
+    static func close(in pid: pid_t, showing folder: URL) {
+        for window in windows(of: pid) {
+            let ours =
+                document(of: window).map { ($0 + "/").hasPrefix(folder.path + "/") }
+                ?? (title(of: window) == folder.lastPathComponent)
+            if ours { close(window) }
+        }
+    }
+
+    /// Whether the app's focused window is on exactly `target`: a file of a similar name may be the user's.
+    static func focused(in pid: pid_t, shows target: URL) -> Bool {
+        var window: CFTypeRef?
+        let app = AXUIElementCreateApplication(pid)
+        guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &window) == .success,
+            let window
+        else { return false }
+        let found = window as! AXUIElement
+        if target.hasDirectoryPath || target == Desk.folder { return title(of: found) == target.lastPathComponent }
+        return document(of: found) == target.standardizedFileURL.path
+    }
+
+    private static func document(of window: AXUIElement) -> String? {
+        var file: CFTypeRef?
+        AXUIElementCopyAttributeValue(window, kAXDocumentAttribute as CFString, &file)
+        return (file as? String).flatMap(URL.init(string:))?.standardizedFileURL.path
     }
 
     /// Closes the window with its close button, and every tab in it.

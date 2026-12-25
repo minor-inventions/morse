@@ -86,8 +86,9 @@ final class PageServer {
         let state = said.filter { ["data", "ui"].contains($0.key) }
         let sent = said["sent"] as? Int ?? 0
         var report = reports[run] ?? Report(start: state, end: state, log: [], sent: 0)
-        // Two reports can arrive out of order. A reloaded page starts counting again, at 1.
-        guard sent > report.sent || sent == 1 else { return }
+        // Two reports can arrive out of order; the first is what the page started from, however late.
+        if sent == 1 { report.start = state }
+        guard sent > report.sent else { return reports[run] = report }
         report.end = state
         report.log = said["log"] as? [String] ?? []
         report.sent = sent

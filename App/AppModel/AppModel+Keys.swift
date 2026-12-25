@@ -106,10 +106,7 @@ extension AppModel {
             event, at: ProcessInfo.processInfo.systemUptime,
             frontPID: idle ? NSWorkspace.shared.frontmostApplication?.processIdentifier : front?.pid)
         // A modifier down may still be the start of a capital letter or ⌘Return.
-        if doing.visible && !chatOpen {
-            guard commands.contains(.listen) else { return schedule() }
-            doing.yield()
-        }
+        if doing.visible && !chatOpen && !commands.contains(.listen) { return schedule() }
         if event != .sound(loud: true) && event != .sound(loud: false) {
             let line = "\(event) → \(commands)"
             log.debug("key \(line, privacy: .public)")

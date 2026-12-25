@@ -17,6 +17,7 @@ function find(doc, wanted, near) {
 }
 async function play([what, a, b]) {
   const view = frame.contentWindow, doc = frame.contentDocument;
+  if (what === "reload") return new Promise(loaded => { frame.onload = loaded; view.location.reload(); });
   if (what === "wait") return pause(Number(a));
   if (what === "scroll") return view.scrollTo(0, Number(a));
   if (what === "scrollTo") return [...doc.querySelectorAll("h2")].find(h => h.textContent === a).scrollIntoView();

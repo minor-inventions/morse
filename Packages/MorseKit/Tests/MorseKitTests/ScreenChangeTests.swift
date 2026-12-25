@@ -89,6 +89,33 @@ import Testing
         var after = Sight(app: "Shop", controls: ["Menu", "Lamp", "Mug", "Bell"].map { Self.button(1, $0) })
         after.partial = true
         #expect(ScreenChange.describe(from: before, to: after) == #"appeared: button "Menu""#)
+        // Nor what it did reach new, when the one before was cut short.
+        #expect(
+            ScreenChange.describe(from: after, to: before)
+                == #"gone: button "Menu"; showing, some maybe from before: button "Vase""#)
+        var tabs = Sight(app: "Web", controls: ["Shop", "Lists"].map { Self.button(1, $0, role: "tab") })
+        let both = tabs
+        tabs.controls.removeLast()
+        tabs.partial = true
+        #expect(ScreenChange.describe(from: both, to: tabs) == "unknown: look at the picture")
+    }
+
+    @Test("Of two twins, the one left is the same control though nothing tells it apart any more")
+    func lastTwin() {
+        let look = { (names: [String]) in
+            let words = names.enumerated().map {
+                AppControls.Word($1, frame: CGRect(x: 60, y: CGFloat($0) * 30, width: 80, height: 16))
+            }
+            let buttons = names.indices.map {
+                AppControl(
+                    number: $0 + 1, role: "button", label: "Remove", value: nil,
+                    frame: CGRect(x: 0, y: CGFloat($0) * 30, width: 40, height: 16))
+            }
+            return Sight(app: "Cart", controls: AppControls.telling(buttons, by: words), words: words)
+        }
+        let (two, one) = (look(["Lamp", "Mug"]), look(["Mug"]))
+        #expect(two.controls.map(\.beside) == [["Lamp"], ["Mug"]] && one.controls[0].beside.isEmpty)
+        #expect(ScreenChange.describe(from: two, to: one) == #"gone: button "Remove", "Lamp""#)
     }
 
     @Test("Another app in front, or nothing readable, is said plainly")
@@ -141,11 +168,13 @@ import Testing
         #expect(planner.asked.withLock { $0.first?.text.contains("asked in") } == false)
     }
 
-    @Test("The next turn is told what its last step changed", .timeLimit(.minutes(1)))
-    func told() async throws {
+    @Test(
+        "The next turn is told what its last step changed, a wait after it or not", .timeLimit(.minutes(1)),
+        arguments: ["press #1\n", "press #1\nwait 1\n"])
+    func told(_ reply: String) async throws {
         let planner = ScriptedPlanner { turn in
             AsyncThrowingStream { output in
-                output.yield(turn.text.contains(#"appeared: button "Cart (1)""#) ? "done\n" : "press #1\n")
+                output.yield(turn.text.contains(#"appeared: button "Cart (1)""#) ? "done\n" : reply)
                 output.finish()
             }
         }
@@ -173,6 +202,12 @@ extension ScreenChangeTests {
         }
         #expect(ending == .done(nil))
         #expect(ran.withLock { $0 } == 1)
+    }
+
+    @Test("A click further off than any screen is no crash")
+    func farAway() throws {
+        #expect(try AgentCommand.parse("click 1e30 1").pressed == nil)
+        #expect(try AgentCommand.parse("click 5 5").pressed == .point(5, 5))
     }
 
     @Test("Talking twice with no step ends the run; one that also acts goes on", .timeLimit(.minutes(1)))

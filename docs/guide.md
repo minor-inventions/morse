@@ -1161,7 +1161,9 @@ Clearing history does not delete files you saved or copies you already shared.
 Mac and sends what it found to the assistant model you chose, the same one that sees your screen,
 and to nothing else: at most 10 events per lookup, each with its title, time, calendar name,
 how many others are invited and whether it shows as Free; locations and notes only when the
-request asks about them. A spoken question about your calendar goes without a screenshot.
+request asks about them. When Morse has read the days a spoken question asks about, its first request goes
+without a screenshot. If the calendar can’t be read, or the assistant needs another look, requests go as in
+any [Do it](#do-it) task.
 Events Morse adds or moves are changed through macOS on your Mac; your calendar account syncs
 them as it syncs any change. After adding or moving one, Morse sends that model the event's
 title, time and calendar name, so it can tell you what it did. Event text never goes into
@@ -1358,10 +1360,10 @@ Morse goes online for these purposes:
 - While a [Do it](#do-it) computer task runs, the assistant's model gets your request, any
   corrections you send, a picture of the whole display (password managers and Morse's own
   windows left out), the names of the app it works in and the app in front, that app's
-  controls (their names, values and places, and the text beside ones that share a name or have none; a password
+  controls (their names, values and places, and the text beside ones that share a name, or lack one like others of their kind; a password
   field's place only, never its name or contents), the title of the window you asked from, and the
   steps taken so far, with the controls and text that appeared or went in that app's window after
-  each, once per look, only while the request runs.
+  each and its title when that changed, once per look, only while the request runs.
   If you choose a thinking effort, Morse sends that level with each planning request to
   your selected provider. Changing the level itself sends nothing. A
   follow-up within 10 minutes carries up to three earlier requests, your corrections

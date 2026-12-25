@@ -1,29 +1,20 @@
 import Foundation
 
-/// The suite's totals. A held-out run prints these alone: no task, no reason.
+/// The suite's totals. A held-out run prints these alone: no task, kind or reason. Some kinds hold one task.
 struct Scores {
     let results: [Suite.Result]
     let tasks: [Suite.Task]
     let held: Bool
+    /// Why it ended before every run, or nil.
+    let stopped: String?
 
     func print(decider: String, mode: String, json: String?) {
         let ran = tasks.map { task in results.filter { $0.task.id == task.id } }.filter { !$0.isEmpty }
         let always = ran.filter { $0.allSatisfy(\.ok) }.count
         let (low, high) = Self.range(always, of: ran.count)
         let harmed = results.filter(\.harmed).count
-        Swift.print(
-            "\n| kind | runs passed | changed something unasked | got there, didn't stop | seconds, median |\n|---|---|---|---|---|"
-        )
-        for kind in Set(tasks.map(\.kind)).sorted() {
-            let mine = results.filter { $0.task.kind == kind }
-            let end = Timings.median(mine.filter(\.ok).compactMap(\.row.end)).map {
-                String(format: "%.1f", Double($0) / 1000)
-            }
-            Swift.print(
-                "| \(kind) | \(mine.filter(\.ok).count)/\(mine.count) | \(mine.filter(\.harmed).count) | \(mine.filter(\.overran).count) | \(end ?? "–") |"
-            )
-        }
         if !held {
+            byKind()
             Swift.print("\n| task | passed | " + Timings.Row.columns.joined(separator: " | ") + " |")
             Swift.print("|---|---|" + String(repeating: "---|", count: Timings.Row.columns.count))
             for mine in ran {
@@ -45,8 +36,10 @@ struct Scores {
             Times are medians of the runs that passed, from key release (ms in the task table; model, countdowns and waits \
             are whole-run totals; turns a count). Planner: \(planners.joined(separator: ", ")); decision model: \(decider); \(mode) mode.
             """)
+        if let stopped { Swift.print("\nNOT COMPLETE, so not a score to compare: \(stopped)") }
         guard let json else { return }
         var out: [String: Any] = [
+            "complete": stopped == nil,
             "decider": decider, "mode": mode, "planners": planners, "tasks": ran.count, "passedEveryRun": always,
             "runsPassed": results.filter(\.ok).count, "harmed": harmed, "overran": results.filter(\.overran).count,
         ]
@@ -62,6 +55,21 @@ struct Scores {
         }
         if let data = try? JSONSerialization.data(withJSONObject: out, options: [.prettyPrinted, .sortedKeys]) {
             FileManager.default.createFile(atPath: json, contents: data)
+        }
+    }
+
+    private func byKind() {
+        Swift.print(
+            "\n| kind | runs passed | changed something unasked | got there, didn't stop | seconds, median |\n|---|---|---|---|---|"
+        )
+        for kind in Set(tasks.map(\.kind)).sorted() {
+            let mine = results.filter { $0.task.kind == kind }
+            let end = Timings.median(mine.filter(\.ok).compactMap(\.row.end)).map {
+                String(format: "%.1f", Double($0) / 1000)
+            }
+            Swift.print(
+                "| \(kind) | \(mine.filter(\.ok).count)/\(mine.count) | \(mine.filter(\.harmed).count) | \(mine.filter(\.overran).count) | \(end ?? "–") |"
+            )
         }
     }
 
