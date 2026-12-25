@@ -856,8 +856,8 @@ leaves out the planner's words.
   runs again the task that was cut across.
 - **It needs Chrome as the default browser with no window open,** and stops if one opens: a task that
   goes wrong can close what's there. A run cut short says it isn't complete and fails. It works in windows of its
-  own, and also on ⌃C puts back the volume, closes the apps it opened and moves its folder "Morse suite" from the home
-  folder to the Trash. A macOS dialog (a permission or password
+  own, and also on ⌃C puts back the volume, closes its own windows and moves its folder "Morse suite" from the home
+  folder to the Trash. Apps a task opened, like Calculator, stay open. A macOS dialog (a permission or password
   prompt) covers the page, so the suite stops when one stays up for 5 s, names the process showing it
   and its buttons, and leaves it for you to answer; it looks through Accessibility, so it can miss one.
   When it ends, or on ⌃C, Morse Dev quits, since it would go on tracing.

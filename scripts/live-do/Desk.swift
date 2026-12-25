@@ -9,16 +9,8 @@ final class Desk {
     /// The files tasks' own folder, made for a run and gone after it.
     static let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Morse suite")
     private static let marker = ".made-by-morse-suite"
-    /// Apps a task may open: quit after it when they weren't open before.
-    private static let guests: Set<String> = [
-        "com.apple.TextEdit", "com.apple.calculator", "com.apple.systempreferences", "com.apple.Music",
-        "com.apple.mail",
-        "com.apple.reminders", "com.apple.Notes", "com.apple.iCal", "com.apple.clock", "com.apple.Preview",
-    ]
 
     private let task: Suite.Task
-    /// What was open just before the task: nil until then, and nothing is quit.
-    private var before: Set<String>?
     private var sound: (volume: Int, muted: Bool)?
     private var opened: pid_t?
 
@@ -27,8 +19,6 @@ final class Desk {
     /// False when what the task starts from never came to the front.
     func set() -> Bool {
         activeDesk = self
-        // A made-up app's task opens nothing else: an app that shows up then is the user's.
-        if task.page == nil { before = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)) }
         if let volume = task.volume {
             // One that can't be read can't be put back.
             guard let now = Self.sound() else { return false }
@@ -86,6 +76,7 @@ final class Desk {
         return world
     }
 
+    /// Quits no app: one opened meanwhile may be the user's, with work in it.
     func putBack() {
         activeDesk = nil
         if let sound {
@@ -95,13 +86,6 @@ final class Desk {
         // Its own windows first, by the file they show: another of the same name is the user's.
         if let opened { BrowserWindow.close(in: opened, showing: Self.folder) }
         opened = nil
-        for app in NSWorkspace.shared.runningApplications {
-            guard let before, let id = app.bundleIdentifier, Self.guests.contains(id), !before.contains(id) else {
-                continue
-            }
-            app.terminate()
-        }
-        before = nil
         if !task.files.isEmpty { _ = Self.clear() }
     }
 
