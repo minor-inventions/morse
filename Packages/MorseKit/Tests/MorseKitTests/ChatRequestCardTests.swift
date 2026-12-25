@@ -9,7 +9,7 @@ import Testing
     private func turns(_ desk: RequestDesk, choices: Chat.Choices? = nil) -> [Chat.Turn] {
         Chat.turns(
             history: desk.history.entries, live: desk.request?.live, unsaved: desk.request?.unsaved, choices: choices,
-            keeping: desk.offered?.id)
+            keeping: desk.request?.editedDrawing)
     }
 
     @Test("A drawing control that asks which part shows its question, unmarked and unsaved")
@@ -139,6 +139,24 @@ import Testing
         #expect(shown.first?.visual == drawing.visual)
         #expect(shown.dropFirst().first?.request == "Question 2")
         #expect(shown.last?.request == "Make the diagram simpler")
+    }
+
+    @Test("A failed edit keeps its drawing even when Check Sent takes the place of Retry edit")
+    func failedEditKeepsItsDrawingBesideCheckSent() throws {
+        let desk = RequestDesk()
+        let drawing = try desk.draw()
+        for index in 1...(Chat.shown - 2) {
+            desk.history.add("Question \(index)", app: "", answer: "Answer", steps: [])
+        }
+        desk.sendMail()
+        desk.session.stop("Stopped")
+        desk.begin(.drawing(.edit), "Make the diagram simpler")
+        desk.failEdit(of: drawing)
+        #expect(desk.offered?.text == "Reply to Ana")
+        let shown = turns(desk)
+        #expect(shown.count == Chat.shown)
+        #expect(shown.first?.visual == drawing.visual)
+        #expect(shown.suffix(2).map(\.request) == ["Reply to Ana", "Make the diagram simpler"])
     }
 
     @Test("An answer from the drawing window saved after a failure leaves two rows with their own ids")

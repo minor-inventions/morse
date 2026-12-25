@@ -47,6 +47,8 @@ extension Chat {
         public private(set) var run = UUID()
         /// What the card offers after this ending: Continue, Retry edit or Check Sent.
         public var recovery: Recovery?
+        /// The entry of the drawing a failed edit was about, which stays on the card with the failure.
+        public private(set) var editedDrawing: Int?
         private var turn: Live
         /// The model selection it was sent under. What the card offers afterward goes to that one only.
         private let generation: Int
@@ -186,6 +188,7 @@ extension Chat {
             if let recovery, recovery.kind == .sent, recovery.target(in: history, generation: generation) != nil {
                 return
             }
+            editedDrawing = entry
             recovery = Recovery(entry: entry, generation: generation, kind: .edit(edit, text))
         }
 

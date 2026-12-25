@@ -136,6 +136,29 @@ struct AssistantMemoryTests {
         }
     }
 
+    @Test("A question cancelled before it's sent reaches no model")
+    func cancelledFirst() async {
+        let planner = Replies(["Alfama."])
+        let history = self.history
+        await Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            _ = try? await AssistantReply.converse(
+                "What did we plan?", planner: planner, history: history, memory: .init(.on), now: now)
+        }.value
+        #expect(planner.sent.withLock { $0.isEmpty })
+    }
+
+    @Test("A question cancelled as the model asks for an earlier chat sends none")
+    func cancelledBeforeRecall() async {
+        let planner = CancelledAtTheEnd()
+        let history = self.history
+        await Task {
+            _ = try? await AssistantReply.converse(
+                "What did we plan?", planner: planner, history: history, memory: .init(.on), now: now)
+        }.value
+        #expect(planner.asked.withLock { $0 } == 1)
+    }
+
     @Test("The line under an answer says what changed")
     func note() {
         let fact = AboutYou.Fact(text: "Lives in Porto")
@@ -144,6 +167,27 @@ struct AssistantMemoryTests {
         note.undone = true
         #expect(note.line == "Used 2 earlier chats · Undone")
         #expect(Chat.MemoryNote(entry: 1, change: .init(removed: [fact])).line == "Forgot: Lives in Porto")
+    }
+}
+
+/// Asks for an earlier chat, and its question is cancelled just as that reply ends.
+private final class CancelledAtTheEnd: Planner {
+    let asked = Mutex(0)
+    private let replied = Mutex(false)
+    var provider: String { "Test" }
+    var model: String { "scripted" }
+
+    func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error> {
+        asked.withLock { $0 += 1 }
+        return AsyncThrowingStream(unfolding: { [self] in
+            let first = replied.withLock { replied in
+                defer { replied = true }
+                return !replied
+            }
+            if first { return "<recall>lisbon trip</recall>" }
+            withUnsafeCurrentTask { $0?.cancel() }
+            return nil
+        })
     }
 }
 

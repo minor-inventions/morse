@@ -228,7 +228,7 @@ public enum Chat {
     /// Oldest first: the newest `shown` exchanges in `history` (newest first, as kept), then
     /// the one under way, or the last one's ending when history won't hold it (`Request.unsaved`).
     /// `choices` go on their entry's turn when it's the newest and nothing runs. `keeping` is an older
-    /// entry the card still offers something on.
+    /// entry the card can't lose: the drawing of a failed edit.
     public static func turns(
         history: [RecentDictations.Entry], live: Live? = nil, unsaved: Turn? = nil, choices: Choices? = nil,
         keeping: Int? = nil, now: Date = .now,
