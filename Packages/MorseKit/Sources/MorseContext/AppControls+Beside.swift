@@ -14,8 +14,9 @@ extension AppControls {
 
     /// `controls`, each one that shares its name with another ("Star" on every row, "Add to cart" under
     /// every product), or that lacks one like others of its kind, with the text that's its own: what tells a person which is which.
-    /// A piece of text belongs to the nearest of them in line with it, across or down, or to none when it's under one and could as well
-    /// head the next: a wrong name is worse than no name. Labels come before what they label, so text
+    /// A piece of text belongs to the nearest of them, or to the one on its own line if that's about as near. It
+    /// belongs to none when those two disagree, or when it's under one and could as well head the next: a wrong
+    /// name is worse than no name. Labels come before what they label, so text
     /// under a control counts as three times as far. A control inside a named one (a tab's Close, a row's
     /// Star) is told by that name alone, and a name around several of them tells none apart.
     public static func telling(_ controls: [AppControl], by words: [Word]) -> [AppControl] {
@@ -43,12 +44,13 @@ extension AppControls {
                     }
                     continue
                 }
-                let line = group.filter { inLine(controls[$0].frame, word.frame) }
-                let near = (line.isEmpty ? group : line).map {
-                    ($0, distance(from: controls[$0].frame, to: word.frame))
-                }.sorted { $0.1 < $1.1 }
-                guard let (index, distance) = near.first else { continue }
-                let heads = near.dropFirst().first { controls[$0.0].frame.minY >= word.frame.maxY }
+                let near = group.map { ($0, distance(from: controls[$0].frame, to: word.frame)) }
+                    .sorted { $0.1 < $1.1 }
+                guard let nearest = near.first else { continue }
+                let level = near.first { sameLine(controls[$0.0].frame, word.frame) }
+                let (index, distance) = level ?? nearest
+                if index != nearest.0, distance > nearest.1 * 4 { continue }
+                let heads = near.first { $0.0 != index && controls[$0.0].frame.minY >= word.frame.maxY }
                 if word.frame.minY >= controls[index].frame.maxY, let heads, heads.1 < distance * 2.5 { continue }
                 own[index, default: []].append((word.text, distance))
             }
@@ -63,8 +65,8 @@ extension AppControls {
         return told
     }
 
-    private static func inLine(_ control: CGRect, _ text: CGRect) -> Bool {
-        control.minY < text.maxY && text.minY < control.maxY || control.minX < text.maxX && text.minX < control.maxX
+    private static func sameLine(_ control: CGRect, _ text: CGRect) -> Bool {
+        control.minY < text.maxY && text.minY < control.maxY
     }
 
     private static func distance(from control: CGRect, to text: CGRect) -> CGFloat {

@@ -58,6 +58,16 @@ import Testing
         }
         let told = AppControls.telling(boxes, by: [word("Trip", 60, 0), word("Tickets", 84, 24)])
         #expect(told.map(\.beside) == [["Trip"], ["Tickets"]])
+        // Its title starts over the child's box.
+        #expect(AppControls.telling(boxes, by: [word("Trip", 32, 0)]).map(\.beside) == [["Trip"], []])
+    }
+
+    @Test("A card's title level with another card's button names neither")
+    func staggered() {
+        let buttons = [(96.0, 64.0), (240, 40)].enumerated().map {
+            control($0 + 1, "Add to cart", CGRect(x: $1.0, y: $1.1, width: 90, height: 24))
+        }
+        #expect(AppControls.telling(buttons, by: [word("Mug", 0, 40)]).map(\.beside) == [[], []])
     }
 
     @Test("Another control's label tells twins apart; names of their own and passwords are left alone")

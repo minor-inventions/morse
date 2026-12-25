@@ -32,8 +32,12 @@ extension SafetyGate {
         case .press(let chord):
             var focus: ScreenReader.Hit?
             if let pid = observation.pid { focus = await targets.focus(pid: pid) }
-            // Back and forward in a browser: in what someone writes, an editor's indent.
-            if ["cmd+[", "cmd+]"].contains(chord.written) { return Self.editable(focus) ? Self.refusal : .go }
+            // Back, forward and the next field: in what someone writes, an editor's indent.
+            if Self.indents.contains(chord.written) {
+                guard let focus else { return Self.refusal }
+                let writes = chord.key == "tab" ? focus.role == "AXTextArea" : Self.editable(focus)
+                return writes ? Self.refusal : .go
+            }
             if Self.around.contains(chord.written) {
                 // On a slider or an open choice, an arrow sets another value.
                 return Self.steps.contains(chord.key) && Self.stepped.contains(focus?.role ?? "") ? Self.refusal : .go
@@ -99,11 +103,13 @@ extension SafetyGate {
     /// Keys that only move around, in any app: reload is a reply in Mail, and a copy replaces what the user
     /// copied.
     private static let around: Set<String> = steps.union([
-        "tab", "escape", "cmd+l", "cmd+t", "cmd+f", "cmd+a", "cmd+=", "cmd+-", "cmd+0", "cmd+,", "cmd+tab",
-        "cmd+shift+t", "cmd+up", "cmd+down", "cmd+left", "cmd+right", "ctrl+tab", "ctrl+shift+tab", "shift+tab",
+        "escape", "cmd+l", "cmd+t", "cmd+f", "cmd+a", "cmd+=", "cmd+-", "cmd+0", "cmd+,", "cmd+tab",
+        "cmd+shift+t", "cmd+up", "cmd+down", "cmd+left", "cmd+right", "ctrl+tab", "ctrl+shift+tab",
         "cmd+1", "cmd+2", "cmd+3", "cmd+4", "cmd+5", "cmd+6", "cmd+7", "cmd+8", "cmd+9", "option+left", "option+right",
         "shift+left", "shift+right", "shift+up", "shift+down", "cmd+shift+left", "cmd+shift+right",
     ])
+
+    private static let indents: Set<String> = ["tab", "shift+tab", "cmd+[", "cmd+]"]
 
     /// What an arrow key sets when it has focus, and those keys.
     private static let stepped: Set<String> = [

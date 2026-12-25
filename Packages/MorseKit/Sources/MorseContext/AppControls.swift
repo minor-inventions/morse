@@ -107,14 +107,21 @@ public enum AppControls {
                 }
                 continue
             }
-            if role == kAXStaticTextRole, words.count < limit, let text = text(element, in: view) { words.append(text) }
+            if role == kAXStaticTextRole, words.count < limit {
+                if let read = ScreenReader.Attributes(element, textKeys) {
+                    if let text = text(read, in: view) { words.append(text) }
+                } else {
+                    missed = true
+                }
+            }
             // Subroles only refine roles in this list, so nothing is read of the groups most of a
             // window is.
             if roles[role] != nil {
-                if let control = control(element, role: role, number: controls.count + 1) {
+                let read = ScreenReader.Attributes(element, controlKeys)
+                if let read, let control = control(read, role: role, number: controls.count + 1) {
                     handles?.keep(element, as: control.number, pid: pid)
                     controls.append(control)
-                } else if ScreenReader.frame(of: element) == nil {
+                } else if read?.frame == nil {
                     missed = true
                 }
             }
@@ -127,26 +134,26 @@ public enum AppControls {
 
     /// `element`'s label now, as a read would give it: nil for a secure field or none.
     public static func label(of element: AXUIElement) -> String? {
-        guard let (role, secure) = ScreenReader.kind(of: element), !secure else { return nil }
-        return control(element, role: role, number: 0)?.label
+        guard let (role, secure) = ScreenReader.kind(of: element), !secure,
+            let read = ScreenReader.Attributes(element, controlKeys)
+        else { return nil }
+        return control(read, role: role, number: 0)?.label
     }
 
-    private static func text(_ element: AXUIElement, in view: CGRect?) -> Word? {
-        guard
-            let attributes = ScreenReader.Attributes(
-                element, [kAXValueAttribute, kAXPositionAttribute, kAXSizeAttribute]),
-            let text = attributes.string(kAXValueAttribute), let frame = attributes.frame,
+    private static let textKeys = [kAXValueAttribute, kAXPositionAttribute, kAXSizeAttribute]
+    private static let controlKeys = [
+        kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute,
+        kAXValueAttribute, kAXPositionAttribute, kAXSizeAttribute,
+    ]
+
+    private static func text(_ attributes: ScreenReader.Attributes, in view: CGRect?) -> Word? {
+        guard let text = attributes.string(kAXValueAttribute), let frame = attributes.frame,
             view.map(frame.intersects) ?? true
         else { return nil }
         return Word(clipped(text), frame: frame)
     }
 
-    private static func control(_ element: AXUIElement, role: String, number: Int) -> AppControl? {
-        let keys = [
-            kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute,
-            kAXValueAttribute, kAXPositionAttribute, kAXSizeAttribute,
-        ]
-        guard let attributes = ScreenReader.Attributes(element, keys) else { return nil }
+    private static func control(_ attributes: ScreenReader.Attributes, role: String, number: Int) -> AppControl? {
         let subrole = attributes.string(kAXSubroleAttribute)
         guard let name = subrole.flatMap({ subroles[$0] }) ?? roles[role], let frame = attributes.frame,
             frame.width > 0, frame.height > 0

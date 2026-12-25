@@ -36,12 +36,15 @@ struct CalendarChangeTests {
         for task in [
             "what's on tomorrow?", "when am I free Thursday", "show my meetings today and tomorrow",
             "Am I free between 2 and 3 tomorrow?", "am I free between two and three tomorrow",
-            "do I have a meeting with Ana and Ben tomorrow",
+            "do I have a meeting with Ana and Ben tomorrow", "do i have a meeting with ana and ben tomorrow",
+            "do i have a meeting with ana and ben the day after tomorrow", "what's on monday and what's on the 5th",
+            "do I have a meeting and a call tomorrow",
         ] {
             #expect(CalendarQuestion.onlyAsks(task), "\(task)")
         }
         for task in [
             "show my meetings tomorrow and push the last one back an hour", "show my meetings and move the last one",
+            "what's on tomorrow and then please cancel lunch", "what's on tomorrow and nudge my standup to ten",
             "move my meeting to noon", "add lunch to my calendar",
         ] {
             #expect(!CalendarQuestion.onlyAsks(task), "\(task)")

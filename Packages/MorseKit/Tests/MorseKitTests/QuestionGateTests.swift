@@ -120,7 +120,10 @@ import Testing
     @Test("Back is a browser's own key, and an indent in what someone writes")
     func back() async throws {
         #expect(try await ask("press cmd+[", focus: Focus(role: "AXWebArea")) == (true, false))
-        #expect(try await ask("press cmd+[", focus: Focus(role: "AXTextArea", held: "let x = 1")).ran == false)
+        for key in ["cmd+[", "cmd+]", "tab", "shift+tab"] {
+            #expect(try await ask("press \(key)", focus: Focus(role: "AXTextArea", held: "let x = 1")).ran == false)
+        }
+        #expect(try await ask("press tab", focus: Focus(role: "AXTextField", label: "Name")) == (true, false))
         #expect(try await ask(#"type #7 "leeds\n""#) == (true, false))
     }
 

@@ -24,25 +24,18 @@ public enum CalendarQuestion {
         return line
     }
 
-    /// Whether the words only ask about the calendar, so nothing may be changed for them. Something joined on
-    /// ("and push the last one back") makes it a task, unless it's plainly more of the question: a day, a
-    /// time, a name.
+    /// Whether the words only ask about the calendar, so nothing may be changed for them. Something to do that's
+    /// joined on ("and push the last one back") makes it a task. It has to read as one: a name or a day after an
+    /// "and" is more of the question, and so is anything unclear.
     public static func onlyAsks(_ task: String) -> Bool {
-        asks(task)
-            && task.matches(of: /(?i)\b(?:and|then|also)\s+(\S+)/).allSatisfy { joined in
-                let word = joined.1
-                return word.first?.isUppercase == true || word.first?.isNumber == true
-                    || more.contains(word.lowercased().trimmingCharacters(in: .punctuationCharacters))
-            }
+        asks(task) && !task.lowercased().contains(joined)
     }
 
-    private static let more: Set<String> = [
-        "today", "tonight", "tomorrow", "this", "next", "on", "at", "in", "from", "for", "with", "after", "before",
-        "until", "the", "my", "any", "a", "an", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
-        "sunday", "what", "what's", "when", "where", "which", "who", "how", "is", "are", "am", "do", "does", "noon",
-        "midnight", "half", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
-        "twelve",
-    ]
+    /// "and" with a verb that changes things, or with any word that takes an object ("and push the last one"),
+    /// other than one that goes on asking ("and is the", "and on the 5th").
+    private static var joined: Regex<Substring> {
+        /\b(?:and|then|also)\s+(?:(?:then|also|please)\s+)*(?:(?:add|put|move|schedule|reschedule|push|shift|cancel|delete|remove|invite|email|send|tell|remind|create|make|set|accept|decline|rename)\b|(?!(?:on|at|in|from|for|with|after|before|until|by|about|during|whats|what|when|where|which|who|how|is|are|am|do|does|did|will|have|has|any|all|an?|the|my|our|this|that|next|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b)[a-z]+\s+(?:it|them|me|that|those|my|our|an?|the(?!\s+(?:day|week|month|morning|afternoon|evening|weekend|next|following|\d)))\b)/
+    }
 
     /// Whether the words are one plain question about the user's own calendar. Its events go to
     /// the model before anything else reads the request, so what isn't surely one is left to the

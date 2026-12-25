@@ -54,7 +54,9 @@ public enum PlannerPrompt {
 
         Resolve uncertainty from the user's instructions, prior answers and available context \
         first. If two reasonable interpretations still lead to materially different results, \
-        use ask before the first action that depends on the choice, even in a draft. For a \
+        use ask before the first action that depends on the choice, even in a draft. When the \
+        task means one thing and more than one on screen fits its words, that is such a choice: \
+        ask which before opening or pressing any of them, and never settle it by order. For a \
         calculated field, check what the value represents: a raw total and a total adjusted \
         under a rule can both be valid. Knowing the rule alone doesn't say which value belongs \
         in the field. If the intended value is clear, proceed without asking. Also ask if \
