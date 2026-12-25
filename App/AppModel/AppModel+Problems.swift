@@ -64,19 +64,8 @@ extension AppModel {
         apply(.dismissed)
     }
 
-    /// Every finished load counts, whoever asked for it: launch, Setup, Settings or a retry.
-    func followModelLoads() {
-        let trace = speechModels.onLoad
-        speechModels.onLoad = { [weak self] model in
-            let finish = trace?(model)
-            return { result in
-                finish?(result)
-                if let event = DictationReadiness.Event(result) { self?.apply(event) }
-            }
-        }
-    }
-
-    private func apply(_ event: DictationReadiness.Event) {
+    /// The one place a speech model load or a closed problem becomes a phase.
+    func apply(_ event: DictationReadiness.Event) {
         let now = DictationReadiness(phase: phase, problem: currentProblem, hasModel: speechModels.engine != nil)
         let next = now.after(event)
         guard next != now else { return }

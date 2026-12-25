@@ -231,7 +231,6 @@ final class AppModel {
         dictation.host = self
         dictation.diagnostics = diagnostics
         observeModelLoads()
-        followModelLoads()
         doing.model = self
         library.searchEnabled = localFiles.enabled
         localFiles.onEnabledChange = { [weak self] enabled in
@@ -319,7 +318,7 @@ final class AppModel {
 
         let loading = ContinuousClock.now
         await speechModels.start()
-        // `followModelLoads` has shown how the load ended.
+        // `observeModelLoads` has shown how the load ended.
         if speechModels.engine != nil {
             // Read by `just live-test` for the scoreboard's cold start (docs/quality/scoreboard.md).
             let sinceLaunch = Launch.milliseconds().map { "\($0) ms" } ?? "unknown"

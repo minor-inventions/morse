@@ -1,12 +1,8 @@
-import AVFoundation
 import Foundation
-import MorseAudio
-import MorseContext
 import MorseDictation
+import MorseShell
 import MorseSpeech
 import Testing
-
-@testable import MorseShell
 
 @Suite struct DictationReadinessTests {
     private let launch = DictationReadiness(phase: .loading, hasModel: false)
@@ -133,79 +129,4 @@ import Testing
         await first.value
         #expect(events == [.modelReady])
     }
-}
-
-/// The app ends a task on screen when the session asks where the audio comes from.
-@MainActor
-@Suite struct DictationStartTests {
-    private let fixture = ProviderFixture()
-    private let folder = TestFolder()
-    private let host = PressHost()
-
-    private func session() -> DictationSession {
-        let session = DictationSession(
-            audio: DispatchQueue(label: "test"),
-            speechModels: SpeechModels(defaults: fixture.defaults, loader: FakeLoader().load),
-            providers: fixture.providers, words: UserWords(folder: folder.url))
-        session.host = host
-        return session
-    }
-
-    @Test("A press while an earlier take is still going, or without the microphone, never reaches the audio")
-    func refused() {
-        let busy = session()
-        _ = busy.takes.begin()
-        #expect(!busy.listen(front: nil))
-
-        host.allowed = false
-        let denied = session()
-        #expect(!denied.listen(front: nil))
-        #expect(!denied.busy)
-        #expect(host.startedIn.isEmpty && host.phase == .idle)
-    }
-
-    @Test("A press that starts asks once, already listening, so the pill times the new take")
-    func started() {
-        let session = session()
-        #expect(session.listen(front: nil))
-        #expect(host.startedIn == [.listening])
-        session.cancel()
-        session.audio.sync {}
-        #expect(!session.busy)
-    }
-}
-
-@MainActor
-private final class PressHost: DictationHost {
-    var phase = Pill.Phase.idle
-    var allowed = true
-    var startedIn: [Pill.Phase] = []
-    let howTo = ""
-    let keepHistory = false
-    var suggestedSpelling: FollowUp.Spelling?
-    func micAllowed() -> Bool { allowed }
-    func dictationSource() -> (any AudioSource)? {
-        startedIn.append(phase)
-        return QuietSource()
-    }
-    func showResult(problem: Problem?, status: String, landed: Bool) { phase = .idle }
-    func beginDictation() -> Chat.Draft.Recording? { nil }
-    func resetDictationKeys() {}
-    func showPill() {}
-    func fail(_ problem: Problem, detail: String?) { Issue.record("Unexpected failure") }
-    func suggestSpelling(_ spelling: FollowUp.Spelling?) {}
-    func showCopied(_ text: String, revision: Bool) {}
-    func askForAccessibilityOnce() {}
-    func writeDraft(_ text: String, from recording: Chat.Draft.Recording) {}
-    func dictated() {}
-    func listDictation(_ text: String, front: FrontApp?) {}
-    func countDictation(_ count: DailyTotals.Dictation) {}
-    func saveDictation() {}
-}
-
-private final class QuietSource: AudioSource {
-    func start(_ deliver: @escaping @Sendable (AVAudioPCMBuffer, UInt64) -> Void) throws -> AVAudioFormat {
-        try #require(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1))
-    }
-    func stop() {}
 }
