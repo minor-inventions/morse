@@ -68,12 +68,12 @@ import Testing
             })
         _ = try await run.run { _ in }
         #expect(planner.asked.withLock { $0.first?.text.contains("Claude") } == true)
+        var executor = GatedExecutor(
+            DryRunExecutor(), gate: SafetyGate(decisions: Decisions(model: nil)), confirm: { _ in true })
+        executor.answersOnly = true
         let look = AgentRun(
             task: "what is this", planner: ScriptedPlanner(pieces: ["done\n"]), observer: FixedObserver(),
-            executor: AnswerExecutor(
-                GatedExecutor(
-                    DryRunExecutor(), gate: SafetyGate(decisions: Decisions(model: nil)), confirm: { _ in true })),
-            quick: false,
+            executor: executor, quick: false,
             apps: {
                 asked.withLock { $0 += 1 }; return ["Claude"]
             })

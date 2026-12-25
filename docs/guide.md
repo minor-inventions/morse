@@ -1358,7 +1358,7 @@ Morse goes online for these purposes:
 - While a [Do it](#do-it) computer task runs, the assistant's model gets your request, any
   corrections you send, a picture of the whole display (password managers and Morse's own
   windows left out), the names of the app it works in and the app in front, that app's
-  controls (their names, values and places, and the text beside ones that share a name or have none; a password
+  controls (their names, values and places, and the text beside ones that share a name, or lack one like others of their kind; a password
   field's place only, never its name or contents), the title of the window you asked from, and the
   steps taken so far, with the controls and text that appeared or went in that app's window after
   each and its title when that changed, once per look, only while the request runs.

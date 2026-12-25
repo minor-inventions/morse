@@ -93,8 +93,12 @@ extension GatedExecutor {
     public var gmail: GmailUse? { inner.gmail }
 
     /// The gate's verdict. A calendar change that tells other people waits on the countdown,
-    /// like a send; any other calendar step goes ahead.
+    /// like a send; any other calendar step goes ahead. A question's own rules come first.
     func verdict(_ command: AgentCommand, on observation: Sight) async -> GateVerdict {
+        if answersOnly {
+            let verdict = await gate.question(command, on: observation)
+            if verdict != .go { return verdict }
+        }
         guard case .calendar(let step) = command else { return await gate.check(command, on: observation) }
         return await inner.calendar?.confirmation(step).map(GateVerdict.confirm) ?? .go
     }

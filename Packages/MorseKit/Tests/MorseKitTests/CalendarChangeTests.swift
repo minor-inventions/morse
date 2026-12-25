@@ -36,7 +36,10 @@ struct CalendarChangeTests {
         for task in ["what's on tomorrow?", "when am I free Thursday", "show my meetings today and tomorrow"] {
             #expect(CalendarQuestion.onlyAsks(task), "\(task)")
         }
-        for task in ["show my meetings and move the last one", "move my meeting to noon", "add lunch to my calendar"] {
+        for task in [
+            "show my meetings tomorrow and push the last one back an hour", "show my meetings and move the last one",
+            "move my meeting to noon", "add lunch to my calendar",
+        ] {
             #expect(!CalendarQuestion.onlyAsks(task), "\(task)")
         }
     }

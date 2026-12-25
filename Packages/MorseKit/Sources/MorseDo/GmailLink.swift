@@ -48,7 +48,7 @@ public enum GmailLink: Sendable, Equatable {
             let parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
         else { return false }
         return parts.queryItems?.contains { $0.name == "view" && $0.value == "cm" } == true
-            || parts.fragment?.contains("compose") == true
+            || parts.fragment.map { $0.hasPrefix("compose") || $0.contains("compose=") } == true
     }
 
     /// The planner's line for it, as `gmail` reads it back.

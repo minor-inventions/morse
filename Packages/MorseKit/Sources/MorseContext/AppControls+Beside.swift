@@ -13,7 +13,7 @@ extension AppControls {
     static let besides = 2
 
     /// `controls`, each one that shares its name with another ("Star" on every row, "Add to cart" under
-    /// every product), or has none, with the text that's its own: what tells a person which is which.
+    /// every product), or that lacks one like others of its kind, with the text that's its own: what tells a person which is which.
     /// A piece of text belongs to the nearest of them, or to none when it's under one and could as well
     /// head the next: a wrong name is worse than no name. Labels come before what they label, so text
     /// under a control counts as three times as far. A control inside a named one (a tab's Close, a row's

@@ -7,7 +7,7 @@ import Testing
 @testable import MorseDo
 
 /// What a question may do: get about, and change nothing.
-@Suite struct AnswerExecutorTests {
+@Suite struct QuestionGateTests {
     private struct Focus: TargetReader {
         var role = "", label = "", held: String?
         var under: ScreenReader.Hit?
@@ -25,7 +25,7 @@ import Testing
         ("text field", "Search mail", "train"), ("text field", "Name", "Rosa"), ("text field", "Name", ""),
         ("text area", "Message", ""), ("tab", "Orders", nil), ("button", "Next page", nil),
         ("switch", "Dark mode", "0"), ("button", "Save changes to profile", nil), ("button", "Orders", nil),
-        ("button", "Report on the winter tides", nil),
+        ("button", "Report on the winter tides", nil), ("checkbox", "Share order updates", "0"),
     ]
     private static let sight = Sight(
         app: "Mail", pid: 1, picture: .init(jpeg: Data(), geometry: FrameGeometry(pixels: area.size, display: area)),
@@ -37,18 +37,19 @@ import Testing
     private func ask(_ line: String, focus: Focus = Focus(), stopped: Bool = false) async throws -> (
         ran: Bool, waited: Bool
     ) {
-        let waited = Mutex(false)
-        let executor = AnswerExecutor(
-            GatedExecutor(
-                DryRunExecutor(), gate: SafetyGate(decisions: Decisions(model: nil), targets: focus),
-                confirm: { _ in
-                    waited.withLock { $0 = true }
-                    return !stopped
-                }))
+        let waits = Mutex(0)
+        var executor = GatedExecutor(
+            DryRunExecutor(), gate: SafetyGate(decisions: Decisions(model: nil), targets: focus),
+            confirm: { _ in
+                waits.withLock { $0 += 1 }
+                return !stopped
+            })
+        executor.answersOnly = true
+        defer { #expect(waits.withLock { $0 } <= 1, "one countdown at most") }
         do { _ = try await executor.perform(try AgentCommand.parse(line), on: Self.sight) } catch is StepRefusal {
-            return (false, waited.withLock { $0 })
+            return (false, waits.withLock { $0 } > 0)
         }
-        return (true, waited.withLock { $0 })
+        return (true, waits.withLock { $0 } > 0)
     }
 
     @Test(
@@ -74,11 +75,49 @@ import Testing
 
     @Test(
         "What may only look risky waits on the countdown",
-        arguments: ["press #3", "press #6", "press #11", "press #15", "press #16", "click 5 5"])
+        arguments: ["press #3", "press #6", "press #11", "press #15", "press #16", "press #17", "click 5 5"])
     func countsDown(_ line: String) async throws {
         #expect(try await ask(line) == (true, true))
         // Stopped there, the run ends: it doesn't look for another way.
         await #expect(throws: AgentError.stopped) { try await ask(line, stopped: true) }
+    }
+
+    @Test("A button's name says what it does, a link's mostly where it goes")
+    func names() {
+        let named: [(SafetyGate.Naming, String, [String])] = [
+            (
+                .change, "AXButton",
+                [
+                    "Send", "Save", "Yes, delete it", "Add to cart", "Mark as read", "Move to Trash", "Place order",
+                    "Pay $84.20", "Block sender", "Sign out", "Save changes to profile", "Turn on Bluetooth",
+                ]
+            ),
+            (.change, "AXLink", ["Unsubscribe", "Delete account", "Add to cart", "Sign out", "Star"]),
+            (
+                .unclear, "AXButton",
+                ["Apply filters", "Clear filters", "Cancel booking", "Archive every message in this folder"]
+            ),
+            (.unclear, "AXLink", ["Accept the invitation from Ana", "Book reviews", "Mark all messages as read"]),
+            (.unclear, "AXCheckBox", ["Under $20"]),
+            (
+                .place, "AXButton",
+                [
+                    "", "Next page", "Cancel", "Orders", "What happens if I delete my account?",
+                    "How do I reset my password?",
+                ]
+            ),
+            (.place, "AXLink", ["Your order has shipped", "Privacy", "Settings"]),
+        ]
+        for (naming, role, labels) in named {
+            for label in labels {
+                #expect(SafetyGate.naming(role: role, label: label) == naming, "\(role) \(label)")
+            }
+        }
+    }
+
+    @Test("A Gmail search for a word like compose is no draft")
+    func gmailSearch() async throws {
+        #expect(try await ask(#"open "https://mail.google.com/mail/u/0/#search/composer""#) == (true, false))
     }
 
     @Test("A switch is refused by its place as by its number, and an arrow never sets a slider")

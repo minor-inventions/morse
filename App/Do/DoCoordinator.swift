@@ -295,12 +295,12 @@ final class DoCoordinator {
                 hooks.say(text)
                 Task { @MainActor in self?.said(text) }
             }
-            let executor = GatedExecutor.onMac(
+            var executor = GatedExecutor.onMac(
                 input: input, decider: decider, opener: opener, confirm: hooks.confirm, say: say, show: hooks.show,
                 calendar: calendar, gmail: gmail, activity: report)
+            executor.answersOnly = looksOnly
             return AgentRun(
-                task: asked, planner: planner, observer: observer,
-                executor: looksOnly ? AnswerExecutor(executor) : executor,
+                task: asked, planner: planner, observer: observer, executor: executor,
                 turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace,
                 quick: shortcuts, appSearch: model.appSearch(opener), richAnswer: fromChat,
                 apps: { [knownApps] in await knownApps.names() }, showFiles: model.fileLookup)

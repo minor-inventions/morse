@@ -24,12 +24,12 @@ public enum CalendarQuestion {
         return line
     }
 
-    /// Whether the words only ask about the calendar, so nothing may be changed for them: not "show my
-    /// meetings and move the last one".
+    /// Whether the words only ask about the calendar, so nothing may be changed for them. Anything joined on
+    /// that isn't plainly more of the question ("and push the last one back") makes it a task.
     public static func onlyAsks(_ task: String) -> Bool {
         asks(task)
             && !task.lowercased().contains(
-                /\b(?:and|then|also|to)\s+(?:please\s+)?(?:add|put|move|cancel|delete|remove|book|schedule|reschedule|create|change|invite|decline|accept|send|email|write|save|copy|text|message|reply)\b/
+                /\b(?:and|then|also)\s+(?!(?:today|tonight|tomorrow|this|next|on|at|the|my|any|(?:mon|tues|wednes|thurs|fri|satur|sun)day|what|when|where|which|who|how|is|are|am|do|does)\b)/
             )
     }
 

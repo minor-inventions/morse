@@ -133,14 +133,14 @@
             }
             let mac = PageMac(page: page)
             // Nobody stops a countdown here, so it runs out at once.
-            let executor = GatedExecutor(
+            var executor = GatedExecutor(
                 MacExecutor(
                     input: mac, opener: Opener(workspace: mac), controls: mac, windows: mac, targets: mac,
                     front: { HiddenPage.pid }, say: { _ in }),
                 gate: SafetyGate(decisions: Decisions(model: nil), targets: mac), confirm: { _ in true })
+            executor.answersOnly = looking
             let run = AgentRun(
-                task: job.say, planner: planner, observer: mac,
-                executor: looking ? AnswerExecutor(executor) : executor,
+                task: job.say, planner: planner, observer: mac, executor: executor,
                 turns: DoOptions.liveTurns, log: log, released: .now, trace: trace, quick: false)
             switch try await run.run({ _ in }) {
             case .done, .asked: return "finished"
