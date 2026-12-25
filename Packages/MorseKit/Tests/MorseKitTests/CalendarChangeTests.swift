@@ -33,7 +33,11 @@ struct CalendarChangeTests {
 
     @Test("A question about the calendar only looks; one that also asks for a change doesn't")
     func onlyAsks() {
-        for task in ["what's on tomorrow?", "when am I free Thursday", "show my meetings today and tomorrow"] {
+        for task in [
+            "what's on tomorrow?", "when am I free Thursday", "show my meetings today and tomorrow",
+            "Am I free between 2 and 3 tomorrow?", "am I free between two and three tomorrow",
+            "do I have a meeting with Ana and Ben tomorrow",
+        ] {
             #expect(CalendarQuestion.onlyAsks(task), "\(task)")
         }
         for task in [

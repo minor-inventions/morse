@@ -51,6 +51,15 @@ import Testing
         #expect(AppControls.telling(buttons, by: [word("Mug", 0, 46)]).map(\.beside) == [["Mug"], []])
     }
 
+    @Test("An indented row keeps its own title, not its parent's just above")
+    func indented() {
+        let boxes = [(0.0, 0.0), (24, 24)].enumerated().map {
+            control($0 + 1, nil, CGRect(x: $1.0, y: $1.1, width: 16, height: 16), role: "checkbox")
+        }
+        let told = AppControls.telling(boxes, by: [word("Trip", 60, 0), word("Tickets", 84, 24)])
+        #expect(told.map(\.beside) == [["Trip"], ["Tickets"]])
+    }
+
     @Test("Another control's label tells twins apart; names of their own and passwords are left alone")
     func others() {
         let told = AppControls.telling(

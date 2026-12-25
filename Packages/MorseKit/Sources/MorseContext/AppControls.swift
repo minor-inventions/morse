@@ -67,7 +67,8 @@ public enum AppControls {
         public var controls: [AppControl]
         /// The window's plain text in view, each piece clipped like a label.
         public var words: [Word]
-        /// It stopped at the limit or the deadline: what's missing may well be there.
+        /// It stopped at the limit or the deadline, or part of the window didn't answer: what's missing may
+        /// well be there.
         public var partial: Bool
 
         public init(controls: [AppControl] = [], words: [Word] = [], partial: Bool = false) {
@@ -86,13 +87,16 @@ public enum AppControls {
         let ends = ContinuousClock.now.advanced(by: deadline)
         var controls: [AppControl] = [], words: [Word] = []
         var queue = [window]
-        var visited = 0
+        var visited = 0, missed = false
         while !queue.isEmpty, controls.count < limit, ContinuousClock.now < ends, visited < 4000 {
             guard !Task.isCancelled else { return Look() }
             let element = queue.removeFirst()
             visited += 1
             // Check before reading any content. Never visit a secure field's children.
-            guard let (role, secure) = ScreenReader.kind(of: element) else { continue }
+            guard let (role, secure) = ScreenReader.kind(of: element) else {
+                missed = true
+                continue
+            }
             if secure {
                 if let frame = ScreenReader.frame(of: element), frame.width > 0, frame.height > 0 {
                     handles?.keep(element, as: controls.count + 1, pid: pid)
@@ -106,14 +110,19 @@ public enum AppControls {
             if role == kAXStaticTextRole, words.count < limit, let text = text(element, in: view) { words.append(text) }
             // Subroles only refine roles in this list, so nothing is read of the groups most of a
             // window is.
-            if roles[role] != nil, let control = control(element, role: role, number: controls.count + 1) {
-                handles?.keep(element, as: control.number, pid: pid)
-                controls.append(control)
+            if roles[role] != nil {
+                if let control = control(element, role: role, number: controls.count + 1) {
+                    handles?.keep(element, as: control.number, pid: pid)
+                    controls.append(control)
+                } else if ScreenReader.frame(of: element) == nil {
+                    missed = true
+                }
             }
-            queue += ScreenReader.children(of: element)
+            if let children = ScreenReader.childrenRead(of: element) { queue += children } else { missed = true }
         }
         return Look(
-            controls: telling(controls, by: words), words: words, partial: !queue.isEmpty || words.count >= limit)
+            controls: telling(controls, by: words), words: words,
+            partial: missed || !queue.isEmpty || words.count >= limit)
     }
 
     /// `element`'s label now, as a read would give it: nil for a secure field or none.

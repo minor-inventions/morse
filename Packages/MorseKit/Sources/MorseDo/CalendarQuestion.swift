@@ -24,14 +24,25 @@ public enum CalendarQuestion {
         return line
     }
 
-    /// Whether the words only ask about the calendar, so nothing may be changed for them. Anything joined on
-    /// that isn't plainly more of the question ("and push the last one back") makes it a task.
+    /// Whether the words only ask about the calendar, so nothing may be changed for them. Something joined on
+    /// ("and push the last one back") makes it a task, unless it's plainly more of the question: a day, a
+    /// time, a name.
     public static func onlyAsks(_ task: String) -> Bool {
         asks(task)
-            && !task.lowercased().contains(
-                /\b(?:and|then|also)\s+(?!(?:today|tonight|tomorrow|this|next|on|at|the|my|any|(?:mon|tues|wednes|thurs|fri|satur|sun)day|what|when|where|which|who|how|is|are|am|do|does)\b)/
-            )
+            && task.matches(of: /(?i)\b(?:and|then|also)\s+(\S+)/).allSatisfy { joined in
+                let word = joined.1
+                return word.first?.isUppercase == true || word.first?.isNumber == true
+                    || more.contains(word.lowercased().trimmingCharacters(in: .punctuationCharacters))
+            }
     }
+
+    private static let more: Set<String> = [
+        "today", "tonight", "tomorrow", "this", "next", "on", "at", "in", "from", "for", "with", "after", "before",
+        "until", "the", "my", "any", "a", "an", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
+        "sunday", "what", "what's", "when", "where", "which", "who", "how", "is", "are", "am", "do", "does", "noon",
+        "midnight", "half", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
+        "twelve",
+    ]
 
     /// Whether the words are one plain question about the user's own calendar. Its events go to
     /// the model before anything else reads the request, so what isn't surely one is left to the

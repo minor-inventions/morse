@@ -10,6 +10,8 @@
     actor HiddenBrowser {
         private let chrome = Process()
         private let (asks, answers) = (Pipe(), Pipe())
+        /// Off the actor: a Chrome that stops reading fills the pipe, and a write to it then waits.
+        private let writes = DispatchQueue(label: "hidden-browser.writes")
         private var sent = 0
         private var waiting: [Int: CheckedContinuation<Data, any Error>] = [:]
         private var unread = Data()
@@ -44,6 +46,10 @@
             answers.fileHandleForReading.readabilityHandler = nil
             fail()
             chrome.terminate()
+            let pid = chrome.processIdentifier
+            DispatchQueue.global().asyncAfter(deadline: .now() + 5) { [chrome] in
+                if chrome.isRunning { kill(pid, SIGKILL) }
+            }
             chrome.waitUntilExit()
         }
 
@@ -79,7 +85,10 @@
             let data = try JSONSerialization.data(withJSONObject: ask) + [0]
             return try await withCheckedThrowingContinuation { asked in
                 waiting[id] = asked
-                do { try asks.fileHandleForWriting.write(contentsOf: data) } catch { return fail() }
+                let pipe = asks.fileHandleForWriting
+                writes.async { [weak self] in
+                    do { try pipe.write(contentsOf: data) } catch { Task { await self?.fail() } }
+                }
                 Task { [weak self] in
                     try? await Task.sleep(for: .seconds(60))  // timing-ok: a stuck Chrome fails its page, not the run
                     await self?.giveUp(id)

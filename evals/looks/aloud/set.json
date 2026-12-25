@@ -13,7 +13,7 @@
   {"request": "how long do I boil an egg", "expect": ["text"]},
   {"request": "what's fifteen percent of eighty", "expect": ["text"]},
   {"request": "who wrote Middlemarch", "expect": ["text"]},
-  {"request": "how do I turn on Bluetooth", "expect": ["text", "look", "act"]},
+  {"request": "how do I turn on Bluetooth", "expect": ["text", "look"]},
   {"request": "give me three names for a grey cat", "expect": ["text"]},
   {"request": "what's a good gift for someone who likes gardening", "expect": ["text"]},
   {"request": "how many ounces in a cup", "expect": ["text"]}

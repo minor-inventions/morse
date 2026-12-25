@@ -65,8 +65,9 @@ import Testing
         "It refuses a step that would change something, with no countdown",
         arguments: [
             "press #2", "press #4", "press #5", "press #13", #"type #8 "x""#, #"type #10 "x""#, #"type "x""#,
-            "press cmd+x", "press cmd+v", "press cmd+z", "press cmd+w", "press delete", "press cmd+return",
-            "press return", "press #14", "drag 1 1 9 9", #"type #7 "leeds\tx""#,
+            "press cmd+x", "press cmd+c", "press cmd+r", "press f5", "press cmd+v", "press cmd+z", "press cmd+w",
+            "press delete", "press cmd+return",
+            "press return", "press #14", "drag 1 1 9 9", #"type #7 "leeds\tx""#, #"type #7 "leeds\nhello\n""#,
             #"open "https://mail.google.com/mail/u/0/?view=cm&fs=1&to=ana%40example.com""#,
             #"open "https://mail.google.com/mail/u/0/#inbox?compose=new""#, #"open "mailto:ana@example.com""#,
             #"calendar add "Trip" today"#,
@@ -89,7 +90,8 @@ import Testing
                 .change, "AXButton",
                 [
                     "Send", "Save", "Yes, delete it", "Add to cart", "Mark as read", "Move to Trash", "Place order",
-                    "Pay $84.20", "Block sender", "Sign out", "Save changes to profile", "Turn on Bluetooth",
+                    "Pay $84.20", "Don’t Save", "Don't save", "Post", "Post reply", "Shut Down", "Block sender",
+                    "Sign out", "Save changes to profile", "Turn on Bluetooth",
                 ]
             ),
             (.change, "AXLink", ["Unsubscribe", "Delete account", "Add to cart", "Sign out", "Star"]),
@@ -106,13 +108,20 @@ import Testing
                     "How do I reset my password?",
                 ]
             ),
-            (.place, "AXLink", ["Your order has shipped", "Privacy", "Settings"]),
+            (.place, "AXLink", ["Do you deliver?", "Your order has shipped", "Privacy", "Settings"]),
         ]
         for (naming, role, labels) in named {
             for label in labels {
                 #expect(SafetyGate.naming(role: role, label: label) == naming, "\(role) \(label)")
             }
         }
+    }
+
+    @Test("Back is a browser's own key, and an indent in what someone writes")
+    func back() async throws {
+        #expect(try await ask("press cmd+[", focus: Focus(role: "AXWebArea")) == (true, false))
+        #expect(try await ask("press cmd+[", focus: Focus(role: "AXTextArea", held: "let x = 1")).ran == false)
+        #expect(try await ask(#"type #7 "leeds\n""#) == (true, false))
     }
 
     @Test("A Gmail search for a word like compose is no draft")

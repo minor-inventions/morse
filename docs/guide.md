@@ -1161,7 +1161,8 @@ Clearing history does not delete files you saved or copies you already shared.
 Mac and sends what it found to the assistant model you chose, the same one that sees your screen,
 and to nothing else: at most 10 events per lookup, each with its title, time, calendar name,
 how many others are invited and whether it shows as Free; locations and notes only when the
-request asks about them. A spoken question about your calendar goes without a screenshot.
+request asks about them. A spoken question about your calendar first goes without a screenshot. If the calendar
+can’t be read, or the assistant needs another look, the next one goes as in any [Do it](#do-it) task.
 Events Morse adds or moves are changed through macOS on your Mac; your calendar account syncs
 them as it syncs any change. After adding or moving one, Morse sends that model the event's
 title, time and calendar name, so it can tell you what it did. Event text never goes into

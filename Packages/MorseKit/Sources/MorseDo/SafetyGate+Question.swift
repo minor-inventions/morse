@@ -32,7 +32,9 @@ extension SafetyGate {
         case .press(let chord):
             var focus: ScreenReader.Hit?
             if let pid = observation.pid { focus = await targets.focus(pid: pid) }
-            if Self.getsAbout(chord) {
+            // Back and forward in a browser: in what someone writes, an editor's indent.
+            if ["cmd+[", "cmd+]"].contains(chord.written) { return Self.editable(focus) ? Self.refusal : .go }
+            if Self.around.contains(chord.written) {
                 // On a slider or an open choice, an arrow sets another value.
                 return Self.steps.contains(chord.key) && Self.stepped.contains(focus?.role ?? "") ? Self.refusal : .go
             }
@@ -61,8 +63,9 @@ extension SafetyGate {
     /// or a setting. One with no name is left to a task's rules, which count down.
     static func naming(role: String, label: String) -> Naming {
         if ["AXSwitch", "AXSlider", "AXIncrementor"].contains(role) { return .change }
+        // "Don't Save" throws work away: it's judged by the same verb.
         let words = label.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber })
-            .drop { ["yes", "ok", "please"].contains($0) }.map(String.init)
+            .drop { ["yes", "ok", "please", "don", "t", "do", "not"].contains($0) }.map(String.init)
         guard let first = words.first else { return .place }
         let button = ["AXButton", "AXMenuItem"].contains(role)
         // All of it is the command: "Star", "Add to cart", "Sign out".
@@ -78,8 +81,10 @@ extension SafetyGate {
     /// Typing changes nothing in a field that searches, or in an empty one-line field. Anywhere else it
     /// adds to or replaces what the user wrote.
     private static func takes(_ text: String, role: String, label: String, empty: Bool) -> Bool {
-        // A tab moves on, and the rest lands in a field nobody checked.
-        if text.contains("\t") { return false }
+        // A tab or a return can move on, and what follows lands in a field nobody checked.
+        if text.dropLast(text.last?.isNewline == true ? 1 : 0).contains(where: { $0 == "\t" || $0.isNewline }) {
+            return false
+        }
         if finds(role, label) { return true }
         return textRoles.contains(role) && role != "AXTextArea" && empty && !text.contains(where: \.isNewline)
     }
@@ -91,12 +96,14 @@ extension SafetyGate {
         return first == "find" || first == "filter"
     }
 
-    /// Keys that only move around: the everyday shortcuts without cut, paste, undo, close and new.
-    private static func getsAbout(_ chord: KeyChord) -> Bool {
-        if chord.modifiers.isEmpty { return chord.key.count > 1 && !commits(chord) }
-        return everyday.subtracting(["cmd+x", "cmd+v", "cmd+z", "cmd+shift+z", "cmd+w", "cmd+n"])
-            .contains(chord.written)
-    }
+    /// Keys that only move around, in any app: reload is a reply in Mail, and a copy replaces what the user
+    /// copied.
+    private static let around: Set<String> = steps.union([
+        "tab", "escape", "cmd+l", "cmd+t", "cmd+f", "cmd+a", "cmd+=", "cmd+-", "cmd+0", "cmd+,", "cmd+tab",
+        "cmd+shift+t", "cmd+up", "cmd+down", "cmd+left", "cmd+right", "ctrl+tab", "ctrl+shift+tab", "shift+tab",
+        "cmd+1", "cmd+2", "cmd+3", "cmd+4", "cmd+5", "cmd+6", "cmd+7", "cmd+8", "cmd+9", "option+left", "option+right",
+        "shift+left", "shift+right", "shift+up", "shift+down", "cmd+shift+left", "cmd+shift+right",
+    ])
 
     /// What an arrow key sets when it has focus, and those keys.
     private static let stepped: Set<String> = [
@@ -106,14 +113,18 @@ extension SafetyGate {
 
     /// Verbs that are nothing else.
     private static let always: Set<String> = [
-        "accept", "allow", "approve", "buy", "confirm", "create", "decline", "delete", "disable", "discard", "enable",
-        "erase", "install", "publish", "reject", "remove", "rename", "revoke", "save", "send", "submit", "subscribe",
+        "accept", "agree", "allow", "approve", "assign", "authorize", "buy", "confirm", "create", "decline", "delete",
+        "disable", "discard", "enable",
+        "donate", "duplicate", "erase", "install", "merge", "overwrite", "paste", "publish", "quit", "redeem", "reject",
+        "remove", "rename", "replace", "restart", "restore", "revoke", "save", "send", "submit", "subscribe", "wipe",
         "turn", "undo", "unfollow", "uninstall", "unlike", "unmute", "unpin", "unstar", "unsubscribe", "upload",
     ]
     /// Verbs that also start names and topics: "Book reviews", "Mark Chen".
     private static let usually: Set<String> = [
-        "add", "archive", "block", "book", "follow", "grant", "join", "leave", "like", "log", "mark", "move", "mute",
-        "pay", "pin", "place", "purchase", "report", "reserve", "sign", "snooze", "star", "transfer", "trash", "update",
+        "add", "archive", "block", "book", "copy", "empty", "follow", "grant", "invite", "join", "leave", "like", "log",
+        "mark", "move", "mute",
+        "pay", "pin", "place", "post", "purchase", "report", "reserve", "shut", "sign", "snooze", "star", "transfer",
+        "trash", "update",
     ]
     /// Filtering, as often as not.
     private static let either: Set<String> = ["apply", "clear", "reset"]
