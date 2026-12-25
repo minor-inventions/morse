@@ -94,7 +94,7 @@ extension DoCoordinator {
             drawing = true
             record = nil
             let generation = model.assistant.selectionRevision
-            let ticket = canvas.cue
+            let asked = canvas.onScreen
             session.answer(text) { [weak self, weak model] in
                 let trace = diagnostics.begin(
                     route: .local, chat: fromChat, provider: planner.provider, model: planner.model)
@@ -116,12 +116,10 @@ extension DoCoordinator {
                     text, title: flow.title, stages: notes,
                     selected: index, planner: followUp ?? planner
                 ) {
-                    canvas.cue == ticket && canvas.current?.revision == flow.revision
+                    canvas.onScreen.stillAnswers(asked)
                         && model?.assistant.selectionRevision == generation && allowed()
                 }
-                guard !Task.isCancelled, canvas.cue == ticket, canvas.current?.revision == flow.revision else {
-                    return "Stopped"
-                }
+                guard !Task.isCancelled, canvas.onScreen.stillAnswers(asked) else { return "Stopped" }
                 trace.event(.generation, answer == nil ? .unavailable : .accepted)
                 if let answer { self?.showDrawingReply(text, answer, revision: flow.revision) }
                 canvas.frame.explanation = answer
@@ -306,7 +304,7 @@ extension DoCoordinator {
                     guard case .answer(let selected) = final, let self, let model,
                         !Task.isCancelled, model.assistant.selectionRevision == generation,
                         self.editableRevision == visual.flow.revision,
-                        self.canvas.lesson?.revision != visual.flow.revision,
+                        self.canvas.onScreen.mayImprove(visual, since: playback),
                         race.mayUpdate(visual, originalCue: playback, currentCue: self.canvas.cue),
                         allowed()
                     else { return }
@@ -328,8 +326,7 @@ extension DoCoordinator {
                             model.assistant.selectionRevision == generation,
                             self.editableRevision == visual.flow.revision,
                             Chat.drawing(in: model.recent.entries)?.visual == visual,
-                            self.canvas.lesson?.revision != visual.flow.revision,
-                            visual.flow.scene?.program == nil || self.canvas.cue == playback
+                            self.canvas.onScreen.mayImprove(visual, since: playback)
                         else { return false }
                         return allowed()
                     }
@@ -351,9 +348,7 @@ extension DoCoordinator {
                     self.canvas.diagnostic = (improved.flow.revision, trace)
                     self.conversation.bind(improved, replacing: visual.flow.revision)
                     if model.keepHistory { model.saveHistory() }
-                    if self.canvas.current?.revision == visual.flow.revision, self.canvas.frame.image == nil {
-                        self.canvas.update(improved.flow)
-                    }
+                    if self.canvas.current?.revision == visual.flow.revision { self.canvas.update(improved.flow) }
                 }
                 if route == .draw, VisualRoute.lessonRequested(text),
                     let response = canvas.command("Start the lesson", fromChat: fromChat, inline: visual.flow)
