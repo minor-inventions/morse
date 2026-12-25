@@ -48,8 +48,6 @@ extension Chat {
             self.isLocal = isLocal
             turn = Live(id: id, request: text, steps: [])
             recovery = kind == .continuing ? last?.recovery : nil
-            // Today's rule (F4): the flag lasts until something is saved.
-            triedToSend = last?.triedToSend ?? false
         }
 
         public var isRunning: Bool { ending == nil }
@@ -63,8 +61,11 @@ extension Chat {
 
         /// The failure that history won't hold, for the card until it closes or the next request.
         public var unsaved: Turn? {
-            // Today's rule (F2): an open card draws nothing for a turn history doesn't hold.
-            nil
+            guard case .failed(let why) = ending, !cardClosed, kind != .continuing, isLocal || kind != .task
+            else { return nil }
+            return Turn(
+                id: "\(turn.id)", request: turn.request, steps: turn.steps, reply: why, fullTyping: turn.fullTyping,
+                corrections: turn.corrections, interruption: .failed)
         }
 
         public var stopNotice: String? {
@@ -128,7 +129,7 @@ extension Chat {
         public mutating func follow(_ phase: AgentSession.Phase, detail: String? = nil) -> Save? {
             switch phase {
             case .listening, .thinking, .acting, .confirming: nil
-            case .idle: dropped()
+            case .idle: finish(.stopped("Stopped"))
             case .finished(let words):
                 finish(kind == .task ? .finished(words ?? "Done") : .failed(words ?? "Couldn’t finish"))
             case .failed(let why): finish(.failed(detail ?? why))
@@ -140,18 +141,11 @@ extension Chat {
             if !isRunning { cardClosed = true }
         }
 
-        /// Today's rule (F3, F5): dismissing a run drops its record.
-        private mutating func dropped() -> Save? {
-            if isRunning { ending = .stopped("Stopped") }
-            return nil
-        }
-
         private mutating func finish(_ ending: Ending) -> Save? {
             guard isRunning else { return nil }
             self.ending = ending
             if case .finished = ending { recovery = nil }
             guard !isLocal else { return nil }
-            defer { if kind == .task { triedToSend = false } }
             switch (kind, ending) {
             case (.text, .finished(let reply)), (.task, .finished(let reply)):
                 return Save(turn: turn, front: front, reply: reply, interruption: nil, recovery: nil)
