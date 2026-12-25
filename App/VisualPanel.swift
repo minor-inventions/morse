@@ -44,8 +44,16 @@ import SwiftUI
     var guideStart: (revision: UUID, time: ContinuousClock.Instant, newDrawing: Bool)?
     var spatial = SpatialHost()
     var lesson: VisualLesson?
+    var stepsStarted = 0
     let questions = CanvasQuestions()
     var cue = UUID() { didSet { stopTour() } }
+    var onScreen: DrawingOnScreen {
+        DrawingOnScreen(
+            revision: current?.revision, part: frame.focus,
+            inputs: [value] + frame.interaction.values + [frame.interaction.failed ? 1 : 0], cue: cue,
+            asking: questions.open, inLesson: lesson != nil,
+            stepsStarted: stepsStarted, illustrated: frame.image != nil)
+    }
     func adjust(_ number: Double) {
         cue = UUID()
         if current?.scene?.program == nil { frame.focus = nil }
