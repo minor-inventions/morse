@@ -52,8 +52,10 @@ gen:
 resolve: gen
     xcodebuild -project Morse.xcodeproj -scheme Morse -resolvePackageDependencies -quiet
 
-# Build the app (Debug, signed with the Apple Development identity)
+# Build the app (Debug, signed with the Apple Development identity). A prepared Cua Driver
+# that isn't the pinned one is prepared again first.
 build: gen
+    scripts/cua.sh refresh
     {{debug_build}} -derivedDataPath {{derived}} {{xcflags}} build
 
 # The unsigned check has its own build products and reuses the seeded package cache. Nothing
