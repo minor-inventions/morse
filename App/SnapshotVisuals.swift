@@ -367,8 +367,7 @@
             model.pill.reduceOverride = nil
             model.chatOpen = true
             model.chatFollowsRun = true
-            model.doing.request = Chat.Request(
-                .task, "How does a wing create lift?", id: model.recent.nextID)
+            _ = model.doing.begin(.task, "How does a wing create lift?", model: model)
             session.preview(.thinking("How does a wing create lift?"))
             model.showPill()
             try await Task.sleep(for: .milliseconds(300))

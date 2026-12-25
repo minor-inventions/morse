@@ -31,6 +31,8 @@ extension DoCoordinator {
         // Handed over by an answer: end that run, or its "Stopped" would hide the reason.
         if session.phase.isRunning { session.dismiss() }
         session.couldNotStart(refused.line, detail: refused.detail)
+        // The same refusal twice in a row is no change of phase, but the pill now has this request's.
+        followSession()
     }
 
     /// Tells the request where the session is now.
@@ -49,9 +51,11 @@ extension DoCoordinator {
     @discardableResult
     func save(_ ending: Chat.Request.Save?) -> Bool {
         guard let ending, let model else { return false }
-        let recovery = ending.add(to: &model.recent, generation: model.assistant.selectionRevision)
+        let recovery = ending.add(to: &model.recent)
         request?.recovery = recovery
-        if model.keepHistory { model.saveHistory() }
+        historyWrite.schedule { [weak model] in
+            if let model, model.keepHistory { model.saveHistory() }
+        }
         return true
     }
 

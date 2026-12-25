@@ -71,7 +71,7 @@ extension Chat {
             self.front = front
             self.isLocal = isLocal
             turn = Live(id: id, request: text, steps: [])
-            recovery = kind == .continuing ? last?.recovery : nil
+            if let offer = last?.recovery, kind == .continuing || offer.kind == .sent { recovery = offer }
         }
 
         public var isRunning: Bool { ending == nil }
@@ -183,6 +183,9 @@ extension Chat {
         public mutating func offerRetry(
             _ edit: UUID, _ text: String, of entry: Int, in history: [RecentDictations.Entry]
         ) {
+            if let recovery, recovery.kind == .sent, recovery.target(in: history, generation: generation) != nil {
+                return
+            }
             recovery = Recovery(entry: entry, generation: generation, kind: .edit(edit, text))
         }
 
@@ -193,8 +196,8 @@ extension Chat {
         private mutating func finish(_ ending: Ending) -> Save? {
             guard isRunning else { return nil }
             self.ending = ending
-            if case .finished = ending { recovery = nil }
             guard !isLocal else { return nil }
+            if case .finished = ending { recovery = nil }
             switch (kind, ending) {
             case (.text, .finished(let reply)), (.task, .finished(let reply)):
                 return Save(
@@ -222,7 +225,7 @@ extension Chat {
             let generation: Int
 
             /// Returns what the card can offer for the new entry.
-            public func add(to history: inout RecentDictations, generation: Int) -> Recovery? {
+            public func add(to history: inout RecentDictations) -> Recovery? {
                 history.add(
                     turn.request, app: front?.name ?? "", bundleID: front?.bundleID, answer: reply,
                     steps: turn.steps, fullTyping: turn.fullTyping, corrections: turn.corrections,

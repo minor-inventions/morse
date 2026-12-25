@@ -30,7 +30,7 @@ final class RequestDesk {
     }
 
     func save(_ ending: Chat.Request.Save?) {
-        if let ending { request?.recovery = ending.add(to: &history, generation: generation) }
+        if let ending { request?.recovery = ending.add(to: &history) }
     }
 
     /// The current work's own ending.
@@ -47,10 +47,12 @@ final class RequestDesk {
     func refuse(_ why: String) {
         end(.failed(why))
         session.couldNotStart(why)
+        follow(session.phase)
     }
 
     /// A spoken request the mic refused, so there was never one to begin.
     func refuseTake(_ why: String) {
+        _ = request?.follow(.listening, cardOpen: false)
         session.couldNotStart(why)
     }
 

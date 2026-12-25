@@ -40,7 +40,7 @@ extension Chat {
 
         /// Check Sent only opens Mail. The others send words to the model, so they stay with the one they were for.
         public func matches(_ item: RecentDictations.Entry, generation: Int, now: Date = .now) -> Bool {
-            guard entry == item.id, self.generation == generation else { return false }
+            guard entry == item.id, kind == .sent || self.generation == generation else { return false }
             if case .edit(let revision, _) = kind {
                 return item.visual?.flow.revision == revision
                     && now.timeIntervalSince(failed) <= Chat.followUpWindow

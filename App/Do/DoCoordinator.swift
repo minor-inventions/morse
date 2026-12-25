@@ -50,6 +50,8 @@ final class DoCoordinator {
     @ObservationIgnored private lazy var takeover = DoTakeover { [weak self] in self?.session.takeOver() }
     @ObservationIgnored var assistantTrace: VisualDiagnostics.Trace?
     @ObservationIgnored var loggedFirst = false
+    /// An ending is in the chat at once, and on disk after the event that ended it.
+    @ObservationIgnored let historyWrite = LateWrite()
     @ObservationIgnored let log = Log.make("do")
     /// Set once Morse has asked macOS for Screen Recording, so it never asks again.
     static let askedScreenKey = "doAskedScreenRecording"
@@ -190,7 +192,7 @@ final class DoCoordinator {
     /// The assistant's model or the decision model changed: a request under way stops, so
     /// nothing more goes where the user just turned off.
     func settingsChanged() {
-        resetVisuals()
+        resetVisuals(chatStays: true)
         if model?.assistant.cloud == .claudeCLI { choices = nil }
         follow(take.drop())
         session.stop("Stopped: the settings changed")
@@ -202,6 +204,7 @@ final class DoCoordinator {
         follow(take.drop())
         canvas.stopTour()
         session.dismiss()
+        historyWrite.flush()
         await model?.assistant.stopClaudeCode()
         await cua?.stop()
     }
@@ -216,6 +219,8 @@ final class DoCoordinator {
         refinement?.cancel()
         canvas.stopTour()
         model.closeChat()
+        // The pill is the new take's, even one refused before it listens.
+        _ = request?.follow(.listening, cardOpen: false)
         // The old worker already lost its callbacks. Let the new take own the pill immediately.
         if session.stoppingID != nil { return session.dismiss() }
         if session.phase.isRunning { session.stop("Stopped for a new request") }

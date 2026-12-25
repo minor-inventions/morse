@@ -246,8 +246,12 @@ public enum Chat {
         let room = live == nil && unsaved == nil ? shown : shown - 1
         var kept = Array(said.prefix(room))
         // A long discussion of a drawing doesn't push the drawing itself out of the card.
-        if kept.last?.aboutDrawing == true, let drawing = said.dropFirst(room).first(where: { $0.visual != nil }) {
-            kept[room - 1] = drawing
+        let discussed = kept.last?.aboutDrawing == true
+        let older = said.dropFirst(room)
+        if let entry = older.first(where: { $0.id == keeping })
+            ?? older.first(where: { discussed && $0.visual != nil })
+        {
+            kept[room - 1] = entry
         }
         let newest = history.first(where: \.isAssistant)?.id
         for entry in kept.reversed() {
@@ -275,6 +279,8 @@ public enum Chat {
             )
         } else if var unsaved {
             unsaved.day = label(for: now)
+            // It has the next entry's id, like the live turn it was. An answer saved since took that.
+            if turns.contains(where: { $0.id == unsaved.id }) { unsaved.id += "-unsaved" }
             turns.append(unsaved)
         }
         var visible = Array(turns.suffix(shown))

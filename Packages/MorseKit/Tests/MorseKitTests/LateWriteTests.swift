@@ -1,0 +1,34 @@
+import MorseShell
+import Testing
+
+@MainActor
+@Suite struct LateWriteTests {
+    @Test("Dictation over a task starts the mic first, then writes history once, as it is by then")
+    func afterTheEvent() async {
+        let late = LateWrite()
+        var history = ["Reply to Ana"]
+        var log: [String] = []
+        late.schedule { log.append("write \(history)") }
+        late.schedule { log.append("write \(history)") }
+        log.append("mic")
+        history = []
+        for _ in 0..<500 where log.count < 2 { await Task.yield() }
+        for _ in 0..<10 { await Task.yield() }
+        #expect(log == ["mic", "write []"])
+    }
+
+    @Test("Quitting writes at once, and not again")
+    func quitting() async {
+        let late = LateWrite()
+        var writes = 0
+        late.schedule { writes += 1 }
+        late.flush()
+        #expect(writes == 1)
+        late.flush()
+        for _ in 0..<10 { await Task.yield() }
+        #expect(writes == 1)
+        late.schedule { writes += 1 }
+        for _ in 0..<500 where writes < 2 { await Task.yield() }
+        #expect(writes == 2)
+    }
+}
