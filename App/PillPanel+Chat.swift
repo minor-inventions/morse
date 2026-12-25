@@ -62,7 +62,11 @@ extension PillPanel {
 
     var draft: Chat.Draft { model.editor }
     func tooLate() { model.editor.tooLate() }
-    func clearDraft() { model.editor = Chat.Draft() }
+    /// The draft set aside while an edit is revised goes too, so a private chat's can't come back.
+    func clearDraft() {
+        model.revisionDraft = nil
+        model.editor = Chat.Draft()
+    }
 
     func write(_ text: String, from recording: Chat.Draft.Recording) {
         model.editor.append(text, from: recording)

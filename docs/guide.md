@@ -614,9 +614,10 @@ Once Morse starts taking steps, **Stop** moves to the activity line above the fi
 For a drawing, click **Stop** or **Stop edit** in the drawing turn. The previous drawing
 stays available if you stop an edit. “Stopping…” means Morse is still finishing cancellation.
 Stopping keeps your unsent draft and does not undo actions already taken in other apps.
-A task also stops if you dictate with the card closed, speak a new request, or type a request
-for something new, such as a drawing. It stays in the chat as stopped, with its steps. Anything
-else you type or dictate into the open card is a correction, and the task keeps going.
+A task also stops if you dictate with the card closed, speak a new request, or send one from the
+card for Morse to make something, such as “Draw a gear”. It stays in the chat as stopped, with its
+steps. Anything else you send from the card, such as “Open Notes”, corrects the task, which keeps
+going. Dictating into the open card only fills in the message until you send it.
 
 **When a question gets no answer.** If Morse can’t answer, or won’t because a password field is
 in front, your question stays in the card with the reason until you send something else or close

@@ -185,10 +185,10 @@ extension Chat {
         public mutating func offerRetry(
             _ edit: UUID, _ text: String, of entry: Int, in history: [RecentDictations.Entry]
         ) {
+            editedDrawing = entry
             if let recovery, recovery.kind == .sent, recovery.target(in: history, generation: generation) != nil {
                 return
             }
-            editedDrawing = entry
             recovery = Recovery(entry: entry, generation: generation, kind: .edit(edit, text))
         }
 

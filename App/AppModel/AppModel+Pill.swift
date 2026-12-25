@@ -35,7 +35,7 @@ extension AppModel {
         if pill.showsChat {
             pill.chat = Chat.turns(
                 history: recent.entries, live: chatFollowsRun ? doing.live : nil, unsaved: doing.request?.unsaved,
-                choices: doing.choices, keeping: pill.model.recovery?.entry)
+                choices: doing.choices, keeping: doing.request?.editedDrawing)
             pill.dictationKey = activeKeys.holdKey?.label ?? dictationKey
         }
         pill.model.memoryNote =

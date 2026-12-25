@@ -195,6 +195,7 @@ public enum AssistantReply: Equatable, Sendable {
     }
 
     static func complete(_ turn: PlannerTurn, planner: any Planner) async throws -> String {
+        try Task.checkCancellation()
         var result = ""
         for try await part in planner.plan(turn) {
             try Task.checkCancellation()

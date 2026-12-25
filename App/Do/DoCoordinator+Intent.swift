@@ -106,12 +106,17 @@ extension DoCoordinator {
                 if intent == .followUp && original == .explain && inline != nil {
                     return handoff(.explain, decision)
                 }
+                // This can take a moment, so it comes before the last check on whether to send.
+                let apps = await knownApps.names()
+                guard !Task.isCancelled, request?.run == run, model.assistant.selectionRevision == generation else {
+                    return Self.unanswered
+                }
                 guard allowed() else { return VisualSession.withheld }
                 let exchange: AssistantReply.Exchange
                 do {
                     exchange = try await AssistantReply.converse(
                         text, planner: planner, history: history.entries, memory: model.memory(spoken: !fromChat),
-                        apps: await knownApps.names(), mayDraw: fromChat, spoken: !fromChat)
+                        apps: apps, mayDraw: fromChat, spoken: !fromChat)
                 } catch { return Self.unanswered }
                 guard !Task.isCancelled, model.assistant.selectionRevision == generation, allowed() else {
                     return Self.unanswered

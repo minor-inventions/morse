@@ -32,10 +32,11 @@ public struct HistoryFile: Sendable {
     /// Recheck age on every write. Saving may have been off for a week, or a retry delayed.
     /// A private chat never gets here.
     /// The new file is owner-only from the moment it exists, then takes the old one's
-    /// place in one step: never readable by others, never half written.
+    /// place in one step: never readable by others, never half written. An empty history has no file.
     public func save(_ recent: RecentDictations, now: Date = .now) throws {
         var recent = recent
         recent.prune(now: now)
+        guard !recent.saved.isEmpty else { return try clear() }
         try PrivateFile.write(JSONEncoder().encode(recent.saved), to: url)
     }
 
