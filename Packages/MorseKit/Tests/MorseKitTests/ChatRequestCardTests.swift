@@ -74,7 +74,8 @@ import Testing
         let choices = Chat.Choices(entry: entry.id, answers: ["Priya Raman", "Priya Shah"])
         #expect(turns(desk, choices: choices).last?.choices.count == 2)
         await desk.answer("Why?", with: "I couldn’t finish that answer. Please try again.")
-        #expect(turns(desk, choices: choices).allSatisfy(\.choices.isEmpty))
+        let offered = turns(desk, choices: choices).flatMap(\.choices)
+        #expect(offered.isEmpty)
     }
 
     @Test("Refused before it ran: a task is saved as failed, a question only stays in the card")
