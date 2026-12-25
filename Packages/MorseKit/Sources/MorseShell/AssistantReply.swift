@@ -4,7 +4,7 @@ import MorseModels
 /// What came back from a plain-text turn. That turn has no screen or tools, so the model can
 /// say that a truthful answer needs a look, or that the user wants something done on the Mac.
 /// Asking grants nothing: Morse decides whether to look, and a look changes nothing
-/// (`AnswerExecutor`). The model decides what the user meant. It never writes the task: Morse
+/// (`SafetyGate.question`). The model decides what the user meant. It never writes the task: Morse
 /// runs the user's own words, and steps that send, delete or pay still wait on the countdown.
 public enum AssistantReply: Equatable, Sendable {
     case text(String)

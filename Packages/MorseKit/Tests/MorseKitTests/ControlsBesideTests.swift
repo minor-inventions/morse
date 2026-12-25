@@ -40,6 +40,42 @@ import Testing
         #expect(AppControls.telling(buttons, by: words).map(\.beside) == [["$30", "Lamp"], ["$8", "Mug"]])
     }
 
+    @Test("A title just under one card's button and well above its own is given to neither")
+    func ambiguous() {
+        let buttons = [20, 130].enumerated().map {
+            control($0 + 1, "Add to cart", CGRect(x: 0, y: CGFloat($1), width: 90, height: 24))
+        }
+        let told = AppControls.telling(buttons, by: [word("Mug", 0, 54)])
+        #expect(told.map(\.beside) == [[], []])
+        // A caption right under its own icon still names it.
+        #expect(AppControls.telling(buttons, by: [word("Mug", 0, 46)]).map(\.beside) == [["Mug"], []])
+    }
+
+    @Test("An indented row keeps its own title, not its parent's just above")
+    func indented() {
+        let boxes = [(0.0, 0.0), (24, 24)].enumerated().map {
+            control($0 + 1, nil, CGRect(x: $1.0, y: $1.1, width: 16, height: 16), role: "checkbox")
+        }
+        let told = AppControls.telling(boxes, by: [word("Trip", 60, 0), word("Tickets", 84, 24)])
+        #expect(told.map(\.beside) == [["Trip"], ["Tickets"]])
+        // Right over the child's box, it could be either's.
+        #expect(AppControls.telling(boxes, by: [word("Trip", 32, 0)]).map(\.beside) == [[], []])
+    }
+
+    @Test("A card's title level with another card's button names neither")
+    func staggered() {
+        let buttons = [(96.0, 64.0), (240, 40)].enumerated().map {
+            control($0 + 1, "Add to cart", CGRect(x: $1.0, y: $1.1, width: 90, height: 24))
+        }
+        #expect(AppControls.telling(buttons, by: [word("Mug", 0, 40)]).map(\.beside) == [[], []])
+        for x in [90.0, 96, 112] {
+            let columns = [(0.0, 40.0), (x, 64)].enumerated().map {
+                control($0 + 1, "Add to cart", CGRect(x: $1.0, y: $1.1, width: 90, height: 24))
+            }
+            #expect(AppControls.telling(columns, by: [word("Lamp", x, 40)]).map(\.beside) == [[], []])
+        }
+    }
+
     @Test("Another control's label tells twins apart; names of their own and passwords are left alone")
     func others() {
         let told = AppControls.telling(

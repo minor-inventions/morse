@@ -14,7 +14,7 @@ public struct LiveTrace: Sendable {
     }
 
     public struct Line: Codable, Sendable, Equatable {
-        /// `heard`, `observe`, `request`, `first_text`, `ran`, `refused`, `unreadable`, `reply_end`, `answer`.
+        /// `heard`, `observe`, `request`, `first_text`, `ran`, `refused`, `unreadable`, `reply_end`, `answer`, `offer`.
         public var step: String
         public var turn: Int?
         public var at: Int
@@ -93,6 +93,9 @@ public struct LiveTrace: Sendable {
 
     /// A reply in words, from a request that needed no steps.
     public func answered(_ words: String) { append(Line(step: "answer", at: 0, line: words)) }
+
+    /// An offer to look or to act, which isn't a question about the request.
+    public func offered(_ words: String) { append(Line(step: "offer", at: 0, line: words)) }
 
     private func append(_ line: Line) {
         guard var data = try? StepLog.encoder.encode(line) else { return }

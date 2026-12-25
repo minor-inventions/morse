@@ -62,12 +62,11 @@
                 "What did Priya say in Slack?", "Read the last message and reply that I'll be there",
             ] {
                 let refused = Mutex(0)
+                var executor = GatedExecutor(
+                    DryRunExecutor(), gate: SafetyGate(decisions: Decisions(model: nil)), confirm: { _ in true })
+                executor.answersOnly = true
                 let run = AgentRun(
-                    task: request, planner: planner, observer: Still(sight: sight),
-                    executor: AnswerExecutor(
-                        GatedExecutor(
-                            DryRunExecutor(), gate: SafetyGate(decisions: Decisions(model: nil)), confirm: { _ in true }
-                        )),
+                    task: request, planner: planner, observer: Still(sight: sight), executor: executor,
                     turns: DoOptions.liveTurns, quick: false,
                     richAnswer: true)
                 let ending = try await run.run { event in

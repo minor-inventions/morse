@@ -617,7 +617,7 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   windows left out; Morse's capsule has `sharingType = .none`) and reads the controls of the
   app it works in (the front app, or the app its last `open` opened), never a secure field's
   name or value, and sends both with the request and steps to the assistant's model. With them go the title of the
-  window the user asked from, the text beside controls that share a name or have none, and the names of controls and
+  window the user asked from, the text beside controls that share a name, or lack one like others of their kind, and the names of controls and
   text that appeared or went after each step; the rest of the window's text is read and compared only on this Mac. The names of up to 60
   installed apps go too, without Apple's own (`AppNames.swift`), here and with a text answer. They tell the provider what
   the user has installed. An app chooses its own name, so names over 40 characters are left out. Nothing
@@ -627,7 +627,7 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   find the answer. It refuses what would change something: a button named for a change, a switch or slider, a drag,
   cut and paste, typing anywhere but a search or empty one-line field, calendar changes and new email drafts. A checkbox,
   and what else the gate would flag, such as a link about an order or a click on a spot with no name, waits on the countdown
-  (`AssistantReply.swift`, `AnswerExecutor.swift`, `SafetyGate+Question.swift`). Buttons are judged by name, so one
+  (`AssistantReply.swift`, `SafetyGate+Question.swift`). Buttons are judged by name, so one
   with a harmless name that changes something still goes through. Text on a page can lead a question astray, as it can
   a task: to another page, or to an address made up of words from the screen, which `open` loads without a countdown.
   The model can also

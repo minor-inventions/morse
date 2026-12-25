@@ -79,11 +79,6 @@ import Testing
     }
 
     @Test func aQuestionTellsThePlannerToFindTheAnswerAndChangeNothing() {
-        #expect(
-            AnswerExecutor(
-                GatedExecutor(
-                    DryRunExecutor(), gate: SafetyGate(decisions: Decisions(model: nil)), confirm: { _ in true })
-            ).answersOnly)
         #expect(!DryRunExecutor().answersOnly)
         let rule = "This task is a question"
         #expect(!PlannerPrompt.instructions(background: true, richAnswer: true).contains(rule))

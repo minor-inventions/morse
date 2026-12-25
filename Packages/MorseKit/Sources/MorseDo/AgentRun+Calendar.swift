@@ -15,11 +15,19 @@ extension AgentRun {
     /// has no recent change, leaves it to the planner.
     func calendarUndo() async throws -> String? {
         guard let calendar = executor.calendar, CalendarQuestion.undoPhrase(task) else { return nil }
-        if let confirmation = await calendar.undoConfirmation() {
-            do { try await executor.countdown(confirmation) } catch is StepRefusal { return nil }
+        // A stopped request's save can land during the look at who's invited. Then it's the last
+        // change, and its own invitees decide.
+        while let made = await calendar.recent {
+            let confirmation = await calendar.undoConfirmation(made)
+            try Task.checkCancellation()
+            if let confirmation, await calendar.isLast(made) {
+                do { try await executor.countdown(confirmation) } catch is StepRefusal { return nil }
+                try Task.checkCancellation()
+                return await calendar.undo(made, named: true)
+            }
+            if confirmation == nil, let undone = await calendar.undo(made) { return undone }
         }
-        try Task.checkCancellation()
-        return await calendar.undo()
+        return nil
     }
 }
 
@@ -85,8 +93,12 @@ extension GatedExecutor {
     public var gmail: GmailUse? { inner.gmail }
 
     /// The gate's verdict. A calendar change that tells other people waits on the countdown,
-    /// like a send; any other calendar step goes ahead.
+    /// like a send; any other calendar step goes ahead. A question's own rules come first.
     func verdict(_ command: AgentCommand, on observation: Sight) async -> GateVerdict {
+        if answersOnly {
+            let verdict = await gate.question(command, on: observation)
+            if verdict != .go { return verdict }
+        }
         guard case .calendar(let step) = command else { return await gate.check(command, on: observation) }
         return await inner.calendar?.confirmation(step).map(GateVerdict.confirm) ?? .go
     }

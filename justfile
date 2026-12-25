@@ -128,6 +128,7 @@ do-suite-check: _live-do
     .build/live-do --suite evals/do/suite.json --check
 
 _live-do:
+    mkdir -p .build
     swiftc -o .build/live-do scripts/live-test/AppUnderTest.swift scripts/live-do/*.swift
 
 # The live test against an optimized build, like the one `just install` puts in

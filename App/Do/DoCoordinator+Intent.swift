@@ -158,7 +158,7 @@ extension DoCoordinator {
                         followsUp: followsUp, handing: run)
                     return "Stopped"
                 }
-                liveTrace()?.answered(words)
+                if offers.look == nil { liveTrace()?.answered(words) } else { liveTrace()?.offered(words) }
                 request?.note(startsTask: startsTask, run: run)
                 return answered(words, wants: offers, run: run, planner: planner, allowed: allowed)
             case .draw, .edit:

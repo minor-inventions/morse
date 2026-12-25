@@ -26,7 +26,7 @@
 //
 // Runs on what's on screen. The suite needs Chrome (or another Chromium browser) as the default
 // browser, works in windows of its own and closes them, and puts back what it set (the volume,
-// its folder "Morse suite" in the home folder, apps it opened). A request
+// its folder "Morse suite" in the home folder); apps a task opened stay open. A request
 // that doesn't end in time gets Esc twice. At the end, or on ⌃C, Morse (still tracing) quits.
 // Needs: Accessibility for whatever runs this (to press the keys), Morse's Do it key left at
 // ⌃⇧Space, and Morse's own Microphone, Accessibility and Screen Recording grants.
@@ -132,7 +132,7 @@ if let run = Timings.runs(of: app, since: outcome.started).first { print(Timings
 if escape, !outcome.escaped { print("No countdown started.") }
 print(outcome.ending ?? "The request didn't end within \(wait) s.")
 guard outcome.played else {
-    print("FAIL: Morse didn't play the recording (it listened to the mic).")
+    print("FAIL: Morse never played the recording.")
     finish()
     exit(1)
 }

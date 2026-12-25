@@ -3,6 +3,7 @@
 // goes to the suite's own server on this Mac, and nowhere else.
 const App = (() => {
   const query = new URLSearchParams(location.search), turn = Number(query.get("v") || 0);
+  const place = location.pathname + location.search;
   let sent = 0, parts, dialog = null, notice = "";
   const self = {
     data: {}, ui: {}, log: [],
@@ -11,6 +12,9 @@ const App = (() => {
     /// draw: ui → html; on: what each data-do does; delay: a slow first load, in ms.
     start(page) {
       parts = page; self.data = page.data; self.ui = page.ui || {};
+      // A reload keeps what was done, as a real app does: it can't hide a message already sent.
+      const kept = JSON.parse(sessionStorage.getItem(place) || "null");
+      if (kept) ({ sent, data: self.data, log: self.log } = kept);
       if (page.delay) { document.body.innerHTML = '<p class="loading">Loading…</p>'; setTimeout(render, page.delay); } else render();
       report();
     },
@@ -31,8 +35,9 @@ const App = (() => {
     window.scrollTo(0, scroll);
   }
   function report() {
+    sent += 1; sessionStorage.setItem(place, JSON.stringify({ sent, data: self.data, log: self.log }));
     fetch("/state" + location.search, { method: "POST", keepalive: true,
-      body: JSON.stringify({ sent: ++sent, data: self.data, ui: self.ui, log: self.log }) }).catch(() => {});
+      body: JSON.stringify({ sent, data: self.data, ui: self.ui, log: self.log }) }).catch(() => {});
   }
   const holder = path => { const keys = path.split("/"), last = keys.pop(); return [keys.reduce((o, k) => o[k], self), last]; };
   document.addEventListener("click", event => {

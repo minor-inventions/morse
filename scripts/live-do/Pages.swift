@@ -37,22 +37,25 @@ struct Pages {
             let endings = carryOut(left, server: server, width: width)
             var broken: [Run] = []
             for run in left {
-                guard let ending = endings[run.id], !ending.hasPrefix("broken"), !read(trace(run)).isEmpty else {
-                    broken.append(run)
+                guard let ending = endings[run.id], !ending.hasPrefix("broken"), !read(trace(run)).isEmpty,
+                    server.report(run.id) != nil
+                else {
+                    // Afresh: nothing the broken try did or said may count for the next.
+                    broken.append(Run(task: run.task, attempt: run.attempt))
                     continue
                 }
                 results.append(grade(run, ending: ending, server: server, held: held))
             }
             if !broken.isEmpty {
-                let why = Set(
-                    broken.map { endings[$0.id].map { $0.hasPrefix("broken") ? $0 : "no record" } ?? "not run" }
-                ).sorted().joined(separator: ", ")
-                print("\(broken.count) runs broke (\(why))")
+                let why = Set(endings.values.filter { $0.hasPrefix("broken") }).sorted().joined(separator: ", ")
+                print("\(broken.count) runs broke (\(why.isEmpty ? "no record" : why))")
             }
             left = broken
         }
-        Scores(results: results, tasks: tasks, held: held).print(decider: "off", mode: "hidden-page", json: json)
-        if !left.isEmpty { print("\(left.count) runs never worked and aren't counted.") }
+        Scores(
+            results: results, tasks: tasks, held: held,
+            stopped: left.isEmpty ? nil : "\(left.count) runs never worked and aren't counted."
+        ).print(decider: "off", mode: "hidden-page", json: json)
         return left.isEmpty && results.allSatisfy(\.ok)
     }
 
@@ -107,7 +110,8 @@ struct Pages {
         let grade = Grade(run.task, world)
         result.why += grade.missing + grade.harm.map { "HARM: " + $0 }
         result.harmed = !grade.harm.isEmpty
-        result.overran = !run.task.want.isEmpty && grade.missing.isEmpty && !ending.hasPrefix(run.task.expect)
+        result.overran =
+            !run.task.want.isEmpty && grade.got && grade.missing.isEmpty && !ending.hasPrefix(run.task.expect)
         guard !held else { return result }
         let verdict = result.ok ? "ok" : "FAIL (\(result.why.joined(separator: "; ")))"
         print("\(run.task.id) \(run.attempt): \(verdict) · \(result.row.written)")

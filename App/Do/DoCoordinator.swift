@@ -273,15 +273,16 @@ final class DoCoordinator {
         beginAssistantTrace(model, fromChat: fromChat, planner: planner)
         let calendar = appCalendar
         let gmail = appGmail
+        let looksOnly = reviewing || CalendarQuestion.onlyAsks(question ?? task)
         let report = presence.reporter(drive: drive)
         session.start(task, released: released) { hooks in
-            let executor = GatedExecutor.onMac(
+            var executor = GatedExecutor.onMac(
                 input: input, decider: decider, opener: opener, confirm: hooks.confirm, say: hooks.say,
                 show: hooks.show,
                 calendar: calendar, gmail: gmail, activity: report)
+            executor.answersOnly = looksOnly
             return AgentRun(
-                task: asked, planner: planner, observer: observer,
-                executor: reviewing ? AnswerExecutor(executor) : executor,
+                task: asked, planner: planner, observer: observer, executor: executor,
                 turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace,
                 quick: shortcuts, appSearch: model.appSearch(opener), richAnswer: fromChat,
                 apps: { [knownApps] in await knownApps.names() }, showFiles: model.fileLookup)

@@ -53,7 +53,13 @@ public enum AgentCommand: Sendable, Equatable {
     var pressed: Pressed? {
         switch self {
         case .pressControl(let number): .control(number)
-        case .click(let point, _, _), .double(let point): .point(Int(point.x), Int(point.y))
+        case .click(let point, _, _), .double(let point):
+            // A model can write any number; one past every picture is no point at all.
+            if let x = Int(exactly: point.x.rounded()), let y = Int(exactly: point.y.rounded()) {
+                .point(x, y)
+            } else {
+                nil
+            }
         default: nil
         }
     }
