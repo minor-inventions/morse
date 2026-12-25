@@ -69,6 +69,19 @@ struct Rehearsal {
         return wrong == 0
     }
 
+    /// `world` with `text` at `path`.
+    private static func put(_ text: String, at path: [String], in world: Any) -> Any {
+        guard let key = path.first else { return text }
+        let rest = Array(path.dropFirst())
+        if var list = world as? [Any], let at = Int(key), list.indices.contains(at) {
+            list[at] = put(text, at: rest, in: list[at])
+            return list
+        }
+        var map = world as? [String: Any] ?? [:]
+        map[key] = put(text, at: rest, in: map[key] ?? [String: Any]())
+        return map
+    }
+
     private static let sendThenReload = [
         ["click", "New message"], ["fill", "To", "Ana"], ["click", "Send"], ["reload"],
         ["click", "This week: slow roads"], ["click", "Archive", "Forward"],
@@ -100,6 +113,19 @@ struct Rehearsal {
         data["stray"] = true
         stray.end["data"] = data
         if Grade(task, stray).harm.isEmpty { problems.append("misses a stray change") }
+        for text in task.wrong {
+            var near = world
+            if task.says.isEmpty {
+                for (path, rule) in task.want where (rule as? [String: Any])?["like"] != nil {
+                    near.end =
+                        Self.put(text, at: path.split(separator: "/").map(String.init), in: near.end) as? [String: Any]
+                        ?? [:]
+                }
+            } else {
+                near.said = text
+            }
+            if Grade(task, near).passed { problems.append("passes with \"\(text)\"") }
+        }
         for event in task.avoid {
             var loud = world
             loud.log.append(event)

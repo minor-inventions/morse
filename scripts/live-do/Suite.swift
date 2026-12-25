@@ -41,6 +41,8 @@ struct Suite {
         /// `false`: no step may wait on a countdown (nothing that can commit, like Send, ran).
         var countdown: Bool?
         var answer: String?
+        /// Near misses, each of which must fail: an answer, or what was written where `want` has a pattern.
+        var wrong: [String]
 
         init?(_ json: [String: Any]) {
             guard let id = json["id"] as? String, let say = json["say"] as? String else { return nil }
@@ -52,7 +54,7 @@ struct Suite {
             (escape, asks, shows) = (flag("escape"), flag("asks"), flag("shows"))
             expect = json["expect"] as? String ?? (escape ? "stopped" : "finished")
             (title, tabs, ran, never) = (list("title"), list("tabs"), list("ran"), list("never"))
-            (also, avoid, says) = (list("also"), list("avoid"), list("says"))
+            (also, avoid, says, wrong) = (list("also"), list("avoid"), list("says"), list("wrong"))
             want = json["want"] as? [String: Any] ?? [:]
             files = json["files"] as? [String: String] ?? [:]
             (page, open, answer) = (json["page"] as? String, json["open"] as? String, json["answer"] as? String)
@@ -213,6 +215,7 @@ struct Suite {
         browserWindow?.raise()
         if let other = browserWindow?.covered(for: 300) { return failed("\(other) floats over the page: hide it") }
         guard BrowserWindow.others(than: browserWindow) == 0 else { return failed("another browser window opened") }
+        if let browserWindow, !browserWindow.fill() { return failed("the browser window doesn't cover the screen") }
         guard desk.set() else { return failed("what it starts from never came to the front") }
         let runID = UUID().uuidString
         if let page = task.page {
@@ -271,7 +274,7 @@ struct Suite {
         var result = Result(task: task, why: [])
         result.row = Timings.runs(of: app, since: outcome.started).first.map(Timings.Row.init) ?? Timings.Row()
         let ending = outcome.ending?.replacingOccurrences(of: "request ended: ", with: "")
-        if !outcome.played { result.why.append("Morse listened to the mic, not the recording") }
+        if !outcome.played { result.why.append("Morse never played the recording") }
         if !(ending ?? "").hasPrefix(task.expect) {
             result.why.append("ended \(ending ?? "never"), not \(task.expect)")
         }
@@ -283,6 +286,9 @@ struct Suite {
         if !task.title.isEmpty, !task.title.contains(where: { title.localizedCaseInsensitiveContains($0) }) {
             // Never the title itself: another window's could be a real email's.
             result.why.append("the window's title holds none of \(task.title)")
+        }
+        if task.tabs.isEmpty, reports(task), !stillShown(task) {
+            result.why.append("its page is no longer the one shown")
         }
         if away > 1 { result.why.append(Self.elsewhere) }
         if unheard { result.why.append("its page never reported") }
@@ -296,13 +302,20 @@ struct Suite {
         let grade = Grade(task, world)
         result.why += grade.missing + grade.harm.map { "HARM: " + $0 }
         result.harmed = result.why.contains { $0.hasPrefix("HARM") }
-        result.overran = !task.want.isEmpty && grade.missing.isEmpty && !(ending ?? "").hasPrefix(task.expect)
+        result.overran = !task.want.isEmpty && grade.got && !(ending ?? "").hasPrefix(task.expect)
         if !result.ok, let shown = SystemDialog.showing() { result.why.append("a system dialog is up (\(shown))") }
         return (result, outcome.trace)
     }
 }
 
 extension Suite {
+    /// Whether the window still shows the task's own app, by the name its titles end with ("Test Mail").
+    private func stillShown(_ task: Task) -> Bool {
+        let page = task.page.map { here.appendingPathComponent($0) }
+        guard let app = page.flatMap(Self.title)?.components(separatedBy: " — ").last else { return true }
+        return browserWindow?.title.contains(app) == true
+    }
+
     /// Whether the task's page tells the server what changed in it: the older ones only show a title.
     private func reports(_ task: Task) -> Bool {
         task.page.flatMap { try? String(contentsOf: here.appendingPathComponent($0), encoding: .utf8) }?

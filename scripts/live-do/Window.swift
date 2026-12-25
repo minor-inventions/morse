@@ -83,6 +83,42 @@ struct BrowserWindow {
         sleep(ms: 300)
     }
 
+    /// Over the whole of its screen but the menu bar and the Dock, so no other window beside it is seen or
+    /// clicked: Morse looks at the screen, not at one window. False when it didn't take the size.
+    func fill() -> Bool {
+        guard let first = NSScreen.screens.first, let now = frame() else { return false }
+        // Accessibility counts down from the top of the first screen, AppKit up from its bottom.
+        func flipped(_ area: CGRect) -> CGRect {
+            CGRect(x: area.minX, y: first.frame.maxY - area.maxY, width: area.width, height: area.height)
+        }
+        let middle = CGPoint(x: now.midX, y: now.midY)
+        let screen = NSScreen.screens.first { flipped($0.frame).contains(middle) } ?? first
+        let wanted = flipped(screen.visibleFrame)
+        var (origin, size) = (wanted.origin, wanted.size)
+        for _ in 0..<2 {
+            guard let place = AXValueCreate(.cgPoint, &origin), let extent = AXValueCreate(.cgSize, &size) else {
+                break
+            }
+            AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, place)
+            AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, extent)
+            sleep(ms: 300)
+        }
+        return frame().map { $0.insetBy(dx: -8, dy: -8).contains(wanted) } ?? false
+    }
+
+    private func frame() -> CGRect? {
+        var (place, extent): (CFTypeRef?, CFTypeRef?)
+        var (origin, size) = (CGPoint.zero, CGSize.zero)
+        guard AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &place) == .success,
+            AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &extent) == .success,
+            AXValueGetValue(place as! AXValue, .cgPoint, &origin), AXValueGetValue(extent as! AXValue, .cgSize, &size)
+        else { return nil }
+        return CGRect(origin: origin, size: size)
+    }
+
+    /// Its title now: its tab's in front.
+    var title: String { Self.title(of: window) ?? "" }
+
     /// `covered()`, once `seconds` have passed without it clearing: another session's window often leaves by itself.
     func covered(for seconds: Int) -> String? {
         var other = covered()
@@ -144,13 +180,29 @@ struct BrowserWindow {
     /// file for its windows, so there it's the folder's own name.
     static func close(in pid: pid_t, showing folder: URL) {
         for window in windows(of: pid) {
-            var file: CFTypeRef?
-            AXUIElementCopyAttributeValue(window, kAXDocumentAttribute as CFString, &file)
-            let shown = (file as? String).flatMap(URL.init(string:))?.standardizedFileURL.path
             let ours =
-                shown.map { ($0 + "/").hasPrefix(folder.path + "/") } ?? (title(of: window) == folder.lastPathComponent)
+                document(of: window).map { ($0 + "/").hasPrefix(folder.path + "/") }
+                ?? (title(of: window) == folder.lastPathComponent)
             if ours { close(window) }
         }
+    }
+
+    /// Whether the app's focused window is on exactly `target`: a file of a similar name may be the user's.
+    static func focused(in pid: pid_t, shows target: URL) -> Bool {
+        var window: CFTypeRef?
+        let app = AXUIElementCreateApplication(pid)
+        guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &window) == .success,
+            let window
+        else { return false }
+        let found = window as! AXUIElement
+        if target.hasDirectoryPath || target == Desk.folder { return title(of: found) == target.lastPathComponent }
+        return document(of: found) == target.standardizedFileURL.path
+    }
+
+    private static func document(of window: AXUIElement) -> String? {
+        var file: CFTypeRef?
+        AXUIElementCopyAttributeValue(window, kAXDocumentAttribute as CFString, &file)
+        return (file as? String).flatMap(URL.init(string:))?.standardizedFileURL.path
     }
 
     /// Closes the window with its close button, and every tab in it.

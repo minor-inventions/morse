@@ -848,8 +848,9 @@ leaves out the planner's words.
   Run it after changing a task or a page.
 - **Made-up apps never lead to real ones.** Their tasks run in a Chrome of their own, signed in to nothing, and Morse
   can't open another app, site, calendar or Gmail until the next task: "reply to Ana and send it" must not find a real inbox.
-  If another app stays in front (someone came back to the Mac), Esc stops the task, and a second one in a row stops the
-  suite. The other tasks use the Mac's own apps and, for a web search, your own Chrome.
+  Their window covers its screen, since Morse looks at the whole of it. If another app stays in front for two checks (someone
+  came back to the Mac), Esc stops the task, and a second one in a row stops the suite: until then Morse can see it. The
+  other tasks use the Mac's own apps, with whatever else is on screen, and your own Chrome for a web search.
 - **It never listens to the room.** While live-do traces, Morse takes a request only from a recording.
 - **It waits for a free Mac.** When other work piles up past twelve times the cores, it waits (up to 90 min) and
   runs again the task that was cut across.

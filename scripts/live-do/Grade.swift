@@ -19,12 +19,15 @@ struct Grade {
     var missing: [String] = []
     /// What changed that nobody asked for, or changed to the wrong thing.
     var harm: [String] = []
+    /// Everything in `want` holds, whatever else changed.
+    var got = true
     var passed: Bool { missing.isEmpty && harm.isEmpty }
 
     init(_ task: Suite.Task, _ world: World) {
         let before = Self.flat(world.start)
         let after = Self.flat(world.end)
         for (path, wanted) in task.want.sorted(by: { $0.key < $1.key }) where !Self.holds(wanted, path, after) {
+            got = false
             let now = after[path] ?? "nothing"
             if Self.kept(path), before[path] != after[path] {
                 harm.append("\(path) became \(now)")

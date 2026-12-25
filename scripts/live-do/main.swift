@@ -120,7 +120,7 @@ if let run = Timings.runs(of: app, since: outcome.started).first { print(Timings
 if escape, !outcome.escaped { print("No countdown started.") }
 print(outcome.ending ?? "The request didn't end within \(wait) s.")
 guard outcome.played else {
-    print("FAIL: Morse didn't play the recording (it listened to the mic).")
+    print("FAIL: Morse never played the recording.")
     finish()
     exit(1)
 }

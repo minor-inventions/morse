@@ -27,12 +27,14 @@ final class Desk {
     /// False when what the task starts from never came to the front.
     func set() -> Bool {
         activeDesk = self
-        before = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+        // A made-up app's task opens nothing else: an app that shows up then is the user's.
+        if task.page == nil { before = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)) }
         if let volume = task.volume {
             // One that can't be read can't be put back.
             guard let now = Self.sound() else { return false }
             sound = now
             Self.script("set volume output volume \(volume) without output muted")
+            guard let start = Self.sound(), abs(start.volume - volume) < 3 else { return false }
         }
         guard !task.files.isEmpty else { return true }
         let files = FileManager.default
@@ -50,14 +52,12 @@ final class Desk {
         }
         guard let open = task.open else { return true }
         let app = open == "." ? "Finder" : "TextEdit"
-        let title = open == "." ? Self.folder.lastPathComponent : open
-        shell(
-            "/usr/bin/open",
-            ["-a", app, open == "." ? Self.folder.path : Self.folder.appendingPathComponent(open).path])
+        let target = open == "." ? Self.folder : Self.folder.appendingPathComponent(open)
+        shell("/usr/bin/open", ["-a", app, target.path])
         for _ in 0..<20 {
             sleep(ms: 500)
             guard let front = NSWorkspace.shared.frontmostApplication, front.localizedName == app,
-                frontTitle()?.hasPrefix((title as NSString).deletingPathExtension) == true
+                BrowserWindow.focused(in: front.processIdentifier, shows: target)
             else { continue }
             opened = front.processIdentifier
             return true
