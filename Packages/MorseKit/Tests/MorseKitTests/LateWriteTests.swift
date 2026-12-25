@@ -6,15 +6,16 @@ import Testing
     @Test("Dictation over a task starts the mic first, then writes history once, as it is by then")
     func afterTheEvent() async {
         let late = LateWrite()
-        var history = ["Reply to Ana"]
+        let desk = RequestDesk()
+        desk.history.add("Reply to Ana", app: "Mail", answer: "Stopped", steps: [])
         var log: [String] = []
-        late.schedule { log.append("write \(history)") }
-        late.schedule { log.append("write \(history)") }
+        late.schedule { log.append("write \(desk.history.entries.count)") }
+        late.schedule { log.append("write \(desk.history.entries.count)") }
         log.append("mic")
-        history = []
+        desk.history.removeAll()
         for _ in 0..<500 where log.count < 2 { await Task.yield() }
         for _ in 0..<10 { await Task.yield() }
-        #expect(log == ["mic", "write []"])
+        #expect(log == ["mic", "write 0"])
     }
 
     @Test("Quitting writes at once, and not again")
