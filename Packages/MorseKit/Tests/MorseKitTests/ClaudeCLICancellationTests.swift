@@ -49,7 +49,7 @@ import Testing
         let deadline = ContinuousClock.now + limit
         while !FileManager.default.fileExists(atPath: scratch.url.appending(path: name).path) {
             try #require(ContinuousClock.now < deadline, "\(name) never appeared")
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(10))  // timing-ok: capped wait for the child's file
         }
     }
 
