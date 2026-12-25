@@ -193,12 +193,13 @@ public actor CalendarDesk {
         }
     }
 
+    func isLast(_ made: Made) -> Bool { last?.id == made.id }
+
     /// Takes back `made` (the last change, if nil): removes the event it added, or moves one back.
-    /// Never a different change that was saved since `made` was confirmed. The words to say, or nil
-    /// when there's nothing recent to undo.
-    func undo(_ made: Made? = nil) async -> String? {
-        guard !Task.isCancelled, let made = made ?? recent else { return nil }
-        if last?.id == made.id {
+    /// The words to say, or nil when it's no longer the last change, unless a countdown `named` it.
+    func undo(_ made: Made? = nil, named: Bool = false) async -> String? {
+        guard !Task.isCancelled, let made = made ?? recent, named || isLast(made) else { return nil }
+        if isLast(made) {
             last = nil
             Self.undoable.withLock { $0 = nil }
         }
