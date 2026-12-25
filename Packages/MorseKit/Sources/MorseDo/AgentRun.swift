@@ -112,6 +112,7 @@ public struct AgentRun: Sendable {
         var corrections: [String] = []
         // What the last look saw, when steps ran on it since: the next look waits for the screen.
         var acted: Sight?
+        var stillLoading = false
         var lookedUp = quick ? calendarLookup() : nil  // A calendar question is looked up before the first call.
         // If a reply races the last turn, either take it or tell the composer it was too late.
         while turn < turns || replies?.finishIfEmpty() == false {
@@ -124,9 +125,18 @@ public struct AgentRun: Sendable {
                 // Esc while it settled: no look after a stop.
                 try Task.checkCancellation()
                 state.mark(.settle, took: State.ms(state.clock.now - settling))
+                // A page the steps started loading is waited for here, not with a planner `wait`.
+                if let page = await observer.waitForPage(after: acted) {
+                    try Task.checkCancellation()
+                    state.mark(.load, took: State.ms(page.took))
+                    stillLoading = !page.loaded
+                }
             }
             let looking = state.clock.now
-            let observation = try await observer.observe()
+            var looked = try await observer.observe()
+            looked.stillLoading = stillLoading
+            stillLoading = false
+            let observation = looked
             try Task.checkCancellation()
             let took = State.ms(state.clock.now - looking)
             state.record(.observe, took: took) { [turn] in .observed(observation, turn: turn, at: $0, took: took) }

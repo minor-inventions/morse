@@ -62,6 +62,10 @@ public final class LookAhead: Observer {
         await observer.changed(after: seen, within: cap)
     }
 
+    public func waitForPage(after seen: Sight) async -> PageLoad.Waited? {
+        await observer.waitForPage(after: seen)
+    }
+
     public func check() async throws {
         try await observer.check()
     }

@@ -78,7 +78,14 @@ final class PageServer {
         let head =
             "HTTP/1.1 \(status)\r\nContent-Type: \(type)\r\nContent-Length: \(content.count)\r\n"
             + "Cache-Control: no-store\r\nConnection: close\r\n\r\n"
-        connection.send(content: Data(head.utf8) + content, completion: .contentProcessed { _ in connection.cancel() })
+        let send = {
+            connection.send(
+                content: Data(head.utf8) + content, completion: .contentProcessed { _ in connection.cancel() })
+        }
+        // `delay=MS` (at most 5000): a slow server, so a page task has a real page load to wait for.
+        let delay = min(url.queryItems?.first { $0.name == "delay" }?.value.flatMap { Int($0) } ?? 0, 5000)
+        guard posted == nil, delay > 0 else { return send() }
+        queue.asyncAfter(deadline: .now() + .milliseconds(delay), execute: send)
     }
 
     private func keep(_ posted: Data, run: String) {

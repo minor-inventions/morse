@@ -40,6 +40,12 @@ public struct MacObserver: Observer {
         if let app { self.opened.app.withLock { $0 = app } }
     }
 
+    /// The app looks go to now: the one the last `open` opened in, or the target.
+    func current() async -> FrontApp? {
+        let opened = opened.app.withLock { $0 }
+        return await MainActor.run { opened.flatMap { Self.app($0) } ?? Self.app(target) }
+    }
+
     public func check() async throws {
         _ = try await privacyCheck(opened.app.withLock { $0 } ?? target)
     }
@@ -81,7 +87,11 @@ public struct MacObserver: Observer {
         if watchWindows, let pid = app?.pid, let windowFrame {
             candidate = WindowWatch.focused(pid: pid, frame: windowFrame)
         }
+        // Read beside the capture, so it adds nothing to the look.
+        let pagePid = controls.isEmpty ? nil : app?.pid
+        async let page = pagePid.flatMap { PageLoad.read(pid: $0) }
         let frame = await ScreenFrame.capture(showing: windowFrame.map { CGPoint(x: $0.midX, y: $0.midY) })
+        let signs = await page
         try Task.checkCancellation()
         let (front, _) = try await privacyCheck(target)
         if frame == nil { gaps.append(ScreenFrame.isAllowed ? "the screen capture failed" : "no Screen Recording") }
@@ -92,6 +102,7 @@ public struct MacObserver: Observer {
                 Sight.Picture(jpeg: $0.jpeg, geometry: FrameGeometry(pixels: $0.pixels, display: $0.display))
             },
             controls: controls, gaps: gaps, handles: controls.isEmpty ? nil : handles)
+        sight.page = signs
         if let candidate, !candidate.isPrivate, candidate.bounds == windowFrame,
             candidate.pid == front?.pid, frame?.display.contains(candidate.bounds) == true
         {

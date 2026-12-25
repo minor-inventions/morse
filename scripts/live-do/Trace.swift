@@ -46,6 +46,8 @@ enum Timings {
         /// How many steps waited on a countdown.
         var counted = 0
         var waits = 0
+        /// Morse's own waits for a page its steps started loading (`load`), summed.
+        var loads = 0
         /// Prompt tokens over the run's requests whose provider gave counts, and the part read
         /// from its prompt cache, as a percentage.
         var prompt = 0
@@ -85,6 +87,7 @@ enum Timings {
                     countdowns += step["took"] as? Int ?? 0
                     counted += 1
                 case "command" where step["verb"] as? String == "wait": waits += step["took"] as? Int ?? 0
+                case "load": loads += step["took"] as? Int ?? 0
                 default: break
                 }
             }
@@ -105,12 +108,12 @@ enum Timings {
 
         static let columns = [
             "transcript", "observe", "first byte", "first line", "gate", "step", "first step done", "end", "model",
-            "countdowns", "waits", "cached %", "output tokens", "thinking tokens", "turns",
+            "countdowns", "waits", "loads", "cached %", "output tokens", "thinking tokens", "turns",
         ]
         var values: [Int?] {
             [
                 transcript, observe, firstByte, firstLine, gate, step, firstStep, end, model, countdowns, waits,
-                cachePercent, output, thinking, turns,
+                loads, cachePercent, output, thinking, turns,
             ]
         }
 

@@ -19,6 +19,11 @@ public struct Sight: Sendable {
     public var picture: Picture?
     /// Only for local settling. Never used to target input or sent to the planner.
     var settleWindow: CuaWindowRef?
+    /// What the browser said about loading at this look, so only a load Morse's steps start is
+    /// waited for. Only for local settling; never sent to the planner.
+    var page: PageLoad.Signs?
+    /// The page Morse's steps started loading still hadn't finished after `PageLoad.longest`.
+    public var stillLoading = false
     public var controls: [AppControl]
     /// Why something is missing, for the person running it: "no Screen Recording".
     public var gaps: [String]
@@ -69,6 +74,9 @@ public protocol Observer: Sendable {
     /// For `wait`: true once the screen differs from what `seen` showed and has held still,
     /// within `cap`. False when it can't tell: the wait's own pause runs out then.
     func changed(after seen: Sight, within cap: Duration) async -> Bool
+    /// After the settle, when steps on what `seen` showed started a page load: waits for it to
+    /// finish, at most `PageLoad.longest`. Nil when no load started, or it can't tell.
+    func waitForPage(after seen: Sight) async -> PageLoad.Waited?
     /// Throws `AgentError.privateScreen` when a password shows now. Reads nothing else.
     func check() async throws
 }
@@ -77,6 +85,7 @@ extension Observer {
     public func follow(_ target: OpenTarget) async {}
     public func settle(after seen: Sight) async {}
     public func changed(after seen: Sight, within cap: Duration) async -> Bool { false }
+    public func waitForPage(after seen: Sight) async -> PageLoad.Waited? { nil }
     public func check() async throws {}
 }
 

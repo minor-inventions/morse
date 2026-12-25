@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- Do it's task suite: a catalogue search whose results page loads slowly (the page server holds it back with `delay`). Nothing here leaves the Mac. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'">
+<title>Catalogue — Test Library</title>
+<style>
+  body { font: 17px -apple-system, sans-serif; margin: 0; background: #f6f4ef; color: #2a2418; }
+  main { max-width: 640px; margin: 40px auto; background: white; padding: 24px 30px; border: 1px solid #ddd5c4; border-radius: 14px; }
+  h1 { font-size: 24px; margin: 0 0 16px; }
+  form { display: flex; gap: 10px; }
+  input { font: inherit; flex: 1; padding: 7px 10px; border: 1px solid #9a8f78; border-radius: 7px; }
+  button { font: inherit; padding: 7px 16px; border: 0; border-radius: 7px; background: #7a4b12; color: white; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Search the catalogue</h1>
+  <form id="search">
+    <input id="query" aria-label="Search the catalogue" autocomplete="off">
+    <button type="submit">Search</button>
+  </form>
+</main>
+<script>
+  document.getElementById("search").onsubmit = event => {
+    event.preventDefault();
+    const query = document.getElementById("query").value.trim();
+    if (!query) return;
+    // A real page load from a slow server, not a change inside this page.
+    location.href = "library-results.html?q=" + encodeURIComponent(query) + "&delay=2500";
+  };
+</script>
+</body>
+</html>

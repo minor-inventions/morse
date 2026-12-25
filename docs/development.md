@@ -826,11 +826,12 @@ Dev with `say` in place of the mic, three runs each in three voices, on the real
 the planner picked in Settings. Most tasks work in made-up apps (`evals/do/pages/`) that the runner
 serves on this Mac and that report every change to it, so a run is graded on what's then in the
 app: what was asked for is there, and nothing else a person would call theirs changed. Others
-check files, tabs, the volume or what Morse said. It prints passes and unasked changes by kind of
+check files, tabs, the volume or what Morse said. A page's address can carry `delay=MS` (at most 5000) to make
+the runner serve it that late, as `slow-search` does for its results page. It prints passes and unasked changes by kind of
 task, how many tasks passed every run with the range that number could really be in, and
 each phase from the key's release (transcript, observe, the planner's first byte and first line, the
 gate, the first step) and whole-run totals (time from each request to its reply's first line,
-countdowns, `wait` lines, the share of prompt tokens the provider read from its prompt cache, the tokens
+countdowns, `wait` lines, `loads` (Morse's own waits for a page its steps started loading), the share of prompt tokens the provider read from its prompt cache, the tokens
 the model wrote and the part spent thinking, and turns, which count planner calls, so a look where Morse
 finishes a `done … when` itself isn't one) as medians, read from `agent-steps.jsonl`. OpenAI
 sends its counts only with a reply that completes, so a turn whose `done` ends the reply early has none.
