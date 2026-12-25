@@ -21,8 +21,10 @@ final class HeldCall: Sendable {
 
 /// A calendar in memory, with the access macOS would give.
 final class FakeCalendar: CalendarStore {
-    /// Holds the next access check, or the next add or move once its change is made.
+    /// Holds the next access check, the next look at an event once it's read, or the next add or
+    /// move once its change is made.
     let checking = Mutex<HeldCall?>(nil)
+    let looking = Mutex<HeldCall?>(nil)
     let saving = Mutex<HeldCall?>(nil)
     /// Runs while macOS's prompt is up.
     let prompting = Mutex<(@Sendable () -> Void)?>(nil)
@@ -72,7 +74,13 @@ final class FakeCalendar: CalendarStore {
     }
 
     func current(_ event: CalendarEvent) async throws -> CalendarEvent? {
-        state.withLock { $0.events.first { $0.id == event.id && $0.start == event.start } }
+        // Like EventKit's, one that doesn't repeat is found wherever it has moved to.
+        let found = state.withLock { state in
+            let same = state.events.filter { $0.id == event.id }
+            return same.first { $0.start == event.start } ?? (same.count == 1 ? same.first : nil)
+        }
+        await Self.take(looking)?.hold()
+        return found
     }
 
     // Occurrences of a repeating event share an id, as EventKit's do: the start tells them apart.

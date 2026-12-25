@@ -153,4 +153,44 @@ struct CalendarStoppedRunTests {
         // The other change is still there to undo.
         #expect(await desk.undo() == "Removed “Lunch” from your calendar.")
     }
+
+    enum Invited: CaseIterable { case nobody, beforeTheLook, afterTheLook }
+
+    /// Morse added Lunch, and a request moving it was stopped during the save. "Undo that" is
+    /// looking Lunch up when the save returns, so the move is what there is to take back.
+    @Test(arguments: Invited.allCases)
+    func undoTakesBackAMoveThatLandsWhileItLooks(invited: Invited) async throws {
+        let store = FakeCalendar()
+        let desk = CalendarChangeTests.desk(store)
+        await desk.begin()
+        _ = try await CalendarChangeTests.perform(desk, .add(title: "Lunch", start: "2026-12-24T12:30", length: nil))
+        await desk.begin()
+        _ = try await CalendarChangeTests.perform(desk, Self.thursday)
+        let (save, look) = (HeldCall(), HeldCall())
+        store.saving.withLock { $0 = save }
+        store.looking.withLock { $0 = look }
+        let stopped = Self.start(.move(event: 1, start: "2026-12-28T11:00", length: nil), on: desk)
+        await save.reached()
+        stopped.cancel()
+        if invited == .beforeTheLook { store.state.withLock { $0.events[0].others = 2 } }
+        let asked = Mutex<[String]>([])
+        let gated = GatedExecutor(
+            CalendarRunTests.CalendarExecutor(desk: desk), gate: SafetyGate(decisions: Decisions(model: nil)),
+            confirm: { confirmation in
+                asked.withLock { $0.append(confirmation.target) }
+                return true
+            })
+        let run = AgentRun(
+            task: "undo that", planner: ScriptedPlanner(pieces: ["done\n"]), observer: FixedObserver(),
+            executor: gated)
+        let undoing = Task { try await run.run { _ in } }
+        await look.reached()
+        if invited == .afterTheLook { store.state.withLock { $0.events[0].others = 2 } }
+        save.letGo()
+        _ = await stopped.result
+        look.letGo()
+        #expect(try await undoing.value == .done("Moved “Lunch” back."))
+        #expect(asked.withLock { $0 } == (invited == .nobody ? [] : ["Move “Lunch” back (2 people are told)"]))
+        #expect(store.state.withLock { $0.events.map(\.start) } == [CalendarFixtures.at("2026-12-24T12:30:00")])
+    }
 }
