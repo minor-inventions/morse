@@ -619,8 +619,10 @@ stays in the chat as stopped, with its steps.
 
 **When a question gets no answer.** If Morse can’t answer, or won’t because a password field is
 in front, your question stays in the card with the reason until you send something else or close
-the card. The same goes for a drawing that fails, and when Morse asks which part of a drawing you
-mean. Morse doesn’t save these in history or send them with later requests.
+the card. If the card is closed, the pill shows the reason for three seconds. Click it in that
+time to open the chat with your question. The same goes for a drawing that fails, and when Morse
+asks which part of a drawing you mean. Morse doesn’t save these in history or send them with
+later requests.
 
 **Recovering in chat.** After stopping a partial text reply with the square, click
 **Continue** to send the question and partial answer to the same assistant for more text.

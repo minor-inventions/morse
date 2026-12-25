@@ -54,7 +54,9 @@ extension Chat {
         private var triedToSend = false
         /// The part of a reply on screen when Stop was clicked.
         private var caption: String?
-        private var cardClosed = false
+        /// The pill is showing this ending, so a click on it can still open chat with it.
+        private var isInPill = false
+        private var isGone = false
 
         /// End the last request first: its entry takes the next `id`. Only Continue keeps its recovery.
         public init(
@@ -77,9 +79,10 @@ extension Chat {
         /// The turn under way, for the card.
         public var live: Live? { isRunning && !isLocal && kind != .continuing ? turn : nil }
 
-        /// The ending that history won't hold, for the card until it closes or the next request.
+        /// The ending that history won't hold, for the card until it closes or the next request, and for
+        /// chat opened from the pill while that still shows it.
         public var unsaved: Turn? {
-            guard !cardClosed, kind != .continuing, isLocal || kind != .task else { return nil }
+            guard !isGone, kind != .continuing, isLocal || kind != .task else { return nil }
             let reply: String
             let interruption: RecentDictations.Interruption?
             switch ending {
@@ -152,6 +155,10 @@ extension Chat {
         /// a task's count here. Idle with no ending is an interruption, such as dictation starting.
         public mutating func follow(_ phase: AgentSession.Phase, detail: String? = nil) -> Save? {
             switch phase {
+            case .finished, .failed, .stopped: isInPill = true
+            case .idle, .listening, .thinking, .acting, .confirming: break
+            }
+            return switch phase {
             case .listening, .thinking, .acting, .confirming: nil
             case .idle: finish(.stopped("Stopped"))
             case .finished(let words):
@@ -161,12 +168,16 @@ extension Chat {
             }
         }
 
+        /// The pill went idle or listens for the next request. With no card open, nothing holds the
+        /// ending any more. A refused handoff goes idle before the pill has its ending, and that isn't this.
         public mutating func leavePill(cardOpen: Bool) {
-            // Today's rule: an ending the pill has finished with stays for whenever chat next opens.
+            guard isInPill else { return }
+            isInPill = false
+            if !cardOpen { isGone = true }
         }
 
         public mutating func closeCard() {
-            if !isRunning { cardClosed = true }
+            if !isRunning, !isInPill { isGone = true }
         }
 
         private mutating func finish(_ ending: Ending) -> Save? {
