@@ -175,8 +175,10 @@ def publish(folder, version, build, github=gh, track="beta"):
     try:
         advance_feed(github, xml, version, sha, path)
     except Exception:
-        # Testers never saw it. Take it down so a rerun can publish this version again.
-        github("release", "delete", f"v{version}", "--repo", REPO, "--cleanup-tag", "--yes")
+        # Take it down so a rerun can publish this version again, but only once the feed is
+        # known not to offer it. A failed read raises here and leaves it up.
+        if beta_feed(github, path)[1] != xml:
+            github("release", "delete", f"v{version}", "--repo", REPO, "--cleanup-tag", "--yes")
         raise
 
 

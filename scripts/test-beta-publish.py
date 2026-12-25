@@ -33,10 +33,10 @@ class Publication(unittest.TestCase):
         self.queue_runs = b'["success"]'
 
     def run_beta(self, previous=None, stable="61", fail_upload=False, concurrent=None, released="0.3.6",
-                 landed=None):
+                 landed=None, unreadable=0):
         changed = False
         def github(*args, payload=None, token=None):
-            nonlocal changed
+            nonlocal changed, unreadable
             self.calls.append(args)
             if "/actions/workflows/checks.yml/runs" in args[1]:
                 self.queue_query = (args, token)
@@ -59,6 +59,9 @@ class Publication(unittest.TestCase):
                 self.assertEqual(payload.get("sha"), "other" if changed else ("old" if previous else None))
                 return b"{}"
             if "/git/trees/" in args[1]:
+                if changed and unreadable:
+                    unreadable -= 1
+                    raise subprocess.CalledProcessError(1, "gh")
                 if changed and concurrent != previous:
                     return b'{"tree":[{"path":"beta/appcast.xml","sha":"other"}]}'
                 return b'{"tree":[{"path":"beta/appcast.xml","sha":"old"}]}' if previous else b'{"tree":[]}'
@@ -214,6 +217,14 @@ class Publication(unittest.TestCase):
             self.calls.clear()
             self.run_beta(previous=previous, concurrent="221.1")
             self.assertEqual(sum("PUT" in call for call in self.calls), 1)
+            self.assertFalse(any("delete" in call for call in self.calls))
+
+    def test_a_release_testers_may_be_offered_is_never_taken_down(self):
+        # The update landed, but GitHub fails the first read after it, or every one.
+        for unreadable in [1, 9]:
+            self.calls.clear()
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.run_beta(previous="219.1", concurrent="221.1", unreadable=unreadable)
             self.assertFalse(any("delete" in call for call in self.calls))
 
     def test_the_same_build_from_another_run_is_not_this_ones_success(self):
