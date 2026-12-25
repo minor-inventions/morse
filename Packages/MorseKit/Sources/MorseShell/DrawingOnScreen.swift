@@ -15,12 +15,14 @@ public struct DrawingOnScreen: Equatable, Sendable {
     public var inLesson: Bool
     /// A walkthrough step is playing.
     public var touring: Bool
+    /// Goes up each time a walkthrough step starts, even one shown before.
+    public var stepsStarted: Int
     /// The user put a picture over the drawing.
     public var illustrated: Bool
 
     public init(
         revision: UUID?, part: Int? = nil, inputs: [Double] = [], cue: UUID, asking: Bool = false,
-        inLesson: Bool = false, touring: Bool = false, illustrated: Bool = false
+        inLesson: Bool = false, touring: Bool = false, stepsStarted: Int = 0, illustrated: Bool = false
     ) {
         self.revision = revision
         self.part = part
@@ -29,6 +31,7 @@ public struct DrawingOnScreen: Equatable, Sendable {
         self.asking = asking
         self.inLesson = inLesson
         self.touring = touring
+        self.stepsStarted = stepsStarted
         self.illustrated = illustrated
     }
 

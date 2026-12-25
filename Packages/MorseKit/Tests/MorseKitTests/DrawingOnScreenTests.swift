@@ -78,6 +78,42 @@ import Testing
         #expect(turned.stillAnswers(asked))
     }
 
+    /// What the window does when a walkthrough step starts.
+    private func start(_ step: VisualLesson.Command, in lesson: inout VisualLesson, on screen: inout DrawingOnScreen) {
+        let started = lesson.seek(step, hidden: [])
+        #expect(started)
+        screen.part = lesson.index
+        screen.inLesson = true
+        screen.stepsStarted += 1
+        screen.cue = UUID()
+    }
+
+    /// The walkthrough starts on the part the question was about. Turning the drawing then stops the
+    /// step from playing, but the lesson still owns the caption.
+    @Test func aLessonStartedAfterTheQuestionDropsTheAnswer() throws {
+        let revision = try #require(asked.revision)
+        var lesson = VisualLesson(revision: revision, lines: ["Crank", "Rod", "Piston"], selected: asked.part)
+        var now = asked
+        start(.resume, in: &lesson, on: &now)
+        #expect(now.part == asked.part)
+        now.cue = UUID()
+        #expect(!now.stillAnswers(asked))
+    }
+
+    @Test(arguments: [[VisualLesson.Command.resume], [.next, .previous]])
+    func aStepShownAgainAfterTheQuestionDropsTheAnswer(commands: [VisualLesson.Command]) {
+        var lesson = VisualLesson(revision: UUID(), lines: ["Crank", "Rod", "Piston"], selected: 1)
+        var asked = DrawingOnScreen(revision: lesson.revision, cue: UUID())
+        start(.resume, in: &lesson, on: &asked)
+        var now = asked
+        now.cue = UUID()
+        #expect(now.stillAnswers(asked), "turning the drawing mid-lesson keeps the answer")
+        for command in commands { start(command, in: &lesson, on: &now) }
+        #expect(now.part == asked.part)
+        now.cue = UUID()
+        #expect(!now.stillAnswers(asked))
+    }
+
     /// Everything here also touches the drawing, so each change comes with a new cue.
     @Test func anythingTheAnswerWasAboutChangingDropsIt() {
         let changes: [(String, (inout DrawingOnScreen) -> Void)] = [
@@ -86,7 +122,6 @@ import Testing
             ("another drawing", { $0.revision = UUID() }),
             ("closed, or the chat cleared", { $0.revision = nil }),
             ("a slider", { $0.inputs[0] = 80 }),
-            ("a walkthrough step", { $0.touring = true }),
         ]
         for (name, change) in changes {
             var now = asked
