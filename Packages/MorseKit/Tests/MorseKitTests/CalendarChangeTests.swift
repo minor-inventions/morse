@@ -213,8 +213,8 @@ struct CalendarChangeTests {
         let desk = Self.desk(store)
         _ = try await Self.perform(desk, .find("2026-12-24"))
         _ = try await Self.perform(desk, .move(event: 3, start: "2026-12-25T15:00", length: nil))
-        // Another desk's undo clears this process-wide time. This desk still has its own change.
-        CalendarDesk.undoable.withLock { $0 = nil }
+        // Other suites change this process-wide time, so it's set here just before it's read.
+        CalendarDesk.undoable.withLock { $0 = Date() }
         let asked = Mutex<[String]>([])
         let gated = GatedExecutor(
             CalendarRunTests.CalendarExecutor(desk: desk), gate: SafetyGate(decisions: Decisions(model: nil)),

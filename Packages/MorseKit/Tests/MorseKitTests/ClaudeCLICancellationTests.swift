@@ -34,7 +34,6 @@ import Testing
             try #require(ContinuousClock.now < deadline)
             await Task.yield()
         }
-        try await Task.sleep(for: .seconds(5.2)) // PROBE
         job.cancel()
         try scratch.write("resume")
         await #expect(throws: CancellationError.self) { try await writer.value }
