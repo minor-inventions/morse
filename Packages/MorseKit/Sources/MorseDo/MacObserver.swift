@@ -114,7 +114,10 @@ public struct MacObserver: Observer {
         let (front, app) = await MainActor.run { (FrontApp.current(), Self.app(target)) }
         // The target is checked apart only when it isn't the app in front.
         let apart = app != nil && (app?.pid == nil || app?.pid != front?.pid)
-        if Self.isPrivate(front) || (apart && Self.isPrivate(app)) { throw AgentError.privateScreen }
+        if Self.isPrivate(front) || (apart && Self.isPrivate(app)) {
+            // macOS's own password prompt: say to answer it.
+            throw SystemPrompt.isShowing() ? AgentError.systemPrompt : .privateScreen
+        }
         return (front, app)
     }
 

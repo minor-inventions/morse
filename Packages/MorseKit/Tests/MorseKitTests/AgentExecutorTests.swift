@@ -135,7 +135,7 @@ private func observation() -> Sight {
     ) -> MacExecutor {
         MacExecutor(
             input: input, opener: Opener(workspace: workspace), controls: controls, windows: windows,
-            targets: FocusTargets(focused: focused), front: { front }, prompted: prompted, say: { _ in })
+            targets: FocusTargets(focused: focused), front: { front }, prompted: prompted, pause: {}, say: { _ in })
     }
 
     @Test("Nothing lands on a private window, in a password field, or (in Drive mode) in an app behind")
@@ -235,6 +235,34 @@ private func observation() -> Sight {
             _ = try await mac.perform(.typeInto(2, "hi"), on: observation())
         }
         #expect(controls.calls.withLock { $0 } == ["focus #2"])
+        // Replacing a field's text: what follows the set, or the focus, is not sent.
+        for sent in [["set #5 Hello"], ["set #5 Hello", "focus #5", "read #5"]] {
+            let filling = RecordedControls(sets: false)
+            let mac = executor(
+                input, controls: filling, prompted: { filling.calls.withLock { $0.count } >= sent.count })
+            await #expect(throws: AgentError.systemPrompt) {
+                _ = try await mac.perform(.typeInto(5, "Hello"), on: observation())
+            }
+            #expect(filling.calls.withLock { $0 } == sent)
+        }
+        #expect(input.calls.withLock { $0 }.isEmpty)
+    }
+
+    @Test("A prompt that goes by itself drops the step for a fresh look, not the run")
+    func systemPromptGone() async throws {
+        let input = RecordedInput()
+        let looks = Mutex(0)
+        let mac = executor(
+            input,
+            prompted: {
+                looks.withLock {
+                    $0 += 1
+                    return $0 < 4
+                }
+            })
+        await #expect(throws: StepRefusal("a macOS prompt was in the way and has gone: look again")) {
+            _ = try await mac.perform(.type("hi"), on: observation())
+        }
         #expect(input.calls.withLock { $0 }.isEmpty)
     }
 

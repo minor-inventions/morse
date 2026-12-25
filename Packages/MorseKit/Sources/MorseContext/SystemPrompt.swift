@@ -9,6 +9,8 @@ public enum SystemPrompt {
         "com.apple.SecurityAgent", "com.apple.LocalAuthentication.UIAgent",
         "com.apple.tcc.AuthorizationPromptService", "com.apple.accessibility.universalAccessAuthWarn",
         "com.apple.UserNotificationCenter", "com.apple.coreservices.uiagent", "com.apple.loginwindow",
+        // Location, file server passwords, AirPlay codes.
+        "com.apple.CoreLocationAgent", "com.apple.NetAuthAgent", "com.apple.AirPlayUIAgent",
     ]
 
     /// Whether one is on screen now.
