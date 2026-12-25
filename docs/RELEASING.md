@@ -87,7 +87,8 @@ beta-version`). Raise `MARKETING_VERSION` to start a new minor. The public DMG a
 a prerelease on `minor-inventions/morse-releases`. Once uploaded, the signed appcast
 replaces `beta/appcast.xml` on that repository's main branch. A stale job refuses to
 overwrite a newer feed. If the feed write fails after upload, the run deletes the prerelease
-it just made (testers never saw it), so running it again publishes cleanly. Never replace a
+it just made (testers never saw it), so running it again publishes cleanly. If GitHub reports
+an error but the feed already offers this beta, the run keeps it. Never replace a
 DMG testers were offered with a rebuild.
 
 **Trying the first beta.** Install the first prerelease DMG manually or wait for a
