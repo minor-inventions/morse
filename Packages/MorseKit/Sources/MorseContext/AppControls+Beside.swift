@@ -49,11 +49,12 @@ extension AppControls {
                 guard let nearest = near.first else { continue }
                 let level = near.first { sameLine(controls[$0.0].frame, word.frame) }
                 let (index, distance) = level ?? nearest
-                if index != nearest.0,
-                    distance > nearest.1 * 4 || sameColumn(controls[nearest.0].frame, word.frame)
-                {
-                    continue
+                let rival = near.contains { other, gap in
+                    guard other != index else { return false }
+                    let inColumn = sameColumn(controls[other].frame, word.frame)
+                    return gap * 4 < distance || inColumn && gap < max(distance, 8) * 4
                 }
+                if level != nil, rival { continue }
                 let heads = near.first { $0.0 != index && controls[$0.0].frame.minY >= word.frame.maxY }
                 if word.frame.minY >= controls[index].frame.maxY, let heads, heads.1 < distance * 2.5 { continue }
                 own[index, default: []].append((word.text, distance))
