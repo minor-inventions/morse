@@ -51,7 +51,7 @@ import SwiftUI
         DrawingOnScreen(
             revision: current?.revision, part: frame.focus,
             inputs: [value] + frame.interaction.values + [frame.interaction.failed ? 1 : 0], cue: cue,
-            asking: questions.open, inLesson: lesson != nil, touring: frame.shot != nil,
+            asking: questions.open, inLesson: lesson != nil,
             stepsStarted: stepsStarted, illustrated: frame.image != nil)
     }
     func adjust(_ number: Double) {

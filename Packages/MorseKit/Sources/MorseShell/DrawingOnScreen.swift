@@ -13,8 +13,6 @@ public struct DrawingOnScreen: Equatable, Sendable {
     /// A question is being typed, answered or read beside the drawing.
     public var asking: Bool
     public var inLesson: Bool
-    /// A walkthrough step is playing.
-    public var touring: Bool
     /// Goes up each time a walkthrough step starts, even one shown before.
     public var stepsStarted: Int
     /// The user put a picture over the drawing.
@@ -22,7 +20,7 @@ public struct DrawingOnScreen: Equatable, Sendable {
 
     public init(
         revision: UUID?, part: Int? = nil, inputs: [Double] = [], cue: UUID, asking: Bool = false,
-        inLesson: Bool = false, touring: Bool = false, stepsStarted: Int = 0, illustrated: Bool = false
+        inLesson: Bool = false, stepsStarted: Int = 0, illustrated: Bool = false
     ) {
         self.revision = revision
         self.part = part
@@ -30,7 +28,6 @@ public struct DrawingOnScreen: Equatable, Sendable {
         self.cue = cue
         self.asking = asking
         self.inLesson = inLesson
-        self.touring = touring
         self.stepsStarted = stepsStarted
         self.illustrated = illustrated
     }
@@ -46,6 +43,6 @@ public struct DrawingOnScreen: Equatable, Sendable {
     /// scrubbing the drawing only changes `cue`, so it does.
     public func stillAnswers(_ asked: Self) -> Bool {
         revision != nil && revision == asked.revision && part == asked.part && inputs == asked.inputs
-            && touring == asked.touring
+            && stepsStarted == asked.stepsStarted
     }
 }
