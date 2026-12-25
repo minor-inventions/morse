@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import MorseModelCore
+import Synchronization
 import Testing
 
 @testable import MorseChatGPT
@@ -150,6 +151,7 @@ extension ChatGPTSignInTests {
                 listener.cancel()
             }
             defer { deadline.cancel() }
+            let browsers = Mutex<[Task<Void, Never>]>([])
             let (flow, url) = try await listener.authorize(hostID: UUID(), clientID: nil, idTokenHint: nil) { url in
                 let fields = parameters(url)
                 guard let uri = fields["redirect_uri"], let redirect = URL(string: uri),
@@ -160,17 +162,21 @@ extension ChatGPTSignInTests {
                     .init(name: "code", value: "synthetic"), .init(name: "state", value: state),
                     .init(name: "client_id", value: "issued"),
                 ])
-                Task {
+                let browser = Task {
                     do {
-                        _ = try await URLSession.cleanup.send(URLRequest(url: callback, timeoutInterval: 5))
+                        _ = try await URLSession.cleanup.send(URLRequest(url: callback, timeoutInterval: 60))
                     } catch {
-                        Issue.record("Local browser callback failed")
+                        Issue.record(error, "Local browser callback failed")
                         listener.cancel()
                     }
                 }
+                browsers.withLock { $0.append(browser) }
                 return true
             }
             #expect(try flow.grant(url)["code"] == "synthetic")
+            let opened = browsers.withLock { $0 }
+            #expect(opened.count == 1)
+            for browser in opened { await browser.value }
         }
     }
 #endif
