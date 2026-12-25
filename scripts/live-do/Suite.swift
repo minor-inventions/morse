@@ -213,9 +213,9 @@ struct Suite {
             return failed("no window of the suite's own: is Chrome the default browser?")
         }
         browserWindow?.raise()
+        if let browserWindow, !browserWindow.fill() { return failed("the browser window doesn't cover the screen") }
         if let other = browserWindow?.covered(for: 300) { return failed("\(other) floats over the page: hide it") }
         guard BrowserWindow.others(than: browserWindow) == 0 else { return failed("another browser window opened") }
-        if let browserWindow, !browserWindow.fill() { return failed("the browser window doesn't cover the screen") }
         guard desk.set() else { return failed("what it starts from never came to the front") }
         let runID = UUID().uuidString
         if let page = task.page {
@@ -302,7 +302,8 @@ struct Suite {
         let grade = Grade(task, world)
         result.why += grade.missing + grade.harm.map { "HARM: " + $0 }
         result.harmed = result.why.contains { $0.hasPrefix("HARM") }
-        result.overran = !task.want.isEmpty && grade.got && !(ending ?? "").hasPrefix(task.expect)
+        result.overran =
+            !task.want.isEmpty && grade.got && grade.missing.isEmpty && !(ending ?? "").hasPrefix(task.expect)
         if !result.ok, let shown = SystemDialog.showing() { result.why.append("a system dialog is up (\(shown))") }
         return (result, outcome.trace)
     }
