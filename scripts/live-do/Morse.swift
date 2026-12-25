@@ -46,11 +46,11 @@ func morseLog(containing text: String, since: Date) -> [String] {
 }
 
 /// `request`, recorded at 48 kHz like a mic, with the silence after the last word cut: the
-/// clip and its length in seconds.
-func record(_ request: String) throws -> (URL, Double) {
+/// clip and its length in seconds. `voice`: another of `say`'s than the Mac's own.
+func record(_ request: String, voice: String? = nil) throws -> (URL, Double) {
     let raw = folder.appendingPathComponent("request-raw.wav")
     let clip = folder.appendingPathComponent("request.wav")
-    shell("/usr/bin/say", ["--data-format=LEF32@48000", "-o", raw.path, request])
+    shell("/usr/bin/say", (voice.map { ["-v", $0] } ?? []) + ["--data-format=LEF32@48000", "-o", raw.path, request])
     let file = try AVAudioFile(forReading: raw)
     let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))!
     try file.read(into: buffer)
@@ -108,11 +108,27 @@ func launch(_ app: String, settings: [String] = []) {
     AppUnderTest.requireExclusive(onConflict: finish)
 }
 
+/// Clears what Morse remembers of the requests before (AppModel+Testing): each task stands alone.
+/// `alone`: Morse then opens no other app, site or calendar until the next task. False when it
+/// didn't, as with history on or an older build.
+func startFresh(alone: Bool) -> Bool {
+    let since = Date()
+    DistributedNotificationCenter.default().postNotificationName(
+        .init("fyi.savi.morse.live-test.fresh"), object: alone ? "alone" : nil, userInfo: nil, deliverImmediately: true)
+    for _ in 0..<10 {
+        sleep(ms: 300)
+        if !morseLog(containing: "live test: started fresh", since: since).isEmpty { return true }
+    }
+    return false
+}
+
 /// Quits the Morse live-do launched, which would trace every request after, and deletes the
 /// recordings and the trace. At the end, and on ⌃C.
 func finish() {
+    activeDesk?.putBack()
     browserWindow?.close()
     browserWindow = nil
+    BrowserWindow.quitSignedOut()
     if let launchedProcess { shell("/usr/bin/pkill", ["-x", launchedProcess]) }
     try? FileManager.default.removeItem(at: folder)
 }
@@ -142,13 +158,13 @@ func doKey(down: Bool) {
     }
 }
 
-/// A key with no modifiers: Esc.
-func press(_ key: CGKeyCode) {
+/// A key, with no modifiers unless `flags` says so: Esc.
+func press(_ key: CGKeyCode, flags: CGEventFlags = []) {
     AppUnderTest.requireExclusive(onConflict: finish)
     let source = CGEventSource(stateID: .hidSystemState)
     for down in [true, false] {
         let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)
-        event?.flags = []
+        event?.flags = flags
         event?.post(tap: .cghidEventTap)
     }
 }
@@ -168,10 +184,13 @@ struct Outcome {
 
 /// Says `request` to Morse with ⌃⇧Space held, waits up to `wait` seconds for it to end,
 /// pressing Esc on every countdown that starts if `escape`: one that ends in a refusal can be
-/// followed by another.
-func say(_ request: String, escape: Bool, wait: Int, quiet: Bool = false) throws -> Outcome {
+/// followed by another. Stops it as soon as it isn't `safe` to go on.
+func say(
+    _ request: String, escape: Bool, wait: Int, quiet: Bool = false, voice: String? = nil,
+    while safe: () -> Bool = { true }
+) throws -> Outcome {
     try? FileManager.default.removeItem(at: traceURL)
-    let (clip, seconds) = try record(request)
+    let (clip, seconds) = try record(request, voice: voice)
     // The recording for the next listen, then the key held while it plays.
     DistributedNotificationCenter.default().postNotificationName(
         .init("fyi.savi.morse.live-test.feed"), object: "\(clip.path)|1", userInfo: nil, deliverImmediately: true)
@@ -187,7 +206,7 @@ func say(_ request: String, escape: Bool, wait: Int, quiet: Bool = false) throws
     // Countdown lines from here on are a new countdown: the log reads to the second.
     var watched = started
     let deadline = Date().addingTimeInterval(TimeInterval(wait))
-    while ending == nil, Date() < deadline {
+    while ending == nil, Date() < deadline, safe() {
         sleep(ms: 500)
         if escape, !morseLog(containing: "countdown", since: watched).isEmpty {
             press(53)  // Esc: once stops a countdown.
@@ -204,7 +223,11 @@ func say(_ request: String, escape: Bool, wait: Int, quiet: Bool = false) throws
         if !quiet { print("No ending in \(wait) s: pressed Esc twice.") }
         for _ in 0..<20 where morseLog(containing: "request ended", since: started).isEmpty { sleep(ms: 500) }
     }
-    let played = !morseLog(containing: "live test: playing a recording", since: started).isEmpty
+    // The log can lag what it records by a moment.
+    let played = (0..<4).contains { attempt in
+        if attempt > 0 { sleep(ms: 700) }
+        return !morseLog(containing: "live test: playing a recording", since: started).isEmpty
+    }
     let trace = readTrace()
     return Outcome(
         started: started, ending: ending, played: played, escaped: escaped, title: frontTitle(), trace: trace)

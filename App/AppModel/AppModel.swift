@@ -178,6 +178,8 @@ final class AppModel {
     #if DEBUG || LIVE_TEST
         /// `just live-test` only: a recording to play in place of the mic on the next listen.
         var liveTestFeed: (url: URL, gain: Float)?
+        /// `just do-suite` only: a made-up app's task, which must never reach a real one.
+        var liveTestAlone = false
     #endif
     let log = Log.make("app")
 

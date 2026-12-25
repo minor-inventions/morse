@@ -64,20 +64,25 @@ extension DoCoordinator {
             return Refusal("Allow the microphone in System Settings")
         }
         if let refused = ready(model, computer: false) { return refused }
-        session.listening("")
         var source: any AudioSource = Microphone()
         #if DEBUG || LIVE_TEST
             if let played = model.takeLiveTestFeed() {
                 source = played
                 log.notice("live test: playing a recording")
+            } else if liveTrace() != nil {
+                // The trace keeps what was heard: only ever a recording, never someone in the room.
+                return Refusal("This test has no recording to play")
             }
         #endif
+        session.listening("")
         let apps = knownApps.refresh()
         mic.start(queue: model.audio, engine: engine, source: source, apps: { await apps.value }) { [weak self] event in
             guard let self else { return }
             switch event {
             case .partial(let text): if case .held = take.state { session.listening(text) }
-            case .finished(let result): follow(take.heard(result))
+            case .finished(let result):
+                if case .success(let words) = result { liveTrace()?.heard(words) }
+                follow(take.heard(result))
             case .tooLong: follow(take.tooLong())
             }
         }
