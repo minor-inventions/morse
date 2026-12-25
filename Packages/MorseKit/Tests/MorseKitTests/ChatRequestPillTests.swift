@@ -97,4 +97,31 @@ import Testing
         desk.session.dismiss()
         #expect(desk.request?.unsaved == nil)
     }
+
+    @Test("The same refusal twice in a row still belongs to the second question while the pill shows it")
+    func sameRefusalAgain() {
+        let desk = RequestDesk()
+        for question in ["First", "Second"] {
+            desk.begin(.text, question)
+            desk.refuse("Pick a model")
+        }
+        desk.cardOpen = false
+        desk.request?.closeCard()
+        #expect(desk.request?.unsaved?.request == "Second")
+        desk.session.dismiss()
+        #expect(desk.request?.unsaved == nil)
+    }
+
+    @Test("A spoken request the mic refuses takes the pill, so its error can't open the last question")
+    func refusedTakeTakesThePill() async {
+        let desk = await refused(cardOpen: true)
+        desk.cardOpen = false
+        desk.request?.closeCard()
+        #expect(desk.request?.unsaved != nil)
+        desk.refuseTake("Allow the microphone in System Settings")
+        desk.cardOpen = true
+        #expect(desk.request?.unsaved == nil)
+        desk.session.dismiss()
+        #expect(desk.request?.unsaved == nil)
+    }
 }

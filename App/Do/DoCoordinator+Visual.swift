@@ -4,8 +4,9 @@ import MorseShell
 import MorseVisuals
 
 extension DoCoordinator {
-    /// Never forward a saved drawing after a relaunch, a credential change or Clear.
-    func resetVisuals() {
+    /// Never forward a saved drawing after a relaunch, a credential change or Clear. After a change of
+    /// settings the chat stays: anything it offers knows which model it's for.
+    func resetVisuals(chatStays: Bool = false) {
         refinement?.cancel()
         conversation = VisualConversation()
         canvas.editing = nil
@@ -14,7 +15,7 @@ extension DoCoordinator {
         // A task under way goes on, and becomes a new entry when it ends.
         if request?.takesReplies == true { return }
         let running = request?.isRunning == true
-        request = nil
+        if !chatStays { request = nil }
         if running {
             visuals.stop()
             session.dismiss()
@@ -215,8 +216,9 @@ extension DoCoordinator {
                     if let subject, canvas.comparison.isCurrent, !canvas.floating {
                         canvas.emphasis = (revision, subject.part, .now)
                     }
+                } else {
+                    end(.shown(last.flow.summary), run: run)
                 }
-                if answer == nil { end(.shown(last.flow.summary), run: run) }
                 return answer ?? last.flow.summary
             }
             if route == .edit && (last == nil || last?.flow.revision != editableRevision) {
@@ -373,8 +375,7 @@ extension DoCoordinator {
                     let entry = Chat.drawing(in: history.entries)?.entry
                 {
                     canvas.failedEdit = true
-                    request?.recovery = .init(
-                        entry: entry.id, generation: generation, kind: .edit(editing.revision, text))
+                    request?.offerRetry(editing.revision, text, of: entry.id, in: model.recent.entries)
                 }
                 trace.event(.delivery, .rejected); trace.finish(.failed); return why
             case .route:

@@ -31,10 +31,11 @@ extension AppModel {
         // A request sent from the card keeps the chat up while it runs and ends.
         if chatFollowsRun, !doing.visible { chatFollowsRun = false }
         pill.showsChat = chatOpen || chatFollowsRun
+        pill.model.recovery = doing.currentRecovery
         if pill.showsChat {
             pill.chat = Chat.turns(
                 history: recent.entries, live: chatFollowsRun ? doing.live : nil, unsaved: doing.request?.unsaved,
-                choices: doing.choices)
+                choices: doing.choices, keeping: pill.model.recovery?.entry)
             pill.dictationKey = activeKeys.holdKey?.label ?? dictationKey
         }
         pill.model.memoryNote =
@@ -43,9 +44,7 @@ extension AppModel {
                     ? note : nil
             }
         pill.model.isPrivate = recent.isPrivate
-        pill.model.recovery = doing.currentRecovery
-        let continuing = doing.request?.isRunning == true && doing.request?.kind == .continuing
-        pill.model.continuing = continuing
+        pill.model.continuing = doing.request?.isRunning == true && doing.request?.kind == .continuing
         if let edit = pill.model.revisionDraft, edit.recovery != pill.model.recovery {
             pill.model.cancelRevision()
         }

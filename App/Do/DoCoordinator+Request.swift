@@ -16,7 +16,8 @@ extension DoCoordinator {
             guard request?.handOff(to: kind, front: front, isLocal: isLocal, run: run) == true else { return nil }
         } else {
             request = Chat.Request(
-                kind, text, id: model.recent.nextID, front: front, isLocal: isLocal, after: request)
+                kind, text, id: model.recent.nextID, generation: model.assistant.selectionRevision, front: front,
+                isLocal: isLocal, after: request)
         }
         choices = nil
         guard let current = request?.run else { return nil }
@@ -30,6 +31,12 @@ extension DoCoordinator {
         // Handed over by an answer: end that run, or its "Stopped" would hide the reason.
         if session.phase.isRunning { session.dismiss() }
         session.couldNotStart(refused.line, detail: refused.detail)
+    }
+
+    /// Tells the request where the session is now.
+    func followSession() {
+        save(
+            request?.follow(session.phase, detail: session.failureDetail, cardOpen: model?.chatOpen == true))
     }
 
     /// An ending the work vouches for. False when it came too late to count, or history doesn't take it.

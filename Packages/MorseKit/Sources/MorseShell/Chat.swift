@@ -7,7 +7,7 @@ import MorseDo
 public enum Chat {
     /// One exchange: what the user asked, the steps Morse took, and its reply.
     public struct Turn: Equatable, Sendable, Identifiable {
-        public let id: String
+        public fileprivate(set) var id: String
         /// The day's label ("Today"), on the first turn of each day shown.
         public fileprivate(set) var day: String?
         public let request: String
@@ -227,10 +227,11 @@ public enum Chat {
 
     /// Oldest first: the newest `shown` exchanges in `history` (newest first, as kept), then
     /// the one under way, or the last one's ending when history won't hold it (`Request.unsaved`).
-    /// `choices` go on their entry's turn when it's the newest and nothing runs.
+    /// `choices` go on their entry's turn when it's the newest and nothing runs. `keeping` is an older
+    /// entry the card still offers something on.
     public static func turns(
         history: [RecentDictations.Entry], live: Live? = nil, unsaved: Turn? = nil, choices: Choices? = nil,
-        now: Date = .now,
+        keeping: Int? = nil, now: Date = .now,
         calendar: Calendar = .current
     ) -> [Turn] {
         var turns: [Turn] = []

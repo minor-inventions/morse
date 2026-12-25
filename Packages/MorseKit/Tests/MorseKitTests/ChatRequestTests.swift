@@ -22,8 +22,8 @@ import Testing
 
     @Test("A failed drawing stays with its question")
     func failedDrawingStays() throws {
-        var request = Chat.Request(.drawing(.draw), "Draw a gear", id: 4)
-        let saved = request.follow(.finished("I couldn’t finish that drawing. Try again."))
+        var request = Chat.Request(.drawing(.draw), "Draw a gear", id: 4, generation: 1)
+        let saved = request.follow(.finished("I couldn’t finish that drawing. Try again."), cardOpen: true)
         #expect(saved == nil)
         let turn = try #require(request.unsaved)
         #expect(turn.id == "4")
@@ -33,8 +33,8 @@ import Testing
 
     @Test("A question refused before it ran shows the full reason")
     func refusedBeforeItRan() {
-        var request = Chat.Request(.text, "Why is the sky blue?", id: 1)
-        let saved = request.follow(.failed("Pick a model"), detail: "Pick a model in Settings.")
+        var request = Chat.Request(.text, "Why is the sky blue?", id: 1, generation: 1)
+        let saved = request.follow(.failed("Pick a model"), detail: "Pick a model in Settings.", cardOpen: true)
         #expect(saved == nil)
         #expect(request.unsaved?.reply == "Pick a model in Settings.")
     }
@@ -52,10 +52,10 @@ import Testing
 
     @Test("Closing the card clears the failure, but not a request still running")
     func closingTheCard() {
-        var request = Chat.Request(.text, "Why?", id: 1)
+        var request = Chat.Request(.text, "Why?", id: 1, generation: 1)
         request.closeCard()
-        _ = request.follow(.finished("I couldn’t finish that answer."))
-        request.leavePill(cardOpen: true)
+        _ = request.follow(.finished("I couldn’t finish that answer."), cardOpen: true)
+        _ = request.follow(.idle, cardOpen: true)
         let shownAfterwards = request.unsaved != nil
         request.closeCard()
         #expect(shownAfterwards)
@@ -121,18 +121,6 @@ import Testing
         #expect(typed.request?.live?.id == 2)
     }
 
-    @Test("Stopping from chat saves once, however many endings follow")
-    func stopSavesOnce() {
-        let desk = RequestDesk()
-        desk.sendMail()
-        desk.session.stop("Stopped")
-        desk.session.dismiss()
-        #expect(desk.history.entries.count == 1)
-        #expect(desk.history.entries.first?.answer == "Stopped")
-        #expect(desk.request?.recovery?.kind == .sent)
-        #expect(desk.request?.unsaved == nil)
-    }
-
     @Test("A failed task is saved and marked failed, and offers Check Sent only after a send")
     func failedTask() {
         let desk = RequestDesk()
@@ -142,11 +130,11 @@ import Testing
         #expect(desk.request?.recovery?.kind == .sent)
         #expect(desk.request?.unsaved == nil)
 
-        var request = Chat.Request(.task, "Open Notes", id: 1)
+        var request = Chat.Request(.task, "Open Notes", id: 1, generation: 1)
         request.step("Opening Notes", progress: nil, during: .acting("Opening Notes"))
         let delete = AgentSession.Countdown(target: "Delete", remaining: 1, app: "Mail")
         request.step(StepWords.goingAhead("Delete"), progress: nil, during: .confirming(delete))
-        let saved = request.follow(.failed("Failed"), detail: "Morse couldn't finish it.")
+        let saved = request.follow(.failed("Failed"), detail: "Morse couldn't finish it.", cardOpen: true)
         #expect(saved?.recovery == nil)
         #expect(saved?.reply == "Morse couldn't finish it.")
     }
@@ -158,9 +146,9 @@ import Testing
             (.drawing(.draw), "Drawing stopped."), (.drawing(.edit), "Edit stopped. Drawing unchanged."),
         ]
         for (kind, notice) in notices {
-            var request = Chat.Request(kind, "Ask", id: 1)
+            var request = Chat.Request(kind, "Ask", id: 1, generation: 1)
             #expect(request.stopNotice == nil)
-            let saved = request.follow(.stopped("Stopped"))
+            let saved = request.follow(.stopped("Stopped"), cardOpen: true)
             #expect(saved == nil)
             #expect(request.stopNotice == notice)
         }
@@ -180,14 +168,13 @@ import Testing
         #expect(desk.request?.recovery == nil)
     }
 
-    @Test("A new request starts with no steps, correction, words or recovery from the last")
+    @Test("A new task starts with no steps, correction, words or sent mail from the last")
     func inheritsNothing() {
         let desk = RequestDesk()
         desk.sendMail()
         desk.request?.stopping(at: .caption("Sending it"))
         desk.session.dismiss()
         desk.begin(.task, "Explain lift")
-        #expect(desk.request?.recovery == nil)
         #expect(desk.request?.live?.steps == [])
         #expect(desk.request?.live?.corrections == [])
         desk.session.preview(.thinking("Explain lift"))

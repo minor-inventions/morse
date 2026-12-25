@@ -4,7 +4,7 @@ import MorseDo
 
 extension Chat {
     /// One request, from when it's sent until it ends in history or in the open card. It only decides:
-    /// the app saves what an ending returns. Each request is a new value, so nothing carries over.
+    /// the app saves what an ending returns. Each request is a new value, so nothing it did carries over.
     public struct Request: Sendable {
         public enum Kind: Equatable, Sendable {
             case text
@@ -34,7 +34,7 @@ extension Chat {
             /// Only the card has it: a question back, or a drawing's own caption in place of an answer.
             case shown(String)
 
-            /// A drawing control's reply. The drawing already shows a change, so only a question needs the card.
+            /// A drawing control's reply. Only a question needs an answer, so only that goes to the card.
             public static func control(_ reply: String) -> Ending {
                 reply.hasPrefix(VisualPartEdits.whichPart) ? .shown(reply) : .finished(reply)
             }
@@ -48,6 +48,8 @@ extension Chat {
         /// What the card offers after this ending: Continue, Retry edit or Check Sent.
         public var recovery: Recovery?
         private var turn: Live
+        /// The model selection it was sent under. What the card offers afterward goes to that one only.
+        private let generation: Int
         private var front: FrontApp?
         /// A file search or a drawing control: its words stay out of the chat's history.
         private var isLocal: Bool
@@ -58,12 +60,14 @@ extension Chat {
         private var isInPill = false
         private var isGone = false
 
-        /// End the last request first: its entry takes the next `id`. Only Continue keeps its recovery.
+        /// End the last request first: its entry takes the next `id`. Continue keeps the offer it's for.
+        /// Check Sent stays with the task it's on until a newer entry takes its place.
         public init(
-            _ kind: Kind, _ text: String, id: Int, front: FrontApp? = nil, isLocal: Bool = false,
+            _ kind: Kind, _ text: String, id: Int, generation: Int, front: FrontApp? = nil, isLocal: Bool = false,
             after last: Request? = nil
         ) {
             self.kind = kind
+            self.generation = generation
             self.front = front
             self.isLocal = isLocal
             turn = Live(id: id, request: text, steps: [])
@@ -153,27 +157,33 @@ extension Chat {
 
         /// The session's phase. It calls any words an answer returns finished, refusals too, so only
         /// a task's count here. Idle with no ending is an interruption, such as dictation starting.
-        public mutating func follow(_ phase: AgentSession.Phase, detail: String? = nil) -> Save? {
+        /// Once the pill has shown an ending and moves on, only an open card still holds it.
+        public mutating func follow(
+            _ phase: AgentSession.Phase, detail: String? = nil, cardOpen: Bool
+        ) -> Save? {
+            let ending: Ending
             switch phase {
-            case .finished, .failed, .stopped: isInPill = true
-            case .idle, .listening, .thinking, .acting, .confirming: break
-            }
-            return switch phase {
-            case .listening, .thinking, .acting, .confirming: nil
-            case .idle: finish(.stopped("Stopped"))
+            case .thinking, .acting, .confirming: return nil
+            case .idle, .listening:
+                // A refused handoff goes idle before the pill has its ending, so that one stays.
+                if isInPill, !cardOpen { isGone = true }
+                isInPill = false
+                return phase == .idle ? finish(.stopped("Stopped")) : nil
             case .finished(let words):
-                finish(kind == .task ? .finished(words ?? "Done") : .failed(words ?? "Couldn’t finish"))
-            case .failed(let why): finish(.failed(detail ?? why))
-            case .stopped(let why): finish(.stopped(why))
+                ending = kind == .task ? .finished(words ?? "Done") : .failed(words ?? "Couldn’t finish")
+            case .failed(let why): ending = .failed(detail ?? why)
+            case .stopped(let why): ending = .stopped(why)
             }
+            isInPill = true
+            return finish(ending)
         }
 
-        /// The pill went idle or listens for the next request. With no card open, nothing holds the
-        /// ending any more. A refused handoff goes idle before the pill has its ending, and that isn't this.
-        public mutating func leavePill(cardOpen: Bool) {
-            guard isInPill else { return }
-            isInPill = false
-            if !cardOpen { isGone = true }
+        /// A failed edit can be tried again. A Check Sent still on the card stays instead: the mail may
+        /// have gone, and the edit can be typed again.
+        public mutating func offerRetry(
+            _ edit: UUID, _ text: String, of entry: Int, in history: [RecentDictations.Entry]
+        ) {
+            recovery = Recovery(entry: entry, generation: generation, kind: .edit(edit, text))
         }
 
         public mutating func closeCard() {
@@ -187,15 +197,17 @@ extension Chat {
             guard !isLocal else { return nil }
             switch (kind, ending) {
             case (.text, .finished(let reply)), (.task, .finished(let reply)):
-                return Save(turn: turn, front: front, reply: reply, interruption: nil, recovery: nil)
+                return Save(
+                    turn: turn, front: front, reply: reply, interruption: nil, recovery: nil, generation: generation)
             case (.task, .failed(let why)):
                 return Save(
-                    turn: turn, front: front, reply: why, interruption: .failed, recovery: triedToSend ? .sent : nil)
+                    turn: turn, front: front, reply: why, interruption: .failed,
+                    recovery: triedToSend ? .sent : nil, generation: generation)
             case (.task, .stopped(let why)):
                 let onlyWords = caption != nil && turn.steps.isEmpty && turn.corrections.isEmpty
                 return Save(
                     turn: turn, front: front, reply: caption ?? why, interruption: .stopped,
-                    recovery: triedToSend ? .sent : onlyWords ? .reply : nil)
+                    recovery: triedToSend ? .sent : onlyWords ? .reply : nil, generation: generation)
             default: return nil
             }
         }
@@ -207,15 +219,16 @@ extension Chat {
             public let reply: String
             public let interruption: RecentDictations.Interruption?
             public let recovery: Recovery.Kind?
+            let generation: Int
 
-            /// Returns what the card can offer for the new entry, bound to the model in use now.
-            public func add(to history: inout RecentDictations, generation: Int, at date: Date = .now) -> Recovery? {
+            /// Returns what the card can offer for the new entry.
+            public func add(to history: inout RecentDictations, generation: Int) -> Recovery? {
                 history.add(
-                    turn.request, app: front?.name ?? "", bundleID: front?.bundleID, at: date, answer: reply,
+                    turn.request, app: front?.name ?? "", bundleID: front?.bundleID, answer: reply,
                     steps: turn.steps, fullTyping: turn.fullTyping, corrections: turn.corrections,
                     interruption: interruption, startsTask: turn.startsTask, requestRoute: turn.requestRoute)
                 guard let recovery, let entry = history.entries.first else { return nil }
-                return Recovery(entry: entry.id, generation: generation, kind: recovery, failed: date)
+                return Recovery(entry: entry.id, generation: generation, kind: recovery)
             }
         }
     }

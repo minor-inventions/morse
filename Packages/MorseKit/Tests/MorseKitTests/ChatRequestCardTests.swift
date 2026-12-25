@@ -8,7 +8,8 @@ import Testing
 @Suite struct ChatRequestCardTests {
     private func turns(_ desk: RequestDesk, choices: Chat.Choices? = nil) -> [Chat.Turn] {
         Chat.turns(
-            history: desk.history.entries, live: desk.request?.live, unsaved: desk.request?.unsaved, choices: choices)
+            history: desk.history.entries, live: desk.request?.live, unsaved: desk.request?.unsaved, choices: choices,
+            keeping: desk.offered?.id)
     }
 
     @Test("A drawing control that asks which part shows its question, unmarked and unsaved")
@@ -120,5 +121,36 @@ import Testing
         #expect(desk.session.phase == .idle)
         #expect(desk.history.entries.map(\.answer) == ["Stopped for dictation"])
         #expect(desk.request?.recovery?.kind == .sent)
+        #expect(desk.request?.unsaved == nil)
+    }
+
+    @Test("A failed edit keeps its drawing, and so its Retry edit, among the turns shown")
+    func failedEditKeepsItsDrawing() throws {
+        let desk = RequestDesk()
+        let drawing = try desk.draw()
+        for index in 1..<Chat.shown {
+            desk.history.add("Question \(index)", app: "", answer: "Answer", steps: [])
+        }
+        desk.begin(.drawing(.edit), "Make the diagram simpler")
+        desk.failEdit(of: drawing)
+        #expect(desk.offered?.id == drawing.id)
+        let shown = turns(desk)
+        #expect(shown.count == Chat.shown)
+        #expect(shown.first?.visual == drawing.visual)
+        #expect(shown.dropFirst().first?.request == "Question 2")
+        #expect(shown.last?.request == "Make the diagram simpler")
+    }
+
+    @Test("An answer from the drawing window saved after a failure leaves two rows with their own ids")
+    func answerSavedAfterFailure() async throws {
+        let desk = RequestDesk()
+        await desk.answer("Why is the sky blue?", with: "I couldn’t finish that answer. Please try again.")
+        let alone = try #require(turns(desk).last)
+        desk.history.add("Why two gears?", app: "Morse", answer: "To reverse it.", steps: [], aboutDrawing: true)
+        let shown = turns(desk)
+        #expect(alone.id == "1")
+        #expect(shown.map(\.request) == ["Why two gears?", "Why is the sky blue?"])
+        #expect(Set(shown.map(\.id)).count == 2)
+        #expect(shown.first?.id == "1")
     }
 }

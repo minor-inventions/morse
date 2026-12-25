@@ -122,31 +122,20 @@ extension DoCoordinator {
                 if !exchange.change.isEmpty || exchange.recalled > 0 {
                     offers.memory = (exchange.change, exchange.recalled)
                 }
+                let words: String
+                let startsTask: Bool
                 switch exchange.reply {
-                case .text(let words), .illustrated(let words, _): liveTrace()?.answered(words)
-                case .offerLook: liveTrace()?.answered(AssistantReply.offer)
-                case .offerAct: liveTrace()?.answered(AssistantReply.actOffer)
-                default: break
-                }
-                switch exchange.reply {
-                case .text(let answer):
-                    request?.note(startsTask: intent == .answer, run: run)
-                    return answered(answer, wants: offers, run: run, planner: planner, allowed: allowed)
+                case .text(let answer): (words, startsTask) = (answer, intent == .answer)
                 case .illustrated(let answer, let drawing):
-                    request?.note(startsTask: intent == .answer, run: run)
+                    (words, startsTask) = (answer, intent == .answer)
                     offers.drawing = drawing
-                    return answered(answer, wants: offers, run: run, planner: planner, allowed: allowed)
                 case .offerLook:
-                    request?.note(startsTask: !followsUp, run: run)
+                    (words, startsTask) = (AssistantReply.offer, !followsUp)
                     offers.look = .init(question: text, before: intent)
-                    return answered(
-                        AssistantReply.offer, wants: offers, run: run, planner: planner, allowed: allowed)
                 case .offerAct:
                     // The click needs what came before: "the second one" says nothing by itself.
-                    request?.note(startsTask: !Chat.goesOn(history.entries), run: run)
+                    (words, startsTask) = (AssistantReply.actOffer, !Chat.goesOn(history.entries))
                     offers.look = .init(question: text, before: intent, acts: true)
-                    return answered(
-                        AssistantReply.actOffer, wants: offers, run: run, planner: planner, allowed: allowed)
                 case .act:
                     drive = requestedDrive
                     // The task goes with the conversation the reply saw: "yes" says nothing by itself.
@@ -164,6 +153,9 @@ extension DoCoordinator {
                         followsUp: followsUp, handing: run)
                     return "Stopped"
                 }
+                liveTrace()?.answered(words)
+                request?.note(startsTask: startsTask, run: run)
+                return answered(words, wants: offers, run: run, planner: planner, allowed: allowed)
             case .draw, .edit:
                 return handoff(intent == .draw ? .draw : .edit, decision)
             }

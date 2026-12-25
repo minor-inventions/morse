@@ -66,12 +66,14 @@
                 defer { InlineVisual.snapshotMount = nil }
                 model.chatOpen = true
                 // A drawing typed during a computer task must leave the old run first.
+                _ = model.doing.begin(.task, "Old task", model: model)
                 model.doing.session.preview(.thinking("Old task"))
                 model.doing.planner = FixtureDrawingPlanner(records: input)
                 model.chatFollowsRun = true
                 guard let old = model.doing.session.runningID,
                     model.doing.reply("Can you draw that?", to: old, allowed: { true }),
-                    model.doing.session.runningID != old, model.doing.request?.isRunning == true
+                    model.doing.session.runningID != old, model.doing.request?.isRunning == true,
+                    model.recent.entries.contains(where: { $0.text == "Old task" && $0.interruption == .stopped })
                 else { throw VisualError.invalid }
                 for _ in 0..<100 where model.doing.session.phase.isRunning {
                     try await Task.sleep(for: .milliseconds(10))  // timing-ok: capped fixture wait

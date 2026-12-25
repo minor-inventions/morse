@@ -614,8 +614,9 @@ Once Morse starts taking steps, **Stop** moves to the activity line above the fi
 For a drawing, click **Stop** or **Stop edit** in the drawing turn. The previous drawing
 stays available if you stop an edit. “Stopping…” means Morse is still finishing cancellation.
 Stopping keeps your unsent draft and does not undo actions already taken in other apps.
-If you start dictating or ask for something new while a task is working, the task stops and
-stays in the chat as stopped, with its steps.
+A task also stops if you dictate with the card closed, speak a new request, or type a request
+for something new, such as a drawing. It stays in the chat as stopped, with its steps. Anything
+else you type or dictate into the open card is a correction, and the task keeps going.
 
 **When a question gets no answer.** If Morse can’t answer, or won’t because a password field is
 in front, your question stays in the card with the reason until you send something else or close
@@ -636,6 +637,8 @@ If a task stops or fails after an identified Send countdown in Apple Mail, **Che
 opens Mail for you to verify delivery. Morse uses Accessibility to look for a unique
 All Sent or Sent mailbox in the English sidebar. If it cannot identify one, select the
 mailbox yourself. Morse does not read the messages, infer delivery or resend anything.
+**Check Sent** stays for up to ten minutes, even if you switch models, until something newer is
+saved in the chat.
 
 **Reading chat replies.** Morse can show numbered plans, code examples and tables.
 Click a numeric column heading to compare values with bars when the values share a unit.

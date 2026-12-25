@@ -293,18 +293,13 @@ final class DoCoordinator {
         case .idle: ends = request?.isRunning == true
         case .listening, .thinking, .acting, .confirming: ends = false
         }
-        if ends {
-            save(request?.follow(phase, detail: session.failureDetail))
-            if case .drawing = request?.kind {
-                if !canvas.failedEdit { canvas.editing = nil }
-                visuals.stop()
-            }
+        followSession()
+        if ends, case .drawing = request?.kind {
+            if !canvas.failedEdit { canvas.editing = nil }
+            visuals.stop()
         }
         switch phase {
-        case .idle:
-            canvas.editing = nil
-            request?.leavePill(cardOpen: model?.chatOpen == true)
-        case .listening: request?.leavePill(cardOpen: model?.chatOpen == true)
+        case .idle: canvas.editing = nil
         case .finished:
             if let offered = session.choices, let model, let newest = model.recent.entries.first {
                 // An answer button alone would send an instruction without its question.
