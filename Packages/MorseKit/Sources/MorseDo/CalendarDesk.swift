@@ -10,8 +10,8 @@ import Synchronization
 public actor CalendarDesk {
     private let store: any CalendarStore
     private let dates: @Sendable () -> CalendarDates
-    /// The events this request's last find listed, as E1, E2…, for the steps that name one.
-    private(set) var listed: [CalendarEvent] = []
+    /// The current request's events. Its number tells an earlier request's late change from its own.
+    private var listed = Listed(request: 0)
 
     /// At most this many events reach the planner per find.
     public static let mostEvents = 10
@@ -49,27 +49,50 @@ public actor CalendarDesk {
         return Self.format("EEEE d MMMM yyyy, HH:mm", dates.now, dates.calendar)
     }
 
+    /// The events a request's last find listed, as E1, E2…, for the steps that name one. A step
+    /// keeps its own request's list while it waits on the calendar, so when it was stopped
+    /// meanwhile it reads and writes only a list the next request never sees.
+    private final class Listed {
+        let request: Int
+        var events: [CalendarEvent] = []
+
+        init(request: Int) { self.request = request }
+
+        func event(_ number: Int) throws -> CalendarEvent {
+            guard events.indices.contains(number - 1) else {
+                throw StepRefusal("there's no E\(number): find the events first")
+            }
+            return events[number - 1]
+        }
+    }
+
     /// Starts a request: an E-number means only what that request's own find listed.
-    func begin() { listed = [] }
+    func begin() {
+        // Stopped before it began: the next request may already have its list.
+        guard !Task.isCancelled else { return }
+        listed = Listed(request: listed.request + 1)
+    }
 
     /// The clock days are read against, for a lookup made before the step runs.
     nonisolated func clock() -> CalendarDates { dates() }
 
     /// Runs the step: the effect for the trace and the chat, and the planner's text in `CalendarReadout`.
     public func perform(_ step: CalendarStep, say: @Sendable (String) -> Void) async throws -> String {
+        // Not stopped, so no later request has begun and the list is this step's own.
+        try Task.checkCancellation()
+        let listed = listed
         try await allowed(say: say)
         let dates = dates()
         switch step {
         case .find(let written, let details):
             guard let range = dates.range(written) else { throw StepRefusal("calendar find can't read that day") }
-            listed = []
+            listed.events = []
             let events: [CalendarEvent]
             do { events = try await store.events(in: range) } catch {
                 throw StepRefusal("the calendar couldn't be read")
             }
-            // A stopped request's late answer never becomes the next request's list.
             try Task.checkCancellation()
-            listed = Array(events.prefix(Self.mostEvents))
+            listed.events = Array(events.prefix(Self.mostEvents))
             CalendarReadout.current?.text = Self.readout(events, in: range, details: details, dates: dates)
             return "read \(events.count) event\(events.count == 1 ? "" : "s")"
         case .add(let title, let start, let length):
@@ -78,27 +101,27 @@ public actor CalendarDesk {
             do { saved = try await store.add(NewEvent(title: title, start: begin, end: end, allDay: allDay)) } catch {
                 throw StepRefusal("the calendar didn't take the event")
             }
-            remember(.added(saved))
+            remember(.added(saved), by: listed.request)
             CalendarReadout.current?.text =
                 "Added " + Self.line(saved, dates: dates) + ". Tell the user what you added and that they can say "
                 + "\"undo that\" to take it back."
             return "added an event"
         case .move(let number, let start, let length):
-            let event = try listed(number)
+            let event = try listed.event(number)
             guard event.editable else { throw StepRefusal("E\(number)'s calendar is read-only") }
             let (begin, end, allDay) = try Self.span(start, length, keeping: event, dates: dates)
             let moved: CalendarEvent
             do { moved = try await store.move(event, start: begin, end: end, allDay: allDay) } catch {
                 throw StepRefusal("the calendar didn't take the change")
             }
-            listed[number - 1] = moved
-            remember(.moved(from: event, to: moved))
+            listed.events[number - 1] = moved
+            remember(.moved(from: event, to: moved), by: listed.request)
             CalendarReadout.current?.text =
                 "Moved E\(number) to " + Self.line(moved, dates: dates)
                 + ". The user can say \"undo that\" to move it back."
             return "moved an event"
         case .show(let number):
-            let event = try listed(number)
+            let event = try listed.event(number)
             guard await open(event.id) else { throw StepRefusal("Calendar didn't open the event") }
             return "opened an event in Calendar"
         }
@@ -109,7 +132,7 @@ public actor CalendarDesk {
     /// Whether a step waits on the countdown first, and what it says: moving an event that has
     /// invitees tells them, so it counts as sending.
     public func confirmation(_ step: CalendarStep) -> Confirmation? {
-        guard case .move(let number, _, _) = step, let event = try? listed(number), event.others > 0 else {
+        guard case .move(let number, _, _) = step, let event = try? listed.event(number), event.others > 0 else {
             return nil
         }
         return Self.telling(event) { "Move “\($0)”" }
@@ -122,29 +145,45 @@ public actor CalendarDesk {
             target: change(clip(event.title, 40)) + " (\(people) told)", source: "rules", app: "Calendar")
     }
 
-    /// The last change Morse made, for "undo that", while it's recent.
-    enum Change {
-        case added(CalendarEvent)
-        case moved(from: CalendarEvent, to: CalendarEvent)
+    /// A change Morse made, which "undo that" can take back.
+    struct Made {
+        enum Change {
+            case added(CalendarEvent)
+            case moved(from: CalendarEvent, to: CalendarEvent)
+        }
+        let change: Change
+        let at: Date
+        let request: Int
+        let id = UUID()
     }
-    private var change: (Change, Date)?
+    private var last: Made?
     /// How long "undo that" reaches back.
     public static let undoWindow: TimeInterval = 15 * 60
     /// When Morse last changed the calendar, while it can be undone: routes "undo that" to the
     /// agent before any model is asked.
     public static let undoable = Mutex<Date?>(nil)
 
-    private func remember(_ made: Change) {
+    /// The last change, while "undo that" still reaches it.
+    var recent: Made? {
+        guard let last, dates().now.timeIntervalSince(last.at) < Self.undoWindow else { return nil }
+        return last
+    }
+
+    private func remember(_ change: Made.Change, by request: Int) {
+        // A stopped request's save can return after a later request made its own change and told
+        // the user "undo that" takes it back.
+        if let recent, recent.request > request { return }
         let now = dates().now
-        change = (made, now)
+        last = Made(change: change, at: now, request: request)
         Self.undoable.withLock { $0 = now }
     }
 
-    /// Whether undoing waits on the countdown first: taking back a change to an event that has
-    /// invitees tells them too. Reads the event again, since people can be invited meanwhile.
-    func undoConfirmation() async -> Confirmation? {
-        guard let (made, at) = change, dates().now.timeIntervalSince(at) < Self.undoWindow else { return nil }
-        switch made {
+    /// Whether undoing `made` (the last change, if nil) waits on the countdown first: taking back a
+    /// change to an event that has invitees tells them too. Reads the event again, since people can
+    /// be invited meanwhile.
+    func undoConfirmation(_ made: Made? = nil) async -> Confirmation? {
+        guard let made = made ?? recent else { return nil }
+        switch made.change {
         case .added(let event):
             guard let now = try? await store.current(event), now.others > 0 else { return nil }
             return Self.telling(now) { "Remove “\($0)”" }
@@ -154,14 +193,18 @@ public actor CalendarDesk {
         }
     }
 
-    /// Takes back Morse's last calendar change: removes the event it added, or moves one back.
-    /// The words to say, or nil when there's nothing recent to undo.
-    public func undo() async -> String? {
-        guard let (made, at) = change, dates().now.timeIntervalSince(at) < Self.undoWindow else { return nil }
-        change = nil
-        Self.undoable.withLock { $0 = nil }
+    func isLast(_ made: Made) -> Bool { last?.id == made.id }
+
+    /// Takes back `made` (the last change, if nil): removes the event it added, or moves one back.
+    /// The words to say, or nil when it's no longer the last change, unless a countdown `named` it.
+    func undo(_ made: Made? = nil, named: Bool = false) async -> String? {
+        guard !Task.isCancelled, let made = made ?? recent, named || isLast(made) else { return nil }
+        if isLast(made) {
+            last = nil
+            Self.undoable.withLock { $0 = nil }
+        }
         do {
-            switch made {
+            switch made.change {
             case .added(let event):
                 try await store.remove(event.id)
                 return "Removed “\(Self.clip(event.title, 60))” from your calendar."
@@ -172,13 +215,6 @@ public actor CalendarDesk {
         } catch {
             return "I couldn't undo that in your calendar. Please check it in Calendar."
         }
-    }
-
-    private func listed(_ number: Int) throws -> CalendarEvent {
-        guard listed.indices.contains(number - 1) else {
-            throw StepRefusal("there's no E\(number): find the events first")
-        }
-        return listed[number - 1]
     }
 
     /// Start, end and all-day for `start` and `length`. With no length: an hour, all day for a
@@ -232,7 +268,9 @@ public actor CalendarDesk {
     }
 
     private func allowed(say: @Sendable (String) -> Void) async throws {
-        switch await store.access() {
+        let access = await store.access()
+        try Task.checkCancellation()
+        switch access {
         case .full: return
         case .unasked:
             say("Morse needs Calendar access to answer this. macOS asks once.")
