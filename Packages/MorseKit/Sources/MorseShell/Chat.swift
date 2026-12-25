@@ -242,7 +242,7 @@ public enum Chat {
             return Self.label(start, now: now, calendar: calendar)
         }
         let said = history.filter(\.isAssistant)
-        let room = live == nil ? shown : shown - 1
+        let room = live == nil && unsaved == nil ? shown : shown - 1
         var kept = Array(said.prefix(room))
         // A long discussion of a drawing doesn't push the drawing itself out of the card.
         if kept.last?.aboutDrawing == true, let drawing = said.dropFirst(room).first(where: { $0.visual != nil }) {
@@ -251,7 +251,7 @@ public enum Chat {
         let newest = history.first(where: \.isAssistant)?.id
         for entry in kept.reversed() {
             let current =
-                live == nil && entry.id == newest && entry.id == choices?.entry
+                live == nil && unsaved == nil && entry.id == newest && entry.id == choices?.entry
                 && answerable(entry, now: now)
             let offered = current ? choices : nil
             var reply = entry.answer.flatMap { $0.isEmpty ? nil : $0 }
@@ -272,6 +272,9 @@ public enum Chat {
                     live: true, progress: live.progress, fullTyping: live.fullTyping, driving: live.driving,
                     corrections: live.corrections)
             )
+        } else if var unsaved {
+            unsaved.day = label(for: now)
+            turns.append(unsaved)
         }
         var visible = Array(turns.suffix(shown))
         if let index = visible.lastIndex(where: { $0.visual != nil }), let visual = visible[index].visual {

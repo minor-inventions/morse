@@ -71,7 +71,7 @@
                 model.chatFollowsRun = true
                 guard let old = model.doing.session.runningID,
                     model.doing.reply("Can you draw that?", to: old, allowed: { true }),
-                    model.doing.session.runningID != old, model.doing.drawing
+                    model.doing.session.runningID != old, model.doing.request?.isRunning == true
                 else { throw VisualError.invalid }
                 for _ in 0..<100 where model.doing.session.phase.isRunning {
                     try await Task.sleep(for: .milliseconds(10))  // timing-ok: capped fixture wait
@@ -268,7 +268,7 @@
                 try await Task.sleep(for: .milliseconds(10))
             }
             guard model.recent.entries.first?.visual?.flow.revision != revision,
-                model.doing.recovery == nil
+                model.doing.request?.recovery == nil
             else { throw VisualError.invalid }
             try await capture("retried")
         }
@@ -365,9 +365,8 @@
             model.pill.reduceOverride = nil
             model.chatOpen = true
             model.chatFollowsRun = true
-            model.doing.record = (
-                Chat.Live(id: model.recent.nextID, request: "How does a wing create lift?", steps: []), nil
-            )
+            model.doing.request = Chat.Request(
+                .task, "How does a wing create lift?", id: model.recent.nextID)
             session.preview(.thinking("How does a wing create lift?"))
             model.showPill()
             try await Task.sleep(for: .milliseconds(300))

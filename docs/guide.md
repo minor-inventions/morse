@@ -606,7 +606,7 @@ In Background mode, click the step count to see earlier actions above it. Click 
 to fold them. When Morse replies, the steps fold into a gray activity line below the reply.
 Actions allowed through a countdown stay visible there. The countdown records an attempt,
 so check the reply for the outcome. “Waiting for your reply” means Morse needs an answer.
-Stopped tasks stay gray and failures are amber. With history on, new stopped and failed requests
+Stopped tasks stay gray and failures are amber. With history on, new stopped and failed tasks
 keep that status in local history.
 
 **Stopping from chat.** Click the square beside the message field to stop a reply.
@@ -614,6 +614,13 @@ Once Morse starts taking steps, **Stop** moves to the activity line above the fi
 For a drawing, click **Stop** or **Stop edit** in the drawing turn. The previous drawing
 stays available if you stop an edit. “Stopping…” means Morse is still finishing cancellation.
 Stopping keeps your unsent draft and does not undo actions already taken in other apps.
+If you start dictating or ask for something new while a task is working, the task stops and
+stays in the chat as stopped, with its steps.
+
+**When a question gets no answer.** If Morse can’t answer, or won’t because a password field is
+in front, your question stays in the card with the reason until you send something else or close
+the card. The same goes for a drawing that fails, and when Morse asks which part of a drawing you
+mean. Morse doesn’t save these in history or send them with later requests.
 
 **Recovering in chat.** After stopping a partial text reply with the square, click
 **Continue** to send the question and partial answer to the same assistant for more text.

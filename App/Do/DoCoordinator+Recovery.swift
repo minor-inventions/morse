@@ -4,7 +4,7 @@ import MorseShell
 
 extension DoCoordinator {
     var currentRecovery: Chat.Recovery? {
-        guard let model, let recovery, let entry = recoverable(recovery, in: model),
+        guard let model, let recovery = request?.recovery, let entry = recoverable(recovery, in: model),
             recovery.matches(entry, generation: model.assistant.selectionRevision)
         else { return nil }
         if case .edit(let revision, _) = recovery.kind, editableRevision != revision { return nil }
@@ -18,10 +18,8 @@ extension DoCoordinator {
     }
 
     func resumeText(_ recovery: Chat.Recovery, item: RecentDictations.Entry, model: AppModel) {
-        guard let planner else { return }
+        guard let planner, let run = begin(.continuing, "Continue", model: model) else { return }
         drive = false
-        continuing = true
-        record = nil
         model.chatFollowsRun = true
         session.answer("Continue") { [weak self, weak model] in
             guard let self, let model, currentRecovery == recovery, VisualSession.maySend(),
@@ -35,7 +33,7 @@ extension DoCoordinator {
                 }
                 return "Couldn’t continue the reply."
             }
-            self.recovery = nil
+            end(.finished(tail), run: run)
             if model.keepHistory { model.saveHistory() }
             return tail
         }

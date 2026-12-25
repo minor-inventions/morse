@@ -17,7 +17,7 @@ extension Chat {
             /// drawing, it's a question.
             public init(_ intent: AssistantIntent?) {
                 switch intent {
-                case .local, .review, .act, .continueAction: self = .text
+                case .local, .review, .act, .continueAction: self = .task
                 case .draw: self = .drawing(.draw)
                 case .edit: self = .drawing(.edit)
                 case .answer, .followUp, .clarify, nil: self = .text
@@ -36,7 +36,7 @@ extension Chat {
 
             /// A drawing control's reply. The drawing already shows a change, so only a question needs the card.
             public static func control(_ reply: String) -> Ending {
-                .finished(reply)
+                reply.hasPrefix(VisualPartEdits.whichPart) ? .shown(reply) : .finished(reply)
             }
         }
 
@@ -84,7 +84,8 @@ extension Chat {
             let interruption: RecentDictations.Interruption?
             switch ending {
             case .failed(let why): (reply, interruption) = (why, .failed)
-            case .finished, .stopped, .shown, nil: return nil
+            case .shown(let words): (reply, interruption) = (words, nil)
+            case .finished, .stopped, nil: return nil
             }
             return Turn(
                 id: "\(turn.id)", request: turn.request, steps: turn.steps, reply: reply,

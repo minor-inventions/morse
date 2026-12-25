@@ -12,7 +12,13 @@ extension DoCoordinator {
 
     /// Milliseconds and outcomes only, never what was said or done; kept (notice), so a
     /// request can be read back after the fact.
-    func logTimings(_ phase: AgentSession.Phase, visual: Bool) {
+    func logTimings(_ phase: AgentSession.Phase) {
+        // A drawing, or a question that got no answer: its own trace says what came of it.
+        let visual =
+            switch (request?.kind, request?.ending) {
+            case (.text, .finished), (.task, _), (.continuing, _), (nil, _): false
+            case (.text, _), (.drawing, _): true
+            }
         if !visual, let trace = assistantTrace {
             switch phase {
             case .acting: break

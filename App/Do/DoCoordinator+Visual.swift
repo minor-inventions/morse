@@ -6,25 +6,26 @@ import MorseVisuals
 extension DoCoordinator {
     /// Never forward a saved drawing after a relaunch, a credential change or Clear.
     func resetVisuals() {
-        recovery = nil
-        if continuing { session.dismiss() }
         refinement?.cancel()
         conversation = VisualConversation()
         canvas.editing = nil
         canvas.diagnostic = nil
         canvas.close()
-        if drawing {
-            record = nil
+        // A task under way goes on, and becomes a new entry when it ends.
+        if request?.takesReplies == true { return }
+        let running = request?.isRunning == true
+        request = nil
+        if running {
             visuals.stop()
             session.dismiss()
         }
     }
 
     /// A question about the drawing is part of the chat, like any other. It never replaces the drawing.
-    func showDrawingReply(_ question: String, _ reply: String, revision: UUID, namedPart: String? = nil) {
+    func showDrawingReply(
+        _ question: String, _ reply: String, revision: UUID, namedPart: String? = nil, route: RequestRoute? = nil
+    ) {
         guard editableRevision == revision, let model else { return }
-        let route = record?.turn.requestRoute
-        record = nil
         conversation.record(question, answer: reply, revision: revision, namedPart: namedPart)
         model.recent.add(
             question, app: "Morse", answer: reply, steps: [], requestRoute: route, aboutDrawing: true)
@@ -89,10 +90,7 @@ extension DoCoordinator {
             if let name = canvas.editedPart, let revision = inline?.revision, canvas.current?.revision == revision {
                 conversation.edited(name, revision: revision)
             }
-            lastSaid = nil
-            choices = nil
-            drawing = true
-            record = nil
+            guard let run = begin(.text, text, model: model, isLocal: true) else { return false }
             let generation = model.assistant.selectionRevision
             let asked = canvas.onScreen
             session.answer(text) { [weak self, weak model] in
@@ -103,7 +101,11 @@ extension DoCoordinator {
                     let last, last.flow.revision == flow.revision, flow.revision == self?.editableRevision,
                     last.provider == planner.provider, last.model == planner.model,
                     let stages = flow.scene?.narration, let index = canvas.frame.focus
-                else { return response }
+                else {
+                    // Asked why, the part's own caption is all there is.
+                    self?.end(self?.canvas.askingWhy == true ? .shown(response) : .control(response), run: run)
+                    return response
+                }
                 var notes = stages
                 if let scene = flow.scene { notes += canvas.frame.edits.notes(scene) }
                 if let sim = flow.scene?.simulation {
@@ -119,9 +121,16 @@ extension DoCoordinator {
                     canvas.onScreen.stillAnswers(asked)
                         && model?.assistant.selectionRevision == generation && allowed()
                 }
-                guard !Task.isCancelled, canvas.onScreen.stillAnswers(asked) else { return "Stopped" }
+                guard !Task.isCancelled, canvas.onScreen.stillAnswers(asked) else {
+                    return Self.drawingChanged
+                }
                 trace.event(.generation, answer == nil ? .unavailable : .accepted)
-                if let answer { self?.showDrawingReply(text, answer, revision: flow.revision) }
+                if let answer {
+                    self?.end(.finished(answer), run: run)
+                    self?.showDrawingReply(text, answer, revision: flow.revision)
+                } else {
+                    self?.end(.shown(response), run: run)
+                }
                 canvas.frame.explanation = answer
                 return answer ?? response
             }
@@ -133,7 +142,8 @@ extension DoCoordinator {
 
     func renderVisual(
         _ text: String, fromChat: Bool, model: AppModel, planner: any Planner,
-        route: VisualRoute, decision: RequestRoute, retry: UUID? = nil, allowed: @escaping @MainActor () -> Bool
+        route: VisualRoute, decision: RequestRoute, retry: UUID? = nil, handing answer: UUID? = nil,
+        allowed: @escaping @MainActor () -> Bool
     ) -> Bool {
         let history = model.recent
         // A retry already names its drawing, however long ago it was made.
@@ -143,11 +153,10 @@ extension DoCoordinator {
         let inline = context == .drawing && last?.flow.revision == editableRevision ? last?.flow : nil
         let diagnostics = model.diagnostics
         let entry: VisualRoute.Entry = fromChat ? .chat : .shortcut
+        guard let run = begin(.drawing(route), text, model: model, route: decision, handing: answer) else {
+            return false
+        }
         drive = false
-        choices = nil
-        lastSaid = nil
-        drawing = true
-        drawingRoute = route
         canvas.failedEdit = false
         if route == .edit, fromChat, let inline {
             canvas.comparison = InlineComparison()
@@ -159,17 +168,18 @@ extension DoCoordinator {
         } else {
             canvas.editing = nil
         }
-        record = (Chat.Live(id: history.nextID, request: text, steps: []), nil)
-        record?.turn.requestRoute = decision
         let generation = model.assistant.selectionRevision
         session.answer(text) { [weak self, weak model] in
             let trace = diagnostics.begin(
                 route: route, chat: fromChat, provider: planner.provider, model: planner.model)
             defer { trace.finish(.stopped) }
-            guard let self, let model, model.assistant.selectionRevision == generation else { return "Stopped" }
+            guard let self, let model else { return "Stopped" }
+            guard model.assistant.selectionRevision == generation else { return Self.drawingChanged }
             if route == .clarify {
-                trace.finish(.clarification);
-                return "Do you mean the drawing or an action on your Mac? Please name the target."
+                trace.finish(.clarification)
+                let question = "Do you mean the drawing or an action on your Mac? Please name the target."
+                end(.shown(question), run: run)
+                return question
             }
             let focus = canvas.current?.revision == last?.flow.revision ? canvas.frame.focus : nil
             let selectedPart = focus.flatMap { index -> String? in
@@ -193,18 +203,20 @@ extension DoCoordinator {
                 }
                 guard !Task.isCancelled, model.assistant.selectionRevision == generation,
                     Chat.drawing(in: model.recent.entries)?.visual.flow.revision == revision
-                else { return "Stopped" }
+                else { return Self.drawingChanged }
                 trace.event(.generation, answer == nil ? .unavailable : .accepted)
                 trace.finish(answer == nil ? .degraded : .playback)
                 if let answer {
+                    end(.finished(answer), run: run)
                     let subject =
                         fromChat && context == .drawing && focus == nil
                         ? VisualGuide.subject(in: last.flow, question: text, previous: conversation.topic) : nil
-                    showDrawingReply(text, answer, revision: revision, namedPart: subject?.name)
+                    showDrawingReply(text, answer, revision: revision, namedPart: subject?.name, route: decision)
                     if let subject, canvas.comparison.isCurrent, !canvas.floating {
                         canvas.emphasis = (revision, subject.part, .now)
                     }
                 }
+                if answer == nil { end(.shown(last.flow.summary), run: run) }
                 return answer ?? last.flow.summary
             }
             if route == .edit && (last == nil || last?.flow.revision != editableRevision) {
@@ -273,13 +285,13 @@ extension DoCoordinator {
                 guard visual.commit(text, into: &model.recent, requestRoute: decision) else {
                     trace.event(.delivery, .stale)
                     trace.finish(.failed)
-                    work.cancel(); return "The drawing changed. Please try again."
+                    work.cancel(); return Self.drawingChanged
                 }
                 canvas.editing = nil
                 trace.capture(visual.flow)
                 trace.event(.delivery, .accepted)
                 trace.finish(.committed, kind: visual.flow.scene?.kind)
-                record = nil
+                end(.finished(visual.flow.summary), run: run)
                 canvas.diagnostic = (visual.flow.revision, trace)
                 conversation.bind(
                     visual, replacing: route == .edit ? last?.flow.revision : nil, edit: route == .edit ? text : nil,
@@ -361,18 +373,14 @@ extension DoCoordinator {
                     let entry = Chat.drawing(in: history.entries)?.entry
                 {
                     canvas.failedEdit = true
-                    recovery = .init(entry: entry.id, generation: generation, kind: .edit(editing.revision, text))
-                    record = nil
-                    refresh()
-                    if why != "I couldn’t finish that drawing. Try again." {
-                        model.pill.model.recoveryNotice = why
-                    }
+                    request?.recovery = .init(
+                        entry: entry.id, generation: generation, kind: .edit(editing.revision, text))
                 }
                 trace.event(.delivery, .rejected); trace.finish(.failed); return why
             case .route:
                 trace.finish(.clarification);
                 return "Please describe a new diagram. This model can’t use the previous drawing."
-            case .stopped: return "Stopped"
+            case .stopped: return Self.drawingChanged
             }
         }
         return true
