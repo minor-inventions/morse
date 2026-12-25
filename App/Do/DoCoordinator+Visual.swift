@@ -348,9 +348,7 @@ extension DoCoordinator {
                     self.canvas.diagnostic = (improved.flow.revision, trace)
                     self.conversation.bind(improved, replacing: visual.flow.revision)
                     if model.keepHistory { model.saveHistory() }
-                    if self.canvas.current?.revision == visual.flow.revision, self.canvas.frame.image == nil {
-                        self.canvas.update(improved.flow)
-                    }
+                    if self.canvas.current?.revision == visual.flow.revision { self.canvas.update(improved.flow) }
                 }
                 if route == .draw, VisualRoute.lessonRequested(text),
                     let response = canvas.command("Start the lesson", fromChat: fromChat, inline: visual.flow)

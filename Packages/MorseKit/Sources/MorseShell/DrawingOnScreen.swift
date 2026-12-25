@@ -35,12 +35,14 @@ public struct DrawingOnScreen: Equatable, Sendable {
     /// Whether a background improvement may replace `drawing`, in history and on screen alike.
     /// `cue` is the one from when `drawing` was first shown.
     public func mayImprove(_ drawing: VisualAttachment, since cue: UUID) -> Bool {
-        if revision == drawing.flow.revision, inLesson { return false }
+        if revision == drawing.flow.revision, asking || inLesson || illustrated { return false }
         return drawing.flow.scene?.program == nil || self.cue == cue
     }
 
-    /// Whether an answer about what was on screen at `asked` still applies.
+    /// Whether an answer about what was on screen at `asked` still applies. Turning, zooming or
+    /// scrubbing the drawing only changes `cue`, so it does.
     public func stillAnswers(_ asked: Self) -> Bool {
-        revision != nil && revision == asked.revision && cue == asked.cue
+        revision != nil && revision == asked.revision && part == asked.part && inputs == asked.inputs
+            && touring == asked.touring
     }
 }
