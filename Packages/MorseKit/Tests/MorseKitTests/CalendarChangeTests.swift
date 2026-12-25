@@ -39,6 +39,7 @@ struct CalendarChangeTests {
             "do I have a meeting with Ana and Ben tomorrow", "do i have a meeting with ana and ben tomorrow",
             "do i have a meeting with ana and ben the day after tomorrow", "what's on monday and what's on the 5th",
             "do I have a meeting and a call tomorrow",
+            "Am I free tomorrow between two and three my time?",
         ] {
             #expect(CalendarQuestion.onlyAsks(task), "\(task)")
         }

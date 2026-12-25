@@ -58,8 +58,8 @@ import Testing
         }
         let told = AppControls.telling(boxes, by: [word("Trip", 60, 0), word("Tickets", 84, 24)])
         #expect(told.map(\.beside) == [["Trip"], ["Tickets"]])
-        // Its title starts over the child's box.
-        #expect(AppControls.telling(boxes, by: [word("Trip", 32, 0)]).map(\.beside) == [["Trip"], []])
+        // Right over the child's box, it could be either's.
+        #expect(AppControls.telling(boxes, by: [word("Trip", 32, 0)]).map(\.beside) == [[], []])
     }
 
     @Test("A card's title level with another card's button names neither")
@@ -68,6 +68,10 @@ import Testing
             control($0 + 1, "Add to cart", CGRect(x: $1.0, y: $1.1, width: 90, height: 24))
         }
         #expect(AppControls.telling(buttons, by: [word("Mug", 0, 40)]).map(\.beside) == [[], []])
+        let columns = [(0.0, 40.0), (112, 64)].enumerated().map {
+            control($0 + 1, "Add to cart", CGRect(x: $1.0, y: $1.1, width: 90, height: 24))
+        }
+        #expect(AppControls.telling(columns, by: [word("Lamp", 112, 40)]).map(\.beside) == [[], []])
     }
 
     @Test("Another control's label tells twins apart; names of their own and passwords are left alone")

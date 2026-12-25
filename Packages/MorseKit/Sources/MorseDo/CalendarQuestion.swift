@@ -24,17 +24,14 @@ public enum CalendarQuestion {
         return line
     }
 
-    /// Whether the words only ask about the calendar, so nothing may be changed for them. Something to do that's
-    /// joined on ("and push the last one back") makes it a task. It has to read as one: a name or a day after an
-    /// "and" is more of the question, and so is anything unclear.
+    /// Whether the words only ask about the calendar, so nothing may be changed for them. A verb that changes
+    /// things, joined on ("and push the last one back"), makes it a task. Anything else stays a question: a
+    /// change it did ask for is then refused, which is better than one it didn't.
     public static func onlyAsks(_ task: String) -> Bool {
-        asks(task) && !task.lowercased().contains(joined)
-    }
-
-    /// "and" with a verb that changes things, or with any word that takes an object ("and push the last one"),
-    /// other than one that goes on asking ("and is the", "and on the 5th").
-    private static var joined: Regex<Substring> {
-        /\b(?:and|then|also)\s+(?:(?:then|also|please)\s+)*(?:(?:add|put|move|schedule|reschedule|push|shift|cancel|delete|remove|invite|email|send|tell|remind|create|make|set|accept|decline|rename)\b|(?!(?:on|at|in|from|for|with|after|before|until|by|about|during|whats|what|when|where|which|who|how|is|are|am|do|does|did|will|have|has|any|all|an?|the|my|our|this|that|next|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b)[a-z]+\s+(?:it|them|me|that|those|my|our|an?|the(?!\s+(?:day|week|month|morning|afternoon|evening|weekend|next|following|\d)))\b)/
+        asks(task)
+            && !task.lowercased().contains(
+                /\b(?:and|then|also)\s+(?:(?:then|also|please)\s+)*(?:add|put|move|schedule|reschedule|push|shift|nudge|bump|change|cancel|delete|remove|invite|email|message|send|tell|remind|create|make|set|accept|decline|rename)\b/
+            )
     }
 
     /// Whether the words are one plain question about the user's own calendar. Its events go to
