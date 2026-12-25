@@ -25,18 +25,23 @@ extension SafetyGate {
             let held = await targets.text(pid: pid)
             return !Self.takes(text, role: focus.role, label: focus.label, empty: held?.isEmpty == true)
         case .press(let chord):
-            if Self.getsAbout(chord) { return false }
-            guard chord.modifiers.isEmpty, chord.key == "return", let pid = observation.pid,
-                let focus = await targets.focus(pid: pid)
-            else { return true }
+            var focus: ScreenReader.Hit?
+            if let pid = observation.pid { focus = await targets.focus(pid: pid) }
+            if Self.getsAbout(chord) {
+                // On a slider or an open choice, an arrow sets another value.
+                return Self.steps.contains(chord.key) && Self.stepped.contains(focus?.role ?? "")
+            }
+            guard chord.modifiers.isEmpty, chord.key == "return", let focus else { return true }
             return !Self.finds(focus.role, focus.label)
         case .drag, .calendar(.add), .calendar(.move), .open(.gmail(.draft)), .open(.mail): return true
+        case .open(.web(let url)): return GmailLink.drafts(url)
         case .move, .scroll, .focus, .open, .wait, .say, .show, .ask, .done, .calendar: return false
         }
     }
 
     /// What to count down before ticking a named box or option: it may only filter what's shown ("Under
-    /// $20"), or it may be a setting, and its name doesn't say which.
+    /// $20"), or it may be a setting, and its name doesn't say which. Nor does a long name that starts with a
+    /// word like "Book" or "Report".
     func unsure(_ command: AgentCommand, on observation: Sight) async -> Confirmation? {
         let role: String, label: String?, place: CGRect
         switch command {
@@ -51,7 +56,10 @@ extension SafetyGate {
         default: return nil
         }
         // One with no name counts down already, as in a task.
-        guard ["AXCheckBox", "AXRadioButton"].contains(role), let label, !label.isEmpty else { return nil }
+        guard let label, !label.isEmpty,
+            ["AXCheckBox", "AXRadioButton"].contains(role)
+                || Self.commands.contains(role) && Self.words(label).first.map(Self.verbs.contains) == true
+        else { return nil }
         return Confirmation(target: label, source: "rules", place: place, app: observation.app ?? "")
     }
 
@@ -59,15 +67,31 @@ extension SafetyGate {
     /// about what it opens ("Your order has shipped"): only one that is itself the change counts.
     static func changes(role: String, label: String) -> Bool {
         if ["AXSwitch", "AXSlider", "AXIncrementor"].contains(role) { return true }
-        let words = label.lowercased().split(whereSeparator: { !$0.isLetter })
-        if let first = words.first, words.count <= 3, verbs.contains(first) { return true }
-        return ["AXButton", "AXMenuItem"].contains(role) && ConsequentialLabel.matches(label)
+        let words = words(label)
+        guard let first = words.first else { return false }
+        if verbs.contains(first), words.count <= 3 { return true }
+        guard commands.contains(role) else { return false }
+        // "Save changes to profile" is one however long; "Orders" only names a place, and a task's rules
+        // still count down on it.
+        return plain.contains(first) || ConsequentialLabel.matches(label) && !verbs.isDisjoint(with: words)
     }
+
+    private static func words(_ label: String) -> [Substring] {
+        label.lowercased().split(whereSeparator: { !$0.isLetter })
+    }
+
+    private static let commands: Set<String> = ["AXButton", "AXMenuItem"]
+    /// What an arrow key sets when it has focus, and those keys.
+    private static let stepped: Set<String> = [
+        "AXSlider", "AXIncrementor", "AXRadioButton", "AXPopUpButton", "AXComboBox", "AXSwitch",
+    ]
+    private static let steps: Set<String> = ["left", "right", "up", "down", "home", "end", "pageup", "pagedown"]
 
     /// Typing changes nothing in a field that searches, or in an empty one-line field. Anywhere else it
     /// adds to or replaces what the user wrote.
     private static func takes(_ text: String, role: String, label: String, empty: Bool) -> Bool {
-        if tabsAway(text) { return false }
+        // A tab moves on, and the rest lands in a field nobody checked.
+        if text.contains("\t") { return false }
         if finds(role, label) { return true }
         return textRoles.contains(role) && role != "AXTextArea" && empty && !text.contains(where: \.isNewline)
     }
@@ -86,6 +110,12 @@ extension SafetyGate {
             .contains(chord.written)
     }
 
+    /// The verbs that are nothing else, so a button starting with one does it.
+    private static let plain: Set<Substring> = [
+        "accept", "allow", "apply", "approve", "archive", "buy", "confirm", "create", "decline", "delete", "disable",
+        "discard", "enable", "erase", "install", "publish", "purchase", "reject", "remove", "rename", "revoke", "save",
+        "send", "submit", "subscribe", "unfollow", "uninstall", "unsubscribe", "upload",
+    ]
     private static let verbs: Set<Substring> = [
         "accept", "add", "allow", "apply", "approve", "archive", "block", "book", "buy", "clear", "confirm",
         "create", "decline", "delete", "disable", "discard", "enable", "erase", "follow", "grant", "install", "join",

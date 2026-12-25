@@ -10,7 +10,8 @@ import Testing
 @Suite struct AnswerExecutorTests {
     private struct Focus: TargetReader {
         var role = "", label = "", held: String?
-        func hit(at point: CGPoint) async -> ScreenReader.Hit? { nil }
+        var under: ScreenReader.Hit?
+        func hit(at point: CGPoint) async -> ScreenReader.Hit? { under }
         func focus(pid: Int32) async -> ScreenReader.Hit? {
             role.isEmpty ? nil : ScreenReader.Hit(role: role, label: label, window: "", pid: pid, own: true)
         }
@@ -23,7 +24,8 @@ import Testing
         ("button", "Save", nil), ("link", "Delete account", nil), ("checkbox", "Only in stock", "0"),
         ("text field", "Search mail", "train"), ("text field", "Name", "Rosa"), ("text field", "Name", ""),
         ("text area", "Message", ""), ("tab", "Orders", nil), ("button", "Next page", nil),
-        ("switch", "Dark mode", "0"),
+        ("switch", "Dark mode", "0"), ("button", "Save changes to profile", nil), ("button", "Orders", nil),
+        ("button", "Report on the winter tides", nil),
     ]
     private static let sight = Sight(
         app: "Mail", pid: 1, picture: .init(jpeg: Data(), geometry: FrameGeometry(pixels: area.size, display: area)),
@@ -63,17 +65,31 @@ import Testing
         arguments: [
             "press #2", "press #4", "press #5", "press #13", #"type #8 "x""#, #"type #10 "x""#, #"type "x""#,
             "press cmd+x", "press cmd+v", "press cmd+z", "press cmd+w", "press delete", "press cmd+return",
-            "press return", "drag 1 1 9 9", #"open "mailto:ana@example.com""#, #"calendar add "Trip" today"#,
+            "press return", "press #14", "drag 1 1 9 9", #"type #7 "leeds\tx""#,
+            #"open "https://mail.google.com/mail/u/0/?view=cm&fs=1&to=ana%40example.com""#,
+            #"open "https://mail.google.com/mail/u/0/#inbox?compose=new""#, #"open "mailto:ana@example.com""#,
+            #"calendar add "Trip" today"#,
         ])
     func changesNothing(_ line: String) async throws { #expect(try await ask(line) == (false, false)) }
 
     @Test(
         "What may only look risky waits on the countdown",
-        arguments: ["press #3", "press #6", "press #11", "click 5 5"])
+        arguments: ["press #3", "press #6", "press #11", "press #15", "press #16", "click 5 5"])
     func countsDown(_ line: String) async throws {
         #expect(try await ask(line) == (true, true))
         // Stopped there, the run ends: it doesn't look for another way.
         await #expect(throws: AgentError.stopped) { try await ask(line, stopped: true) }
+    }
+
+    @Test("A switch is refused by its place as by its number, and an arrow never sets a slider")
+    func settings() async throws {
+        let toggle = ScreenReader.Hit(role: "AXSwitch", label: "Dark mode", window: "", pid: 1)
+        #expect(try await ask("click 5 5", focus: Focus(under: toggle)) == (false, false))
+        for role in ["AXSlider", "AXRadioButton", "AXPopUpButton"] {
+            #expect(try await ask("press right", focus: Focus(role: role, label: "Volume")).ran == false)
+        }
+        #expect(try await ask("press right", focus: Focus(role: "AXWebArea")) == (true, false))
+        #expect(try await ask("press tab", focus: Focus(role: "AXSlider", label: "Volume")) == (true, false))
     }
 
     @Test("Typing goes where it searches, never into what the user wrote")

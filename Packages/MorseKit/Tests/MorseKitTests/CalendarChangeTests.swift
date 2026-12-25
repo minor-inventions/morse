@@ -31,6 +31,16 @@ struct CalendarChangeTests {
         return (effect, readout.text)
     }
 
+    @Test("A question about the calendar only looks; one that also asks for a change doesn't")
+    func onlyAsks() {
+        for task in ["what's on tomorrow?", "when am I free Thursday", "show my meetings today and tomorrow"] {
+            #expect(CalendarQuestion.onlyAsks(task), "\(task)")
+        }
+        for task in ["show my meetings and move the last one", "move my meeting to noon", "add lunch to my calendar"] {
+            #expect(!CalendarQuestion.onlyAsks(task), "\(task)")
+        }
+    }
+
     @Test func addPutsAnEventWithNoInviteesAtTheTimeSaid() async throws {
         let store = FakeCalendar()
         let desk = Self.desk(store)

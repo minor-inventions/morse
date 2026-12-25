@@ -1361,7 +1361,7 @@ Morse goes online for these purposes:
   controls (their names, values and places, and the text beside ones that share a name or have none; a password
   field's place only, never its name or contents), the title of the window you asked from, and the
   steps taken so far, with the controls and text that appeared or went in that app's window after
-  each, once per look, only while the request runs.
+  each and its title when that changed, once per look, only while the request runs.
   If you choose a thinking effort, Morse sends that level with each planning request to
   your selected provider. Changing the level itself sends nothing. A
   follow-up within 10 minutes carries up to three earlier requests, your corrections

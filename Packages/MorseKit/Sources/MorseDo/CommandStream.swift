@@ -121,7 +121,9 @@ struct ReplyTally {
     var onlySpoke: Bool { commands > 0 && spoke == lines }
     private var spoke = 0
 
-    private var needsSettle = false
+    private var needsSettle = false { didSet { if needsSettle { changed = true } } }
+    /// A step may have changed the screen, whether or not a `wait` has let it settle since.
+    private(set) var changed = false
 
     func settleTarget(_ sight: Sight) -> Sight? {
         guard needsSettle else { return nil }

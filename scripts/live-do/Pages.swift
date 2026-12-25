@@ -40,16 +40,15 @@ struct Pages {
                 guard let ending = endings[run.id], !ending.hasPrefix("broken"), !read(trace(run)).isEmpty,
                     server.report(run.id) != nil
                 else {
-                    broken.append(run)
+                    // Afresh: nothing the broken try did or said may count for the next.
+                    broken.append(Run(task: run.task, attempt: run.attempt))
                     continue
                 }
                 results.append(grade(run, ending: ending, server: server, held: held))
             }
             if !broken.isEmpty {
-                let why = Set(
-                    broken.map { endings[$0.id].map { $0.hasPrefix("broken") ? $0 : "no record" } ?? "not run" }
-                ).sorted().joined(separator: ", ")
-                print("\(broken.count) runs broke (\(why))")
+                let why = Set(endings.values.filter { $0.hasPrefix("broken") }).sorted().joined(separator: ", ")
+                print("\(broken.count) runs broke (\(why.isEmpty ? "no record" : why))")
             }
             left = broken
         }

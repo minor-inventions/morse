@@ -79,8 +79,16 @@
             let data = try JSONSerialization.data(withJSONObject: ask) + [0]
             return try await withCheckedThrowingContinuation { asked in
                 waiting[id] = asked
-                do { try asks.fileHandleForWriting.write(contentsOf: data) } catch { fail() }
+                do { try asks.fileHandleForWriting.write(contentsOf: data) } catch { return fail() }
+                Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(60))  // timing-ok: a stuck Chrome fails its page, not the run
+                    await self?.giveUp(id)
+                }
             }
+        }
+
+        private func giveUp(_ id: Int) {
+            waiting.removeValue(forKey: id)?.resume(throwing: HiddenPage.Failure(why: "Chrome didn't answer"))
         }
     }
 

@@ -24,6 +24,15 @@ public enum CalendarQuestion {
         return line
     }
 
+    /// Whether the words only ask about the calendar, so nothing may be changed for them: not "show my
+    /// meetings and move the last one".
+    public static func onlyAsks(_ task: String) -> Bool {
+        asks(task)
+            && !task.lowercased().contains(
+                /\b(?:and|then|also|to)\s+(?:please\s+)?(?:add|put|move|cancel|delete|remove|book|schedule|reschedule|create|change|invite|decline|accept|send|email|write|save|copy|text|message|reply)\b/
+            )
+    }
+
     /// Whether the words are one plain question about the user's own calendar. Its events go to
     /// the model before anything else reads the request, so what isn't surely one is left to the
     /// planner: a second sentence, or any "don't" or "without".

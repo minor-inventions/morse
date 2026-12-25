@@ -301,11 +301,11 @@ public enum PlannerPrompt {
     }
 
     /// `text field "To" = "sam@"`, `checkbox "Star" = "0" beside "Field Notes", "The September letter"`.
-    static func name(_ control: AppControl, value shown: Bool = true) -> String {
+    static func name(_ control: AppControl, value shown: Bool = true, beside told: Bool = true) -> String {
         var line = control.role
         if let label = control.label { line += " " + quoted(label) }
         if shown, let value = control.value, !value.isEmpty { line += " = " + quoted(value) }
-        return line + beside(control)
+        return told ? line + beside(control) : line
     }
 
     private static func beside(_ control: AppControl) -> String {

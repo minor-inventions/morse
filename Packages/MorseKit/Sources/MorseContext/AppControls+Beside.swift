@@ -14,7 +14,8 @@ extension AppControls {
 
     /// `controls`, each one that shares its name with another ("Star" on every row, "Add to cart" under
     /// every product), or has none, with the text that's its own: what tells a person which is which.
-    /// A piece of text belongs to the nearest of them. Labels come before what they label, so text
+    /// A piece of text belongs to the nearest of them, or to none when it's under one and could as well
+    /// head the next: a wrong name is worse than no name. Labels come before what they label, so text
     /// under a control counts as three times as far. A control inside a named one (a tab's Close, a row's
     /// Star) is told by that name alone, and a name around several of them tells none apart.
     public static func telling(_ controls: [AppControl], by words: [Word]) -> [AppControl] {
@@ -42,9 +43,11 @@ extension AppControls {
                     }
                     continue
                 }
-                let nearest = group.map { ($0, distance(from: controls[$0].frame, to: word.frame)) }
-                    .min { $0.1 < $1.1 }
-                if let (index, distance) = nearest { own[index, default: []].append((word.text, distance)) }
+                let near = group.map { ($0, distance(from: controls[$0].frame, to: word.frame)) }.sorted { $0.1 < $1.1 }
+                guard let (index, distance) = near.first else { continue }
+                let heads = near.dropFirst().first { controls[$0.0].frame.minY >= word.frame.maxY }
+                if word.frame.minY >= controls[index].frame.maxY, let heads, heads.1 < distance * 2.5 { continue }
+                own[index, default: []].append((word.text, distance))
             }
             for (index, word) in within { told[index].beside = [word.text] }
             for (index, texts) in own where within[index] == nil {

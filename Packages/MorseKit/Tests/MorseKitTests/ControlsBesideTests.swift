@@ -40,6 +40,17 @@ import Testing
         #expect(AppControls.telling(buttons, by: words).map(\.beside) == [["$30", "Lamp"], ["$8", "Mug"]])
     }
 
+    @Test("A title just under one card's button and well above its own is given to neither")
+    func ambiguous() {
+        let buttons = [20, 130].enumerated().map {
+            control($0 + 1, "Add to cart", CGRect(x: 0, y: CGFloat($1), width: 90, height: 24))
+        }
+        let told = AppControls.telling(buttons, by: [word("Mug", 0, 54)])
+        #expect(told.map(\.beside) == [[], []])
+        // A caption right under its own icon still names it.
+        #expect(AppControls.telling(buttons, by: [word("Mug", 0, 46)]).map(\.beside) == [["Mug"], []])
+    }
+
     @Test("Another control's label tells twins apart; names of their own and passwords are left alone")
     func others() {
         let told = AppControls.telling(
