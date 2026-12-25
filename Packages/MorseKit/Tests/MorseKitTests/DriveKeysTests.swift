@@ -93,7 +93,7 @@ private final class FakeMac: TargetReader, WindowFinder, ControlActing {
                 self.state.withLock { $0.frontRead = true }
                 self.now(.front)
                 return 42
-            }, say: { _ in })
+            }, prompted: { false }, say: { _ in })
         return GatedExecutor(mac, gate: SafetyGate(decisions: Decisions(model: nil), targets: self)) { _ in true }
     }
 
