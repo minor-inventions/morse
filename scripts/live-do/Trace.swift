@@ -154,7 +154,7 @@ enum Trace {
                         + (gaps.isEmpty ? "" : " (missing: \(gaps))"))
             case "ran", "refused", "unreadable":
                 Swift.print("    +\(at) \(step): \(line["line"] as? String ?? "") → \(line["result"] as? String ?? "")")
-            case "heard", "answer": Swift.print("    \(step): \(line["line"] as? String ?? "")")
+            case "heard", "answer", "offer": Swift.print("    \(step): \(line["line"] as? String ?? "")")
             case "request", "first_text", "reply_end": break  // The times are in the table.
             default: Swift.print("    +\(at) \(step)")
             }
@@ -194,13 +194,26 @@ enum Trace {
 
     /// What Morse said and showed, for the grade.
     static func hear(_ lines: [[String: Any]], into world: inout World) {
-        let answers = lines.filter { $0["step"] as? String == "answer" }.compactMap { $0["line"] as? String }
-        let ran = lines.filter { $0["step"] as? String == "ran" }.compactMap { $0["line"] as? String }
-        let words = ran.filter { line in ["say ", "ask ", "done "].contains { line.hasPrefix($0) } }
-        world.said = (words + answers).joined(separator: "\n")
-        world.asked = words.contains { $0.hasPrefix("ask ") } || answers.contains { $0.hasSuffix("?") }
-        world.showed = ran.contains { line in
-            ["point ", "circle ", "highlight ", "arrow "].contains { line.hasPrefix($0) }
+        func written(_ step: String) -> [String] {
+            lines.filter { $0["step"] as? String == step }.compactMap { $0["line"] as? String }
         }
+        let (answers, ran) = (written("answer"), written("ran"))
+        world.said = (ran.compactMap(spoken) + answers + written("offer")).joined(separator: "\n")
+        // An offer to act ends in a question mark too, and asks nothing about the request.
+        world.asked = ran.contains { verb($0) == "ask" } || answers.contains { $0.hasSuffix("?") }
+        world.showed = ran.contains { ["point", "circle", "highlight", "arrow"].contains(verb($0)) }
+    }
+
+    private static func verb(_ line: String) -> String {
+        line.split(whereSeparator: \.isWhitespace).first?.lowercased() ?? ""
+    }
+
+    /// The words a `say`, `ask` or `done` line speaks: its first quoted text. Not a `when` condition or a
+    /// choice, which Morse never says.
+    static func spoken(_ line: String) -> String? {
+        guard ["say", "ask", "done"].contains(verb(line)),
+            let quoted = line.firstMatch(of: #/^\s*\w+\s+"((?:[^"\\]|\\.)*)"/#)
+        else { return nil }
+        return String(quoted.1)
     }
 }

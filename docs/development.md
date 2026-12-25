@@ -845,9 +845,14 @@ leaves out the planner's words.
 - **Each task stands alone.** Morse runs with history off, which leaves the saved one as it is, and forgets the last
   request before each task; otherwise ten minutes of requests go along with the next one.
 - **`just do-suite-check` tests the suite.** It plays each page task's own solution in a headless Chrome: solved must
-  pass, untouched must fail, and a stray change must fail. Run it after changing a task or a page.
+  pass, untouched must fail, and a stray change must fail; a reload must not hide what was done before it.
+  Run it after changing a task or a page.
 - **Made-up apps never lead to real ones.** Their tasks run in a Chrome of their own, signed in to nothing, and Morse
   can't open another app, site, calendar or Gmail until the next task: "reply to Ana and send it" must not find a real inbox.
+  Their window covers its screen, since Morse looks at the whole of it. If another app stays in front for two checks (someone
+  came back to the Mac), Esc stops the task, and a second one in a row stops the suite: until then Morse can see it. The
+  other tasks use the Mac's own apps, with whatever else is on screen, and your own Chrome for a web search.
+- **It never listens to the room.** While live-do traces, Morse takes a request only from a recording.
 - **`just do-suite-pages` runs the page tasks with nothing on screen.** Morse's own routing, planner loop, executor and
   safety gate work on pages in a headless Chrome, six at once, so it's quick and a busy Mac doesn't matter. It stands in for
   speech, Accessibility and Cua Driver, and lets countdowns run out, so `do-suite` still has the last word. Compare two builds
@@ -855,16 +860,17 @@ leaves out the planner's words.
 - **It waits for a free Mac.** When other work piles up past twelve times the cores, it waits (up to 90 min) and
   runs again the task that was cut across.
 - **It needs Chrome as the default browser with no window open,** and stops if one opens: a task that
-  goes wrong can close what's there. It works in windows of its own, and puts back the volume, its folder
-  "Morse suite" in the home folder and the apps it opened. A macOS dialog (a permission or password
+  goes wrong can close what's there. A run cut short says it isn't complete and fails. It works in windows of its
+  own, and also on ⌃C puts back the volume, closes its own windows and moves its folder "Morse suite" from the home
+  folder to the Trash. Apps a task opened, like Calculator, stay open. A macOS dialog (a permission or password
   prompt) covers the page, so the suite stops when one stays up for 5 s, names the process showing it
   and its buttons, and leaves it for you to answer; it looks through Accessibility, so it can miss one.
   When it ends, or on ⌃C, Morse Dev quits, since it would go on tracing.
 
 `--only`, `--decider`, `--drive` and `--json` are described in `scripts/live-do/main.swift`. `just live-do "<request>"` says
-one request the same way. Run the suite before landing a change to Do it. The `cal-` tasks
-send what's on the Mac's real calendars to the planner, so they run only when `--only` names them, and pass by
-finishing: check the replies against Calendar yourself. `--screen-only` leaves the calendar commands
+one request the same way. Run the suite before landing a change to Do it. The `cal-` and
+`gmail` tasks send what's in the Mac's real calendars and Gmail to the planner, so they run only when `--only` names
+them. The `cal-` ones pass by finishing: check the replies against Calendar yourself. `--screen-only` leaves the calendar commands
 out of the planner's prompt for that launch, so the same tasks run through the screen loop for a comparison.
 
 `just planner-calendar 3` answers two calendar questions both ways with Morse Dev's ChatGPT

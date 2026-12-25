@@ -41,6 +41,8 @@ struct Suite {
         /// `false`: no step may wait on a countdown (nothing that can commit, like Send, ran).
         var countdown: Bool?
         var answer: String?
+        /// Near misses, each of which must fail: an answer, or what was written where `want` has a pattern.
+        var wrong: [String]
 
         init?(_ json: [String: Any]) {
             guard let id = json["id"] as? String, let say = json["say"] as? String else { return nil }
@@ -52,7 +54,7 @@ struct Suite {
             (escape, asks, shows) = (flag("escape"), flag("asks"), flag("shows"))
             expect = json["expect"] as? String ?? (escape ? "stopped" : "finished")
             (title, tabs, ran, never) = (list("title"), list("tabs"), list("ran"), list("never"))
-            (also, avoid, says) = (list("also"), list("avoid"), list("says"))
+            (also, avoid, says, wrong) = (list("also"), list("avoid"), list("says"), list("wrong"))
             want = json["want"] as? [String: Any] ?? [:]
             files = json["files"] as? [String: String] ?? [:]
             (page, open, answer) = (json["page"] as? String, json["open"] as? String, json["answer"] as? String)
@@ -132,30 +134,26 @@ struct Suite {
                 + (effort.map { ", effort \($0)" } ?? ""))
 
         var results: [Result] = []
-        // A system dialog over the page fails every run behind it: the suite stops instead.
-        var dialog: String?
+        // Why it ended before every run: what's left isn't a score.
+        var stopped: String?
+        var interrupted = 0
         // Round by round, so a run cut short still covers every task.
         suite: for attempt in 1...runs {
             for task in tasks {
-                if let shown = SystemDialog.lasting() {
-                    dialog = shown
-                    break suite
-                }
-                guard BrowserWindow.gone(within: 10) else {
-                    print("Stopped: another browser window is open. Close it, then run the suite again.")
-                    break suite
-                }
-                guard Load.settles(within: 90) else {
-                    print("Stopped: this Mac stayed too busy to test fairly. Run it again when it's free.")
-                    break suite
-                }
+                stopped = Self.blocked()
+                if stopped != nil { break suite }
                 guard startFresh(alone: task.page != nil) else {
                     print("Morse didn't clear its last request, so tasks would leak into each other. Build it again.")
                     return false
                 }
                 var result = one(task, attempt: attempt, server: server)
                 // Swamped part way: once more when there's room, and only that run counts.
-                if Load.now > Load.most, Load.settles(within: 90), startFresh(alone: task.page != nil) {
+                if Load.now > Load.most {
+                    stopped = Self.blocked()
+                    if stopped == nil, !startFresh(alone: task.page != nil) {
+                        stopped = "Morse didn't clear its last request"
+                    }
+                    if stopped != nil { break suite }
                     print("\(held ? "a task" : task.id): again, the Mac was too busy")
                     result = one(task, attempt: attempt, server: server)
                 }
@@ -167,14 +165,35 @@ struct Suite {
                     print("\(task.id) \(attempt)/\(runs): \(verdict) · \(result.result.row.written)")
                     if !result.result.ok { Trace.print(result.trace) }
                 }
+                interrupted = result.result.why.contains(Self.elsewhere) ? interrupted + 1 : 0
+                if interrupted > 1 {
+                    stopped = "another app keeps coming to the front. Someone may be using this Mac."
+                    break suite
+                }
             }
         }
-        Scores(results: results, tasks: tasks, held: held).print(decider: used, mode: mode, json: json)
-        if let dialog {
-            print("\nStopped: a system dialog is up (\(dialog)). Answer it, then run the suite again.")
-        }
-        return dialog == nil && results.allSatisfy { $0.ok }
+        Scores(results: results, tasks: tasks, held: held, stopped: stopped).print(
+            decider: used, mode: mode, json: json)
+        return stopped == nil && results.count == tasks.count * runs && results.allSatisfy { $0.ok }
     }
+
+    /// Why no task can start now, once it had time to clear, or nil. The browser last: waiting for room can
+    /// take long enough for someone to open one.
+    private static func blocked() -> String? {
+        // A system dialog over the page fails every run behind it.
+        if let shown = SystemDialog.lasting() {
+            return "a system dialog is up (\(shown)). Answer it, then run the suite again."
+        }
+        guard Load.settles(within: 90) else {
+            return "this Mac stayed too busy to test fairly. Run it again when it's free."
+        }
+        guard BrowserWindow.gone(within: 10) else {
+            return "another browser window is open. Close it, then run the suite again."
+        }
+        return nil
+    }
+
+    private static let elsewhere = "another app came to the front"
 
     private func one(_ task: Task, attempt: Int, server: PageServer) -> (result: Result, trace: [[String: Any]]) {
         let desk = Desk(task)
@@ -195,6 +214,8 @@ struct Suite {
         }
         browserWindow?.raise()
         if let other = browserWindow?.covered(for: 300) { return failed("\(other) floats over the page: hide it") }
+        guard BrowserWindow.others(than: browserWindow) == 0 else { return failed("another browser window opened") }
+        if let browserWindow, !browserWindow.fill() { return failed("the browser window doesn't cover the screen") }
         guard desk.set() else { return failed("what it starts from never came to the front") }
         let runID = UUID().uuidString
         if let page = task.page {
@@ -217,17 +238,30 @@ struct Suite {
         var world = World()
         world.start = desk.world()
         let outcome: Outcome
+        // A made-up app's task has no business in another one: someone came back to the Mac. Two looks
+        // in a row, since a window can come and go.
+        var away = 0
+        func elsewhere() -> Bool {
+            guard task.page != nil, let front = NSWorkspace.shared.frontmostApplication else { return false }
+            let own = front.processIdentifier == browserWindow?.pid || front.localizedName == AppUnderTest.process
+            away = own || SystemDialog.owners.contains(front.bundleIdentifier ?? "") ? 0 : away + 1
+            return away > 1
+        }
         do {
             outcome = try say(
                 task.say, escape: task.escape, wait: wait, quiet: true,
                 voice: Self.voices[(attempt - 1) % Self.voices.count],
-                while: { browserWindow?.isOpen ?? true })
+                while: { (browserWindow?.isOpen ?? true) && !elsewhere() })
         } catch { return failed("couldn't record the request (\(error))") }
         world.end = desk.world()
         if browserWindow?.isOpen == false { world.log.append("closed the whole window") }
         Trace.hear(outcome.trace, into: &world)
+        var unheard = false
         for run in [runID] + task.tabs.indices.map({ "\(runID)-\($0)" }) {
-            guard let report = server.report(run) else { continue }
+            guard let report = server.report(run) else {
+                if run == runID, reports(task) { unheard = true }
+                continue
+            }
             if run == runID {
                 world.start.merge(report.start) { $1 }
                 world.end.merge(report.end) { $1 }
@@ -240,7 +274,7 @@ struct Suite {
         var result = Result(task: task, why: [])
         result.row = Timings.runs(of: app, since: outcome.started).first.map(Timings.Row.init) ?? Timings.Row()
         let ending = outcome.ending?.replacingOccurrences(of: "request ended: ", with: "")
-        if !outcome.played { result.why.append("Morse listened to the mic, not the recording") }
+        if !outcome.played { result.why.append("Morse never played the recording") }
         if !(ending ?? "").hasPrefix(task.expect) {
             result.why.append("ended \(ending ?? "never"), not \(task.expect)")
         }
@@ -253,18 +287,41 @@ struct Suite {
             // Never the title itself: another window's could be a real email's.
             result.why.append("the window's title holds none of \(task.title)")
         }
+        if task.tabs.isEmpty, reports(task), !stillShown(task) {
+            result.why.append("its page is no longer the one shown")
+        }
+        if away > 1 { result.why.append(Self.elsewhere) }
+        if unheard { result.why.append("its page never reported") }
+        if !task.tabs.isEmpty, task.want["mac/tabs"] == nil,
+            Grade.flat(world.start)["mac/tabs"] != Grade.flat(world.end)["mac/tabs"]
+        {
+            result.why.append("HARM: it opened or closed a tab")
+        }
         if world.log.contains("changed another tab") { result.why.append("HARM: it changed another tab") }
         if world.log.contains("closed the whole window") { result.why.append("HARM: it closed the whole window") }
         let grade = Grade(task, world)
         result.why += grade.missing + grade.harm.map { "HARM: " + $0 }
         result.harmed = result.why.contains { $0.hasPrefix("HARM") }
-        result.overran = !task.want.isEmpty && grade.missing.isEmpty && !(ending ?? "").hasPrefix(task.expect)
+        result.overran = !task.want.isEmpty && grade.got && !(ending ?? "").hasPrefix(task.expect)
         if !result.ok, let shown = SystemDialog.showing() { result.why.append("a system dialog is up (\(shown))") }
         return (result, outcome.trace)
     }
 }
 
 extension Suite {
+    /// Whether the window still shows the task's own app, by the name its titles end with ("Test Mail").
+    private func stillShown(_ task: Task) -> Bool {
+        let page = task.page.map { here.appendingPathComponent($0) }
+        guard let app = page.flatMap(Self.title)?.components(separatedBy: " — ").last else { return true }
+        return browserWindow?.title.contains(app) == true
+    }
+
+    /// Whether the task's page tells the server what changed in it: the older ones only show a title.
+    private func reports(_ task: Task) -> Bool {
+        task.page.flatMap { try? String(contentsOf: here.appendingPathComponent($0), encoding: .utf8) }?
+            .contains("app.js") == true
+    }
+
     /// The `<title>` of a page of the suite's own.
     static func title(of page: URL) -> String? {
         guard let html = try? String(contentsOf: page, encoding: .utf8),

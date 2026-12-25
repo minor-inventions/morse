@@ -120,10 +120,10 @@
                     trace.answered(words)
                     return "finished"
                 case .offerLook:
-                    trace.answered(AssistantReply.offer)
+                    trace.offered(AssistantReply.offer)
                     return "finished"
                 case .offerAct:
-                    trace.answered(AssistantReply.actOffer)
+                    trace.offered(AssistantReply.actOffer)
                     return "finished"
                 case .look: looking = true
                 case .act: break

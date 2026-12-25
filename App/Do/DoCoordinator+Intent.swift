@@ -129,8 +129,8 @@ extension DoCoordinator {
                 }
                 switch exchange.reply {
                 case .text(let words), .illustrated(let words, _): liveTrace()?.answered(words)
-                case .offerLook: liveTrace()?.answered(AssistantReply.offer)
-                case .offerAct: liveTrace()?.answered(AssistantReply.actOffer)
+                case .offerLook: liveTrace()?.offered(AssistantReply.offer)
+                case .offerAct: liveTrace()?.offered(AssistantReply.actOffer)
                 default: break
                 }
                 switch exchange.reply {

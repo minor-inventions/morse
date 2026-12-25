@@ -37,7 +37,9 @@ struct Pages {
             let endings = carryOut(left, server: server, width: width)
             var broken: [Run] = []
             for run in left {
-                guard let ending = endings[run.id], !ending.hasPrefix("broken"), !read(trace(run)).isEmpty else {
+                guard let ending = endings[run.id], !ending.hasPrefix("broken"), !read(trace(run)).isEmpty,
+                    server.report(run.id) != nil
+                else {
                     broken.append(run)
                     continue
                 }
@@ -51,8 +53,10 @@ struct Pages {
             }
             left = broken
         }
-        Scores(results: results, tasks: tasks, held: held).print(decider: "off", mode: "hidden-page", json: json)
-        if !left.isEmpty { print("\(left.count) runs never worked and aren't counted.") }
+        Scores(
+            results: results, tasks: tasks, held: held,
+            stopped: left.isEmpty ? nil : "\(left.count) runs never worked and aren't counted."
+        ).print(decider: "off", mode: "hidden-page", json: json)
         return left.isEmpty && results.allSatisfy(\.ok)
     }
 
