@@ -672,8 +672,8 @@ drawing, “Review my computer screen” starts a look. You don’t have to
 mention the screen: ask “What did Priya say in Slack?” and, when the model says it can’t
 answer without seeing your Mac, Morse looks. If the answer isn’t on screen, it goes and finds it:
 it can open, scroll and search as in a task, but it refuses to send, save, delete, move or switch
-anything, or to type over what you wrote. A step it can’t be sure about, such as a link about an order or a click on
-a spot with no name, waits on the countdown below. If you ask Morse not to look, or a question
+anything, or to type over what you wrote. A step it can’t be sure about, such as a checkbox, a link about an order or a
+click on a spot with no name, waits on the countdown below. If you ask Morse not to look, or a question
 typed in the chat could mean something else, Morse shows **Look at my screen** instead
 and looks only if you click it. The same goes for tasks: say it your way, such as “close Slack”, “no, I meant the
 app” or just “yes” after a question, and the model decides whether you want something done. Morse then

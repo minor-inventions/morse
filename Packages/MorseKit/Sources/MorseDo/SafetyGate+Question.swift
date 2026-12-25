@@ -35,10 +35,30 @@ extension SafetyGate {
         }
     }
 
+    /// What to count down before ticking a named box or option: it may only filter what's shown ("Under
+    /// $20"), or it may be a setting, and its name doesn't say which.
+    func unsure(_ command: AgentCommand, on observation: Sight) async -> Confirmation? {
+        let role: String, label: String?, place: CGRect
+        switch command {
+        case .click(let pixel, _, _), .double(let pixel):
+            guard let point = observation.geometry?.point(pixel), let hit = await targets.hit(at: point) else {
+                return nil
+            }
+            (role, label, place) = (hit.role, Self.label(hit), Self.spot(point))
+        case .pressControl(let number):
+            guard let control = observation.control(number) else { return nil }
+            (role, label, place) = (AppControls.role(named: control.role), control.label, control.frame)
+        default: return nil
+        }
+        // One with no name counts down already, as in a task.
+        guard ["AXCheckBox", "AXRadioButton"].contains(role), let label, !label.isEmpty else { return nil }
+        return Confirmation(target: label, source: "rules", place: place, app: observation.app ?? "")
+    }
+
     /// Setting what holds a state, or a control named for a change. A link's or tab's name is mostly
     /// about what it opens ("Your order has shipped"): only one that is itself the change counts.
     static func changes(role: String, label: String) -> Bool {
-        if ["AXCheckBox", "AXRadioButton", "AXSwitch", "AXSlider", "AXIncrementor"].contains(role) { return true }
+        if ["AXSwitch", "AXSlider", "AXIncrementor"].contains(role) { return true }
         let words = label.lowercased().split(whereSeparator: { !$0.isLetter })
         if let first = words.first, words.count <= 3, verbs.contains(first) { return true }
         return ["AXButton", "AXMenuItem"].contains(role) && ConsequentialLabel.matches(label)

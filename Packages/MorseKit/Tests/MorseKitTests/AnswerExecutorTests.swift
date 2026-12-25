@@ -23,6 +23,7 @@ import Testing
         ("button", "Save", nil), ("link", "Delete account", nil), ("checkbox", "Only in stock", "0"),
         ("text field", "Search mail", "train"), ("text field", "Name", "Rosa"), ("text field", "Name", ""),
         ("text area", "Message", ""), ("tab", "Orders", nil), ("button", "Next page", nil),
+        ("switch", "Dark mode", "0"),
     ]
     private static let sight = Sight(
         app: "Mail", pid: 1, picture: .init(jpeg: Data(), geometry: FrameGeometry(pixels: area.size, display: area)),
@@ -60,13 +61,15 @@ import Testing
     @Test(
         "It refuses a step that would change something, with no countdown",
         arguments: [
-            "press #2", "press #4", "press #5", "press #6", #"type #8 "x""#, #"type #10 "x""#, #"type "x""#,
+            "press #2", "press #4", "press #5", "press #13", #"type #8 "x""#, #"type #10 "x""#, #"type "x""#,
             "press cmd+x", "press cmd+v", "press cmd+z", "press cmd+w", "press delete", "press cmd+return",
             "press return", "drag 1 1 9 9", #"open "mailto:ana@example.com""#, #"calendar add "Trip" today"#,
         ])
     func changesNothing(_ line: String) async throws { #expect(try await ask(line) == (false, false)) }
 
-    @Test("What may only look risky waits on the countdown", arguments: ["press #3", "press #11", "click 5 5"])
+    @Test(
+        "What may only look risky waits on the countdown",
+        arguments: ["press #3", "press #6", "press #11", "click 5 5"])
     func countsDown(_ line: String) async throws {
         #expect(try await ask(line) == (true, true))
         // Stopped there, the run ends: it doesn't look for another way.

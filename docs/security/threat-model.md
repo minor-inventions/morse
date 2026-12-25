@@ -624,9 +624,9 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   is captured between requests or while a password is in front. The first look waits for local routing after transcription.
   A text-only answer has no observer either. Its model can ask for a look, which
   Morse runs with the same privacy checks and an executor that may open, scroll, search and press to
-  find the answer. It refuses what would change something: a button named for a change, a checkbox or switch, a drag,
-  cut and paste, typing anywhere but a search or empty one-line field, calendar changes and new email drafts. What else
-  the gate would flag, such as a link about an order or a click on a spot with no name, waits on the countdown
+  find the answer. It refuses what would change something: a button named for a change, a switch or slider, a drag,
+  cut and paste, typing anywhere but a search or empty one-line field, calendar changes and new email drafts. A checkbox,
+  and what else the gate would flag, such as a link about an order or a click on a spot with no name, waits on the countdown
   (`AssistantReply.swift`, `AnswerExecutor.swift`, `SafetyGate+Question.swift`). Buttons are judged by name, so one
   with a harmless name that changes something still goes through. Text on a page can lead a question astray, as it can
   a task: to another page, or to an address made up of words from the screen, which `open` loads without a countdown.
