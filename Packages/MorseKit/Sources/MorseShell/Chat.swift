@@ -9,7 +9,7 @@ public enum Chat {
     public struct Turn: Equatable, Sendable, Identifiable {
         public let id: String
         /// The day's label ("Today"), on the first turn of each day shown.
-        public let day: String?
+        public fileprivate(set) var day: String?
         public let request: String
         public let corrections: [RecentDictations.Correction]
         public let steps: [String]
@@ -226,9 +226,11 @@ public enum Chat {
     }
 
     /// Oldest first: the newest `shown` exchanges in `history` (newest first, as kept), then
-    /// the one under way. `choices` go on their entry's turn when it's the newest and nothing runs.
+    /// the one under way, or the last one's ending when history won't hold it (`Request.unsaved`).
+    /// `choices` go on their entry's turn when it's the newest and nothing runs.
     public static func turns(
-        history: [RecentDictations.Entry], live: Live? = nil, choices: Choices? = nil, now: Date = .now,
+        history: [RecentDictations.Entry], live: Live? = nil, unsaved: Turn? = nil, choices: Choices? = nil,
+        now: Date = .now,
         calendar: Calendar = .current
     ) -> [Turn] {
         var turns: [Turn] = []
@@ -248,7 +250,9 @@ public enum Chat {
         }
         let newest = history.first(where: \.isAssistant)?.id
         for entry in kept.reversed() {
-            let current = live == nil && entry.id == newest && entry.id == choices?.entry && answerable(entry, now: now)
+            let current =
+                live == nil && entry.id == newest && entry.id == choices?.entry
+                && answerable(entry, now: now)
             let offered = current ? choices : nil
             var reply = entry.answer.flatMap { $0.isEmpty ? nil : $0 }
             if let offered, offered.readOnly, !offered.answers.isEmpty {

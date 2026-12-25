@@ -12,6 +12,17 @@ extension Chat {
             case task
             /// More of a stopped reply. It belongs to that reply's entry, so it has no turn of its own.
             case continuing
+
+            /// A request refused before anything routed it. Unless its words already name a task or a
+            /// drawing, it's a question.
+            public init(_ intent: AssistantIntent?) {
+                switch intent {
+                case .local, .review, .act, .continueAction: self = .text
+                case .draw: self = .drawing(.draw)
+                case .edit: self = .drawing(.edit)
+                case .answer, .followUp, .clarify, nil: self = .text
+                }
+            }
         }
 
         public enum Ending: Equatable, Sendable {
@@ -20,6 +31,13 @@ extension Chat {
             /// Refused, unclear or broken.
             case failed(String)
             case stopped(String)
+            /// Only the card has it: a question back, or a drawing's own caption in place of an answer.
+            case shown(String)
+
+            /// A drawing control's reply. The drawing already shows a change, so only a question needs the card.
+            public static func control(_ reply: String) -> Ending {
+                .finished(reply)
+            }
         }
 
         public private(set) var kind: Kind
@@ -59,13 +77,18 @@ extension Chat {
         /// The turn under way, for the card.
         public var live: Live? { isRunning && !isLocal && kind != .continuing ? turn : nil }
 
-        /// The failure that history won't hold, for the card until it closes or the next request.
+        /// The ending that history won't hold, for the card until it closes or the next request.
         public var unsaved: Turn? {
-            guard case .failed(let why) = ending, !cardClosed, kind != .continuing, isLocal || kind != .task
-            else { return nil }
+            guard !cardClosed, kind != .continuing, isLocal || kind != .task else { return nil }
+            let reply: String
+            let interruption: RecentDictations.Interruption?
+            switch ending {
+            case .failed(let why): (reply, interruption) = (why, .failed)
+            case .finished, .stopped, .shown, nil: return nil
+            }
             return Turn(
-                id: "\(turn.id)", request: turn.request, steps: turn.steps, reply: why, fullTyping: turn.fullTyping,
-                corrections: turn.corrections, interruption: .failed)
+                id: "\(turn.id)", request: turn.request, steps: turn.steps, reply: reply,
+                fullTyping: turn.fullTyping, corrections: turn.corrections, interruption: interruption)
         }
 
         public var stopNotice: String? {
