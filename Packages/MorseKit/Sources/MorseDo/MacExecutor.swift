@@ -186,12 +186,13 @@ public struct MacExecutor: CommandExecutor {
     }
 
     /// Ends the run when a prompt is still up after about 5 seconds. One that went by itself (an app
-    /// being verified) or was answered leaves a new screen to look at. A step's own
-    /// first input (a press, taking focus) can bring one up, so it's checked again before the next.
+    /// being verified) or was answered leaves a new screen to look at. A step's own first input (a
+    /// press, taking focus) can bring one up, so it's checked again before the next.
     func checkPrompt() async throws {
         guard prompted() else { return }
         for _ in 0..<25 {
             try await pause()
+            try GatedExecutor.stillWanted()
             if !prompted() { throw StepRefusal("a macOS prompt was in the way and has gone: look again") }
         }
         throw AgentError.systemPrompt

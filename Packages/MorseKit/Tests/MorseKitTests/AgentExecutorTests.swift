@@ -131,11 +131,12 @@ private func observation() -> Sight {
         _ input: RecordedInput, controls: RecordedControls = RecordedControls(),
         workspace: FakeWorkspace = FakeWorkspace(), windows: FakeWindows = FakeWindows(),
         focused: ScreenReader.Hit? = nil, front: Int32? = 42,
-        prompted: @escaping @Sendable () -> Bool = { false }
+        prompted: @escaping @Sendable () -> Bool = { false },
+        pause: @escaping @Sendable () async throws -> Void = {}
     ) -> MacExecutor {
         MacExecutor(
             input: input, opener: Opener(workspace: workspace), controls: controls, windows: windows,
-            targets: FocusTargets(focused: focused), front: { front }, prompted: prompted, pause: {}, say: { _ in })
+            targets: FocusTargets(focused: focused), front: { front }, prompted: prompted, pause: pause, say: { _ in })
     }
 
     @Test("Nothing lands on a private window, in a password field, or (in Drive mode) in an app behind")
@@ -246,6 +247,17 @@ private func observation() -> Sight {
             #expect(filling.calls.withLock { $0 } == sent)
         }
         #expect(input.calls.withLock { $0 }.isEmpty)
+    }
+
+    @Test("A change to the request while a prompt is up isn't lost: the run looks again with it")
+    func systemPromptCorrected() async throws {
+        let replies = RunReplies()
+        let mac = executor(RecordedInput(), prompted: { true }, pause: { _ = replies.submit("the other window") })
+        await #expect(throws: StepRefusal("the user changed the request")) {
+            _ = try await RunReplies.$current.withValue(replies) {
+                try await mac.perform(.type("hi"), on: observation())
+            }
+        }
     }
 
     @Test("A prompt that goes by itself drops the step for a fresh look, not the run")

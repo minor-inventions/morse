@@ -673,7 +673,8 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   sent to a password manager's or Morse's window, and typing into a password field is
   refused (checked on the focus right before typing). While a system process has a password,
   permission or Gatekeeper prompt on screen (`SystemPrompt.swift`, by the window's owner), a
-  pointer, key or control step is held; if the prompt stays about 5 seconds the run ends. This is
+  pointer, key or control step is held; if the prompt stays about 5 seconds the run ends (at once when
+  a look finds a password prompt). This is
   checked right before each step, so one that comes up as input is being sent can miss it. `open`
   and calendar steps still run, and a prompt an app draws itself isn't recognized. A single reply may fill multiple
   fields. In Background mode, for plain text targeting an empty numbered field, Morse
