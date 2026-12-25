@@ -671,7 +671,12 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   reply is cut at 40 lines or 16 KB; a refused step, or one planned before an `open` changed
   the screen, ends the reply and the run looks again. Nothing is read from, captured in or
   sent to a password manager's or Morse's window, and typing into a password field is
-  refused (checked on the focus right before typing). A single reply may fill multiple
+  refused (checked on the focus right before typing). While a system process has a password,
+  permission or Gatekeeper prompt on screen (`SystemPrompt.swift`, by the window's owner), a
+  pointer, key or control step is held; if the prompt stays about 5 seconds the run ends (at once when
+  a look finds a password prompt). This is
+  checked right before each step, so one that comes up as input is being sent can miss it. `open`
+  and calendar steps still run, and a prompt an app draws itself isn't recognized. A single reply may fill multiple
   fields. In Background mode, for plain text targeting an empty numbered field, Morse
   checks the original Accessibility handle for focus and emptiness, then checks its
   value after typing. A failed check discards the rest of that reply. In Background

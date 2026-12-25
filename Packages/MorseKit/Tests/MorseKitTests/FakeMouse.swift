@@ -153,7 +153,8 @@ final class FakeMouse: TargetReader, WindowFinder {
     }
 
     var executor: GatedExecutor {
-        let mac = MacExecutor(input: input, windows: self, targets: self, front: { 42 }, say: { _ in })
+        let mac = MacExecutor(
+            input: input, windows: self, targets: self, front: { 42 }, prompted: { false }, say: { _ in })
         return GatedExecutor(mac, gate: SafetyGate(decisions: Decisions(model: nil), targets: self)) { _ in true }
     }
 

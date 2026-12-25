@@ -229,7 +229,7 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
     var executor: GatedExecutor {
         let mac = MacExecutor(
             input: self, controls: AccessibilityControls(calls: system), windows: self, targets: self,
-            front: { 42 }, say: { _ in })
+            front: { 42 }, prompted: { false }, say: { _ in })
         return GatedExecutor(mac, gate: SafetyGate(decisions: Decisions(model: nil), targets: self)) { _ in
             self.note(.countdown)
             return true

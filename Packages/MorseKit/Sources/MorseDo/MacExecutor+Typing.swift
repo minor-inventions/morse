@@ -21,6 +21,7 @@ extension MacExecutor {
                 case .unconfirmed: unconfirmed = true
                 case .refused: break
                 }
+                try await checkPrompt()
                 try GatedExecutor.stillWanted()
             }
             try await controls.focus(number, in: observation)
@@ -31,6 +32,7 @@ extension MacExecutor {
                 if try await controls.holds(number, text, in: observation) {
                     return "set #\(number) to \(text.count) characters"
                 }
+                try await checkPrompt()
                 // Cua's ⌘A selects nothing in a window behind others: the text would be added on.
                 selected = try await controls.selectAll(number, in: observation)
             }
