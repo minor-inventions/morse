@@ -26,14 +26,11 @@ public struct DictationReadiness: Equatable, Sendable {
     public private(set) var problem: Problem?
     /// There's a model to dictate with, whatever a later load did.
     public private(set) var hasModel: Bool
-    /// Only the load at launch reaches the phase.
-    private var launched: Bool
 
     public init(phase: Pill.Phase, problem: Problem? = nil, hasModel: Bool) {
         self.phase = phase
         self.problem = problem
         self.hasModel = hasModel
-        launched = hasModel
     }
 
     public func after(_ event: Event) -> Self {
@@ -41,11 +38,10 @@ public struct DictationReadiness: Equatable, Sendable {
         switch event {
         case .modelReady:
             next.hasModel = true
-            next.launched = true
-            if !launched { next.show(.idle) }
-        case .modelFailed(let problem):
-            next.launched = true
-            if !launched { next.show(.problem, problem) }
+            if phase == .loading || problem?.isModel == true { next.show(.idle) }
+        case .modelFailed(let failure):
+            // A failed switch keeps the model already loaded.
+            if !hasModel, phase == .loading || phase == .problem { next.show(.problem, failure) }
         case .dismissed:
             if phase == .problem { next.show(hasModel ? .idle : .loading) }
         }
@@ -56,4 +52,9 @@ public struct DictationReadiness: Equatable, Sendable {
         self.phase = phase
         self.problem = problem
     }
+}
+
+extension Problem {
+    /// A model that loads fixes these. Any other problem outlasts it.
+    fileprivate var isModel: Bool { self == .modelFailed || self == .modelDidntMatch }
 }
