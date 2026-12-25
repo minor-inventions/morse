@@ -52,7 +52,7 @@ final class RequestDesk {
 
     /// A spoken request the mic refused, so there was never one to begin.
     func refuseTake(_ why: String) {
-        _ = request?.follow(.listening, cardOpen: false)
+        _ = request?.follow(.listening(""), cardOpen: false)
         session.couldNotStart(why)
     }
 

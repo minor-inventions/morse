@@ -220,7 +220,7 @@ final class DoCoordinator {
         canvas.stopTour()
         model.closeChat()
         // The pill is the new take's, even one refused before it listens.
-        _ = request?.follow(.listening, cardOpen: false)
+        _ = request?.follow(.listening(""), cardOpen: false)
         // The old worker already lost its callbacks. Let the new take own the pill immediately.
         if session.stoppingID != nil { return session.dismiss() }
         if session.phase.isRunning { session.stop("Stopped for a new request") }
