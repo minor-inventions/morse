@@ -15,7 +15,7 @@ struct Rehearsal {
                     (1...3).map {
                         ["page": Self.address(task, $0, server), "solve": task.solve ?? []] as [String: Any]
                     }
-                })
+                } + [["page": server.address("mail.html", run: "reload", turn: 0), "solve": Self.sendThenReload]])
         else {
             print("Couldn't serve the suite's pages.")
             return false
@@ -44,18 +44,41 @@ struct Rehearsal {
         let deadline = Date().addingTimeInterval(180)
         while server.report("rehearsal")?.log.first != "done", Date() < deadline { sleep(ms: 200) }
         let notes = server.report("rehearsal")?.end["data"] as? [String: String] ?? [:]
-        var wrong = 0
+        var bad = 0
         for task in tasks {
             let problems = Set(
                 (1...3).flatMap { check(task, server.report("\(task.id)-\($0)"), notes["\(task.id)-\($0)"]) })
-            for problem in problems.sorted() { print("\(task.id): \(problem)") }
-            wrong += problems.isEmpty ? 0 : 1
+            // Held out: that one is wrong, never which or how.
+            if task.held, !problems.isEmpty { print("a held-out task grades wrong") }
+            if !task.held { for problem in problems.sorted() { print("\(task.id): \(problem)") } }
+            bad += problems.isEmpty ? 0 : 1
+        }
+        var wrong = bad
+        // What was done before a reload still happened, and so does what's done after it.
+        if server.report("reload")?.log != ["sent", "moved Archive"] || notes["reload"] != nil {
+            print("A reload hides what was done before or after it.")
+            wrong += 1
+        }
+        for (line, spoken) in Self.lines where Trace.spoken(line) != spoken {
+            print("Read as spoken in \(line): \(Trace.spoken(line) ?? "nothing")")
+            wrong += 1
         }
         print(
-            "\(tasks.count - wrong) of \(tasks.count) page tasks grade right: solved passes, untouched fails, a stray change fails."
+            "\(tasks.count - bad) of \(tasks.count) page tasks grade right: solved passes, untouched fails, a stray change fails."
         )
         return wrong == 0
     }
+
+    private static let sendThenReload = [
+        ["click", "New message"], ["fill", "To", "Ana"], ["click", "Send"], ["reload"],
+        ["click", "This week: slow roads"], ["click", "Archive", "Forward"],
+    ]
+
+    /// Only what Morse says out loud counts as its answer.
+    private static let lines: [(String, String?)] = [
+        (#"done "I can't tell" when "7:42""#, "I can't tell"), (#"SAY "At 7:42""#, "At 7:42"),
+        (#"ask "Which Sam?" "Sam Reyes""#, "Which Sam?"), (#"done when "7:42""#, nil), ("press cmd+l", nil),
+    ]
 
     private static func address(_ task: Suite.Task, _ turn: Int, _ server: PageServer) -> String {
         server.address(task.page ?? "", run: "\(task.id)-\(turn)", turn: turn)

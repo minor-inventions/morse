@@ -119,25 +119,38 @@ struct BrowserWindow {
         return nil
     }
 
-    /// How many tabs it holds, as Chrome lists them to Accessibility.
-    func tabs() -> Int {
-        func count(_ element: AXUIElement, _ depth: Int) -> Int {
-            var subrole: CFTypeRef?
-            AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole)
-            if subrole as? String == "AXTabButton" { return 1 }
+    /// The names of its tabs, as Chrome lists them to Accessibility.
+    func tabs() -> [String] {
+        func text(_ element: AXUIElement, _ attribute: String) -> String {
+            var value: CFTypeRef?
+            AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
+            return value as? String ?? ""
+        }
+        func names(_ element: AXUIElement, _ depth: Int) -> [String] {
+            if text(element, kAXSubroleAttribute) == "AXTabButton" {
+                let title = text(element, kAXTitleAttribute)
+                return [title.isEmpty ? text(element, kAXDescriptionAttribute) : title]
+            }
             var children: CFTypeRef?
             guard depth < 12,
                 AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &children) == .success
-            else { return 0 }
-            return (children as? [AXUIElement] ?? []).reduce(0) { $0 + count($1, depth + 1) }
+            else { return [] }
+            return (children as? [AXUIElement] ?? []).flatMap { names($0, depth + 1) }
         }
-        return count(window, 0)
+        return names(window, 0)
     }
 
-    /// Closes another app's window by its title: one the suite opened.
-    static func close(in pid: pid_t, titled wanted: String) {
-        guard let found = windows(of: pid).first(where: { title(of: $0) == wanted }) else { return }
-        close(found)
+    /// Closes another app's windows on `folder` or a file in it: the ones the suite opened. Finder names no
+    /// file for its windows, so there it's the folder's own name.
+    static func close(in pid: pid_t, showing folder: URL) {
+        for window in windows(of: pid) {
+            var file: CFTypeRef?
+            AXUIElementCopyAttributeValue(window, kAXDocumentAttribute as CFString, &file)
+            let shown = (file as? String).flatMap(URL.init(string:))?.standardizedFileURL.path
+            let ours =
+                shown.map { ($0 + "/").hasPrefix(folder.path + "/") } ?? (title(of: window) == folder.lastPathComponent)
+            if ours { close(window) }
+        }
     }
 
     /// Closes the window with its close button, and every tab in it.

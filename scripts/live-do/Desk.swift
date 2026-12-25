@@ -2,6 +2,9 @@
 // ended, and putting it all back.
 import AppKit
 
+/// The desk of the task under way, put back by `finish()` when the suite is cut short.
+nonisolated(unsafe) var activeDesk: Desk?
+
 final class Desk {
     /// The files tasks' own folder, made for a run and gone after it.
     static let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Morse suite")
@@ -14,16 +17,21 @@ final class Desk {
     ]
 
     private let task: Suite.Task
-    private let before = NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)
+    /// What was open just before the task: nil until then, and nothing is quit.
+    private var before: Set<String>?
     private var sound: (volume: Int, muted: Bool)?
-    private var opened: (pid: pid_t, title: String)?
+    private var opened: pid_t?
 
     init(_ task: Suite.Task) { self.task = task }
 
     /// False when what the task starts from never came to the front.
     func set() -> Bool {
+        activeDesk = self
+        before = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
         if let volume = task.volume {
-            sound = Self.sound()
+            // One that can't be read can't be put back.
+            guard let now = Self.sound() else { return false }
+            sound = now
             Self.script("set volume output volume \(volume) without output muted")
         }
         guard !task.files.isEmpty else { return true }
@@ -51,7 +59,7 @@ final class Desk {
             guard let front = NSWorkspace.shared.frontmostApplication, front.localizedName == app,
                 frontTitle()?.hasPrefix((title as NSString).deletingPathExtension) == true
             else { continue }
-            opened = (front.processIdentifier, frontTitle() ?? title)
+            opened = front.processIdentifier
             return true
         }
         return false
@@ -62,13 +70,16 @@ final class Desk {
         var world: [String: Any] = [:]
         var mac: [String: Any] = [:]
         if task.volume != nil {
-            mac["volume"] = Int(Self.script("output volume of (get volume settings)")) ?? -1
+            // Left out when it can't be read: no number stands in for it.
+            mac["volume"] = Int(Self.script("output volume of (get volume settings)"))
             mac["muted"] = Self.script("output muted of (get volume settings)") == "true"
         }
         if task.want["mac/app"] != nil { mac["app"] = NSWorkspace.shared.frontmostApplication?.localizedName ?? "" }
         if !task.tabs.isEmpty {
             mac["tab"] = frontTitle() ?? ""
-            mac["tabs"] = browserWindow?.tabs() ?? 0
+            let tabs = browserWindow?.tabs() ?? []
+            mac["tabs"] = tabs.count
+            mac["open"] = tabs.joined(separator: "\n")
         }
         if !task.files.isEmpty { world["files"] = Self.files() }
         world["mac"] = mac
@@ -76,14 +87,21 @@ final class Desk {
     }
 
     func putBack() {
+        activeDesk = nil
         if let sound {
             Self.script("set volume output volume \(sound.volume) \(sound.muted ? "with" : "without") output muted")
         }
+        sound = nil
+        // Its own windows first, by the file they show: another of the same name is the user's.
+        if let opened { BrowserWindow.close(in: opened, showing: Self.folder) }
+        opened = nil
         for app in NSWorkspace.shared.runningApplications {
-            guard let id = app.bundleIdentifier, Self.guests.contains(id), !before.contains(id) else { continue }
+            guard let before, let id = app.bundleIdentifier, Self.guests.contains(id), !before.contains(id) else {
+                continue
+            }
             app.terminate()
         }
-        if let opened { BrowserWindow.close(in: opened.pid, titled: opened.title) }
+        before = nil
         if !task.files.isEmpty { _ = Self.clear() }
     }
 
@@ -105,17 +123,20 @@ final class Desk {
         (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     }
 
-    /// Removes the suite's folder, and only that one: false when its marker isn't there.
+    /// Puts the suite's folder in the Trash, and only that one: false when its marker isn't there. Never
+    /// deleted: a run that went wrong, or a person, may have put a file of theirs in it.
     private static func clear() -> Bool {
         guard FileManager.default.fileExists(atPath: folder.appendingPathComponent(marker).path) else { return false }
-        return (try? FileManager.default.removeItem(at: folder)) != nil
+        return (try? FileManager.default.trashItem(at: folder, resultingItemURL: nil)) != nil
     }
 
     /// Unmutes to read the volume: some outputs say 0 while muted.
-    private static func sound() -> (volume: Int, muted: Bool) {
+    private static func sound() -> (volume: Int, muted: Bool)? {
         let muted = script("output muted of (get volume settings)") == "true"
         if muted { script("set volume without output muted") }
-        return (Int(script("output volume of (get volume settings)")) ?? 50, muted)
+        if let volume = Int(script("output volume of (get volume settings)")) { return (volume, muted) }
+        if muted { script("set volume with output muted") }
+        return nil
     }
 
     @discardableResult
