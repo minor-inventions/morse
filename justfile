@@ -7,7 +7,11 @@ app_name := "Morse Dev"
 app := derived + "/Build/Products/Debug/" + app_name + ".app"
 # Use the committed Package.resolved as is. Without this, xcodebuild rewrites its
 # originHash and every branch carries a Package.resolved change.
-xcflags := "-onlyUsePackageVersionsFromResolvedFile -quiet"
+xcflags := "-onlyUsePackageVersionsFromResolvedFile -quiet" + signing
+# Sign with this Mac's own team instead of project.yml's (docs/development.md).
+# scripts/release.sh doesn't use it, and an explicit XCODE_XCCONFIG_FILE wins.
+signing_file := home_directory() / ".config/morse/signing.xcconfig"
+signing := if env("XCODE_XCCONFIG_FILE", "") != "" { "" } else if path_exists(signing_file) == "true" { " -xcconfig " + quote(signing_file) } else { "" }
 # The same for SwiftPM. Package.resolved also pins the app's packages (Sparkle,
 # KeyboardShortcuts), which `swift` alone would drop.
 spm := "--force-resolved-versions"
