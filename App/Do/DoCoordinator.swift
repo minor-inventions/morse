@@ -301,7 +301,10 @@ final class DoCoordinator {
             }
         }
         switch phase {
-        case .idle: canvas.editing = nil
+        case .idle:
+            canvas.editing = nil
+            request?.leavePill(cardOpen: model?.chatOpen == true)
+        case .listening: request?.leavePill(cardOpen: model?.chatOpen == true)
         case .finished:
             if let offered = session.choices, let model, let newest = model.recent.entries.first {
                 // An answer button alone would send an instruction without its question.

@@ -161,6 +161,10 @@ extension Chat {
             }
         }
 
+        public mutating func leavePill(cardOpen: Bool) {
+            // Today's rule: an ending the pill has finished with stays for whenever chat next opens.
+        }
+
         public mutating func closeCard() {
             if !isRunning { cardClosed = true }
         }

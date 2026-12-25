@@ -6,15 +6,21 @@ import MorseShell
 /// A request beside a real session and history, joined the way the app joins them.
 @MainActor
 final class RequestDesk {
-    let session = AgentSession(clock: ManualClock())
+    let session: AgentSession
     var request: Chat.Request?
     var history = RecentDictations()
+    var cardOpen = true
     let mail = FrontApp(name: "Mail", bundleID: "com.apple.mail")
 
-    init() {
+    init(clock: ManualClock = ManualClock()) {
+        session = AgentSession(clock: clock)
         session.onChange = { [weak self] phase in
             guard let self else { return }
             save(request?.follow(phase, detail: session.failureDetail))
+            switch phase {
+            case .idle, .listening: request?.leavePill(cardOpen: cardOpen)
+            default: break
+            }
         }
     }
 

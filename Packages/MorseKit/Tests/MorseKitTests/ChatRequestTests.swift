@@ -55,6 +55,7 @@ import Testing
         var request = Chat.Request(.text, "Why?", id: 1)
         request.closeCard()
         _ = request.follow(.finished("I couldn’t finish that answer."))
+        request.leavePill(cardOpen: true)
         let shownAfterwards = request.unsaved != nil
         request.closeCard()
         #expect(shownAfterwards)
