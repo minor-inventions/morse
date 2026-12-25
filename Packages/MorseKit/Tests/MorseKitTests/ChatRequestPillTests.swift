@@ -112,6 +112,30 @@ import Testing
         #expect(desk.request?.unsaved == nil)
     }
 
+    @Test("The same refusal again gets its own full three seconds, not what was left of the first")
+    func sameRefusalLater() async throws {
+        let clock = ManualClock()
+        let desk = RequestDesk(clock: clock)
+        desk.begin(.text, "First")
+        desk.refuse("Pick a model")
+        try await clock.waitForTimers()
+        clock.advance(by: .milliseconds(2500))
+        desk.begin(.text, "Second")
+        desk.refuse("Pick a model")
+        try await clock.waitForTimers()
+        desk.cardOpen = false
+        desk.request?.closeCard()
+        clock.advance(by: AgentSession.linger - .milliseconds(500))
+        // timing-ok: an absence check; the first refusal's timer, had it fired, has run by then.
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(desk.request?.unsaved?.request == "Second")
+        clock.advance(by: .milliseconds(500))
+        for _ in 0..<500 where desk.session.phase != .idle {
+            try await Task.sleep(for: .milliseconds(5))  // timing-ok: a capped poll for the timer's own task
+        }
+        #expect(desk.request?.unsaved == nil)
+    }
+
     @Test("A spoken request the mic refuses takes the pill, so its error can't open the last question")
     func refusedTakeTakesThePill() async {
         let desk = await refused(cardOpen: true)
