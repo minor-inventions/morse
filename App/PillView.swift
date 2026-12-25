@@ -57,10 +57,11 @@ struct PillView: View {
             .background(alignment: .bottom) {
                 let base = size == .zero ? Look.Voice.resting : size
                 let stage = model.chatOrigin ?? model.stage
-                PillBackdrop(
-                    stage: stage, chat: chat, reduced: reveal.reduced, scene: scene, sound: model.levels.last ?? 0,
-                    progress: model.showsChat ? 1 : 0
-                )
+                Heard(model: model) {  // only the glass hears each new level, not the whole pill
+                    PillBackdrop(
+                        stage: stage, chat: chat, reduced: reveal.reduced, scene: scene, sound: $0,
+                        progress: model.showsChat ? 1 : 0)
+                }
                 .animation(model.showsChat ? reveal.open : reveal.close, value: model.showsChat)
                 .animation(model.motion.shape?.animation, value: stage)
                 .frame(width: base.width, height: base.height)

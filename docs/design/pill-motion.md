@@ -39,6 +39,13 @@ products.
 
 The voice levels move inside the capsule without resizing its glass.
 
+What moves on its own is Core Animation layers, not SwiftUI redrawing the pill: the voice bars
+(`App/LitTraceBars.swift`, eased on a display link that stops once they've caught up with the voice),
+the highlight crossing the action words (`App/WordSweep.swift`, a gradient cut out by the words) and the
+notch's working dots (`App/DotPulse.swift`). SwiftUI hands over each new voice level and nothing else, so a
+task running or a held pill costs next to no CPU. Only the glass and the bars read the levels, not the
+whole pill or notch.
+
 Recovery keeps the face on the left and grows upward. A clipboard fallback needs
 only the ⌘V hint. A failed transcription shows the configured shortcut. Permission
 and model problems include a settings action under the explanation. The notch

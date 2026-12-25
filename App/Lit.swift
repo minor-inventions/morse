@@ -179,32 +179,27 @@ private struct LitBadge: View {
 
 /// A voice across a field: it opens from the middle, and settles into dots with a light moving through
 /// them while Morse writes it down.
+///
+/// Moving, it's Core Animation layers (`LitTraceBars`): SwiftUI only hands over each new level, so the
+/// pill isn't laid out and drawn again 30 times a second. Still, it's one drawing.
 struct LitTrace: View {
     let levels: [Double]
     let listening: Bool
     let still: Bool
-    @State private var eased = Eased()
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { tick in
-            let time = tick.date.timeIntervalSinceReferenceDate
-            let (heard, busy) = eased.follow(levels, listening: listening, at: time, still: still)
-            Canvas { context, size in
-                guard heard.count > 1 else { return }
-                let count = max(3, Int(size.width / 5.5) | 1), last = Double(heard.count - 1)
-                let light = (time / 1.8).truncatingRemainder(dividingBy: 1) * 1.7 - 0.25
-                for i in 0..<count {
-                    let across = Double(i) / Double(count - 1), out = abs(2 * across - 1)
-                    // The newest sound is in the middle and moves out to both ends.
-                    let at = (1 - out) * last, j = min(Int(at), heard.count - 2)
-                    let level = heard[j] + (heard[j + 1] - heard[j]) * (at - Double(j))
-                    let tall = 3 + level * 22 * (0.25 + 0.75 * cos(out * .pi / 2))
-                    let rest = still ? 0.6 : 0.32 + 0.68 * exp(-pow((out - light) / 0.22, 2))
-                    let bar = CGRect(x: across * (size.width - 3), y: (size.height - tall) / 2, width: 3, height: tall)
-                    context.fill(
-                        Path(roundedRect: bar, cornerRadius: bar.width / 2),
-                        with: .color(.white.opacity(1 + (rest - 1) * busy)))
+        Group {
+            if still {
+                Canvas { context, size in
+                    let heard = levels.map { _ in listening ? 0.42 : 0 }
+                    for bar in Self.bars(heard, in: size) {
+                        context.fill(
+                            Path(roundedRect: bar.rect, cornerRadius: bar.rect.width / 2),
+                            with: .color(.white.opacity(listening ? 1 : 0.6)))
+                    }
                 }
+            } else {
+                LitTraceBars(levels: levels, listening: listening)
             }
         }
         .litInk(.alive, else: .white)
@@ -212,22 +207,32 @@ struct LitTrace: View {
         .accessibilityLabel(listening ? "Listening" : "Transcribing")
     }
 
-    /// The microphone's samples arrive in steps; the bars don't.
-    @MainActor private final class Eased {
-        private var levels: [Double] = [], busy = 0.0, last: Double?
+    struct Bar {
+        let rect: CGRect
+        /// How far from the middle, 0 to 1: the light passes through by this.
+        let out: Double
+    }
 
-        func follow(_ heard: [Double], listening: Bool, at time: Double, still: Bool) -> ([Double], Double) {
-            let gone = min(0.1, max(0, time - (last ?? time))), goal = listening ? 0.0 : 1
-            let heard = heard.map { listening ? still ? 0.42 : min(1, max(0, $0)) : 0 }
-            last = time
-            if still || levels.count != heard.count {
-                (levels, busy) = (heard, goal)
-            } else {
-                for i in levels.indices { levels[i] += (heard[i] - levels[i]) * (1 - exp(-gone / 0.07)) }
-                busy += (goal - busy) * (1 - exp(-gone / 0.18))
-            }
-            return (levels, busy)
+    /// The newest sound is in the middle and moves out to both ends.
+    nonisolated static func bars(_ heard: [Double], in size: CGSize) -> [Bar] {
+        guard heard.count > 1 else { return [] }
+        let count = max(3, Int(size.width / 5.5) | 1), last = Double(heard.count - 1)
+        return (0..<count).map { i in
+            let across = Double(i) / Double(count - 1), out = abs(2 * across - 1)
+            let at = (1 - out) * last, j = min(Int(at), heard.count - 2)
+            let level = heard[j] + (heard[j + 1] - heard[j]) * (at - Double(j))
+            let tall = 3 + level * 22 * (0.25 + 0.75 * cos(out * .pi / 2))
+            return Bar(
+                rect: CGRect(x: across * (size.width - 3), y: (size.height - tall) / 2, width: 3, height: tall),
+                out: out)
         }
+    }
+
+    /// While Morse writes it down, how lit a dot this far out is at `time`: a light moves out from the
+    /// middle every 1.8 s.
+    nonisolated static func rest(out: Double, at time: Double) -> Double {
+        let light = (time / 1.8).truncatingRemainder(dividingBy: 1) * 1.7 - 0.25
+        return 0.32 + 0.68 * exp(-pow((out - light) / 0.22, 2))
     }
 }
 
