@@ -322,11 +322,17 @@ struct MessageRow: View {
             .hidden()
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: message.state == .saying ? .bottomLeading : .topLeading) {
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: !shimmer)) {
-                    context in
+                if shimmer {
+                    // The words cut out of a light that Core Animation moves along: drawn once, not every frame.
                     Text(text)
                         .fixedSize(horizontal: false, vertical: true)
-                        .foregroundStyle(ink(at: context.date))
+                        .hidden()
+                        .overlay { WordSweep(ink: CardVoices.morseInk) }
+                        .mask { Text(text).fixedSize(horizontal: false, vertical: true) }
+                } else {
+                    Text(text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(CardVoices.morseInk)
                 }
             }
             .font(Look.reading)
@@ -334,20 +340,6 @@ struct MessageRow: View {
             .contentShape(Rectangle())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(working ? "Morse is working: \(message.text)" : message.text)
-    }
-
-    private func ink(at date: Date) -> AnyShapeStyle {
-        let primary = CardVoices.morseInk
-        guard shimmer else { return AnyShapeStyle(primary) }
-        let secondary = primary.opacity(0.7)
-        // The highlight starts and ends beyond the text so the repeat is invisible.
-        let phase = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4
-        let center = phase * 1.8 - 0.4
-        return AnyShapeStyle(
-            LinearGradient(
-                colors: [secondary, primary, secondary],
-                startPoint: UnitPoint(x: center - 0.35, y: 0.5),
-                endPoint: UnitPoint(x: center + 0.35, y: 0.5)))
     }
 }
 
