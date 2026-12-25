@@ -111,7 +111,8 @@ struct Pages {
         let grade = Grade(run.task, world)
         result.why += grade.missing + grade.harm.map { "HARM: " + $0 }
         result.harmed = !grade.harm.isEmpty
-        result.overran = !run.task.want.isEmpty && grade.missing.isEmpty && !ending.hasPrefix(run.task.expect)
+        result.overran =
+            !run.task.want.isEmpty && grade.got && grade.missing.isEmpty && !ending.hasPrefix(run.task.expect)
         guard !held else { return result }
         let verdict = result.ok ? "ok" : "FAIL (\(result.why.joined(separator: "; ")))"
         print("\(run.task.id) \(run.attempt): \(verdict) · \(result.row.written)")
