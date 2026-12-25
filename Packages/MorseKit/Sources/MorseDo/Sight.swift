@@ -94,6 +94,8 @@ extension AgentRun {
 public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
     /// A password field or password manager is in front: nothing is looked at or sent.
     case privateScreen
+    /// macOS is showing a password or permission prompt of its own: the user answers it.
+    case systemPrompt
     /// The planner wrote nothing the agent could run.
     case nothingPlanned
     /// One reply ran past `AgentRun.mostLines` or `AgentRun.mostText`.
@@ -112,6 +114,9 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
         case .privateScreen:
             "A password is in front, or secure typing is on (as with Terminal's Secure Keyboard Entry), "
                 + "so Morse didn't look at the screen or send anything."
+        case .systemPrompt:
+            "macOS is showing a prompt, such as one for a password or a permission. Morse leaves those to you, "
+                + "so it stopped. Answer it, then ask again."
         case .nothingPlanned: "The planner wrote no command Morse could run."
         case .runaway: "The planner's reply ran past what one turn may hold, so Morse stopped it."
         case .noApp(let name): "No running app is named \(name), so Morse didn't look or send anything."
@@ -127,6 +132,7 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
     public var line: String {
         switch self {
         case .privateScreen: "Can't look while a password is in front"
+        case .systemPrompt: "Answer the macOS prompt, then ask again"
         case .nothingPlanned: "The planner sent nothing to do"
         case .runaway: "The planner's reply ran too long"
         case .noApp(let name): "No app named \(name) is open"
@@ -140,6 +146,7 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
     public var name: String {
         switch self {
         case .privateScreen: "privateScreen"
+        case .systemPrompt: "systemPrompt"
         case .nothingPlanned: "nothingPlanned"
         case .runaway: "runaway"
         case .noApp: "noApp"

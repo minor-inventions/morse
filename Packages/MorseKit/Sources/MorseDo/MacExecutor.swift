@@ -8,6 +8,7 @@ import MorseDecide
 /// `open` through `Opener`. Every refusal says why, so the planner can try another way.
 /// Right before input it checks where it lands: never a password manager's or Morse's window,
 /// never keys into a password field, and in Drive mode keys only while the app is in front.
+/// While macOS shows a prompt of its own, no input is sent and the run ends.
 public struct MacExecutor: CommandExecutor {
     public let input: any InputDriver
     public let opener: Opener
@@ -16,6 +17,8 @@ public struct MacExecutor: CommandExecutor {
     public let targets: any TargetReader
     /// The app in front, where Drive mode's keys go.
     public let front: @Sendable () async -> Int32?
+    /// Whether macOS is showing a password or permission prompt.
+    public let prompted: @Sendable () -> Bool
     /// Shows a `say` line to the user.
     public let say: @Sendable (String) -> Void
     /// Draws a guide mark on screen.
@@ -33,6 +36,7 @@ public struct MacExecutor: CommandExecutor {
         front: @escaping @Sendable () async -> Int32? = {
             await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier }
         },
+        prompted: @escaping @Sendable () -> Bool = { SystemPrompt.isShowing() },
         say: @escaping @Sendable (String) -> Void, show: @escaping @Sendable (Pointing) -> Void = { _ in },
         calendar: CalendarDesk? = nil, gmail: GmailUse? = nil,
         activity: @escaping @Sendable (Activity) -> Void = { _ in }
@@ -47,6 +51,7 @@ public struct MacExecutor: CommandExecutor {
         self.windows = windows
         self.targets = targets
         self.front = front
+        self.prompted = prompted
         self.say = say
     }
 
@@ -66,6 +71,7 @@ public struct MacExecutor: CommandExecutor {
     }
 
     public func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
+        if command.acts { try checkPrompt() }
         if let shown = Activity.of(command, on: observation) { activity(shown) }
         switch command {
         case .move(let pixel):
@@ -107,6 +113,7 @@ public struct MacExecutor: CommandExecutor {
                 throw StepRefusal("#\(number) doesn't take a press, and another window covers it")
             }
             try GatedExecutor.stillWanted()
+            try checkPrompt()
             try await input.click(at: middle, button: .left, count: 1)
             return "clicked #\(number)"
         case .focus(let number):
@@ -170,7 +177,14 @@ public struct MacExecutor: CommandExecutor {
         if await targets.focus(pid: pid)?.role == kAXSecureTextFieldSubrole {
             throw StepRefusal("a password field has focus: the user types those")
         }
+        try checkPrompt()
         return pid
+    }
+
+    /// A step's own first input (a press, taking focus) can bring a prompt up, so it's checked
+    /// again before the next.
+    private func checkPrompt() throws {
+        if prompted() { throw AgentError.systemPrompt }
     }
 
     static func point(_ pixel: PixelPoint, _ observation: Sight) throws -> CGPoint {

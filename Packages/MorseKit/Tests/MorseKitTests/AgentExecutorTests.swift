@@ -130,11 +130,12 @@ private func observation() -> Sight {
     private func executor(
         _ input: RecordedInput, controls: RecordedControls = RecordedControls(),
         workspace: FakeWorkspace = FakeWorkspace(), windows: FakeWindows = FakeWindows(),
-        focused: ScreenReader.Hit? = nil, front: Int32? = 42
+        focused: ScreenReader.Hit? = nil, front: Int32? = 42,
+        prompted: @escaping @Sendable () -> Bool = { false }
     ) -> MacExecutor {
         MacExecutor(
             input: input, opener: Opener(workspace: workspace), controls: controls, windows: windows,
-            targets: FocusTargets(focused: focused), front: { front }, say: { _ in })
+            targets: FocusTargets(focused: focused), front: { front }, prompted: prompted, say: { _ in })
     }
 
     @Test("Nothing lands on a private window, in a password field, or (in Drive mode) in an app behind")
@@ -194,6 +195,46 @@ private func observation() -> Sight {
             _ = try await executor(input, controls: RecordedControls(presses: false), windows: menu)
                 .perform(.pressControl(7), on: observation())
         }
+        #expect(input.calls.withLock { $0 }.isEmpty)
+    }
+
+    @Test("While macOS shows a prompt, every step that acts ends the run with nothing sent; the rest still work")
+    func systemPrompt() async throws {
+        let input = RecordedInput()
+        let controls = RecordedControls()
+        let mac = executor(input, controls: controls, prompted: { true })
+        let spot = PixelPoint(10, 10)
+        let acting: [AgentCommand] = [
+            .move(spot), .click(spot, button: .left, count: 1), .double(spot), .drag(from: spot, to: spot),
+            .scroll(at: spot, dx: 0, dy: 3), .type("hi"), .press(KeyChord([], "return")), .pressControl(7), .focus(2),
+            .typeInto(2, "hi"),
+        ]
+        for command in acting {
+            await #expect(throws: AgentError.systemPrompt, "\(command.verb)") {
+                _ = try await mac.perform(command, on: observation())
+            }
+        }
+        #expect(controls.calls.withLock { $0 }.isEmpty)
+        _ = try await mac.perform(.done("Stopped there"), on: observation())
+        #expect(input.calls.withLock { $0 }.isEmpty)
+    }
+
+    @Test("A prompt that comes up during a step stops its next input")
+    func systemPromptMidStep() async throws {
+        let input = RecordedInput()
+        let controls = RecordedControls(presses: false)
+        let calls: @Sendable () -> Bool = { !controls.calls.withLock { $0 }.isEmpty }
+        let mac = executor(input, controls: controls, prompted: calls)
+        // The press brought it up: no click follows.
+        await #expect(throws: AgentError.systemPrompt) {
+            _ = try await mac.perform(.pressControl(7), on: observation())
+        }
+        controls.calls.withLock { $0 = [] }
+        // Taking focus did: nothing is typed.
+        await #expect(throws: AgentError.systemPrompt) {
+            _ = try await mac.perform(.typeInto(2, "hi"), on: observation())
+        }
+        #expect(controls.calls.withLock { $0 } == ["focus #2"])
         #expect(input.calls.withLock { $0 }.isEmpty)
     }
 

@@ -1033,7 +1033,9 @@ Morse's own rules decide which steps count (a Send, Delete or Buy button, a pass
 field, Return in a payment window); with a decision model picked (below), a step the rules
 aren't sure of can get a countdown too, never lose one. Esc twice stops the task. Morse refuses to
 type into a password field, and tells the planner never to type a password, a card number or a
-one-time code but to ask you. After typing, Morse checks the field that has focus when
+one-time code but to ask you. While macOS shows a prompt of its own (a password, a permission,
+opening a downloaded app), Morse doesn't click or type: the task stops, and you answer the
+prompt and ask again. After typing, Morse checks the field that has focus when
 Accessibility can read it (never a password field): if what it typed is missing, it stops and
 looks again before its next step.
 
