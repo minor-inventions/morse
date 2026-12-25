@@ -14,12 +14,14 @@ extension AgentRun {
     /// A change that tells other people waits on the countdown first. Nil, as when this calendar
     /// has no recent change, leaves it to the planner.
     func calendarUndo() async throws -> String? {
-        guard let calendar = executor.calendar, CalendarQuestion.undoPhrase(task) else { return nil }
-        if let confirmation = await calendar.undoConfirmation() {
+        guard let calendar = executor.calendar, CalendarQuestion.undoPhrase(task),
+            let made = await calendar.recent
+        else { return nil }
+        if let confirmation = await calendar.undoConfirmation(made) {
             do { try await executor.countdown(confirmation) } catch is StepRefusal { return nil }
         }
         try Task.checkCancellation()
-        return await calendar.undo()
+        return await calendar.undo(made)
     }
 }
 
