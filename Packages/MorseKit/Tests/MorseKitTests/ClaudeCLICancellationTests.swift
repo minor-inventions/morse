@@ -14,31 +14,43 @@ import Testing
             """
             #!/bin/sh
             set -eu
-            dd bs=1 count=1 of=/dev/null 2>/dev/null
-            touch started
-            while [ ! -f resume ]; do :; done
-            if IFS= read -r line; then touch complete; fi
-            touch ended
+            exec 3<&0
+            # Reads on after close() kills the shell, however slow the Mac is.
+            (
+                dd bs=1 count=1 of=/dev/null 2>/dev/null
+                touch started
+                while [ ! -f resume ] && [ -e blocked ]; do sleep 0.01; done
+                if IFS= read -r line; then touch complete; fi
+                touch ended
+            ) <&3 &
+            exec 3<&-
+            wait
             """)
+        // Far past any slow start, so only the cancellation can end the write.
+        let limit = Duration.seconds(60)
         let writer = Task.detached {
             let child = Process()
             child.executableURL = file
             child.environment = ["PATH": "/usr/bin:/bin"]
             child.currentDirectoryURL = scratch.url
-            let pipe = try AgentProcess(child, job: job, timeout: 5)
+            let pipe = try AgentProcess(child, job: job, timeout: 60)
             defer { pipe.close() }
             try pipe.send(["type": "user", "text": String(repeating: "x", count: 1024 * 1024)])
         }
-        let deadline = ContinuousClock.now + .seconds(5)
-        while !FileManager.default.fileExists(atPath: scratch.url.appending(path: "started").path) {
-            try #require(ContinuousClock.now < deadline)
-            await Task.yield()
-        }
+        try await Self.wait(for: "started", in: scratch, limit)
         job.cancel()
         try scratch.write("resume")
         await #expect(throws: CancellationError.self) { try await writer.value }
-        #expect(FileManager.default.fileExists(atPath: scratch.url.appending(path: "ended").path))
+        try await Self.wait(for: "ended", in: scratch, limit)
         #expect(!FileManager.default.fileExists(atPath: scratch.url.appending(path: "complete").path))
+    }
+
+    private static func wait(for name: String, in scratch: TestFolder, _ limit: Duration) async throws {
+        let deadline = ContinuousClock.now + limit
+        while !FileManager.default.fileExists(atPath: scratch.url.appending(path: name).path) {
+            try #require(ContinuousClock.now < deadline, "\(name) never appeared")
+            try await Task.sleep(for: .milliseconds(10))
+        }
     }
 
     private struct Failing: SessionPlanner, PlannerSession {
