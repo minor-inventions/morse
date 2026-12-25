@@ -29,6 +29,15 @@ public enum ScreenReader {
         return element(app, kAXFocusedWindowAttribute) ?? element(app, kAXMainWindowAttribute)
     }
 
+    /// Chrome keeps a page's controls to itself, listing only its own buttons, until something asks
+    /// the app for its role; they're there within 60 ms (measured). Asking changes nothing in other apps.
+    static func wake(pid: Int32) {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.05)
+        var role: CFTypeRef?
+        AXUIElementCopyAttributeValue(app, kAXRoleAttribute as CFString, &role)
+    }
+
     /// Some apps mark a password in the role, others in the subrole. Ask for
     /// both in one round trip, including on the dictation shortcut path.
     package static func kind(of element: AXUIElement) -> (role: String, secure: Bool)? {

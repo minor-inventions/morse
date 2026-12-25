@@ -1,19 +1,11 @@
 import Foundation
+import MorseContext
 import MorseDo
 import Testing
 
 @testable import MorseShell
 
 @Suite struct TaskIntentTests {
-    @Test func reviewCannotAct() async throws {
-        let executor = ReviewExecutor(DryRunExecutor())
-        let sight = Sight(app: nil)
-        for command in [AgentCommand.type("hello"), .open(.app("Mail")), .pressControl(2), .focus(1)] {
-            await #expect(throws: StepRefusal.self) { try await executor.perform(command, on: sight) }
-        }
-        _ = try await executor.perform(.done("Reviewed"), on: sight)
-    }
-
     @Test func incorrectPredictions() async {
         for request in [
             "Could the two nodes trade places?", "Review it", "Restart B", "Please leave my screen alone",

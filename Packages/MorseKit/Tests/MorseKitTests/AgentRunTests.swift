@@ -306,6 +306,21 @@ final class Events: Sendable {
         #expect(AgentError.plannerStopped.description.hasPrefix("The planner stopped replying"))
     }
 
+    @Test("A step that runs earns another retry")
+    func emptyTwiceWithAStepBetween() async throws {
+        let replies = Mutex(["Let me look.\n", "open gmail.com\n", "", "done\n"])
+        let planner = ScriptedPlanner { _ in
+            let reply = replies.withLock { $0.removeFirst() }
+            return AsyncThrowingStream { output in
+                if !reply.isEmpty { output.yield(reply) }
+                output.finish()
+            }
+        }
+        let run = AgentRun(
+            task: "go", planner: planner, observer: FixedObserver(), executor: DryRunExecutor(), turns: 3)
+        #expect(try await run.run { _ in } == .done(nil))
+    }
+
     @Test("An empty reply after steps that were only refused isn't a finish")
     func emptyAfterRefused() async throws {
         let replies = Mutex(["click 2000 10\n", "", ""])

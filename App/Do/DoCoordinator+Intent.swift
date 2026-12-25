@@ -20,6 +20,9 @@ extension DoCoordinator {
     /// The calendar for a request: none with `just do-suite --screen-only`, which measures the
     /// same tasks on screen, for that launch only.
     var appCalendar: CalendarDesk? {
+        #if DEBUG || LIVE_TEST
+            if model?.liveTestAlone == true { return nil }
+        #endif
         // A launch argument arrives as the text "NO", which only `bool(forKey:)` reads.
         let settings = AppDefaults.shared
         return settings.object(forKey: "doAppControls") == nil || settings.bool(forKey: "doAppControls")
@@ -112,7 +115,7 @@ extension DoCoordinator {
                 do {
                     exchange = try await AssistantReply.converse(
                         text, planner: planner, history: history.entries, memory: model.memory(spoken: !fromChat),
-                        apps: await knownApps.names(), mayDraw: fromChat)
+                        apps: await knownApps.names(), mayDraw: fromChat, spoken: !fromChat)
                 } catch { return "I couldn’t finish that answer. Please try again." }
                 guard !Task.isCancelled, model.assistant.selectionRevision == generation, allowed() else {
                     return "Stopped"
@@ -123,6 +126,12 @@ extension DoCoordinator {
                 offered = Offers()
                 if !exchange.change.isEmpty || exchange.recalled > 0 {
                     offered.memory = (exchange.change, exchange.recalled)
+                }
+                switch exchange.reply {
+                case .text(let words), .illustrated(let words, _): liveTrace()?.answered(words)
+                case .offerLook: liveTrace()?.answered(AssistantReply.offer)
+                case .offerAct: liveTrace()?.answered(AssistantReply.actOffer)
+                default: break
                 }
                 switch exchange.reply {
                 case .text(let answer):
@@ -171,7 +180,7 @@ extension DoCoordinator {
         return true
     }
 
-    /// The offered button: the same read-only look or task, now that the user has chosen it. It follows
+    /// The offered button: the same look or task, now that the user has chosen it. It follows
     /// the offer, whose own entry says whether anything before it belongs.
     func look(_ offer: Chat.Choices.Look) {
         guard AppDefaults.launch.acceptsInput, let model, takesRequests, !session.phase.isRunning,

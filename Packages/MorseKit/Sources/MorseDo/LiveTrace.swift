@@ -14,7 +14,7 @@ public struct LiveTrace: Sendable {
     }
 
     public struct Line: Codable, Sendable, Equatable {
-        /// `observe`, `request`, `first_text`, `ran`, `refused`, `unreadable`, `reply_end`.
+        /// `heard`, `observe`, `request`, `first_text`, `ran`, `refused`, `unreadable`, `reply_end`, `answer`.
         public var step: String
         public var turn: Int?
         public var at: Int
@@ -85,7 +85,16 @@ public struct LiveTrace: Sendable {
 
     /// Appends the event; a trace never stops a run.
     public func add(_ event: AgentRun.Event, mailOrCalendarRead: Bool = false) {
-        let line = mailOrCalendarRead ? Self.withoutWords(event) : Self.line(event)
+        append(mailOrCalendarRead ? Self.withoutWords(event) : Self.line(event))
+    }
+
+    /// The request as it was transcribed, so a word misheard isn't taken for a bad plan.
+    public func heard(_ words: String) { append(Line(step: "heard", at: 0, line: words)) }
+
+    /// A reply in words, from a request that needed no steps.
+    public func answered(_ words: String) { append(Line(step: "answer", at: 0, line: words)) }
+
+    private func append(_ line: Line) {
         guard var data = try? StepLog.encoder.encode(line) else { return }
         data.append(UInt8(ascii: "\n"))
         let descriptor = open(url.path, O_WRONLY | O_CREAT | O_APPEND, 0o600)

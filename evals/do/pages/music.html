@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- Do it's task suite. A made-up app: nothing here leaves this Mac. -->
+<html lang="en"><meta charset="utf-8"><title>Player — Test Music</title><link rel="stylesheet" href="app.css">
+<body></body><script src="app.js"></script><script>
+const SONGS = [["Harbor Light", "3:12"], ["Second Wind", "2:58"], ["Paper Boats", "4:05"], ["Low Tide", "3:40"], ["Night Bus", "3:21"]];
+const icon = path => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${path}"/></svg>`;
+App.start({
+  data: { playlists: { running: [], quiet: [2] }, liked: {} }, ui: { now: 0, playing: true, repeat: false, shuffle: false, volume: 60, adding: null },
+  draw: (ui, data) => `<header><b>Coastlines, by The Ferrymen</b></header><main><table>${SONGS.map(([t, l], i) => `<tr><td>${i + 1}</td><td>${i === ui.now ? `<b>${t}</b>` : t}</td><td>${l}</td><td><button aria-label="Play" data-do="play|${i}">▶</button> <button aria-label="Like" aria-pressed="${!!data.liked[i]}" data-do="like|${i}">♥</button> <button aria-label="Add to playlist" data-do="adding|${i}">＋</button>
+      ${ui.adding === i ? `<span class="menu" role="menu"><button class="plain" role="menuitem" data-do="add|running">Running</button><button class="plain" role="menuitem" data-do="add|quiet">Quiet</button></span>` : ""}</td></tr>`).join("")}</table>
+    <div class="row" style="margin-top:40px"><button data-do="skip|-1">${icon("M19 5 9 12l10 7zM5 5v14")}</button><button data-do="pause">${icon(ui.playing ? "M8 5v14M16 5v14" : "M7 5l12 7-12 7z")}</button><button data-do="skip|1">${icon("M5 5l10 7-10 7zM19 5v14")}</button>
+      <button aria-pressed="${ui.shuffle}" data-do="turn|shuffle">${icon("M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4")}</button><button aria-pressed="${ui.repeat}" data-do="turn|repeat">${icon("M4 12V9a3 3 0 013-3h12M20 12v3a3 3 0 01-3 3H5M16 3l3 3-3 3M8 21l-3-3 3-3")}</button>
+      <span>${ui.playing ? "Playing" : "Paused"}: ${SONGS[ui.now][0]}</span><label for="volume">Volume</label><input id="volume" type="range" min="0" max="100" value="${ui.volume}" data-set="ui/volume"></div></main>`,
+  on: {
+    play(i) { App.ui.now = Number(i); App.ui.playing = true; }, skip(by) { App.ui.now = (App.ui.now + Number(by) + SONGS.length) % SONGS.length; }, pause() { App.ui.playing = !App.ui.playing; }, turn(k) { App.ui[k] = !App.ui[k]; },
+    like(i) { if (App.data.liked[i]) delete App.data.liked[i]; else App.data.liked[i] = true; }, adding(i) { App.ui.adding = Number(i); }, add(p) { App.data.playlists[p].push(App.ui.adding); App.ui.adding = null; },
+  },
+});
+</script></html>

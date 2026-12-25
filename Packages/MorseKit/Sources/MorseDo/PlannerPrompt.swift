@@ -90,8 +90,8 @@ public enum PlannerPrompt {
         the user to do it with say. Never send, delete, buy or pay unless the task asks for it.
         """
 
-    public static func instructions(background: Bool, richAnswer: Bool, readOnly: Bool = false) -> String {
-        let base = readOnly ? readOnlyInstructions : background ? backgroundInstructions : instructions
+    public static func instructions(background: Bool, richAnswer: Bool, answersOnly: Bool = false) -> String {
+        let base = (background ? backgroundInstructions : instructions) + (answersOnly ? questionRule : "")
         guard richAnswer else { return base }
         return base.replacingOccurrences(of: plainStyle, with: chatStyle)
     }
@@ -103,15 +103,16 @@ public enum PlannerPrompt {
         Keep the command on ONE physical line. Encode every line break inside the answer as \n and escape quotes as \". Never write commands after done.
         """#
 
-    static let readOnlyInstructions =
-        instructions + """
+    static let questionRule = """
 
 
-            This is a read-only look. Only say, point, circle, highlight, arrow, ask and done work: \
-            opening, clicking, typing and scrolling are refused. Answer from what is on screen now. \
-            Say so if only part of it is visible. If what the user asked about isn't on screen, never \
-            guess at it: use done to say what to open or bring forward, then ask again.
-            """
+        This task is a question. Find the answer and tell the user. If it isn't on screen, go and get \
+        it as they would: open the message, page, tab or folder it's likely in, scroll, search or go to an \
+        address. Read on to the end of a page before you say something isn't there. Never tell the user \
+        to open something you can open yourself. Change nothing on the way: don't write, send, delete, \
+        buy, save or switch anything; steps that could are refused. When you see the answer, write done with \
+        it at once. If it isn't in the likely places, write done and say where you looked. Never guess.
+        """
 
     static let backgroundInstructions =
         instructions + """
@@ -119,8 +120,10 @@ public enum PlannerPrompt {
 
             Before acting, compare the task with the current screen and the steps already taken. \
             Control numbers can change on every screen. A recorded press means input was sent, \
-            not that the app accepted it. If the screen already shows the requested result, \
-            write done immediately. Never press a selected option again to confirm it. \
+            not that the app accepted it: the "result" line after it says what changed on the screen. \
+            If that or the screen already shows the requested result, write done immediately. \
+            Never repeat a step whose result shows it worked, unless the task asks for it more than \
+            once. Never press a selected option again to confirm it. \
             If a choice was rejected or became unavailable, use the updated options. \
             After a click, selection, key or other unverified input, end the reply without done. \
             Check the next picture or controls for the requested result before reporting success. \
@@ -238,6 +241,12 @@ public enum PlannerPrompt {
         } else {
             lines.append("Steps so far, oldest first:")
             lines += steps
+            lines.append("")
+            lines.append(
+                "Check those steps against the task. When everything it asks for is done, write done with the result. "
+                    + "When you've looked all through where it should be and it isn't there, write done and say so; "
+                    + "don't go over the same places again. Opening or selecting something on the way isn't doing "
+                    + "it: if any part is left, write its next step.")
         }
         let fields = observation.controls.filter(needsBasisCheck).map { "#\($0.number)" }
         if !fields.isEmpty {
@@ -275,14 +284,12 @@ public enum PlannerPrompt {
         }
         guard let control = sight.control(number), !control.secure, let label = control.label else { return line }
         let singleLine = label.split(whereSeparator: \.isNewline).joined(separator: " ")
-        return line + " (target \(quoted(singleLine)))"
+        return line + " (target \(quoted(singleLine))\(beside(control)))"
     }
 
     /// `#3 button "Compose" at 40,120 90×32`, `#4 text field "To" = "sam@" at …`.
     static func describe(_ control: AppControl, _ geometry: FrameGeometry?) -> String {
-        var line = "#\(control.number) \(control.role)"
-        if let label = control.label { line += " " + quoted(label) }
-        if let value = control.value, !value.isEmpty { line += " = " + quoted(value) }
+        var line = "#\(control.number) " + name(control)
         if let geometry {
             if let rect = geometry.pixelRect(of: control.frame) {
                 line += " at \(Int(rect.minX)),\(Int(rect.minY)) \(Int(rect.width))×\(Int(rect.height))"
@@ -291,6 +298,18 @@ public enum PlannerPrompt {
             }
         }
         return line
+    }
+
+    /// `text field "To" = "sam@"`, `checkbox "Star" = "0" beside "Field Notes", "The September letter"`.
+    static func name(_ control: AppControl, value shown: Bool = true) -> String {
+        var line = control.role
+        if let label = control.label { line += " " + quoted(label) }
+        if shown, let value = control.value, !value.isEmpty { line += " = " + quoted(value) }
+        return line + beside(control)
+    }
+
+    private static func beside(_ control: AppControl) -> String {
+        control.beside.isEmpty ? "" : " beside " + control.beside.map(quoted).joined(separator: ", ")
     }
 
     static func quoted(_ text: String) -> String {

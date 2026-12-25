@@ -299,7 +299,7 @@ final class DoCoordinator {
                 calendar: calendar, gmail: gmail, activity: report)
             return AgentRun(
                 task: asked, planner: planner, observer: observer,
-                executor: reviewing ? ReviewExecutor(executor) : executor,
+                executor: reviewing ? AnswerExecutor(executor) : executor,
                 turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace,
                 quick: shortcuts, appSearch: model.appSearch(opener), richAnswer: fromChat,
                 apps: { [knownApps] in await knownApps.names() }, showFiles: model.fileLookup)

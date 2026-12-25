@@ -140,5 +140,8 @@ import Testing
         #expect(lines[3].line == "click #2" && lines[4].line == "hello there")
         let mode = try FileManager.default.attributesOfItem(atPath: trace.url.path)[.posixPermissions] as? Int
         #expect(mode == 0o600)
+        trace.heard("go")
+        trace.answered("It's noon.")
+        #expect(trace.load().suffix(2).map(\.line) == ["go", "It's noon."])
     }
 }

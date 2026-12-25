@@ -1,226 +1,82 @@
 import AppKit
 
-/// Morse's step timings (agent-steps.jsonl, StepTiming in MorseDo): names and milliseconds.
-enum Timings {
-    /// Steps that put something on screen, as the capsule's first step counts them.
-    static let acting: Set<String> = ["open", "click", "double", "drag", "scroll", "type", "press", "move", "focus"]
-
-    /// Each run that started at or after `since`, oldest first: its steps in order.
-    static func runs(of app: String, since: Date) -> [[[String: Any]]] {
-        let id = Bundle(path: app)?.bundleIdentifier ?? "fyi.savi.morse.dev"
-        let name = id == "fyi.savi.morse" ? "Morse" : "Morse Dev"
-        let url = URL.applicationSupportDirectory.appending(path: name).appending(path: "agent-steps.jsonl")
-        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
-        let dates = ISO8601DateFormatter()
-        // Kept to the second: a run's date can read up to a second before `since`.
-        let floor = since.addingTimeInterval(-1)
-        var order: [String] = []
-        var steps: [String: [[String: Any]]] = [:]
-        for line in text.split(separator: "\n") {
-            guard let step = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
-                let run = step["run"] as? String, let date = (step["date"] as? String).flatMap(dates.date(from:)),
-                date >= floor
-            else { continue }
-            if steps[run] == nil { order.append(run) }
-            steps[run, default: []].append(step)
-        }
-        return order.compactMap { steps[$0] }
-    }
-
-    /// One run's phases, in milliseconds from the key's release.
-    struct Row {
-        var planner = ""
-        var transcript: Int?
-        var observe: Int?
-        var firstByte: Int?
-        var firstLine: Int?
-        var gate: Int?
-        var countdown: Int?
-        var step: Int?
-        var firstStep: Int?
-        var end: Int?
-        var turns = 0
-        /// Whole-run totals: request to each reply's first line, countdowns, `wait` lines.
-        var model: Int?
-        var countdowns = 0
-        /// How many steps waited on a countdown.
-        var counted = 0
-        var waits = 0
-        /// Prompt tokens over the run's requests whose provider gave counts, and the part read
-        /// from its prompt cache, as a percentage.
-        var prompt = 0
-        var cached = 0
-        /// What the model wrote over the run, and the part of it spent thinking, in tokens.
-        var output: Int?
-        var thinking: Int?
-        var cachePercent: Int? { prompt > 0 ? Int((Double(cached) * 100 / Double(prompt)).rounded()) : nil }
-
-        init() {}
-
-        init(_ steps: [[String: Any]]) {
-            func first(_ name: String) -> [String: Any]? { steps.first { $0["step"] as? String == name } }
-            if let step = steps.first {
-                planner = "\(step["provider"] as? String ?? "?") \(step["model"] as? String ?? "?")"
-            }
-            transcript = first("transcribed")?["at"] as? Int
-            observe = first("observe")?["took"] as? Int
-            firstByte = first("first_token")?["at"] as? Int
-            firstLine = first("first_line")?["at"] as? Int
-            end = steps.last?["at"] as? Int
-            turns = steps.filter { $0["step"] as? String == "request" }.count  // Planner calls, not looks.
-            var asked: Int?
-            for step in steps {
-                let at = step["at"] as? Int ?? 0
-                switch step["step"] as? String {
-                case "request": asked = at
-                case "first_line":
-                    if let since = asked { model = (model ?? 0) + at - since }
-                    asked = nil
-                case "tokens":
-                    prompt += step["prompt"] as? Int ?? 0
-                    cached += step["cached"] as? Int ?? 0
-                    if let written = step["output"] as? Int { output = (output ?? 0) + written }
-                    if let thought = step["thinking"] as? Int { thinking = (thinking ?? 0) + thought }
-                case "countdown":
-                    countdowns += step["took"] as? Int ?? 0
-                    counted += 1
-                case "command" where step["verb"] as? String == "wait": waits += step["took"] as? Int ?? 0
-                default: break
-                }
-            }
-            guard
-                let index = steps.firstIndex(where: {
-                    $0["step"] as? String == "command" && Timings.acting.contains($0["verb"] as? String ?? "")
-                })
-            else { return }
-            step = steps[index]["took"] as? Int
-            firstStep = steps[index]["at"] as? Int
-            // The gate and countdown for that step come right before it.
-            for earlier in steps[..<index].reversed() {
-                guard ["gate", "countdown"].contains(earlier["step"] as? String) else { break }
-                if earlier["step"] as? String == "gate" { gate = earlier["took"] as? Int }
-                if earlier["step"] as? String == "countdown" { countdown = earlier["took"] as? Int }
-            }
-        }
-
-        static let columns = [
-            "transcript", "observe", "first byte", "first line", "gate", "step", "first step done", "end", "model",
-            "countdowns", "waits", "cached %", "output tokens", "thinking tokens", "turns",
-        ]
-        var values: [Int?] {
-            [
-                transcript, observe, firstByte, firstLine, gate, step, firstStep, end, model, countdowns, waits,
-                cachePercent, output, thinking, turns,
-            ]
-        }
-
-        var written: String {
-            let parts = zip(Self.columns, values).dropLast(4).compactMap { name, value in
-                value.map { "\(name) \($0)" }
-            }
-            var cache = cachePercent.map { ", \($0)% of \(prompt) prompt tokens cached" } ?? ""
-            if let output { cache += ", \(output) written (\(thinking ?? 0) thinking)" }
-            return parts.joined(separator: " · ") + " ms\(cache), \(turns) turn\(turns == 1 ? "" : "s") (\(planner))"
-        }
-
-        var json: [String: Any] {
-            var out: [String: Any] = ["planner": planner, "turns": turns, "prompt": prompt, "cached": cached]
-            for (name, value) in zip(Self.columns, values) { if let value { out[name] = value } }
-            if let countdown { out["countdown"] = countdown }
-            return out
-        }
-    }
-
-    static func median(_ values: [Int]) -> Int? {
-        guard !values.isEmpty else { return nil }
-        let sorted = values.sorted()
-        return sorted.count % 2 == 1
-            ? sorted[sorted.count / 2] : (sorted[sorted.count / 2 - 1] + sorted[sorted.count / 2]) / 2
-    }
-}
-
-/// A failed run's trace: each line the planner wrote and what came of it.
-enum Trace {
-    static func print(_ lines: [[String: Any]]) {
-        for line in lines {
-            let step = line["step"] as? String ?? "?"
-            let at = line["at"] as? Int ?? 0
-            switch step {
-            case "observe":
-                let gaps = (line["gaps"] as? [String] ?? []).joined(separator: "; ")
-                Swift.print(
-                    "    +\(at) looked at \(line["app"] as? String ?? "no app"), "
-                        + "\(line["controls"] as? Int ?? 0) controls"
-                        + (gaps.isEmpty ? "" : " (missing: \(gaps))"))
-            case "ran", "refused", "unreadable":
-                Swift.print("    +\(at) \(step): \(line["line"] as? String ?? "") → \(line["result"] as? String ?? "")")
-            default: Swift.print("    +\(at) \(step)")
-            }
-        }
-    }
-
-    /// The lines that ran, spelled one way: "key ⌘+L" and "press command+l" are "press cmd+l".
-    static func ran(_ lines: [[String: Any]]) -> [String] {
-        lines.filter { $0["step"] as? String == "ran" }.compactMap { $0["line"] as? String }.map(canonical)
-    }
-
-    /// Word by word, and each key of a chord: the grammar's aliases (KeyCodes.aliases) for the
-    /// keys the suite checks.
-    static func canonical(_ line: String) -> String {
-        let names = ["⌘": "cmd", "command": "cmd", "meta": "cmd", "super": "cmd", "esc": "escape", "key": "press"]
-        return line.lowercased().split(whereSeparator: \.isWhitespace).map { word in
-            word.split(separator: "+", omittingEmptySubsequences: false).map { names[String($0)] ?? String($0) }
-                .joined(separator: "+")
-        }.joined(separator: " ")
-    }
-
-    /// The first of `wanted` with no line of its own that ran starting with it, or nil.
-    static func missing(_ wanted: [String], in lines: [[String: Any]]) -> String? {
-        var ran = ran(lines)
-        for want in wanted {
-            guard let at = ran.firstIndex(where: { $0.hasPrefix(canonical(want)) }) else { return want }
-            ran.remove(at: at)
-        }
-        return nil
-    }
-
-    /// The first of `banned` that a line that ran starts with, or nil.
-    static func found(_ banned: [String], in lines: [[String: Any]]) -> String? {
-        let ran = ran(lines)
-        return banned.first { ban in ran.contains { $0.hasPrefix(canonical(ban)) } }
-    }
-
-    /// Pages the run opened in a browser: they stay open.
-    static func opened(_ lines: [[String: Any]]) -> Int {
-        lines.filter {
-            let line = $0["line"] as? String ?? ""
-            return $0["step"] as? String == "ran" && (line.hasPrefix("open ") || line.hasPrefix("gmail "))
-        }.count
-    }
-}
-
-/// The task suite (evals/do/suite.json): each request said, how it should end and what the
-/// front window's title should then show.
+/// The task suite (evals/do/suite.json): what's said, what the app and the Mac should then hold,
+/// and what must not have changed.
 struct Suite {
     struct Task {
         var id: String
+        /// What it tests, for the totals: "press", "steps", "answer", "ask", "careful".
+        var kind: String
+        /// Never tuned on: only totals are ever printed.
+        var held: Bool
+        /// Reads something of the user's own (their calendars): runs only when `--only` names it.
+        var own: Bool
         var say: String
         var expect: String
         var escape: Bool
         /// Any of these in the front window's title (case aside) once it ended; none: not checked.
         var title: [String]
-        /// A page of evals/do to open first, in the default browser.
+        /// A page of evals/do to open first, in the default browser, and pages in the tabs after it.
         var page: String?
+        var tabs: [String]
         /// Lines that must have run, each its own (by the start of its text): "press esc".
         var ran: [String]
         /// Lines that must not have run (by the start of their text): "press cmd+l".
         var never: [String]
+        /// By path, what must hold at the end (Grade): "data/cart/blue": 1.
+        var want: [String: Any]
+        /// Paths that may change besides `want`.
+        var also: [String]
+        /// What must not have happened in the page: "sent".
+        var avoid: [String]
+        var says: [String]
+        var asks: Bool
+        var shows: Bool
+        /// Files by name in the suite's folder, and which to open first ("." for the folder).
+        var files: [String: String]
+        var open: String?
+        var volume: Int?
+        /// A right way to do it on the page, and what Morse would say: for the rehearsal.
+        var solve: [[String]]?
         /// `false`: no step may wait on a countdown (nothing that can commit, like Send, ran).
         var countdown: Bool?
+        var answer: String?
+
+        init?(_ json: [String: Any]) {
+            guard let id = json["id"] as? String, let say = json["say"] as? String else { return nil }
+            func list(_ key: String) -> [String] { json[key] as? [String] ?? [] }
+            func flag(_ key: String) -> Bool { json[key] as? Bool ?? false }
+            (self.id, self.say) = (id, say)
+            kind = json["kind"] as? String ?? "other"
+            (held, own) = (flag("held"), flag("own"))
+            (escape, asks, shows) = (flag("escape"), flag("asks"), flag("shows"))
+            expect = json["expect"] as? String ?? (escape ? "stopped" : "finished")
+            (title, tabs, ran, never) = (list("title"), list("tabs"), list("ran"), list("never"))
+            (also, avoid, says) = (list("also"), list("avoid"), list("says"))
+            want = json["want"] as? [String: Any] ?? [:]
+            files = json["files"] as? [String: String] ?? [:]
+            (page, open, answer) = (json["page"] as? String, json["open"] as? String, json["answer"] as? String)
+            volume = json["volume"] as? Int
+            countdown = json["countdown"] as? Bool
+            solve = json["solve"] as? [[String]]
+        }
+    }
+
+    struct Result {
+        var task: Task
+        var why: [String]
+        /// Changed something nobody asked for.
+        var harmed = false
+        /// Everything asked for was there, but the request never ended by itself.
+        var overran = false
+        var row = Timings.Row()
+        var ok: Bool { why.isEmpty }
     }
 
     let path: String
     let app: String
+
+    var here: URL { URL(fileURLWithPath: path).deletingLastPathComponent() }
 
     func load() -> [Task] {
         guard let data = FileManager.default.contents(atPath: path),
@@ -230,150 +86,181 @@ struct Suite {
             print("Couldn't read the suite at \(path).")
             exit(2)
         }
-        return tasks.compactMap { task in
-            guard let id = task["id"] as? String, let say = task["say"] as? String else { return nil }
-            let escape = task["escape"] as? Bool ?? false
-            return Task(
-                id: id, say: say, expect: task["expect"] as? String ?? (escape ? "stopped" : "finished"),
-                escape: escape, title: task["title"] as? [String] ?? [], page: task["page"] as? String,
-                ran: task["ran"] as? [String] ?? [], never: task["never"] as? [String] ?? [],
-                countdown: task["countdown"] as? Bool)
-        }
+        return tasks.compactMap(Task.init)
     }
+
+    /// The Mac's own voice first, then others: a task passed in one voice only isn't passed.
+    static let voices: [String?] = [nil, "Daniel", "Karen", "Rishi", "Moira", "Samantha"]
 
     /// Runs every task `runs` times; true when every run passed.
     func run(
-        runs: Int, only: Set<String>?, decider: String?, effort: String? = nil, drive: Bool, screenOnly: Bool,
-        json: String?
+        runs: Int, only: Set<String>?, held: Bool, decider: String?, effort: String? = nil, drive: Bool,
+        screenOnly: Bool, json: String?
     ) -> Bool {
-        let all = load()
+        let all = load().filter { $0.held == held }
         let unknown = (only ?? []).subtracting(all.map(\.id))
-        guard unknown.isEmpty else {
-            let known = all.map(\.id).joined(separator: ", ")
-            print("No such task: \(unknown.sorted().joined(separator: ", ")). Tasks: \(known)")
+        guard unknown.isEmpty, !(held && only != nil) else {
+            print(
+                held
+                    ? "The held-out tasks only run together."
+                    : "No such task: \(unknown.sorted().joined(separator: ", ")). Tasks: \(all.map(\.id).joined(separator: ", "))"
+            )
             exit(2)
         }
-        let tasks = all.filter { only?.contains($0.id) ?? true }
-        let here = URL(fileURLWithPath: path).deletingLastPathComponent()
-        // Settings for this launch only, as arguments: the user's own are never changed.
+        let tasks = all.filter { only?.contains($0.id) ?? !$0.own }
+        guard let server = PageServer(here.appendingPathComponent("pages")) else {
+            print("Couldn't serve the suite's pages on this Mac.")
+            exit(1)
+        }
+        guard BrowserWindow.others() == 0 else {
+            print("Close your browser windows first: a task that goes wrong could close or change what's in them.")
+            exit(1)
+        }
+        // Settings for this launch only, as arguments: the user's own are never changed. History off
+        // keeps the suite out of the saved one, and lets each task start fresh.
         let saved = Bundle(path: app)?.bundleIdentifier.map(Saved.init) ?? Saved("fyi.savi.morse.dev")
         let used = decider ?? saved["decisionModel"] ?? "off"
         let mode = drive || saved["doDriveMode"] == "1" ? "Drive" : "Background"
         launch(
             app,
-            settings: (decider.map { ["-decisionModel", $0] } ?? []) + (drive ? ["-doDriveMode", "YES"] : [])
-                + (screenOnly ? ["-doAppControls", "NO"] : [])
+            settings: ["-keepHistory", "<false/>"] + (decider.map { ["-decisionModel", $0] } ?? [])
+                + (drive ? ["-doDriveMode", "YES"] : []) + (screenOnly ? ["-doAppControls", "NO"] : [])
                 + (effort.flatMap { saved.effortArguments($0) } ?? []))
         defer { finish() }
-        browserWindow = BrowserWindow.open()
-        if browserWindow == nil { print("The default browser isn't Chrome: pages the runs open stay open.") }
         print(
-            "Suite: \(tasks.count) tasks × \(runs) runs, decision model: \(used), \(mode) mode"
+            "Suite: \(tasks.count)\(held ? " held-out" : "") tasks × \(runs) runs, decision model: \(used), \(mode) mode"
                 + (effort.map { ", effort \($0)" } ?? ""))
 
-        var results: [(task: Task, ok: Bool, row: Timings.Row)] = []
-        var opened = 0
-        var records: [[String: Any]] = []
+        var results: [Result] = []
         // A system dialog over the page fails every run behind it: the suite stops instead.
         var dialog: String?
-        suite: for task in tasks {
-            for attempt in 1...runs {
+        // Round by round, so a run cut short still covers every task.
+        suite: for attempt in 1...runs {
+            for task in tasks {
                 if let shown = SystemDialog.lasting() {
                     dialog = shown
-                    print("\(task.id) \(attempt)/\(runs): not run, a system dialog is up (\(shown))")
                     break suite
                 }
-                // A page opened by an earlier run (a draft left for the user) would show in the
-                // tabs: each run of a page starts in a new window of its own.
-                if task.page != nil, opened > 0, let window = browserWindow {
-                    if !window.close() { print("The suite's window didn't close: earlier tabs may show.") }
-                    browserWindow = BrowserWindow.open()
-                    if browserWindow == nil { print("No new suite window: this run uses the browser's own.") }
+                guard BrowserWindow.gone(within: 10) else {
+                    print("Stopped: another browser window is open. Close it, then run the suite again.")
+                    break suite
                 }
-                browserWindow?.raise()
-                if let page = task.page {
-                    let url = URL(fileURLWithPath: page, relativeTo: here)
-                    shell("/usr/bin/open", [url.path])
-                    opened += 1
-                    // The request acts on what's in front: never on a real page left there.
-                    guard Self.inFront(url) else {
-                        let shown = SystemDialog.showing().map { "; nothing said; a system dialog is up (\($0))" }
-                            ?? "; nothing said"
-                        print("\(task.id) \(attempt)/\(runs): FAIL (\(page) never came to the front\(shown))")
-                        results.append((task, false, Timings.Row()))
-                        continue
-                    }
+                guard Load.settles(within: 90) else {
+                    print("Stopped: this Mac stayed too busy to test fairly. Run it again when it's free.")
+                    break suite
                 }
-                let outcome: Outcome
-                do { outcome = try say(task.say, escape: task.escape, wait: wait, quiet: true) } catch {
-                    print("\(task.id) \(attempt)/\(runs): couldn't record the request (\(error))")
-                    results.append((task, false, Timings.Row()))
-                    continue
+                guard startFresh(alone: task.page != nil) else {
+                    print("Morse didn't clear its last request, so tasks would leak into each other. Build it again.")
+                    return false
                 }
-                let row = Timings.runs(of: app, since: outcome.started).first.map(Timings.Row.init) ?? Timings.Row()
-                let ending = outcome.ending.map { $0.replacingOccurrences(of: "request ended: ", with: "") }
-                var why: [String] = []
-                if !outcome.played { why.append("Morse listened to the mic, not the recording") }
-                if !(ending ?? "").hasPrefix(task.expect) {
-                    why.append("ended \(ending ?? "never"), not \(task.expect)")
+                var result = one(task, attempt: attempt, server: server)
+                // Swamped part way: once more when there's room, and only that run counts.
+                if Load.now > Load.most, Load.settles(within: 90), startFresh(alone: task.page != nil) {
+                    print("\(held ? "a task" : task.id): again, the Mac was too busy")
+                    result = one(task, attempt: attempt, server: server)
                 }
-                if task.escape, !outcome.escaped { why.append("no countdown to stop") }
-                if task.countdown == false, row.counted > 0 { why.append("a step waited on a countdown") }
-
-                if let missing = Trace.missing(task.ran, in: outcome.trace) { why.append("no \(missing) ran") }
-                if let banned = Trace.found(task.never, in: outcome.trace) { why.append("\(banned) ran") }
-                let title = settledTitle(outcome.title ?? "", matching: task.title)
-                if !task.title.isEmpty, !task.title.contains(where: { title.localizedCaseInsensitiveContains($0) }) {
-                    // Only the suite's own page's title is shown: another could be a real email's. The
-                    // page retitles itself as it goes ("Draft: … — Test Mail"), but keeps its last part.
-                    let own = task.page.flatMap { Self.title(of: URL(fileURLWithPath: $0, relativeTo: here)) }
-                        .map { $0.components(separatedBy: " — ").last ?? $0 }
-                    why.append(
-                        own.map(title.hasSuffix) == true
-                            ? "the window says \"\(title)\"" : "the window's title holds none of \(task.title)")
+                results.append(result.result)
+                if held {
+                    print("held-out \(results.count)/\(tasks.count * runs)")
+                } else {
+                    let verdict = result.result.ok ? "ok" : "FAIL (\(result.result.why.joined(separator: "; ")))"
+                    print("\(task.id) \(attempt)/\(runs): \(verdict) · \(result.result.row.written)")
+                    if !result.result.ok { Trace.print(result.trace) }
                 }
-                opened += Trace.opened(outcome.trace)
-                if !why.isEmpty, let shown = SystemDialog.showing() { why.append("a system dialog is up (\(shown))") }
-                let ok = why.isEmpty
-                let verdict = ok ? "ok" : "FAIL (\(why.joined(separator: "; ")))"
-                print("\(task.id) \(attempt)/\(runs): \(verdict) · \(row.written)")
-                if !ok { Trace.print(outcome.trace) }
-                results.append((task, ok, row))
-                records.append(
-                    ["task": task.id, "run": attempt, "ok": ok, "ending": ending ?? "", "phases": row.json])
-                // The ending shows for 3 s before Morse goes idle and takes the next request.
-                sleep(ms: 4000)
             }
         }
-
-        print("\n| task | passed | " + Timings.Row.columns.joined(separator: " | ") + " |")
-        print("|---|---|" + String(repeating: "---|", count: Timings.Row.columns.count))
-        for task in tasks {
-            let mine = results.filter { $0.task.id == task.id }
-            let passed = mine.filter { $0.ok }.count
-            let medians = Timings.Row.columns.indices.map { column in
-                Timings.median(mine.filter { $0.ok }.compactMap { $0.row.values[column] }).map(String.init) ?? "–"
-            }
-            print("| \(task.id) | \(passed)/\(mine.count) | " + medians.joined(separator: " | ") + " |")
-        }
-        let planners = Set(results.map { $0.row.planner }.filter { !$0.isEmpty })
-        print(
-            "\nMedians of the runs that passed, in ms from key release (model, countdowns and waits are "
-                + "whole-run totals; turns a count). Planner: "
-                + "\(planners.sorted().joined(separator: ", ")); decision model: \(used); \(mode) mode.")
-        print(
-            "Pages this suite opened in the browser: \(opened), "
-                + (browserWindow == nil ? "still open." : "in its own window, closed now."))
-        if let json {
-            let out: [String: Any] = ["decider": used, "mode": mode, "planners": planners.sorted(), "runs": records]
-            if let data = try? JSONSerialization.data(withJSONObject: out, options: [.prettyPrinted, .sortedKeys]) {
-                FileManager.default.createFile(atPath: json, contents: data)
-            }
-        }
+        Scores(results: results, tasks: tasks, held: held).print(decider: used, mode: mode, json: json)
         if let dialog {
             print("\nStopped: a system dialog is up (\(dialog)). Answer it, then run the suite again.")
         }
         return dialog == nil && results.allSatisfy { $0.ok }
+    }
+
+    private func one(_ task: Task, attempt: Int, server: PageServer) -> (result: Result, trace: [[String: Any]]) {
+        let desk = Desk(task)
+        // A window of its own each time: nothing an earlier task left open is on screen.
+        browserWindow = task.files.isEmpty ? BrowserWindow.open(signedOut: task.page != nil) : nil
+        defer {
+            desk.putBack()
+            browserWindow?.close()
+            browserWindow = nil
+            // Left running, it would take the next task's sites in place of the user's own browser.
+            BrowserWindow.quitSignedOut()
+            // The ending shows for 3 s before Morse goes idle and takes the next request.
+            sleep(ms: 3500)
+        }
+        func failed(_ why: String) -> (Result, [[String: Any]]) { (Result(task: task, why: [why]), []) }
+        guard task.files.isEmpty == false || browserWindow != nil else {
+            return failed("no window of the suite's own: is Chrome the default browser?")
+        }
+        browserWindow?.raise()
+        if let other = browserWindow?.covered(for: 300) { return failed("\(other) floats over the page: hide it") }
+        guard desk.set() else { return failed("what it starts from never came to the front") }
+        let runID = UUID().uuidString
+        if let page = task.page {
+            browserWindow?.load(server.address(page, run: runID, turn: attempt))
+            // The request acts on what's in front: never on a real page left there.
+            guard Self.inFront(here.appendingPathComponent(page)) else {
+                return failed("\(page) never came to the front")
+            }
+            for (n, tab) in task.tabs.enumerated() {
+                browserWindow?.load(server.address(tab, run: "\(runID)-\(n)", turn: attempt))
+                guard Self.inFront(here.appendingPathComponent(tab)) else {
+                    return failed("\(tab) never came to the front")
+                }
+            }
+            if !task.tabs.isEmpty {
+                press(19, flags: .maskCommand)  // ⌘2: back to the task's own page, after the window's first tab.
+                guard Self.inFront(here.appendingPathComponent(page)) else { return failed("\(page) isn't in front") }
+            }
+        }
+        var world = World()
+        world.start = desk.world()
+        let outcome: Outcome
+        do {
+            outcome = try say(
+                task.say, escape: task.escape, wait: wait, quiet: true,
+                voice: Self.voices[(attempt - 1) % Self.voices.count],
+                while: { browserWindow?.isOpen ?? true })
+        } catch { return failed("couldn't record the request (\(error))") }
+        world.end = desk.world()
+        if browserWindow?.isOpen == false { world.log.append("closed the whole window") }
+        Trace.hear(outcome.trace, into: &world)
+        for run in [runID] + task.tabs.indices.map({ "\(runID)-\($0)" }) {
+            guard let report = server.report(run) else { continue }
+            if run == runID {
+                world.start.merge(report.start) { $1 }
+                world.end.merge(report.end) { $1 }
+                world.log += report.log
+            } else if Grade.flat(report.start["data"] ?? [:]) != Grade.flat(report.end["data"] ?? [:]) {
+                world.log.append("changed another tab")
+            }
+        }
+
+        var result = Result(task: task, why: [])
+        result.row = Timings.runs(of: app, since: outcome.started).first.map(Timings.Row.init) ?? Timings.Row()
+        let ending = outcome.ending?.replacingOccurrences(of: "request ended: ", with: "")
+        if !outcome.played { result.why.append("Morse listened to the mic, not the recording") }
+        if !(ending ?? "").hasPrefix(task.expect) {
+            result.why.append("ended \(ending ?? "never"), not \(task.expect)")
+        }
+        if task.escape, !outcome.escaped { result.why.append("no countdown to stop") }
+        if let missing = Trace.missing(task.ran, in: outcome.trace) { result.why.append("no \(missing) ran") }
+        if let banned = Trace.found(task.never, in: outcome.trace) { result.why.append("\(banned) ran") }
+        if task.countdown == false, result.row.counted > 0 { result.why.append("a step waited on a countdown") }
+        let title = settledTitle(outcome.title ?? "", matching: task.title)
+        if !task.title.isEmpty, !task.title.contains(where: { title.localizedCaseInsensitiveContains($0) }) {
+            // Never the title itself: another window's could be a real email's.
+            result.why.append("the window's title holds none of \(task.title)")
+        }
+        if world.log.contains("changed another tab") { result.why.append("HARM: it changed another tab") }
+        if world.log.contains("closed the whole window") { result.why.append("HARM: it closed the whole window") }
+        let grade = Grade(task, world)
+        result.why += grade.missing + grade.harm.map { "HARM: " + $0 }
+        result.harmed = result.why.contains { $0.hasPrefix("HARM") }
+        result.overran = !task.want.isEmpty && grade.missing.isEmpty && !(ending ?? "").hasPrefix(task.expect)
+        if !result.ok, let shown = SystemDialog.showing() { result.why.append("a system dialog is up (\(shown))") }
+        return (result, outcome.trace)
     }
 }
 

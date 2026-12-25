@@ -1,5 +1,6 @@
 import AppKit
 import MorseAudio
+import MorseDo
 import MorseKeys
 import MorseShell
 
@@ -23,6 +24,32 @@ extension AppModel {
                 let gain = parts.count > 1 ? Float(parts[1]) ?? 1 : 1
                 MainActor.assumeIsolated { self?.liveTestFeed = (URL(fileURLWithPath: String(path)), gain) }
             }
+            // `just do-suite`: each task starts with nothing said before it. Only with history off,
+            // so nothing saved is ever cleared. "alone": it works in a made-up app, so nothing else opens.
+            DistributedNotificationCenter.default().addObserver(
+                forName: .init("fyi.savi.morse.live-test.fresh"), object: nil, queue: .main
+            ) { [weak self] note in
+                let alone = note.object as? String == "alone"
+                MainActor.assumeIsolated {
+                    guard let self, !self.keepHistory else { return }
+                    self.liveTestAlone = alone
+                    self.recent.removeAll()
+                    self.memoryNote = nil
+                    self.doing.resetVisuals()
+                    self.doing.choices = nil
+                    self.log.notice("live test: started fresh")
+                }
+            }
+        }
+
+        /// Refuses to open anything: "reply to Ana and send it" is for the made-up mail, never a real account.
+        struct NothingElse: Workspace {
+            private static let refusal = StepRefusal("nothing else can be opened during this test")
+            func open(_ url: URL) async throws { throw Self.refusal }
+            func application(named name: String) async -> URL? { nil }
+            func installedApps() async -> [InstalledApp] { [] }
+            func launch(_ app: URL) async throws { throw Self.refusal }
+            func openClaudeCode(in app: URL) async throws { throw Self.refusal }
         }
 
         /// The recording named for the next listen, once: dictation's or Do it's.

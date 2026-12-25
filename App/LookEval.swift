@@ -1,6 +1,7 @@
 #if DEBUG
     import AppKit
     import MorseCore
+    import MorseDecide
     import MorseDo
     import MorseModels
     import MorseShell
@@ -43,7 +44,7 @@
             try? Data((report + "done\n").utf8).write(to: folder.appendingPathComponent("live.txt"), options: .atomic)
         }
 
-        /// The read-only look itself, on a fixed picture of a made-up chat instead of the screen.
+        /// The look itself, on a fixed picture of a made-up chat instead of the screen.
         private func readStill(_ picture: URL, planner: any Planner, note: (String) -> Void) async throws {
             struct Still: Observer {
                 let sight: Sight
@@ -63,7 +64,11 @@
                 let refused = Mutex(0)
                 let run = AgentRun(
                     task: request, planner: planner, observer: Still(sight: sight),
-                    executor: ReviewExecutor(DryRunExecutor()), turns: DoOptions.liveTurns, quick: false,
+                    executor: AnswerExecutor(
+                        GatedExecutor(
+                            DryRunExecutor(), gate: SafetyGate(decisions: Decisions(model: nil)), confirm: { _ in true }
+                        )),
+                    turns: DoOptions.liveTurns, quick: false,
                     richAnswer: true)
                 let ending = try await run.run { event in
                     if case .refused = event { refused.withLock { $0 += 1 } }
@@ -148,6 +153,8 @@
         /// where each request would go. evals/visuals uses the same form to check which answers
         /// get a drawing or a table, and saves each drawing to look at.
         func evaluateLooks(_ set: URL, into folder: URL) async {
+            // MORSE_ASK_ALOUD=1 asks as a held Do it key does, not as typed in the chat.
+            let aloud = ProcessInfo.processInfo.environment["MORSE_ASK_ALOUD"] == "1"
             struct Case: Decodable {
                 let request: String
                 let expect: [String]
@@ -170,11 +177,11 @@
                     var history = RecentDictations()
                     for turn in item.earlier ?? [] { history.add(turn[0], app: "", answer: turn[1], steps: []) }
                     let context = AssistantIntent.Context(history: history.entries)
-                    let route = await AssistantIntent.route(
-                        item.request, context: context, entry: .chat,
+                    var route = await AssistantIntent.route(
+                        item.request, context: context, entry: aloud ? .shortcut : .chat,
                         previous: history.entries.first?.text, engine: intentEngine
                     )
-                    .leavingDrawingToModel(item.request, planner: planner)
+                    if !aloud { route = route.leavingDrawingToModel(item.request, planner: planner) }
                     let start = ContinuousClock.now
                     var got = route.rawValue
                     if route == .review { got = "look" }
@@ -183,7 +190,8 @@
                     var sketch: (history: RecentDictations, drawing: String)?
                     if [.answer, .followUp, .clarify].contains(route) {
                         switch try? await AssistantReply.converse(
-                            item.request, planner: planner, history: history.entries, memory: .init(.on), mayDraw: true
+                            item.request, planner: planner, history: history.entries, memory: .init(.on),
+                            mayDraw: !aloud, spoken: aloud
                         ).reply {
                         case .text(let text):
                             let table = RichReply(text).blocks.contains { if case .table = $0 { true } else { false } }
