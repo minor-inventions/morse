@@ -1,6 +1,7 @@
 import AppKit
 import Carbon
 import MorseDictation
+import MorseShell
 
 /// Something went wrong: say so, offer the fix, and watch for secure input.
 extension AppModel {
@@ -60,14 +61,20 @@ extension AppModel {
 
     /// The pill's ✕: back to ready. The menu bar and popover clear too.
     func dismissProblem() {
-        guard phase == .problem else { return }
-        if speechModels.engine == nil {
-            // Nothing to dictate with yet: say so, rather than "Ready".
-            phase = .loading
-            status = "No speech model loaded. Pick one in Settings → Dictation → Speech recognition."
-        } else {
-            phase = .idle
-            status = "Ready. \(howTo)"
-        }
+        apply(.dismissed)
+    }
+
+    /// The one place a speech model load or a closed problem becomes a phase.
+    func apply(_ event: DictationReadiness.Event) {
+        let now = DictationReadiness(phase: phase, problem: currentProblem, hasModel: speechModels.engine != nil)
+        let next = now.after(event)
+        guard next != now else { return }
+        if let problem = next.problem { return fail(problem, detail: speechModels.failure) }
+        phase = next.phase
+        // Nothing to dictate with yet: say so, rather than "Ready".
+        status =
+            next.hasModel
+            ? "Ready. \(howTo)"
+            : "No speech model loaded. Pick one in Settings → Dictation → Speech recognition."
     }
 }

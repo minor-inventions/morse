@@ -4,8 +4,9 @@ import MorseSpeech
 import Security
 
 extension AppModel {
+    /// Every finished load counts, whoever asked for it: launch, Setup, Settings or a retry.
     func observeModelLoads() {
-        speechModels.onLoad = { [weak diagnostics] model in
+        speechModels.onLoad = { [weak self, weak diagnostics] model in
             let trace = diagnostics?.begin(model: model.id, feature: .speechModel, initial: .modelLoad)
             return { result in
                 switch result {
@@ -15,6 +16,7 @@ extension AppModel {
                     trace?.event(.modelLoad, result == .mismatch ? .mismatch : .failed)
                     trace?.finish(.failed)
                 }
+                if let event = DictationReadiness.Event(result) { self?.apply(event) }
             }
         }
         library.onDownload = { [weak diagnostics] asset in
