@@ -91,8 +91,10 @@ for tool in just xcodegen; do
     if on_host "command -v $tool" >/dev/null 2>&1; then pass "$tool"; else miss "$tool" "On $host: brew install $tool"; fi
 done
 
-# The Debug build signs with an Apple Development identity of team 7V37E9XS66 (project.yml).
-team=7V37E9XS66
+# The Debug build signs with an Apple Development identity of the host's own team
+# (its ~/.config/morse/signing.xcconfig), else of project.yml's.
+team=$(on_host 'cat ~/.config/morse/signing.xcconfig 2>/dev/null' | sed -nE 's/^ *DEVELOPMENT_TEAM *= *([A-Z0-9]+).*/\1/p' | tail -1)
+team=${team:-7V37E9XS66}
 # The first Apple Development identity whose certificate is the team's.
 identity=""
 team_ok=0
