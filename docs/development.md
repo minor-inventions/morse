@@ -260,7 +260,8 @@ milliseconds, never text.
   To check when a text answer asks to see the screen, run
   `just run --here MORSE_LOOK_EVAL="$PWD/.context/looks" MORSE_LOOK_SET="$PWD/evals/looks"`.
   It sends the synthetic requests in `evals/looks` to the selected provider, which can incur
-  charges, and writes looks.txt. It never captures the screen. `MORSE_LOOK_LIVE="first|second"` in place of
+  charges, and writes looks.txt. It never captures the screen. `MORSE_ASK_ALOUD=1` asks these and the
+  requests below as a held Do it key does; `evals/looks/aloud` is written for that. `MORSE_LOOK_LIVE="first|second"` in place of
   the set sends those requests through the real chat, on what is on screen.
   To score how well requests are understood, use `MORSE_REQUEST_SET="$PWD/evals/requests/set.json"` in
   place of the look set, with `MORSE_REQUEST_RUNS=3`. It holds written variants of requests that failed in real
@@ -854,6 +855,10 @@ leaves out the planner's words.
   came back to the Mac), Esc stops the task, and a second one in a row stops the suite: until then Morse can see it. The
   other tasks use the Mac's own apps, with whatever else is on screen, and your own Chrome for a web search.
 - **It never listens to the room.** While live-do traces, Morse takes a request only from a recording.
+- **`just do-suite-pages` runs the page tasks with nothing on screen.** Morse's own routing, planner loop, executor and
+  safety gate work on pages in a headless Chrome, six at once, so it's quick and a busy Mac doesn't matter. It stands in for
+  speech, Accessibility and Cua Driver, and lets countdowns run out, so `do-suite` still has the last word. Compare two builds
+  with it, several runs each: the same build can score a few tasks apart from one run to the next.
 - **It waits for a free Mac.** When other work piles up past twelve times the cores, it waits (up to 90 min) and
   runs again the task that was cut across.
 - **It needs Chrome as the default browser with no window open,** and stops if one opens: a task that

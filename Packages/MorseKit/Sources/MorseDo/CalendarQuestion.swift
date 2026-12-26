@@ -24,6 +24,16 @@ public enum CalendarQuestion {
         return line
     }
 
+    /// Whether the words only ask about the calendar, so nothing may be changed for them. A verb that changes
+    /// something, joined on with what it changes ("and push the last one back"), makes it a task. Anything else
+    /// stays a question: a change it did ask for is then refused, which is better than one it didn't.
+    public static func onlyAsks(_ task: String) -> Bool {
+        asks(task)
+            && !task.lowercased().contains(
+                /\b(?:and|then|also)\s+(?:(?:then|also|please)\s+)*(?:add|put|move|schedule|reschedule|push|shift|nudge|bump|change|cancel|delete|remove|invite|email|message|send|tell|remind|create|make|set|accept|decline|rename)\s+(?!(?:on|at|in|for|from|with|before|after|until|by|and|or|then|today|tonight|tomorrow)\b)\w/
+            )
+    }
+
     /// Whether the words are one plain question about the user's own calendar. Its events go to
     /// the model before anything else reads the request, so what isn't surely one is left to the
     /// planner: a second sentence, or any "don't" or "without".

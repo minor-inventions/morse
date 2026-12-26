@@ -29,6 +29,15 @@ public enum ScreenReader {
         return element(app, kAXFocusedWindowAttribute) ?? element(app, kAXMainWindowAttribute)
     }
 
+    /// Chrome keeps a page's controls to itself, listing only its own buttons, until something asks
+    /// the app for its role; they're there within 60 ms (measured). Asking changes nothing in other apps.
+    static func wake(pid: Int32) {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.05)
+        var role: CFTypeRef?
+        AXUIElementCopyAttributeValue(app, kAXRoleAttribute as CFString, &role)
+    }
+
     /// Some apps mark a password in the role, others in the subrole. Ask for
     /// both in one round trip, including on the dictation shortcut path.
     package static func kind(of element: AXUIElement) -> (role: String, secure: Bool)? {
@@ -102,12 +111,14 @@ public enum ScreenReader {
         }
     }
 
-    static func children(of element: AXUIElement) -> [AXUIElement] {
+    static func children(of element: AXUIElement) -> [AXUIElement] { childrenRead(of: element) ?? [] }
+
+    /// Nil when the app didn't answer, unlike an element with none.
+    static func childrenRead(of element: AXUIElement) -> [AXUIElement]? {
         var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &value) == .success,
-            let children = value as? [AXUIElement]
-        else { return [] }
-        return children
+        let read = AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &value)
+        if read == .cannotComplete || read == .invalidUIElement { return nil }
+        return read == .success ? value as? [AXUIElement] ?? [] : []
     }
 
     package static func element(_ parent: AXUIElement, _ attribute: String) -> AXUIElement? {

@@ -78,6 +78,39 @@ import Testing
         await expect(app, .pressControl(1), throws: Self.pressed, posted: ["press"])
     }
 
+    @Test("Press: a control that offers none is clicked, though the app would say a press worked")
+    func pressNotOffered() async throws {
+        let app = FakeApp(offersPress: false)
+        #expect(try await app.perform(.pressControl(1)).get() == "clicked #1")
+        #expect(!app.posted.contains("press") && app.posted.count == 1)
+        // Another button over it, in the same app, would get the click: nothing is sent.
+        let under = FakeApp(offersPress: false, covered: true)
+        await expect(
+            under, .pressControl(1),
+            throws: StepRefusal("#1 doesn't take a press, and something else covers it: look again"), posted: [])
+        // Which window is there is looked at last, after the slower question of what covers it.
+        #expect(app.calls([.cover, .window]).suffix(2) == [.cover, .window])
+        // One that doesn't say is pressed, as before.
+        let silent = FakeApp(offersPress: nil)
+        #expect(try await silent.perform(.pressControl(1)).get() == "pressed #1")
+    }
+
+    @Test("What's under a click is another control when it's over or inside this one, not when it's around it")
+    func covers() {
+        func covers(_ under: [String], _ own: [String]) -> Bool {
+            ScreenReader.covers(under, own, same: ==) { $0.hasPrefix("button") || $0.hasPrefix("link") }
+        }
+        let own = ["button Save", "group", "page"]
+        #expect(!covers(["button Save", "group", "page"], own))
+        #expect(!covers(["text", "button Save", "group", "page"], own))
+        #expect(covers(["button inner", "button Save", "group"], own))
+        #expect(covers(["icon", "button Delete", "link card", "page"], ["link card", "page"]))
+        #expect(!covers(["group", "page"], own))
+        #expect(!covers(["link card", "page"], ["button Save", "link card", "page"]))
+        #expect(covers(["button Delete", "group", "page"], own))
+        #expect(covers(["text", "button Delete", "dialog", "page"], own))
+    }
+
     // MARK: Focus
 
     @Test("Focus: goes ahead only once this field shows it has focus")

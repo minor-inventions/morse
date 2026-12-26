@@ -45,6 +45,25 @@ public enum AgentCommand: Sendable, Equatable {
         }
     }
 
+    /// What a press or click lands on, to tell when a reply does the same one twice.
+    enum Pressed: Hashable {
+        case control(Int), point(Int, Int)
+    }
+
+    var pressed: Pressed? {
+        switch self {
+        case .pressControl(let number): .control(number)
+        case .click(let point, _, _), .double(let point):
+            // A model can write any number; one past every picture is no point at all.
+            if let x = Int(exactly: point.x.rounded()), let y = Int(exactly: point.y.rounded()) {
+                .point(x, y)
+            } else {
+                nil
+            }
+        default: nil
+        }
+    }
+
     /// Whether it's placed by what's on screen: it acts, or it marks a spot. Either is held
     /// back once the screen may have changed since the picture.
     public var looks: Bool {

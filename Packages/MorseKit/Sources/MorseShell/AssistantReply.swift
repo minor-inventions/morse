@@ -3,8 +3,8 @@ import MorseModels
 
 /// What came back from a plain-text turn. That turn has no screen or tools, so the model can
 /// say that a truthful answer needs a look, or that the user wants something done on the Mac.
-/// Asking grants nothing: Morse decides whether to look, and a look can only read and point
-/// (`ReviewExecutor`). The model decides what the user meant. It never writes the task: Morse
+/// Asking grants nothing: Morse decides whether to look, and a look changes nothing
+/// (`SafetyGate.question`). The model decides what the user meant. It never writes the task: Morse
 /// runs the user's own words, and steps that send, delete or pay still wait on the countdown.
 public enum AssistantReply: Equatable, Sendable {
     case text(String)
@@ -29,7 +29,22 @@ public enum AssistantReply: Equatable, Sendable {
     public static let actOffer = "Want me to do that on your Mac?"
     public static let actButton = "Do it on my Mac"
 
-    static func instructions(mayDraw: Bool) -> String { mayDraw ? instructions + formats : instructions }
+    /// `spoken`: asked by holding the Do it key, with the screen in front of the user.
+    static func instructions(mayDraw: Bool, spoken: Bool = false) -> String {
+        let base = spoken ? instructions + aloud : instructions
+        return mayDraw ? base + formats : base
+    }
+
+    private static let aloud = """
+
+
+        The user asked this out loud, looking at their screen, with the key that lets Morse see it. So \
+        when the request may be about what's there, or about anything of theirs that this conversation \
+        doesn't hold (what's in their cart, a list, a setting, a message), reply \(lookLine), not \
+        \(offerLine), and never say you don't have it. Reply \(lookLine) too when they ask how to do something \
+        or where it is ("how do I…"): they want to be shown it in what's open. When they ask for it to be \
+        done, that's still \(actLine). Keep \(offerLine) for when they say not to look.
+        """
 
     /// Chat only: a spoken request never opens a drawing over the user's work unasked.
     private static let formats = """
@@ -60,7 +75,8 @@ public enum AssistantReply: Equatable, Sendable {
         language. You have no screen, tools or computer access in this turn. Never claim to have seen or \
         changed anything.
 
-        Another part of Morse can take one read-only look at the screen and answer from it, and another can \
+        Another part of Morse can find things out on the Mac: it looks at the screen, and opens, scrolls and \
+        searches to find the answer, changing nothing. Another can \
         operate the Mac: open and close apps, go to websites, click, type and send. Choose one:
         1. Answer in plain prose when general knowledge, the user's own words or this conversation is enough. \
         This includes writing, advice, explanations, pasted text and how to do something in an app.
@@ -164,13 +180,15 @@ public enum AssistantReply: Equatable, Sendable {
     /// One plain-text turn: no observer, executor, tool calls or screenshot. It always carries the
     /// conversation, because only the model can tell whether the request leans on it.
     public static func ask(
-        _ text: String, planner: any Planner, history: [RecentDictations.Entry], mayDraw: Bool = false
+        _ text: String, planner: any Planner, history: [RecentDictations.Entry], mayDraw: Bool = false,
+        spoken: Bool = false
     ) async throws -> Self {
         let mayDraw = mayDraw && Self.mayDraw(text, planner: planner)
         let request = planner.task(
             text, withHistory: Chat.conversation(text, history: history, provider: planner.provider))
         let result = try await complete(
-            PlannerTurn(instructions: instructions(mayDraw: mayDraw), text: request, frame: nil), planner: planner)
+            PlannerTurn(instructions: instructions(mayDraw: mayDraw, spoken: spoken), text: request, frame: nil),
+            planner: planner)
         guard let reply = Self(reading: result, to: text) else { throw Failure.invalid }
         if case .illustrated(let words, _) = reply, !mayDraw { return .text(words) }
         return reply

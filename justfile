@@ -122,6 +122,12 @@ live-do request *flags: build _live-do
 do-suite *flags: build _live-do
     scripts/app-lock.sh .build/live-do "{{app}}" --suite evals/do/suite.json {{flags}}
 
+# The suite's page tasks by Morse's own agent on hidden pages, six at once: nothing on screen, nobody
+# speaking, on a Mac in use. Skips speech, Accessibility and Cua Driver, which `do-suite` covers. Takes
+# `--runs N`, `--only`, `--held-out` and `--json` too.
+do-suite-pages *flags: build _live-do
+    scripts/app-lock.sh .build/live-do "{{app}}" --suite evals/do/suite.json --pages 6 {{flags}}
+
 # Is the suite itself right? Plays each page task's own solution in a headless Chrome and grades it:
 # solved passes, untouched fails, a stray change fails. No Morse, no model, nothing on screen.
 do-suite-check: _live-do

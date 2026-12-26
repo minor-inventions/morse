@@ -668,11 +668,13 @@ from the card in Drive, the message field comes back when Morse asks a question,
 when there are no buttons.
 Morse checks whether a new request within 10 minutes continues the previous
 task. A new subject can start a separate conversation. For example, after a
-drawing, “Review my computer screen” starts a read-only review. You don’t have to
+drawing, “Review my computer screen” starts a look. You don’t have to
 mention the screen: ask “What did Priya say in Slack?” and, when the model says it can’t
-answer without seeing your Mac, Morse takes one read-only look. It reads what is visible
-and can’t click, scroll or open anything, so bring the conversation or page forward first. If your
-question is ambiguous or asks Morse not to look, Morse shows **Look at my screen** instead
+answer without seeing your Mac, Morse looks. If the answer isn’t on screen, it goes and finds it:
+it can open, scroll and search as in a task, but it refuses to send, save, delete, move or switch
+anything, or to type over what you wrote. A step it can’t be sure about, such as a checkbox, a link about an order or a
+click on a spot with no name, waits on the countdown below. If you ask Morse not to look, or a question
+typed in the chat could mean something else, Morse shows **Look at my screen** instead
 and looks only if you click it. The same goes for tasks: say it your way, such as “close Slack”, “no, I meant the
 app” or just “yes” after a question, and the model decides whether you want something done. Morse then
 starts the task from your own words. If your message is long or has line breaks, like a pasted email, it
@@ -910,7 +912,7 @@ in a new tab, not over the page you have in front. A line Morse can't read is sk
 guessed at; when it was meant as a step (a command with something wrong, or `#39` with its
 command left out), the clicks, typing and keys after it wait for the next look. After a step
 that changes the screen, Morse waits for the screen to settle (at most 1.5 s) before the
-next look. Each request has a budget of 10 turns. When the planner waits for a page that's
+next look. Each request has a budget of 20 turns. When the planner waits for a page that's
 still loading, the wait ends as soon as the screen changes and holds still; the time it gives is
 only the longest it can take. In Background mode, Morse can watch the front window briefly
 between steps and the next look. It compares small grayscale images of that window locally and stops
@@ -918,7 +920,7 @@ watching before taking the next display picture. When you switch apps or the win
 or closes, Morse checks the display instead. A turn interrupted by your correction gets
 another look.
 A reply that comes back empty or cut off before anything ran is
-asked again, once per request, except with Claude Code, which stops on an interrupted stream.
+asked again, once until another step has run, except with Claude Code, which stops on an interrupted stream.
 After steps ran, an empty reply once that retry is used ends the request as failed ("The planner
 stopped replying"), never as done, since the task may or may not have finished. The planner is
 the assistant's model (Settings → Assistant): your ChatGPT plan or OpenAI, Anthropic or OpenRouter with your
@@ -1162,7 +1164,9 @@ Clearing history does not delete files you saved or copies you already shared.
 Mac and sends what it found to the assistant model you chose, the same one that sees your screen,
 and to nothing else: at most 10 events per lookup, each with its title, time, calendar name,
 how many others are invited and whether it shows as Free; locations and notes only when the
-request asks about them. A spoken question about your calendar goes without a screenshot.
+request asks about them. When Morse has read the days a spoken question asks about, its first request goes
+without a screenshot. If the calendar can’t be read, or the assistant needs another look, requests go as in
+any [Do it](#do-it) task.
 Events Morse adds or moves are changed through macOS on your Mac; your calendar account syncs
 them as it syncs any change. After adding or moving one, Morse sends that model the event's
 title, time and calendar name, so it can tell you what it did. Event text never goes into
@@ -1335,15 +1339,14 @@ Morse goes online for these purposes:
   Routing needs no cloud service or additional model download. Text answers
   send the request and applicable follow-up text to your chosen assistant
   without a screen image or computer controls. If the assistant replies that your
-  question needs your screen, Morse takes a read-only look and sends that picture of the
-  display, as in a Do it task. Ambiguous questions, and requests that ask Morse not to
-  look, wait for you to click **Look at my screen**. Screen reviews can read the
-  display and point at items. They cannot click, type or open apps. If the assistant replies that
+  question needs your screen, Morse looks and sends the same as a Do it task, once per look,
+  while it opens and scrolls to find the answer. Requests that ask Morse not to look, and ambiguous
+  questions typed in the chat, wait for you to click **Look at my screen**. If the assistant replies that
   you want something done on your Mac, Morse starts a [Do it](#do-it) task with your own words, and that
   task sends what is listed below. Long or multi-line messages wait for you to click **Do it on my Mac**.
 - Text answers and computer tasks also send the names of up to 60 apps you have installed, most recently
   used first, so the model can recognize one that was misheard. Apple’s own apps are left out, as is
-  anything else about the apps. The list isn’t sent for read-only looks or to Claude Code.
+  anything else about the apps. The list isn’t sent to Claude Code.
 - When a chat answer calls for a drawing you didn’t ask for, Morse sends a second request to the same
   model: what to draw, with the conversation described next, including the answer it just gave.
 - A text answer, or a new drawing, sends your request with the conversation so far: up to 20
@@ -1360,8 +1363,10 @@ Morse goes online for these purposes:
 - While a [Do it](#do-it) computer task runs, the assistant's model gets your request, any
   corrections you send, a picture of the whole display (password managers and Morse's own
   windows left out), the names of the app it works in and the app in front, that app's
-  controls (their names, values and places; a password field's place only, never its name or
-  contents) and the steps taken so far, once per look, only while the request runs.
+  controls (their names, values and places, and the text beside ones that share a name, or lack one like others of their kind; a password
+  field's place only, never its name or contents), the title of the window you asked from, and the
+  steps taken so far, with the controls and text that appeared or went in that app's window after
+  each and its title when that changed, once per look, only while the request runs.
   If you choose a thinking effort, Morse sends that level with each planning request to
   your selected provider. Changing the level itself sends nothing. A
   follow-up within 10 minutes carries up to three earlier requests, your corrections

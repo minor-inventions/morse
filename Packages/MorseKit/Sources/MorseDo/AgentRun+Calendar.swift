@@ -57,16 +57,18 @@ extension AgentRun.State {
             if try await lookUp(pending, on: observation) { shown.picture = nil }
         }
         let executor = run.executor
-        let apps = executor.readOnly ? [] : AppNames.sent(await run.apps(), to: run.planner)
+        let apps = AppNames.sent(await run.apps(), to: run.planner)
         return PlannerTurn(
             instructions: PlannerPrompt.calendar(
                 PlannerPrompt.gmail(
                     PlannerPrompt.instructions(
-                        background: executor.reachesBehind, richAnswer: run.richAnswer, readOnly: executor.readOnly),
-                    executor.readOnly ? nil : executor.gmail),
+                        background: executor.reachesBehind, richAnswer: run.richAnswer,
+                        answersOnly: executor.answersOnly),
+                    executor.gmail),
                 executor.calendar),
             text: PlannerPrompt.turn(
-                task: run.task, observation: shown, steps: steps, reachesBehind: executor.reachesBehind, apps: apps)
+                task: run.task, observation: shown, steps: reminded(on: observation),
+                reachesBehind: executor.reachesBehind, apps: apps)
                 + PlannerPrompt.clock(executor.calendar, gmail: executor.gmail != nil),
             frame: shown.frame, corrections: corrections)
     }
@@ -91,8 +93,12 @@ extension GatedExecutor {
     public var gmail: GmailUse? { inner.gmail }
 
     /// The gate's verdict. A calendar change that tells other people waits on the countdown,
-    /// like a send; any other calendar step goes ahead.
+    /// like a send; any other calendar step goes ahead. A question's own rules come first.
     func verdict(_ command: AgentCommand, on observation: Sight) async -> GateVerdict {
+        if answersOnly {
+            let verdict = await gate.question(command, on: observation)
+            if verdict != .go { return verdict }
+        }
         guard case .calendar(let step) = command else { return await gate.check(command, on: observation) }
         return await inner.calendar?.confirmation(step).map(GateVerdict.confirm) ?? .go
     }

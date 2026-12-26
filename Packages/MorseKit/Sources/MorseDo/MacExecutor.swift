@@ -112,7 +112,12 @@ public struct MacExecutor: CommandExecutor {
             }
             // Some controls (many web links) don't take AXPress: click their middle instead,
             // when that's where the app's own window is, not one covering it.
+            // The gate judged this control, so the click may land on no other.
+            guard try await !controls.covered(number, in: observation) else {
+                throw StepRefusal("#\(number) doesn't take a press, and something else covers it: look again")
+            }
             let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
+            // Last, since another app can come forward meanwhile.
             guard let window = window(at: middle), window.pid == observation.pid, !window.isPrivate else {
                 throw StepRefusal("#\(number) doesn't take a press, and another window covers it")
             }
