@@ -66,11 +66,12 @@ static float lit_dither(float2 position) {
     return (lit_hash(position * 2) + lit_hash(position * 2 + 17.3) - 1) / 255.0;
 }
 
-/// The light behind the notch or the pill: soft and smooth, brightest where it rests in the clear glass at the
-/// bottom, falling away outside it. The glass gathers light: a quarter more than there is around it.
-/// `above`: how much of the room is over the glass. `mood`: listening, working, finished, trouble.
+/// The light behind the notch or the pill: a soft glow with still square pixels in it, brightest where it rests in
+/// the clear glass at the bottom, falling away outside it. The glass gathers light: a quarter more than there is
+/// around it. `above`: how much of the room is over the glass. `mood`: listening, working, finished, trouble.
+/// `scale`: the screen's pixels per point.
 [[stitchable]] half4 lit_glow(float2 position, half4 color, float2 room, float above, float2 size, float rise, float corner, float solid,
-                             float voice, float4 mood, float lit) {
+                             float voice, float4 mood, float lit, float scale) {
     // SwiftUI animates these with springs, which overshoot: past white is blue.
     mood = saturate(mood);
     voice = saturate(voice);
@@ -79,7 +80,24 @@ static float lit_dither(float2 position) {
 
     float clear = lit_clear(p.y, solid, size.y) * lit;
     float under = clear * (1 - smoothstep(-0.5, 0.5, here.y));
-    float heat = 1.17 * here.x * lit;
+    // The pixels: a still grid laid on the screen's own pixels, so every dot is the same crisp square and nothing
+    // shimmers as the light changes under it. Each dot shows the light at its middle and fades in with it, so none
+    // pops at the edge.
+    float cell = max(2.0, round(3.0 * scale));
+    float2 pixel = position * scale, id = floor(pixel / cell), local = pixel - id * cell;
+    float2 middle = (id + 0.5) * cell / scale;
+    float2 there = lit_behind(float2(middle.x - room.x * 0.5, middle.y - above), size, rise, corner, solid, voice, mood);
+    float edge = round(cell * 0.5);
+    float square = local.x < edge && local.y < edge ? 1.0 : 0.0;
+    // A meter: rings of dots light outward from the glass, a ring every 3 pt, as far as the voice carries. At rest
+    // and while working they hold still a few rings out. The edge of the lit rings is soft, so it moves smoothly.
+    float ring = max(there.y, 0.0) / 3.0;
+    float reach = 3 + 1.5 * mood.y + 16 * mood.x * voice + 3 * (mood.z + mood.w);
+    float meter = smoothstep(reach + 2.5, reach - 2.5, ring);
+    // No dots on the line where the glass ends, or they draw a border.
+    float hush = 1 - 0.85 * clear * exp(-pow((here.y + 1) / 2.6, 2.0));
+    float shine = square * smoothstep(0.0, 0.05, there.x) * (0.94 + 0.12 * lit_hash(id + 0.5)) * hush;
+    float heat = (0.95 * here.x + there.x * shine * (0.30 + 1.15 * meter)) * lit;
     // Beside black, the light is shaded. Beside glass, it runs straight through.
     heat *= (1 + 0.25 * under) * mix(mix(0.55, 1.0, smoothstep(-1.0, 5.0, here.y)), 1.0, clear);
     // The room it's drawn in has edges. The light mustn't.

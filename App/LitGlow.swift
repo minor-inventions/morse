@@ -1,7 +1,8 @@
 import MorseShell
 import SwiftUI
 
-/// The light behind the notch or the pill, from the top of the glass down. White, until a finished task turns it
+/// The light behind the notch or the pill, from the top of the glass down, with pixels that light outward as you
+/// speak. White, until a finished task turns it
 /// green or a problem amber, like the mark and Morse.
 struct LitGlow: View {
     let size: CGSize
@@ -17,6 +18,7 @@ struct LitGlow: View {
     /// And over it, for glass that floats.
     var above: CGFloat = 0
     let frame: LitFrame
+    @Environment(\.displayScale) private var scale
 
     var body: some View {
         let mood = frame.mood
@@ -26,7 +28,7 @@ struct LitGlow: View {
                 ShaderLibrary.lit_glow(
                     .float2(room), .float(above), .float2(size), .float(rise), .float(corner), .float(solid),
                     .float(frame.voice), .float4(mood.listening, mood.working, mood.finished, mood.trouble),
-                    .float(lit))
+                    .float(lit), .float(scale))
             )
             .frame(width: room.width, height: room.height)
             .offset(y: -above)
