@@ -106,6 +106,10 @@ public struct MacExecutor: CommandExecutor {
             guard let window = window(at: middle), window.pid == observation.pid, !window.isPrivate else {
                 throw StepRefusal("#\(number) doesn't take a press, and another window covers it")
             }
+            // The gate judged this control, so the click may land on no other.
+            guard try await !controls.covered(number, in: observation) else {
+                throw StepRefusal("#\(number) doesn't take a press, and something else covers it: look again")
+            }
             try GatedExecutor.stillWanted()
             try await input.click(at: middle, button: .left, count: 1)
             return "clicked #\(number)"

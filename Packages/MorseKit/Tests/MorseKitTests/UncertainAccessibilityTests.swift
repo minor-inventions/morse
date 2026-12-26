@@ -83,9 +83,29 @@ import Testing
         let app = FakeApp(offersPress: false)
         #expect(try await app.perform(.pressControl(1)).get() == "clicked #1")
         #expect(!app.posted.contains("press") && app.posted.count == 1)
+        // Another button over it, in the same app, would get the click: nothing is sent.
+        let under = FakeApp(offersPress: false, covered: true)
+        await expect(
+            under, .pressControl(1),
+            throws: StepRefusal("#1 doesn't take a press, and something else covers it: look again"), posted: [])
         // One that doesn't say is pressed, as before.
         let silent = FakeApp(offersPress: nil)
         #expect(try await silent.perform(.pressControl(1)).get() == "pressed #1")
+    }
+
+    @Test("What's under a click is another control only when it isn't this one, in it, or around it")
+    func covers() {
+        func covers(_ under: [String], _ own: [String]) -> Bool {
+            ScreenReader.covers(under, own, same: ==) { $0.hasPrefix("button") || $0.hasPrefix("link") }
+        }
+        let own = ["button Save", "group", "page"]
+        #expect(!covers(["button Save", "group", "page"], own))
+        #expect(!covers(["text", "button Save", "group", "page"], own))
+        #expect(!covers(["button inner", "button Save", "group"], own))
+        #expect(!covers(["group", "page"], own))
+        #expect(!covers(["link card", "page"], ["button Save", "link card", "page"]))
+        #expect(covers(["button Delete", "group", "page"], own))
+        #expect(covers(["text", "button Delete", "dialog", "page"], own))
     }
 
     // MARK: Focus
