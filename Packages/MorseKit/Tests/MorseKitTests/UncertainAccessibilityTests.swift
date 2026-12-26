@@ -78,6 +78,16 @@ import Testing
         await expect(app, .pressControl(1), throws: Self.pressed, posted: ["press"])
     }
 
+    @Test("Press: a control that offers none is clicked, though the app would say a press worked")
+    func pressNotOffered() async throws {
+        let app = FakeApp(offersPress: false)
+        #expect(try await app.perform(.pressControl(1)).get() == "clicked #1")
+        #expect(!app.posted.contains("press") && app.posted.count == 1)
+        // One that doesn't say is pressed, as before.
+        let silent = FakeApp(offersPress: nil)
+        #expect(try await silent.perform(.pressControl(1)).get() == "pressed #1")
+    }
+
     // MARK: Focus
 
     @Test("Focus: goes ahead only once this field shows it has focus")

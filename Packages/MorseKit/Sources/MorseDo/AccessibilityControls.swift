@@ -36,6 +36,9 @@ public struct AccessibilityControls: ControlActing {
 
     public func press(_ number: Int, in observation: Sight) async throws -> Bool {
         let element = try handle(number, observation)
+        // Chrome that has only just begun to describe a page lists its buttons without a press, and still
+        // answers that one worked: nothing happens.
+        if calls.offers(element, kAXPressAction) == false { return false }
         try GatedExecutor.stillWanted()
         let answer = calls.perform(element, kAXPressAction)
         switch Delivery(answer) {

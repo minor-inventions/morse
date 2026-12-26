@@ -56,6 +56,7 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
     var reachesBehind: Bool { behind }
     private let behind: Bool
     private let pressable: Bool
+    private let offersPress: Bool?
     private let setting: Setting
     private let countable: Bool
     private let renamedAt: Int?
@@ -84,7 +85,8 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
     /// that time on. The user adds to the Subject during the first call of the kind `grows`.
     /// Real time passes unless there's a `clock`.
     init(
-        behind: Bool = false, pressable: Bool = true, setting: Setting = .late(0), countable: Bool = true,
+        behind: Bool = false, pressable: Bool = true, offersPress: Bool? = true, setting: Setting = .late(0),
+        countable: Bool = true,
         renamedAt: Int? = nil, typing: Typing = .shown, answers: [Call: AXError] = [:], dropped: Set<Call> = [],
         silent: [Call: Int] = [:], grows: Call? = nil, clock: SlowClock? = nil,
         _ interruption: Interruption? = nil,
@@ -92,6 +94,7 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
     ) {
         self.behind = behind
         self.pressable = pressable
+        self.offersPress = offersPress
         self.setting = setting
         self.countable = countable
         self.renamedAt = renamedAt
@@ -206,6 +209,7 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
                     }
                 }
             },
+            offers: { _, _ in self.offersPress },
             perform: { _, _ in
                 guard self.pressable else {
                     self.note(.press, posts: "press")
