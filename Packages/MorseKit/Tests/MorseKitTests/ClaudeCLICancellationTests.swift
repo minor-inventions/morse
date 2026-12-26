@@ -21,7 +21,11 @@ import Testing
                 dd bs=1 count=1 of=frame 2>/dev/null
                 test -s frame
                 touch started
-                while [ ! -f resume ] && [ -e blocked ]; do sleep 0.01; done
+                while [ ! -f resume ]; do
+                    # A killed test runner cannot remove its scratch folder.
+                    [ -e blocked ] && kill -0 \(getpid()) || exit 1
+                    sleep 0.01
+                done
                 cat >> frame
                 mv frame received
             ) <&3 &
