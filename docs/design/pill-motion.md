@@ -17,8 +17,10 @@ glass, with no rim, and a soft light around it. `PillBackdrop` in `App/ChatRevea
 The glass is Liquid Glass on macOS 26 and later and a tinted material on earlier systems.
 
 - The light is a soft glow with small square pixels in it, 3 pt apart, that rests in the clear glass at the
-  bottom and falls away outside it. The pixels are only outside the glass, from a few points past its edge, so
-  the glass itself holds a clean, smooth light and its edge stays crisp. They sit on the screen's own pixels and
+  bottom and falls away outside it. The pixels are only outside the glass and fade in over its first 10 pt, so
+  the glass itself holds a clean, smooth light, no row of dots draws a border, and they wrap the corners evenly.
+  On tall glass they gather low instead of climbing the sides. A soft shadow just below the glass lifts it off
+  light apps, where white light can't show. They sit on the screen's own pixels and
   hold still: they never breathe, pop or bend at the corners. It's white. A finished task turns it green and a problem amber, together with the
   mark and Morse, and it keeps its color while the glass closes. Pasted text stays white.
 - It surrounds the pill. The taller the glass, the less reaches the top, so a full chat has none there.
@@ -30,7 +32,8 @@ The glass is Liquid Glass on macOS 26 and later and a tinted material on earlier
   `App/LitGlow.swift` crosses over and `App/Lit.metal` draws it. A still dither on the glow's color and edge keeps
   it from banding on black. The small glass pieces and Morse stay smooth.
 - Buttons, marks, your messages and dates are the same glass in small, brighter the more there is to press.
-  The message field isn't glass.
+  In the chat you write straight into the clear glass at the bottom, with no field inside it, and send stays
+  quiet glass, so the light around it is the brightest thing. The conversation fades at its edges.
 - Reduce Motion keeps the light and its pixels still and changes its color at once. Reduce Transparency or Increase Contrast
   takes the glass and light away: solid black with a white outline, and plain controls. The small lock stays light (`App/PillSurface.swift`).
 

@@ -163,9 +163,10 @@ struct ComposeFace: View {
         } label: {
             Image(systemName: sending ? "arrow.up" : "waveform")
                 .font(Look.readingMedium)
-                .litInk(sending ? .ready : .press, else: Look.capsule)
+                // Quiet glass until there's something to send, and never brighter than the light around it.
+                .litInk(sending ? .press : .still, else: Look.capsule)
                 .frame(width: ComposeInset.action, height: ComposeInset.action)
-                .litGlass(ComposeInset.action / 2, sending ? .ready : .press) { Circle().fill(Look.capsuleInk) }
+                .litGlass(ComposeInset.action / 2, .still) { Circle().fill(Look.capsuleInk) }
                 .contentShape(Circle())
                 .contentTransition(reduced ? .identity : .opacity)
                 .animation(reduced ? nil : .easeOut(duration: 0.16), value: label)

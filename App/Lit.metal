@@ -117,9 +117,10 @@ static float lit_dither(float2 position) {
     float glow = 0.94 * max(rgb.r, max(rgb.g, rgb.b));
     // A soft shadow a little below the glass. Over a light app, where white light can't show, it lifts the glass off
     // the page; over a dark one it disappears and the light carries it.
-    float2 low_q = lit_out(p - float2(0, 4), size, rise, corner);
+    // It starts right at the edge, so no strip of bare page shows between the glass and its shadow.
+    float2 low_q = lit_out(p - float2(0, 2), size, rise, corner);
     float below = length(max(low_q, 0.0)) + min(max(low_q.x, low_q.y), 0.0) - corner;
-    float shade = 0.22 * exp(-max(below, 0.0) / 14) * smoothstep(0.0, 3.0, here.y) * edges * lit;
+    float shade = 0.24 * exp(-max(below, 0.0) / 14) * smoothstep(-0.5, 0.5, here.y) * edges * lit;
     glow += shade * (1 - glow);
     // Dithered together, or the edge of the glow bands where only one of them steps.
     float grain = lit_dither(position) * smoothstep(0.0, 0.02, heat);
