@@ -94,10 +94,12 @@ static float lit_dither(float2 position) {
     float ring = max(there.y, 0.0) / 3.0;
     float reach = 3 + 1.5 * mood.y + 16 * mood.x * voice + 3 * (mood.z + mood.w);
     float meter = smoothstep(reach + 2.5, reach - 2.5, ring);
-    // No dots on the line where the glass ends, or they draw a border.
-    float hush = 1 - 0.85 * clear * exp(-pow((here.y + 1) / 2.6, 2.0));
-    float shine = square * smoothstep(0.0, 0.05, there.x) * (0.94 + 0.12 * lit_hash(id + 0.5)) * hush;
-    float heat = (0.95 * here.x + there.x * shine * (0.30 + 1.15 * meter)) * lit;
+    // The pixels live only outside the glass, starting a little past its edge: inside, the glass holds a clean,
+    // smooth light, so its edge stays one crisp line instead of running through a screen of dots.
+    float outside = smoothstep(1.0, 4.0, there.y);
+    float shine = square * outside * smoothstep(0.0, 0.05, there.x) * (0.94 + 0.12 * lit_hash(id + 0.5));
+    float smooth = mix(1.17, 0.95, smoothstep(0.0, 4.0, here.y));
+    float heat = (smooth * here.x + there.x * shine * (0.30 + 1.15 * meter)) * lit;
     // Beside black, the light is shaded. Beside glass, it runs straight through.
     heat *= (1 + 0.25 * under) * mix(mix(0.55, 1.0, smoothstep(-1.0, 5.0, here.y)), 1.0, clear);
     // The room it's drawn in has edges. The light mustn't.

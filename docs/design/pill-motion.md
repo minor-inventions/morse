@@ -17,8 +17,9 @@ glass, with no rim, and a soft light around it. `PillBackdrop` in `App/ChatRevea
 The glass is Liquid Glass on macOS 26 and later and a tinted material on earlier systems.
 
 - The light is a soft glow with small square pixels in it, 3 pt apart, that rests in the clear glass at the
-  bottom and falls away outside it. The pixels sit on the screen's own pixels and hold still: they never breathe,
-  pop or bend at the corners. It's white. A finished task turns it green and a problem amber, together with the
+  bottom and falls away outside it. The pixels are only outside the glass, from a few points past its edge, so
+  the glass itself holds a clean, smooth light and its edge stays crisp. They sit on the screen's own pixels and
+  hold still: they never breathe, pop or bend at the corners. It's white. A finished task turns it green and a problem amber, together with the
   mark and Morse, and it keeps its color while the glass closes. Pasted text stays white.
 - It surrounds the pill. The taller the glass, the less reaches the top, so a full chat has none there.
   The sleeping pill has no light and thinner black.
