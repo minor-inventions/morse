@@ -103,6 +103,24 @@ public struct IdleMorse: Equatable, Sendable {
                 margin: 0.75)
         }
 
+        /// Both eyes as `eyes` draws them, left then right, in points from the head's middle with
+        /// y down. As `MorseFace` draws them: open 2.5 × 5.75 and closed 4.5 × 1.6 in its 25 × 18.5
+        /// drawing, closing as the head sinks by `Tuning.drop`.
+        public func rects(_ eyes: Eyes) -> [CGRect] {
+            let unit = size.height / 18.5
+            let shut = min(1, max(0, eyes.shut))
+            let open = CGSize(width: 2.5 * unit, height: (5.75 * unit + eyes.widen) * eyes.blink + eyes.pop)
+            let closed = CGSize(width: 4.5 * unit, height: 1.6 * unit)
+            let size = CGSize(
+                width: open.width + (closed.width - open.width) * shut,
+                height: open.height + (closed.height - open.height) * shut)
+            let y = rest.height + eyes.gaze.height + Tuning.drop * shut
+            return [-1, 1].map { side in
+                let x = side * eye + rest.width + eyes.gaze.width
+                return CGRect(x: x - size.width / 2, y: y - size.height / 2, width: size.width, height: size.height)
+            }
+        }
+
         /// Whether every corner of both eyes is at least `margin` inside the capsule.
         public func holds(_ gaze: CGSize) -> Bool {
             let radius = size.height / 2 - margin
@@ -265,6 +283,66 @@ public struct IdleMorse: Equatable, Sendable {
         let progress = t / Tuning.popTime
         guard progress > 0, progress < 1 else { return 0 }
         return Tuning.pop * sin(.pi * progress)
+    }
+
+    /// SwiftUI's `easeInOut` (a cubic Bézier through 0.42, 0 and 0.58, 1) at `t`, 0...1: the
+    /// eyes close and open on the same curve as the head sinks and rises.
+    public static func easeInOut(_ t: Double) -> Double {
+        guard t > 0, t < 1 else { return min(1, max(0, t)) }
+        func bezier(_ s: Double, _ a: Double, _ b: Double) -> Double {
+            3 * (1 - s) * (1 - s) * s * a + 3 * (1 - s) * s * s * b + s * s * s
+        }
+        var low = 0.0, high = 1.0
+        for _ in 0..<24 {
+            let middle = (low + high) / 2
+            if bezier(middle, 0.42, 0.58) < t { low = middle } else { high = middle }
+        }
+        return bezier((low + high) / 2, 0, 1)
+    }
+
+    /// The two eyes as the app's layers draw them this frame. The app eases `gaze` and `widen`
+    /// toward where `look` says, and runs the blink, the pop and the closing on the side.
+    public struct Eyes: Equatable, Sendable {
+        /// Where the eyes look, already kept inside the head, in points with y down.
+        public var gaze = CGSize.zero
+        /// How much taller than at rest, in points.
+        public var widen: CGFloat = 0
+        /// The share of the eyes' height a blink leaves open.
+        public var blink: CGFloat = 1
+        /// The waking pop's extra height, in points.
+        public var pop: CGFloat = 0
+        /// 0 open, 1 closed to sleeping lines, already eased.
+        public var shut: CGFloat = 0
+
+        public init() {}
+
+        /// Where the eyes are headed for `look`, with a head drawn as `head`.
+        public init(_ look: Look, in head: Head) {
+            gaze = head.fit(look.gaze)
+            widen = look.widen
+            shut = look.closed ? 1 : 0
+        }
+
+        /// Closer than this, in points, and the eyes are where they're headed.
+        public static let still: CGFloat = 0.05
+
+        /// Whether `gaze` and `widen` are within `still` of `other`'s.
+        public func near(_ other: Eyes) -> Bool {
+            abs(gaze.width - other.gaze.width) < Self.still && abs(gaze.height - other.gaze.height) < Self.still
+                && abs(widen - other.widen) < Self.still
+        }
+
+        /// `elapsed` seconds of easing `gaze` and `widen` toward `target`'s, with the `settle`
+        /// time constant. Lands on them once `near`. Returns whether they still move.
+        public mutating func settle(toward target: Eyes, over elapsed: TimeInterval) -> Bool {
+            let pull = CGFloat(1 - exp(-max(0, elapsed) / Tuning.settle))
+            gaze.width += (target.gaze.width - gaze.width) * pull
+            gaze.height += (target.gaze.height - gaze.height) * pull
+            widen += (target.widen - widen) * pull
+            guard near(target) else { return true }
+            (gaze, widen) = (target.gaze, target.widen)
+            return false
+        }
     }
 }
 

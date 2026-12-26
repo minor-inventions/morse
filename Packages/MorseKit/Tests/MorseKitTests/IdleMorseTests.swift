@@ -179,4 +179,60 @@ struct IdleMorseTests {
         let tab = camera.presented(fullScreen: false, desktop: false)
         #expect(tab.idleHead == CGPoint(x: 700, y: 1072))
     }
+
+    @Test("The eyes' layers sit and change shape as MorseFace draws them")
+    func eyeRects() {
+        let face = IdleMorse.Head.tab(depth: 18.5 + 4.5)  // drawn 1:1 with MorseFace's 25 × 18.5
+        let rest = face.rects(IdleMorse.Eyes())
+        #expect(
+            rest == [
+                CGRect(x: -5.25, y: -2.375, width: 2.5, height: 5.75),
+                CGRect(x: 1.75, y: -2.375, width: 2.5, height: 5.75),
+            ])
+        var eyes = IdleMorse.Eyes()
+        eyes.gaze = CGSize(width: 1, height: -0.5)
+        eyes.widen = 0.5
+        eyes.blink = 0.5
+        eyes.pop = 0.25
+        let looking = face.rects(eyes)
+        #expect(looking[0].midX == -3 && looking[1].midX == 4 && looking[0].midY == 0)
+        #expect(abs(looking[0].height - ((5.75 + 0.5) * 0.5 + 0.25)) < 0.0001)
+        eyes = IdleMorse.Eyes()
+        eyes.shut = 1
+        let asleep = face.rects(eyes)
+        #expect(abs(asleep[0].width - 4.5) < 0.0001 && abs(asleep[0].height - 1.6) < 0.0001)
+        #expect(abs(asleep[0].midY - (0.5 + T.drop)) < 0.0001)
+    }
+
+    @Test("The eyes ease toward where they look with a 70 ms time constant, then land")
+    func eyesSettle() {
+        var target = IdleMorse.Eyes()
+        target.gaze = CGSize(width: 1, height: 0)
+        target.widen = 1
+        var eyes = IdleMorse.Eyes()
+        let moving = eyes.settle(toward: target, over: T.settle)
+        #expect(moving)
+        #expect(abs(eyes.gaze.width - (1 - exp(-1))) < 0.0001)
+        #expect(abs(eyes.widen - (1 - exp(-1))) < 0.0001)
+        var frames = 0
+        while eyes.settle(toward: target, over: 1.0 / 60) { frames += 1 }
+        #expect(eyes == target)
+        #expect(frames < 20)
+        let landed = !eyes.settle(toward: target, over: 1.0 / 60)
+        #expect(landed)
+        // A move smaller than `still` isn't worth a frame.
+        var nudged = target
+        nudged.gaze.width += 0.04
+        #expect(target.near(nudged))
+    }
+
+    @Test("Closing and opening ease in and out like the head")
+    func easing() {
+        #expect(IdleMorse.easeInOut(0) == 0)
+        #expect(IdleMorse.easeInOut(1) == 1)
+        #expect(abs(IdleMorse.easeInOut(0.5) - 0.5) < 0.0001)
+        #expect(IdleMorse.easeInOut(0.1) < 0.1 && IdleMorse.easeInOut(0.9) > 0.9)
+        let steps = (0...20).map { IdleMorse.easeInOut(Double($0) / 20) }
+        #expect(zip(steps, steps.dropFirst()).allSatisfy { $0 < $1 })
+    }
 }

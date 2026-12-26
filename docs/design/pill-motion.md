@@ -42,7 +42,8 @@ The voice levels move inside the capsule without resizing its glass.
 What moves on its own is Core Animation layers, not SwiftUI redrawing the pill: the voice bars
 (`App/LitTraceBars.swift`, eased on a display link that stops once they've caught up with the voice),
 the highlight crossing the action words (`App/WordSweep.swift`, a gradient cut out by the words) and the
-notch's working dots (`App/DotPulse.swift`). SwiftUI hands over each new voice level and nothing else, so a
+notch's working dots (`App/DotPulse.swift`), and the idle face's eyes in the notch (`App/IdleEyes.swift`,
+fed the pointer straight from `PillPanel`, past SwiftUI). SwiftUI hands over each new voice level and nothing else, so a
 task running or a held pill costs next to no CPU. Only the glass and the bars read the levels, not the
 whole pill or notch.
 
@@ -266,14 +267,15 @@ Morse is only ever in one place. A take that began in the notch stays there unti
   and 16 pt in other apps. Full-screen presentation hides the idle tab. A click on the tab works immediately.
 - The face in the tab notices you only up close (`MorseShell/IdleMorse.swift` holds the numbers, tested).
   - With the pointer within 320 pt of the head, the eyes look toward it, up to 1.5 pt as drawn (less up
-    and down), and grow up to 1 pt taller the closer it comes. They settle on a critically damped spring
-    that behaves like a 70 ms time constant, and keep at least 0.75 pt of head around them.
+    and down), and grow up to 1 pt taller the closer it comes. They ease toward it with a 70 ms time
+    constant, at most once a display frame and only for moves over 0.05 pt, and keep at least 0.75 pt of head around them.
   - While the pointer is that close, Morse blinks: once 0.9 to 2.1 s after it arrives, then every 3 to 7 s.
     A blink takes 150 ms.
   - After 3 minutes without any input, or when the screen locks, the eyes close to lines over 1.2 s,
     the head sinks 0.6 pt and dims a fifth. The next input opens them over 180 ms with one small pop.
   - Nothing else moves it. Farther than 320 pt the eyes ease back to the middle and then nothing animates:
-    no timers, no frames. Morse reads only where the pointer is, how long since any input and whether the
+    no timers, no frames. The eyes are Core Animation layers over the face, so the pointer redraws no
+    SwiftUI view. Morse reads only where the pointer is, how long since any input and whether the
     screen is locked, never what's on screen, what you type, the clipboard or sound.
   - Any other face (the key pressed, hover, a take) drops all of this on its first frame, and the move to
     that face is the same as ever. Reduce Motion keeps the eyes in the middle with no blink or widening,

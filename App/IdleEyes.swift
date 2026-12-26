@@ -1,0 +1,192 @@
+import AppKit
+import MorseShell
+import SwiftUI
+
+/// The idle Morse's eyes in the notch's tab, on two Core Animation layers over the face, which
+/// then draws without its own. Pointer moves come straight from `PillPanel` through `Feed` and
+/// redraw no SwiftUI view. A display link steps `IdleMorse.Eyes` once a frame only while
+/// something moves (the eyes catching up, a blink, the waking pop, closing or opening) and stops
+/// when it's done, so a still or far pointer costs nothing.
+///
+/// The eyes are black where `MorseFace` cuts holes: the tab behind him is black too.
+struct IdleEyes: NSViewRepresentable {
+    let feed: Feed
+    /// The head in the tab, while the eyes are drawn here. nil: `MorseFace` draws its own.
+    let head: IdleMorse.Head?
+
+    func makeNSView(context: Context) -> Eyes { Eyes() }
+
+    func updateNSView(_ view: Eyes, context: Context) {
+        feed.view = view
+        view.show(head, feed.idle)
+    }
+
+    /// Hands each change to the idle Morse to the eyes, past SwiftUI.
+    /// Its state is the main actor's; only handing it around crosses.
+    final class Feed: @unchecked Sendable {
+        @MainActor fileprivate weak var view: Eyes?
+        @MainActor private(set) var idle = IdleMorse()
+
+        @MainActor func show(_ idle: IdleMorse) {
+            self.idle = idle
+            view?.follow(idle)
+        }
+    }
+
+    final class Eyes: NSView {
+        private let eyes = [CALayer(), CALayer()]
+        private var head: IdleMorse.Head?
+        /// As drawn, and where `gaze` and `widen` are headed.
+        private var drawn = IdleMorse.Eyes(), target = IdleMorse.Eyes()
+        private var asleep = false, blinks = false
+        /// Closing or opening: from how shut, since when, and for how long.
+        private var shutting: (from: CGFloat, to: CGFloat, start: CFTimeInterval, length: TimeInterval)?
+        private var blinkStart: CFTimeInterval?, popStart: CFTimeInterval?
+        private var blinking: Task<Void, Never>?
+        private var link: CADisplayLink?
+        private var last: CFTimeInterval = 0
+
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            wantsLayer = true
+            for eye in eyes {
+                eye.backgroundColor = .black
+                eye.isHidden = true
+                layer?.addSublayer(eye)
+            }
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
+
+        override var isFlipped: Bool { true }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func layout() {
+            super.layout()
+            draw()
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if window == nil { stop() }
+        }
+
+        /// The tab shows (or doesn't): start from where the idle Morse is, with nothing in flight.
+        fileprivate func show(_ head: IdleMorse.Head?, _ idle: IdleMorse) {
+            let head = idle.reduceMotion ? nil : head
+            guard head != self.head else { return follow(idle) }
+            self.head = head
+            stop()
+            (shutting, blinkStart, popStart) = (nil, nil, nil)
+            asleep = idle.asleep
+            if let head {
+                target = IdleMorse.Eyes(idle.look, in: head)
+                drawn = target
+            }
+            blink(head != nil && idle.blinks)
+            draw()
+        }
+
+        /// What the idle Morse does now. Moves under `IdleMorse.Eyes.still` wait for a bigger one.
+        fileprivate func follow(_ idle: IdleMorse) {
+            // Reduce Motion and leaving the tab come through `show`, with SwiftUI's update.
+            guard let head, !idle.reduceMotion else { return }
+            let now = CACurrentMediaTime()
+            var moves = false
+            if idle.asleep != asleep {
+                asleep = idle.asleep
+                let length = asleep ? IdleMorse.Tuning.closing : IdleMorse.Tuning.opening
+                shutting = (drawn.shut, asleep ? 1 : 0, now, length)
+                if !asleep { popStart = now }
+                moves = true
+            }
+            blink(idle.blinks)
+            let next = IdleMorse.Eyes(idle.look, in: head)
+            if !next.near(target) {
+                target = next
+                moves = true
+            }
+            if moves { run() }
+        }
+
+        /// Blinks about every five seconds while the pointer is near, the first one soon.
+        private func blink(_ on: Bool) {
+            guard on != blinks else { return }
+            blinks = on
+            blinking?.cancel()
+            blinking = nil
+            guard on else { return }
+            blinking = Task { [weak self] in
+                var first = true
+                while !Task.isCancelled {
+                    let wait = IdleMorse.blinkDelay(first: first, random: .random(in: 0...1))
+                    first = false
+                    do { try await Task.sleep(for: .seconds(wait)) } catch { return }
+                    guard let self else { return }
+                    blinkStart = CACurrentMediaTime()
+                    run()
+                }
+            }
+        }
+
+        private func run() {
+            guard window != nil, head != nil else { return draw() }
+            if link == nil {
+                let link = displayLink(target: self, selector: #selector(step))
+                // Plenty for eyes that move a point and a half, also on a 120 Hz screen.
+                link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+                link.add(to: .main, forMode: .common)
+                self.link = link
+                last = CACurrentMediaTime()
+            }
+        }
+
+        private func stop() {
+            link?.invalidate()
+            link = nil
+            blinking?.cancel()
+            blinking = nil
+            blinks = false
+        }
+
+        @objc private func step(_ link: CADisplayLink) {
+            let now = link.targetTimestamp
+            let moving = drawn.settle(toward: target, over: min(0.1, now - last))
+            last = now
+            if let shut = shutting {
+                let progress = (now - shut.start) / shut.length
+                drawn.shut = shut.from + (shut.to - shut.from) * CGFloat(IdleMorse.easeInOut(progress))
+                if progress >= 1 { shutting = nil }
+            }
+            if let start = blinkStart {
+                drawn.blink = IdleMorse.blink(at: now - start)
+                if now - start >= IdleMorse.Tuning.blinkTime { blinkStart = nil }
+            }
+            if let start = popStart {
+                drawn.pop = IdleMorse.pop(at: now - start)
+                if now - start >= IdleMorse.Tuning.popTime { popStart = nil }
+            }
+            draw()
+            if !moving && shutting == nil && blinkStart == nil && popStart == nil {
+                link.invalidate()
+                self.link = nil
+            }
+        }
+
+        private func draw() {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            defer { CATransaction.commit() }
+            guard let head else {
+                for eye in eyes { eye.isHidden = true }
+                return
+            }
+            let middle = CGPoint(x: bounds.midX, y: bounds.midY)
+            for (eye, rect) in zip(eyes, head.rects(drawn)) {
+                eye.isHidden = false
+                eye.frame = rect.offsetBy(dx: middle.x, dy: middle.y)
+                eye.cornerRadius = min(rect.width, rect.height) / 2
+            }
+        }
+    }
+}

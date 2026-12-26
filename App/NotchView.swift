@@ -1,5 +1,4 @@
 import MorseCompanion
-import MorseDesign
 import MorseShell
 import SwiftUI
 
@@ -132,13 +131,11 @@ private struct NotchCompanion: View {
     let camera: CGSize
     let middle: CGFloat
     let depth: CGFloat
-    /// Read only here, so the pointer moves this face and nothing else.
+    /// Read only here, and only whether Morse is asleep: the idle eyes take the pointer from it
+    /// past SwiftUI (`IdleEyes`).
     let model: PillPanel.Model
     /// As tall as the voice bars at full volume.
     private static let height: CGFloat = 16
-    /// A blink, as a share of the eyes' height, and the waking pop, in points.
-    @State private var blink: CGFloat = 1
-    @State private var pop: CGFloat = 0
 
     private typealias Tuning = IdleMorse.Tuning
 
@@ -153,64 +150,34 @@ private struct NotchCompanion: View {
                 : CGPoint(x: camera.width / 2 + 24, y: middle + (20 - height) / 2)
         // Only the idle tab reacts to the pointer and to sleep; every other face draws as before.
         let resting = face == .resting && depth > 0
-        let idle = resting ? model.idle : IdleMorse()
-        let look = idle.look
+        let sleep = resting ? model.idleSleep : IdleSleep()
         let tab = (depth - 4.5) / height
+        // The eyes move on their own layers there; the face draws none of its own.
+        let ownEyes = resting && !sleep.reduceMotion
         var pose = CompanionPose()
         pose.smiling = happy
-        if resting && !idle.reduceMotion {
-            let head = IdleMorse.Head.tab(depth: depth)
-            // Points as drawn to the face's own 25 × 18.5 drawing.
-            let unit = head.size.height / MorseBrand.head.height
-            let gaze = head.fit(look.gaze)
-            let rest = CompanionExpression.rest.gaze
-            pose.gaze = CGSize(width: rest.width + gaze.width / unit, height: rest.height + gaze.height / unit)
-            let eye = Self.eyeHeight * unit
-            pose.openness = (1 + look.widen / eye) * blink + pop / eye
-            pose.closed = look.closed
-        }
+        if ownEyes { pose.openness = 0 }
+        let drop = sleep.asleep && !sleep.reduceMotion ? Tuning.drop : 0
         return MorseFace(height: height, expression: expression, pose: pose)
             .modifier(LitMorse(height: height))
-            .offset(y: look.drop / tab)
-            .opacity(1 - look.dim)
+            .offset(y: drop / tab)
+            .opacity(sleep.asleep ? 1 - Tuning.dim : 1)
             // Leaving the tab (the key pressed) drops whatever it was doing on the first frame;
             // the move to the next face is the same as ever.
             .animation(nil, value: resting)
-            .animation(.easeInOut(duration: idle.asleep ? Tuning.closing : Tuning.opening), value: idle.asleep)
-            // A critically damped spring this long settles like a 70 ms time constant.
-            .animation(.spring(duration: 3 * Tuning.settle, bounce: 0), value: IdleGaze(look))
-            .task(id: resting && idle.blinks) {
-                blink = 1
-                guard resting && idle.blinks else { return }
-                var first = true
-                while !Task.isCancelled {
-                    let wait = IdleMorse.blinkDelay(first: first, random: .random(in: 0...1))
-                    first = false
-                    do { try await Task.sleep(for: .seconds(wait)) } catch { return }
-                    let half = Tuning.blinkTime / 2
-                    withAnimation(.easeIn(duration: half)) { blink = Tuning.blinkDepth }
-                    do { try await Task.sleep(for: .seconds(half)) } catch { return blink = 1 }
-                    withAnimation(.easeOut(duration: half)) { blink = 1 }
-                }
-            }
-            .onChange(of: resting && idle.asleep) { was, now in
-                guard was, !now, resting, !idle.reduceMotion else { return }
-                Task {
-                    let half = Tuning.popTime / 2
-                    withAnimation(.easeOut(duration: half)) { pop = Tuning.pop }
-                    try? await Task.sleep(for: .seconds(half))
-                    withAnimation(.easeIn(duration: half)) { pop = 0 }
-                }
-            }
+            .animation(.easeInOut(duration: sleep.asleep ? Tuning.closing : Tuning.opening), value: sleep.asleep)
             // Two and a half points of black above and below him in the idle tab.
             .scaleEffect(resting ? tab : 1)
+            // Over the dimming, so the eyes stay as black as the holes they stand for.
+            .overlay {
+                IdleEyes(feed: model.idleEyes, head: ownEyes ? IdleMorse.Head.tab(depth: depth) : nil)
+                    .frame(width: 64, height: 48)
+                    .allowsHitTesting(false)
+            }
             .offset(x: at.x, y: at.y)
             .opacity(hidden ? 0 : 1)
             .accessibilityHidden(true)
     }
-
-    /// The open eye's height in the face's drawing (`MorseFace`).
-    private static let eyeHeight: CGFloat = 5.75
 
     private var hidden: Bool {
         switch face {
@@ -241,16 +208,6 @@ private struct NotchCompanion: View {
             }
         default: .rest
         }
-    }
-}
-
-/// Where the idle eyes look and how wide they are: what the gaze spring follows.
-private struct IdleGaze: Equatable {
-    let gaze: CGSize
-    let widen: CGFloat
-    init(_ look: IdleMorse.Look) {
-        gaze = look.gaze
-        widen = look.widen
     }
 }
 
