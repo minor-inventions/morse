@@ -63,7 +63,7 @@ private final class Form: InputDriver, ControlActing, TargetReader {
         }
         let observer = FixedObserver(Sight(app: "Test", pid: 42, controls: fields))
         let planner = ScriptedPlanner(pieces: ["type #1 \"Albany\"\n", "type #2 \"NY\"\ndone\n"])
-        let mac = MacExecutor(input: form, controls: form, targets: form, say: { _ in })
+        let mac = MacExecutor(input: form, controls: form, targets: form, prompted: { false }, say: { _ in })
         let gate = SafetyGate(decisions: Decisions(model: nil), targets: form)
         let executor = GatedExecutor(mac, gate: gate, confirm: { _ in false })
         let run = AgentRun(task: "Fill Albany NY", planner: planner, observer: observer, executor: executor)
@@ -80,7 +80,7 @@ private final class Form: InputDriver, ControlActing, TargetReader {
     @Test("A verified edit cannot clear an unverified selection in the same reply")
     func mixed() {
         let form = Form()
-        let mac = MacExecutor(input: form, controls: form, targets: form, say: { _ in })
+        let mac = MacExecutor(input: form, controls: form, targets: form, prompted: { false }, say: { _ in })
         let fields = [AppControl(number: 1, role: "text field", label: "City", value: nil, frame: .zero)]
         let sight = Sight(app: "Test", pid: 42, controls: fields)
         var tally = ReplyTally()
@@ -126,7 +126,7 @@ private final class Form: InputDriver, ControlActing, TargetReader {
                 output.finish()
             }
         }
-        let mac = MacExecutor(input: form, controls: form, targets: form, say: { _ in })
+        let mac = MacExecutor(input: form, controls: form, targets: form, prompted: { false }, say: { _ in })
         let run = AgentRun(task: "Fill city", planner: planner, observer: observer, executor: mac, turns: 2)
         _ = try await run.run { _ in }
         #expect(form.writes.withLock { $0 } == [1])
@@ -138,7 +138,7 @@ private final class Form: InputDriver, ControlActing, TargetReader {
         let form = Form()
         let speech = Mutex<[String]>([])
         let mac = MacExecutor(
-            input: form, controls: form, targets: form,
+            input: form, controls: form, targets: form, prompted: { false },
             say: { text in
                 speech.withLock { $0.append(text) }
             })

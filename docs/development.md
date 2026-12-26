@@ -41,7 +41,8 @@ read/write. Renew it before expiry. The built-in workflow token can suppress the
 queue's check runs. If the job fails, a maintainer can use `gh pr merge --auto --squash`.
 
 Greptile reviews cost money, so it reviews only pull requests labeled `greptile-review`
-(`.github/pull_request_template.md` says which changes get it). The filter is in `greptile.json`,
+(`.github/pull_request_template.md` says which changes get it, and whose). It’s optional: to use it,
+get your GitHub account access in Greptile and add yourself there. The filter is in `greptile.json`,
 read from the pull request’s own branch, and in Greptile’s own review settings for branches
 without that file. Adding the label starts the review; later pushes don’t start another. The
 `greptile` check (`.github/workflows/greptile.yml`) passes at once without the label, and with it
@@ -73,10 +74,11 @@ survived. **Everything** means no package objects survived. An unexpected full r
 raises a warning. Failed stages report **incomplete**.
 
 `just run` generates `Morse.xcodeproj` from `project.yml`, builds a signed Debug app and
-launches it. The project defaults to the maintainers' Apple Development team (`7V37E9XS66`). To run
-your own build, set `DEVELOPMENT_TEAM` in `project.yml` to your team and use a matching
-Apple Development identity. Use the same identity across builds to keep macOS Microphone
-and Accessibility grants.
+launches it. The project defaults to the maintainers' Apple Development team (`7V37E9XS66`). To sign
+with your own team, put `DEVELOPMENT_TEAM = YOUR_TEAM_ID` in `~/.config/morse/signing.xcconfig`
+on the Mac that builds, and have a matching Apple Development identity there. Every worktree's
+local builds use it; release builds don't. Use the same identity across builds to keep macOS
+Microphone and Accessibility grants.
 
 Every build made here is **Morse Dev** (`Morse Dev.app`, bundle id `fyi.savi.morse.dev`,
 process `Morse Dev`), a separate app from the downloaded Morse (`fyi.savi.morse`), so each
@@ -669,7 +671,7 @@ For live runs, choose ChatGPT for Assistant in Morse Dev and sign in there once.
 The app uses and renews its own session. The test runner never reads the installed
 app’s sign-in. `just planner-preflight` checks local permissions, Cua Driver and
 Terra availability with a ChatGPT catalog request. That request includes no screen or prompt.
-To use a different signing team for benchmarks, put `DEVELOPMENT_TEAM = YOUR_TEAM_ID`
+To use a different signing team for benchmarks alone, put `DEVELOPMENT_TEAM = YOUR_TEAM_ID`
 in the ignored `.build/benchmark-local.xcconfig`. An explicit `XCODE_XCCONFIG_FILE`
 takes precedence. Use the same team for every run to keep Keychain access stable.
 

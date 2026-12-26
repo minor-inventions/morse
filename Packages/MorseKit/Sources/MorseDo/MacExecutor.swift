@@ -8,6 +8,7 @@ import MorseDecide
 /// `open` through `Opener`. Every refusal says why, so the planner can try another way.
 /// Right before input it checks where it lands: never a password manager's or Morse's window,
 /// never keys into a password field, and in Drive mode keys only while the app is in front.
+/// While macOS shows a prompt of its own, it sends nothing, and one that stays ends the run.
 public struct MacExecutor: CommandExecutor {
     public let input: any InputDriver
     public let opener: Opener
@@ -16,6 +17,10 @@ public struct MacExecutor: CommandExecutor {
     public let targets: any TargetReader
     /// The app in front, where Drive mode's keys go.
     public let front: @Sendable () async -> Int32?
+    /// Whether macOS is showing a password or permission prompt.
+    public let prompted: @Sendable () -> Bool
+    /// Waits a fifth of a second between looks at a prompt.
+    let pause: @Sendable () async throws -> Void
     /// Shows a `say` line to the user.
     public let say: @Sendable (String) -> Void
     /// Draws a guide mark on screen.
@@ -33,6 +38,8 @@ public struct MacExecutor: CommandExecutor {
         front: @escaping @Sendable () async -> Int32? = {
             await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier }
         },
+        prompted: @escaping @Sendable () -> Bool = { SystemPrompt.isShowing() },
+        pause: @escaping @Sendable () async throws -> Void = { try await Task.sleep(for: .milliseconds(200)) },
         say: @escaping @Sendable (String) -> Void, show: @escaping @Sendable (Pointing) -> Void = { _ in },
         calendar: CalendarDesk? = nil, gmail: GmailUse? = nil,
         activity: @escaping @Sendable (Activity) -> Void = { _ in }
@@ -47,6 +54,8 @@ public struct MacExecutor: CommandExecutor {
         self.windows = windows
         self.targets = targets
         self.front = front
+        self.prompted = prompted
+        self.pause = pause
         self.say = say
     }
 
@@ -66,6 +75,7 @@ public struct MacExecutor: CommandExecutor {
     }
 
     public func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
+        if command.acts { try await checkPrompt() }
         if let shown = Activity.of(command, on: observation) { activity(shown) }
         switch command {
         case .move(let pixel):
@@ -102,10 +112,16 @@ public struct MacExecutor: CommandExecutor {
             }
             // Some controls (many web links) don't take AXPress: click their middle instead,
             // when that's where the app's own window is, not one covering it.
+            // The gate judged this control, so the click may land on no other.
+            guard try await !controls.covered(number, in: observation) else {
+                throw StepRefusal("#\(number) doesn't take a press, and something else covers it: look again")
+            }
             let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
+            // Last, since another app can come forward meanwhile.
             guard let window = window(at: middle), window.pid == observation.pid, !window.isPrivate else {
                 throw StepRefusal("#\(number) doesn't take a press, and another window covers it")
             }
+            try await checkPrompt()
             try GatedExecutor.stillWanted()
             try await input.click(at: middle, button: .left, count: 1)
             return "clicked #\(number)"
@@ -170,7 +186,21 @@ public struct MacExecutor: CommandExecutor {
         if await targets.focus(pid: pid)?.role == kAXSecureTextFieldSubrole {
             throw StepRefusal("a password field has focus: the user types those")
         }
+        try await checkPrompt()
         return pid
+    }
+
+    /// Ends the run when a prompt is still up after about 5 seconds. One that went by itself (an app
+    /// being verified) or was answered leaves a new screen to look at. A step's own first input (a
+    /// press, taking focus) can bring one up, so it's checked again before the next.
+    func checkPrompt() async throws {
+        guard prompted() else { return }
+        for _ in 0..<25 {
+            try await pause()
+            try GatedExecutor.stillWanted()
+            if !prompted() { throw StepRefusal("a macOS prompt was in the way and has gone: look again") }
+        }
+        throw AgentError.systemPrompt
     }
 
     static func point(_ pixel: PixelPoint, _ observation: Sight) throws -> CGPoint {

@@ -7,6 +7,8 @@ public protocol ControlActing: Sendable {
     /// False when the control doesn't take a press; throws when it can't be found, or never
     /// confirmed the press.
     func press(_ number: Int, in observation: Sight) async throws -> Bool
+    /// Whether something else lies over its middle, and would get a click there.
+    func covered(_ number: Int, in observation: Sight) async throws -> Bool
     func focus(_ number: Int, in observation: Sight) async throws
     func set(_ number: Int, to text: String, in observation: Sight) async throws -> SetOutcome
     /// Selects all of the field's text; false when it can't.
@@ -15,6 +17,10 @@ public protocol ControlActing: Sendable {
     func readyForTyping(_ number: Int, in observation: Sight) async throws -> Bool
     /// Whether the field reads as `text` now.
     func holds(_ number: Int, _ text: String, in observation: Sight) async throws -> Bool
+}
+
+extension ControlActing {
+    public func covered(_ number: Int, in observation: Sight) async throws -> Bool { false }
 }
 
 /// What became of setting a field's whole value.
@@ -36,6 +42,9 @@ public struct AccessibilityControls: ControlActing {
 
     public func press(_ number: Int, in observation: Sight) async throws -> Bool {
         let element = try handle(number, observation)
+        // Chrome that has only just begun to describe a page lists its buttons without a press, and still
+        // answers that one worked: nothing happens.
+        if calls.offers(element, kAXPressAction) == false { return false }
         try GatedExecutor.stillWanted()
         let answer = calls.perform(element, kAXPressAction)
         switch Delivery(answer) {
@@ -48,6 +57,12 @@ public struct AccessibilityControls: ControlActing {
                 "#\(number) never confirmed the press, so it may have happened: look before pressing it again",
                 inputPosted: true)
         }
+    }
+
+    public func covered(_ number: Int, in observation: Sight) async throws -> Bool {
+        let element = try handle(number, observation)
+        guard let control = observation.control(number), let pid = observation.pid else { return false }
+        return calls.covered(element, CGPoint(x: control.frame.midX, y: control.frame.midY), pid)
     }
 
     public func focus(_ number: Int, in observation: Sight) async throws {

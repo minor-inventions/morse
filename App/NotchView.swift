@@ -25,7 +25,7 @@ struct NotchView: View {
         let mark = NotchMark.Shape(face, progress: model.progress)
         let motion = motion(face), scene = Lit.Scene(mood: PillMood(face), light: light)
         ZStack(alignment: .top) {
-            NotchGlass(form: form, scene: scene, sound: model.levels.last ?? 0, motion: motion)
+            Heard(model: model) { NotchGlass(form: form, scene: scene, sound: $0, motion: motion) }
             NotchWords(face: face, model: model, camera: camera, width: form.width)
                 .frame(width: form.width, height: form.height - form.apron)
                 .frame(height: form.height, alignment: .top)
@@ -34,7 +34,7 @@ struct NotchView: View {
                         bottomLeadingRadius: form.corner, bottomTrailingRadius: form.corner, style: .continuous)
                 )
                 .animation(motion, value: form)
-            NotchMark(shape: mark, levels: model.levels)
+            NotchMark(shape: mark, model: model)
                 .offset(x: beside(face) ? -camera.width / 2 - (form.width < strip ? 14 : 22.5) : -40, y: middle)
                 .opacity(beside(face) ? 1 : 0)
                 .animation(motion, value: beside(face))
@@ -219,8 +219,11 @@ private struct NotchMark: View {
     }
 
     let shape: Shape
-    let levels: [Double]
+    /// Its levels are read here, so that the bars, not the whole notch, follow a voice.
+    let model: PillPanel.Model
+    private var levels: [Double] { model.levels }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.lit) private var lit
 
     private var badge: PillBadge.Kind? {
         if case .badge(let badge) = shape { badge } else { nil }
@@ -239,13 +242,18 @@ private struct NotchMark: View {
     }
 
     private var dots: some View {
-        TimelineView(.animation(paused: shape != .dots || reduceMotion)) { tick in
-            let time = tick.date.timeIntervalSinceReferenceDate
+        Group {
             if shape == .signal || shape == .dots {
                 HStack(spacing: Look.Space.x4) {
                     ForEach(0..<3) { index in
-                        Capsule().frame(width: index == 1 ? 12 : 4, height: 4)
-                            .opacity(shape == .dots && !reduceMotion ? 0.72 + 0.28 * sin(time * 5 - Double(index)) : 1)
+                        if shape == .dots && !reduceMotion {
+                            // Core Animation breathes them, so a task doesn't redraw the notch every frame.
+                            DotPulse(ink: lit == nil ? Look.capsuleInk : .white, lag: Double(index))
+                                .frame(width: index == 1 ? 12 : 4, height: 4)
+                                .mask(Capsule())
+                        } else {
+                            Capsule().frame(width: index == 1 ? 12 : 4, height: 4)
+                        }
                     }
                 }
             } else {

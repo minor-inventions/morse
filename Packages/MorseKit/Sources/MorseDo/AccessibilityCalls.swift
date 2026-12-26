@@ -45,6 +45,14 @@ struct AccessibilityCalls: Sendable {
     var set: @Sendable (AXUIElement, String, CFTypeRef) -> AXError = {
         AXUIElementSetAttributeValue($0, $1 as CFString, $2)
     }
+    /// Whether the control offers the action; nil when it doesn't answer.
+    var offers: @Sendable (AXUIElement, String) -> Bool? = { element, action in
+        var names: CFArray?
+        guard AXUIElementCopyActionNames(element, &names) == .success else { return nil }
+        return (names as? [String])?.contains(action)
+    }
+    /// Whether a click at the point, in the app with this pid, would press something else.
+    var covered: @Sendable (AXUIElement, CGPoint, Int32) -> Bool = { ScreenReader.covered($0, at: $1, pid: $2) }
     var perform: @Sendable (AXUIElement, String) -> AXError = { AXUIElementPerformAction($0, $1 as CFString) }
     /// Paces the reads that look for an uncertain write.
     var clock: any Sleeper = RealSleeper()
