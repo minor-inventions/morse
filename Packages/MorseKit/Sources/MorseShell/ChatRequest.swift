@@ -1,0 +1,183 @@
+import Foundation
+import MorseContext
+import MorseDo
+
+extension Chat {
+    /// One request, from when it's sent until it ends in history or in the open card. It only decides:
+    /// the app saves what an ending returns. Each request is a new value, so nothing carries over.
+    public struct Request: Sendable {
+        public enum Kind: Equatable, Sendable {
+            case text
+            case drawing(VisualRoute)
+            case task
+            /// More of a stopped reply. It belongs to that reply's entry, so it has no turn of its own.
+            case continuing
+        }
+
+        public enum Ending: Equatable, Sendable {
+            /// A drawing's caller has already saved it with the drawing.
+            case finished(String)
+            /// Refused, unclear or broken.
+            case failed(String)
+            case stopped(String)
+        }
+
+        public private(set) var kind: Kind
+        /// Nil while it runs. The first ending stands.
+        public private(set) var ending: Ending?
+        /// Work that waits keeps this and hands it back, so an answer that lost its request changes nothing.
+        public private(set) var run = UUID()
+        /// What the card offers after this ending: Continue, Retry edit or Check Sent.
+        public var recovery: Recovery?
+        private var turn: Live
+        private var front: FrontApp?
+        /// A file search or a drawing control: its words stay out of the chat's history.
+        private var isLocal: Bool
+        private var triedToSend = false
+        /// The part of a reply on screen when Stop was clicked.
+        private var caption: String?
+        private var cardClosed = false
+
+        /// End the last request first: its entry takes the next `id`. Only Continue keeps its recovery.
+        public init(
+            _ kind: Kind, _ text: String, id: Int, front: FrontApp? = nil, isLocal: Bool = false,
+            after last: Request? = nil
+        ) {
+            self.kind = kind
+            self.front = front
+            self.isLocal = isLocal
+            turn = Live(id: id, request: text, steps: [])
+            recovery = kind == .continuing ? last?.recovery : nil
+        }
+
+        public var isRunning: Bool { ending == nil }
+        public var takesReplies: Bool { isRunning && kind == .task }
+        public var route: VisualRoute? {
+            if isRunning, case .drawing(let route) = kind { route } else { nil }
+        }
+
+        /// The turn under way, for the card.
+        public var live: Live? { isRunning && !isLocal && kind != .continuing ? turn : nil }
+
+        /// The failure that history won't hold, for the card until it closes or the next request.
+        public var unsaved: Turn? {
+            guard case .failed(let why) = ending, !cardClosed, kind != .continuing, isLocal || kind != .task
+            else { return nil }
+            return Turn(
+                id: "\(turn.id)", request: turn.request, steps: turn.steps, reply: why, fullTyping: turn.fullTyping,
+                corrections: turn.corrections, interruption: .failed)
+        }
+
+        public var stopNotice: String? {
+            guard case .stopped = ending else { return nil }
+            switch kind {
+            case .drawing(.edit): return "Edit stopped. Drawing unchanged."
+            case .drawing(.draw): return "Drawing stopped."
+            case .drawing, .text: return "Reply stopped."
+            case .task, .continuing: return nil
+            }
+        }
+
+        public mutating func note(route: RequestRoute? = nil, startsTask: Bool? = nil, run: UUID) {
+            guard isRunning, run == self.run else { return }
+            if let route { turn.requestRoute = route }
+            if let startsTask { turn.startsTask = startsTask }
+        }
+
+        /// The answer turned out to need a drawing or the Mac. False if it's too late to start one.
+        public mutating func handOff(
+            to kind: Kind, front: FrontApp? = nil, isLocal: Bool = false, run: UUID
+        ) -> Bool {
+            guard isRunning, run == self.run, self.kind == .text else { return false }
+            self.kind = kind
+            self.front = front
+            self.isLocal = isLocal
+            self.run = UUID()
+            return true
+        }
+
+        /// A step, and the phase it was carried out in: allowing a countdown is what may have sent mail.
+        public mutating func step(
+            _ words: String, progress: AgentSession.ChatProgress?, during phase: AgentSession.Phase
+        ) {
+            guard isRunning else { return }
+            if case .confirming(let countdown) = phase, StepWords.isGoingAhead(words), Recovery.mailSend(countdown) {
+                triedToSend = true
+            }
+            turn.record(words, progress: progress)
+        }
+
+        public mutating func correct(_ text: String) {
+            guard takesReplies else { return }
+            turn.correct(text)
+        }
+
+        /// Stop was clicked. The session still waits for its worker, whose answer no longer counts.
+        public mutating func stopping(at progress: AgentSession.ChatProgress?) {
+            guard isRunning else { return }
+            if case .caption(let words) = progress { caption = words }
+            run = UUID()
+        }
+
+        /// An ending the work itself vouches for.
+        public mutating func end(_ ending: Ending, run: UUID) -> Save? {
+            run == self.run ? finish(ending) : nil
+        }
+
+        /// The session's phase. It calls any words an answer returns finished, refusals too, so only
+        /// a task's count here. Idle with no ending is an interruption, such as dictation starting.
+        public mutating func follow(_ phase: AgentSession.Phase, detail: String? = nil) -> Save? {
+            switch phase {
+            case .listening, .thinking, .acting, .confirming: nil
+            case .idle: finish(.stopped("Stopped"))
+            case .finished(let words):
+                finish(kind == .task ? .finished(words ?? "Done") : .failed(words ?? "Couldn’t finish"))
+            case .failed(let why): finish(.failed(detail ?? why))
+            case .stopped(let why): finish(.stopped(why))
+            }
+        }
+
+        public mutating func closeCard() {
+            if !isRunning { cardClosed = true }
+        }
+
+        private mutating func finish(_ ending: Ending) -> Save? {
+            guard isRunning else { return nil }
+            self.ending = ending
+            if case .finished = ending { recovery = nil }
+            guard !isLocal else { return nil }
+            switch (kind, ending) {
+            case (.text, .finished(let reply)), (.task, .finished(let reply)):
+                return Save(turn: turn, front: front, reply: reply, interruption: nil, recovery: nil)
+            case (.task, .failed(let why)):
+                return Save(
+                    turn: turn, front: front, reply: why, interruption: .failed, recovery: triedToSend ? .sent : nil)
+            case (.task, .stopped(let why)):
+                let onlyWords = caption != nil && turn.steps.isEmpty && turn.corrections.isEmpty
+                return Save(
+                    turn: turn, front: front, reply: caption ?? why, interruption: .stopped,
+                    recovery: triedToSend ? .sent : onlyWords ? .reply : nil)
+            default: return nil
+            }
+        }
+
+        /// What an ending puts in history.
+        public struct Save: Equatable, Sendable {
+            public let turn: Live
+            public let front: FrontApp?
+            public let reply: String
+            public let interruption: RecentDictations.Interruption?
+            public let recovery: Recovery.Kind?
+
+            /// Returns what the card can offer for the new entry, bound to the model in use now.
+            public func add(to history: inout RecentDictations, generation: Int, at date: Date = .now) -> Recovery? {
+                history.add(
+                    turn.request, app: front?.name ?? "", bundleID: front?.bundleID, at: date, answer: reply,
+                    steps: turn.steps, fullTyping: turn.fullTyping, corrections: turn.corrections,
+                    interruption: interruption, startsTask: turn.startsTask, requestRoute: turn.requestRoute)
+                guard let recovery, let entry = history.entries.first else { return nil }
+                return Recovery(entry: entry.id, generation: generation, kind: recovery, failed: date)
+            }
+        }
+    }
+}
