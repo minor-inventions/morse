@@ -32,6 +32,11 @@
             }
             await capture("idle", on: camera.presented(fullScreen: false, desktop: true))
             await capture("compact", on: tab)
+            // Asleep: eyes closed to lines, a touch lower and dimmer.
+            model.idle.lock(true, at: 0)
+            try? await Task.sleep(for: .seconds(IdleMorse.Tuning.closing))
+            await capture("asleep", on: tab)
+            model.idle.wake()
             _ = model.stage.hover(true)
             await capture("hover", on: tab)
             _ = model.stage.hover(false)
