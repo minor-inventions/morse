@@ -52,8 +52,10 @@ static float2 lit_behind(float2 p, float2 size, float rise, float corner, float 
     // Rounded off at the edge, or it peaks there and draws a border.
     float m = sqrt(n * n + 100) - 10;
     float out = 0.55 * exp(-m / (15 * reach)) + 0.45 * exp(-m / (26 * reach));
-    // Inside, it rests in the glass at the edge and thins out toward the black.
-    float in = exp(min(d, 0.0) / 13) * lit_clear(p.y, solid, size.y);
+    // Inside, it rests in the glass at the edge and thins out toward the black. In a chat it rises further, up
+    // behind the words you're writing, so they sit in the light.
+    float chat = smoothstep(120.0, 260.0, size.y);
+    float in = (exp(min(d, 0.0) / 13) + 0.8 * chat * exp(min(d, 0.0) / 40)) * lit_clear(p.y, solid, size.y);
     float fall = mix(in, out, smoothstep(-1.0, 1.0, d));
 
     float power = mix(0.21, 0.28, busy) + 0.05 * push;
@@ -101,8 +103,8 @@ static float lit_dither(float2 position) {
     // On tall glass they gather low, where the light rests, instead of climbing the sides like a frame.
     float tall = smoothstep(120.0, 260.0, size.y);
     float low = smoothstep(0.4, 0.95, (middle.y - above) / size.y);
-    float shine = square * outside * mix(1.0, low, tall) * smoothstep(0.0, 0.05, there.x)
-        * (0.94 + 0.12 * lit_hash(id + 0.5));
+    float dots = square * outside * mix(1.0, low, tall) * smoothstep(0.0, 0.05, there.x);
+    float shine = dots * (0.94 + 0.12 * lit_hash(id + 0.5));
     float smooth = mix(1.17, 0.95, smoothstep(0.0, 4.0, here.y));
     // Beyond the meter's reach they're faint, so at rest they hug the glass and cover little of what's behind.
     float heat = (smooth * here.x + there.x * shine * (0.12 + 1.3 * meter)) * lit;
@@ -121,7 +123,11 @@ static float lit_dither(float2 position) {
     float2 low_q = lit_out(p - float2(0, 2), size, rise, corner);
     float below = length(max(low_q, 0.0)) + min(max(low_q.x, low_q.y), 0.0) - corner;
     float shade = 0.24 * exp(-max(below, 0.0) / 14) * smoothstep(-0.5, 0.5, here.y) * edges * lit;
-    glow += shade * (1 - glow);
+    // Each pixel is an LED: a little dark housing under its light. Over a dark app the light wins and the pixel is
+    // bright; over a light one, where white light can't show, the housing does, so the pattern and the meter read the
+    // same way on both instead of turning into pale holes in the shadow.
+    shade += 0.30 * dots * (0.25 + 0.75 * meter) * edges * lit;
+    glow += saturate(shade) * (1 - glow);
     // Dithered together, or the edge of the glow bands where only one of them steps.
     float grain = lit_dither(position) * smoothstep(0.0, 0.02, heat);
     return half4(half3(saturate(rgb + grain)), half(saturate(glow + grain)));

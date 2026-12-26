@@ -69,8 +69,11 @@ struct PillBackdrop: View, Animatable {
                 )
                 .frame(width: size.width, height: size.height)
                 // The card leaves less of the window over it.
+                // The light starts higher than the smoke thins, so it rises behind the field while the glass
+                // stays dark enough under the words to read over a white window.
                 LitGlow(
-                    size: size, corner: corner, solid: solid, lit: frame.mood.awake, away: 120,
+                    size: size, corner: corner, solid: solid - (chat.hasComposer ? 44 : 0) * reveal.tint,
+                    lit: frame.mood.awake, away: 120,
                     above: 120 - 60 * reveal.tint, frame: frame)
             }
             .frame(width: size.width, height: size.height, alignment: .top)
