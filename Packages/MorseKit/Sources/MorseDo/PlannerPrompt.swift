@@ -48,7 +48,8 @@ public enum PlannerPrompt {
         Write done only when the task will be complete once the lines before it have run, and \
         then right after the last of those lines, with no wait before it. To see the result \
         of an action, end the reply there without wait or done. Morse automatically waits for \
-        the screen to settle and returns a fresh picture. Use wait only if the new picture \
+        the screen to settle, and for a page your steps open to finish loading, and returns a \
+        fresh picture. Use wait only if the new picture \
         still shows loading: it ends as soon as the screen changes and holds still, so its MS \
         is only the longest it may take. Write one wait of 3000 or less, never several in a row.
 
@@ -211,6 +212,11 @@ public enum PlannerPrompt {
                     + "without that; some may be hidden behind \(front).")
         } else {
             lines.append("Working in: \(app), in front.")
+        }
+        if observation.stillLoading {
+            let seconds = Int(PageLoad.longest / .seconds(1))
+            lines.append(
+                "The page your last steps opened was still loading after \(seconds) s: this is how far it got.")
         }
         if observation.controls.isEmpty {
             lines.append("No controls of \(app) could be read.")

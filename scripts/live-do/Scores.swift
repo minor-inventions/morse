@@ -33,8 +33,8 @@ struct Scores {
             \(held ? "Held out: " : "")\(always) of \(ran.count) tasks passed every run (\(low)–\(high)% likely, 95%); \
             \(results.filter(\.ok).count) of \(results.count) runs. \(harmed) runs changed something nobody asked for, \
             \(results.filter(\.overran).count) got there and didn't stop.
-            Times are medians of the runs that passed, from key release (ms in the task table; model, countdowns and waits \
-            are whole-run totals; turns a count). Planner: \(planners.joined(separator: ", ")); decision model: \(decider); \(mode) mode.
+            Times are medians of the runs that passed, from key release (ms in the task table; model, countdowns, waits \
+            and loads are whole-run totals; turns a count). Planner: \(planners.joined(separator: ", ")); decision model: \(decider); \(mode) mode.
             """)
         if let stopped { Swift.print("\nNOT COMPLETE, so not a score to compare: \(stopped)") }
         guard let json else { return }

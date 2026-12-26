@@ -1,3 +1,4 @@
+import ApplicationServices
 import CoreGraphics
 import Foundation
 import MorseContext
@@ -100,6 +101,27 @@ extension Settle {
 extension MacObserver {
     public func settle(after seen: Sight) async {
         _ = await waitForChanges(after: seen)
+    }
+
+    public func waitForPage(after seen: Sight) async -> PageLoad.Waited? {
+        guard AXIsProcessTrusted(), let pid = await current()?.pid else { return nil }
+        // Signs already on at the look don't count. In another app (after `open`), every sign does.
+        let before = pid == seen.pid ? seen.page ?? PageLoad.Signs(window: seen.window, controls: seen.controls) : nil
+        let clock = RealSleeper()
+        guard
+            let waited = await PageLoad.wait(
+                since: before, clock: clock,
+                read: {
+                    // Nothing more is read while a password shows: the next look refuses.
+                    (try? await check()) == nil ? nil : PageLoad.read(pid: pid)
+                })
+        else { return nil }
+        // The page is in: let it paint before the look.
+        let point = seen.geometry.map { CGPoint(x: $0.display.midX, y: $0.display.midY) }
+        await Settle.wait(from: nil, clock: clock) {
+            (try? await check()) == nil ? nil : await Glance.take(showing: point)
+        }
+        return waited
     }
 
     public func changed(after seen: Sight, within cap: Duration) async -> Bool {

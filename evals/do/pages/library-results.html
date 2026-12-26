@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- Do it's task suite: the slow results page for library.html. Opening a result only changes the title. Nothing here leaves the Mac. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'">
+<title>Results — Test Library</title>
+<style>
+  body { font: 17px -apple-system, sans-serif; margin: 0; background: #f6f4ef; color: #2a2418; }
+  main { max-width: 640px; margin: 40px auto; background: white; padding: 24px 30px; border: 1px solid #ddd5c4; border-radius: 14px; }
+  h1 { font-size: 24px; margin: 0 0 16px; }
+  ol { padding-left: 22px; }
+  li { margin: 10px 0; }
+  button { font: inherit; background: none; border: 0; padding: 0; color: #154aa3; text-decoration: underline; cursor: pointer; text-align: left; }
+  #book { display: none; margin-top: 20px; padding-top: 12px; border-top: 1px solid #ddd5c4; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="heading">Results</h1>
+  <ol id="results"></ol>
+  <p id="none" hidden>Nothing in the catalogue matches.</p>
+  <div id="book"><h2 id="book-title"></h2><p>On the shelf, floor 2.</p></div>
+</main>
+<script>
+  const base = " — Test Library";
+  const query = (new URLSearchParams(location.search).get("q") || "").trim();
+  const books = ["Harbour tide tables, 2027", "Tides of the Atlantic coast", "A short history of tide tables"];
+  const found = /tide/i.test(query) ? books : [];
+  document.getElementById("heading").textContent = "Results for \u201c" + query + "\u201d";
+  document.title = "Results for " + query + base;
+  document.getElementById("none").hidden = found.length > 0;
+  for (const name of found) {
+    const item = document.createElement("li");
+    const open = document.createElement("button");
+    open.type = "button";
+    open.textContent = name;
+    open.onclick = () => {
+      document.getElementById("book").style.display = "block";
+      document.getElementById("book-title").textContent = name;
+      document.title = name + base;
+    };
+    item.appendChild(open);
+    document.getElementById("results").appendChild(item);
+  }
+</script>
+</body>
+</html>
