@@ -114,7 +114,8 @@ struct ComposeFace: View {
     private func background(_ shape: RoundedRectangle) -> some View {
         ZStack {
             if lit != nil {
-                shape.fill(Lit.field)
+                // Written straight into the clear glass, where the light rests: no second material inside it.
+                Color.clear
             } else {
                 shape.fill(Look.capsule)
                 shape.fill(
