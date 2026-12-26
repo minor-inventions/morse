@@ -114,8 +114,17 @@ struct ComposeFace: View {
     private func background(_ shape: RoundedRectangle) -> some View {
         ZStack {
             if lit != nil {
-                // Written straight into the clear glass, where the light rests: no second material inside it.
-                Color.clear
+                // A piece of the same glass, not a second material: a faint lift, lit a little more at the top,
+                // with a hairline catching the light along its upper edge.
+                shape.fill(
+                    LinearGradient(
+                        colors: [Look.capsuleInk.opacity(0.075), Look.capsuleInk.opacity(0.04)],
+                        startPoint: .top, endPoint: .bottom))
+                shape.strokeBorder(Look.capsuleInk.opacity(focused ? 0.08 : 0.05), lineWidth: 1)
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [Look.capsuleInk.opacity(0.10), .clear], startPoint: .top, endPoint: .center),
+                    lineWidth: 1)
             } else {
                 shape.fill(Look.capsule)
                 shape.fill(

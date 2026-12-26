@@ -17,8 +17,6 @@ nonisolated struct NotchForm: Equatable, Sendable {
     var shoulder: CGFloat
     /// How much glass hangs below the last of the words.
     var apron: CGFloat = 0
-    /// How far above `solid` the light starts: in a chat it rises behind the field while the black stays.
-    var lift: CGFloat = 0
 
     /// Room each side of the housing for the bars and the face.
     static let side: CGFloat = 56
@@ -70,7 +68,6 @@ nonisolated struct NotchForm: Equatable, Sendable {
                 width: ChatCardGlass.width, height: words + apron, corner: 36,
                 solid: max(top, words - (field ? 58 : 20)), floor: LitLens.floor, bend: LitLens.bend, shoulder: 13)
             self.apron = apron
-            self.lift = field ? 44 : 0
         }
     }
 
@@ -154,8 +151,7 @@ private struct NotchPane: View, Animatable {
             if !plain {
                 LitGlow(
                     size: CGSize(width: form.width, height: form.height), rise: over, corner: form.corner,
-                    solid: form.solid - form.lift, lit: form.floor < 0.99 ? frame.mood.awake : 0, away: 150,
-                    frame: frame)
+                    solid: form.solid, lit: form.floor < 0.99 ? frame.mood.awake : 0, away: 150, frame: frame)
             }
         }
         .frame(width: form.width, height: form.height, alignment: .top)

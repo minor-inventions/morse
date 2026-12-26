@@ -52,10 +52,8 @@ static float2 lit_behind(float2 p, float2 size, float rise, float corner, float 
     // Rounded off at the edge, or it peaks there and draws a border.
     float m = sqrt(n * n + 100) - 10;
     float out = 0.55 * exp(-m / (15 * reach)) + 0.45 * exp(-m / (26 * reach));
-    // Inside, it rests in the glass at the edge and thins out toward the black. In a chat it rises further, up
-    // behind the words you're writing, so they sit in the light.
-    float chat = smoothstep(120.0, 260.0, size.y);
-    float in = (exp(min(d, 0.0) / 13) + 0.8 * chat * exp(min(d, 0.0) / 40)) * lit_clear(p.y, solid, size.y);
+    // Inside, it rests in the glass at the edge and thins out toward the black.
+    float in = exp(min(d, 0.0) / 13) * lit_clear(p.y, solid, size.y);
     float fall = mix(in, out, smoothstep(-1.0, 1.0, d));
 
     float power = mix(0.21, 0.28, busy) + 0.05 * push;
