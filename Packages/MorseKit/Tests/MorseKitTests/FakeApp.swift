@@ -44,7 +44,7 @@ final class SlowClock: Sleeper {
 /// `AccessibilityControls` are real.
 final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
     enum Call: Equatable {
-        case frame, label, value, count, focused, selection, window, keys
+        case frame, label, value, count, focused, selection, window, cover, keys
         case press, focus, setValue, select
         case look, settle, countdown
     }
@@ -213,7 +213,10 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
                 }
             },
             offers: { _, _ in self.offersPress },
-            covered: { _, _, _ in self.covered },
+            covered: { _, _, _ in
+                self.note(.cover)
+                return self.covered
+            },
             perform: { _, _ in
                 guard self.pressable else {
                     self.note(.press, posts: "press")
