@@ -15,7 +15,8 @@ the menu bar. The dot beside it changes to sound bars while Morse listens, three
 while it works, and `!` when something goes wrong. A pill at the bottom of the screen
 shows what Morse is doing even in full-screen apps. On a screen with a notch, the notch
 itself opens instead. Click the small face below the camera or pause there to see the shortcut
-or chat prompt. In full screen the face tucks away. Pause on the camera to bring it back.
+or chat prompt. Bring the pointer near the face and its eyes follow it; after three minutes
+without input, or when the screen locks, it dozes off until you're back. In full screen the face tucks away. Pause on the camera to bring it back.
 **Settings → General → Show Morse** moves Morse to the top or the bottom of every screen.
 Without a notch, push the pointer to the middle of the top edge. Wherever this guide says
 the pill, it means whichever one you use. On first launch Morse

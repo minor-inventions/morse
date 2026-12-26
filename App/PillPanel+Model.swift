@@ -33,6 +33,8 @@ extension PillPanel {
         @ObservationIgnored var pointerInWindow: () -> (CGPoint, height: CGFloat) = { (.zero, 0) }
         @ObservationIgnored var replacingTyping = false
         var reduceOverride: Bool?
+        /// Morse at rest in the notch's tab: where its eyes look, and whether it's asleep.
+        var idle = IdleMorse()
         /// It shows in the notch rather than in the bottom pill. Only that one draws.
         var atTop = false
         /// The notch's card as tall as what's in it, and how much of that is the conversation.
