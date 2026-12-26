@@ -18,19 +18,24 @@ public enum PageLoad {
     public struct Signs: Sendable, Equatable {
         /// The window's title reads as loading ("Loading…", "Please wait").
         public var title = false
-        /// The browser's Reload button has become Stop (Chrome, Safari, Arc).
+        /// The browser's Reload button has become Stop. Chrome keeps it "Reload" throughout (measured
+        /// in Chrome 2026-12); left for browsers that rename it.
         public var stop = false
         /// The page's web area says it hasn't loaded (`AXLoaded`, WebKit and Chromium).
         public var unloaded = false
         /// The web area's `AXLoadingProgress` is under 1.
         public var progress = false
-        /// The web area is busy (`AXElementBusy`, from `aria-busy`).
+        /// The web area is busy (`AXElementBusy`: Chrome sets it while a page streams in, and for `aria-busy`).
         public var busy = false
+        /// The whole window was read and holds no web area: Chrome between a new page's first
+        /// answer and its first bytes. Counts only when the look had a web area in the same app.
+        public var blank = false
 
         public init(
             title: Bool = false, stop: Bool = false, unloaded: Bool = false, progress: Bool = false,
-            busy: Bool = false
+            busy: Bool = false, blank: Bool = false
         ) {
+            self.blank = blank
             self.title = title
             self.stop = stop
             self.unloaded = unloaded
@@ -42,7 +47,7 @@ public enum PageLoad {
         public func loading(since before: Signs?) -> Bool {
             let was = before ?? Signs()
             return (title && !was.title) || (stop && !was.stop) || (unloaded && !was.unloaded)
-                || (progress && !was.progress) || (busy && !was.busy)
+                || (progress && !was.progress) || (busy && !was.busy) || (blank && before?.blank == false)
         }
 
         /// Signs from what a look already holds: its window title and the Stop button among its
@@ -50,6 +55,8 @@ public enum PageLoad {
         init(window: String?, controls: [AppControl]) {
             title = PageLoad.titleLoads(window)
             stop = controls.contains { $0.role == "button" && PageLoad.isStop($0.label) }
+            // Unknown: never a reason to wait.
+            blank = true
         }
     }
 
@@ -137,6 +144,8 @@ public enum PageLoad {
                 queue += children(of: element)
             }
         }
+        // Only a walk that saw the whole window can say there's no page.
+        signs.blank = !page && queue.isEmpty
         return signs
     }
 

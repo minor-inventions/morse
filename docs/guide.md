@@ -912,8 +912,10 @@ command left out), the clicks, typing and keys after it wait for the next look. 
 that changes the screen, Morse waits for the screen to settle (at most 1.5 s) before the
 next look. When the step started loading a page, Morse also waits for the page to finish
 (at most 10 s) before it looks, so the planner gets the loaded page instead of spending a turn
-on `wait`. It knows a page is loading when the browser's Reload button has turned into Stop, the
-page says it hasn't loaded or is busy, or the window title starts with "Loading". It reads only
+on `wait`. It knows a page is loading when the page says it hasn't finished loading or is busy, the
+browser window has briefly lost its page between a new page's answer and its content, or the
+window title starts with "Loading". Chrome says nothing while it waits for a server's first
+answer, so that part of a load still ends with the usual settle. It reads only
 those signs, never the page itself, and counts only signs that weren't there at the last look,
 so a page that always looks busy doesn't hold anything up. A page still loading after 10 s is
 looked at as it is, and the planner is told it was still loading. Each request has a budget of

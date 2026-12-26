@@ -53,11 +53,21 @@ private final class Reads: Sendable {
         #expect(!idle.loading(since: nil))
     }
 
+    @Test("A window that lost its page counts only when the look had one in that app")
+    func blankWindow() {
+        let blank = PageLoad.Signs(blank: true)
+        #expect(blank.loading(since: idle))
+        // An app with no web page at all, or a look in another app, or a look that couldn't tell.
+        #expect(!blank.loading(since: blank))
+        #expect(!blank.loading(since: nil))
+        #expect(!blank.loading(since: PageLoad.Signs(window: "Shop", controls: [])))
+    }
+
     @Test("A look's own window title and controls give its signs")
     func signsFromALook() {
         let stop = AppControl(number: 1, role: "button", label: "Stop", value: nil, frame: .zero)
-        #expect(PageLoad.Signs(window: "Loading — Shop", controls: []) == PageLoad.Signs(title: true))
-        #expect(PageLoad.Signs(window: "Shop", controls: [stop]) == PageLoad.Signs(stop: true))
+        #expect(PageLoad.Signs(window: "Loading — Shop", controls: []) == PageLoad.Signs(title: true, blank: true))
+        #expect(PageLoad.Signs(window: "Shop", controls: [stop]) == PageLoad.Signs(stop: true, blank: true))
     }
 
     @Test("A load is waited for until its signs go, read every 100 ms")
