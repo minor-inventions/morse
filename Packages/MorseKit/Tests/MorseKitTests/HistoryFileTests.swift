@@ -194,6 +194,25 @@ struct HistoryFileTests {
         try file.clear()
     }
 
+    @Test("A write still waiting when all history is cleared leaves no file behind")
+    @MainActor func clearBeforeALateWrite() throws {
+        var recent = RecentDictations()
+        recent.add("Reply to Ana", app: "Mail", at: nine, answer: "Stopped", steps: [])
+        try file.save(recent, now: nine)
+        let late = LateWrite()
+        var failed = false
+        let desk = RequestDesk()
+        desk.history = recent
+        late.schedule { [file, nine] in
+            do { try file.save(desk.history, now: nine) } catch { failed = true }
+        }
+        desk.history.removeAll()
+        try file.clear()
+        late.flush()
+        #expect(!failed)
+        #expect(!FileManager.default.fileExists(atPath: file.url.path))
+    }
+
     @Test("Lives in Application Support, which iCloud doesn't sync")
     func place() {
         // Morse's folder, or Morse Dev's once it has run on this Mac (`AppIdentity`).

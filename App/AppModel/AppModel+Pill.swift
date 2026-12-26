@@ -31,9 +31,11 @@ extension AppModel {
         // A request sent from the card keeps the chat up while it runs and ends.
         if chatFollowsRun, !doing.visible { chatFollowsRun = false }
         pill.showsChat = chatOpen || chatFollowsRun
+        pill.model.recovery = doing.currentRecovery
         if pill.showsChat {
             pill.chat = Chat.turns(
-                history: recent.entries, live: chatFollowsRun ? doing.live : nil, choices: doing.choices)
+                history: recent.entries, live: chatFollowsRun ? doing.live : nil, unsaved: doing.request?.unsaved,
+                choices: doing.choices, keeping: doing.request?.editedDrawing)
             pill.dictationKey = activeKeys.holdKey?.label ?? dictationKey
         }
         pill.model.memoryNote =
@@ -42,8 +44,7 @@ extension AppModel {
                     ? note : nil
             }
         pill.model.isPrivate = recent.isPrivate
-        pill.model.recovery = doing.currentRecovery
-        pill.model.continuing = doing.continuing
+        pill.model.continuing = doing.request?.isRunning == true && doing.request?.kind == .continuing
         if let edit = pill.model.revisionDraft, edit.recovery != pill.model.recovery {
             pill.model.cancelRevision()
         }
@@ -52,7 +53,7 @@ extension AppModel {
         pill.model.stopControl =
             chatOpen
             ? Chat.Stop(
-                session: run, drive: doing.drive, route: doing.drawingRoute,
+                session: run, drive: doing.drive, route: doing.request?.route,
                 hasSteps: doing.live?.steps.isEmpty == false)
             : nil
         if case .stopped = run.phase, let previous, previous.pending, pill.draft.destination == .reply(previous.id) {
@@ -67,7 +68,7 @@ extension AppModel {
             SharedPill.shown(
                 dictation: snapshotQuestion ? .idle : dictationPill, session: session, chatOpen: chatOpen),
             progress: progress,
-            replyTo: doing.drawing || doing.drive || doing.continuing ? nil : doing.session.runningID)
+            replyTo: doing.drive || doing.request?.takesReplies == false ? nil : doing.session.runningID)
         if phase == .listening || doing.hearing, AppDefaults.launch.acceptsInput {
             guard levels == nil else { return }
             levels = Task { [weak self] in

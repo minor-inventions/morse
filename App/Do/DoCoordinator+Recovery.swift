@@ -4,24 +4,18 @@ import MorseShell
 
 extension DoCoordinator {
     var currentRecovery: Chat.Recovery? {
-        guard let model, let recovery, let entry = recoverable(recovery, in: model),
-            recovery.matches(entry, generation: model.assistant.selectionRevision)
-        else { return nil }
+        guard let model, let recovery = request?.recovery, target(of: recovery, in: model) != nil else { return nil }
         if case .edit(let revision, _) = recovery.kind, editableRevision != revision { return nil }
         return recovery
     }
 
-    /// A failed edit belongs to its drawing, even when questions about the drawing came after it.
-    func recoverable(_ recovery: Chat.Recovery, in model: AppModel) -> RecentDictations.Entry? {
-        if case .edit = recovery.kind { return Chat.drawing(in: model.recent.entries)?.entry }
-        return model.recent.entries.first(where: \.isAssistant)
+    func target(of recovery: Chat.Recovery, in model: AppModel) -> RecentDictations.Entry? {
+        recovery.target(in: model.recent.entries, generation: model.assistant.selectionRevision)
     }
 
     func resumeText(_ recovery: Chat.Recovery, item: RecentDictations.Entry, model: AppModel) {
-        guard let planner else { return }
+        guard let planner, let run = begin(.continuing, "Continue", model: model) else { return }
         drive = false
-        continuing = true
-        record = nil
         model.chatFollowsRun = true
         session.answer("Continue") { [weak self, weak model] in
             guard let self, let model, currentRecovery == recovery, VisualSession.maySend(),
@@ -35,7 +29,7 @@ extension DoCoordinator {
                 }
                 return "Couldn’t continue the reply."
             }
-            self.recovery = nil
+            end(.finished(tail), run: run)
             if model.keepHistory { model.saveHistory() }
             return tail
         }
@@ -49,7 +43,7 @@ extension AppModel {
             card.stage.pill == .chat(.ready), card.recovery == recovery,
             (card.revisionDraft == nil) == (revised == nil)
         else { return }
-        guard doing.currentRecovery == recovery, let item = doing.recoverable(recovery, in: self) else {
+        guard doing.currentRecovery == recovery, let item = doing.target(of: recovery, in: self) else {
             showPill()
             return
         }

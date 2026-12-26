@@ -35,7 +35,7 @@ import Testing
 
     @Test("An answer that becomes a drawing takes the drawing's route")
     func handOffToDrawing() {
-        var request = Chat.Request(.text, "Show me a gear", id: 1)
+        var request = Chat.Request(.text, "Show me a gear", id: 1, generation: 1)
         #expect(request.route == nil)
         let accepted = request.handOff(to: .drawing(.draw), run: request.run)
         #expect(accepted)
@@ -45,7 +45,7 @@ import Testing
 
     @Test("After Stop, an answer still winding down can't start a task or be saved")
     func stoppedAnswerCannotAct() {
-        var request = Chat.Request(.text, "Send it", id: 1)
+        var request = Chat.Request(.text, "Send it", id: 1, generation: 1)
         let answering = request.run
         request.stopping(at: .thinking)
         let handed = request.handOff(to: .task, run: answering)
@@ -85,8 +85,8 @@ import Testing
 
     @Test("Nothing changes a request that has ended")
     func endedStays() {
-        var request = Chat.Request(.task, "Open Notes", id: 1)
-        let first = request.follow(.finished(nil))
+        var request = Chat.Request(.task, "Open Notes", id: 1, generation: 1)
+        let first = request.follow(.finished(nil), cardOpen: true)
         #expect(first?.reply == "Done")
         request.step("Clicking", progress: nil, during: .acting("Clicking"))
         request.correct("No")
@@ -94,7 +94,8 @@ import Testing
         request.note(startsTask: true, run: request.run)
         let handed = request.handOff(to: .drawing(.draw), run: request.run)
         let endings = [
-            request.follow(.failed("Late")), request.follow(.stopped("Late")), request.follow(.idle),
+            request.follow(.failed("Late"), cardOpen: true), request.follow(.stopped("Late"), cardOpen: true),
+            request.follow(.idle, cardOpen: true),
             request.end(.finished("Late"), run: request.run),
         ]
         #expect(!handed)
@@ -137,17 +138,17 @@ import Testing
 
     @Test("A task that took steps never offers Continue")
     func continueNeverReplaysActions() {
-        var request = Chat.Request(.task, "Open Notes", id: 1)
+        var request = Chat.Request(.task, "Open Notes", id: 1, generation: 1)
         request.step("Opening Notes", progress: nil, during: .acting("Opening Notes"))
         request.stopping(at: .caption("Opening it"))
-        let stepped = request.follow(.stopped("Stopped"))
+        let stepped = request.follow(.stopped("Stopped"), cardOpen: true)
         #expect(stepped?.interruption == .stopped)
         #expect(stepped?.recovery == nil)
 
-        var corrected = Chat.Request(.task, "Explain lift", id: 1)
+        var corrected = Chat.Request(.task, "Explain lift", id: 1, generation: 1)
         corrected.correct("Shorter")
         corrected.stopping(at: .caption("Wings"))
-        let saved = corrected.follow(.stopped("Stopped"))
+        let saved = corrected.follow(.stopped("Stopped"), cardOpen: true)
         #expect(saved?.interruption == .stopped)
         #expect(saved?.recovery == nil)
     }

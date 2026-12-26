@@ -606,7 +606,7 @@ In Background mode, click the step count to see earlier actions above it. Click 
 to fold them. When Morse replies, the steps fold into a gray activity line below the reply.
 Actions allowed through a countdown stay visible there. The countdown records an attempt,
 so check the reply for the outcome. “Waiting for your reply” means Morse needs an answer.
-Stopped tasks stay gray and failures are amber. With history on, new stopped and failed requests
+Stopped tasks stay gray and failures are amber. With history on, new stopped and failed tasks
 keep that status in local history.
 
 **Stopping from chat.** Click the square beside the message field to stop a reply.
@@ -614,6 +614,17 @@ Once Morse starts taking steps, **Stop** moves to the activity line above the fi
 For a drawing, click **Stop** or **Stop edit** in the drawing turn. The previous drawing
 stays available if you stop an edit. “Stopping…” means Morse is still finishing cancellation.
 Stopping keeps your unsent draft and does not undo actions already taken in other apps.
+A task also stops if you dictate with the card closed, speak a new request, or send one from the
+card for Morse to make something, such as “Draw a gear”. It stays in the chat as stopped, with its
+steps. Anything else you send from the card, such as “Open Notes”, corrects the task, which keeps
+going. Dictating into the open card only fills in the message until you send it.
+
+**When a question gets no answer.** If Morse can’t answer, or won’t because a password field is
+in front, your question stays in the card with the reason until you send something else or close
+the card. If the card is closed, the pill shows the reason for three seconds. Click it in that
+time to open the chat with your question. The same goes for a drawing that fails, and when Morse
+asks which part of a drawing you mean. Morse doesn’t save these in history or send them with
+later requests.
 
 **Recovering in chat.** After stopping a partial text reply with the square, click
 **Continue** to send the question and partial answer to the same assistant for more text.
@@ -627,6 +638,8 @@ If a task stops or fails after an identified Send countdown in Apple Mail, **Che
 opens Mail for you to verify delivery. Morse uses Accessibility to look for a unique
 All Sent or Sent mailbox in the English sidebar. If it cannot identify one, select the
 mailbox yourself. Morse does not read the messages, infer delivery or resend anything.
+**Check Sent** stays for up to ten minutes, even if you switch models, until something newer is
+saved in the chat.
 
 **Reading chat replies.** Morse can show numbered plans, code examples and tables.
 Click a numeric column heading to compare values with bars when the values share a unit.

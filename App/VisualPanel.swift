@@ -160,7 +160,7 @@ import SwiftUI
         switch action {
         case .simulation(let command): return simulate(command, scene: scene)
         case .clarify(let names):
-            return "Which part? " + names.joined(separator: ", ") + "."
+            return VisualPartEdits.whichPart + names.joined(separator: ", ") + "."
         case .restoreView:
             frame.edits.revealAll()
             resetView()

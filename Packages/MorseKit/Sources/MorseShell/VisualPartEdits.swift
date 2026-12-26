@@ -3,6 +3,8 @@ import MorseVisuals
 
 /// Non-destructive overrides for one live revision. Indices are meaningful only within that revision.
 public struct VisualPartEdits: Sendable {
+    /// How a drawing control asks back, before the names it could mean.
+    public static let whichPart = "Which part? "
     public struct Style: Sendable, Equatable {
         public var color: String?
         public var opacity = 1.0
@@ -122,7 +124,7 @@ public struct VisualPartEdits: Sendable {
             let matches =
                 hits.isEmpty && scene.kind == .generated
                 ? labels.indices.filter { (" " + labels[$0] + " ").contains(" " + target + " ") } : hits
-            if matches.count > 1 { return "Which part? " + matches.map { names[$0] }.joined(separator: ", ") + "." }
+            if matches.count > 1 { return Self.whichPart + matches.map { names[$0] }.joined(separator: ", ") + "." }
             guard let i = matches.first else { return nil }
             index = i
         }
