@@ -242,8 +242,64 @@ import Testing
     }
 
     @Test(
+        "A separate request does not cancel a whole-clause correction",
+        arguments: [
+            (
+                "No calls on Friday. Don’t deploy, scratch that, deploy it. Sorry, Jane, can you help?",
+                "No calls on Friday. Deploy it. Sorry, Jane, can you help?"
+            ),
+            (
+                "no calls on Friday, don't deploy, scratch that, deploy it, sorry, Jane, can you help?",
+                "No calls on Friday. Deploy it. Sorry, Jane, can you help?"
+            ),
+            (
+                "no calls on Friday, don't deploy, scratch that, deploy it. Sorry, Jane, can you help?",
+                "No calls on Friday. Deploy it. Sorry, Jane, can you help?"
+            ),
+            (
+                "Don’t deploy. Never mind, deploy it. Sorry, Jane, can you help?",
+                "Deploy it. Sorry, Jane, can you help?"
+            ),
+            (
+                "No calls on Friday. Call Bill, scratch that, ask Joy. Sorry, Jane, can you help?",
+                "No calls on Friday. Ask Joy. Sorry, Jane, can you help?"
+            ),
+            (
+                "Text John. Sorry, Jane, can you help? Don’t deploy, scratch that, deploy it.",
+                "Text John. Sorry, Jane, can you help? Deploy it."
+            ),
+        ])
+    func independentRetraction(_ words: String, _ cleaned: String) async throws {
+        #expect(CleanupGate.keepsLocalContent(from: words, to: cleaned))
+        #expect(MeaningGuard.change(from: words, to: cleaned) == nil)
+        for inline in [true, false] {
+            let result = try await Pipeline(speech: FixedSpeech(text: words), cleanup: FakeCleanup(.success(cleaned)))
+                .run(testTone, prepared: PreparedContext(Context(place: .prose)), mode: .clean, allowInlineEdit: inline)
+            #expect(result.outcome == .paste(cleaned))
+        }
+    }
+
+    @Test(arguments: [
+        "Deploy it. Sorry, Jane, can you help?",
+        "No calls on Friday. Deploy it.",
+        "No calls on Friday. Deploy it. Sorry, John, can you help?",
+        "No calls on Friday. Don’t deploy it. Sorry, Jane, can you help?",
+    ])
+    func unsafeRetraction(_ badEdit: String) async throws {
+        let words = "No calls on Friday. Don’t deploy, scratch that, deploy it. Sorry, Jane, can you help?"
+        #expect(!CleanupGate.keepsLocalContent(from: words, to: badEdit))
+        #expect(MeaningGuard.change(from: words, to: badEdit) != nil)
+        try await checkUnchanged(words, badEdit)
+    }
+
+    @Test(
         "An unrelated refusal cannot authorize edits to a direct request",
         arguments: [
+            ("Text John. Scratch that, Jane, can you help?", "Jane, can you help?"),
+            (
+                "The log reads: “Don't deploy, scratch that, deploy it.” Sorry, Jane, can you help?",
+                "The log reads: “Deploy it.” Sorry, Jane, can you help?"
+            ),
             (
                 "Um, no calls on Friday. Text John. Sorry, Jane, can you call him instead?",
                 "No calls on Friday. John, sorry, Jane. Can you call him instead?"

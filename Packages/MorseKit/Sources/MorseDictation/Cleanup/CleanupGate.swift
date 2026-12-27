@@ -8,29 +8,6 @@ import Foundation
 /// When unsure it says clean. A messy dictation pasted raw is worse than a
 /// cleanup call that changes nothing.
 public enum CleanupGate {
-    /// Why a dictation goes to the model. Names only, so they can be logged.
-    public enum Signal: String, Sendable, CaseIterable, Comparable {
-        /// "um", "uh", "you know", "like," and the like.
-        case filler
-        /// A word or two said twice in a row: "the the", "I think I think".
-        case repeated
-        /// The speaker fixing what they said: "Tuesday, no, Wednesday", "scratch that".
-        case correction
-        /// Spoken shortcuts cleanup writes out: "gonna", "wanna", "kinda".
-        case casual
-        /// Long enough that cleanup is likely to find something to tidy.
-        case long
-
-        public static func < (a: Signal, b: Signal) -> Bool {
-            allCases.firstIndex(of: a)! < allCases.firstIndex(of: b)!
-        }
-    }
-
-    /// Dictations at least this long go to the model whatever else is found.
-    /// Long rambles are where cleanup earns its keep, and checks by word
-    /// can't see a false start or a point made twice.
-    public static let longWords = 40
-
     /// The signals found in `text`. Empty means paste it as it is.
     public static func signals(in text: String) -> Set<Signal> {
         let words = Word.split(text)
@@ -56,11 +33,16 @@ public enum CleanupGate {
         let proposed = content(Word.split(reply))
         guard !proposed.isEmpty else { return false }
         if !requireRetraction, content(words) == proposed { return true }
+        if hasRetractionCue(in: said[...]), SpokenRepair.hasDirectRequest(in: said),
+            keepsReversal(words, as: proposed)
+        {
+            return true
+        }
         guard let pivot = words.indices.last(where: { At(words: words, index: $0).isCorrection }) else {
             return false
         }
         let marker = At(words: words, index: pivot)
-        if requireRetraction, !At.wholeClause.contains(where: marker.starts) { return false }
+        if requireRetraction, !wholeClause.contains(where: marker.starts) { return false }
         // "No, I mean" is one correction, even though both parts signal a retry.
         let combined =
             marker.word(-1) == "no" && marker.word.before != .stop
@@ -76,10 +58,29 @@ public enum CleanupGate {
         content(Word.split(text))
     }
 
+    /// The recognizer can join sentences with commas. In "No calls, don't
+    /// deploy, scratch that, deploy it, sorry, Jane, ..." the last "sorry"
+    /// addresses Jane. Require the repeated action and every surrounding word.
+    private static func keepsReversal(_ words: [Word], as proposed: [String]) -> Bool {
+        guard
+            let pivot = words.indices.last(where: { index in
+                wholeClause.contains(where: At(words: words, index: index).starts)
+            })
+        else { return false }
+        let marker = At(words: words, index: pivot)
+        guard marker.word.before != .none, marker.after(1) != .none else { return false }
+        let clause = words[marker.previousClause].map(\.text)
+        let skip = clause.starts(with: ["do", "not"]) ? 2 : 1
+        guard clause.first == "don't" || skip == 2, clause.count > skip else { return false }
+        let after = words.dropFirst(pivot + 2)
+        guard after.lazy.map(\.text).starts(with: clause.dropFirst(skip)) else { return false }
+        return content(Array(words.prefix(marker.previousClause.lowerBound)) + after) == proposed
+    }
+
     private static func keeps(_ words: [Word], correctedAt pivot: Int, as proposed: [String]) -> Bool {
         let marker = At(words: words, index: pivot)
         let phrase = (At.takeBacks + ["i mean"]).first(where: marker.starts)
-        let wholeClause = phrase.map(At.wholeClause.contains) == true
+        let wholeClause = phrase.map(CleanupGate.wholeClause.contains) == true
         // "Don't scratch that" and "I never mind waiting" are ordinary clauses.
         if wholeClause, marker.word.before == .none || marker.after(1) == .none { return false }
         let skip = marker.isRestart ? 0 : (phrase?.split(separator: " ").count ?? 1)
@@ -305,14 +306,13 @@ private struct At {
     }
 
     /// Phrases that only mean the speaker is taking something back.
-    static let takeBacks = [
-        "scratch that", "strike that", "never mind", "or rather", "i meant", "what i meant", "make that",
-        "let me rephrase", "start over", "start again", "let me restart", "no wait", "oh wait", "or actually",
-        "no sorry", "no i mean", "no i meant", "sorry i mean", "correction",
-    ]
+    static let takeBacks =
+        CleanupGate.wholeClause + [
+            "strike that", "or rather", "i meant", "what i meant", "make that",
+            "let me rephrase", "start over", "start again", "let me restart", "no wait", "oh wait", "or actually",
+            "no sorry", "no i mean", "no i meant", "sorry i mean", "correction",
+        ]
 
-    /// Take-backs that drop the whole clause before them, not just its last words.
-    static let wholeClause: Set = ["scratch that", "never mind"]
     static let adverbs: Set<String> = ["ever", "even", "really", "just", "still", "yet", "again", "please", "always"]
 
     /// Who a clause starts with, for spotting a sentence begun again.

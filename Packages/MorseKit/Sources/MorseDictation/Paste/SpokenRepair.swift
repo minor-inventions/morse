@@ -22,14 +22,24 @@ enum SpokenRepair {
             pattern: #"(?<![, .])(?:"# + address + "|" + apology + ")" + question, options: .caseInsensitive)
     }()
 
+    static func hasDirectRequest(in text: String) -> Bool {
+        text.localizedCaseInsensitiveContains("you")
+            && directRequest.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+    }
+
+    static func inRequest(_ cue: NSRange, in text: String) -> Bool {
+        directRequest.matches(in: text, range: NSRange(text.startIndex..., in: text)).contains {
+            NSIntersectionRange($0.range, cue).length > 0
+        }
+    }
+
     /// Cleanup can remove fillers and change punctuation. Any further edit
     /// beside a request must match a repair outside the protected words.
     static func keepsDirectRequest(from said: String, to cleaned: String) -> Bool {
-        guard said.localizedCaseInsensitiveContains("you"),
-            directRequest.firstMatch(in: said, range: NSRange(said.startIndex..., in: said)) != nil
-        else { return true }
+        guard hasDirectRequest(in: said) else { return true }
         let proposed = CleanupGate.content(in: cleaned)
         if CleanupGate.content(in: said) == proposed { return true }
+        if CleanupGate.verifiesRetraction(from: said, to: cleaned) { return true }
         guard let repair = apply(said) else { return false }
         return CleanupGate.content(in: repair.text) == proposed
     }
@@ -237,12 +247,12 @@ enum SpokenRepair {
             }
             return .repaired(Edit(draft: prefix + original + suffix, text: prefix + replacement + suffix))
         }
-        // Only try model cleanup beside a request if an outside "no" could
-        // be a correction. A leading "No calls" has nothing to take back.
-        // MeaningGuard verifies the reply even if no negation was removed.
+        // A request can sit beside an independent substitution or retraction.
+        // A leading "No calls" alone has nothing to take back.
         if spans.count > 1 {
             let possibleCorrection = spans.contains { span in
-                input[span].ranges(of: #/(?i)\bno\b/#).contains { MeaningGuard.correctionNo(in: input, at: $0) }
+                CleanupGate.hasRetractionCue(in: input[span])
+                    || input[span].ranges(of: #/(?i)\bno\b/#).contains { MeaningGuard.correctionNo(in: input, at: $0) }
             }
             if !possibleCorrection { return .separateClause }
         }

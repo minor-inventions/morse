@@ -1,5 +1,26 @@
 import Foundation
 
+extension CleanupGate {
+    /// These cues can retract the entire preceding clause. Finding a cue
+    /// permits trying cleanup. Only the full content check can accept it.
+    static let wholeClause = ["scratch that", "never mind"]
+
+    private static let retraction = try! NSRegularExpression(
+        pattern: #"\b(?:"# + wholeClause.joined(separator: "|") + #")\b"#, options: .caseInsensitive)
+
+    static func hasRetractionCue(in span: Substring) -> Bool {
+        let text = span.base
+        guard let match = retraction.matches(in: text, range: NSRange(span.startIndex..<span.endIndex, in: text)).last,
+            let cue = Range(match.range, in: text)
+        else { return false }
+        return !MeaningGuard.insideQuote(text[..<cue.lowerBound]) && !SpokenRepair.inRequest(match.range, in: text)
+    }
+
+    static func verifiesRetraction(from said: String, to cleaned: String) -> Bool {
+        hasRetractionCue(in: said[...]) && keepsLocalContent(from: said, to: cleaned, requireRetraction: true)
+    }
+}
+
 extension MeaningGuard {
     /// Only the "no" between the two alternatives is a cue. A new sentence needs
     /// an explicit pause ("Tuesday. No, Wednesday"), and "no to tea" is a refusal.
@@ -23,12 +44,8 @@ extension MeaningGuard {
     /// Verify one replacement. Everything before the old words and from the new
     /// words onward must survive, including refusals in either direction.
     static func keptNegations(from said: String, to cleaned: String, dropped: Int) -> Bool {
-        if said.contains(#/(?i)\b(?:scratch that|never mind)\b/#),
-            CleanupGate.keepsLocalContent(from: said, to: cleaned, requireRetraction: true)
-        {
-            return true
-        }
-        return verifiesSubstitution(from: said, reply: CleanupGate.content(in: cleaned), dropped: dropped)
+        CleanupGate.verifiesRetraction(from: said, to: cleaned)
+            || verifiesSubstitution(from: said, reply: CleanupGate.content(in: cleaned), dropped: dropped)
     }
 
     static func verifiesSubstitution(from said: String, reply: [String], dropped: Int) -> Bool {
@@ -43,7 +60,7 @@ extension MeaningGuard {
 
     /// An earlier closed quote is harmless. Inside one, even a convincing
     /// correction may be literal text. Skip apostrophes within words.
-    private static func insideQuote(_ prefix: Substring) -> Bool {
+    fileprivate static func insideQuote(_ prefix: Substring) -> Bool {
         var closing: Character?
         for index in prefix.indices {
             let mark = prefix[index]
