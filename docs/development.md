@@ -90,7 +90,9 @@ a key listener or a pill. To use Dev’s shortcuts again, start it with Morse cl
 Opening Morse still quits Dev. Snapshots and films draw the pill and key labels with
 input and the mic off, including the hands-free example. The live runners
 (`live-test`, `live-test-release`, `live-do`, `do-suite`) need exclusive shortcuts
-and stop if Morse is running on the test Mac.
+and stop if Morse is running on the test Mac. Each listen requires a fresh recording.
+If it never arrives or cannot be read, the take fails. Only `live-test` and
+`live-test-release` with `--speakers` use the real microphone.
 
 To revisit first launch in a standalone Debug build without resetting the first-run flag,
 use `just run --here MORSE_SHOW_SETUP=1`. It uses real permissions and connections.
