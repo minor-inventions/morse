@@ -9,7 +9,9 @@ struct LiveFieldKindTests {
         var sight = FakeApp.sight()
         let frame = sight.controls[1].frame
         sight.controls[1] = AppControl(number: 2, role: "text field", label: nil, value: "Hi", frame: frame)
-        let kinds: [(role: String, secure: Bool)?] = [(kAXTextFieldRole, true), nil, (kAXButtonRole, false)]
+        let kinds: [(role: String, secure: Bool)?] = [
+            (kAXTextFieldRole, true), nil, (kAXButtonRole, false), (kAXTextAreaRole, false),
+        ]
         for kind in kinds {
             let calls = AccessibilityCalls(
                 frame: { _ in frame }, label: { _ in nil }, kind: { _ in kind },

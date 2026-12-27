@@ -58,6 +58,7 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
     private let pressable: Bool
     private let offersPress: Bool?
     private let covered: Bool
+    private let textAreaNumber: Int?
     private let setting: Setting
     private let countable: Bool
     private let renamedAt: Int?
@@ -87,7 +88,7 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
     /// Real time passes unless there's a `clock`.
     init(
         behind: Bool = false, pressable: Bool = true, offersPress: Bool? = true, covered: Bool = false,
-        setting: Setting = .late(0),
+        setting: Setting = .late(0), textAreaNumber: Int? = nil,
         countable: Bool = true,
         renamedAt: Int? = nil, typing: Typing = .shown, answers: [Call: AXError] = [:], dropped: Set<Call> = [],
         silent: [Call: Int] = [:], grows: Call? = nil, clock: SlowClock? = nil,
@@ -98,6 +99,7 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
         self.pressable = pressable
         self.offersPress = offersPress
         self.covered = covered
+        self.textAreaNumber = textAreaNumber
         self.setting = setting
         self.countable = countable
         self.renamedAt = renamedAt
@@ -175,7 +177,9 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
                 guard nth < self.silent[.label] ?? .max else { return nil }
                 return nth >= self.renamedAt ?? .max ? "Pay" : Self.controls[Self.number(element) - 1].label
             },
-            kind: { _ in (kAXTextFieldRole, false) },
+            kind: { element in
+                (self.textAreaNumber == Self.number(element) ? kAXTextAreaRole : kAXTextFieldRole, false)
+            },
             focused: { element in
                 self.reads(.focused) { self.state.withLock { $0.focused == Self.number(element) } }
             },
