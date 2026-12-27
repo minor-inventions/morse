@@ -58,3 +58,36 @@ extension CalendarChangeTests {
         #expect(store.state.withLock { $0.events.isEmpty })
     }
 }
+
+extension CalendarChangeTests {
+    /// Thursday's E1 is the event the gate checked. A second find makes Friday's shared event E1.
+    @Test(arguments: [false, true])
+    func aFindDuringTheGateCannotRedirectTheMove(duringCountdown: Bool) async throws {
+        var original = CalendarFixtures.thursday[0]
+        if duringCountdown { original.others = 1 }
+        var replacement = CalendarFixtures.thursday[1]
+        replacement.start = CalendarFixtures.at("2026-12-25T15:00:00")
+        replacement.end = CalendarFixtures.at("2026-12-25T16:00:00")
+        let store = FakeCalendar([original, replacement])
+        let desk = Self.desk(store)
+        _ = try await Self.perform(desk, .find("2026-12-24"))
+        let pause = HeldCall()
+        if !duringCountdown { store.looking.withLock { $0 = pause } }
+        let gated = GatedExecutor(
+            CalendarRunTests.CalendarExecutor(desk: desk), gate: SafetyGate(decisions: Decisions(model: nil)),
+            confirm: { _ in
+                if duringCountdown { await pause.hold() }
+                return true
+            })
+        let moving = Task {
+            try await gated.perform(
+                .calendar(.move(event: 1, start: "monday 11:00", length: nil)), on: AgentFixtures.observation)
+        }
+        await pause.reached()
+        _ = try await Self.perform(desk, .find("2026-12-25"))
+        pause.letGo()
+        await #expect(throws: StepRefusal.self) { _ = try await moving.value }
+        #expect(store.state.withLock { $0.events } == [original, replacement])
+        #expect(await desk.recent == nil)
+    }
+}

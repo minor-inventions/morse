@@ -110,10 +110,10 @@ struct CalendarChangeTests {
     @Test func movingAnEventOthersAreInvitedToWaitsOnTheCountdown() async throws {
         let desk = Self.desk(FakeCalendar(CalendarFixtures.thursday))
         _ = try await Self.perform(desk, .find("2026-12-24"))
-        #expect(await desk.verdict(.move(event: 2, start: "friday 11:00", length: nil)) == .go)
-        let shared = await desk.verdict(.move(event: 3, start: "friday 15:00", length: nil))
+        #expect(await desk.check(.move(event: 2, start: "friday 11:00", length: nil)).verdict == .go)
+        let shared = await desk.check(.move(event: 3, start: "friday 15:00", length: nil)).verdict
         #expect(shared == .confirm(Confirmation(target: "Move “Design review” (3 people are told)", source: "rules")))
-        #expect(await desk.verdict(.add(title: "X", start: "friday", length: nil)) == .go)
+        #expect(await desk.check(.add(title: "X", start: "friday", length: nil)).verdict == .go)
     }
 
     @Test func theGatedExecutorCountsDownBeforeASharedMove() async throws {

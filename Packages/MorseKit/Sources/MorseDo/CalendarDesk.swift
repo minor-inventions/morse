@@ -58,7 +58,7 @@ public actor CalendarDesk {
 
         init(request: Int) { self.request = request }
 
-        func event(_ number: Int) throws -> CalendarEvent {
+        func event(_ number: Int) throws(StepRefusal) -> CalendarEvent {
             guard events.indices.contains(number - 1) else {
                 throw StepRefusal("there's no E\(number): find the events first")
             }
@@ -108,6 +108,11 @@ public actor CalendarDesk {
             return "added an event"
         case .move(let number, let start, let length):
             let event = try listed.event(number)
+            if let checked = CheckedMove.current {
+                guard self.listed === listed, checked.request == listed.request, checked.event == event else {
+                    throw StepRefusal(Self.changed)
+                }
+            }
             guard event.editable else { throw StepRefusal("E\(number)'s calendar is read-only") }
             let (begin, end, allDay) = try Self.span(start, length, keeping: event, dates: dates)
             let moved: CalendarEvent
@@ -118,7 +123,8 @@ public actor CalendarDesk {
             } catch {
                 throw StepRefusal("the calendar didn't take the change")
             }
-            listed.events[number - 1] = moved
+            // A concurrent find may have cleared or replaced this entry while the save ran.
+            if (try? listed.event(number)) == event { listed.events[number - 1] = moved }
             remember(.moved(from: event, to: moved), by: listed.request)
             CalendarReadout.current?.text =
                 "Moved E\(number) to " + Self.line(moved, dates: dates)
@@ -135,20 +141,14 @@ public actor CalendarDesk {
 
     private static let changed = "the event changed or is unavailable. Find the events again before moving it"
 
-    /// A stale list can't authorize a move. Check again in the store if anything changes
-    /// while the countdown is on screen.
-    func verdict(_ step: CalendarStep) async -> GateVerdict {
-        guard case .move(let number, _, _) = step, let event = try? listed.event(number) else { return .go }
-        guard let current = try? await store.current(event), current == event else { return .refuse(Self.changed) }
-        guard event.others > 0 else { return .go }
-        return .confirm(Self.telling(event) { "Move “\($0)”" })
-    }
-
-    /// The countdown for a change to an event that has invitees, since they're told of it.
-    private static func telling(_ event: CalendarEvent, _ change: (String) -> String) -> Confirmation {
-        let people = event.others == 1 ? "1 person is" : "\(event.others) people are"
-        return Confirmation(
-            target: change(clip(event.title, 40)) + " (\(people) told)", source: "rules", app: "Calendar")
+    /// Keep this snapshot through the countdown. E-numbers can change at any await.
+    func check(_ step: CalendarStep) async -> (verdict: GateVerdict, move: CheckedMove?) {
+        guard case .move(let number, _, _) = step else { return (.go, nil) }
+        let event: CalendarEvent
+        do { event = try listed.event(number) } catch { return (.refuse(error.reason), nil) }
+        let move = CheckedMove(request: listed.request, event: event)
+        guard (try? await store.current(event)) == event else { return (.refuse(Self.changed), nil) }
+        return (move.verdict, move)
     }
 
     /// A change Morse made, which "undo that" can take back.
