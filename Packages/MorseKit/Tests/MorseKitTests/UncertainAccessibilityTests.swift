@@ -351,8 +351,8 @@ import Testing
         #expect(app.posted == ["set Lunch", "focus", "cmd+a", "type Lunch"])
     }
 
-    @Test("An uncertain Send is pressed again only after a fresh look and another countdown")
-    func send() async throws {
+    @Test("An uncertain non-message action still needs a fresh look and another countdown")
+    func anotherCountdown() async throws {
         let app = FakeApp(answers: [.press: .cannotComplete])
         let planner = ScriptedPlanner { turn in
             AsyncThrowingStream { output in
@@ -360,7 +360,7 @@ import Testing
                 output.finish()
             }
         }
-        let run = AgentRun(task: "Send it", planner: planner, observer: app, executor: app.executor, turns: 3)
+        let run = AgentRun(task: "Delete it", planner: planner, observer: app, executor: app.executor, turns: 3)
         #expect(try await run.run { _ in } == .done(nil))
         let step: [FakeApp.Call] = [.look, .countdown, .press, .settle]
         #expect(app.calls(Set(step)) == step + step + [.look])
@@ -369,11 +369,11 @@ import Testing
         #expect(told.count == 3 && told[1].contains("turn 1: press #1 (refused: \(Self.pressed.reason))"))
     }
 
-    @Test("A stop during an uncertain Send ends the run there")
-    func stoppedSend() async {
+    @Test("A stop during an uncertain Delete ends the run there")
+    func stoppedDelete() async {
         let app = FakeApp(answers: [.press: .cannotComplete], .stop, during: .press)
         let planner = ScriptedPlanner(pieces: ["press #1\n", "press #1\n"])
-        let run = AgentRun(task: "Send it", planner: planner, observer: app, executor: app.executor, turns: 3)
+        let run = AgentRun(task: "Delete it", planner: planner, observer: app, executor: app.executor, turns: 3)
         await #expect(throws: CancellationError.self) { try await Task { try await run.run { _ in } }.value }
         #expect(app.posted == ["press"] && app.calls([.look]) == [.look])
     }

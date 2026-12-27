@@ -58,15 +58,14 @@ stands; update it in the PR that changes it.
 - **Stage 3, Do it:** built. Hold ⌃⇧Space, say what to do, let go: the planner (the
   assistant's model) sees the whole screen and the front app's numbered controls and streams
   one command per line, each run as it arrives (`MorseDo`). Background mode acts through Cua
-  Driver without taking the pointer (ADR 0091); Drive mode is opt-in. A safety gate before
-  every step that could commit asks Morse's rules, then the decision model, and a send,
-  delete or payment (or, with no decision model, a step the rules can't judge) waits on a
-  3-second countdown. Esc twice stops. It replaced Control's fixed command parser.
+  Driver without taking the pointer (ADR 0094); Drive mode is opt-in. A safety gate before
+  every step that could commit asks Morse's rules, then the decision model. A message needs
+  explicit approval of a verified draft. Deletions and payments wait on a 3-second countdown. Esc twice stops. It replaced Control's fixed command parser.
   Apps with an interface of their own are driven through it before the screen (ADR 0092):
   `calendar find` reads every calendar on the Mac through EventKit, and a spoken calendar
   question is answered in one planner call. `calendar add` and `calendar move` change events
   ("undo that" takes the last change back on the Mac); a move that tells invitees waits on the
-  countdown. Mail drafts come next.
+  countdown. Unverifiable drafts are left for manual sending.
 - **Assistant:** hold the shortcut for one spoken request or type in chat. Replies use text, visual marks and captioned drawings.
 - **In progress on other branches:** skipping cleanup when there's nothing to clean, and research on speech providers and local models.
 - **Not built from "How Morse is built" and "Repo layout":** `registry/models.json` (models

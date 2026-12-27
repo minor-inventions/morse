@@ -34,11 +34,18 @@ struct ChatRecoveryTests {
         #expect(!next.commit("Open Mail", into: &history))
     }
 
-    @Test func onlyExplicitMailSend() {
-        #expect(Chat.Recovery.mailSend(.init(target: "Send", remaining: 1, app: "Mail")))
-        #expect(!Chat.Recovery.mailSend(.init(target: "Send", remaining: 1, app: "Messages")))
-        #expect(!Chat.Recovery.mailSend(.init(target: "Delete", remaining: 1, app: "Mail")))
-        #expect(!Chat.Recovery.mailSend(.init(target: "Send later", remaining: 1, app: "Mail")))
+    @Test("Only an attempted Mail send offers Check Sent")
+    func onlyExplicitMailSend() {
+        for app in ["Mail", "Messages", ""] {
+            var request = Chat.Request(.task, "Reply", id: 1, generation: 1)
+            if app.isEmpty {
+                request.step(StepWords.goingAhead("Send"), progress: nil)
+            } else {
+                request.attemptedSend(in: app)
+            }
+            let saved = request.follow(.failed("Failed"), detail: nil, cardOpen: true)
+            #expect((saved?.recovery == .sent) == (app == "Mail"))
+        }
     }
 
     @Test func preserveDraftAndBinding() throws {

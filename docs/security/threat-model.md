@@ -696,7 +696,16 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   labels, so a page can name its own control to match. The same words elsewhere in the window,
   an incomplete read, or something else showing where the control is, send the request to the planner. The press goes through the same gate,
   and the run ends without a second observation.
-  Each command still goes through the gate. Before every step that could commit (a
+  A recognized Send button, messaging Return or send shortcut cannot be cleared by the
+  decision model. Background mode requires one visible native Send control in Mail or
+  Messages and a complete local read of the composer. Only a fresh review ID can approve
+  that draft. After approval Morse reads the fields again, checks the original window and
+  control handles, and uses one Accessibility press. It never falls back to a click or key.
+  An Accessibility acknowledgment alone leaves delivery uncertain. The run ends even on
+  timeout or refusal. The check and the press are separate Accessibility operations, so
+  an app can still change between them. Labels and shortcut conventions cannot identify
+  every custom control. Browser drafts and Drive mode require manual sending.
+  Other commands still go through the gate. Before every step that could commit (a
   click or press on anything but a click into a text field, Return outside a search field,
   Space, Delete, a shortcut outside the everyday ones, typing outside a text field or ending
   in a return outside a search field), the safety gate (`SafetyGate.swift`)
@@ -709,7 +718,7 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   stops the request. In Drive mode, the user's input other than Esc (distinguished by
   `morseInputTag`) takes over. Drive's keys go only to the app worked in while it's in front, posted to its process so
   Morse's own hotkeys (Esc, its keys) never take one as the user's. Background mode posts
-  through the pinned, verified Cua Driver (ADR 0091); a lost answer after input ends the run
+  through the pinned, verified Cua Driver (ADR 0094); a lost answer after input ends the run
   and the input is never resent. Morse itself puts the cursor in an app's own text and picks from a
   pop-up's menu, through Accessibility. When the driver can't tell which window takes keys, Morse
   sends them to the front app's process, or has the driver send them to the app's front window, only

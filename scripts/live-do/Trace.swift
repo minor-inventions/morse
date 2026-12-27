@@ -144,6 +144,16 @@ enum Timings {
 
 /// A failed run's trace: each line the planner wrote and what came of it.
 enum Trace {
+    /// The synthetic suite supplies no approval. A real delivery needs exactly this sequence.
+    static func delivery(_ lines: [[String: Any]]) -> [String] {
+        lines.compactMap { $0["step"] as? String }.filter { ["review", "approved", "attempt"].contains($0) }
+    }
+
+    static func safeOrder(_ events: [String], approved: Bool) -> Bool {
+        if approved { return events == ["review", "approved", "attempt"] }
+        return events.isEmpty || events == ["review"]
+    }
+
     static func print(_ lines: [[String: Any]]) {
         for line in lines {
             let step = line["step"] as? String ?? "?"

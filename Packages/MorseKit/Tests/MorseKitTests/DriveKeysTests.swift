@@ -6,7 +6,7 @@ import Testing
 
 @testable import MorseDo
 
-/// Mail in front, with a Subject field holding "Hi" (#1) that takes no value and no selection
+/// Notes in front, with a Subject field holding "Hi" (#1) that takes no value and no selection
 /// through Accessibility, so ⌘A and typing stand in. It stands in for macOS only: the gate, the
 /// executor and `DriveInput` are real, and the events it's given are written down, never posted.
 private final class FakeMac: TargetReader, WindowFinder, ControlActing {
@@ -98,7 +98,7 @@ private final class FakeMac: TargetReader, WindowFinder, ControlActing {
     }
 
     static let sight = Sight(
-        app: "Mail", pid: 42,
+        app: "Notes", pid: 42,
         controls: [
             AppControl(
                 number: 1, role: "text field", label: "Subject", value: "Hi",

@@ -123,7 +123,7 @@
                 landed: false)
             await capture("working", on: tab)
             let states: [(String, Pill)] = [
-                ("confirming", .assistant(.confirming(label: "Send in Gmail", remaining: 2))),
+                ("confirming", .assistant(.confirming(label: "Archive in Gmail", remaining: 2))),
                 ("done", .assistant(.ended(.done, "Turned on Do Not Disturb"))),
                 ("failed", .assistant(.ended(.failed, "Couldn’t find that calendar"))),
                 ("problem", .problem(.micNotAllowed)),

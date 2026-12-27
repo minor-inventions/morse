@@ -14,7 +14,11 @@ extension AppModel {
         // when only Assistant is on. The assistant's session shows in the same pill (`SharedPill`).
         pill.suspended = !doing.visible && !chatOpen && !dictationEnabled && phase == .idle
         if blockedBy != nil || chatOpen || doing.visible { clearCopyPreview() }
-        pill.hiddenFromCaptures = (copyPreview != nil || (doing.visible && doing.drive)) && !AppDefaults.snapshotting
+        pill.model.sendReview = doing.session.pendingReview
+        pill.model.hearingReview = doing.answeringReview != nil && doing.mic.recording
+        pill.hiddenFromCaptures =
+            (copyPreview != nil || (doing.visible && doing.drive) || pill.model.sendReview != nil)
+            && !AppDefaults.snapshotting
         let dictationKey = activeKeys.tapKey?.label ?? ""
         pill.key = dictationKey
         pill.model.holdKey = activeKeys.holdKey?.label
@@ -30,11 +34,12 @@ extension AppModel {
             blockedBy: blockedBy, cleaningWith: dictation.cleaningWith, copied: copyPreview, revision: copiedRevision)
         // A request sent from the card keeps the chat up while it runs and ends.
         if chatFollowsRun, !doing.visible { chatFollowsRun = false }
-        pill.showsChat = chatOpen || chatFollowsRun
+        pill.showsChat = chatOpen || chatFollowsRun || pill.model.sendReview != nil
         pill.model.recovery = doing.currentRecovery
         if pill.showsChat {
             pill.chat = Chat.turns(
-                history: recent.entries, live: chatFollowsRun ? doing.live : nil, unsaved: doing.request?.unsaved,
+                history: recent.entries, live: chatFollowsRun || pill.model.sendReview != nil ? doing.live : nil,
+                unsaved: doing.request?.unsaved,
                 choices: doing.choices, keeping: doing.request?.editedDrawing)
             pill.dictationKey = activeKeys.holdKey?.label ?? dictationKey
         }
@@ -68,7 +73,7 @@ extension AppModel {
             SharedPill.shown(
                 dictation: snapshotQuestion ? .idle : dictationPill, session: session, chatOpen: chatOpen),
             progress: progress,
-            replyTo: doing.drive || doing.request?.takesReplies == false ? nil : doing.session.runningID)
+            replyTo: doing.drive || doing.request?.takesReplies == false ? nil : doing.session.replyID)
         if phase == .listening || doing.hearing, AppDefaults.launch.acceptsInput {
             guard levels == nil else { return }
             levels = Task { [weak self] in

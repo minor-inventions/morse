@@ -4,18 +4,18 @@ import MorseModels
 import Observation
 
 /// One spoken request carried out on the Mac, as the app shows it: the run's steps, the
-/// countdown before a step that could send, delete or pay, and the ways to stop it (Esc
+/// draft review, countdown for other risky steps and the ways to stop it (Esc
 /// twice, Esc once during a countdown, or the user's own input). The app draws `phase`;
 /// anything else that shows the session (Guide mode, the chat) reads the same phases.
 @MainActor
 @Observable
 public final class AgentSession {
-    public private(set) var phase: Phase = .idle {
+    public internal(set) var phase: Phase = .idle {
         didSet { if phase != oldValue { onChange?(phase) } }
     }
     /// The planner's latest `say`, shown under the step.
     public private(set) var said: String?
-    public private(set) var chatProgress: ChatProgress?
+    public internal(set) var chatProgress: ChatProgress?
     @ObservationIgnored private var waitNotice: Task<Void, Never>?
     public private(set) var waitingForResponse = false
 
@@ -38,6 +38,7 @@ public final class AgentSession {
     /// What the last failure means in full, when `.failed`'s one line for the pill leaves
     /// some out: for the chat.
     public private(set) var failureDetail: String?
+    public var onDeliveryAttempt: ((String) -> Void)?
     public var onChange: ((Phase) -> Void)?
     /// Completed steps for the chat, even when a countdown owns the visible phase.
     public var onStep: ((String, ChatProgress) -> Void)?
@@ -59,6 +60,7 @@ public final class AgentSession {
     /// The countdown's current second, and whether the action button cut it short.
     private var tick: Task<Void, any Error>?
     private var hurried = false
+    @ObservationIgnored var reviewWait: ReviewWait?
     private var escaped: ContinuousClock.Instant?
     /// Each run's id, so a late event from a stopped run changes nothing.
     private var current = UUID()
@@ -93,6 +95,7 @@ public final class AgentSession {
         guard !text.isEmpty, runningID == id, let replies else { return false }
         guard replies.submit(text) else { return false }
         tick?.cancel()
+        reviewWait?.timer.cancel()
         clearWait()
         chatProgress = nil
         said = nil
@@ -208,22 +211,6 @@ public final class AgentSession {
         }
     }
 
-    /// An event can arrive after the next step has already asked to count down.
-    /// Record it once without replacing the countdown or waiting for another phase.
-    func completed(_ command: AgentCommand, on observation: Sight?) {
-        let preview = StepWords.describe(command, observation)
-        let full = StepWords.describe(command, observation, preview: false)
-        let progress: ChatProgress =
-            switch command {
-            case .type, .typeInto: .typing(full)
-            default: .step(full)
-            }
-        onStep?(preview, progress)
-        if case .confirming = phase { return }
-        chatProgress = progress
-        phase = .acting(preview)
-    }
-
     /// The take ended without a task to run (nothing heard, no planner set up): say why, in
     /// one short line, and in full when that leaves something out.
     public func couldNotStart(_ why: String, detail: String? = nil) {
@@ -289,6 +276,7 @@ public final class AgentSession {
     private func stopRun() {
         stoppingID = nil
         current = UUID()
+        if let app = replies?.stop() { onDeliveryAttempt?(app) }
         replies = nil
         clearWait()
         chatProgress = nil
@@ -296,6 +284,8 @@ public final class AgentSession {
         work = nil
         tick?.cancel()
         tick = nil
+        reviewWait?.timer.cancel()
+        reviewWait = nil
         disarm?.cancel()
         escaped = nil
         escapeArmed = false
@@ -314,7 +304,7 @@ public final class AgentSession {
 
     /// Clicking the action button runs the step at once.
     public func goNow() {
-        guard case .confirming = phase else { return }
+        guard case .confirming = phase, pendingReview == nil else { return }
         hurried = true
         tick?.cancel()
     }
@@ -322,6 +312,10 @@ public final class AgentSession {
     /// The countdown: `countdown` seconds, one tick a second, unless the user acts sooner.
     /// False when stopped meanwhile.
     private func confirm(_ confirmation: Confirmation, run: UUID) async -> Bool {
+        if let review = confirmation.review {
+            guard current == run, phase.isRunning, replies?.pending != true else { return false }
+            return await requestApproval(review, for: confirmation, clock: clock)
+        }
         hurried = false
         for remaining in stride(from: Self.countdown, to: 0, by: -1) {
             guard current == run, phase.isRunning, replies?.pending != true else { return false }
@@ -356,6 +350,7 @@ public final class AgentSession {
     private func finish(_ result: Result<AgentRun.Ending, any Error>, run: UUID) {
         guard current == run else { return }
         work = nil
+        if let app = replies?.attempted { onDeliveryAttempt?(app) }
         replies = nil
         if case .failure(let error) = result { failure = Self.kind(error) }
         // The pill gets one short line; the chat, the whole of it.

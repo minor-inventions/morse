@@ -85,9 +85,10 @@ Expand a drawing in chat, float it beside your work or save it as a PNG.
 You can also ask “Where’s the export button?” for a pointer on screen,
 or “Find my invoice from last month” to search folders you’ve chosen.
 
-**Computer tasks can click and type.** Watch the steps as they run. When Morse
-recognizes a send, delete or payment action, it starts a three-second countdown.
-Click **×** to cancel before it proceeds. [How computer tasks work](docs/guide.md#do-it)
+**Computer tasks can click and type.** Watch the steps as they run. Messages stay
+in draft until you approve the specific message. If Morse can’t verify the draft,
+you send it yourself. For a deletion or payment, click **×** during the
+three-second countdown to cancel. [How computer tasks work](docs/guide.md#do-it)
 
 ## Privacy
 

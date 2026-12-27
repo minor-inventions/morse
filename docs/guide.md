@@ -541,7 +541,19 @@ you to choose a model; continue with ChatGPT again or pick another account.
 By default, hold **⌃⇧Space**, say what you want done, and let go. If Morse captures less than
 a quarter second of audio, it reminds you to hold the shortcut and skips transcription. "Open
 gmail" opens Gmail in your browser; "reply on my way to this message" clicks and types, and leaves
-the reply for you to send. Say "and send it", or "send it" after, and Morse sends it.
+the reply open for you. Even “and send it” starts with an editable draft.
+In Background mode, when Morse can verify the whole message in Mail or Messages,
+it shows the account, recipients, subject if applicable, attachments and text in chat.
+Click **Send**, type “send it” in reply or hold the assistant shortcut and say
+“send it” while that question is open. Morse listens only during your hold.
+“yes” alone leaves the question open. **Keep Draft**, Esc, or one minute without
+approval leaves the draft unsent. If you change it, Morse checks again and leaves
+sending to you. A correction starts a fresh review before any send.
+
+Send it yourself in Drive mode, Gmail in a browser, or whenever Morse can’t
+verify a field, the destination or the Send button. This includes attachments
+and hidden recipients that the app doesn’t fully expose. If the app acknowledges
+only a button press, check whether the message went through. Morse won’t try again.
 The pill shows what Morse heard, then each step and the reply. Click the reply to
 open it in chat. Morse answers with text and visuals. Releasing the shortcut stops
 the microphone. Morse drops requests longer than 30 seconds to avoid acting on a
@@ -564,7 +576,7 @@ hour long unless you say otherwise, with nobody invited, and says what it added.
 that" within 15 minutes and Morse takes it back without asking the model. Morse can also move
 an event ("move my standup to Friday at 11"); in a repeating event, only that day's moves.
 Moving one that other people are invited to, or taking the move back, tells them, so it waits
-on the same 3-second countdown as a send, which Esc stops. If the event or guest list changes
+on a 3-second countdown, which Esc stops. If the event or guest list changes
 while Morse is preparing a move, it leaves the event alone. Ask again to use the new details.
 To delete an event or invite people, Morse opens the event in Calendar for you.
 
@@ -654,7 +666,7 @@ the instructions in the field. Cancel or submit the revision to restore your pre
 These controls apply to the latest request for up to ten minutes, within the same session
 and model selection.
 
-If a task stops or fails after an identified Send countdown in Apple Mail, **Check Sent**
+If a task stops or fails after you approve sending in Apple Mail, **Check Sent**
 opens Mail for you to verify delivery. Morse uses Accessibility to look for a unique
 All Sent or Sent mailbox in the English sidebar. If it cannot identify one, select the
 mailbox yourself. Morse does not read the messages, infer delivery or resend anything.
@@ -675,7 +687,7 @@ the pending action if the card is closed. With the card open, type or dictate a
 correction like “Use the 2 pm one” and press Return. Morse finishes the action already
 under way, skips the rest of that plan and looks again with your correction. Sending a
 reply during a countdown cancels the pending action. A replacement action gets the
-usual safety checks and countdown. Esc twice still stops the task, or once during a
+usual safety checks. Sending a message always requires fresh approval. Esc twice still stops the task, or once during a
 countdown. If the task has already ended, Morse keeps your draft and tells you. Send
 again to start a new request. If you erase the reply, leftover spaces or line breaks
 won’t tie your next message to that task. In Drive mode, using the mouse or keyboard still stops
@@ -1074,17 +1086,17 @@ Expand a group to review its locations. **Clear index…** turns off search and 
 selections and indexed data. The download stays on your Mac.
 Removing a folder from search leaves its files in place.
 
-**Before it sends, deletes or pays**, Morse shows an action button in the pill or the last
-row of the chat. The button names the action and, when known, the app (for example, **Send in
+**Before deleting or paying**, Morse shows an action button in the pill or the last
+row of the chat. The button names the action and, when known, the app (for example, **Delete in
 Mail**). It fills from left to right over 3 seconds. With Reduce Motion on, it shows the
 seconds left instead. Morse also circles what it's about to press on screen.
 
 Click **×** to cancel. Esc also cancels. In Background mode, click the action button to go
 ahead early. If the button appears under your pointer in the pill or replaces a draft
 you were pointing at in chat, it ignores clicks for the first 350 ms to prevent an
-accidental send. You can still cancel immediately. In Drive mode, wait for the countdown
+accidental click. You can still cancel immediately. In Drive mode, wait for the countdown
 to finish. Moving the mouse or clicking stops the task.
-Morse's own rules decide which steps count (a Send, Delete or Buy button, a password
+Morse's own rules decide which steps count (a Delete or Buy button, a password
 field, Return in a payment window); with a decision model picked (below), a step the rules
 aren't sure of can get a countdown too, never lose one. Esc twice stops the task. Morse refuses to
 type into a password field, and tells the planner never to type a password, a card number or a
