@@ -24,9 +24,11 @@ just run
 ```
 
 The checks run on GitHub, on every pull request: formatting and the guards, the unit tests
-and an unsigned app build, as three jobs at once; a pull request that changes docs alone
-skips the tests and the build, and one that changes only the app, its packages and docs skips
-the scripts' own tests (`scripts/checks-scope.sh`). For same-repository PRs to main, opening, reopening,
+and an unsigned app build, as three jobs at once. Changes confined to docs, research, Tools
+or iPhone skip both Mac builds, script fixtures and cache warming. Selected release, automation
+and live test scripts still run the script fixtures but skip both Mac builds on PRs.
+App and package changes alone skip script fixtures. Static guards always run and the merge
+queue runs everything (`scripts/checks-scope.sh`). For same-repository PRs to main, opening, reopening,
 marking ready or pushing enables auto-merge (`.github/workflows/auto-merge.yml`). Keep unfinished
 work in draft. Forks and Dependabot need a maintainer to enable auto-merge. Required checks
 must pass and all review threads must be resolved, including Greptile findings. Standalone
@@ -67,6 +69,9 @@ with every file's time set by its git history so unchanged code isn't rebuilt
 `project.yml` builds all of our own code again, which `scripts/guards.sh` keeps named
 `Morse*` or `morse-*`; a change to the third-party packages or the products we use of them
 (`scripts/package-pins.sh`) builds everything again, keeping only the package downloads.
+To shrink transfers, the warmer keeps only the checked-out release of FluidAudio and
+mlx-audio-swift in their Git stores. A different package key fetches fresh copies of
+those two if their history was trimmed (`scripts/ci-trim-packages.sh`).
 
 The test and build job summaries report which object files survived the build. **Warm** means
 CI reused both package and Morse objects. **Our code only** means only package objects
