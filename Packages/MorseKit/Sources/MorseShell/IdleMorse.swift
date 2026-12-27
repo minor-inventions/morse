@@ -99,6 +99,14 @@ public struct IdleMorse: Equatable, Sendable {
         self.reduceMotion = reduceMotion
     }
 
+    /// The panel edits a copy to avoid notifying the eyes on unchanged input. A change
+    /// to the screen lock matters even when the drawing stays the same.
+    public func updating(_ change: (inout Self) -> Void) -> Self? {
+        var next = self
+        change(&next)
+        return next == self ? nil : next
+    }
+
     /// The pointer moved to `pointer` (or left the screen Morse is on: nil). A move is input,
     /// so it wakes Morse unless the screen is locked. Returns whether anything to draw changed.
     @discardableResult

@@ -87,6 +87,9 @@
             model.idle.lateNight = true
             await late("late", settle: true)
             model.idle.look(at: CGPoint(x: head.x - 160, y: head.y - 40), head: head)
+            if !model.idle.reduceMotion && model.idleSleep.lid != 0 {
+                Log.make("snapshots").error("snapshot failed for animated notch lid")
+            }
             await late("late-left")
             model.idle.look(at: CGPoint(x: head.x + 160, y: head.y - 40), head: head)
             await late("late-right")
@@ -100,6 +103,9 @@
             await late("late-hat", settle: true)
             SpecialDays.shared.force(nil)
             model.idle.reduceMotion = true
+            if model.idleSleep.lid != IdleMorse.Tuning.Late.lid {
+                Log.make("snapshots").error("snapshot failed for static notch lid")
+            }
             await late("late-reduced")
             (model.idle.reduceMotion, model.idle.lateNight) = (false, false)
             await late("awake", settle: true)

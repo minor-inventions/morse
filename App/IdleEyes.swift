@@ -32,8 +32,11 @@ struct IdleEyes: NSViewRepresentable {
         @MainActor private(set) var idle = IdleMorse()
 
         @MainActor func show(_ idle: IdleMorse) {
+            let gazeOnly =
+                idle.asleep == self.idle.asleep && idle.reduceMotion == self.idle.reduceMotion
+                && idle.lateNight == self.idle.lateNight && idle.agents == self.idle.agents
             self.idle = idle
-            view?.follow(idle)
+            view?.follow(idle, gazeOnly: gazeOnly)
         }
     }
 
@@ -54,6 +57,7 @@ struct IdleEyes: NSViewRepresentable {
         private var played = 0, glancing = false
         private var blinking: Task<Void, Never>?
         private var link: CADisplayLink?
+        private var nextGaze: IdleMorse?
         private var last: CFTimeInterval = 0
 
         override init(frame: NSRect) {
@@ -120,7 +124,14 @@ struct IdleEyes: NSViewRepresentable {
         }
 
         /// What the idle Morse does now. Moves under `IdleMorse.Eyes.still` wait for a bigger one.
-        fileprivate func follow(_ idle: IdleMorse) {
+        fileprivate func follow(_ idle: IdleMorse, gazeOnly: Bool = false) {
+            // The first movement starts the display link. While it runs, sample only the
+            // latest gaze on each frame. Sleep, accessibility and agent changes stay immediate.
+            if gazeOnly, link != nil {
+                nextGaze = idle
+                return
+            }
+            nextGaze = nil
             // Reduce Motion and leaving the tab come through `show`, with SwiftUI's update.
             forgetGlances(idle)
             guard let head, !idle.reduceMotion else { return }
@@ -186,6 +197,7 @@ struct IdleEyes: NSViewRepresentable {
         }
 
         private func stop() {
+            nextGaze = nil
             link?.invalidate()
             link = nil
             blinking?.cancel()
@@ -194,6 +206,7 @@ struct IdleEyes: NSViewRepresentable {
         }
 
         @objc private func step(_ link: CADisplayLink) {
+            if let nextGaze { follow(nextGaze) }
             let now = link.targetTimestamp
             let constant = glancing ? IdleMorse.Tuning.Waiting.settle : IdleMorse.settle(lateNight: late)
             let moving = drawn.settle(toward: target, over: min(0.1, now - last), constant: constant)

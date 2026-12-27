@@ -4,7 +4,7 @@
 # With no stage named it runs all three, as `just check` does. CI runs each stage as its
 # own job, in parallel (.github/workflows/checks.yml).
 #
-#   static  formatting, no audio in git, the network guard, the ADRs, the guards,
+#   static  formatting, no audio in git, README links and setup, the network guard, the ADRs, the guards,
 #           MorseKit's layers, Package.resolved, and the scripts' own tests: the layer
 #           check's, the git hook's, the CI scripts' and the beta's (`--no-script-tests` skips
 #           those, as CI does on a pull request that changes nothing they test:
@@ -114,6 +114,7 @@ if wants static; then
     run lint ok 'warning|error' \
         swift format lint --strict --recursive App Packages/MorseKit/Sources Packages/MorseKit/Tests Packages/MorseShared/Sources
     run no-audio ok "" no_audio
+    run readme ok "" python3 scripts/check_readme.py
     run network-guard ok "" scripts/network-guard.sh
     run adrs adr_summary "" scripts/adr-check.sh
     run guards ok "" scripts/guards.sh
@@ -121,6 +122,7 @@ if wants static; then
     run package-resolved ok "" scripts/resolved-guard.sh
     if ((script_tests)); then
         run boundaries-tests ok "" python3 scripts/test-boundaries.py
+        run readme-tests ok "" python3 scripts/test_check_readme.py
         run diagnostics-tests ok "" python3 scripts/test_diagnostics.py
         run quality-tests ok "" python3 scripts/test_quality.py
         run hunt-tests ok "" python3 scripts/test_hunt.py
@@ -132,7 +134,7 @@ if wants static; then
         run beta ok "" scripts/test-beta.sh
         run beta-symbols ok "" scripts/test-beta-symbols.sh
     else
-        echo "script tests skipped: boundaries-tests, diagnostics-tests, quality-tests, hunt-tests, guardrails, checks-scope, ci-mtimes, ci-rebuild, dev-launch, beta, beta-symbols"
+        echo "script tests skipped: boundaries-tests, readme-tests, diagnostics-tests, quality-tests, hunt-tests, guardrails, checks-scope, ci-mtimes, ci-rebuild, dev-launch, beta, beta-symbols"
     fi
 fi
 # A fresh worktree borrows the package downloads another checkout already has (no network).

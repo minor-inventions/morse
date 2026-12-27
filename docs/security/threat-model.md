@@ -762,6 +762,16 @@ or bring a listed app forward when the user clicks (`GoingBackTests`). Choosing 
 clearing on focus read other apps' window titles and `AXDocument`; they're compared and dropped,
 never kept or logged.
 
+**Setup** (added 2026-12-26). Settings → Coding agents writes the hooks into
+`~/.claude/settings.json` and `~/.codex/hooks.json`: commands those tools then run. Morse writes
+only its own fixed command with the running app's helper path, shell-quoted
+(`AgentHooks.shellQuoted`), and nothing from a message or another file. It never writes a file
+that doesn't parse, follows a link to the real file instead of replacing the link, writes
+through a temporary file in the same folder and renames it, keeps the file's permissions (0600,
+in a 0700 folder, for one it creates), and refuses to write if the file changed after it read
+it. The one backup, made before the first Connect, is 0600 because the settings can hold keys
+in `env`. Codex's `config.toml` is only read, for the hooks' trust (`AgentHookFilesTests`).
+
 **Likelihood** low (a program already running as the user has easier targets); **impact** low
 (a wrong dot). Open: none.
 

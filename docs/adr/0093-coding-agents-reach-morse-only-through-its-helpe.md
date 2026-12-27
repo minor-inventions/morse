@@ -1,5 +1,5 @@
 ---
-code: [Packages/MorseKit/Sources/MorseAgentWaiting, Packages/MorseKit/Sources/morse-notify, App/AppModel/AppModel+AgentsWaiting.swift, project.yml, scripts/release.sh]
+code: [Packages/MorseKit/Sources/MorseAgentWaiting, Packages/MorseKit/Sources/morse-notify, App/AppModel/AppModel+AgentsWaiting.swift, Packages/MorseKit/Sources/MorseShell/Settings/AgentHooks.swift, Packages/MorseKit/Sources/MorseShell/Settings/AgentHooksDocument.swift, Packages/MorseKit/Sources/MorseShell/Settings/AgentHookFiles.swift, project.yml, scripts/release.sh]
 ---
 
 # 93. Coding agents reach Morse only through its helper and a private local socket
@@ -32,3 +32,16 @@ took 48 ms against the socket's 4.4 ms (design spike, median of 20 runs); distri
 notifications, which every app can listen to, so folder names would leak; XPC, which needs a
 registered launch agent and protects no more than the socket's owner and uid checks. The
 message's `v` field lets a later Morse change the format without misreading an old helper.
+
+Settings → Coding agents writes those hooks for the user (`AgentHooks`, `AgentHookFiles`), so
+Morse edits other tools' files: `~/.claude/settings.json` and `~/.codex/hooks.json`, never
+Codex's `config.toml`. Morse's entries are the ones whose command calls a
+`…/Contents/Helpers/morse-notify`, which is the only mark that survives a user copying the
+guide's snippet by hand; one written exactly as Connect writes it is Morse's own, anything else
+was changed by the user and is replaced only after asking. Morse edits the text in place rather
+than re-serializing the JSON, so other keys keep their bytes and Remove undoes Connect exactly.
+It reads Codex's trust from `config.toml` by recomputing Codex's own hash of each hook
+(`hook_hash` in `codex-rs/hooks/src/engine/discovery.rs`, checked against Codex 0.178). If
+Codex changes that hash, Morse shows "Needs trust in Codex" for a trusted hook, a wrong
+nudge and nothing worse. Turned down: asking Codex through `codex app-server`, which would mean
+Morse starting another app's server in the background.

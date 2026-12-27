@@ -18,6 +18,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
     /// instead writes `window-trace.txt` (`WindowTrace`): every Settings route, and the
     /// popover's frame as its content grows and shrinks. Every run starts with Do mode's
     /// lit window and companion cursor (`do-*.png`); `MORSE_SNAPSHOT_DO_CURSOR=1` stops there.
+    /// `MORSE_SNAPSHOT_AGENTS=1` draws only Settings → Coding agents in each state.
     struct SnapshotDriver: ViewModifier {
         let model: AppModel
         @Environment(\.openWindow) private var openWindow
@@ -93,6 +94,12 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             }
             if snapshotSpelling(into: folder) { return log.notice("snapshots done") }
             if await model.snapshotPrivacy(into: folder, save: save) { return }
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_AGENTS"] == "1" {
+                MainWindow.openSettings(with: openWindow)
+                try? await Task.sleep(for: .seconds(1))
+                if let window = MainWindow.window { await shootAgents(window, into: folder) }
+                return log.notice("snapshots done")
+            }
             if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_SETUP"] == "1" {
                 MainWindow.openSettings(with: openWindow)
                 try? await Task.sleep(for: .seconds(1))

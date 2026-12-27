@@ -119,15 +119,24 @@ public struct AgentRun: Sendable {
             try Task.checkCancellation()
             turn += 1
             state.turn = turn
+            var stillLoading = false
             if let acted {
                 let settling = state.clock.now
                 await observer.settle(after: acted)
                 // Esc while it settled: no look after a stop.
                 try Task.checkCancellation()
                 state.mark(.settle, took: State.ms(state.clock.now - settling))
+                // A page the steps started loading is waited for here, not with a planner `wait`.
+                if let page = await observer.waitForPage(after: acted) {
+                    try Task.checkCancellation()
+                    state.mark(.load, took: State.ms(page.took))
+                    stillLoading = !page.loaded
+                }
             }
             let looking = state.clock.now
-            let observation = try await observer.observe()
+            var looked = try await observer.observe()
+            looked.stillLoading = stillLoading
+            let observation = looked
             try Task.checkCancellation()
             let took = State.ms(state.clock.now - looking)
             if let before { state.compare(before, observation) }

@@ -87,6 +87,7 @@ struct SettingsView: View {
         case .updates: UpdateSettings(updates: updates)
         case .local: LocalModelList(model: model)
         case .search: FileSettings(model: model)
+        case .agents: AgentsSettings(setup: model.agentHooks)
         case .task(let task): ModelPicker(model: model, task: task)
         case .add(let task): AddProvider(model: model, task: task)
         case .connection(let item):

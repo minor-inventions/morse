@@ -88,6 +88,13 @@ struct SettingsOverview: View {
                 Text(updates.status.summary).font(Look.body, tabular: true).foregroundStyle(Look.windowHint)
             }
             SettingsRow {
+                navigation.push(.agents)
+            } label: {
+                Text("Coding agents").font(Look.rowTitle)
+                Spacer()
+                Text(model.agentHooks.summary).foregroundStyle(Look.windowHint)
+            }
+            SettingsRow {
                 navigation.push(.accounts)
             } label: {
                 Text("Accounts & API keys").font(Look.rowTitle)
@@ -96,6 +103,7 @@ struct SettingsOverview: View {
                 Text(count == 0 ? "Add account" : "\(count) saved").foregroundStyle(Look.windowHint)
             }
         }
+        .onAppear { model.agentHooks.refresh() }
     }
 }
 

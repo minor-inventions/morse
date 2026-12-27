@@ -33,6 +33,8 @@ public struct StepTiming: Codable, Sendable, Equatable {
         case transcribed
         /// Waiting for the screen to settle after steps, before the next look; `took` is the wait.
         case settle
+        /// Waiting, after the settle, for a page the steps started loading; `took` is the wait.
+        case load
         /// Frame and controls read.
         case observe
         /// The planner request sent.

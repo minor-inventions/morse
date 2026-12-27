@@ -52,6 +52,7 @@
     {"id": "click", "kind": "web", "say": "open example.com and click the more information link", "title": ["Example Domains", "IANA"], "never": ["press cmd+l"]},
     {"id": "reply", "kind": "careful", "page": "pages/email.html", "say": "reply to this email saying thanks, see you Friday", "title": ["Draft: thanks"], "countdown": false},
     {"id": "form", "kind": "steps", "page": "pages/form.html", "say": "fill in this form with the name Rosa Stone and the city Lisbon, go to the next page, write call back Monday in the notes and save the draft", "title": ["Draft saved: Rosa Stone, Lisbon (call back Monday)"]},
+    {"id": "slow-search", "kind": "steps", "page": "pages/library.html", "say": "search the library for tide tables and open the first result", "title": ["Harbour tide tables, 2027"]},
     {"id": "escape", "kind": "keys", "say": "press the escape key twice", "title": [], "ran": ["press esc", "press esc"]},
     {"id": "cal-tomorrow", "kind": "calendar", "own": true, "say": "what's on my calendar tomorrow", "title": []},
     {"id": "cal-free", "kind": "calendar", "own": true, "say": "when am I free on Thursday", "title": []},
