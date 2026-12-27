@@ -66,12 +66,12 @@ import Testing
         #expect(try cli.requests().filter { $0["subtype"] == "set_model" }.count == 2)
     }
 
-    @Test("Chat, Guide and Drive reach Morse’s command reader in order with no duplicate final message")
+    @Test("Plugin inventory permits text streaming without granting tools or duplicating the final message")
     func stream() async throws {
         let cli = try ClaudeFixture(
             scratch,
             answer: #"""
-                \#(Self.start)
+                echo '{"type":"system","subtype":"init","model":"claude-test","tools":[],"skills":[],"mcp_servers":[],"plugins":[{"name":"synthetic","path":"/synthetic/example"}]}'
                 printf '%s\n' '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"say \"Hello\"\npoi"}}}'
                 printf '%s\n' '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"nt #2\npress #3\ndone"}}}'
                 echo '{"type":"assistant","message":{"content":[{"type":"text","text":"duplicate"}]}}'
@@ -87,6 +87,7 @@ import Testing
             chunks += 1
         }
         #expect(chunks == 2)
+        #expect(try cli.userFrames().count == 1)
         #expect(
             commands == [
                 .command(.say("Hello"), line: #"say "Hello""#),

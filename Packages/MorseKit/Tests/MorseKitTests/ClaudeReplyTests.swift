@@ -15,6 +15,22 @@ struct ClaudeReplyTests {
             }, receive: receive)
     }
 
+    @Test(
+        "Missing, null and built-in plugin lists permit plain text",
+        arguments: [
+            "", #","plugins":null"#, #","plugins":[{"name":"synthetic","path":"builtin"}]"#,
+        ])
+    func pluginMetadata(_ field: String) throws {
+        let frame = ClaudeCLITests.initialFrame.replacingOccurrences(of: #","plugins":[]"#, with: field)
+        var text = ""
+        try decode([
+            frame,
+            #"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"OK"}}}"#,
+            #"{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn"}"#,
+        ]) { text += $0 }
+        #expect(text == "OK")
+    }
+
     @Test("A new text block cannot extend a control number, and text before init is never delivered")
     func textBlocks() throws {
         let delta =

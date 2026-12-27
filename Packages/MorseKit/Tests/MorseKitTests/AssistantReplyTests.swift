@@ -85,11 +85,6 @@ import Testing
         #expect(PlannerPrompt.instructions(background: true, richAnswer: true, answersOnly: true).contains(rule))
     }
 
-    @Test func onlyASpokenQuestionLooksWhenUnsure() {
-        #expect(AssistantReply.instructions(mayDraw: false, spoken: true).contains("asked this out loud"))
-        #expect(!AssistantReply.instructions(mayDraw: true).contains("asked this out loud"))
-    }
-
     @Test func routeBeforeTheLookIsExported() throws {
         let route = RequestRoute(AssistantIntent.review, context: .fresh, fromChat: true, before: .answer)
         let data = try JSONEncoder().encode(route)

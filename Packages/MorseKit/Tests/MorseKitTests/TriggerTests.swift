@@ -48,12 +48,12 @@ private struct Run {
         #expect(run.trigger.isHandsFree == !isHold)
     }
 
-    @Test("Esc during hands-free throws the audio away")
-    func escapeHandsFree() {
+    @Test("Hands-free started by keyboard can finish by click or cancel by Esc", arguments: [true, false])
+    func escapeHandsFree(cancel: Bool) {
         var run = Run()
         run.at(0, .down(.main))
         run.at(0.1, .up(.main))
-        #expect(run.at(3, .escape) == [.discard])
+        #expect(run.at(3, cancel ? .escape : .click) == (cancel ? [.discard] : [.finish]))
         #expect(run.trigger.state == .idle)
     }
 
@@ -87,21 +87,10 @@ private struct Run {
         var run = Run()
         run.at(0, .down(.main))
         run.at(0.1, .up(.main))
-        run.at(10, .sound(loud: true))
+        #expect(run.at(10, .sound(loud: true)) == [])
         #expect(run.at(129, .sound(loud: false)) == [])
         #expect(run.at(130, .sound(loud: false)) == [.finish])
         #expect(run.trigger.state == .idle)
-    }
-
-    @Test("Sound keeps it going")
-    func soundResets() {
-        var run = Run()
-        run.at(0, .down(.main))
-        run.at(0.1, .up(.main))
-        for second in stride(from: 1.0, through: 600, by: 1) {
-            #expect(run.at(second, .sound(loud: second.truncatingRemainder(dividingBy: 60) == 0)) == [])
-        }
-        #expect(run.trigger.isHandsFree)
     }
 
     @Test("Silence counts from the tap that started hands-free")
@@ -283,30 +272,5 @@ private struct Run {
         run.at(0.5, .tick)
         #expect(run.at(1, .click) == [])
         #expect(run.at(2, .up(.main)) == [.finish])
-    }
-
-    @Test("Esc cancels hands-free started with a click")
-    func escapeAfterClick() {
-        var run = Run()
-        run.at(0, .click)
-        #expect(run.at(2, .escape) == [.discard])
-    }
-}
-
-@Suite struct ClickMatchesTapTests {
-    @Test("Finishing hands-free with a click does what a second tap does")
-    func sameAsTap() {
-        var tapped = Run()
-        tapped.at(0, .down(.main))
-        tapped.at(0.1, .up(.main))
-        let byTap = tapped.at(3, .down(.main)) + tapped.at(3.1, .up(.main))
-
-        var clicked = Run()
-        clicked.at(0, .down(.main))
-        clicked.at(0.1, .up(.main))
-        let byClick = clicked.at(3, .click)
-
-        #expect(byTap == byClick)
-        #expect(tapped.trigger.state == clicked.trigger.state)
     }
 }

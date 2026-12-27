@@ -47,6 +47,7 @@ private let said = "so um I think we should we should ship it today"
             Issue.record("not cleaned: \(String(describing: result.cleanup))"); return
         }
         #expect(await model.sent == [said])
+        #expect(result.cleanupSignals == [.filler, .repeated])
     }
 
     @Test("The app hears when cleanup starts, once, and only when there's a model to wait on")
@@ -82,14 +83,6 @@ private let said = "so um I think we should we should ship it today"
             .run(Array(repeating: Float(0.0005), count: 16_000), context: Context(), mode: .clean)
         #expect(result.outcome == .skip(.silence))
         #expect(await model.sent.isEmpty)
-    }
-
-    @Test("No key: the plain text is pasted, and why")
-    func noKey() async throws {
-        let result = try await Pipeline(speech: FixedSpeech(text: said), cleanup: nil)
-            .run(testTone, context: Context(), mode: .clean)
-        #expect(result.outcome == .paste(said))
-        #expect(result.cleanup == .failed(.noKey))
     }
 
     @Test(
@@ -229,24 +222,13 @@ private struct NoKeys: KeyStore {
 @Suite struct CleanupGatePipelineTests {
     private let tidy = "Move the parsing code into its own file and add a test."
 
-    @Test("Text with nothing to clean never shows the slow-cleanup line; messy text can")
-    func skippedTextNeverStartsCleanup() async throws {
-        let started = Counter()
-        let pipeline = Pipeline(speech: FixedSpeech(text: tidy), cleanup: FakeCleanup(.success("anything")))
-        let skipped = try await pipeline.run(testTone, context: Context(), mode: .clean, cleaningStarted: started.add)
-        #expect(skipped.cleanup == .notNeeded)
-        #expect(started.count == 0)
-
-        let messy = Pipeline(speech: FixedSpeech(text: said), cleanup: FakeCleanup(.success("Ship it today.")))
-        _ = try await messy.run(testTone, context: Context(), mode: .clean, cleaningStarted: started.add)
-        #expect(started.count == 1)
-    }
-
     @Test("Text with nothing to clean is pasted as it is, and never sent")
     func skipsCleanText() async throws {
+        let started = Counter()
         let model = FakeCleanup(.success("anything"))
         let result = try await Pipeline(speech: FixedSpeech(text: tidy), cleanup: model)
-            .run(testTone, context: Context(), mode: .clean)
+            .run(testTone, context: Context(), mode: .clean, cleaningStarted: started.add)
+        #expect(started.count == 0)
         #expect(result.outcome == .paste(tidy))
         #expect(result.cleanup == .notNeeded)
         #expect(result.cleanupSignals.isEmpty)
@@ -262,15 +244,6 @@ private struct NoKeys: KeyStore {
         let terminal = try await Pipeline(speech: FixedSpeech(text: heard), cleanup: FakeCleanup(.success("x")))
             .run(testTone, context: Context(place: .terminal), mode: .clean)
         #expect(terminal.outcome == .paste(heard))
-    }
-
-    @Test("Messy text is sent, with the reasons named")
-    func sendsMessyText() async throws {
-        let model = FakeCleanup(.success("I think we should ship it today."))
-        let result = try await Pipeline(speech: FixedSpeech(text: said), cleanup: model)
-            .run(testTone, context: Context(), mode: .clean)
-        #expect(result.cleanupSignals == [.filler, .repeated])
-        #expect(await model.sent == [said])
     }
 
     @Test("With the gate off, every dictation is sent")

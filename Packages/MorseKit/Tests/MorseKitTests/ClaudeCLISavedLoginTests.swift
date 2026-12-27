@@ -38,6 +38,7 @@ import Testing
         arguments: [
             (#","tokenSource":null"#, [:]), (#","tokenSource":"none""#, [:]),
             (#","tokenSource":"unknown""#, [:]), (#","tokenSource":"CLAUDE_CODE_OAUTH_TOKEN""#, [:]),
+            (#","apiKeySource":"helper""#, [:]),
             (#","apiKeySource":"ANTHROPIC_API_KEY""#, [:]), (#","apiKeySource":null"#, [:]),
             ("", ["ANTHROPIC_API_KEY": "synthetic"]), ("", ["ANTHROPIC_AUTH_TOKEN": "synthetic"]),
             ("", ["CLAUDE_CODE_OAUTH_TOKEN": "synthetic"]), ("", ["ANTHROPIC_BASE_URL": "https://test.invalid"]),
@@ -51,13 +52,19 @@ import Testing
         }
     }
 
+    @Test("An explicit token source cannot override a conflicting email")
+    func conflictingEmail() throws {
+        let signIn = try JSONDecoder().decode(ClaudeSignIn.self, from: Data(Self.savedStatus.utf8))
+        let account = ["apiProvider": "firstParty", "email": "other@example.invalid", "tokenSource": "claude.ai"]
+        #expect(throws: CLIError.changed) {
+            try ClaudeRoute(account, signIn: signIn, environment: [:])
+        }
+    }
+
     @Test(
         "Missing or changed identity after discovery stops text and images before model selection",
         arguments: [
-            #"{"apiProvider":"firstParty","apiKeySource":"helper"}"#,
             #"{"apiProvider":"firstParty"}"#,
-            #"{"apiProvider":"firstParty","email":"other@example.invalid"}"#,
-            #"{"apiProvider":"firstParty","email":"test@example.invalid","tokenSource":"none"}"#,
             #"{"apiProvider":"firstParty","email":"test@example.invalid","tokenSource":"claude.ai"}"#,
         ])
     func savedLoginDrift(account: String) async throws {

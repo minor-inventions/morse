@@ -95,10 +95,18 @@ struct PillClickAreaTests {
         "Only states with something to click take clicks",
         arguments: [
             (Pill.idle, true), (.handsFree, true), (.problem(.noSound), true), (.listening, true), (.working, true),
+            (.hint("⌥Space"), true), (.download(.preparing), false),
         ])
     func clickable(pill: Pill, takesClicks: Bool) {
         let area = Pill.clickArea(pill, panel: CGRect(x: 0, y: 0, width: 520, height: 56), drawn: drawn)
         #expect((area != nil) == takesClicks)
+    }
+
+    @Test("Idle and locked pills have a minimum hit area", arguments: [Pill.idle, .locked("Ghostty")])
+    func idleMinimum(_ pill: Pill) {
+        let panel = CGRect(x: 0, y: 0, width: 520, height: 56)
+        let area = Pill.clickArea(pill, panel: panel, drawn: CGSize(width: 40, height: 8))
+        #expect(area == CGRect(x: 210, y: 8, width: 100, height: 30))
     }
 
     @Test("The area is the drawn pill, bottom-centered, not the whole panel")
@@ -106,13 +114,6 @@ struct PillClickAreaTests {
         let panel = CGRect(x: 600, y: 72, width: 520, height: 56)
         let area = Pill.clickArea(.handsFree, panel: panel, drawn: drawn)
         #expect(area == CGRect(x: 815, y: 80, width: 90, height: 30))
-    }
-
-    @Test("The faint idle line is easy to hit: at least 100 by 30")
-    func idleMinimum() {
-        let panel = CGRect(x: 0, y: 0, width: 520, height: 56)
-        let area = Pill.clickArea(.idle, panel: panel, drawn: CGSize(width: 40, height: 8))
-        #expect(area == CGRect(x: 210, y: 8, width: 100, height: 30))
     }
 }
 
@@ -158,13 +159,6 @@ struct PillLockTests {
         #expect(Pill(.listening, handsFree: true, blockedBy: "Ghostty") == .handsFree)
         #expect(Pill(.problem, handsFree: false, problem: .noSound, blockedBy: "Ghostty") == .problem(.noSound))
     }
-
-    @Test("The lock takes clicks, so you can still talk with a click")
-    func clickable() {
-        let area = Pill.clickArea(
-            .locked("Ghostty"), panel: CGRect(x: 0, y: 0, width: 520, height: 56), drawn: CGSize(width: 30, height: 22))
-        #expect(area == CGRect(x: 210, y: 8, width: 100, height: 30))
-    }
 }
 
 @Suite("First run: the speech model downloading")
@@ -178,12 +172,6 @@ struct PillDownloadTests {
         #expect(Pill(.listening, handsFree: false, download: .downloading(0.5)) == .listening)
         #expect(Pill(.loading, handsFree: false, download: .preparing, blockedBy: "Terminal") == .download(.preparing))
         #expect(Pill.Download.downloading(0.999).message == "Downloading the speech model · 99%")
-    }
-
-    @Test("Clicks pass through it")
-    func clicks() {
-        let panel = CGRect(x: 0, y: 0, width: 520, height: 56)
-        #expect(Pill.clickArea(.download(.preparing), panel: panel, drawn: CGSize(width: 200, height: 30)) == nil)
     }
 }
 
@@ -203,13 +191,6 @@ struct PillHintTests {
         #expect(Pill(.working, handsFree: false, hint: "⌥Space") == .working)
         #expect(Pill(.problem, handsFree: false, problem: .noSound, hint: "⌥Space") == .problem(.noSound))
         #expect(Pill(.idle, handsFree: false, hint: "⌥Space", blockedBy: "Terminal") == .locked("Terminal"))
-    }
-
-    @Test("Clicking it starts hands-free, like the idle line, over the whole drawn pill")
-    func clickable() {
-        let panel = CGRect(x: 0, y: 0, width: 520, height: 56)
-        let area = Pill.clickArea(.hint("⌥Space"), panel: panel, drawn: CGSize(width: 170, height: 30))
-        #expect(area?.size == CGSize(width: 170, height: 30))
     }
 
     @Test("A slow cleanup names who it's waiting on; nothing else changes the working pill")

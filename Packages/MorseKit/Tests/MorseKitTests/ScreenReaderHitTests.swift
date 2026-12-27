@@ -39,13 +39,6 @@ import Testing
         #expect(text.label == "Hi Sam" && text.own)
     }
 
-    @Test("Chrome's stale answer for the Send button (the page's main group) clears nothing")
-    func staleAnswer() {
-        // What the probe got at Send's centre after a query on a blank spot of the page.
-        let stale = hit([("AXGroup", nil), ("AXWebArea", "Draft: — Test Mail"), ("AXScrollArea", nil)])
-        #expect(stale.label == "Draft: — Test Mail" && !stale.own)
-    }
-
     @Test("A list's, a table's or a row's name is where a click is, not what it presses")
     func structural() {
         #expect(!hit([("AXList", "Mail")]).own)

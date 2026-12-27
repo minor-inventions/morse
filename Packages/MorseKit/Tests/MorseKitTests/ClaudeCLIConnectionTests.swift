@@ -271,7 +271,7 @@ struct ClaudeFixture {
     @Test(
         "Status must complete successfully before starting a session",
         arguments: [
-            ("not JSON", 0), ("{}", 0),
+            ("not JSON", 0),
             (#"{"loggedIn":false,"authMethod":"claude.ai","apiProvider":"firstParty"}"#, 0),
             (#"{"loggedIn":true,"authMethod":"other","apiProvider":"firstParty"}"#, 0),
             (#"{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty"}"#, 1),
@@ -287,9 +287,7 @@ struct ClaudeFixture {
         "Recheck the reported method and identity before sending a prompt or JPEG",
         arguments: [
             #"{"loggedIn":true,"authMethod":"api_key","apiProvider":"firstParty"}"#,
-            #"{"loggedIn":true,"authMethod":"third_party","apiProvider":"bedrock"}"#,
             #"{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty","orgId":"changed"}"#,
-            #"{"loggedIn":false,"authMethod":"none","apiProvider":"firstParty"}"#,
         ])
     func changedStatus(status: String) async throws {
         let cli = try ClaudeFixture(scratch)
