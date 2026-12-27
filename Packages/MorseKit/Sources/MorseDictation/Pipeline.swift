@@ -270,7 +270,6 @@ public struct Pipeline: Sendable {
             return result
         }
         let resolution = allowsEdits ? SpokenRepair.resolve(text) : .unmatched
-        if case .separateClause = resolution { return done(.paste(text)) }
         if case .repaired(let repair) = resolution {
             var result = done(.paste(repair.text))
             result.beforeCorrection = repair.draft
@@ -285,6 +284,7 @@ public struct Pipeline: Sendable {
             result.intent = intent
             return result
         }
+        if case .separateClause = resolution { return done(.paste(text)) }
         guard mode == .clean else { return done(.paste(text)) }
 
         guard cleanup != nil else { return done(.paste(text), cleanup: .failed(.noKey)) }

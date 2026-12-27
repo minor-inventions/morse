@@ -110,6 +110,15 @@ private struct Replies: Cleanup {
     @Test(
         "Both cleanup paths accept explicit substitutions",
         arguments: [
+            (
+                "Text John. Sorry, Jane, can you help? Send it to New York, no, Paris.",
+                "Text John. Sorry, Jane, can you help? Send it to Paris."
+            ),
+            (
+                "Send it to New York, no, Paris. Sorry, Jane, can you help?",
+                "Send it to Paris. Sorry, Jane, can you help?"
+            ),
+            ("Check the guests' list. Send it to New York, no, Paris.", "Check the guests' list. Send it to Paris."),
             ("Invite five guests, no, six guests. Send the invitations.", "Invite six guests. Send the invitations."),
             (
                 "Invite five guests, no, six guests after lunch! Please confirm.",
@@ -139,7 +148,8 @@ private struct Replies: Cleanup {
     }
 
     @Test(arguments: [
-        "The label says \"urgent\". ", "Read the label.\n", String(repeating: "Read the label. ", count: 130),
+        "The label says “urgent”. ", "The label says ‘it’s urgent’. ", "The label says \"urgent\". ",
+        "Read the label.\n", String(repeating: "Read the label. ", count: 130),
     ])
     func outsideInlineLimits(prefix: String) async throws {
         let said = prefix + "Send it to New York, no, Paris."

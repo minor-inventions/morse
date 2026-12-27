@@ -41,9 +41,36 @@ extension MeaningGuard {
         }
     }
 
+    /// An earlier closed quote is harmless. Inside one, even a convincing
+    /// correction may be literal text. Skip apostrophes within words.
+    private static func insideQuote(_ prefix: Substring) -> Bool {
+        var closing: Character?
+        for index in prefix.indices {
+            let mark = prefix[index]
+            if mark == "'" || mark == "’", index != prefix.startIndex,
+                prefix[prefix.index(before: index)].isLetter,
+                closing == nil || prefix[prefix.index(after: index)...].first?.isLetter == true
+            {
+                continue
+            }
+            if let end = closing {
+                if mark == end { closing = nil }
+            } else {
+                switch mark {
+                case "“": closing = "”"
+                case "‘": closing = "’"
+                case "\"", "'": closing = mark
+                default: break
+                }
+            }
+        }
+        return closing != nil
+    }
+
     private static func verifiesReplacement(
         in said: String, at cue: Range<String.Index>, reply: [String], dropped: Int
     ) -> Bool {
+        guard !insideQuote(said[..<cue.lowerBound]) else { return false }
         let marker = said[cue].lowercased()
         let no = marker.hasPrefix("no")
         if no, !correctionNo(in: said, at: cue) { return false }
@@ -94,9 +121,8 @@ extension MeaningGuard {
                 // authorize appending a predicate ("six guests will join").
                 // Only the remainder of this sentence can be a predicate.
                 // Keep punctuation inside values like New.swift and items[1].
-                let tail = said[cue.upperBound...]
-                let stop = tail.firstMatch(of: #/[.!?](?=\s|$)/#)?.range.lowerBound ?? tail.endIndex
-                let sentence = CleanupGate.content(in: String(tail[..<stop])).dropFirst(after.startIndex)
+                let tail = SpokenRepair.firstSentence(in: said[cue.upperBound...])
+                let sentence = CleanupGate.content(in: String(tail)).dropFirst(after.startIndex)
                 guard sentence.starts(with: new) else { return false }
                 let rest = sentence.dropFirst(length)
                 return rest.isEmpty || SpokenRepair.endsPhrase(Substring(" " + rest.joined(separator: " ")))

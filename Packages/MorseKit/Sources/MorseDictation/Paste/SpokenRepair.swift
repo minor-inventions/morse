@@ -24,7 +24,7 @@ enum SpokenRepair {
         .joined(separator: "|") + ")"
     private static let amount = #"(?:(?:\$|£|€)?\d[\d,.:]*\d|(?:\$|£|€)?\d|"# + number + ")(?: " + number + "){0,4}"
     private static let end =
-        #"(?=[.!?]?$|, | (?:morning|evening|afternoon|at|on|by|for|before|after|and|to|in|please|boxes|people|seconds|minutes|dollars)\b)"#
+        #"(?=[.!?](?=\s|$)|$|, | (?:morning|evening|afternoon|at|on|by|for|before|after|and|to|in|please|boxes|people|seconds|minutes|dollars)\b)"#
     private enum Kind { case literal, name, calendar, count }
 
     private static let patterns: [(Kind, NSRegularExpression)] = {
@@ -110,9 +110,25 @@ enum SpokenRepair {
     /// A replacement can end the sentence or have a short
     /// modifier. "Jane and I will call" starts a clause of its own.
     static func endsPhrase(_ suffix: Substring) -> Bool {
-        suffix.prefixMatch(
-            of: #/(?i)(?:,?\s+please|\s+(?:at|on|by|before|after|in|for|to)\s+(?:the )?[\w:]+)?(?:[.!?](?=\s|$)|$)/#
+        firstSentence(in: suffix).wholeMatch(
+            of: #/(?i)(?:,?\s+please|\s+(?:at|on|by|before|after|in|for|to)\s+(?:the )?[\w:]+)?/#
         ) != nil
+    }
+
+    /// A title, initial or abbreviation can introduce a longer subject
+    /// ("at St. Mary’s are coming"). Its period doesn't end the correction.
+    static func firstSentence(in tail: Substring) -> Substring {
+        for stop in tail.ranges(of: #/[.!?](?=\s|$)/#) {
+            let head = tail[..<stop.lowerBound]
+            if stop.upperBound != tail.endIndex, tail[stop] == ".",
+                head.suffix(10).contains(
+                    #/(?i)\b(?:[a-z]|mr|mrs|ms|dr|prof|rev|sr|jr|st|mt|ft|ave|rd|dept|gen|lt|col|sgt|capt)$/#)
+            {
+                continue
+            }
+            return head
+        }
+        return tail
     }
 
     /// Cleanup may verify an unfamiliar edit independently, but must never
@@ -131,7 +147,7 @@ enum SpokenRepair {
 
     static func resolve(_ input: String) -> Resolution {
         guard input.utf16.count <= 2000, !input.contains(where: \.isNewline),
-            !input.contains("“"), !input.contains("\""), !input.contains("‘")
+            !input.contains("“"), !input.contains("\""), !input.contains("‘"), !input.contains(#/(?:^|\s)'\p{L}/#)
         else { return .unmatched }
         if let edit = spelling(input) { return .repaired(edit) }
         guard
@@ -140,9 +156,26 @@ enum SpokenRepair {
                 options: [.regularExpression, .caseInsensitive]) != nil
         else { return .unmatched }
         let all = NSRange(input.startIndex..., in: input)
-        if directRequest.firstMatch(in: input, range: all) != nil { return .separateClause }
+        // A direct request is a boundary even if speech dropped the stop.
+        // Match and check the continuation in the same unprotected span.
+        var spans: [Range<String.Index>] = []
+        var start = input.startIndex
+        for request in directRequest.matches(in: input, range: all) {
+            guard let range = Range(request.range, in: input) else { continue }
+            spans.append(start..<range.lowerBound)
+            start = range.upperBound
+        }
+        spans.append(start..<input.endIndex)
+        func candidate(_ regex: NSRegularExpression) -> (NSTextCheckingResult, String.Index)? {
+            for span in spans {
+                if let match = regex.firstMatch(in: input, range: NSRange(span, in: input)) {
+                    return (match, span.upperBound)
+                }
+            }
+            return nil
+        }
         for (kind, regex) in patterns {
-            guard let match = regex.firstMatch(in: input, range: all),
+            guard let (match, end) = candidate(regex),
                 let old = Range(match.range(at: 1), in: input),
                 let new = Range(match.range(at: match.numberOfRanges - 1), in: input)
             else { continue }
@@ -172,18 +205,24 @@ enum SpokenRepair {
             }
             // A new sentence can also follow "sorry" or "actually". Keep
             // the existing comma aside in "I mean Priya, she owns that page".
-            let continuation = input[new.upperBound...]
+            let continuation = input[new.upperBound..<end]
             let inlineAside = no == nil && !gap.contains(".") && continuation.hasPrefix(",")
             if !inlineAside, !endsAlternative(kind, continuation) {
                 return gap.contains(".") ? .separateClause : .unsafe
             }
             let suffix = String(input[new.upperBound...])
-            if suffix.range(of: #"^, (?:no|actually|sorry|i mean)\b"#, options: [.regularExpression, .caseInsensitive])
+            if continuation.range(
+                of: #"^, (?:no|actually|sorry|i mean)\b"#, options: [.regularExpression, .caseInsensitive])
                 != nil
             {
                 return .unsafe
             }
             return .repaired(Edit(draft: prefix + original + suffix, text: prefix + replacement + suffix))
+        }
+        // Independent cleanup can still verify a "no" outside the request,
+        // for example when replacing a multi-word name.
+        if spans.count > 1, !spans.contains(where: { input[$0].contains(#/(?i)\bno\b/#) }) {
+            return .separateClause
         }
         return .unmatched
     }

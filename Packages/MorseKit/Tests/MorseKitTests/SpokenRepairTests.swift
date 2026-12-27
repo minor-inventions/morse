@@ -8,6 +8,8 @@ import Testing
     @Test(arguments: [
         ("Email Alex and text John, no, Jane.", "Email Alex and text Jane."),
         ("Send it to Sarah, I mean Priya, she owns that page.", "Send it to Priya, she owns that page."),
+        ("meet monday no Tuesday at ten sorry Jane can you help", "meet Tuesday at ten sorry Jane can you help"),
+        ("meet monday no Tuesday sorry Jane can you help", "meet Tuesday sorry Jane can you help"),
         ("Text John. Sorry, Jane.", "Text Jane."),
         ("Reply to Alex, sorry, to Alexis, and copy the team.", "Reply to Alexis, and copy the team."),
         ("Message John, no, Jane after lunch.", "Message Jane after lunch."),
@@ -52,6 +54,19 @@ import Testing
     @Test(
         "Dates and counts keep their modifiers across inline and model cleanup",
         arguments: [
+            (
+                "Meet Monday, no, Tuesday at ten. Sorry, Jane, can you help?",
+                "Meet Tuesday at ten. Sorry, Jane, can you help?"
+            ),
+            ("Meet Monday, no, Tuesday. Sorry, Jane, can you help?", "Meet Tuesday. Sorry, Jane, can you help?"),
+            (
+                "Text John. Sorry, Jane, can you help? Email Alex, no, Pat.",
+                "Text John. Sorry, Jane, can you help? Email Pat."
+            ),
+            (
+                "Text John. Sorry, Jane, can you help? Meet Monday, no, Tuesday.",
+                "Text John. Sorry, Jane, can you help? Meet Tuesday."
+            ),
             ("Move the meeting to Tuesday, no, Wednesday morning.", "Move the meeting to Wednesday morning."),
             ("Move the meeting to Tuesday, no, to Wednesday afternoon.", "Move the meeting to Wednesday afternoon."),
             ("Move the call to Tuesday, no, Wednesday morning.", "Move the call to Wednesday morning."),
@@ -81,6 +96,30 @@ import Testing
             speech: FixedSpeech(text: words), cleanup: FakeCleanup(.success(expected)), skipsCleanText: false
         ).run(testTone, context: Context(), mode: .clean)
         #expect(result.outcome == .paste(expected))
+    }
+
+    @Test(arguments: [
+        (#"The log reads "New York, no, Paris. That’s all.""#, #"The log reads "Paris. That’s all.""#),
+        ("The log reads “New York, no, Paris. That’s all.”", "The log reads “Paris. That’s all.”"),
+        ("The log reads ‘It’s New York, no, Paris. That’s all.’", "The log reads ‘It’s Paris. That’s all.’"),
+        ("The log reads 'New York, no, Paris. End.'", "The log reads 'Paris. End.'"),
+        ("The log reads “Invite five guests, no, six guests. End.”", "The log reads “Invite six guests. End.”"),
+    ])
+    func quotedCorrection(_ words: String, _ badEdit: String) async throws {
+        #expect(SpokenRepair.apply(words) == nil)
+        #expect(MeaningGuard.change(from: words, to: badEdit) == .negation)
+        #expect(!CleanupGate.keepsLocalContent(from: words, to: badEdit))
+        try await checkUnchanged(words, badEdit)
+    }
+
+    @Test func paragraphRequest() async throws {
+        let body = "Sorry, Jane, can you help?"
+        let command = "Morse, new paragraph. " + body
+        let result = try await Pipeline(speech: FixedSpeech(text: command)).run(
+            testTone, prepared: PreparedContext(Context(place: .prose)),
+            mode: .clean, followUp: true, allowInlineEdit: true)
+        #expect(result.intent == .paragraph(body))
+        #expect(result.cleanup == nil)
     }
 
     @Test func untouched() async throws {
@@ -146,6 +185,12 @@ import Testing
     @Test(
         "A new clause must survive a nearby correction cue",
         arguments: [
+            (
+                "Invite five guests. No, six guests at St. Mary’s are already coming.",
+                "Invite six guests at St. Mary’s are already coming."
+            ),
+            ("Invite five. No, six people at St. Mary’s are coming.", "Invite six people at St. Mary’s are coming."),
+            ("Text John. No, Jane at Dr. Smith’s is waiting.", "Text Jane at Dr. Smith’s is waiting."),
             ("Invite five people. No, six people are coming.", "Invite six people are coming."),
             ("Invite five guests, no, six guests will join.", "Invite six guests will join."),
             ("Invite five. No, six people are already coming.", "Invite six people are already coming."),
