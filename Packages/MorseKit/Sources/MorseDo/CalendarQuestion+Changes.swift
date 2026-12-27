@@ -8,12 +8,12 @@ extension CalendarQuestion {
     public static func changes(_ task: String) -> Bool {
         let lower = task.lowercased().replacingOccurrences(of: "’", with: "'")
         guard lower.count <= 200,
-            lower.contains(/^(?:please\s+)?(?:can you\s+)?(?:add|put|move|schedule|book|reschedule)\b/)
+            lower.contains(Patterns.change)
         else { return false }
-        let time = lower.contains(/\b(?:at|from)\s+\d|\b\d{1,2}(?::\d{2})?\s?(?:am|pm)\b|\bnoon\b/)
-        return lower.contains(/\b(?:calendar|meeting|appointment|event)\b/)
+        let time = lower.contains(Patterns.time)
+        return lower.contains(Patterns.event)
             || (time && CalendarDates().namesDay(in: lower))
-            || lower.contains(/^(?:please\s+)?(?:schedule|reschedule|book)\b/)
+            || lower.contains(Patterns.schedules)
                 && CalendarDates().namesDay(in: lower)
     }
 
@@ -32,4 +32,14 @@ extension CalendarQuestion {
                 /(?:morse[,.:]?\s+)?(?:undo(?: that| it| the last (?:one|change|event))?|take (?:that|it) back|remove (?:that|it))[.!?]?/
         ) != nil
     }
+}
+
+/// Swift compiles a pattern written inline again on every call, which costs far more than matching it.
+/// Kept here it compiles once. A `Regex` never changes, so threads can share it.
+private enum Patterns {
+    nonisolated(unsafe) static let change =
+        /^(?:please\s+)?(?:can you\s+)?(?:add|put|move|schedule|book|reschedule)\b/
+    nonisolated(unsafe) static let time = /\b(?:at|from)\s+\d|\b\d{1,2}(?::\d{2})?\s?(?:am|pm)\b|\bnoon\b/
+    nonisolated(unsafe) static let event = /\b(?:calendar|meeting|appointment|event)\b/
+    nonisolated(unsafe) static let schedules = /^(?:please\s+)?(?:schedule|reschedule|book)\b/
 }
