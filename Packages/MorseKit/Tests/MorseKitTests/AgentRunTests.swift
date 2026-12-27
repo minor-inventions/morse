@@ -15,7 +15,7 @@ final class ScriptedPlanner: Planner {
     var model: String { "scripted" }
 
     init(
-        patience: Duration = .seconds(20),
+        patience: Duration = .seconds(86_400),  // Never, however slow the Mac: a test of silence sets its own.
         _ reply: @escaping @Sendable (PlannerTurn) -> AsyncThrowingStream<String, any Error>
     ) {
         self.patience = patience
