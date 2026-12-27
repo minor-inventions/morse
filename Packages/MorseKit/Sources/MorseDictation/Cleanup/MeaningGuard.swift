@@ -5,7 +5,7 @@ import MorseSpeech
 /// or `--dry-run` is worse than an um left in, so the original text wins.
 ///
 /// The rules:
-/// - **Numbers.** Compared by value, so "3" and "three", "1st" and "first",
+/// - **Numbers.** Compared in order by value, so "3" and "three", "1st" and "first",
 ///   "twenty five" and "25", "3,000" and "3000" all match. A reply may never
 ///   bring in a number that wasn't said. It may drop one only when the speaker
 ///   corrected themselves (`CleanupGate` found a correction: "at 3, no, at 4"
@@ -35,11 +35,26 @@ public enum MeaningGuard {
 
     /// What `cleaned` changed about the meaning of `said`, or nil if it kept it.
     public static func change(from said: String, to cleaned: String, in place: Place = .prose) -> Change? {
-        let corrected = CleanupGate.signals(in: said).contains(.correction)
-        guard let saidNumbers = checkedNumbers(in: said), let cleanedNumbers = checkedNumbers(in: cleaned)
+        let signals = CleanupGate.signals(in: said)
+        let corrected = signals.contains(.correction)
+        guard let saidNumbers = orderedNumbers(in: said), let cleanedNumbers = orderedNumbers(in: cleaned)
         else { return .numbers }
-        if !cleanedNumbers.isSubset(of: saidNumbers) { return .numbers }
-        if !corrected, cleanedNumbers != saidNumbers { return .numbers }
+        if saidNumbers != cleanedNumbers {
+            // A repair can remove occurrences, never insert or reorder them.
+            guard cleanedNumbers.count < saidNumbers.count, corrected || signals.contains(.repeated) else {
+                return .numbers
+            }
+            var remaining = cleanedNumbers[...]
+            for value in saidNumbers where remaining.first == value { remaining.removeFirst() }
+            guard remaining.isEmpty else { return .numbers }
+            // Only collapse repeated phrases or an actual correction. Two
+            // separate quantities can have the same value.
+            if Set(saidNumbers) == Set(cleanedNumbers) {
+                guard CleanupGate.keepsLocalContent(from: said, to: cleaned) else { return .numbers }
+            } else if !corrected {
+                return .numbers
+            }
+        }
         let saidNots = negations(in: said)
         let cleanedNots = negations(in: cleaned)
         if cleanedNots > saidNots { return .negation }
