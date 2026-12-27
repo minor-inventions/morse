@@ -9,6 +9,8 @@ public struct AppControl: Sendable, Equatable {
     public let role: String
     /// Its title, description or placeholder. Nil for a secure field, which is never read.
     public let label: String?
+    /// Its title alone, when `label` has more.
+    public package(set) var title: String?
     /// A field's text, a checkbox's state. Nil for a secure field.
     public let value: String?
     /// Global points.
@@ -44,7 +46,7 @@ public enum AppControls {
         "AXSearchField": "search field", "AXTabButton": "tab", "AXSwitch": "switch",
     ]
     /// Longest label or value passed on, in characters.
-    static let longest = 80
+    package static let longest = 80
 
     /// The Accessibility role behind a plain role name, for rules that read roles: a subrole's
     /// name gives its subrole ("tab" is AXTabButton).
@@ -163,9 +165,11 @@ public enum AppControls {
         var label: [String] = []
         for part in parts where !label.contains(part) { label.append(part) }
         let value = attributes.string(kAXValueAttribute) ?? attributes.number.map(String.init)
-        return AppControl(
+        var control = AppControl(
             number: number, role: name, label: label.isEmpty ? nil : clipped(label.joined(separator: " — ")),
             value: value.map(clipped), frame: frame)
+        if label.count > 1 { control.title = attributes.string(kAXTitleAttribute).map(clipped) }
+        return control
     }
 
     package static func clipped(_ text: String) -> String {
@@ -194,6 +198,11 @@ extension AppControls {
                 elements[number] = element
                 owner = pid
             }
+        }
+
+        /// False when the app says the control can't be used now; nil when it doesn't say.
+        package func isEnabled(_ number: Int) -> Bool? {
+            element(number).flatMap { ScreenReader.isEnabled($0) }
         }
 
         package func element(_ number: Int) -> AXUIElement? {

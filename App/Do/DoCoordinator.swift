@@ -282,7 +282,7 @@ final class DoCoordinator {
                 calendar: calendar, gmail: gmail, activity: report)
             executor.answersOnly = looksOnly
             return AgentRun(
-                task: asked, planner: planner, observer: observer, executor: executor,
+                task: asked, said: task, planner: planner, observer: observer, executor: executor,
                 turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace,
                 quick: shortcuts, appSearch: model.appSearch(opener), richAnswer: fromChat,
                 apps: { [knownApps] in await knownApps.names() }, showFiles: model.fileLookup)

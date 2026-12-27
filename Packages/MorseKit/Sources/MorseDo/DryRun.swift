@@ -14,6 +14,8 @@ public protocol CommandExecutor: Sendable {
     func perform(_ command: AgentCommand, on observation: Sight) async throws -> String
     /// True only if a successful perform checks the resulting state locally.
     func verifies(_ command: AgentCommand, on observation: Sight) -> Bool
+    /// Whether the user can see control `number`: nothing is over it. False when that can't be told.
+    func shows(_ number: Int, on observation: Sight) async throws -> Bool
     /// Called after each look, while the planner writes; it never delays the run.
     func prepare(_ observation: Sight) async
     /// The Mac's calendars, when `calendar` lines reach them.
@@ -28,6 +30,7 @@ extension CommandExecutor {
     public var reachesBehind: Bool { false }
     public var answersOnly: Bool { false }
     public func verifies(_ command: AgentCommand, on observation: Sight) -> Bool { false }
+    public func shows(_ number: Int, on observation: Sight) async throws -> Bool { false }
     public func prepare(_ observation: Sight) async {}
     public var calendar: CalendarDesk? { nil }
     public var gmail: GmailUse? { nil }

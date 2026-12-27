@@ -72,6 +72,13 @@ public struct MacExecutor: CommandExecutor {
             && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    public func shows(_ number: Int, on observation: Sight) async throws -> Bool {
+        guard let control = observation.control(number) else { return false }
+        let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
+        guard let window = window(at: middle), window.pid == observation.pid, !window.isPrivate else { return false }
+        return try await controls.isOnTop(number, in: observation)
+    }
+
     public func prepare(_ observation: Sight) async {
         await input.prepare(pid: observation.pid)
     }

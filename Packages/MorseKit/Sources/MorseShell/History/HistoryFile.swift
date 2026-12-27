@@ -14,14 +14,35 @@ public struct HistoryFile: Sendable {
     /// `~/Library/Application Support/Morse/history.json`, or Morse Dev's.
     public static let standard = HistoryFile(url: AppIdentity.current.folder.appendingPathComponent("history.json"))
 
-    /// A missing or unreadable file is an empty history: dictation never fails over it.
+    public enum Recovery: Sendable, Equatable { case partial, unreadable }
+
+    /// Decode each row independently. A newer or malformed row can't discard its neighbors.
+    private struct Row: Decodable {
+        let entry: RecentDictations.Entry?
+
+        init(from decoder: any Decoder) {
+            entry = try? RecentDictations.Entry(from: decoder)
+        }
+    }
+
+    /// A missing file is normal. If nothing could be recovered, leave the original alone
+    /// until the user explicitly clears history. Dictation continues in memory either way.
     public func load(
         now: Date = .now, chatAge: TimeInterval = RecentDictations.chatAgeDefault, onPruneFailure: () -> Void = {}
     ) -> RecentDictations {
-        guard let data = try? Data(contentsOf: url),
-            let entries = try? JSONDecoder().decode([RecentDictations.Entry].self, from: data)
-        else { return RecentDictations(entries: [], now: now, chatAge: chatAge) }
-        let recent = RecentDictations(entries: entries, now: now, chatAge: chatAge)
+        var empty = RecentDictations(entries: [], now: now, chatAge: chatAge)
+        let rows: [Row]
+        do {
+            rows = try JSONDecoder().decode([Row].self, from: Data(contentsOf: url))
+        } catch CocoaError.fileReadNoSuchFile {
+            return empty
+        } catch {
+            empty.recovery = .unreadable
+            return empty
+        }
+        let entries = rows.compactMap(\.entry)
+        var recent = RecentDictations(entries: entries, now: now, chatAge: chatAge)
+        if entries.count != rows.count { recent.recovery = entries.isEmpty ? .unreadable : .partial }
         // Remove expired words from disk even if there is never another dictation.
         if recent.entries != entries.sorted(by: { $0.date > $1.date }) {
             do { try save(recent, now: now) } catch { onPruneFailure() }
@@ -34,10 +55,12 @@ public struct HistoryFile: Sendable {
     /// The new file is owner-only from the moment it exists, then takes the old one's
     /// place in one step: never readable by others, never half written. An empty history has no file.
     public func save(_ recent: RecentDictations, now: Date = .now) throws {
+        guard recent.recovery != .unreadable else { throw CocoaError(.fileReadCorruptFile) }
         var recent = recent
         recent.prune(now: now)
-        guard !recent.saved.isEmpty else { return try clear() }
-        try PrivateFile.write(JSONEncoder().encode(recent.saved), to: url)
+        let saved = recent.saved
+        guard !saved.isEmpty else { return try clear() }
+        try PrivateFile.write(JSONEncoder().encode(saved), to: url)
     }
 
     /// Deletes the file. Already gone is fine.

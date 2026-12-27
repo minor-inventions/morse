@@ -1,36 +1,8 @@
 import Foundation
 
-/// Whether a dictation needs the cleanup model, decided on this Mac in
-/// microseconds (step 2). Parakeet already
-/// writes punctuation and capitals, so a dictation with no fillers, repeats or
-/// self-corrections is pasted as it is: no round trip, nothing sent.
-///
-/// When unsure it says clean. A messy dictation pasted raw is worse than a
-/// cleanup call that changes nothing.
+/// Skip model cleanup when the recognizer already produced clean text.
+/// When unsure, try cleanup and validate the proposed edit before paste.
 public enum CleanupGate {
-    /// Why a dictation goes to the model. Names only, so they can be logged.
-    public enum Signal: String, Sendable, CaseIterable, Comparable {
-        /// "um", "uh", "you know", "like," and the like.
-        case filler
-        /// A word or two said twice in a row: "the the", "I think I think".
-        case repeated
-        /// The speaker fixing what they said: "Tuesday, no, Wednesday", "scratch that".
-        case correction
-        /// Spoken shortcuts cleanup writes out: "gonna", "wanna", "kinda".
-        case casual
-        /// Long enough that cleanup is likely to find something to tidy.
-        case long
-
-        public static func < (a: Signal, b: Signal) -> Bool {
-            allCases.firstIndex(of: a)! < allCases.firstIndex(of: b)!
-        }
-    }
-
-    /// Dictations at least this long go to the model whatever else is found.
-    /// Long rambles are where cleanup earns its keep, and checks by word
-    /// can't see a false start or a point made twice.
-    public static let longWords = 40
-
     /// The signals found in `text`. Empty means paste it as it is.
     public static func signals(in text: String) -> Set<Signal> {
         let words = Word.split(text)
@@ -50,20 +22,50 @@ public enum CleanupGate {
     /// took back. Accept punctuation, filler and repetition edits. For corrections
     /// require the actual replacement in order, including everything said after it.
     /// This only checks a proposed edit. It never writes or sends a transcript.
-    package static func keepsLocalContent(from said: String, to reply: String) -> Bool {
+    package static func keepsLocalContent(from said: String, to reply: String, requireRetraction: Bool = false) -> Bool
+    {
+        let cue = retractionCue(in: said)
+        if requireRetraction, cue == nil { return false }
         let words = Word.split(said)
-        let proposed = content(Word.split(reply))
-        guard !proposed.isEmpty else { return false }
-        if content(words) == proposed { return true }
-        guard let pivot = words.indices.last(where: { At(words: words, index: $0).isCorrection }) else {
-            return false
+        var stops = Set<Int>()
+        let proposed = content(Word.split(reply)) { if cue != nil { stops.insert($0) } }
+        guard !proposed.isEmpty, MeaningGuard.keepsQuotes(from: said, to: reply) else { return false }
+        if !requireRetraction, content(words) == proposed { return true }
+        // Only the exact unquoted cue can authorize a whole-clause edit.
+        if let cue, let index = words.firstIndex(where: { $0.start == cue }),
+            wholeClause.contains(where: At(words: words, index: index).starts),
+            keeps(
+                words, correctedAt: index, as: proposed, stops: stops,
+                besideRequest: SpokenRepair.hasDirectRequest(in: said))
+        {
+            return true
         }
-        return keeps(words, correctedAt: pivot, as: proposed)
+        guard !requireRetraction, let pivot = words.indices.last(where: { At(words: words, index: $0).isCorrection })
+        else { return false }
+        let marker = At(words: words, index: pivot)
+        guard !wholeClause.contains(where: marker.starts) else { return false }
+        // "No, I mean" is one correction, even though both parts signal a retry.
+        let combined =
+            marker.word(-1) == "no" && marker.word.before != .stop
+            && (marker.starts("i mean") || marker.starts("i meant"))
+        let start = combined ? pivot - 1 : pivot
+        guard keeps(words, correctedAt: start, as: proposed) else { return false }
+        guard words[start].text == "no" else { return true }
+        let dropped = MeaningGuard.negations(in: said) - MeaningGuard.negations(in: reply)
+        return MeaningGuard.verifiesSubstitution(from: said, reply: proposed, dropped: dropped)
     }
 
-    private static func keeps(_ words: [Word], correctedAt pivot: Int, as proposed: [String]) -> Bool {
+    static func content(in text: String) -> [String] {
+        content(Word.split(text))
+    }
+
+    private static func keeps(
+        _ words: [Word], correctedAt pivot: Int, as proposed: [String], stops: Set<Int> = [],
+        besideRequest: Bool = false
+    ) -> Bool {
         let marker = At(words: words, index: pivot)
         let phrase = (At.takeBacks + ["i mean"]).first(where: marker.starts)
+        let wholeClause = phrase.map(CleanupGate.wholeClause.contains) == true
         let skip = marker.isRestart ? 0 : (phrase?.split(separator: " ").count ?? 1)
         // Even a full restart only replaces the immediately preceding clause.
         let fixed = content(Array(words.prefix(marker.previousClause.lowerBound)))
@@ -100,20 +102,34 @@ public enum CleanupGate {
                     && marker.word(-2)?.hasSuffix("ing") == true
                     && MeaningGuard.negations(in: dropped.joined(separator: " ")) == 0
             }
-            // A "don't" kept from a clause taken back whole, said again ("send it, no, send it
-            // later") or right before the replacement ("don't ever merge it, no, revert it") reverses it.
-            let wholeClause = phrase.map(At.wholeClause.contains) == true
-            let last = kept.reversed().first { !At.adverbs.contains($0) }
-            if MeaningGuard.negations(in: kept.joined(separator: " ")) > 0,
-                wholeClause || replacement.starts(with: dropped.prefix(2))
-                    || last.map({ MeaningGuard.negations(in: $0) > 0 }) == true
-            {
-                return false
+            if wholeClause {
+                // Speech may lose every pause in "no. Don't deploy, scratch that, deploy it."
+                // Require the reply to separate the answer and repeat the action.
+                if retained.last == "no", stops.contains(retained.count), repeatsAction(dropped, in: replacement) {
+                    return true
+                }
+                // "Don't scratch that" and "I never mind waiting" are ordinary clauses.
+                if marker.word.before == .none || marker.after(1) == .none { return false }
+            }
+            // A previous sentence's "no" stays separate only if the reply keeps the stop.
+            let scope = wholeClause && !stops.contains(sentence.count) ? retained : kept
+            let last = scope.reversed().first { !At.adverbs.contains($0) }
+            if let last, MeaningGuard.negations(in: last) > 0 { return false }
+            if MeaningGuard.negations(in: kept.joined(separator: " ")) > 0 {
+                // Speech can join "No calls, don't deploy, scratch that, deploy it, sorry, Jane..."
+                // with commas. Only the repeated action can override the earlier refusal check.
+                if wholeClause {
+                    return besideRequest && retained.elementsEqual(fixed)
+                        && repeatsAction(dropped, in: replacement)
+                }
+                if replacement.starts(with: dropped.prefix(2)) { return false }
             }
             if wholeClause, retained.elementsEqual(fixed) { return !dropped.isEmpty }
             // A short substitution may replace “at 3” with “at 4”: no more words than the correction
             // says before its first pause ("I mean Priya, she…" is one), and no negation.
-            let bound = min(replacement.count, head(skipping: after.count - replacement.count))
+            // A delimited "no" may replace a longer name ("New York, no, Paris").
+            let explicit = marker.word.text == "no" && marker.word.before == .comma && marker.word.after == .comma
+            let bound = explicit ? 4 : min(replacement.count, head(skipping: after.count - replacement.count))
             return (1...4).contains(dropped.count) && dropped.count <= bound
                 && MeaningGuard.negations(in: dropped.joined(separator: " ")) == 0
         }
@@ -123,11 +139,12 @@ public enum CleanupGate {
         return false
     }
 
-    private static func content(_ words: [Word]) -> [String] {
+    private static func content(_ words: [Word], onStop: ((Int) -> Void)? = nil) -> [String] {
         var result: [String] = []
         var index = 0
         while index < words.count {
             let at = At(words: words, index: index)
+            if at.word.before == .stop { onStop?(result.count) }
             if at.isFiller && at.starts("you know") {
                 index += 2
             } else if at.starts("so yeah") || at.starts("and yeah") {
@@ -150,6 +167,7 @@ public enum CleanupGate {
 private struct Word {
     enum Pause { case none, comma, stop }
 
+    var start: String.Index
     var text: String
     var before: Pause
     var after: Pause
@@ -159,6 +177,7 @@ private struct Word {
     /// Words and the pauses between them. The text's start and end count as stops.
     static func split(_ text: String) -> [Word] {
         var words: [Word] = []
+        var start = text.startIndex
         var current = ""
         var pause = Pause.stop
         func finish() {
@@ -173,11 +192,13 @@ private struct Word {
                 return
             }
             if !words.isEmpty { words[words.count - 1].after = pause }
-            words.append(Word(text: word.lowercased(), before: pause, after: .stop, cut: cut))
+            words.append(Word(start: start, text: word.lowercased(), before: pause, after: .stop, cut: cut))
             pause = .none
         }
-        for character in text {
+        for index in text.indices {
+            let character = text[index]
             if character.isLetter || character.isNumber || character == "'" || character == "’" || character == "-" {
+                if current.isEmpty { start = index }
                 current.append(character == "’" ? "'" : character)
                 continue
             }
@@ -286,14 +307,13 @@ private struct At {
     }
 
     /// Phrases that only mean the speaker is taking something back.
-    static let takeBacks = [
-        "scratch that", "strike that", "never mind", "or rather", "i meant", "what i meant", "make that",
-        "let me rephrase", "start over", "start again", "let me restart", "no wait", "oh wait", "or actually",
-        "no sorry", "sorry i mean", "correction",
-    ]
+    static let takeBacks =
+        CleanupGate.wholeClause + [
+            "strike that", "or rather", "i meant", "what i meant", "make that",
+            "let me rephrase", "start over", "start again", "let me restart", "no wait", "oh wait", "or actually",
+            "no sorry", "no i mean", "no i meant", "sorry i mean", "correction",
+        ]
 
-    /// Take-backs that drop the whole clause before them, not just its last words.
-    static let wholeClause: Set = ["scratch that", "never mind"]
     static let adverbs: Set<String> = ["ever", "even", "really", "just", "still", "yet", "again", "please", "always"]
 
     /// Who a clause starts with, for spotting a sentence begun again.

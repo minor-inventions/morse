@@ -49,6 +49,7 @@ final class AppModel {
     var status = "Getting ready…"
     /// Dictation and the popover share a week of history, read back at launch.
     var historyUpdateFailures = 0
+    let historyWriter = HistoryWriter()
     @ObservationIgnored var historyExpiry: Task<Void, Never>?
     var suggestedSpelling: FollowUp.Spelling?
     var recent = RecentDictations() {

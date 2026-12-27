@@ -9,6 +9,8 @@ public protocol ControlActing: Sendable {
     func press(_ number: Int, in observation: Sight) async throws -> Bool
     /// Whether something else lies over its middle, and would get a click there.
     func covered(_ number: Int, in observation: Sight) async throws -> Bool
+    /// Whether the control itself is what shows at its middle: false when that can't be told.
+    func isOnTop(_ number: Int, in observation: Sight) async throws -> Bool
     func focus(_ number: Int, in observation: Sight) async throws
     func set(_ number: Int, to text: String, in observation: Sight) async throws -> SetOutcome
     /// Selects all of the field's text; false when it can't.
@@ -29,6 +31,10 @@ extension ControlActing {
         throw StepRefusal("#\(number) has no menu to choose from here")
     }
     public func covered(_ number: Int, in observation: Sight) async throws -> Bool { false }
+}
+
+extension ControlActing {
+    public func isOnTop(_ number: Int, in observation: Sight) async throws -> Bool { false }
 }
 
 /// What became of setting a field's whole value.
@@ -83,6 +89,13 @@ public struct AccessibilityControls: ControlActing {
         let element = try handle(number, observation)
         guard let control = observation.control(number), let pid = observation.pid else { return false }
         return calls.covered(element, CGPoint(x: control.frame.midX, y: control.frame.midY), pid)
+    }
+
+    public func isOnTop(_ number: Int, in observation: Sight) async throws -> Bool {
+        guard let control = observation.control(number) else { return false }
+        let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
+        return try await ScreenReader.isOnTop(try handle(number, observation), at: middle)
+            && observation.handles?.isEnabled(number) == true
     }
 
     public func focus(_ number: Int, in observation: Sight) async throws {

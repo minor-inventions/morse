@@ -71,9 +71,9 @@ while let argument = arguments.next() {
     case "--quiet": gains = [1, 0.08]
     case "--speakers": speakers = true
     case "--say":
-        // Your own sentence instead of the built-in two; its last word must survive.
         let said = arguments.next() ?? ""
-        sentences = [(said, String(said.split(separator: " ").last ?? "").lowercased())]
+        let last = said.split(whereSeparator: \.isWhitespace).last ?? ""
+        sentences = [(said, last.lowercased().trimmingCharacters(in: .punctuationCharacters))]
     case "--app": targetName = arguments.next() ?? targetName
     case "--open": openPath = arguments.next().map { URL(fileURLWithPath: $0).path }
     case "--cleanup": cleanup = true

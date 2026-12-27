@@ -150,13 +150,37 @@ struct HistoryFileTests {
         #expect(!FileManager.default.fileExists(atPath: timings.path))
     }
 
-    @Test("No file, or a broken one, is an empty history")
-    func missingOrBroken() throws {
-        #expect(file.load().entries.isEmpty)
+    @Test("An unreadable archive survives ordinary saves until the user clears it", arguments: ["not json", "[{}]"])
+    func missingOrBroken(_ broken: String) throws {
+        #expect(file.load().recovery == nil)
         try FileManager.default.createDirectory(
             at: file.url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data("not json".utf8).write(to: file.url)
-        #expect(file.load().entries.isEmpty)
+        try Data(broken.utf8).write(to: file.url)
+        var recent = file.load()
+        #expect(recent.entries.isEmpty)
+        #expect(recent.recovery == .unreadable)
+        recent.add("New", app: "Notes")
+        #expect(throws: CocoaError.self) { try file.save(recent) }
+        #expect(try String(contentsOf: file.url, encoding: .utf8) == broken)
+        recent.removeAll()
+        try file.save(recent)
+        #expect(!FileManager.default.fileExists(atPath: file.url.path))
+    }
+
+    @Test("One corrupt row doesn't hide good rows or prevent normal expiry")
+    func partialRecovery() throws {
+        var recent = RecentDictations()
+        recent.add("Expired", app: "Notes", at: nine)
+        recent.add("Good", app: "Notes", at: nine + 60)
+        try file.save(recent, now: nine + 60)
+        let json = try String(contentsOf: file.url, encoding: .utf8)
+        try ("[null," + String(json.dropFirst())).write(to: file.url, atomically: true, encoding: .utf8)
+        let now = nine + RecentDictations.maxAge + 1
+        let loaded = file.load(now: now)
+        #expect(loaded.recovery == .partial)
+        #expect(loaded.entries.map(\.text) == ["Good"])
+        #expect(file.load(now: now).recovery == nil)
+        #expect(try !String(contentsOf: file.url, encoding: .utf8).contains("Expired"))
     }
 
     @Test("Morse creates a private folder and saves owner-only history even over a readable file")
@@ -236,5 +260,23 @@ struct HistoryFileTests {
         #expect(HistoryRule.mayList(secureInput: false, passwordField: false))
         #expect(!HistoryRule.mayList(secureInput: true, passwordField: false))
         #expect(!HistoryRule.mayList(secureInput: false, passwordField: true))
+    }
+}
+
+extension HistoryFileTests {
+    @Test func auditUnknownStatusKeepsOtherEntries() throws {
+        var recent = RecentDictations()
+        recent.add("Still valid", app: "Notes", at: nine)
+        recent.add("Newer task", app: "", at: nine + 1, answer: "Stopped", interruption: .stopped)
+        try file.save(recent, now: nine + 2)
+        let json = try String(contentsOf: file.url, encoding: .utf8)
+        try json.replacingOccurrences(of: "stopped", with: "newerStatus").write(
+            to: file.url, atomically: true, encoding: .utf8)
+        var loaded = file.load(now: nine + 3)
+        #expect(loaded.entries.first?.interruption == .failed)
+        #expect(loaded.recovery == nil)
+        loaded.add("Later", app: "Notes", at: nine + 4)
+        try file.save(loaded, now: nine + 5)
+        #expect(file.load(now: nine + 6).entries.contains { $0.text == "Still valid" })
     }
 }

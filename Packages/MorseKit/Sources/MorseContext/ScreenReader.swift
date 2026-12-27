@@ -121,6 +121,15 @@ public enum ScreenReader {
         }
     }
 
+    /// Nil when the app doesn't say.
+    static func isEnabled(_ element: AXUIElement) -> Bool? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXEnabledAttribute as CFString, &value) == .success else {
+            return nil
+        }
+        return (value as? NSNumber)?.boolValue
+    }
+
     static func children(of element: AXUIElement) -> [AXUIElement] { childrenRead(of: element) ?? [] }
 
     /// Nil when the app didn't answer, unlike an element with none.
