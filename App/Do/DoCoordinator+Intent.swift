@@ -73,7 +73,7 @@ extension DoCoordinator {
         case .visual(let route):
             return renderVisual(
                 text, fromChat: fromChat, model: model, planner: planner, route: route,
-                decision: RequestRoute(route, context: state.visual, fromChat: fromChat), allowed: allowed)
+                context: state.visual, revision: incoming.revision, allowed: allowed)
         case .text, .classify: break
         }
         let requestedDrive = drive
@@ -104,7 +104,7 @@ extension DoCoordinator {
                 guard route == .draw || currentDrawing() else { return Self.drawingChanged }
                 _ = renderVisual(
                     text, fromChat: fromChat, model: model, planner: planner, route: route,
-                    decision: RequestRoute(route, context: state.visual, fromChat: fromChat), handing: run,
+                    context: state.visual, revision: incoming.revision, handing: run,
                     allowed: allowed)
                 return "Stopped"
             case .ask(let question):

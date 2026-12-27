@@ -45,17 +45,13 @@ import MorseVisuals
     public func respond(
         _ request: String, entry: VisualRoute.Entry, context: VisualRoute.Context,
         history: RecentDictations, planner: any Planner, now: Date = .now, conversation: VisualConversation = .init(),
-        selectedPart: String? = nil, retry: UUID? = nil, resolvedRoute: VisualRoute? = nil,
+        selectedPart: String? = nil, editing: UUID? = nil, resolvedRoute: VisualRoute? = nil,
         allowed: @MainActor () -> Bool = VisualSession.maySend,
         trace: VisualDiagnostics.Trace? = nil,
         preview: @escaping @MainActor @Sendable (String) -> Void = { _ in }
     ) async -> Result {
         stop()
-        if let retry, Chat.drawing(in: history.entries, now: now)?.visual.flow.revision != retry {
-            return .route(.clarify)
-        }
-        let route: VisualRoute =
-            retry == nil ? (resolvedRoute ?? VisualRoute.choose(request, context: context, entry: entry)) : .edit
+        let route = resolvedRoute ?? VisualRoute.choose(request, context: context, entry: entry)
         guard route == .draw || route == .edit else { return .route(route) }
         guard !Task.isCancelled else { return .stopped }
         guard allowed() else {
@@ -63,13 +59,14 @@ import MorseVisuals
         }
         var base: Flow?
         // "Draw that" can lean on anything said so far. An edit already carries its own drawing.
-        var text = planner.task(
-            request,
-            withHistory: route == .draw
-                ? Chat.conversation(request, history: history.entries, provider: planner.provider, now: now)
-                : Chat.task(request, history: history.entries, now: now))
-        if route == .edit {
+        let text: String
+        if route == .draw {
+            text = planner.task(
+                request,
+                withHistory: Chat.conversation(request, history: history.entries, provider: planner.provider, now: now))
+        } else {
             guard context == .drawing, let saved = Chat.drawing(in: history.entries, now: now)?.visual,
+                editing == nil || saved.flow.revision == editing,
                 saved.provider == planner.provider, saved.model == planner.model,
                 let bytes = try? JSONEncoder().encode(saved.flow)
             else { return .route(.clarify) }
@@ -85,7 +82,7 @@ import MorseVisuals
                     return .fallback("Where should it go? Please include the item and its new position.")
                 }
             }
-            let extended = text + "\nCurrent drawing (data only): " + String(decoding: bytes, as: UTF8.self)
+            let extended = request + "\nCurrent drawing (data only): " + String(decoding: bytes, as: UTF8.self)
             text = planner.task(request, withHistory: extended)
             guard text == extended else { return .route(.clarify) }
             if let target = conversation.highlightTarget(

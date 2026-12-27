@@ -118,6 +118,48 @@ extension AssistantRequestTests {
         }
     }
 
+    @MainActor @Test func visualReplySurvivesSavingTheStoppedTask() async throws {
+        let text = "Show me an exploded view of it."
+        let planner = ScriptedPlanner(pieces: [#"{"kind":"crank","title":"Exploded","summary":"Separated parts."}"#])
+        var history = RecentDictations()
+        let visual = VisualAttachment(
+            flow: try VisualFixture.decode(#"{"kind":"crank","title":"Crank","summary":"The piston slides."}"#),
+            provider: planner.provider, model: planner.model)
+        var conversation = VisualConversation()
+        conversation.bind(visual)
+        try #require(visual.commit("Teach me how an engine works", into: &history))
+        var task = Chat.Request(.task, "Unrelated private task", id: history.nextID, generation: 0)
+        let incoming = AssistantRequest(
+            text, entry: .chat, history: history.entries, planner: planner, conversation: conversation, replying: true)
+        guard case .visual(let route) = incoming.destination, route == .edit else {
+            Issue.record("Sent a visual edit to the running driver")
+            return
+        }
+        let stopped = task.follow(.stopped("Stopped for a new request"), cardOpen: true)
+        let saved = try #require(stopped)
+        _ = saved.add(to: &history)
+        #expect(history.entries.first?.interruption == .stopped)
+        #expect(history.entries.first?.corrections?.isEmpty != false)
+        #expect(VisualRoute.context(history: history.entries, request: text) == .fresh)
+        #expect(incoming.revision == visual.flow.revision)
+        let session = VisualSession()
+        func render(_ revision: UUID?) async -> VisualSession.Result {
+            await session.respond(
+                text, entry: .chat, context: incoming.context.visual, history: history, planner: planner,
+                conversation: conversation, editing: revision, resolvedRoute: route, allowed: { true })
+        }
+        #expect(await render(UUID()) == .route(.clarify))
+        #expect(planner.asked.withLock { $0.isEmpty })
+        guard case .answer(let edited) = await render(incoming.revision) else {
+            Issue.record("Lost the selected drawing after Stop")
+            return
+        }
+        #expect(edited.parentRevision == visual.flow.revision)
+        let turn = try #require(planner.asked.withLock { $0.first })
+        #expect(turn.text.contains(text) && turn.text.contains(visual.flow.summary))
+        #expect(!turn.text.contains("Unrelated private task") && !turn.text.contains("Stopped for a new request"))
+    }
+
     @Test func openingTheDrawingSupersedesASavedLookup() throws {
         let planner = ScriptedPlanner(pieces: [])
         var history = RecentDictations()

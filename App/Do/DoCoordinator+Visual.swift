@@ -73,25 +73,22 @@ extension DoCoordinator {
         refinement?.cancel()
         canvas.emphasis = nil
         let history = model.recent
-        // A retry already names its drawing, however long ago it was made.
-        let context =
-            retry == nil ? VisualRoute.context(history: history.entries, request: text) : VisualRoute.Context.drawing
-        let last = Chat.drawing(in: history.entries)?.visual
-        let inline = context == .drawing && last?.flow.revision == editableRevision ? last?.flow : nil
-        let diagnostics = model.diagnostics
         if let retry {
-            guard inline?.revision == retry else { return false }
             // A revised prompt is data for the existing drawing, never a new computer task.
             return renderVisual(
                 text, fromChat: fromChat, model: model, planner: planner, route: .edit,
-                decision: RequestRoute(VisualRoute.edit, context: context, fromChat: fromChat),
-                retry: retry, allowed: allowed)
+                context: .drawing, revision: retry, allowed: allowed)
         }
         let incoming =
             incoming
             ?? AssistantRequest(
                 text, entry: fromChat ? .chat : .shortcut, history: history.entries, planner: planner,
                 conversation: conversation, choices: choices, previousRequest: request)
+        let context = incoming.context.visual
+        let last = Chat.drawing(in: history.entries)?.visual
+        let inline =
+            incoming.revision == editableRevision && last?.flow.revision == incoming.revision ? last?.flow : nil
+        let diagnostics = model.diagnostics
         if let response = canvas.command(text, fromChat: fromChat, inline: inline, subject: conversation.topic) {
             if let name = canvas.editedPart, let revision = inline?.revision, canvas.current?.revision == revision {
                 conversation.edited(name, revision: revision)
@@ -149,15 +146,15 @@ extension DoCoordinator {
 
     func renderVisual(
         _ text: String, fromChat: Bool, model: AppModel, planner: any Planner,
-        route: VisualRoute, decision: RequestRoute, retry: UUID? = nil, handing answer: UUID? = nil,
+        route: VisualRoute, context: VisualRoute.Context, revision: UUID?, handing answer: UUID? = nil,
         allowed: @escaping @MainActor () -> Bool
     ) -> Bool {
         let history = model.recent
-        // A retry already names its drawing, however long ago it was made.
-        let context =
-            retry == nil ? VisualRoute.context(history: history.entries, request: text) : VisualRoute.Context.drawing
         let last = Chat.drawing(in: history.entries)?.visual
-        let inline = context == .drawing && last?.flow.revision == editableRevision ? last?.flow : nil
+        if route == .edit || route == .explain {
+            guard let revision, revision == editableRevision, last?.flow.revision == revision else { return false }
+        }
+        let decision = RequestRoute(route, context: context, fromChat: fromChat)
         let diagnostics = model.diagnostics
         let entry: VisualRoute.Entry = fromChat ? .chat : .shortcut
         guard let run = begin(.drawing(route), text, model: model, route: decision, handing: answer) else {
@@ -165,7 +162,7 @@ extension DoCoordinator {
         }
         drive = false
         canvas.failedEdit = false
-        if route == .edit, fromChat, let inline {
+        if route == .edit, fromChat, let inline = last?.flow {
             canvas.comparison = InlineComparison()
             if canvas.window == nil && canvas.current?.revision != inline.revision {
                 canvas.update(inline)
@@ -269,7 +266,8 @@ extension DoCoordinator {
                     guard !Task.isCancelled, model.assistant.selectionRevision == generation else { return .stopped }
                     return await visuals.respond(
                         text, entry: entry, context: context, history: history, planner: followUp,
-                        conversation: conversation, selectedPart: selectedPart, retry: retry, resolvedRoute: route,
+                        conversation: conversation, selectedPart: selectedPart,
+                        editing: route == .edit ? revision : nil, resolvedRoute: route,
                         allowed: allowed,
                         trace: trace, preview: preview)
                 }
