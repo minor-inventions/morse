@@ -963,7 +963,8 @@ or closes, Morse checks the display instead. A turn interrupted by your correcti
 another look.
 A reply that comes back empty or cut off before anything ran, or says nothing for 20 seconds, is
 asked again, once until another step has run, except with Claude Code, which stops on an interrupted stream.
-The 20 seconds count once per request: after that, a slow model gets the time it needs.
+With medium or higher thinking effort that's 120 seconds. It happens once per request: after that, a slow model
+gets the time it needs.
 After steps ran, an empty reply once that retry is used ends the request as failed ("The planner
 stopped replying"), never as done, since the task may or may not have finished. The planner is
 the assistant's model (Settings → Assistant): your ChatGPT plan or OpenAI, Anthropic or OpenRouter with your

@@ -33,8 +33,6 @@ public struct AgentRun: Sendable {
     /// and a reply that repeats itself would otherwise go on costing (and, live, typing).
     public static let mostLines = 40
     public static let mostText = 16_000
-    /// How long a reply may say nothing before it's asked for again (`AgentRun+Reply`).
-    var patience = Duration.seconds(20)
 
     public init(
         task: String, said: String? = nil, planner: any Planner, observer: any Observer, executor: any CommandExecutor,
@@ -276,7 +274,7 @@ public struct AgentRun: Sendable {
         /// Commands that ran since the latest user message.
         var performed = 0
         var memo = Memo()
-        /// A reply took longer than `patience`: the ones after it may take as long as they need.
+        /// A reply took longer than the planner's `patience`: the ones after it may take as long as they need.
         var waits = false
         var expecting: Expectation?  // A held `done … when "words"` (`AgentRun+Expect`).
         /// The planner read calendar events or opened Gmail: the trace leaves its words out.

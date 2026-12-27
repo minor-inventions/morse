@@ -10,10 +10,15 @@ import Testing
 final class ScriptedPlanner: Planner {
     let reply: @Sendable (PlannerTurn) -> AsyncThrowingStream<String, any Error>
     let asked = Mutex<[PlannerTurn]>([])
+    let patience: Duration
     var provider: String { "Test" }
     var model: String { "scripted" }
 
-    init(_ reply: @escaping @Sendable (PlannerTurn) -> AsyncThrowingStream<String, any Error>) {
+    init(
+        patience: Duration = .seconds(20),
+        _ reply: @escaping @Sendable (PlannerTurn) -> AsyncThrowingStream<String, any Error>
+    ) {
+        self.patience = patience
         self.reply = reply
     }
 

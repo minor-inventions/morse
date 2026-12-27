@@ -26,10 +26,10 @@ extension AgentRun {
         }
     }
 
-    /// The reply said nothing for as long as `patience`.
+    /// The reply said nothing for as long as the planner's `patience`.
     struct Silent: Error {}
 
-    /// `source`, until it says nothing for `patience`: a service can take the request, hold the line open and
+    /// `source`, until it says nothing for the planner's `patience`: a service can take the request, hold the line open and
     /// never answer (80 s seen). With `waiting` it's left alone, since some models only think that long.
     func heard(_ source: AsyncThrowingStream<String, any Error>, waiting: Bool)
         -> AsyncThrowingStream<String, any Error>
@@ -46,7 +46,7 @@ extension AgentRun {
                 output.finish()
             } catch { output.finish(throwing: error) }
         }
-        let watching = Task { [patience] in
+        let watching = Task { [patience = planner.patience] in
             while true {
                 let left = latest.withLock { $0 } + patience - .now
                 guard left > .zero else { return output.finish(throwing: Silent()) }

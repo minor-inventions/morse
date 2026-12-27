@@ -64,6 +64,8 @@ public protocol Planner: Sendable {
     var provider: String { get }
     /// The provider's model id.
     var model: String { get }
+    /// How long a reply may say nothing before it's taken for one that won't come.
+    var patience: Duration { get }
     /// A task-scoped connection can decline prior chat before the history is read.
     func task(_ request: String, withHistory: @autoclosure () -> String) -> String
     func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error>
@@ -73,6 +75,7 @@ public protocol Planner: Sendable {
 }
 
 extension Planner {
+    public var patience: Duration { Planners.patience(for: nil) }
     public func task(_ request: String, withHistory: @autoclosure () -> String) -> String { withHistory() }
     public func warm() async -> Duration? { nil }
 }
@@ -186,6 +189,7 @@ struct ResponsesPlanner: Planner {
     let access: Access
     let http: any HTTP
     var effort: ThinkingEffort?
+    var patience: Duration { Planners.patience(for: effort) }
 
     var provider: String {
         if case .plan = access { return "ChatGPT" }
@@ -296,6 +300,7 @@ struct AnthropicPlanner: Planner {
     let key: String
     let http: any HTTP
     var effort: ThinkingEffort?
+    var patience: Duration { Planners.patience(for: effort) }
 
     var provider: String { "Anthropic" }
 
