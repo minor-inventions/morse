@@ -186,9 +186,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let model, model.setupOpen, !AppDefaults.snapshotting {
             model.setupAccess.saveOnQuit(in: AppDefaults.shared)
         }
-        guard let doing = model?.doing else { return .terminateNow }
+        guard let model else { return .terminateNow }
         Task {
-            await doing.stop()
+            await model.doing.stop()
+            model.historyWriter.flush()
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater

@@ -21,6 +21,7 @@ struct HomeView: View {
     @State private var polishEntry: RecentDictations.Entry?
     @State private var copyRevision = 0
     @State private var showingHistoryFailure = false
+    @State private var showingHistoryRecovery = false
     @State private var confirmingClear = false
     @State private var confirmingStopKeeping = false
     @State private var hasOwnWords = true
@@ -124,6 +125,21 @@ struct HomeView: View {
             state.copied = nil
         }
         .onDisappear { state.copied = nil }
+        .onChange(of: model.recent.recovery, initial: true) { _, recovery in
+            showingHistoryRecovery = recovery != nil
+        }
+        .alert("Morse couldn’t read all of your history", isPresented: $showingHistoryRecovery) {
+            Button("OK") {}
+        } message: {
+            if model.recent.recovery == .unreadable {
+                Text(
+                    "Your history file is untouched. New entries stay in memory until you quit. To start saving again, use History options to clear all Morse history."
+                )
+            } else {
+                Text(
+                    "Morse recovered the entries it could read. Only those entries will be kept when history is saved.")
+            }
+        }
         .onChange(of: model.historyUpdateFailures, initial: true) { _, failures in
             showingHistoryFailure = failures > 0
         }
@@ -202,10 +218,11 @@ struct HomeView: View {
     }
 
     private var historyControls: some View {
-        let canClear = !model.recent.entries.isEmpty || model.historyUpdateFailures > 0
-        let rows =
-            [PickList.Row.choice(id: "keep", name: "Keep history on this Mac")]
-            + (canClear ? [.action(id: "clear", name: "Clear all Morse history…")] : [])
+        // A private chat can hide saved chats. Counts and remembered facts can outlive every row.
+        let rows: [PickList.Row] = [
+            .choice(id: "keep", name: "Keep history on this Mac"),
+            .action(id: "clear", name: "Clear all Morse history…"),
+        ]
         return PaperPicker(
             title: "History options", rows: rows, current: model.keepHistory ? "keep" : nil, edge: .trailing
         ) { pick in

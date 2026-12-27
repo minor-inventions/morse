@@ -15,7 +15,15 @@ public struct RecentDictations: Sendable, Equatable {
     }
 
     /// Only explicit non-success endings. Older entries have no outcome metadata.
-    public enum Interruption: String, Codable, Sendable { case failed, stopped }
+    public enum Interruption: String, Codable, Sendable {
+        case failed, stopped
+
+        public init(from decoder: any Decoder) throws {
+            let value = try decoder.singleValueContainer().decode(String.self)
+            // A newer interruption is neither a successful reply nor safe to continue.
+            self = Self(rawValue: value) ?? .failed
+        }
+    }
 
     public struct Entry: Identifiable, Sendable, Equatable, Codable {
         public let id: Int
@@ -114,6 +122,11 @@ public struct RecentDictations: Sendable, Equatable {
     public var chatAge = chatAgeDefault { didSet { if chatAge != oldValue { prune() } } }
 
     public private(set) var entries: [Entry] = []
+    public internal(set) var recovery: HistoryFile.Recovery?
+
+    /// Turning retention off removes the damaged file but keeps this session in memory.
+    public mutating func didDeleteFile() { recovery = nil }
+
     /// The normal chat while a private one is open. Still on disk, out of the private chat's reach.
     private var setAside: [Entry]?
     public var isPrivate: Bool { setAside != nil }
@@ -231,6 +244,7 @@ public struct RecentDictations: Sendable, Equatable {
 
     /// Home's Clear all keeps the next ID stable for a request still running.
     public mutating func removeAll() {
+        recovery = nil
         entries.removeAll()
         if isPrivate { setAside = [] }
     }
