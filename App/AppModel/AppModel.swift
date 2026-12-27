@@ -72,10 +72,11 @@ final class AppModel {
         insights = InsightsSummary(totals)
         insightsBuilt = .now
     }
-    let totalsFile: TotalsFile =
+    @ObservationIgnored var totalsFile = TotalsFile.Session(
         AppDefaults.snapshotting
-        ? TotalsFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("morse-snapshot-totals.json"))
-        : .standard
+            ? TotalsFile(
+                url: FileManager.default.temporaryDirectory.appendingPathComponent("morse-snapshot-totals.json"))
+            : .standard)
     /// What the assistant knows about the user (`AppModel+Memory`).
     var aboutYou = AboutYou()
     let aboutYouFile: AboutYouFile =
