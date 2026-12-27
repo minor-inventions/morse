@@ -70,7 +70,7 @@ import Testing
             "press return", "press #14", "drag 1 1 9 9", #"type #7 "leeds\tx""#, #"type #7 "leeds\nhello\n""#,
             #"open "https://mail.google.com/mail/u/0/?view=cm&fs=1&to=ana%40example.com""#,
             #"open "https://mail.google.com/mail/u/0/#inbox?compose=new""#, #"open "mailto:ana@example.com""#,
-            #"calendar add "Trip" today"#,
+            #"calendar add "Trip" today"#, "volume mute", "volume 20",
         ])
     func changesNothing(_ line: String) async throws { #expect(try await ask(line) == (false, false)) }
 

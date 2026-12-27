@@ -76,6 +76,7 @@ extension AgentCommand {
         case "point", "circle", "highlight", "arrow":
             command = try .show(GuideMark.read(first.lowercased(), &arguments))
         case "calendar": command = try .calendar(CalendarStep.read(&arguments))
+        case "volume": command = try .volume(VolumeStep.read(&arguments))
         case "gmail": command = try .open(.gmail(GmailLink.read(&arguments)))
         case "ask":
             let question = try arguments.quoted("ask")
@@ -135,7 +136,7 @@ extension AgentCommand {
     /// Every command `parse` reads.
     static let names: Set<String> = [
         "move", "click", "double", "drag", "scroll", "type", "press", "key", "focus", "open", "wait", "say", "ask",
-        "done", "point", "circle", "highlight", "arrow", "calendar", "gmail",
+        "done", "point", "circle", "highlight", "arrow", "calendar", "gmail", "volume",
     ]
 }
 

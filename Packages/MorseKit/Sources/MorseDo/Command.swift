@@ -28,6 +28,8 @@ public enum AgentCommand: Sendable, Equatable {
     case done(String?)
     /// The Mac's calendars, through EventKit rather than the screen.
     case calendar(CalendarStep)
+    /// The Mac's sound: no key reaches it from the background.
+    case volume(VolumeStep)
 
     /// The longest `wait` a line may ask for.
     public static let longestWait = 10_000
@@ -41,7 +43,7 @@ public enum AgentCommand: Sendable, Equatable {
     public var acts: Bool {
         switch self {
         case .move, .click, .double, .drag, .scroll, .type, .press, .pressControl, .typeInto, .focus: true
-        case .open, .wait, .say, .show, .ask, .done, .calendar: false
+        case .open, .wait, .say, .show, .ask, .done, .calendar, .volume: false
         }
     }
 
@@ -90,6 +92,7 @@ public enum AgentCommand: Sendable, Equatable {
         case .ask: "ask"
         case .done: "done"
         case .calendar: "calendar"
+        case .volume: "volume"
         }
     }
 }

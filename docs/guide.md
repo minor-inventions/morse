@@ -565,6 +565,10 @@ on screen. Morse tells which mail you use by whether the Mail app is running: wh
 it is, Morse takes Mail as your mail app and uses Gmail only when you say "Gmail"; while it
 isn't, every email request goes to Gmail.
 
+**The sound.** Say "turn the volume down a bit", "volume to thirty" or "mute the sound" and Morse sets
+your Mac's own sound output, whatever app is in front. An output with no volume of its own, as on
+many HDMI screens, you set on the device.
+
 **Asking how.** Ask how to do something ("how do I share this?", "where's the export
 button?") and Morse shows you instead of doing it: it circles, points at, highlights or draws
 an arrow to what to use on screen, one mark at a time, and answers in a sentence or two in the

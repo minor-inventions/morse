@@ -170,6 +170,8 @@ public enum PlannerPrompt {
         open "App"                     open an app, or bring it forward
         open "https://…"               open a web page in the default browser (or open example.com)
         open "mailto:…"                start an email draft (subject and body only)
+        volume up [N], volume down [N]   turn the Mac's sound up or down by N of 100 (10 if left out)
+        volume N, volume mute, volume unmute   set it from 0 to 100, or silence it; no key or button does this
         wait MS                        wait for the screen to change and settle, at most MS (up to 10000)
         say "text"                     tell the user something short
         point #N (or point X Y)        point at something, to show the user where

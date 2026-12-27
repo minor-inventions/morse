@@ -118,6 +118,12 @@ public struct DryRunExecutor: CommandExecutor {
             return "would move E\(event) to \(start)"
         case .calendar(.show(let event)):
             return "would open E\(event) in Calendar"
+        case .volume(let step):
+            switch step {
+            case .mute(let on): return on ? "would mute the sound" : "would unmute the sound"
+            case .by(let change): return "would change the volume by \(change)"
+            case .to(let level): return "would set the volume to \(level)"
+            }
         }
     }
 
