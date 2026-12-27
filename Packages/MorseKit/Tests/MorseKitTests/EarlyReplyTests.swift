@@ -13,13 +13,19 @@ import Testing
 
     private struct Checker: LocalTextEngine {
         let label: String
-        var wait: Duration = .zero
+        /// Never answers: only cancelling ends it.
+        var stalls = false
         var isInstalled: Bool { true }
         func prewarm() async {}
         func generate(instructions: String, prompt: String, limit: Int, receive: @escaping @Sendable (String) -> Void)
             async throws
         {
-            if wait > .zero { try await Task.sleep(for: wait) }
+            if stalls {
+                let (never, open) = AsyncStream<Void>.makeStream()
+                for await _ in never {}
+                open.finish()
+                try Task.checkCancellation()
+            }
             if label.isEmpty { throw URLError(.timedOut) }
             receive(label)
         }
@@ -34,13 +40,13 @@ import Testing
     }
 
     private func route(
-        _ text: String, label: String, wait: Duration = .zero, planner: any Planner = ScriptedPlanner(pieces: []),
+        _ text: String, label: String, stalls: Bool = false, planner: any Planner = ScriptedPlanner(pieces: []),
         talked: Bool = false, replies: @escaping @Sendable () -> Void
     ) async -> AssistantRequest.Destination {
         var history = RecentDictations()
         if talked { history.add("Name two fruits", app: "", answer: "Apple and pear.", steps: []) }
         return await AssistantRequest(text, entry: .chat, history: history.entries, planner: planner).resolve(
-            planner: planner, specialist: nil, engine: Checker(label: label, wait: wait),
+            planner: planner, specialist: nil, engine: Checker(label: label, stalls: stalls),
             applicationExists: { _ in true }, replies: replies)
     }
 
@@ -86,11 +92,11 @@ import Testing
             return "Hello"
         }
         let routing = Task {
-            await route("hmm so what about the second one", label: "answer", wait: .seconds(60)) {
+            await route("hmm so what about the second one", label: "answer", stalls: true) {
                 Task { @MainActor in reply.start() }
             }
         }
-        // The check is still asleep: only a reply asked for alongside it gets here.
+        // The check is still stalled: only a reply asked for alongside it gets here.
         for await _ in sent { break }
         routing.cancel()
         _ = await routing.value
