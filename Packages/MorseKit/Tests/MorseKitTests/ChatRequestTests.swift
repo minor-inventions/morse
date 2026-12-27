@@ -33,10 +33,12 @@ import Testing
 
     @Test("An ambiguous local app or file stays in the open card and out of history")
     func localQuestion() {
-        var request = Chat.Request(.task, "Open PDF Expert", id: 1, generation: 1, isLocal: true)
+        let desk = RequestDesk()
+        desk.begin(.task, "Open PDF Expert", isLocal: true)
         let question = "Which app or file should I open?"
-        #expect(request.follow(.finished(question), cardOpen: true) == nil)
-        #expect(Chat.turns(history: [], unsaved: request.unsaved).first?.reply == question)
+        desk.session.preview(.finished(question), choices: [])
+        #expect(desk.history.entries.isEmpty)
+        #expect(Chat.turns(history: [], unsaved: desk.request?.unsaved).first?.reply == question)
     }
 
     @Test("A question refused before it ran shows the full reason")
