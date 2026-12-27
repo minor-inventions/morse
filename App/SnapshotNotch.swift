@@ -6,6 +6,28 @@
     import os
 
     extension AppModel {
+        /// The New Year hat on the bottom pill's idle mark and on the notch's faces, light and dark.
+        func snapshotHat(_ save: (NSWindow, String) -> Void) async {
+            defer {
+                SpecialDays.shared.force(nil)
+                NSApp.appearance = nil
+                snapshotPillDone()
+            }
+            for (look, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
+                NSApp.appearance = appearance
+                SpecialDays.shared.force(nil)
+                let pill = snapshotPill(.idle, level: 0)
+                try? await Task.sleep(for: .milliseconds(400))
+                save(pill, "pill-idle" + look)
+                SpecialDays.shared.force(.newYear)
+                try? await Task.sleep(for: .milliseconds(400))
+                save(pill, "pill-idle-hat" + look)
+                // It dresses the notch itself, after the ordinary idle faces.
+                SpecialDays.shared.force(nil)
+                await snapshotNotch(look, save: save)
+            }
+        }
+
         /// Exercise the real notch window even on a Mac without a camera cutout.
         func snapshotNotch(_ look: String, save: (NSWindow, String) -> Void) async {
             guard let screen = NSScreen.main else { return }
@@ -36,7 +58,26 @@
             model.idle.lock(true, at: 0)
             try? await Task.sleep(for: .seconds(IdleMorse.Tuning.closing))
             await capture("asleep", on: tab)
+            SpecialDays.shared.force(.newYear)
+            await capture("asleep-hat", on: tab)
             model.idle.wake()
+            await capture("compact-hat", on: tab)
+            model.levels = [0.1, 0.5, 0.85, 0.3, 1, 0.65, 0.2]
+            for (name, pill) in [
+                ("listening-hat", Pill.listening), ("done-hat", .assistant(.ended(.done, "Turned on Do Not Disturb"))),
+            ] {
+                _ = model.stage.show(pill, landed: false)
+                await capture(name, on: tab)
+            }
+            _ = model.stage.show(
+                .assistant(.working("Checking your calendar for a time that works for everyone next week")),
+                landed: false)
+            await capture("working-hat", on: tab)
+            _ = model.stage.show(.copied("Let’s move the review to tomorrow morning", revision: false), landed: false)
+            await capture("copied-hat", on: tab)
+            _ = model.stage.show(.idle, landed: false)
+            SpecialDays.shared.force(nil)
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_HAT"] == "1" { return }
             _ = model.stage.hover(true)
             await capture("hover", on: tab)
             _ = model.stage.hover(false)

@@ -67,6 +67,11 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 Task { await model.speechModels.choose(speechModel) }
             }
             try? await Task.sleep(for: .seconds(2))
+            // `MORSE_SNAPSHOT_HAT=1`: just the New Year hat, on the bottom pill and in the notch.
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_HAT"] == "1" {
+                await model.snapshotHat { save($0, to: folder.appendingPathComponent("\($1).png")) }
+                return log.notice("snapshots done")
+            }
             let notchOnly = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_NOTCH"] == "1"
             if notchOnly || ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_COMPOSER"] == "1" {
                 await model.snapshotAssistant(composerOnly: !notchOnly, notchOnly: notchOnly) {
@@ -160,6 +165,11 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 try? await Task.sleep(for: .milliseconds(400))
                 save(panel, to: folder.appendingPathComponent("pill-\(name).png"))
             }
+            SpecialDays.shared.force(.newYear)
+            let hat = model.snapshotPill(.idle, level: 0)
+            try? await Task.sleep(for: .milliseconds(400))
+            save(hat, to: folder.appendingPathComponent("pill-idle-hat.png"))
+            SpecialDays.shared.force(nil)
             let idle = model.snapshotPill(.idle, level: 0)
             model.snapshotHover(true)
             try? await Task.sleep(for: .milliseconds(400))
