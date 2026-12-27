@@ -43,6 +43,56 @@ import Testing
         await #expect(throws: AssistantError.badKey) { try await refused.run { _ in } }
     }
 
+    private final class Ended: Sendable { let count = Mutex(0) }
+
+    /// Replies that say nothing for a while: the first `silent` forever, those after `slow` late.
+    private static func quiet(_ silent: Int, slow: Duration = .zero, ended: Ended = .init()) -> ScriptedPlanner {
+        let asked = Mutex(0)
+        return ScriptedPlanner(patience: .milliseconds(50)) { _ in
+            let number = asked.withLock { asked in
+                asked += 1
+                return asked
+            }
+            return AsyncThrowingStream { output in
+                let writing = Task {
+                    // timing-ok: how late the reply is, against a patience far shorter.
+                    try await Task.sleep(for: number <= silent ? .seconds(600) : slow)
+                    output.yield("done\n")
+                    output.finish()
+                }
+                output.onTermination = { reason in
+                    if case .cancelled = reason { ended.count.withLock { $0 += 1 } }
+                    writing.cancel()
+                }
+            }
+        }
+    }
+
+    @Test(
+        "A reply that never comes is given up and asked for again, without using up the turn", .timeLimit(.minutes(1)))
+    func silent() async throws {
+        let ended = Ended()
+        let planner = Self.quiet(1, ended: ended)
+        let run = AgentRun(task: "go", planner: planner, observer: FixedObserver(), executor: DryRunExecutor())
+        #expect(try await run.run { _ in } == .done(nil))
+        #expect(planner.asked.withLock { $0.count } == 2 && ended.count.withLock { $0 } == 1)
+    }
+
+    @Test("A model that thinks for longer than that gets the time it needs once asked again", .timeLimit(.minutes(1)))
+    func slow() async throws {
+        let planner = Self.quiet(0, slow: .milliseconds(400))
+        let run = AgentRun(task: "go", planner: planner, observer: FixedObserver(), executor: DryRunExecutor())
+        #expect(try await run.run { _ in } == .done(nil))
+        #expect(planner.asked.withLock { $0.count } == 2)
+    }
+
+    @Test("A model asked to think more is given longer")
+    func thinking() {
+        let efforts: [ThinkingEffort?] = [nil, .low, .medium, .high]
+        #expect(
+            efforts.map { Planners.patience(for: $0) } == [.seconds(20), .seconds(20), .seconds(120), .seconds(120)])
+    }
+
     @Test("A step that fails with a network error ends the run: it's never taken for a cut-off reply")
     func stepErrorIsNotCutOff() async throws {
         struct Offline: CommandExecutor {

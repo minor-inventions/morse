@@ -41,3 +41,13 @@ extension ModelSelection {
         }
     }
 }
+
+extension Planners {
+    /// Of 2,804 replies without extra thinking, 99% had a first step within 16 s. More thinking says nothing for longer.
+    static func patience(for effort: ThinkingEffort?) -> Duration {
+        switch effort {
+        case .medium, .high, .xhigh, .max: .seconds(120)
+        default: .seconds(20)
+        }
+    }
+}

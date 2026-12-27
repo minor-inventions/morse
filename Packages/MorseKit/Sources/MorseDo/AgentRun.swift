@@ -217,13 +217,14 @@ public struct AgentRun: Sendable {
         let (request, counts) = CacheCounts.attach(to: request)
         defer { counts.get().map(state.markTokens) }
         // Only the reply's own errors can be a cut-off: a step's error always ends the run.
-        let source = state.session?.plan(request) ?? planner.plan(request)
+        let source = state.session?.plan(request) ?? heard(planner.plan(request), waiting: state.waits)
         let replies = RunReplies.current
         var reply = (replies?.listen(source) ?? source).makeAsyncIterator()
         defer { replies?.stopListening() }
         reading: while true {
             let next: String?
             do { next = try await reply.next() } catch let error where state.session == nil && Self.cutOff(error) {
+                if error is Silent { state.waits = true }
                 return Reply(outcome: outcome, tally: tally, cut: error)
             }
             try Task.checkCancellation()
@@ -273,6 +274,8 @@ public struct AgentRun: Sendable {
         /// Commands that ran since the latest user message.
         var performed = 0
         var memo = Memo()
+        /// A reply took longer than the planner's `patience`: the ones after it may take as long as they need.
+        var waits = false
         var expecting: Expectation?  // A held `done … when "words"` (`AgentRun+Expect`).
         /// The planner read calendar events or opened Gmail: the trace leaves its words out.
         var mailOrCalendarRead = false

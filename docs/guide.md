@@ -962,8 +962,10 @@ between steps and the next look. It compares small grayscale images of that wind
 watching before taking the next display picture. When you switch apps or the window moves
 or closes, Morse checks the display instead. A turn interrupted by your correction gets
 another look.
-A reply that comes back empty or cut off before anything ran is
+A reply that comes back empty or cut off before anything ran, or says nothing for 20 seconds, is
 asked again, once until another step has run, except with Claude Code, which stops on an interrupted stream.
+With medium or higher thinking effort that's 120 seconds. It happens once per request: after that, a slow model
+gets the time it needs.
 After steps ran, an empty reply once that retry is used ends the request as failed ("The planner
 stopped replying"), never as done, since the task may or may not have finished. The planner is
 the assistant's model (Settings → Assistant): your ChatGPT plan or OpenAI, Anthropic or OpenRouter with your

@@ -6,6 +6,7 @@ struct OpenRouterPlanner: Planner {
     let http: any HTTP
     let catalog: OpenRouterCatalog
     let effort: ThinkingEffort?
+    var patience: Duration { Planners.patience(for: effort) }
     var provider: String { CleanupProvider.openRouter.name }
 
     func warm() async -> Duration? {
