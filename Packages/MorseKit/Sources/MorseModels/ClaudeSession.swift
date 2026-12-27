@@ -55,7 +55,7 @@ final class ClaudeSession {
             let response = message["response"] as? Object, response["request_id"] as? String == subtype
         else { throw CLIError.incompatible }
         if model != nil, response["subtype"] as? String == "error" {
-            throw failure(response["error_code"] as? String ?? "")
+            throw ClaudeReply.failure(response["error_code"] as? String ?? "")
         }
         guard response["subtype"] as? String == "success", let info = response["response"] as? Object else {
             throw CLIError.incompatible
@@ -187,7 +187,7 @@ struct ClaudeReply {
         }
     }
 
-    private static func failure(_ error: String) -> any Error {
+    fileprivate static func failure(_ error: String) -> any Error {
         switch error {
         case "authentication_failed", "auth_failed", "oauth_org_not_allowed", "verification_required",
             "cloud_credential_error":
