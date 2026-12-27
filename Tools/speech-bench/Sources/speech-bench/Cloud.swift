@@ -48,6 +48,7 @@ struct CloudResults: Codable {
 }
 
 func cloud(_ arguments: [String]) async throws {
+    try Catalog.validateRehearsal()
     var rest = arguments[...]
     var speechIds = Catalog.speech.map(\.id)
     var voiceIds = Catalog.voices.map(\.id)
@@ -146,7 +147,7 @@ func cloud(_ arguments: [String]) async throws {
     for entry in Catalog.speech where speechIds.contains(entry.id) {
         guard let key = found[entry.account.id] else { continue }
         print("\n— \(entry.id): \(entry.what)")
-        let transcriber = entry.make(key, terms)
+        let transcriber = try entry.make(key, terms)
         measurements += try await measureSpeech(entry.id, clips: clips, runs: runs, starter: starter, names: names) {
             try await transcriber.transcribe($0.samples)
         }

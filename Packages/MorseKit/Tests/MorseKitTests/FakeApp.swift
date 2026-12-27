@@ -44,7 +44,7 @@ final class SlowClock: Sleeper {
 /// `AccessibilityControls` are real.
 final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
     enum Call: Equatable {
-        case frame, label, value, count, focused, selection, window, cover, keys
+        case activeField, frame, label, value, count, focused, selection, window, cover, keys
         case press, focus, setValue, select
         case look, settle, countdown
     }
@@ -169,7 +169,7 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
         return Sight(app: "Notes", pid: 42, controls: controls, handles: kept)
     }
 
-    private var system: AccessibilityCalls {
+    var system: AccessibilityCalls {
         AccessibilityCalls(
             frame: { element in self.reads(.frame) { Self.frame(Self.number(element)) } },
             label: { element in
@@ -179,6 +179,10 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
             },
             kind: { element in
                 (self.textAreaNumber == Self.number(element) ? kAXTextAreaRole : kAXTextFieldRole, false)
+            },
+            focusedElement: { pid in
+                guard pid == 42 else { return nil }
+                return self.reads(.activeField) { self.state.withLock { $0.focused.map(Self.handle) } }
             },
             focused: { element in
                 self.reads(.focused) { self.state.withLock { $0.focused == Self.number(element) } }
@@ -285,7 +289,15 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
         case .refused(let refusal): throw refusal
         }
     }
-    func press(_ chord: KeyChord, pid: Int32?) async throws { try post(chord.written) }
+    func press(_ chord: KeyChord, pid: Int32?) async throws {
+        try post(chord.written)
+        if chord.written == "cmd+a" {
+            state.withLock { state in
+                guard let number = state.focused else { return }
+                state.selection = CFRange(location: 0, length: state.values[number, default: ""].utf16.count)
+            }
+        }
+    }
 
     func hit(at point: CGPoint) async -> ScreenReader.Hit? { nil }
     func focus(pid: Int32) async -> ScreenReader.Hit? {

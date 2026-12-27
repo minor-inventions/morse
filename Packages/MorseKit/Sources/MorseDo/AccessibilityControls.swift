@@ -17,6 +17,8 @@ public protocol ControlActing: Sendable {
     func selectAll(_ number: Int, in observation: Sight) async throws -> Bool
     /// Whether this exact field has focus and is still empty after taking focus.
     func readyForTyping(_ number: Int, in observation: Sight) async throws -> Bool
+    /// Confirm this exact field and its contents immediately before sending keys.
+    func canType(_ number: Int, in observation: Sight, requireSelection: Bool) throws -> Bool
     /// Whether the field reads as `text` now.
     func holds(_ number: Int, _ text: String, in observation: Sight) async throws -> Bool
     /// The options of the menu it just opened, closed again; nil when a press opened none.
@@ -26,6 +28,7 @@ public protocol ControlActing: Sendable {
 }
 
 extension ControlActing {
+    public func canType(_ number: Int, in observation: Sight, requireSelection: Bool) throws -> Bool { false }
     public func options(_ number: Int, in observation: Sight) async throws -> [String]? { nil }
     public func choose(_ number: Int, _ option: String, in observation: Sight) async throws {
         throw StepRefusal("#\(number) has no menu to choose from here")
@@ -157,6 +160,23 @@ public struct AccessibilityControls: ControlActing {
             throw StepRefusal("unable to confirm this field is empty. Do not repeat the same edit. Ask for help.")
         }
         return trimmed(value).isEmpty
+    }
+
+    public func canType(_ number: Int, in observation: Sight, requireSelection: Bool) throws -> Bool {
+        let element = try handle(number, observation)
+        guard let pid = observation.pid, let control = observation.control(number), !control.secure,
+            let kind = calls.kind(element), !kind.secure, SafetyGate.textRoles.contains(kind.role)
+        else { return false }
+        if requireSelection {
+            var all = CFRange(location: 0, length: (control.value ?? "").utf16.count)
+            guard let expected = AXValueCreate(.cfRange, &all),
+                let selected = calls.value(element, kAXSelectedTextRangeAttribute), CFEqual(selected, expected)
+            else { return false }
+        }
+        guard let current = try fieldValue(element, number: number), current == (control.value ?? ""),
+            let focused = calls.focusedElement(pid), CFEqual(focused, element)
+        else { return false }
+        return true
     }
 
     public func holds(_ number: Int, _ text: String, in observation: Sight) async throws -> Bool {

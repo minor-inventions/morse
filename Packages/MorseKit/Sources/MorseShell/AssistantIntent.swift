@@ -2,6 +2,7 @@ import Foundation
 import MorseDo
 import MorseModels
 import MorseSearch
+import Synchronization
 
 /// Shared policy for typed and spoken requests. The local classifier can see
 /// one recent user request. It has no tools, model replies or observations.
@@ -147,6 +148,7 @@ public enum AssistantIntent: String, Equatable, Sendable {
     ) async -> Self {
         guard !Task.isCancelled else { return .clarify }
         let destination = IntentPrior.creationDestination(text)
+        let verifying = Mutex(false)
         let result: Self? =
             text.utf8.count <= 4096
             ? await TaskIntent.bounded(.seconds(3)) {
@@ -179,6 +181,7 @@ public enum AssistantIntent: String, Equatable, Sendable {
                         prior == .clarify || prior == .act || prior == .local,
                         action.canReconsider
                     {
+                        verifying.withLock { $0 = true }
                         return await verifyTask(text, engine: engine)
                     }
                     // A standalone answer cannot see an explicitly referenced
@@ -210,12 +213,16 @@ public enum AssistantIntent: String, Equatable, Sendable {
                 return resolve(prediction, text: text, context: context, prior: prior, destination: checked)
             } : nil
         guard !Task.isCancelled else { return .clarify }
-        // A timeout during verification must not fall through to a screen read.
-        if result == nil {
-            let evidence = ActionEvidence(text)
-            if evidence.scoped != nil || (evidence.canReconsider && prior == .clarify) { return .clarify }
-        }
-        return result ?? resolve(nil, text: text, context: context, prior: prior, destination: destination)
+        if let result { return result }
+        return fallback(text, context: context, prior: prior, verifying: verifying.withLock { $0 })
+    }
+
+    static func fallback(_ text: String, context: Context, prior: IntentPrior, verifying: Bool) -> Self {
+        // Once an operation is being verified, a deadline cannot turn it into a screen read.
+        if verifying { return .clarify }
+        let evidence = ActionEvidence(text)
+        if evidence.scoped != nil || (evidence.canReconsider && prior == .clarify) { return .clarify }
+        return resolve(nil, text: text, context: context, prior: prior)
     }
 
     private static func verifyTask(_ text: String, engine: (any LocalTextEngine)?) async -> Self {

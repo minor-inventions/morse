@@ -36,12 +36,22 @@ if [[ $xcode != "$caller_xcode" ]]; then
     exit 75
 fi
 
+# Keep the guard outside the replaceable directory. flock belongs to the open file
+# description shared with this shell and is released on close, even after a crash.
+guard() {
+    exec 9>>"$base/lock.guard" || return 1
+    python3 -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX)'
+}
+
 job_label=""
 owned=0
 cleanup() {
     [[ -n $job_label ]] && launchctl bootout "gui/$(id -u)/$job_label" 2>/dev/null
     git -C "$repo" update-ref -d "refs/check/$id" 2>/dev/null
-    ((owned)) && rm -rf "$lock"
+    if ((owned)) && guard; then
+        rm -rf "$lock"
+        exec 9>&-
+    fi
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
@@ -49,23 +59,34 @@ trap 'exit 130' INT TERM HUP
 # Wait for any check already running. The lock is a folder (mkdir is atomic) holding the
 # runner's pid, the host's boot time and whose check it is. A lock whose runner is gone
 # (killed, or from before a restart, when its pid may belong to something else now) is
-# stale. It's taken over by renaming it away first, which only one waiter can do.
-boot=$(sysctl -n kern.boottime | sed 's/.*sec = \([0-9]*\).*/\1/')
+# stale. Serialize inspection, takeover and publication so a delayed waiter can
+# never act on an earlier owner's pid. Release the guard before waiting on stdin.
+boot=$(sysctl -n kern.boottime | sed 's/.*sec = \([0-9]*\).*/\1/') || exit 75
 waiting_for=""
-while ! mkdir "$lock" 2>/dev/null; do
-    holder=$(cat "$lock/pid" 2>/dev/null)
-    holder_boot=$(cat "$lock/boot" 2>/dev/null)
-    stale=0
-    if [[ -n $holder ]]; then
-        [[ $holder_boot != "$boot" ]] || ! kill -0 "$holder" 2>/dev/null && stale=1
-    elif [[ -n $(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null) ]]; then
-        stale=1 # made, then its runner died before writing its pid
+while true; do
+    guard || exit 75
+    if [[ -d $lock ]]; then
+        holder=$(cat "$lock/pid" 2>/dev/null)
+        holder_boot=$(cat "$lock/boot" 2>/dev/null)
+        if [[ -n $holder ]]; then
+            if [[ $holder_boot != "$boot" ]] || ! kill -0 "$holder" 2>/dev/null; then
+                rm -rf "$lock" || exit 75
+            fi
+        elif [[ -n $(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null) ]]; then
+            rm -rf "$lock" || exit 75 # died before writing its pid
+        fi
     fi
-    if ((stale)); then
-        mv "$lock" "$lock.stale.$$" 2>/dev/null && rm -rf "$lock.stale.$$"
-        continue
+    if [[ ! -d $lock ]]; then
+        mkdir "$lock" || exit 75
+        echo "$boot" >"$lock/boot" &&
+            echo $$ >"$lock/pid" &&
+            echo "$who" >"$lock/who" || exit 75
+        exec 9>&-
+        owned=1
+        break
     fi
     owner=$(cat "$lock/who" 2>/dev/null)
+    exec 9>&-
     if [[ -n $owner && $owner != "$waiting_for" ]]; then
         echo "check host: waiting for $owner's check on $host"
         waiting_for=$owner
@@ -73,10 +94,6 @@ while ! mkdir "$lock" 2>/dev/null; do
     waited=$SECONDS
     if ! read -r -t 5 _ && ((SECONDS - waited < 3)); then exit 130; fi
 done
-echo "$boot" >"$lock/boot"
-echo $$ >"$lock/pid"
-echo "$who" >"$lock/who"
-owned=1
 # A runner that was killed outright may have left its check running.
 launchctl bootout "gui/$(id -u)/fyi.savi.morse.check" 2>/dev/null
 

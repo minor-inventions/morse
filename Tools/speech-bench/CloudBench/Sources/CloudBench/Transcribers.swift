@@ -104,8 +104,8 @@ public struct OpenAICompatibleTranscriber: Transcriber {
 // MARK: - ElevenLabs Scribe
 
 /// ElevenLabs' `enable_logging=false` (Zero Retention Mode) is for enterprise accounts only,
-/// and its docs don't say what others get. Every ElevenLabs call tries it first; if that
-/// fails, the call runs once more with logging on, and the result's note says so.
+/// and its docs don't say what others get. Only an explicit refusal permits a retry
+/// with logging on. A failed socket handshake alone gives us no provider code.
 /// Once refused, later calls through the same adapter skip straight to logging on.
 final class Logging: Sendable {
     private let refusal = Mutex<String?>(nil)
@@ -113,6 +113,7 @@ final class Logging: Sendable {
     func fallback<T>(
         _ run: (_ logging: Bool) async throws -> T, note: (inout T, String) -> Void
     ) async throws -> T {
+        try Task.checkCancellation()
         if let reason = refusal.withLock({ $0 }) {
             var value = try await run(true)
             note(&value, reason)
@@ -120,8 +121,10 @@ final class Logging: Sendable {
         }
         do {
             return try await run(false)
-        } catch {
-            guard var value = try? await run(true) else { throw error }
+        } catch let error as CloudFailure where error.refusedZeroRetention {
+            try Task.checkCancellation()
+            var value = try await run(true)
+            try Task.checkCancellation()
             let reason = "ran with logging on: enable_logging=false failed (\(error))"
             refusal.withLock { $0 = reason }
             note(&value, reason)
@@ -250,8 +253,11 @@ public struct ScribeLive: Transcriber {
                 return HeardRun(
                     text: text, finalMs: end.ms(to: at), connectMs: connect, firstMs: first.map { clipStart.ms(to: $0) })
             default:
-                if reply["error"] != nil || type.contains("error") || type.contains("exceeded") {
-                    throw CloudFailure("ElevenLabs Scribe Live: \(type): \(reply["error"] ?? "")")
+                let code = reply["code"] as? String ?? type
+                if code == CloudFailure.retentionRefusal || reply["error"] != nil
+                    || type.contains("error") || type.contains("exceeded")
+                {
+                    throw CloudFailure("ElevenLabs Scribe Live: \(type): \(reply["error"] ?? "")", providerCode: code)
                 }
             }
         }

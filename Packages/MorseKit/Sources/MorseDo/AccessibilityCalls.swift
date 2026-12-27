@@ -35,6 +35,11 @@ struct AccessibilityCalls: Sendable {
     var label: @Sendable (AXUIElement) -> String? = { AppControls.label(of: $0) }
     var kind: @Sendable (AXUIElement) -> (role: String, secure: Bool)? = { ScreenReader.kind(of: $0) }
     /// Nil when the control doesn't answer.
+    var focusedElement: @Sendable (Int32) -> AXUIElement? = { pid in
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.25)
+        return ScreenReader.element(app, kAXFocusedUIElementAttribute)
+    }
     var focused: @Sendable (AXUIElement) -> Bool? = { ScreenReader.Attributes($0, [kAXFocusedAttribute])?.focused }
     /// Nil when the control doesn't answer.
     var value: @Sendable (AXUIElement, String) -> CFTypeRef? = { element, attribute in

@@ -24,9 +24,10 @@ fi
 dir="$HOME/Library/Caches/fyi.savi.morse"
 lock="$dir/app.lock"
 mkdir -p "$dir"
-me="$(git rev-parse --show-toplevel 2>/dev/null || pwd): ${args[*]}"
+me="$(git rev-parse --show-toplevel 2>/dev/null || pwd): ${args[0]##*/}"
 
-holder() { cat "$lock/holder" 2>/dev/null || echo "unknown"; }
+# Older checkouts put private command arguments in "holder". Never read it.
+holder() { cat "$lock/holder.safe" 2>/dev/null || echo "unknown"; }
 holder_alive() {
     local pid
     pid=$(cat "$lock/pid" 2>/dev/null) || return 0 # just made, note not written yet
@@ -52,7 +53,7 @@ until mkdir "$lock" 2>/dev/null; do
     waited=$((waited + 1))
 done
 echo "$$" >"$lock/pid"
-echo "$me" >"$lock/holder"
+echo "$me" >"$lock/holder.safe"
 trap 'rm -rf "$lock"' EXIT
 trap 'exit 130' INT TERM
 # Keeps the display and the Mac awake while the command drives Morse: an idle pause (live-test's

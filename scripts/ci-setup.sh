@@ -47,5 +47,10 @@ export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
 if (($#)); then brew install "$@"; fi
 
 if [[ $metal == true ]] && ! xcrun -sdk macosx metal --version >/dev/null 2>&1; then
-    xcodebuild -downloadComponent MetalToolchain
+    # A transient download failure can otherwise force a whole merge group to run again.
+    if ! xcodebuild -downloadComponent MetalToolchain; then
+        echo "::warning::Metal download failed. Retrying once in 10 seconds."
+        sleep 10
+        xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
+    fi
 fi

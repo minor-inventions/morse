@@ -14,7 +14,19 @@ set -euo pipefail
 source=$1 main=$2 last=${3:-}
 app=(. ':(exclude)docs' ':(exclude)research' ':(exclude).agents' ':(exclude).claude'
      ':(exclude).out-of-scope' ':(exclude)evals' ':(exclude)Tools' ':(exclude)iPhone' ':(exclude,glob)**/*.md'
-     ':(exclude)LICENSE')
+     ':(exclude)LICENSE'
+     # Review, checks and development harnesses. Keep shared setup, signing,
+     # beta/stable workflows and unknown paths eligible for a release.
+     ':(exclude).github/workflows/checks.yml' ':(exclude).github/workflows/warm.yml'
+     ':(exclude).github/workflows/auto-merge.yml' ':(exclude).github/workflows/pr-ready.yml'
+     ':(exclude).github/workflows/readme.yml' ':(exclude).github/workflows/greptile.yml'
+     ':(exclude)greptile.json' ':(exclude).github/actions/check-stage'
+     ':(exclude)scripts/check.sh' ':(exclude)scripts/checks-scope.sh' ':(exclude)scripts/test-checks-scope.sh'
+     ':(exclude)scripts/ci-mtimes.py' ':(exclude)scripts/ci-rebuild.sh' ':(exclude)scripts/ci-trim-packages.sh'
+     ':(exclude)scripts/test-ci-trim-packages.sh' ':(exclude)scripts/test-guardrails.sh'
+     ':(exclude)scripts/check_readme.py' ':(exclude)scripts/test_check_readme.py'
+     ':(exclude)scripts/live-do' ':(exclude)scripts/live-test' ':(exclude)scripts/relaunch.sh'
+     ':(exclude)scripts/app-lock.sh')
 
 ship() { echo "ship=$1"; echo "beta: $2" >&2; exit 0; }
 

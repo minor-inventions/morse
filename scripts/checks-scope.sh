@@ -9,19 +9,18 @@
 #   scripts/checks-scope.sh since <commit> <later commit>   whether code changed in between
 #                                                           (warm.yml)
 #
-# Static always runs. On a pull request, for quick feedback, tests and build skip when only docs
-# changed since its base, and the scripts' own tests skip when only the app, its packages and
-# docs changed (they test scripts/, the git hook and project.yml). The merge queue runs
-# everything on exactly what will land on main, so nothing reaches main unchecked.
+# Static guards always run. PRs skip Mac builds for unrelated paths and run the
+# scripts' own tests when their inputs could change. The queue checks everything.
 set -euo pipefail
 
 event=$1 base=${2:-} later=${3:-HEAD}
-# Paths that never reach the app or its tests (warm.yml's paths-ignore lists the same).
-docs=(. ':(exclude)docs' ':(exclude).agents' ':(exclude).out-of-scope' ':(exclude,glob)**/*.md')
+# Inputs outside both Mac builds and the script fixtures. Keep warm.yml in sync.
+standalone=(. ':(exclude)docs' ':(exclude).agents' ':(exclude).out-of-scope' ':(exclude,glob)**/*.md'
+            ':(exclude)research' ':(exclude)iPhone' ':(exclude)Tools')
 
 # What the scripts' own tests never read: the app, its packages (scripts/boundaries.py checks
 # MorseKit's manifest itself) and docs.
-app=("${docs[@]}" ':(exclude)App' ':(exclude)Packages')
+app=("${standalone[@]}" ':(exclude)App' ':(exclude)Packages')
 
 scope() { echo "code=$1"; echo "checks: $2" >&2; }
 # Nothing in the pathspecs given (what they exclude doesn't count) changed from base to later.
@@ -31,7 +30,7 @@ unchanged() {
     [[ -n $base ]] && git cat-file -e "$base^{commit}" 2>/dev/null &&
         changed=$(git diff --name-only --no-renames "$base...$later" -- "$@") && [[ -z $changed ]]
 }
-docs_only() { unchanged "${docs[@]}"; }
+standalone_only() { unchanged "${standalone[@]}"; }
 
 case $event in
 merge_group)
@@ -39,20 +38,25 @@ merge_group)
     echo "scripts=true"
     ;;
 pull_request)
-    if docs_only; then
-        scope false "only docs changed since the base, so tests and build skip (the merge queue runs them)"
+    if standalone_only; then
+        scope false "only docs or standalone files changed, so tests and build skip (the merge queue runs them)"
+    elif unchanged "${standalone[@]}" ':(exclude)scripts/live-do' ':(exclude)scripts/live-test' \
+        ':(exclude)scripts/release.sh' ':(exclude)scripts/beta_publish.py' ':(exclude)scripts/test-beta-publish.py' \
+        ':(exclude).github/workflows/beta.yml' ':(exclude).github/workflows/stable.yml' \
+        ':(exclude).github/workflows/auto-merge.yml' ':(exclude).github/workflows/pr-ready.yml'; then
+        scope false "only release, automation or live harness files changed; static still runs script tests"
     else
         scope true "the change touches code"
     fi
     if unchanged "${app[@]}"; then
         echo "scripts=false"
-        echo "checks: only the app, its packages or docs changed, so the scripts' own tests skip (the merge queue runs them)" >&2
+        echo "checks: no script fixture inputs changed, so the scripts' own tests skip (the merge queue runs them)" >&2
     else
         echo "scripts=true"
     fi
     ;;
 since)
-    if docs_only; then scope false "no code changed from ${base:0:8} to $later"; else scope true "code changed from ${base:0:8} to $later"; fi
+    if standalone_only; then scope false "no code changed from ${base:0:8} to $later"; else scope true "code changed from ${base:0:8} to $later"; fi
     ;;
 *) echo "checks-scope: unknown event $event" >&2; exit 2 ;;
 esac
