@@ -267,7 +267,7 @@ extension DoCoordinator {
                     return await visuals.respond(
                         text, entry: entry, context: context, history: history, planner: followUp,
                         conversation: conversation, selectedPart: selectedPart,
-                        editing: route == .edit ? revision : nil, resolvedRoute: route,
+                        retry: route == .edit ? revision : nil, resolvedRoute: route,
                         allowed: allowed,
                         trace: trace, preview: preview)
                 }

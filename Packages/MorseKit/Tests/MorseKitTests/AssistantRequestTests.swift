@@ -146,7 +146,7 @@ extension AssistantRequestTests {
         func render(_ revision: UUID?) async -> VisualSession.Result {
             await session.respond(
                 text, entry: .chat, context: incoming.context.visual, history: history, planner: planner,
-                conversation: conversation, editing: revision, resolvedRoute: route, allowed: { true })
+                conversation: conversation, retry: revision, resolvedRoute: route, allowed: { true })
         }
         #expect(await render(UUID()) == .route(.clarify))
         #expect(planner.asked.withLock { $0.isEmpty })
