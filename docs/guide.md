@@ -410,9 +410,10 @@ when it starts transcribing, so switching while you’re still speaking can affe
 If another model is in use, Morse saves the mode for the next time you use Ultra.
 
 If your connection drops while Cohere Nano, Gemma 4 E2B or EmbeddingGemma 2 downloads, Morse
-picks the file up where it stopped, up to five times. After that, or if you quit Morse,
-**Retry** or **Download** continues from what arrived. That part waits in macOS’s temporary
-folder, which macOS clears after about three days. **Cancel** deletes it.
+picks the file up where it stopped. If the connection stays down for about ten seconds, or
+goes silent for a minute, the download fails. **Retry**, or **Download** after you quit Morse,
+continues from what arrived. That part waits in macOS’s temporary folder. **Cancel** deletes it,
+and Morse deletes one left for two days when it next opens or downloads a model.
 
 Open the **•••** menu to delete a download or open its source on Hugging Face in your browser.
 Switch away from a model first.

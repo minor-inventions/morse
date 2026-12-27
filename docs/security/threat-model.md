@@ -273,9 +273,11 @@ only on request) is downloaded by Morse itself (`ModelDownload` in MorseModels),
 five files from `huggingface.co/mlx-community/cohere-transcribe-2.0-nano-8bit` at a pinned
 commit, into `~/Library/Application Support/Morse/Models`. It sends no token and
 no cookies, and follows redirects only to Hugging Face's own hosts (`*.hf.co`). After a dropped connection it asks
-huggingface.co again for the rest of the file, at most five times a file. The part that arrived is
-kept in the user's temporary folder, never in the model's folder, and isn't trusted: the finished
-file gets the same hash check, and one that fails is deleted whole. FluidAudio 0.18.4 lists the
+huggingface.co again for the rest of the file, at most five times without real progress. The part
+that arrived is kept in Morse's own folder inside the user's temporary folder, never in the model's
+folder, and isn't trusted: the finished file gets the same hash check, and one that fails is deleted
+whole. Morse deletes parts older than two days or from a commit it no longer pins
+(`PartialFile.removeStale`). FluidAudio 0.18.4 lists the
 repo's files through the Hugging Face API and checks each downloaded file against the
 SHA-256 (LFS) or Git blob hash that listing gives (`ModelCache.hasMatchingContent` in
 FluidAudio). Morse also pins each repo to one commit and checks every file

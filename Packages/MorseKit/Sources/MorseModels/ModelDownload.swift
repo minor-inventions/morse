@@ -33,8 +33,17 @@ public struct ModelDownload: Sendable {
     struct Source: Sendable {
         var host = ModelDownload.huggingFace
         var follows: @Sendable (URL?) -> Bool = { ModelDownload.follows($0) }
-        var partials = FileManager.default.temporaryDirectory
-        var pause: @Sendable (Int) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
+        /// Its own folder, so cleaning up never goes through other apps' temporary files.
+        var partials = FileManager.default.temporaryDirectory.appending(
+            path: "Morse-downloads", directoryHint: .isDirectory)
+        var session = ModelDownload.session
+        var pause: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+        var free: @Sendable (URL) -> Int? = { ModelDownload.freeSpace(at: $0) }
+        /// A request that hears nothing for this long has stalled.
+        var stall: TimeInterval = 30
+        /// No new try after this much silence in all since the last real progress. With `stall`, a dead connection
+        /// fails in about a minute.
+        var patience: Duration = .seconds(45)
     }
 
     public init(repo: String, revision: String, files: [File]) {
@@ -50,10 +59,10 @@ public struct ModelDownload: Sendable {
 
     /// Fetches every file into `folder`, replacing what's there. `progress` gets 0...1 by
     /// bytes and never goes down. A file lands under its own name only once it's all there.
-    /// A dropped connection is picked up where it stopped, up to `waits.count` times a file.
-    /// If that isn't enough, or Morse quits, what arrived waits in the temporary folder for
-    /// the next try; macOS clears it after about three days. Cancelling the task stops the
-    /// download and leaves no half file behind.
+    /// A dropped connection is picked up where it stopped, as long as bytes keep coming (see
+    /// `fetch`). When they don't, or Morse quits, what arrived waits in the temporary folder
+    /// for the next try, for `PartialFile.keptFor`. Cancelling the task stops the download and
+    /// leaves no half file behind.
     public func run(into folder: URL, progress: @escaping @Sendable (Double) -> Void) async throws {
         let total = max(1, files.reduce(0) { $0 + $1.size })
         let furthest = Mutex(0)
@@ -64,6 +73,9 @@ public struct ModelDownload: Sendable {
             }
             progress(Double(best) / Double(total))
         }
+        try FileManager.default.createDirectory(at: source.partials, withIntermediateDirectories: true)
+        let names = files.map { PartialFile.name(of: $0, revision: revision) }
+        _ = PartialFile.removeStale(in: source.partials, sparing: Set(names))
         var done = 0
         var arrived = false
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -79,8 +91,15 @@ public struct ModelDownload: Sendable {
         }
     }
 
-    /// Seconds before each retry of one file.
-    static let waits = [1, 2, 4, 8, 16]
+    /// Deletes what's left of failed downloads that are old, or from a commit not in
+    /// `revisions`. Returns how many files went.
+    public static func removeLeftovers(keeping revisions: Set<String>) -> Int {
+        PartialFile.removeStale(in: Source().partials, revisions: revisions)
+    }
+
+    /// Before each retry: at once, in case only that connection dropped, then long enough
+    /// (10 s in all) for Wi-Fi to come back after a Mac wakes.
+    static let waits: [Duration] = [.milliseconds(100), .seconds(1), .seconds(2), .seconds(3), .seconds(4)]
 
     /// The connection went away; the same request can work in a moment.
     static let transient: Set<URLError.Code> = [
@@ -88,15 +107,23 @@ public struct ModelDownload: Sendable {
         .dnsLookupFailed,
     ]
 
+    /// Retries start over each time another hundredth of the file has come, so a big file
+    /// survives many drops but a connection that brings next to nothing doesn't go on for ever.
     /// `arrived` says whether this run has had any bytes yet. Until it has, there's no
     /// connection to have dropped, so being offline fails at once.
     private func fetch(
         _ file: File, to target: URL, arrived: inout Bool, received: @escaping @Sendable (Int) -> Void
     ) async throws {
-        let name = "Morse-\(revision)-\(file.path.replacing("/", with: "_")).partial"
-        let partial = try PartialFile(named: name, in: source.partials)
+        let partial = try PartialFile(
+            named: PartialFile.name(of: file, revision: revision), in: source.partials)
         var retries = 0
+        var silent = Duration.zero
+        var counted = partial.size
         do {
+            // Said before downloading gigabytes that won't fit, not after.
+            if let free = source.free(source.partials), free < file.size - partial.size {
+                throw CocoaError(.fileWriteOutOfSpace)
+            }
             while true {
                 let start = partial.size
                 do {
@@ -106,9 +133,17 @@ public struct ModelDownload: Sendable {
                 } catch is PartialFile.Unusable {
                     // The next request asks for the whole file, so this can't repeat by itself.
                     try partial.clear()
+                    counted = 0
                 } catch let error as URLError where Self.transient.contains(error.code) {
                     arrived = arrived || partial.size > start
-                    guard arrived, retries < Self.waits.count else { throw error }
+                    if partial.size - counted > file.size / 100 {
+                        (retries, silent, counted) = (0, .zero, partial.size)
+                    }
+                    silent += partial.takeQuiet()
+                    // A stall while connecting may pass. No network at all is plain to see.
+                    guard arrived || error.code == .timedOut, retries < Self.waits.count,
+                        silent < source.patience
+                    else { throw error }
                     try await source.pause(Self.waits[retries])
                     retries += 1
                 }
@@ -129,11 +164,11 @@ public struct ModelDownload: Sendable {
     ) async throws {
         if partial.size > file.size { try partial.clear() }
         if partial.size == file.size, file.size > 0 { return }
-        var request = URLRequest(url: url(of: file))
+        var request = URLRequest(url: url(of: file), timeoutInterval: source.stall)
         // Byte positions only mean something in the file itself, not in a compressed copy.
         request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
         if partial.size > 0 { request.setValue("bytes=\(partial.size)-", forHTTPHeaderField: "Range") }
-        let task = Self.session.dataTask(with: request)
+        let task = source.session.dataTask(with: request)
         let transfer = ModelTransfer(file: file, partial: partial, follows: source.follows, received: received)
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
@@ -160,6 +195,15 @@ public struct ModelDownload: Sendable {
             || host.hasSuffix(".hf.co")
     }
 
+    /// Free space for something the user asked for, counting what macOS would clear to make room.
+    static func freeSpace(at folder: URL) -> Int? {
+        let keys: Set<URLResourceKey> = [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]
+        guard let values = try? folder.resourceValues(forKeys: keys) else { return nil }
+        // The first is 0 on disks that can't tell.
+        return max(
+            Int(values.volumeAvailableCapacityForImportantUsage ?? 0), values.volumeAvailableCapacity ?? 0)
+    }
+
     /// No cookies, no cache, nothing kept between downloads.
     static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
@@ -167,7 +211,6 @@ public struct ModelDownload: Sendable {
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
         configuration.httpCookieAcceptPolicy = .never
-        configuration.timeoutIntervalForRequest = 60
         return URLSession(configuration: configuration)
     }()
 }
