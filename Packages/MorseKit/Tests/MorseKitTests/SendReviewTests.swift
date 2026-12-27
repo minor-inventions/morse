@@ -7,7 +7,7 @@ import Testing
 @testable import MorseDo
 
 @Suite struct SendReviewTests {
-    private final class Composer: CommandExecutor, DraftDestination, TargetReader {
+    final class Composer: CommandExecutor, DraftDestination, TargetReader {
         let isLive = true
         let attempts = Mutex<[SendReview.Draft]>([])
         let current: Mutex<SendReview.Draft?>
@@ -44,6 +44,7 @@ import Testing
         func submit(_ draft: SendReview.Draft, on sight: Sight) throws -> SendResult {
             LiveTrace.current?.delivery("attempt")
             attempts.withLock { $0.append(draft) }
+            if let replies = RunReplies.current { try #require(replies.claimAttempt(app: draft.app)) }
             if uncertain { throw StepRefusal("lost the reply", inputPosted: true) }
             return .sent
         }

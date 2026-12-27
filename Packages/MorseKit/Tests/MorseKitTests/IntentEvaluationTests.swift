@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 
+@testable import MorseDo
 @testable import MorseShell
 
 /// Synthetic only. Replay observed model mistakes on CI, including cold loads.
@@ -29,31 +30,104 @@ import Testing
         ]
         let live = ProcessInfo.processInfo.environment["MORSE_INTENT_EVAL"] == "1"
         var baseline = 0
-        var correct = 0
+        var score = Score()
         var falseReviews = 0
-        for item in cases {
-            let (request, recorded, milliseconds, expected) = item
+        var timeouts = 0
+        for (request, recorded, milliseconds, expected) in cases {
             let direct = AssistantIntent.direct(request, context: .drawing, entry: .chat)
             let prior = IntentPrior.choose(request, context: .drawing, entry: .chat)
-            let baselineRoute = direct ?? AssistantIntent.resolve(nil, text: request, context: .drawing, prior: prior)
-            if baselineRoute == expected { baseline += 1 }
+            let fallback = direct ?? AssistantIntent.resolve(nil, text: request, context: .drawing, prior: prior)
+            if fallback == expected { baseline += 1 }
             let route: AssistantIntent
+            let source: String
             if live {
+                let start = ContinuousClock.now
                 route = await AssistantIntent.route(request, context: .drawing, entry: .chat)
+                source = "live route \(start.duration(to: .now))"
             } else {
+                let late = direct == nil && milliseconds >= 3000
+                if late { timeouts += 1 }
                 route =
                     direct
                     ?? AssistantIntent.resolve(
-                        milliseconds < 3000 ? recorded : nil, text: request, context: .drawing, prior: prior)
+                        late ? nil : recorded, text: request, context: .drawing, prior: prior)
+                source =
+                    "recorded \(recorded) \(milliseconds)ms " + (direct != nil ? "direct" : late ? "timeout" : "used")
+                if request == "I'd love a sketch of a treehouse" {
+                    #expect(late && route == .clarify)
+                    #expect(AssistantIntent.resolve(recorded, text: request, context: .drawing, prior: prior) == .draw)
+                } else {
+                    #expect(route == expected, "\(request)")
+                }
             }
-            if route == expected { correct += 1 }
+            score.add(route == .clarify ? nil : route, expected: expected == .clarify ? nil : expected)
             if route == .review && expected != .review { falseReviews += 1 }
-            if !live && route != expected {
-                #expect(route == .clarify && milliseconds >= 3000)
+            print("Intent | \(request) | \(source) | expected \(expected) got \(route)")
+        }
+        print("Rules \(baseline), combined \(score.correct) of \(cases.count), false reviews \(falseReviews)")
+        print("Intent | \(score) | " + (live ? "timeout status unavailable" : "recorded timeouts \(timeouts)"))
+        #expect(falseReviews == 0)
+        if !live { #expect(score.correct > baseline) }
+    }
+
+    @Test func scoreControls() {
+        var score = Score()
+        score.add(2, expected: 1)
+        score.add(1, expected: nil)
+        score.add(nil, expected: 1)
+        #expect(score.correct == 0 && score.wrong == 2 && score.missed == 1)
+        score.add(1, expected: 1)
+        score.add(nil as Int?, expected: nil)
+        #expect(score.selected == 1 && score.abstained == 1 && score.correct == 2)
+    }
+
+    /// One warmup and eleven timed passes over the same synthetic controls. Never execute the selection.
+    @Test func localTargets() {
+        let cases: [(String, Int?)] =
+            NamedPressTests.targets.map { ($0.0, $0.1) }
+            + NamedPressTests.abstentions.map { ($0, nil) }
+        let screen = NamedPressTests.mail
+        var score = Score()
+        var times: [Double] = []
+        for pass in 0...11 {
+            for (request, expected) in cases {
+                let start = ContinuousClock.now
+                let actual = NamedPress.control(request, on: screen)?.number
+                let elapsed = start.duration(to: .now)
+                #expect(actual == expected, "\(request)")
+                guard pass > 0 else { continue }
+                times.append(elapsed / .microseconds(1))
+                score.add(actual, expected: expected)
+                if pass == 1 {
+                    print(
+                        "NamedPress | \(request) | expected \(String(describing: expected)) got \(String(describing: actual))"
+                    )
+                }
             }
         }
-        print("Rules \(baseline), combined \(correct) of \(cases.count), false reviews \(falseReviews)")
-        #expect(falseReviews == 0)
-        if !live { #expect(correct > baseline) }
+        times.sort()
+        let p50 = times[(times.count - 1) / 2]
+        let p95 = times[(times.count * 95 - 1) / 100]
+        print("NamedPress | \(cases.count) cases x 11 | \(score) | measured µs p50 \(p50) p95 \(p95)")
+        #expect(score.correct == times.count)
+    }
+
+    private struct Score: CustomStringConvertible {
+        var selected = 0, abstained = 0, missed = 0, wrong = 0
+        var correct: Int { selected + abstained }
+
+        mutating func add<T: Equatable>(_ actual: T?, expected: T?) {
+            if let actual {
+                if actual == expected { selected += 1 } else { wrong += 1 }
+            } else if expected == nil {
+                abstained += 1
+            } else {
+                missed += 1
+            }
+        }
+
+        var description: String {
+            "selected \(selected), correct abstentions \(abstained), missed \(missed), wrong actions \(wrong)"
+        }
     }
 }
