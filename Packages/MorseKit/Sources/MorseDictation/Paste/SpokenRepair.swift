@@ -11,6 +11,11 @@ enum SpokenRepair {
 
     private static let cue =
         #"[, .]+(?:no|sorry|actually|i mean(?:t)?|or rather|scratch that|(?:wait[, ]+)?make (?:that|it))[, .]+"#
+    // Speech can omit both stops and capitals in "Text John. Sorry, Jane,
+    // can you call him?" Protect the request before looking for a shorter edit.
+    private static let directRequest = try! NSRegularExpression(
+        pattern: cue + #"(?:to )?[\p{L}’'-]+(?: and [\p{L}’'-]+)?,? (?:can|could|would|will|do|did|are|have) you\b"#,
+        options: .caseInsensitive)
     private static let day = #"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today)"#
     private static let number =
         "(?:"
@@ -38,7 +43,7 @@ enum SpokenRepair {
             ),
             (.calendar, #"\b("# + month + ")" + cue + "((?:early |late )?" + month + ")" + end),
             (
-                .literal,
+                .name,
                 #"\b(?:invite|ask|email) ("# + name + " and " + name + ")" + cue + "(" + name + " and " + name + ")"
                     + end
             ),
@@ -115,6 +120,7 @@ enum SpokenRepair {
     enum Resolution {
         case unmatched
         case unsafe
+        case separateClause
         case repaired(Edit)
     }
 
@@ -126,7 +132,7 @@ enum SpokenRepair {
     static func resolve(_ input: String) -> Resolution {
         guard input.utf16.count <= 2000, !input.contains(where: \.isNewline),
             !input.contains("“"), !input.contains("\""), !input.contains("‘")
-        else { return .unsafe }
+        else { return .unmatched }
         if let edit = spelling(input) { return .repaired(edit) }
         guard
             input.range(
@@ -134,6 +140,7 @@ enum SpokenRepair {
                 options: [.regularExpression, .caseInsensitive]) != nil
         else { return .unmatched }
         let all = NSRange(input.startIndex..., in: input)
+        if directRequest.firstMatch(in: input, range: all) != nil { return .separateClause }
         for (kind, regex) in patterns {
             guard let match = regex.firstMatch(in: input, range: all),
                 let old = Range(match.range(at: 1), in: input),
@@ -166,8 +173,9 @@ enum SpokenRepair {
             // A new sentence can also follow "sorry" or "actually". Keep
             // the existing comma aside in "I mean Priya, she owns that page".
             let continuation = input[new.upperBound...]
-            if no != nil || !continuation.hasPrefix(",") {
-                guard endsAlternative(kind, continuation) else { return .unsafe }
+            let inlineAside = no == nil && !gap.contains(".") && continuation.hasPrefix(",")
+            if !inlineAside, !endsAlternative(kind, continuation) {
+                return gap.contains(".") ? .separateClause : .unsafe
             }
             let suffix = String(input[new.upperBound...])
             if suffix.range(of: #"^, (?:no|actually|sorry|i mean)\b"#, options: [.regularExpression, .caseInsensitive])

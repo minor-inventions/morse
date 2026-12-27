@@ -269,7 +269,9 @@ public struct Pipeline: Sendable {
             result.inlineRequest = inline.request
             return result
         }
-        if allowsEdits, let repair = SpokenRepair.apply(text) {
+        let resolution = allowsEdits ? SpokenRepair.resolve(text) : .unmatched
+        if case .separateClause = resolution { return done(.paste(text)) }
+        if case .repaired(let repair) = resolution {
             var result = done(.paste(repair.text))
             result.beforeCorrection = repair.draft
             result.spelling = repair.spelling

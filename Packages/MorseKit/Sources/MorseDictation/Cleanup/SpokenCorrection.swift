@@ -79,7 +79,7 @@ extension MeaningGuard {
             let normalized = said.replacingCharacters(in: cue, with: "no")
             switch SpokenRepair.resolve(normalized) {
             case .repaired(let edit): return CleanupGate.content(in: edit.text) == reply
-            case .unsafe: return false
+            case .unsafe, .separateClause: return false
             case .unmatched: break
             }
             // A combined cue can follow an answer ("a refund, no, I mean we ...").
@@ -92,7 +92,13 @@ extension MeaningGuard {
             if length > 1, zip(old, new).count(where: { $0 != $1 }) == 1 {
                 // Repeating a unit ("five guests, no, six guests") doesn't
                 // authorize appending a predicate ("six guests will join").
-                let rest = after.dropFirst(length)
+                // Only the remainder of this sentence can be a predicate.
+                // Keep punctuation inside values like New.swift and items[1].
+                let tail = said[cue.upperBound...]
+                let stop = tail.firstMatch(of: #/[.!?](?=\s|$)/#)?.range.lowerBound ?? tail.endIndex
+                let sentence = CleanupGate.content(in: String(tail[..<stop])).dropFirst(after.startIndex)
+                guard sentence.starts(with: new) else { return false }
+                let rest = sentence.dropFirst(length)
                 return rest.isEmpty || SpokenRepair.endsPhrase(Substring(" " + rest.joined(separator: " ")))
             }
             guard length == 1, !numbers(in: old.joined()).isEmpty, !numbers(in: new.joined()).isEmpty else {

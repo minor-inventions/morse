@@ -110,6 +110,11 @@ private struct Replies: Cleanup {
     @Test(
         "Both cleanup paths accept explicit substitutions",
         arguments: [
+            ("Invite five guests, no, six guests. Send the invitations.", "Invite six guests. Send the invitations."),
+            (
+                "Invite five guests, no, six guests after lunch! Please confirm.",
+                "Invite six guests after lunch! Please confirm."
+            ),
             ("Invite five guests, no, six guests after lunch.", "Invite six guests after lunch."),
             ("Send it to New York, no, Paris.", "Send it to Paris."),
             ("Stop. New York, no, Paris.", "Stop. Paris."),
@@ -131,6 +136,16 @@ private struct Replies: Cleanup {
             speech: FixedSpeech(text: said), cleanup: Replies(reply: cleaned), skipsCleanText: false
         ).run(testTone, context: Context(), mode: .clean)
         #expect(result.outcome == .paste(cleaned))
+    }
+
+    @Test(arguments: [
+        "The label says \"urgent\". ", "Read the label.\n", String(repeating: "Read the label. ", count: 130),
+    ])
+    func outsideInlineLimits(prefix: String) async throws {
+        let said = prefix + "Send it to New York, no, Paris."
+        #expect(SpokenRepair.apply(said) == nil)
+        try await explicitSubstitutions(said: said, cleaned: prefix + "Send it to Paris.")
+        #expect(MeaningGuard.change(from: said, to: "Send it to Paris.") == .negation)
     }
 
     @Test(

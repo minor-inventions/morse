@@ -7,6 +7,9 @@ import Testing
 @Suite struct SpokenRepairTests {
     @Test(arguments: [
         ("Email Alex and text John, no, Jane.", "Email Alex and text Jane."),
+        ("Send it to Sarah, I mean Priya, she owns that page.", "Send it to Priya, she owns that page."),
+        ("Text John. Sorry, Jane.", "Text Jane."),
+        ("Reply to Alex, sorry, to Alexis, and copy the team.", "Reply to Alexis, and copy the team."),
         ("Message John, no, Jane after lunch.", "Message Jane after lunch."),
         ("Text John. No, Jane.", "Text Jane."),
         ("Book the flight for Monday. Scratch that, Tuesday.", "Book the flight for Tuesday."),
@@ -165,6 +168,20 @@ import Testing
         #expect(SpokenRepair.apply(words) == nil)
         #expect(MeaningGuard.change(from: words, to: badEdit) == .negation)
         #expect(!CleanupGate.keepsLocalContent(from: words, to: badEdit))
+        try await checkUnchanged(words, badEdit)
+    }
+
+    @Test(arguments: [
+        ("text John Sorry Jane can you call him instead", "John, sorry, Jane. Can you call him instead?"),
+        ("Text John, sorry, Jane, can you call him instead?", "Text Jane, can you call him instead?"),
+        ("Check with May, sorry, June, could you help?", "Check with June, could you help?"),
+        ("Text John. Sorry, Jane, can you call him instead?", "Text Jane, can you call him instead?"),
+        ("Email John. Actually, Jane, you can wait.", "Email Jane, you can wait."),
+        ("Check with May. Sorry, June, can you help?", "Check with June, can you help?"),
+        ("Invite John and Lee. Sorry, Jane and Sam, can you help?", "Invite Jane and Sam, can you help?"),
+    ])
+    func separateRequest(_ words: String, _ badEdit: String) async throws {
+        #expect(SpokenRepair.apply(words) == nil)
         try await checkUnchanged(words, badEdit)
     }
 
