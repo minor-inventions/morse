@@ -89,6 +89,7 @@ final class FakeCalendar: CalendarStore {
             guard let index = $0.events.firstIndex(where: { $0.id == event.id && $0.start == event.start }) else {
                 throw CalendarError.missing
             }
+            guard $0.events[index] == event else { throw CalendarError.changed }
             $0.events[index].start = start
             $0.events[index].end = end
             $0.events[index].allDay = allDay
@@ -98,7 +99,10 @@ final class FakeCalendar: CalendarStore {
         return moved
     }
 
-    func remove(_ id: String) async throws {
-        state.withLock { $0.events.removeAll { $0.id == id } }
+    func remove(_ event: CalendarEvent) async throws {
+        try state.withLock {
+            guard let index = $0.events.firstIndex(of: event) else { throw CalendarError.changed }
+            $0.events.remove(at: index)
+        }
     }
 }
