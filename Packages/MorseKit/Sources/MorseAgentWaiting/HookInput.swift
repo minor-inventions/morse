@@ -86,6 +86,12 @@ extension HookInput {
     /// terminal (someone typed the command), longer than `maxStdin`, or still open at the
     /// deadline: the arguments alone then decide. Never blocks past the deadline.
     public static func read(_ fd: Int32 = STDIN_FILENO, timeout: Duration = .milliseconds(500)) -> Data? {
+        read(fd, timeout: timeout, willWait: {})
+    }
+
+    /// `read`, calling `willWait` each time the pipe is drained and the read is about to wait,
+    /// so a test can close the writer exactly then instead of guessing with a sleep.
+    static func read(_ fd: Int32, timeout: Duration, willWait: () -> Void) -> Data? {
         guard isatty(fd) == 0 else { return nil }
         let deadline = ContinuousClock.now + timeout
         let flags = fcntl(fd, F_GETFL)
@@ -108,6 +114,7 @@ extension HookInput {
                 return tooLong ? nil : data
             } else if errno == EAGAIN || errno == EINTR {
                 // Wakes on hangup too: the next read then returns 0 and what came is kept.
+                willWait()
                 guard SignalSocket.wait(fd, for: Int16(POLLIN), until: deadline) else { return nil }
             } else {
                 return nil

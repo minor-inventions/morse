@@ -1,7 +1,8 @@
 import Foundation
-import MorseAgentWaiting
 import MorseCore
 import Testing
+
+@testable import MorseAgentWaiting
 
 /// Payloads shaped like the ones Claude Code 2.1.350 and Codex 0.178 write to a hook's stdin,
 /// with the private parts marked so a leak is easy to spot.
@@ -130,35 +131,48 @@ struct HookInputTests {
         #expect(signal(["--tool", "claude"], odd)?.session == nil)
     }
 
-    /// Runs `HookInput.read` on a pipe whose writer sends `payload`, waits `pause`, then
-    /// closes. The read starts first, so it drains the pipe and sees EAGAIN before the close.
-    func readPipe(_ payload: Data, pause: Duration) async throws -> Data? {
+    /// Runs `HookInput.read` on a pipe holding `payload` whose writer closes only once the
+    /// read has drained it and is about to wait, so the hangup has to wake the wait. A
+    /// separate thread closes it: no sleep, nothing that depends on how busy the machine is.
+    /// If the hangup didn't wake the wait, the read would give up at its deadline with nil.
+    func readUntilHangup(_ payload: Data) throws -> Data? {
         var ends: [Int32] = [0, 0]
         try #require(pipe(&ends) == 0)
         let (reader, writer) = (ends[0], ends[1])
         defer { close(reader) }
-        let read = Task.detached { HookInput.read(reader, timeout: .seconds(2)) }
-        payload.withUnsafeBytes { _ = write(writer, $0.baseAddress!, payload.count) }
-        // timing-ok: the pause is the case under test (a writer that closes after the reader caught up).
-        if pause > .zero { try await Task.sleep(for: pause) }
-        close(writer)
-        return await read.value
+        try #require(payload.withUnsafeBytes { write(writer, $0.baseAddress!, payload.count) } == payload.count)
+        let drained = DispatchSemaphore(value: 0)
+        let closer = Thread {
+            drained.wait()
+            close(writer)
+        }
+        closer.start()
+        var waits = 0
+        let data = HookInput.read(reader, timeout: .seconds(10)) {
+            waits += 1
+            if waits == 1 { drained.signal() }
+        }
+        #expect(waits >= 1)
+        return data
     }
 
-    @Test("Stdin closed after a pause keeps the payload: hangup ends the read, not the data")
-    func stdinClosedLate() async throws {
+    @Test("Stdin closed after the read caught up keeps the payload: hangup ends the read, not the data")
+    func stdinClosedLate() throws {
         let payload = HookPayload.json(["hook_event_name": "Stop", "session_id": "abc", "cwd": "/Users/someone/atlas"])
-        let start = ContinuousClock.now
-        let data = try await readPipe(payload, pause: .milliseconds(150))
+        let data = try readUntilHangup(payload)
         #expect(data == payload)
-        #expect(start.duration(to: .now) < .seconds(1))
         #expect(signal(["--tool", "claude"], data)?.state == .done)
     }
 
     @Test("Stdin closed right after writing keeps the payload")
-    func stdinClosedAtOnce() async throws {
+    func stdinClosedAtOnce() throws {
         let payload = HookPayload.json(["hook_event_name": "PermissionRequest", "cwd": "/Users/someone/atlas"])
-        let data = try await readPipe(payload, pause: .zero)
+        var ends: [Int32] = [0, 0]
+        try #require(pipe(&ends) == 0)
+        defer { close(ends[0]) }
+        try #require(payload.withUnsafeBytes { write(ends[1], $0.baseAddress!, payload.count) } == payload.count)
+        close(ends[1])
+        let data = HookInput.read(ends[0], timeout: .seconds(10)) { Issue.record("waited on a closed pipe") }
         #expect(data == payload)
         #expect(signal(["--tool", "claude"], data)?.state == .needsYou)
     }

@@ -162,14 +162,14 @@ public final class SignalListener: @unchecked Sendable {
         try Self.removeStale(url)
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)  // network-ok: a Unix domain socket on this Mac
         guard fd >= 0 else { throw .system(errno) }
-        // The socket is born 0600: no moment where another user could connect.
-        let mask = umask(0o177)
+        // No umask: it's the whole process's, so a folder another thread made meanwhile would
+        // come out 0600 and unusable. The socket can't be reached between bind and chmod anyway:
+        // connecting needs search permission on its folder, checked 0700 and ours above.
         let bound = withUnsafePointer(to: &address) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
                 bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
             }
         }
-        umask(mask)
         guard bound == 0, chmod(url.path, 0o600) == 0, listen(fd, 16) == 0, fcntl(fd, F_SETFL, O_NONBLOCK) == 0 else {
             let error = errno
             close(fd)
