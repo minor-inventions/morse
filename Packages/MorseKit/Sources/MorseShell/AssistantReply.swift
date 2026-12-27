@@ -5,7 +5,8 @@ import MorseModels
 /// say that a truthful answer needs a look, or that the user wants something done on the Mac.
 /// Asking grants nothing: Morse decides whether to look, and a look changes nothing
 /// (`SafetyGate.question`). The model decides what the user meant. It never writes the task: Morse
-/// runs the user's own words, and steps that send, delete or pay still wait on the countdown.
+/// runs the user's own words. Sending requires explicit approval of the current draft and its
+/// recipients. Deletions and payments still wait on a countdown.
 public enum AssistantReply: Equatable, Sendable {
     case text(String)
     /// The user is plainly asking about something on their Mac.
