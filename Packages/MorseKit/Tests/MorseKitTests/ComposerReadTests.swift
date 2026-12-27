@@ -1,6 +1,5 @@
 import ApplicationServices
 import Foundation
-import MorseDecide
 import Synchronization
 import Testing
 
@@ -101,16 +100,12 @@ import Testing
         arguments: ["press #1", "press return", "press cmd+return", "press cmd+shift+d"])
     func drive(line: String) async throws {
         let fake = FakeApp()
-        let mac = MacExecutor(input: fake, windows: fake, targets: fake, prompted: { false }, say: { _ in })
-        let executor = GatedExecutor(mac, gate: SafetyGate(decisions: Decisions(model: nil), targets: fake)) { _ in
-            Issue.record("No timed approval")
-            return true
-        }
         let button = AppControl(number: 1, role: "button", label: "Send", value: nil, frame: .zero)
         let sight = Sight(app: "Mail", pid: 42, controls: [button])
         await #expect(throws: SendResult.manual) {
-            try await executor.perform(AgentCommand.parse(line), on: sight)
+            try await fake.executor.perform(AgentCommand.parse(line), on: sight)
         }
+        #expect(fake.posted.isEmpty && fake.calls([.countdown]).isEmpty)
     }
 }
 
@@ -118,7 +113,7 @@ extension ComposerReadTests {
     @Test("Incomplete browser mail and ambiguous links cannot use a countdown")
     func browser() async throws {
         let fake = FakeApp()
-        let gate = SafetyGate(decisions: Decisions(model: nil), targets: fake)
+        let gate = fake.executor.gate
         let links = ["Send this message", "Submit reply", "Resend"].enumerated().map { index, text in
             AppControl(number: index + 1, role: "link", label: text, value: nil, frame: .zero)
         }
@@ -127,10 +122,7 @@ extension ComposerReadTests {
             picture: .init(jpeg: Data(), geometry: AgentFixtures.geometry), partial: true)
         #expect(await gate.check(.click(PixelPoint(1, 1), button: .left, count: 1), on: sight) == .review)
         sight.controls = links
-        let mac = MacExecutor(input: fake, windows: fake, targets: fake, prompted: { false }, say: { _ in })
-        var readOnly = GatedExecutor(mac, gate: gate) { _ in
-            Issue.record("Timed a send"); return true
-        }
+        var readOnly = fake.executor
         readOnly.answersOnly = true
         for link in links {
             #expect(await gate.check(.pressControl(link.number), on: sight) == .review)
@@ -142,7 +134,7 @@ extension ComposerReadTests {
 
     @Test("A multiline Notes edit still goes through ordinary checks")
     func editing() async {
-        let gate = SafetyGate(decisions: Decisions(model: nil), targets: FakeApp())
+        let gate = FakeApp().executor.gate
         let notes = Sight(
             app: "Notes",
             controls: [
