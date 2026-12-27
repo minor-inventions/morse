@@ -7,19 +7,29 @@ import Testing
     private let folder = TestFolder()
     private var file: HistoryFile { HistoryFile(url: folder.url.appendingPathComponent("history.json")) }
 
-    @Test("A busy writer leaves the UI free and quit drains just the newest pending snapshot")
-    func successiveTakes() async throws {
-        let writer = HistoryWriter()
+    /// Hold the first write until the test releases it. A busy main actor can
+    /// take longer than the simulated disk stall to resume on a CI runner.
+    private func startBlockedWrite(on writer: HistoryWriter) async -> DispatchSemaphore {
         let release = DispatchSemaphore(value: 0)
         await withCheckedContinuation { started in
             writer.schedule {
-                #expect(!Thread.isMainThread)
                 started.resume()
-                #expect(release.wait(timeout: .now() + 5) == .success)
+                guard !Thread.isMainThread else {
+                    Issue.record("History writes must run off the main thread")
+                    return
+                }
+                release.wait()
             } onFailure: {
                 Issue.record("Unexpected failure")
             }
         }
+        return release
+    }
+
+    @Test("A busy writer leaves the UI free and quit drains just the newest pending snapshot", .timeLimit(.minutes(1)))
+    func successiveTakes() async throws {
+        let writer = HistoryWriter()
+        let release = await startBlockedWrite(on: writer)
         var recent = RecentDictations()
         recent.add("First", app: "Notes")
         writer.schedule {
@@ -99,15 +109,10 @@ import Testing
         #expect(file.load().entries.map(\.text) == ["Last take"])
     }
 
-    @Test("A stuck write offers a way out and a later successful drain clears the warning")
+    @Test("A stuck write offers a way out and a later successful drain clears the warning", .timeLimit(.minutes(1)))
     func stalledWrite() async {
         let writer = HistoryWriter()
-        let release = DispatchSemaphore(value: 0)
-        writer.schedule {
-            #expect(release.wait(timeout: .now() + 5) == .success)
-        } onFailure: {
-            Issue.record("Unexpected failure")
-        }
+        let release = await startBlockedWrite(on: writer)
         #expect(await writer.flush(timeout: .milliseconds(5)) == false)
         release.signal()
         #expect(await writer.flush())
