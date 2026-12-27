@@ -17,6 +17,8 @@ nonisolated struct NotchForm: Equatable, Sendable {
     var shoulder: CGFloat
     /// How much glass hangs below the last of the words.
     var apron: CGFloat = 0
+    /// How far the glass's edge fades into what's around it, 0...1, with pixels under it that follow a voice.
+    var melt: CGFloat = 0
 
     /// Room each side of the housing for the bars and the face.
     static let side: CGFloat = 56
@@ -53,8 +55,12 @@ nonisolated struct NotchForm: Equatable, Sendable {
             self.init(
                 width: strip, height: top + 30, corner: 27, solid: top - 1, floor: LitLens.floor, bend: LitLens.bend,
                 shoulder: 9)
+            melt = LensProfile.tunes ? 1 : 0
+        case .working, .cleaning:
+            self = words(strip, 20)
+            melt = LensProfile.tunes ? 1 : 0
         case .offer where agents > 0: self = words(max(strip, Self.agentsWidth), CGFloat(agents) * Self.agentLine)
-        case .offer, .working, .cleaning: self = words(strip, 20)
+        case .offer: self = words(strip, 20)
         case .hint, .download, .assistant(.listening), .assistant(.working), .assistant(.ended):
             self = words(max(strip, 360), 20)
         case .locked, .assistant(.saying): self = words(max(strip, 380), 38)
@@ -101,7 +107,7 @@ struct NotchGlass: View {
 
     var body: some View {
         LitClock(scene: scene, sound: sound) { frame in
-            NotchPane(form: form, frame: frame, plain: lit == nil).animation(motion, value: form)
+            NotchPane(form: form, frame: frame, sound: sound, plain: lit == nil).animation(motion, value: form)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -113,21 +119,23 @@ struct NotchGlass: View {
 private struct NotchPane: View, Animatable {
     var form: NotchForm
     let frame: LitFrame
+    let sound: Double
     /// Reduce Transparency or Increase Contrast: black throughout, with a plain outline.
     let plain: Bool
     @Environment(\.lightMode) private var lightMode
 
     typealias Two = AnimatablePair<CGFloat, CGFloat>
-    nonisolated var animatableData: AnimatablePair<AnimatablePair<Two, CGFloat>, AnimatablePair<Two, Two>> {
+    nonisolated var animatableData: AnimatablePair<AnimatablePair<Two, Two>, AnimatablePair<Two, Two>> {
         get {
             .init(
-                .init(.init(form.width, form.height), form.shoulder),
+                .init(.init(form.width, form.height), .init(form.shoulder, form.melt)),
                 .init(.init(form.corner, form.solid), .init(form.floor, form.bend)))
         }
         set {
             form.width = newValue.first.first.first
             form.height = max(0, newValue.first.first.second)
-            form.shoulder = max(0, newValue.first.second)
+            form.shoulder = max(0, newValue.first.second.first)
+            form.melt = min(1, max(0, newValue.first.second.second))
             form.corner = max(1, newValue.second.first.first)
             form.solid = min(form.height, newValue.second.first.second)
             form.floor = min(1, max(0, newValue.second.second.first))
@@ -144,32 +152,145 @@ private struct NotchPane: View, Animatable {
     private var floor: CGFloat { min(1, form.floor + LitLens.lightChat * light) }
     private var solid: CGFloat { min(form.height, form.solid + LitLens.lightDrop * light) }
 
+    /// Melting glass stays close to the black, whatever room its face leaves under it.
+    private func hugging(_ depth: CGFloat, _ melt: CGFloat) -> NotchForm {
+        var form = form
+        form.height += (form.solid + depth - form.height) * melt
+        form.corner += (min(form.corner, depth + 7) - form.corner) * melt
+        return form
+    }
+
     var body: some View {
-        let shell = RoundedRectangle(cornerRadius: form.corner, style: .continuous)
+        let tuning = LitTuning.shared, melt = plain || !tuning.melts ? 0 : form.melt
+        let form = hugging(tuning.depth, melt)
+        let lit = form.floor < 0.99 ? frame.mood.awake : 0
         ZStack(alignment: .top) {
-            ZStack {
-                if !plain, form.floor < 0.99 { LitLens(corner: form.corner, bend: form.bend) }
-                // Plain shapes, not a shader: a shader's picture lands a frame late and slides off the glass.
-                // The light can be late, because it has no edge.
-                shell.fill(
-                    plain
-                        ? AnyShapeStyle(.black)
-                        : AnyShapeStyle(LitLens.smoke(from: solid + over, in: form.height + over, to: floor)))
-                if plain { shell.strokeBorder(.white.opacity(0.65 * min(1, 2 * (1 - form.floor))), lineWidth: 1) }
+            // Under the glass, so the glass bends them, and on past it.
+            if melt > 0 {
+                LitPixels(
+                    size: CGSize(width: form.width, height: form.height), rise: over, corner: form.corner,
+                    solid: form.solid, lit: lit * melt, frame: frame, sound: sound)
             }
-            .frame(width: form.width, height: form.height + over)
-            .offset(y: -over)
-            .frame(width: form.width, height: form.height, alignment: .top)
-            if !plain {
+            NotchShell(form: form, solid: solid, floor: floor, melt: melt, plain: plain, over: over)
+            if !plain, melt < 1 {
                 LitGlow(
                     size: CGSize(width: form.width, height: form.height), rise: over, corner: form.corner,
-                    solid: solid, lit: form.floor < 0.99 ? frame.mood.awake : 0, away: 150, frame: frame)
+                    solid: solid, lit: lit * (1 - melt), away: 150, frame: frame)
             }
         }
-        .frame(width: form.width, height: form.height, alignment: .top)
+        .frame(width: form.width, height: self.form.height, alignment: .top)
         .overlay(alignment: .top) {
             NotchShoulders(radius: form.shoulder).fill(.black)
                 .frame(width: form.width + 2 * form.shoulder, height: form.shoulder)
+        }
+    }
+}
+
+/// The glass and its black. Apart from the light, so a voice doesn't redraw it: only a change of shape does.
+private struct NotchShell: View {
+    let form: NotchForm
+    let solid: CGFloat
+    let floor: CGFloat
+    let melt: CGFloat
+    let plain: Bool
+    let over: CGFloat
+
+    var body: some View {
+        let tuning = LitTuning.shared, shell = RoundedRectangle(cornerRadius: form.corner, style: .continuous)
+        // The glass goes on this far past the shape, fading as it goes.
+        let past = tuning.fade * melt, low = floor * (1 - 0.35 * melt)
+        ZStack {
+            if !plain, form.floor < 0.99 {
+                LitLens(corner: form.corner + past, bend: form.bend, melt: melt, reach: tuning.depth + 8)
+                    .mask {
+                        MeltingEdge(
+                            corner: form.corner + past, fade: 2 * past, taper: tuning.taper, top: over + past,
+                            height: form.height)
+                    }
+                    .padding(-past)
+            }
+            // Plain shapes, not a shader: a shader's picture lands a frame late and slides off the glass.
+            // The light can be late, because it has no edge.
+            shell.fill(
+                plain
+                    ? AnyShapeStyle(.black)
+                    : AnyShapeStyle(LitLens.smoke(from: solid + over, in: form.height + over, to: low))
+            )
+            .mask {
+                SideGlass(
+                    width: tuning.side * melt, corner: form.corner, floor: low, top: over, height: form.height)
+            }
+            .mask {
+                MeltingEdge(
+                    corner: form.corner, fade: 8 * melt, taper: tuning.taper, top: over + 4 * melt, height: form.height
+                )
+                .padding(-4 * melt)
+            }
+            if plain { shell.strokeBorder(.white.opacity(0.65 * min(1, 2 * (1 - form.floor))), lineWidth: 1) }
+        }
+        .frame(width: form.width, height: form.height + over)
+        .offset(y: -over)
+        .frame(width: form.width, height: form.height, alignment: .top)
+    }
+}
+
+/// A rounded shape that fades out over its last `fade` points. Going up its sides the fade narrows to the firm edge
+/// it has beside the camera, along the same curve as the light (`lit_climb`). `top` is where the screen starts.
+private struct MeltingEdge: View {
+    let corner: CGFloat
+    let fade: CGFloat
+    let taper: CGFloat
+    let top: CGFloat
+    let height: CGFloat
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            let shape = RoundedRectangle(cornerRadius: max(1, corner - fade / 2), style: .continuous).padding(fade / 2)
+            shape.blur(radius: fade / 3.2)
+            if fade > 0 { shape.mask { Climb(top: top, height: height, from: 0.15, strength: taper) } }
+        }
+    }
+}
+
+/// Solid by the camera, gone at the bottom, eased from `from` of the way down.
+private struct Climb: View {
+    let top: CGFloat
+    let height: CGFloat
+    let from: CGFloat
+    var strength: CGFloat = 1
+
+    var body: some View {
+        GeometryReader { area in
+            LinearGradient(
+                stops: (0...8).map { step in
+                    let along = CGFloat(step) / 8
+                    return .init(
+                        color: .black.opacity(strength * (1 - along * along * (3 - 2 * along))),
+                        location: min(1, (top + height * (from + (0.95 - from) * along)) / max(1, area.size.height)))
+                }, startPoint: .top, endPoint: .bottom)
+        }
+    }
+}
+
+/// Where the black stays: all of it but a rim, `width` wide round the corners, that narrows to nothing going up the
+/// sides. So the clear glass wraps the notch instead of ending at the bottom.
+private struct SideGlass: View {
+    let width: CGFloat
+    let corner: CGFloat
+    /// How much black is left in the rim.
+    let floor: CGFloat
+    let top: CGFloat
+    let height: CGFloat
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(width > 0 ? floor : 1)
+            if width > 0 {
+                RoundedRectangle(cornerRadius: max(1, corner - width / 2), style: .continuous)
+                    .padding(width)
+                    .blur(radius: width / 2.2)
+                Climb(top: top, height: height, from: 0.4)
+            }
         }
     }
 }

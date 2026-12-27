@@ -33,6 +33,16 @@ The glass is Liquid Glass on macOS 26 and later and a tinted material on earlier
   the voice or what Morse is doing changes. `MorseShell/PillLight.swift` follows the voice and holds the color,
   `App/LitGlow.swift` crosses over and `App/Lit.metal` draws it. A still dither on the glow's color and edge keeps
   it from banding on black. The small glass pieces and Morse stay smooth.
+- While you talk, and while Morse writes it down, the notch's glass is different on macOS 27: it hugs the black, about
+  17 pt deep and round the lower sides, and its edge fades out instead of ending in a line. The pixels are under it, so
+  the glass bends them, and a voice brings them a few points past its edge. In a pause they're a faint, even, still grid.
+  Going up the sides the light, the glass and the fade all thin out together (`App/LitPixels.swift`, `lit_pixels` in
+  `App/Lit.metal`). Its numbers are in `App/LitTuning.swift`; `just run MORSE_TUNE_LIGHT=1` moves them live.
+- There, each dot is a red, a green and a blue dot in the same place, which is white. A loud sound pulls them a little
+  apart, so color means only that Morse hears you, and it's gone when you stop. As in a lens, it's at the edge: inside
+  the glass the dots stay nearly white. The notch's voice bars split the same way.
+- Glass can only do that where `LensProfile` can tune it. Elsewhere, and in the pill, the chat and every other face of the
+  notch, the light is the level meter above.
 - Buttons, marks, your messages and dates are the same glass in small, brighter the more there is to press.
   In the chat you write in a capsule of the same glass: a faint lift with a hairline catching the light along
   its top, its corners concentric with the glass around it, not a grey slab. In Light Mode a chat keeps less clear
@@ -51,11 +61,13 @@ level meter and pixels only at the edge) he picked the meter.
 The voice levels move inside the capsule without resizing its glass.
 
 What moves on its own is Core Animation layers, not SwiftUI redrawing the pill: the voice bars
-(`App/LitTraceBars.swift`, eased on a display link that stops once they've caught up with the voice),
+(`App/LitTraceBars.swift` in the pill and `App/NotchBars.swift` in the notch, eased on a display link that stops once
+they've caught up with the voice),
 the highlight crossing the action words (`App/WordSweep.swift`, a gradient cut out by the words) and the
 notch's working dots (`App/DotPulse.swift`), and the idle face's eyes in the notch (`App/IdleEyes.swift`,
 fed the pointer straight from `PillPanel`, past SwiftUI). SwiftUI hands over each new voice level and nothing else, so a
-task running or a held pill costs next to no CPU. Only the glass and the bars read the levels, not the
+task running or a held pill costs next to no CPU. The pixels under the notch's glass redraw 30 times a second while
+you talk and stop in a pause. The glass redraws only when its shape changes. Only the glass and the bars read the levels, not the
 whole pill or notch.
 
 Recovery keeps the face on the left and grows upward. A clipboard fallback needs

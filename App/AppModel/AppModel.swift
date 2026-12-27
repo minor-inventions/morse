@@ -319,6 +319,7 @@ final class AppModel {
             }
             testReopen()
             watchPillStage()
+            watchLightTuning()
         #endif
     }
 

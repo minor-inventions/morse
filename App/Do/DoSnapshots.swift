@@ -347,7 +347,8 @@
         /// is behind it, for live screenshots of the glass. Each distributed notification
         /// `fyi.savi.morse.pill-stage`, object "<name>", shows one of
         /// `DoCoordinator.snapshotSessions`' names, "chat" or "chat-midrun" (made-up
-        /// conversation), a dictation state named in `stage`, and "off" puts back what Morse is
+        /// conversation), a dictation state named in `stage`, "voice" (made-up speech; "voice-firm" is the
+        /// same without the melting glass), and "off" puts back what Morse is
         /// really doing. Debug builds only.
         func watchPillStage() {
             guard AppDefaults.staging else { return }
@@ -362,11 +363,13 @@
 
         private func stage(_ name: String) {
             pill.showsChat = false
-            if name == "off" { return snapshotPillDone() }
+            LitTuning.shared.stage(name)
+            pretendToTalk(name.hasPrefix("voice"))
+            if name == "off" || name.hasPrefix("voice") { return }
             let dictation: [String: Pill] = [
                 "lock": .locked("Terminal"), "hint": .hint("⌥Space"), "download": .download(.downloading(0.42)),
                 "problem": .problem(.micWontStart), "problem-fix": .problem(.pasteNotAllowed),
-                "chat-new": .chat(.ready), "hold": .listening,
+                "chat-new": .chat(.ready), "hold": .listening, "working": .working,
             ]
             if let shown = dictation[name] {
                 pill.showsChat = name == "chat-new"
