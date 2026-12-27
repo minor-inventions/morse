@@ -184,7 +184,9 @@ import Testing
     @Test("A named compound label must be unique")
     func saveAndClose() {
         let button = ("button", "Save and Close")
-        for request in ["Click ‘Save and Close’", "Click the Save and Close button"] {
+        for request in [
+            "Click ‘Save and Close’", "Click the Save and Close button", "Click the Save and Close button, please.",
+        ] {
             #expect(NamedPress.control(request, on: Self.sight([button])) != nil)
             #expect(NamedPress.control(request, on: Self.sight([button, button])) == nil)
         }

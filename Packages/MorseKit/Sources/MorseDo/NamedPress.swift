@@ -85,7 +85,7 @@ package enum NamedPress {
         )
         guard !instruction.contains(/\b(?:then|twice|three times)\b/),
             compound.map({ match in
-                let tail = Self.words(String(instruction[match.range.upperBound...]))
+                let tail = Self.words(String(instruction[match.range.upperBound...])).dropLast(polite ? 1 : 0)
                 return tail.count == 1 && kinds[tail[0]] != nil
             }) ?? true
         else { return nil }

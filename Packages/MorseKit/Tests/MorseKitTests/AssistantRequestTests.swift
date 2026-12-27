@@ -23,6 +23,7 @@ import Testing
                 "Press Command S", "Press cmd+s", "Press Command Shift T", "Press Command Plus", "Press cmd++",
                 "Press Page Down", "Press Left Arrow", "Press the Return key", "Press Shift Down Arrow key",
                 "click reply and say thanks", "Click ‘Save and Close’ and type hello",
+                "Click the Save and Close button and type hello, please.",
             ] {
                 let incoming = AssistantRequest(text, entry: entry, history: [], planner: planner)
                 #expect(incoming.macCommand == nil)
@@ -30,7 +31,7 @@ import Testing
             for text in [
                 "Press the Delete button", "Press the Return button", "Click Terms and Conditions",
                 "Click the “Save and Close” button", "Click the ‘Save and Close’ button", "Click 'Save and Close'",
-                "Click the Save and Close button",
+                "Click the Save and Close button", "Click the Save and Close button, please.",
             ] {
                 let incoming = AssistantRequest(text, entry: entry, history: [], planner: planner)
                 #expect(incoming.macCommand == .press)
