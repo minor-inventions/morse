@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Do it's task suite: the slow results page for library.html. Opening a result only changes the title. Nothing here leaves the Mac. -->
+<!-- Do it's task suite: the results page for library.html. Opening a result is a real page load from a slow server (the page server holds it back with `delay`): the browser's second page, when its accessibility tree is on. Nothing here leaves the Mac. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -27,18 +27,22 @@
   const query = (new URLSearchParams(location.search).get("q") || "").trim();
   const books = ["Harbour tide tables, 2027", "Tides of the Atlantic coast", "A short history of tide tables"];
   const found = /tide/i.test(query) ? books : [];
+  const book = books[Number(new URLSearchParams(location.search).get("book"))];
   document.getElementById("heading").textContent = "Results for \u201c" + query + "\u201d";
   document.title = "Results for " + query + base;
   document.getElementById("none").hidden = found.length > 0;
-  for (const name of found) {
+  if (book) {
+    document.getElementById("book").style.display = "block";
+    document.getElementById("book-title").textContent = book;
+    document.title = book + base;
+  }
+  for (const [index, name] of found.entries()) {
     const item = document.createElement("li");
     const open = document.createElement("button");
     open.type = "button";
     open.textContent = name;
     open.onclick = () => {
-      document.getElementById("book").style.display = "block";
-      document.getElementById("book-title").textContent = name;
-      document.title = name + base;
+      location.href = "library-results.html?q=" + encodeURIComponent(query) + "&book=" + index + "&delay=2500";
     };
     item.appendChild(open);
     document.getElementById("results").appendChild(item);

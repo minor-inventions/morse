@@ -915,7 +915,9 @@ next look. When the step started loading a page, Morse also waits for the page t
 on `wait`. It knows a page is loading when the page says it hasn't finished loading or is busy, the
 browser window has briefly lost its page between a new page's answer and its content, or the
 window title starts with "Loading". Chrome says nothing while it waits for a server's first
-answer, so that part of a load still ends with the usual settle. It reads only
+answer, so that part of a load still ends with the usual settle. Chrome also shows its page to
+Accessibility only after something has asked for it and a new page has loaded, so the first page
+load in a window Morse hasn't acted in yet ends with the settle too. It reads only
 those signs, never the page itself, and counts only signs that weren't there at the last look,
 so a page that always looks busy doesn't hold anything up. A page still loading after 10 s is
 looked at as it is, and the planner is told it was still loading. Each request has a budget of

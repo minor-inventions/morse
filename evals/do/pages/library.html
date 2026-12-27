@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Do it's task suite: a catalogue search whose results page loads slowly (the page server holds it back with `delay`). Nothing here leaves the Mac. -->
+<!-- Do it's task suite: a catalogue search. A result opens slowly (library-results.html). Nothing here leaves the Mac. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -27,8 +27,7 @@
     event.preventDefault();
     const query = document.getElementById("query").value.trim();
     if (!query) return;
-    // A real page load from a slow server, not a change inside this page.
-    location.href = "library-results.html?q=" + encodeURIComponent(query) + "&delay=2500";
+    location.href = "library-results.html?q=" + encodeURIComponent(query);
   };
 </script>
 </body>
