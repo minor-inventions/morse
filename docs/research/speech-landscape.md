@@ -453,9 +453,10 @@ the baseline.
    - AssemblyAI: Dashboard → Data Controls, opt out of model training (paid accounts only).
      The bench deletes each batch transcript as soon as it has the text.
    - Deepgram: nothing; every request carries `mip_opt_out=true`.
-   - ElevenLabs: every request asks for `enable_logging=false` (Zero Retention), which
-     ElevenLabs gives only to enterprise accounts. If it's refused, the bench runs with logging
-     on and says so in the notes column; delete the history in ElevenLabs afterwards if you like.
+   - ElevenLabs: each adapter starts with `enable_logging=false` (Zero Retention).
+     Only an explicit `zero_retention_not_allowed` refusal triggers a retry with logging on.
+     After a successful retry that adapter keeps logging on for later clips and reports it
+     in the notes column. Delete the history in ElevenLabs afterwards if you like.
    - OpenAI and Soniox keep nothing from these calls by default. Fish, Cartesia, Inworld (below
      its Developer plan) and Speechify offer no setting.
 
