@@ -5,6 +5,9 @@ import MorseContext
 /// that is nothing but a press word and the whole name of exactly one control on screen counts.
 /// Anything else (two that fit, a description, a second step) is left to the planner.
 enum NamedPress {
+    /// While one is pressed: nobody saw the screen for it but Morse, so it must still show after a countdown.
+    @TaskLocal static var pressing = false
+
     static let verbs: Set<String> = ["click", "press", "tap", "hit"]
     /// A field takes focus or text, not a press, and a pop-up button's options are the planner's to read.
     static let pressable: Set<String> = [
@@ -126,13 +129,19 @@ extension AgentRun.State {
     /// Presses the control `request` names, behind the same gate as a planner's step.
     mutating func pressNamed(_ request: String, on sight: Sight) async throws -> Pressed {
         let replies = RunReplies.current
-        guard replies?.pending != true, let control = NamedPress.control(request, on: sight),
-            try await run.executor.shows(control.number, on: sight)
-        else { return .plan }
+        guard replies?.pending != true, let control = NamedPress.control(request, on: sight) else { return .plan }
+        do {
+            guard try await run.executor.shows(control.number, on: sight) else { return .plan }
+        } catch is StepRefusal {
+            // It moved or changed since the look.
+            return .lookAgain(ReplyTally())
+        }
         noteAsked(on: sight)
         var tally = ReplyTally()
         let line = PlannedLine.command(.pressControl(control.number), line: "press #\(control.number)")
-        let outcome = try await handle(line, on: sight, tally: &tally)
+        let outcome = try await NamedPress.$pressing.withValue(true) {
+            try await handle(line, on: sight, tally: &tally)
+        }
         guard outcome == .next, replies?.finishIfEmpty() != false else {
             return .lookAgain(tally)
         }

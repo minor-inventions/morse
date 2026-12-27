@@ -143,14 +143,16 @@ import Testing
 
     private final class Hands: CommandExecutor {
         let ran = Mutex<[AgentCommand]>([])
-        let refuses: Bool, answersOnly: Bool, covered: Bool
+        let refuses: Bool, answersOnly: Bool
+        let covered: Mutex<Bool>
         var isLive: Bool { true }
         var reachesBehind: Bool { true }
         init(refuses: Bool = false, answersOnly: Bool = false, covered: Bool = false) {
-            (self.refuses, self.answersOnly, self.covered) = (refuses, answersOnly, covered)
+            (self.refuses, self.answersOnly) = (refuses, answersOnly)
+            self.covered = Mutex(covered)
         }
 
-        func shows(_ number: Int, on observation: Sight) async throws -> Bool { !covered }
+        func shows(_ number: Int, on observation: Sight) async throws -> Bool { covered.withLock { !$0 } }
 
         func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
             if refuses, case .pressControl = command { throw StepRefusal("#1 changed since the picture: look again") }
@@ -198,6 +200,35 @@ import Testing
             #expect(asked.withLock { $0 } == ["Send"])
             #expect(hands.ran.withLock { $0.count } == (goes ? 1 : 0))
         }
+    }
+
+    @Test("A dialog that comes up over it during the countdown stops the press")
+    func coveredLater() async throws {
+        let hands = Hands()
+        let gate = SafetyGate(decisions: Decisions(model: nil), targets: Nothing())
+        let executor = GatedExecutor(hands, gate: gate) { _ in
+            hands.covered.withLock { $0 = true }
+            return true
+        }
+        let planner = ScriptedPlanner(pieces: ["done \"Asked\"\n"])
+        let run = AgentRun(
+            task: "click send", planner: planner, observer: FixedObserver(Self.mail), executor: executor)
+        #expect(try await run.run { _ in } == .done("Asked"))
+        #expect(!hands.ran.withLock { $0.contains(.pressControl(4)) })
+        #expect(planner.asked.withLock { $0.count } == 1)
+    }
+
+    @Test("A control that moved before it was pressed gets a new look")
+    func moved() async throws {
+        struct Moved: CommandExecutor {
+            var isLive: Bool { true }
+            func shows(_ number: Int, on observation: Sight) async throws -> Bool { throw StepRefusal("moved") }
+            func perform(_ command: AgentCommand, on observation: Sight) async throws -> String { "ran" }
+        }
+        let (planner, observer) = (ScriptedPlanner(pieces: ["done\n"]), FixedObserver(Self.mail))
+        _ = try await AgentRun(task: "click reply", planner: planner, observer: observer, executor: Moved()).run { _ in
+        }
+        #expect(observer.looks.withLock { $0 } == 2 && planner.asked.withLock { $0.count } == 1)
     }
 
     @Test("A refused press goes to the planner with a new look, without using up its only turn")

@@ -44,7 +44,13 @@ public struct GatedExecutor: CommandExecutor {
         GateClock.current?.checked(clock.now - checking)
         switch verdict {
         case .go: break
-        case .confirm(let confirmation): try await countdown(confirmation)
+        case .confirm(let confirmation):
+            try await countdown(confirmation)
+            if NamedPress.pressing, case .pressControl(let number) = command,
+                try await !inner.shows(number, on: observation)
+            {
+                throw StepRefusal("something came up over #\(number): look again")
+            }
         case .refuse(let why): throw StepRefusal(why)
         }
         // Stopped while the gate waited: nothing is posted.
