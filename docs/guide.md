@@ -971,6 +971,14 @@ can't plan these yet. A request that only opens something ("open Gmail",
 "go to example.com", "open Safari", "search the web for …") opens it at once without sending a screen or a request to the planner. A web search said this way opens Google
 in your browser. With a password showing, nothing opens.
 
+A request that only presses something by its name (“click the Archive button”, “press Reply”)
+is matched on this Mac: Morse looks once and presses it without asking the planner. It has to be
+the whole name of one button, link or other control that's in view in the front window and turned
+on. If anything else in that window has the same name, if Morse couldn't read all of it, or if
+the request says anything more, the planner decides as usual. “Press Return” and other key names go
+to the planner too. The same safety check runs first, so a Send button still counts down.
+Morse says what it pressed and doesn't look again to see what the press did.
+
 **Opening apps.** “Open Claude Code” opens a blank Code composer in Claude Desktop.
 “Open Claude Code in my browser” opens the website. For names like ChatGPT and Outlook,
 Morse prefers the installed app and uses the website if the app is missing. Say “the
@@ -1089,7 +1097,7 @@ it can already see them and knows every value. For plain text entered by field n
 Morse checks that the original empty field has focus and is still empty, then reads
 it back before continuing. If the check fails, it drops the remaining steps and
 looks again. When those verified edits are the only steps left, Morse can finish
-immediately. After a click, key press or selection, the planner gets another look
+immediately. After a click, key press or selection the planner chose, it gets another look
 before Morse accepts a completion command, unless the planner said which words the result
 would show (such as "saved"): then Morse looks itself and finishes without asking the planner
 again when the window's title or a control newly shows them, never as part of a failure
@@ -1559,6 +1567,8 @@ Morse goes online for these purposes:
   follow-ups. For a single spoken request, the first look waits for transcription
   and the choice of a computer task. Typed requests wait for Send. It never looks between requests. It sends nothing
   while a password field is focused, secure typing is on or a password manager is in front.
+- When Do it presses a control you named without the planner, it sends the planner no request or
+  screenshot. If you gave the safety check a decision model, that check can still ask it about the press.
 - When Do it handles an open locally, including with EmbeddingGemma 2, it sends no request
   or screenshot to the planner. App matching uses text only and stays
   on your Mac. The index holds app descriptions and their vectors in memory and
