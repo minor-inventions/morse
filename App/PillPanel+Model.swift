@@ -33,6 +33,20 @@ extension PillPanel {
         @ObservationIgnored var pointerInWindow: () -> (CGPoint, height: CGFloat) = { (.zero, 0) }
         @ObservationIgnored var replacingTyping = false
         var reduceOverride: Bool?
+        /// Morse at rest in the notch's tab: where its eyes look, and whether it's asleep. The eyes
+        /// take it from `idleEyes`, past SwiftUI, so a pointer move redraws no view; views watch
+        /// only `idleSleep`, which changes when Morse falls asleep or wakes.
+        @ObservationIgnored var idle = IdleMorse() {
+            didSet {
+                // Only `PillPanel` changes it, on the main thread.
+                let (feed, idle) = (idleEyes, idle)
+                MainActor.assumeIsolated { feed.show(idle) }
+                let sleep = IdleSleep(asleep: idle.asleep, reduceMotion: idle.reduceMotion)
+                if sleep != idleSleep { idleSleep = sleep }
+            }
+        }
+        @ObservationIgnored let idleEyes = IdleEyes.Feed()
+        private(set) var idleSleep = IdleSleep()
         /// It shows in the notch rather than in the bottom pill. Only that one draws.
         var atTop = false
         /// The notch's card as tall as what's in it, and how much of that is the conversation.
@@ -108,4 +122,10 @@ extension PillPanel {
         /// The card's mic: dictation into the card, hands-free.
         @ObservationIgnored var dictate: () -> Void = {}
     }
+}
+
+/// What the idle face's head draws from `IdleMorse`: asleep it sinks and dims.
+struct IdleSleep: Equatable {
+    var asleep = false
+    var reduceMotion = false
 }
