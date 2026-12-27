@@ -16,8 +16,7 @@ including "no". Explain results to Savi in plain language with proof (screenshot
   Run only what proves your change
   (`just test --filter`, `just build`, `just snapshots`). CI builds unsigned, so a change to
   signing, entitlements or permissions also gets one signed `just run` or `just install`.
-- Push a branch and open a PR using `.github/pull_request_template.md`. A Claude Code hook lints
-  the branch's changed Swift before `git push`; if it blocks, `just format`, commit, push again.
+- Push a branch and open a PR using `.github/pull_request_template.md`.
   Ready internal PRs default to auto-merge. Address and resolve review threads before merging.
   The queue retests it.
 - Keep `App/` thin. Mac logic lives in `Packages/MorseKit/Sources/`. Its tests are all in `Tests/MorseKitTests`.
