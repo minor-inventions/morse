@@ -102,13 +102,16 @@ extension DictationSession {
 /// and a slow cleanup can start a backup request after the first one.
 private struct TakeCleanup: Cleanup {
     let provider: any Cleanup
+    let warmup: CleanupWarmup
     let allowed: @MainActor @Sendable () -> Bool
 
     var name: String { provider.name }
     var allowsBackup: Bool { provider.allowsBackup }
 
     func preparedForCleanup(sleeper: any Sleeper) async throws -> Self {
-        Self(provider: try await provider.preparedForCleanup(sleeper: sleeper), allowed: allowed)
+        await warmup.stop()
+        return Self(
+            provider: try await provider.preparedForCleanup(sleeper: sleeper), warmup: warmup, allowed: allowed)
     }
 
     func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
@@ -118,6 +121,13 @@ private struct TakeCleanup: Cleanup {
 }
 
 extension DictationSession {
+    /// On key-down, once the mic is starting: only for a take `cleanupForTake` could send.
+    @discardableResult
+    func warmCleanup() -> Task<Void, Never>? {
+        if privacy.secret || practiceTake != nil || chatTake?.skipsCleanup == true { return nil }
+        return cleanupWarmup.start(cleanup)
+    }
+
     func cleanupForTake(_ job: ReleasedTake) -> (any Cleanup)? {
         // A correction is between the user and the running planner.
         if job.practice != nil || job.chat?.skipsCleanup == true { return nil }
@@ -127,6 +137,7 @@ extension DictationSession {
             job.privacy.refresh()
             return job.maySend(cleanup)
         }
-        return TakeCleanup(provider: cleanup.makeCleanup(allowed: allowed), allowed: allowed)
+        return TakeCleanup(
+            provider: cleanup.makeCleanup(allowed: allowed), warmup: cleanupWarmup, allowed: allowed)
     }
 }

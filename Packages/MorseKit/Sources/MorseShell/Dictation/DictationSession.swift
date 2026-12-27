@@ -55,6 +55,7 @@ public final class DictationSession {
     static let longestContextWait: Duration = .milliseconds(100)
     static let slowCleanupAfter: Duration = .milliseconds(1500)
     var slowCleanup: Task<Void, Never>?
+    let cleanupWarmup = CleanupWarmup()
     public internal(set) var cleaningWith: String?
 
     public init(audio: DispatchQueue, speechModels: SpeechModels, providers: ProviderSettings, words: UserWords) {
@@ -126,6 +127,7 @@ public final class DictationSession {
                 DispatchQueue.main.async { self?.micFailed(message, take: take) }
             }
         }
+        warmCleanup()
         return true
     }
 

@@ -460,7 +460,8 @@ sharing more context.
 local model, ChatGPT, or a connected provider. You can use an
 API key for OpenAI, Anthropic, OpenRouter, Google Gemini or Groq, or connect a
 server that speaks OpenAI’s API. Morse sends only the current text when it needs
-cleanup. It skips private dictations.
+cleanup. It skips private dictations. With a cloud provider, Morse opens the connection when you
+press the dictation key, before it knows whether your words need cleanup ([what that sends](#privacy)).
 If the reply is slow or changes a number or a negation like “without”, Morse falls
 back to the text from before cleanup. It also checks for lost instructions when a
 request sounds like a correction. For example, in “Text John. Sorry, Jane, can you
@@ -1474,6 +1475,12 @@ Morse goes online for these purposes:
   still uses Qwen3, which it replaces) and EmbeddingGemma 2 (on request), each from a fixed version on
   Hugging Face, checked against hashes built into Morse.
 - Cleanup sends text only to the provider you picked. Local cleanup stays on your Mac.
+- With cloud cleanup on, pressing the dictation key contacts that provider while you talk, so the
+  connection is ready if your words need cleanup. It's one empty request to the provider's address, at most
+  once every 10 seconds, and for OpenRouter the public lists described below too. It carries no key,
+  text, app name or cookie. It goes even if the dictation turns out to need no cleanup or you cancel
+  it, so the provider can see your IP address and roughly when you started dictating. Morse skips it in a
+  password field, under secure input, for practice and for replies to a running task.
 - For a text answer or a diagram, Morse checks for secure input, a password manager and the kind of
   focused field, and sends nothing if it finds a password. An app too busy to name its field doesn’t
   block your message. For a diagram it sends
@@ -1599,7 +1606,8 @@ Morse goes online for these purposes:
   whatever search engine your browser uses: Google when Morse handles the request itself, or
   the search page the planner picks otherwise (its instructions point it to Google).
 - For OpenRouter, Morse fetches public model and endpoint lists without a key, request
-  or screen when you load models and when preparing to use a model. It reuses public routing
+  or screen when you load models and when preparing to use a model, which for cleanup starts when you
+  press the dictation key. It reuses public routing
   information for up to a minute. Cleanup applies the same routing rules to OpenRouter’s
   global, EU and US addresses under Other, and keeps the chosen address for the transcript.
   If discovery takes more than half a second,
