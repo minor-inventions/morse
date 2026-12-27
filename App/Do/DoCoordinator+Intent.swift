@@ -48,6 +48,9 @@ extension DoCoordinator {
         return true
     }
 
+    /// Something private was in front when the request was about to go.
+    private struct Withheld: Error {}
+
     /// The active canvas already had a chance to consume a control command.
     func routeRequest(
         _ text: String, incoming: AssistantRequest, fromChat: Bool, model: AppModel, planner: any Planner,
@@ -82,10 +85,24 @@ extension DoCoordinator {
         let generation = model.assistant.selectionRevision
         session.answer(text) { [weak self, weak model] in
             guard let self, let model else { return "Stopped" }
-            let destination = await incoming.resolve(planner: planner, engine: model.intentEngine)
-            guard !Task.isCancelled, request?.run == run, model.assistant.selectionRevision == generation,
-                model.recent.entries.first(where: \.isAssistant)?.id == history.entries.first(where: \.isAssistant)?.id
-            else { return Self.unanswered }
+            @MainActor func isCurrent() -> Bool {
+                !Task.isCancelled && self.request?.run == run && model.assistant.selectionRevision == generation
+                    && model.recent.entries.first(where: \.isAssistant)?.id
+                        == history.entries.first(where: \.isAssistant)?.id
+            }
+            let reply = EarlyReply { () throws -> AssistantReply.Exchange in
+                // This can take a moment, so it comes before the last check on whether to send.
+                let apps = await self.knownApps.names()
+                guard isCurrent() else { throw CancellationError() }
+                guard allowed() else { throw Withheld() }
+                return try await AssistantReply.converse(
+                    text, planner: planner, history: history.entries, memory: model.memory(spoken: !fromChat),
+                    apps: apps, mayDraw: fromChat, spoken: !fromChat)
+            }
+            defer { reply.cancel() }
+            let destination = await incoming.resolve(
+                planner: planner, engine: model.intentEngine, replies: { Task { @MainActor in reply.start() } })
+            guard isCurrent() else { return Self.unanswered }
             @MainActor func currentDrawing() -> Bool {
                 guard let revision = incoming.revision else { return false }
                 return revision == self.editableRevision
@@ -113,17 +130,11 @@ extension DoCoordinator {
             case .correction, .openDrawing, .classify: return Self.unanswered
             case .text(let intent):
                 request?.note(route: RequestRoute(intent, context: state, fromChat: fromChat), run: run)
-                // This can take a moment, so it comes before the last check on whether to send.
-                let apps = await knownApps.names()
-                guard !Task.isCancelled, request?.run == run, model.assistant.selectionRevision == generation else {
-                    return Self.unanswered
-                }
-                guard allowed() else { return VisualSession.withheld }
                 let exchange: AssistantReply.Exchange
                 do {
-                    exchange = try await AssistantReply.converse(
-                        text, planner: planner, history: history.entries, memory: model.memory(spoken: !fromChat),
-                        apps: apps, mayDraw: fromChat, spoken: !fromChat)
+                    exchange = try await reply.value()
+                } catch is Withheld {
+                    return VisualSession.withheld
                 } catch { return Self.unanswered }
                 guard !Task.isCancelled, model.assistant.selectionRevision == generation, allowed() else {
                     return Self.unanswered

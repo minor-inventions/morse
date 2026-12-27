@@ -47,8 +47,9 @@ extension DoCoordinator {
         return nil
     }
 
-    /// Warm only the provider connection. The words decide whether we need a screen.
+    /// Warm only the provider connection and the on-device classifier. The words decide whether we need a screen.
     func getReady() {
+        AssistantIntent.getReady()
         guard let planner else { return }
         let log = log
         Task.detached {

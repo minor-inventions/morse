@@ -33,6 +33,11 @@ public enum AssistantIntent: String, Equatable, Sendable {
         }
     }
 
+    /// Loads the fast classifier in the background once a request looks likely. Never at launch.
+    public static func getReady() {
+        Task.detached(priority: .utility) { await IntentClassifier.shared.load() }
+    }
+
     /// Keep explicit edits on the active canvas. Only the current request can
     /// supply a destination outside chat, even if a drawing mentions an app.
     public static func canvasEdit(_ text: String, nodeIDs: [String]) -> Bool {
@@ -140,13 +145,20 @@ public enum AssistantIntent: String, Equatable, Sendable {
             engine: engine, applicationExists: applicationExists)
     }
 
+    /// `checking` hears that the slow on-device model is about to be asked, with every route its answer
+    /// could still give. It isn't called for the checks that can only allow or refuse a Mac task.
     static func classify(
         _ text: String, context: Context, entry: IntentPrior.Entry, previous: String?, prior: IntentPrior,
         specialist: IntentClassifier?, engine: (any LocalTextEngine)?,
-        applicationExists: @escaping @Sendable (String) async -> Bool
+        applicationExists: @escaping @Sendable (String) async -> Bool,
+        checking: @escaping @Sendable (Set<Self>) -> Void = { _ in }
     ) async -> Self {
         guard !Task.isCancelled else { return .clarify }
         let destination = IntentPrior.creationDestination(text)
+        // Out of time or cancelled, a check ends in one of these.
+        let unchecked: Set<Self> = [
+            .clarify, resolve(nil, text: text, context: context, prior: prior, destination: destination),
+        ]
         let result: Self? =
             text.utf8.count <= 4096
             ? await TaskIntent.bounded(.seconds(3)) {
@@ -184,26 +196,36 @@ public enum AssistantIntent: String, Equatable, Sendable {
                     // A standalone answer cannot see an explicitly referenced
                     // live surface. Ask the local fallback to resolve that conflict.
                     if route == .answer, IntentPrior.surface(text) != nil, !IntentPrior.blocked(text) {
+                        let look = resolve(
+                            .inspectComputer, text: text, context: context, prior: prior, destination: checked)
+                        checking(unchecked.union([.answer, look]))
                         let second = try? await TaskIntent.predict(
                             text, context: context, previous: previous, engine: engine, destination: checked)
-                        guard second == .inspectComputer else { return .answer }
-                        return resolve(second, text: text, context: context, prior: prior, destination: checked)
+                        return second == .inspectComputer ? look : .answer
                     }
                     // A comparative question can depend on earlier options.
                     // Limit the second opinion to text-only outcomes.
                     if route == .answer, context == .conversation, previous != nil,
-                        text.lowercased().contains(/\b(?:that|those|these|which|either)\b/),
-                        (try? await TaskIntent.predict(
-                            text, context: context, previous: previous, engine: engine, destination: .chat))
-                            == .followUp
+                        text.lowercased().contains(/\b(?:that|those|these|which|either)\b/)
                     {
-                        return .followUp
+                        checking(unchecked.union([.answer, .followUp]))
+                        let second = try? await TaskIntent.predict(
+                            text, context: context, previous: previous, engine: engine, destination: .chat)
+                        return second == .followUp ? .followUp : .answer
                     }
                     // If the request lacks permission for input, a second model
                     // cannot supply it. Keep that refusal local.
                     if route != .clarify || [.unclear, .mixed, .act, .continueAction].contains(label) { return route }
                 }
                 try Task.checkCancellation()
+                if scope == nil {
+                    let labels: [TaskIntent?] = TaskIntent.allCases + [nil]
+                    checking(
+                        unchecked.union(
+                            labels.map {
+                                resolve($0, text: text, context: context, prior: prior, destination: checked)
+                            }))
+                }
                 let prediction = try await TaskIntent.predict(
                     text, context: context, previous: previous, engine: engine, destination: checked)
                 if let scope { return scopedRoute(prediction, instruction: scope.instruction, entry: entry) }

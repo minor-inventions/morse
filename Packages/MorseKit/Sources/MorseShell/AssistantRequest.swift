@@ -81,17 +81,38 @@ public struct AssistantRequest: Sendable {
         }
     }
 
+    /// `replies` is called, at most once, when the slow check begins and whatever it says, the request
+    /// gets a text reply: that reply can be asked for meanwhile. Never when a Mac task, a look, a drawing
+    /// or Morse's own question is possible, since those may send the provider less, or nothing. Never for
+    /// a connection that keeps a session (Claude Code) either: starting one early isn't free.
     public func resolve(
         planner: any Planner, engine: (any LocalTextEngine)?,
         applicationExists: @escaping @Sendable (String) async -> Bool = {
             await MacWorkspace().application(named: $0) != nil
-        }
+        },
+        replies: @escaping @Sendable () -> Void = {}
+    ) async -> Destination {
+        await resolve(
+            planner: planner, specialist: .shared, engine: engine, applicationExists: applicationExists,
+            replies: replies)
+    }
+
+    func resolve(
+        planner: any Planner, specialist: IntentClassifier?, engine: (any LocalTextEngine)?,
+        applicationExists: @escaping @Sendable (String) async -> Bool, replies: @escaping @Sendable () -> Void
     ) async -> Destination {
         guard !Task.isCancelled else { return .text(.clarify) }
         guard destination == .classify else { return destination }
         let intent = await AssistantIntent.classify(
-            text, context: context, entry: entry, previous: previous, prior: prior, specialist: .shared,
-            engine: engine, applicationExists: applicationExists)
+            text, context: context, entry: entry, previous: previous, prior: prior, specialist: specialist,
+            engine: engine, applicationExists: applicationExists
+        ) { possible in
+            guard !(planner is any SessionPlanner) else { return }
+            let onlyText = possible.allSatisfy {
+                if case .text = resolved($0.leavingDrawingToModel(text, planner: planner)) { true } else { false }
+            }
+            if onlyText { replies() }
+        }
         return resolved(intent.leavingDrawingToModel(text, planner: planner))
     }
 

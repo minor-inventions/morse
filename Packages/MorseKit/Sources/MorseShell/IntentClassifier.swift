@@ -93,6 +93,10 @@ actor IntentClassifier {
     }
     private lazy var assets = Assets(resource: resource)
 
+    /// Loads the model while the user is still talking or typing, so the first request doesn't wait for
+    /// it. Once loaded it stays, and calling this again does nothing.
+    func load() { _ = assets }
+
     /// Uncased WordPiece, with the same context prefix as training. Decline
     /// unsupported input rather than silently cutting off an instruction.
     func tokens(_ request: String, context: AssistantIntent.Context) -> [Int]? {

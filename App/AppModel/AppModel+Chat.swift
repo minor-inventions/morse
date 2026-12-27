@@ -53,6 +53,7 @@ extension AppModel {
         chatOpen = true
         if doing.showsEnding { doing.dismissEnding() }
         doing.knownApps.refresh()
+        AssistantIntent.getReady()
         showPill()
     }
 
