@@ -179,7 +179,7 @@ final class AppModel {
     let dictation: DictationSession
     #if DEBUG || LIVE_TEST
         /// `just live-test` only: a recording to play in place of the mic on the next listen.
-        var liveTestFeed: (url: URL, gain: Float)?
+        var liveTestAudio = LiveTestAudio(environment: ProcessInfo.processInfo.environment)
         /// `just do-suite` only: a made-up app's task, which must never reach a real one.
         var liveTestAlone = false
     #endif
