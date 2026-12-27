@@ -193,4 +193,12 @@
         func launch(_ app: URL) async throws { throw Self.nothing }
         func openClaudeCode(in app: URL) async throws { throw Self.nothing }
     }
+
+    /// A hidden page's run leaves this Mac's own sound alone.
+    struct NoSound: SoundOutput {
+        var level: Int? { nil }
+        var muted: Bool? { nil }
+        func set(level: Int) -> Bool { false }
+        func set(muted: Bool) -> Bool { false }
+    }
 #endif

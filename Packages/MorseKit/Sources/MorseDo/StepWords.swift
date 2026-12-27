@@ -36,6 +36,10 @@ public enum StepWords {
         case .calendar(.add(let title, _, _)): "Adding “\(line(title, preview))” to your calendar"
         case .calendar(.move): "Moving an event"
         case .calendar(.show): "Opening the event in Calendar"
+        case .volume(.mute(true)): "Muting the sound"
+        case .volume(.mute(false)): "Unmuting the sound"
+        case .volume(.by(let change)): change < 0 ? "Turning the volume down" : "Turning the volume up"
+        case .volume(.to(let level)): "Setting the volume to \(level)"
         }
     }
 

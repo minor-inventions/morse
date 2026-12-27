@@ -68,7 +68,7 @@ public struct Activity: Sendable, Equatable {
             } else {
                 kind = .type
             }
-        case .open, .say, .show, .ask, .done, .calendar: return nil
+        case .open, .say, .show, .ask, .done, .calendar, .volume: return nil
         }
         if kind != .type && kind != .wait && point == nil { return nil }
         return Activity(

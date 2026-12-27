@@ -1,4 +1,5 @@
 import AppKit
+import MorseAgentWaiting
 import MorseShell
 import Observation
 
@@ -42,12 +43,18 @@ extension PillPanel {
                 let (feed, idle) = (idleEyes, idle)
                 MainActor.assumeIsolated { feed.show(idle) }
                 let sleep = IdleSleep(
-                    asleep: idle.asleep, reduceMotion: idle.reduceMotion, lids: idle.look.lids)
+                    asleep: idle.asleep, reduceMotion: idle.reduceMotion, lid: idle.look.lid, agents: idle.agents)
                 if sleep != idleSleep { idleSleep = sleep }
             }
         }
         @ObservationIgnored let idleEyes = IdleEyes.Feed()
         private(set) var idleSleep = IdleSleep()
+        /// Coding-agent sessions waiting for you, as the hover list shows them, first what a click
+        /// opens (`Waiting.rows`), and how many more there are. Empty: nothing waits.
+        var agents: [Waiting.Row] = []
+        var moreAgents = 0
+        var agentsSpoken = ""
+        var waiting: Bool { !agents.isEmpty }
         /// It shows in the notch rather than in the bottom pill. Only that one draws.
         var atTop = false
         /// The notch's card as tall as what's in it, and how much of that is the conversation.
@@ -129,6 +136,10 @@ extension PillPanel {
 struct IdleSleep: Equatable {
     var asleep = false
     var reduceMotion = false
-    /// Heavy late at night. Drawn by the face only with Reduce Motion; otherwise by `IdleEyes`.
-    var lids: CGFloat = 1
+    /// How much of each eye the lid covers late at night. Drawn by the face only with Reduce
+    /// Motion; otherwise by `IdleEyes`.
+    var lid: CGFloat = 0
+    /// A coding agent waits: the orange dot, and the glance the bottom pill's sleeping face
+    /// plays by opening its eyes. The notch's eyes take theirs from `IdleEyes`.
+    var agents = IdleMorse.Agents()
 }

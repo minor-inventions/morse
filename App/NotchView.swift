@@ -18,10 +18,12 @@ struct NotchView: View {
     private var depth: CGFloat { model.atTop ? housing.idleDepth : 0 }
     private var camera: CGSize { housing.rect.size }
     private var strip: CGFloat { camera.width + 2 * NotchForm.side }
+    /// The hover list's lines while a coding agent waits.
+    private var agentLines: Int { model.agents.count + (model.moreAgents > 0 ? 1 : 0) }
 
     var body: some View {
         let face = face
-        let form = NotchForm(face, housing, card: model.cardHeight)
+        let form = NotchForm(face, housing, card: model.cardHeight, agents: agentLines)
         let mark = NotchMark.Shape(face, progress: model.progress)
         let motion = motion(face), scene = Lit.Scene(mood: PillMood(face), light: light)
         ZStack(alignment: .top) {
@@ -104,7 +106,10 @@ struct NotchView: View {
 
     private func spoken(_ face: NotchFace) -> String {
         switch face {
-        case .resting, .offer: model.opensChat ? "Message Morse" : "Talk to Morse"
+        case .resting, .offer:
+            model.waiting
+                ? "\(model.agentsSpoken) Click to go to the first."
+                : model.opensChat ? "Message Morse" : "Talk to Morse"
         case .locked(let app, _): Pill.lockMessage(app: app, key: model.key)
         case .hint(let key): Pill.hintMessage(key: key, tapKey: model.key)
         case .download(let download): download.message
@@ -157,7 +162,7 @@ private struct NotchCompanion: View {
         let ownEyes = resting && !sleep.reduceMotion
         var pose = CompanionPose()
         pose.smiling = happy
-        if ownEyes { pose.openness = 0 } else if resting { pose.openness = sleep.lids }
+        if ownEyes { pose.openness = 0 } else if resting { pose.lid = sleep.lid }
         let drop = sleep.asleep && !sleep.reduceMotion ? Tuning.drop : 0
         return MorseFace(height: height, expression: expression, pose: pose)
             .modifier(LitMorse(height: height))
@@ -177,6 +182,25 @@ private struct NotchCompanion: View {
                     .frame(width: 64, height: 48)
                     .allowsHitTesting(false)
             }
+            // A coding agent waits: the orange dot on his left, only in the idle tab. A take drops
+            // it on its first frame, and it comes back after.
+            .overlay {
+                let head = depth - 4.5
+                if resting, sleep.agents.waiting {
+                    Circle().fill(Look.waitingDot)
+                        .frame(width: head * Tuning.Waiting.dot, height: head * Tuning.Waiting.dot)
+                        .offset(x: -head * Tuning.Waiting.dotOffset, y: drop)
+                        .opacity(sleep.asleep ? 1 - Tuning.dim : 1)
+                        .animation(
+                            sleep.reduceMotion
+                                ? nil : .easeInOut(duration: sleep.asleep ? Tuning.closing : Tuning.opening),
+                            value: sleep.asleep
+                        )
+                        .transition(
+                            .opacity.animation(sleep.reduceMotion ? nil : .easeOut(duration: Tuning.Waiting.fade)))
+                }
+            }
+            .animation(nil, value: resting)
             .offset(x: at.x, y: at.y)
             .opacity(hidden ? 0 : 1)
             .accessibilityHidden(true)

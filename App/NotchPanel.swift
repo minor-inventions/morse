@@ -85,7 +85,8 @@ final class NotchPanel {
             return housing.restingArea
         }
         guard face != .pasted, model.stage.pill.takesClicks(canReply: model.replyTo != nil) else { return nil }
-        let form = NotchForm(face, housing, card: model.cardHeight)
+        let agents = model.agents.count + (model.moreAgents > 0 ? 1 : 0)
+        let form = NotchForm(face, housing, card: model.cardHeight, agents: agents)
         let bottom = housing.rect.maxY - form.height
         if model.showsChat, !model.composing, case .assistant = model.stage.pill {
             // Only the conversation's last row, so a run's own clicks can land under the rest.

@@ -567,6 +567,10 @@ on screen. Morse tells which mail you use by whether the Mail app is running: wh
 it is, Morse takes Mail as your mail app and uses Gmail only when you say "Gmail"; while it
 isn't, every email request goes to Gmail.
 
+**The sound.** Say "turn the volume down a bit", "volume to thirty" or "mute the sound" and Morse sets
+your Mac's own sound output, whatever app is in front. An output with no volume of its own, as on
+many HDMI screens, you set on the device.
+
 **Asking how.** Ask how to do something ("how do I share this?", "where's the export
 button?") and Morse shows you instead of doing it: it circles, points at, highlights or draws
 an arrow to what to use on screen, one mark at a time, and answers in a sentence or two in the
@@ -1106,6 +1110,105 @@ click into a text field, typing into one without a return, and Return in a searc
 the browser's address bar).
 `just decide-eval` scores the rules and the model on a labelled set (`evals/decisions/`).
 
+## Agents waiting
+
+Claude Code, Codex and T3 Code can tell Morse when a session finishes or needs an answer. Each
+tool runs a hook, a command you add to its settings, which calls a small helper inside Morse:
+`/Applications/Morse.app/Contents/Helpers/morse-notify`. For Morse Dev, write
+`m="/Applications/Morse Dev.app/Contents/Helpers/morse-notify"` in the commands below, with the
+quotes. Settings will add these hooks for you in a later release; until then you can add them
+by hand. Back up the file first.
+
+While anything waits, Morse's dot turns orange: beside his face under the notch, or in the
+bottom pill on a Mac without one. When something arrives while nothing waited, he looks at the
+dot once and his eyes rest there; something that needs you adds one small hop of his eyes.
+Anything else that arrives only joins the list. Asleep, the dot changes quietly and he looks
+at it when you're back. Hover over him to see the list: each tool, whether it finished or needs
+you, and the project folder's name. Nothing about it shows or moves while you dictate, and there's
+no sound, notification or count. Clicking Morse while something waits takes you to the first
+session on the list (see **Going back** below).
+
+**Claude Code** (also Claude sessions in T3 Code): add this to `~/.claude/settings.json`. If
+the file already has a `"hooks"` section, add these five events to it.
+
+```json
+{
+  "hooks": {
+    "Stop": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool claude || true" }] }],
+    "Notification": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool claude || true" }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool claude || true" }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool claude || true" }] }],
+    "PostToolUse": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool claude || true" }] }]
+  }
+}
+```
+
+Stop means the session is done, a permission prompt or a question means it needs you, your
+next message takes it off the list, and closing the session takes away a question it was still
+asking. PostToolUse runs after each tool the agent uses, so once you approve a prompt and the
+tool runs, the session stops needing you (a subagent's tools don't count: one working in the
+background mustn't clear a question the main agent is still asking). Claude Code picks up the
+change in sessions already running.
+
+**Codex** (the CLI and the app): create `~/.codex/hooks.json`.
+
+```json
+{
+  "hooks": {
+    "Stop": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool codex || true" }] }],
+    "PermissionRequest": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool codex || true" }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool codex || true" }] }]
+  }
+}
+```
+
+Codex runs a new or changed hook only after you trust it once: type `/hooks` in Codex, or open
+**Settings → Hooks** in the app, and trust these. Leave the `notify` line in
+`~/.codex/config.toml` alone; Codex Computer Use relies on it.
+
+**Any other tool** that can run a command when it stops can call the helper and say the state
+itself, from the project's folder:
+
+```sh
+/Applications/Morse.app/Contents/Helpers/morse-notify --tool cursor --state done
+```
+
+`--state` is `done`, `needsYou`, `clear` (working again), `ended` (closed) or `answered`
+(what it asked about was answered: "needs you" goes, "done" stays);
+`--session <id>` keeps two sessions in the same folder apart. The helper prints nothing,
+always succeeds, takes about 5 ms (under 8 ms with a megabyte of tool output after
+PostToolUse) and does nothing when Morse isn't running, so a hook never gets in your agent's way. If you delete Morse, the `[ -x … ]` check makes the hooks above do
+nothing; remove them when you like.
+
+**Going back.** Clicking Morse while something waits takes you to the first session on his list,
+the newest that needs you, else the newest that finished, and takes it off the list. When the
+list empties the orange dot goes. It doesn't start the mic: press ⌥Space to answer. (A Debug
+build's menu bar popover also lists each session to click.)
+
+- **T3 Code:** opens that exact thread. Codex sessions inside T3 Code don't say which thread
+  they're in, so T3 Code just comes forward.
+- **Terminal:** comes forward with the window showing the session's folder on top. If that
+  session is in a tab behind another, or no window shows the folder, Terminal just comes forward.
+- **iTerm2, Ghostty, VS Code, Cursor:** the same way, by the window's folder or a title naming
+  it, else the app comes forward. Not yet tried on a Mac that has them.
+- **Codex and Claude apps, Warp, Zed:** the app comes forward.
+
+Morse picks the window through Accessibility, which it already has for pasting; no new
+permission, and no Automation prompt.
+
+A finished session also leaves the list when you go to it yourself: when its app comes to the
+front showing a window with its folder, or you switch to that window inside the app. A session
+that needs you stays until you answer it, and a T3 Code thread stays until you click it or send
+it a message, since T3 Code's window doesn't say which thread is open.
+
 ## Privacy
 
 Morse transcribes dictation and single Assistant requests on your Mac. You choose whether to send text to
@@ -1205,6 +1308,20 @@ search words, or the draft's recipients, subject and text (at most 2,000 charact
 browser's history keeps it. Morse doesn't call Google itself. What the Gmail page then shows
 reaches the assistant model as any screen does. The search words and drafts never go into
 Morse's logs or step timings.
+
+**Coding agents.** With the [agents waiting](#agents-waiting) hooks added, Claude Code or Codex
+runs Morse's helper when a session stops, asks for permission, gets your next message, finishes
+running a tool or closes. The tool hands the helper what it knows about that moment, including
+its last reply, a tool's input and output, and the path to the session's transcript. The helper keeps only the tool's name, the session's id,
+whether it's done or needs you, the session's folder, and which app or T3 Code thread it runs
+in. It drops the rest and never opens the transcript. It passes that to Morse through a
+connection only your Mac account can reach (a socket in your account's private system folder,
+`/var/folders/…/0/Morse/waiting.sock`). Morse keeps the list in memory, never saves it, and
+logs only how many sessions are waiting. None of it leaves the Mac. Morse never opens a link or
+runs a command that arrives this way: when you click a session, it builds T3 Code's link itself
+and hands it only to T3 Code, or brings forward an app from a fixed list. To pick that app's
+window, and to notice you've gone to it yourself, it reads the titles and folders of that
+app's windows through Accessibility at that moment, and keeps none of them.
 
 **The provider's prompt cache.** A provider can keep the start of a recent request in a
 short-lived cache, so the next request that starts the same way gets an answer sooner. OpenAI

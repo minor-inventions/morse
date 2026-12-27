@@ -1,4 +1,5 @@
 import AppKit
+import MorseAgentWaiting
 import MorseShell
 
 /// Morse at rest in the notch's tab: asleep after a while without input or when the screen
@@ -33,6 +34,21 @@ extension PillPanel {
         }
     }
 
+    /// The coding agents waiting changed (docs/design/pill-motion.md, "Something's waiting"):
+    /// the hover list, the orange dot, and the one glance owed when something arrives while
+    /// nothing waited. Nothing here keeps time; the eyes play the glance when they can.
+    func showAgents(_ waiting: Waiting, arrived: Waiting.Arrival?) {
+        let rows = waiting.rows
+        if model.agents != rows { model.agents = rows }
+        if model.moreAgents != waiting.hidden { model.moreAgents = waiting.hidden }
+        let spoken = waiting.isEmpty ? "" : waiting.spoken
+        if model.agentsSpoken != spoken { model.agentsSpoken = spoken }
+        let arrival = arrived.map { $0.item.state == .needsYou ? IdleMorse.Arrival.needsYou : .done }
+        changeIdle { $0.agents.update(waiting: !waiting.isEmpty, arrived: arrival) }
+        // The hover list's height, and with it what takes clicks, follows the list.
+        if model.atTop, model.stage.hovering { refit() }
+    }
+
     var reduceMotion: Bool {
         #if DEBUG
             if let reduceOverride { return reduceOverride }
@@ -50,7 +66,7 @@ extension PillPanel {
         if changed { model.idle = idle }
     }
 
-    /// Heavy lids from 23:00 to 05:00: `SpecialDays` says when the hour passes, twice a day.
+    /// The sleepy lid from 23:00 to 05:00: `SpecialDays` says when the hour passes, twice a day.
     private func watchLateHours() {
         withObservationTracking {
             _ = SpecialDays.shared.lateNight

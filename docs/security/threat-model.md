@@ -50,6 +50,7 @@ Out of scope: someone with physical access to an unlocked Mac, and macOS itself.
 | 9 | Dependencies | Low | High | Release builds use exactly the committed pins |
 | 10 | The release keys | Medium | High | The keys live only in a GitHub environment only `main` can use, and `main` takes changes only through PRs; no Mac holds them |
 | 11 | The assistant: Do it sends the screen to a model and acts | Medium | Medium | Built with the limits in section 11 |
+| 12 | Coding agents' local messages | Low | Low | Built with the limits in section 12 |
 
 ## 1. Accessibility and input monitoring
 
@@ -733,6 +734,38 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   Computer control keeps three exchanges from the last 10 minutes. During the
   current run the planner can see its own earlier commands, including text it asked
   Morse to type.
+
+## 12. Coding agents' local messages
+
+Added 2026-12-26 (ADR 0093). Coding agents' hooks run `Morse.app/Contents/Helpers/morse-notify`,
+which tells the running app a session is done or needs you over a Unix domain socket.
+
+**What could go wrong.** Another program running as the user sends fake messages: the dot turns
+orange for a session that isn't waiting. A program running as another user can't connect: the
+socket sits in the user's own Darwin folder (`/var/folders/…/0/<Morse or Morse Dev>/`), that
+folder is 0700 and checked to be the user's and not a link, the socket 0600, and `SignalListener` checks the caller's user id. The
+messages could be a way in if Morse acted on them, so it doesn't: a destination is an app from
+a fixed list, a T3 Code thread id checked against T3's pattern, or a folder, and Morse never
+opens a URL or runs a command it's sent (`AgentSignal(wire:)` refuses any other field). A
+flood is capped at 16 sessions, and a caller that connects and never writes is cut off after
+200 ms. The hook's JSON holds the agent's last reply, a tool's input and output (PostToolUse)
+and the transcript's path; the helper reads four fields, plus whether `agent_id` is there, and
+copies none of the rest (`HookInputTests`, `PostToolUseTests`).
+
+**Going back** (added 2026-12-26). A click acts on a destination, so a faked message decides
+where the click goes, within limits: `GoingBack` builds T3 Code's link from T3 Code's own
+environment id (`~/.t3/userdata/environment-id`, which must be a UUID) and a thread id that
+passes a stricter check than the wire's (`%` only in a `%XX` escape, no leading dot, no `/`,
+`\`, `?` or `#` once decoded), escapes it as one path segment, and opens it only with T3 Code's
+app, so another app that claims `t3code://` never gets it. Any other destination brings forward
+an app from `AgentSignal.KnownApp` by bundle id, raising its window through Accessibility; a
+folder only chooses among that app's windows. The worst a fake can do is open a T3 Code thread
+or bring a listed app forward when the user clicks (`GoingBackTests`). Choosing the window and
+clearing on focus read other apps' window titles and `AXDocument`; they're compared and dropped,
+never kept or logged.
+
+**Likelihood** low (a program already running as the user has easier targets); **impact** low
+(a wrong dot). Open: none.
 
 ## The privacy promise, checked against the code
 

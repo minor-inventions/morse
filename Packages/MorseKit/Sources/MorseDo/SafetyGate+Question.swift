@@ -44,7 +44,7 @@ extension SafetyGate {
             }
             guard chord.modifiers.isEmpty, chord.key == "return", let focus else { return Self.refusal }
             return Self.finds(focus.role, focus.label) ? .go : Self.refusal
-        case .drag, .calendar(.add), .calendar(.move), .open(.gmail(.draft)), .open(.mail): return Self.refusal
+        case .drag, .volume, .calendar(.add), .calendar(.move), .open(.gmail(.draft)), .open(.mail): return Self.refusal
         case .open(.web(let url)): return GmailLink.drafts(url) ? Self.refusal : .go
         case .move, .scroll, .focus, .open, .wait, .say, .show, .ask, .done, .calendar: return .go
         }
