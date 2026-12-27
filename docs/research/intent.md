@@ -351,13 +351,25 @@ which data is needed. Neither alternative is enabled.
 
 ### Reproduce and extend
 
-Run `just test --filter IntentEvaluationTests` on macOS 26 to replay captured
-labels and elapsed times through current routing policy. Use
-`MORSE_INTENT_EVAL=1 just test --filter IntentEvaluationTests` to exercise the
-installed Apple model with the same synthetic requests. The test prints case
-indices, routes, elapsed times and counts. It does not observe a screen or
-invoke a planner. The comparison counts a direct computer route as a review
-for these fixtures. Executor tests separately cover refusal of input.
+Run `just test --filter 'ConversationEvaluationTests|IntentEvaluationTests'`
+with `MORSE_INTENT_EVAL` unset. The mixed speech and chat turns use fixed
+transcripts, injected intent labels, scripted planner replies and a fake
+Mail destination. They check the handoffs and count submission attempts.
+
+The intent replay prints the recorded label and milliseconds alongside the
+current route. A direct rule skips the label. Otherwise a recording at or
+above 3,000 ms falls back to the rules. A timeout can still yield the right
+route. The treehouse example checks that a late drawing becomes a clarification.
+`MORSE_INTENT_EVAL=1 just test --filter IntentEvaluationTests/replay` instead
+times the current local routing pipeline, which can bypass inference.
+
+For isolated timings run `just test --filter IntentEvaluationTests/localTargets`.
+The deterministic matcher reads synthetic Mail controls and executes nothing.
+It prints control numbers and raw timings per request, then nearest-rank p50
+and p95 in microseconds across eleven passes after one warmup. The totals
+count every measured pass over the same requests. A wrong selection
+includes acting when no target was expected. A miss means declining a valid
+target. Compare the same fixtures and build configuration on the same Mac.
 
 Policy was developed with knowledge of these examples. They are regression
 fixtures now. Before widening eligibility, collect a new blinded set of

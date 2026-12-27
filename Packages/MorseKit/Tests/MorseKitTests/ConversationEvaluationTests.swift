@@ -1,6 +1,8 @@
 import Foundation
+import MorseContext
 import MorseDecide
 import MorseVisuals
+import Synchronization
 import Testing
 
 @testable import MorseDo
@@ -62,16 +64,22 @@ import Testing
         }
     }
 
-    private func task(_ desk: RequestDesk, input: Input, payload: String, reply: String) async throws {
-        let planner = ScriptedPlanner(pieces: ["done \"\(reply)\"\n"])
+    private func task(
+        _ desk: RequestDesk, input: Input, payload: String, on sight: Sight, reply: String,
+        step: String = "", expected: [AgentCommand] = []
+    ) async throws {
+        let planner = ScriptedPlanner(pieces: [step + "done \"\(reply)\"\n"])
+        let commands = Mutex<[AgentCommand]>([])
+        let executor = WatchedExecutor { command in commands.withLock { $0.append(command) } }
         desk.begin(.task, input.text)
         desk.session.start(input.text) { _ in
             AgentRun(
-                task: payload, said: input.text, planner: planner, observer: FixedObserver(), executor: DryRunExecutor()
+                task: payload, said: input.text, planner: planner, observer: FixedObserver(sight), executor: executor
             )
         }
         try await awaitSession { !desk.session.phase.isRunning }
         #expect(desk.session.phase == .finished(reply))
+        #expect(commands.withLock { $0 } == expected + [.done(reply)])
         #expect(planner.asked.withLock { $0.count == 1 && $0[0].text.contains(payload) })
     }
 
@@ -84,7 +92,7 @@ import Testing
             let desk = RequestDesk()
             let route = try await find.replay(.act, for: find.request(desk))
             try #require(route == .task(.act))
-            try await task(desk, input: find, payload: find.text, reply: answer)
+            try await task(desk, input: find, payload: find.text, on: Sight(app: "Finder"), reply: answer)
             let saved = try #require(desk.history.entries.first)
             #expect(saved.answer == answer)
             desk.history.add("private dictation", app: "Notes")
@@ -98,7 +106,15 @@ import Testing
                 #expect(!payload.contains("private dictation"))
                 let expired = open.request(desk, now: saved.date + Chat.followUpWindow + 1)
                 guard case .ask = expired.destination else { Issue.record("Opened a stale result"); return }
-                try await task(desk, input: open, payload: payload, reply: "Opened Launch Brief.pdf.")
+                let finder = Sight(
+                    app: "Finder",
+                    controls: [
+                        AppControl(number: 1, role: "link", label: "Other.pdf", value: nil, frame: .zero),
+                        AppControl(number: 2, role: "link", label: "Launch Brief.pdf", value: nil, frame: .zero),
+                    ])
+                try await task(
+                    desk, input: open, payload: payload, on: finder, reply: "Opened Launch Brief.pdf.",
+                    step: "press #2\n", expected: [.pressControl(2)])
             } else {
                 guard case .ask = request.destination else { Issue.record("Guessed between two files"); return }
             }
@@ -150,7 +166,7 @@ import Testing
             Input("Teach me how a car engine works", via: first), .draw,
             #"{"kind":"crank","title":"Crank","summary":"The piston slides."}"#)
         let scene = try #require(original.flow.scene)
-        #expect(scene.hasMotion)
+        #expect(scene.hasMotion && scene.kind == .crank)
         var lesson = VisualLesson(revision: original.flow.revision, lines: scene.narration)
         let next = try Input("Next step", via: other)
         let step = try #require(VisualLesson.Command.parse(next.text, active: true))
@@ -175,7 +191,8 @@ import Testing
         guard case .task(.review, let payload?) = destination else { Issue.record("Lost Figma"); return }
         #expect(payload.contains("Separated parts.") && payload.contains(compare.text))
         #expect(!payload.contains(original.flow.summary))
-        try await task(desk, input: compare, payload: payload, reply: "The design has a longer rod.")
+        try await task(
+            desk, input: compare, payload: payload, on: Sight(app: "Figma"), reply: "The design has a longer rod.")
         print("Lesson | \(first) | crank step 2, half speed, edited revision, Figma review")
     }
 

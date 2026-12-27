@@ -5,8 +5,10 @@ import Testing
 @testable import MorseShell
 
 /// Synthetic only. Replay observed model mistakes on CI, including cold loads.
-/// Set MORSE_INTENT_EVAL=1 to measure this Mac's model on the same requests.
+/// Set MORSE_INTENT_EVAL=1 to measure this Mac's routing pipeline on the same requests.
 @Suite struct IntentEvaluationTests {
+    private static let treehouse = "I'd love a sketch of a treehouse"
+
     @Test func replay() async throws {
         let cases: [(String, TaskIntent, Int, AssistantIntent)] = [
             ("Is the pricing table in this tab easy to compare?", .inspectComputer, 12878, .review),
@@ -19,7 +21,7 @@ import Testing
             ("I'd like the lines to be dashed instead", .editPicture, 1249, .edit),
             ("Can we rotate the whole illustration clockwise?", .editPicture, 1902, .edit),
             ("Could you soften the colors in the picture?", .editPicture, 1916, .edit),
-            ("I'd love a sketch of a treehouse", .createPicture, 3040, .draw),
+            (Self.treehouse, .createPicture, 3040, .draw),
             ("A diagram of the heart would really help", .createPicture, 1961, .draw),
             ("Please leave my screen alone", .inspectComputer, 3604, .clarify),
             ("Is it good?", .inspectComputer, 2285, .clarify),
@@ -53,7 +55,7 @@ import Testing
                         late ? nil : recorded, text: request, context: .drawing, prior: prior)
                 source =
                     "recorded \(recorded) \(milliseconds)ms " + (direct != nil ? "direct" : late ? "timeout" : "used")
-                if request == "I'd love a sketch of a treehouse" {
+                if request == Self.treehouse {
                     #expect(late && route == .clarify)
                     #expect(AssistantIntent.resolve(recorded, text: request, context: .drawing, prior: prior) == .draw)
                 } else {
@@ -88,27 +90,29 @@ import Testing
             + NamedPressTests.abstentions.map { ($0, nil) }
         let screen = NamedPressTests.mail
         var score = Score()
-        var times: [Double] = []
-        for pass in 0...11 {
-            for (request, expected) in cases {
+        let passes = 11
+        var samples = Array(repeating: [Double](), count: cases.count)
+        for pass in 0...passes {
+            for (index, item) in cases.enumerated() {
+                let (request, expected) = item
                 let start = ContinuousClock.now
                 let actual = NamedPress.control(request, on: screen)?.number
                 let elapsed = start.duration(to: .now)
                 #expect(actual == expected, "\(request)")
                 guard pass > 0 else { continue }
-                times.append(elapsed / .microseconds(1))
+                samples[index].append(elapsed / .microseconds(1))
                 score.add(actual, expected: expected)
-                if pass == 1 {
-                    print(
-                        "NamedPress | \(request) | expected \(String(describing: expected)) got \(String(describing: actual))"
-                    )
+                if pass == passes {
+                    let target = expected.map(String.init) ?? "none"
+                    let selected = actual.map(String.init) ?? "none"
+                    print("NamedPress | \(request) | expected \(target) got \(selected) | µs \(samples[index])")
                 }
             }
         }
-        times.sort()
+        let times = samples.flatMap { $0 }.sorted()
         let p50 = times[(times.count - 1) / 2]
         let p95 = times[(times.count * 95 - 1) / 100]
-        print("NamedPress | \(cases.count) cases x 11 | \(score) | measured µs p50 \(p50) p95 \(p95)")
+        print("NamedPress | \(cases.count) cases x \(passes) | \(score) | measured µs p50 \(p50) p95 \(p95)")
         #expect(score.correct == times.count)
     }
 
