@@ -54,8 +54,8 @@ extension AgentRun.State {
         case .plan: return nil
         case .ask(let names):
             guard replies?.finishIfEmpty() != false else { return nil }
-            if run.planner == nil, !names.isEmpty {
-                return .asked("Which app? Say “Open” and its name. " + names.joined(separator: ", "), choices: [])
+            if run.planner == nil {
+                return .asked("Which app? Say “Open” and its full name.", choices: [])
             }
             return .asked("Which app should I open?", choices: names)
         case .open(let target):

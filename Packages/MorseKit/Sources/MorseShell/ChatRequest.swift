@@ -177,7 +177,11 @@ extension Chat {
                 isInPill = false
                 return phase == .idle ? finish(.stopped("Stopped")) : nil
             case .finished(let words):
-                ending = kind == .task ? .finished(words ?? "Done") : .failed(words ?? "Couldn’t finish")
+                if isLocal, kind == .task, let words {
+                    ending = .shown(words)
+                } else {
+                    ending = kind == .task ? .finished(words ?? "Done") : .failed(words ?? "Couldn’t finish")
+                }
             case .failed(let why): ending = .failed(detail ?? why)
             case .stopped(let why): ending = .stopped(why)
             }

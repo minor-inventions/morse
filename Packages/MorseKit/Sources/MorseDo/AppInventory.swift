@@ -9,7 +9,7 @@ extension MacWorkspace {
     }
 
     public func matchingApps(_ name: String) async -> [URL] {
-        await inventory(includeMetadata: false).filter { $0.matches(name) }.map(\.url)
+        await inventory(includeMetadata: false).filter { $0.matchesTarget(name) }.map(\.url)
     }
 
     private func inventory(includeMetadata: Bool) async -> [InstalledApp] {

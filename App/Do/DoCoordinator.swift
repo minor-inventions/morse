@@ -247,17 +247,13 @@ final class DoCoordinator {
         if resolved == nil {
             planner = nil
             drive = AppDefaults.shared.bool(forKey: Self.driveKey)
-            if !answering {
-                let incoming = AssistantRequest(
+            let incoming =
+                answering
+                ? nil
+                : AssistantRequest(
                     task, entry: fromChat ? .chat : .shortcut, history: model.recent.entries, planner: nil,
                     conversation: conversation, choices: choices, previousRequest: request)
-                if incoming.macCommand != nil || model.assistant.brain == .macCommands {
-                    _ = startVisual(
-                        task, fromChat: fromChat, model: model, planner: nil, released: released, incoming: incoming)
-                    return
-                }
-            }
-            if let refused = ready(model) {
+            if (incoming?.needsPlanner ?? true), model.assistant.brain == .cloud, let refused = ready(model) {
                 let context = AssistantIntent.Context(history: model.recent.entries, request: task)
                 _ = begin(
                     answering
@@ -266,8 +262,10 @@ final class DoCoordinator {
                     task, model: model, front: FrontApp.current())
                 return refuse(refused)
             }
-            if !answering {
-                _ = startVisual(task, fromChat: fromChat, model: model, planner: planner, released: released)
+            if let incoming {
+                _ = startVisual(
+                    task, fromChat: fromChat, model: model, planner: planner, released: released,
+                    incoming: incoming.needsContextPolicy && planner != nil ? nil : incoming)
                 return
             }
         }
@@ -275,7 +273,7 @@ final class DoCoordinator {
         let reviewing = decision?.route == AssistantIntent.review.rawValue
         let sent: (text: String, local: Bool)
         if let command {
-            sent = (task, command == .files)
+            sent = (task, command.keepsQueryPrivate)
         } else if let planner {
             sent = Self.singleRequest(
                 question ?? task, answering: answering, fromReply: fromReply, planner: planner,
@@ -303,7 +301,7 @@ final class DoCoordinator {
             input = background
         }
         let decider =
-            command == .files || command == .open
+            command?.usesSafetyDecision == false
             ? nil : DecisionModel.savedDecider(in: AppDefaults.shared, providers: model.providers)
         let shortcuts = !answering && !reviewing
         let independent = (reviewing && !followsUp) || decision?.route == AssistantIntent.act.rawValue
@@ -358,7 +356,7 @@ final class DoCoordinator {
         switch phase {
         case .idle: canvas.editing = nil
         case .finished:
-            if let offered = session.choices, let model, let newest = model.recent.entries.first {
+            if let offered = session.choices, !offered.isEmpty, let model, let newest = model.recent.entries.first {
                 // An answer button alone would send an instruction without its question.
                 offer(
                     Chat.Choices(

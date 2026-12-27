@@ -18,8 +18,22 @@ import Testing
         #expect(request("Click Reply").macCommand == .press)
         #expect(request("Please tap the Reply button").macCommand == .press)
         #expect(request("Press Return").macCommand == nil)
+        for planner in [nil, ScriptedPlanner(pieces: [])] {
+            for text in ["Press Command S", "Press cmd+s", "Press Command Shift T", "click reply and say thanks"] {
+                let incoming = AssistantRequest(text, entry: entry, history: [], planner: planner)
+                #expect(incoming.macCommand == nil)
+            }
+            for text in ["Press the Delete button", "Click Terms and Conditions"] {
+                let incoming = AssistantRequest(text, entry: entry, history: [], planner: planner)
+                #expect(incoming.macCommand == .press)
+            }
+        }
         #expect(request("Click Reply then type hello").macCommand == nil)
         #expect(request("Can you explain how to click Reply?").macCommand == nil)
+        #expect(!request("Open it").needsPlanner)
+        #expect(!request("Open Calculator").needsPlanner)
+        #expect(!request("Click Reply").needsPlanner)
+        #expect(request("Write an essay").needsPlanner)
         #expect(request("Open it").macCommand == nil)
         guard case .ask = request("Open it").destination else { Issue.record("Guessed a target"); return }
     }

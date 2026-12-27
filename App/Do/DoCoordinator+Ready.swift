@@ -27,12 +27,12 @@ extension DoCoordinator {
 
     /// `input` is false for a question, whose answer may be on screen: without the driver it still looks.
     func computerReady(_ model: AppModel, input: Bool, command: AssistantRequest.MacCommand?) -> Refusal? {
-        if let command, command != .press { return nil }
+        if command?.requiresAccessibility == false { return nil }
         guard AXIsProcessTrusted() else {
             model.diagnostics.signal(.assistant, .accessibility, .blocked)
             return Refusal("Allow Accessibility in System Settings")
         }
-        if command == .press { return nil }
+        if command != nil { return nil }
         if input, !drive, !CuaHelper.bundledVerified {
             model.diagnostics.signal(.assistant, .control, .unavailable)
             return Refusal(

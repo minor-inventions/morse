@@ -8,7 +8,11 @@ import MorseContext
 package enum NamedPress {
     /// While one is pressed: nobody saw the screen for it but Morse, so it must still show once the gate is done.
     @TaskLocal static var pressing = false
-    @TaskLocal static var localRequest: String?
+    struct Local: Sendable {
+        let text: String
+        let observer: any Observer
+    }
+    @TaskLocal static var localRequest: Local?
 
     static let verbs: Set<String> = ["click", "press", "tap", "hit"]
     /// A field takes focus or text, not a press, and a pop-up button's options are the planner's to read.
@@ -23,9 +27,7 @@ package enum NamedPress {
 
     /// Keep key chords and multi-step requests on the regular planning path.
     package static func requested(_ request: String) -> Bool {
-        guard readings(request) != nil else { return false }
-        return !request.lowercased().contains(
-            /\b(?:then|and (?:click|press|tap|hit|type|send|open|paste|choose|select)|twice|three times)\b/)
+        readings(request) != nil
     }
 
     static func control(_ request: String, on sight: Sight) -> AppControl? {
@@ -71,6 +73,12 @@ package enum NamedPress {
         if polite { words.removeLast() }
         guard let verb = words.first, verbs.contains(verb) else { return nil }
         words.removeFirst()
+        guard !words.contains("then"), !words.contains("twice"),
+            !words.suffix(2).elementsEqual(["three", "times"]),
+            !request.lowercased().contains(
+                /\band\s+(?:click|press|tap|hit|type|send|say|write|open|paste|choose|select|scroll|enter|reply|tell|wait|close)\b/
+            )
+        else { return nil }
         var names = [words]
         for filler in ["on", "the"] where words.count > 1 && words[0] == filler {
             words.removeFirst()
@@ -78,6 +86,10 @@ package enum NamedPress {
         }
         // "Press delete" is the key; "press the delete button" isn't.
         guard !words.isEmpty, verb == "click" || words.count > 1 || !isKey(words[0]) else { return nil }
+        if verb != "click", let first = words.first, KeyCodes.modifiers[first] != nil {
+            let chord = words.filter { $0 != "+" && $0 != "plus" }.joined(separator: "+")
+            if KeyCodes.chord(chord) != nil { return nil }
+        }
         // "Click yes please" is "Yes" said politely, or "Yes please".
         if polite { names += names.map { $0 + ["please"] } }
         return names.map { Reading(name: $0) }
@@ -147,7 +159,7 @@ extension AgentRun.State {
         try Task.checkCancellation()
         let took = Self.ms(clock.now - looking)
         record(.observe, took: took) { .observed(sight, turn: 1, at: $0, took: took) }
-        let result = try await NamedPress.$localRequest.withValue(run.task) {
+        let result = try await NamedPress.$localRequest.withValue(.init(text: run.task, observer: run.observer)) {
             try await pressNamed(run.task, on: sight)
         }
         switch result {

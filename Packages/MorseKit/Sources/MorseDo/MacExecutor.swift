@@ -76,21 +76,23 @@ public struct MacExecutor: CommandExecutor {
         guard let control = observation.control(number) else { return false }
         let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
         if let request = NamedPress.localRequest {
-            guard let pid = observation.pid, await front() == pid, !(await MacObserver.passwordInFront()),
+            try await request.observer.check()
+            guard let pid = observation.pid, await front() == pid,
                 let window = windows.topmost(at: middle), window.pid == pid, !window.isPrivate,
                 window.bounds == observation.windowFrame,
                 let original = observation.handles?.element(number)
             else { return false }
-            let fresh = try await MacObserver().observeControls()
+            let fresh = try await request.observer.observeControls()
             guard fresh.pid == pid, fresh.windowFrame == observation.windowFrame,
-                let match = NamedPress.control(request, on: fresh), match == control,
+                let match = NamedPress.control(request.text, on: fresh), match == control,
                 let current = fresh.handles?.element(match.number), CFEqual(original, current)
             else { return false }
         }
         guard let window = window(at: middle), window.pid == observation.pid, !window.isPrivate else { return false }
         guard try await controls.isOnTop(number, in: observation) else { return false }
-        if NamedPress.localRequest != nil {
-            guard await front() == observation.pid, !(await MacObserver.passwordInFront()),
+        if let request = NamedPress.localRequest {
+            try await request.observer.check()
+            guard await front() == observation.pid,
                 windows.topmost(at: middle) == window
             else { return false }
         }

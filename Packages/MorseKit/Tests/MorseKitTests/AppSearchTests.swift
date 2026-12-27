@@ -73,7 +73,9 @@ import Testing
     @Test("Claude Code opens the native Code composer, even when the browser is the alternative")
     func claude() async throws {
         let app = URL(fileURLWithPath: "/Applications/Claude.app")
-        let workspace = FakeWorkspace(apps: ["com.anthropic.claudefordesktop": app, "claude": app])
+        let installed = InstalledApp(url: app, info: ["CFBundleIdentifier": Opener.claudeID])
+        let workspace = FakeWorkspace(
+            apps: [Opener.claudeID: app, "claude": app], inventory: [installed, installed])
         for task in ["Open Claude Code.", "launch the Claude Code app", "open Claude Code in the desktop app"] {
             #expect(try await run(task, workspace) == .done(nil))
         }
@@ -84,6 +86,18 @@ import Testing
             workspace.opened.withLock { $0 } == Array(repeating: app.path + " (Code)", count: 3)
                 + [app.path, "https://claude.ai/code", "https://claude.ai"])
         #expect(throws: LineError.self) { try AgentCommand.parse("open \"claude://code/new?q=hello\"") }
+    }
+
+    @Test("Launch Services cannot choose between two copies of Claude Desktop")
+    func duplicateComposer() async throws {
+        let apps = ["/Applications/Claude.app", "/Users/test/Applications/Claude Beta.app"].map {
+            InstalledApp(url: URL(fileURLWithPath: $0), info: ["CFBundleIdentifier": Opener.claudeID])
+        }
+        let workspace = FakeWorkspace(apps: [Opener.claudeID: apps[0].url], inventory: apps)
+        guard case .asked = try await run("open Claude Code", workspace) else {
+            Issue.record("Ambiguous composer opened"); return
+        }
+        #expect(workspace.opened.withLock { $0.isEmpty })
     }
 
     @Test("An unavailable explicit app asks instead of silently opening a website")

@@ -111,8 +111,9 @@ build older than your beta keeps your words, keys and permissions, but:
 frees its shortcut for other apps and keeps your shortcut, model and history. Turning
 Dictation off hides the idle pill. **Assistant → Open Chat** still works.
 
-Turn on **Assistant** to choose a model, review what Morse will send and click
-**Use for Assistant**. The switch resumes a saved model when it’s available. Click the model or gear
+Turn on **Assistant** to use Mac commands or choose a model. For a model,
+review what Morse will send and click **Use for Assistant**. The switch resumes
+Mac commands or a saved model when available. Click the model or gear
 at the top right to open **Assistant settings**.
 
 On either page, click the key below the title and press a shortcut, even while the
@@ -394,7 +395,7 @@ Claude Code.
 
 **Choose models.** Open **Settings → Dictation** for **Speech recognition** and
 **Automatic polishing**. Open **Settings → Assistant** to choose an account.
-If Assistant is already on, click **Change model or account…**. The gear on either
+If a model is selected, click **Change model or account…**. The gear on either
 feature page opens its settings. The back arrow returns to where you started.
 
 Manage connections in **Settings → Accounts & API keys**. To set several models at
@@ -474,7 +475,7 @@ A direct correction like “Old.swift, no, New.swift” can keep just the replac
 **Assistant starts off.** In **Settings → Assistant**, choose **Use Mac commands**
 to open apps, search folders you’ve allowed and press named controls. No assistant
 account or model is needed. Pause with the switch on the Assistant page and use it
-again to resume. **Turn off Assistant** clears the choice.
+again to resume. **Turn off Assistant** also pauses it and keeps your choice.
 
 **Choose an assistant model (optional).** For other tasks, pick
 your ChatGPT plan or an OpenAI, Anthropic or OpenRouter API key (shared with cleanup).

@@ -13,7 +13,24 @@ public struct AssistantRequest: Sendable {
         case classify
     }
 
-    public enum MacCommand: Sendable { case open, files, press }
+    public enum MacCommand: Sendable {
+        case open, files, press
+
+        public var requiresAccessibility: Bool { self == .press }
+        public var usesSafetyDecision: Bool { self == .press }
+        public var keepsQueryPrivate: Bool { self == .files }
+    }
+
+    /// A drawing comparison or a recent file may need the selected planner's history policy.
+    public private(set) var needsContextPolicy = false
+
+    public var needsPlanner: Bool {
+        switch destination {
+        case .ask: needsContextPolicy
+        case .openDrawing, .correction: false
+        default: macCommand == nil
+        }
+    }
 
     /// Only the current, standalone instruction can authorize a shortcut. Never reinterpret
     /// a resolved reference, an answer button, or words from a previous request.
@@ -67,15 +84,25 @@ public struct AssistantRequest: Sendable {
             } else if reference == .drawing, let revision {
                 destination = .openDrawing(revision)
             } else if reference == .item, previousRequest?.needsOpenTarget != true, let last, choices?.entry != last.id,
-                let target = Self.open(text, revision: revision, last: last, planner: planner, now: now)
+                Chat.answerable(last, now: now)
             {
-                destination = target
+                if let revision {
+                    destination = .openDrawing(revision)
+                } else if let payload = Self.fileContext(text, last: last, now: now) {
+                    needsContextPolicy = planner == nil
+                    destination =
+                        planner?.task(text, withHistory: payload) == payload
+                        ? .task(.act, question: payload) : .ask(Self.whichItem)
+                } else {
+                    destination = .ask(Self.whichItem)
+                }
             } else {
-                destination = .ask("Which one should I open? Please name it.")
+                destination = .ask(Self.whichItem)
             }
             return
         }
         if compares, comparison == nil {
+            needsContextPolicy = inline != nil && planner == nil
             destination = .ask("Which drawing should I compare with the design?")
             return
         }
@@ -125,20 +152,17 @@ public struct AssistantRequest: Sendable {
         }
     }
 
+    private static let whichItem = "Which one should I open? Please name it."
+
     /// With no structured result, accept only a single filename after a lookup.
     /// The filename stays in the reply as data, never an app name or command.
-    private static func open(
-        _ text: String, revision: UUID?, last: RecentDictations.Entry, planner: (any Planner)?, now: Date
-    ) -> Destination? {
-        guard Chat.answerable(last, now: now) else { return nil }
-        if let revision { return .openDrawing(revision) }
-        guard let planner, last.interruption == nil, last.steps != nil, last.visual == nil, last.aboutDrawing != true,
+    private static func fileContext(_ text: String, last: RecentDictations.Entry, now: Date) -> String? {
+        guard last.interruption == nil, last.steps != nil, last.visual == nil, last.aboutDrawing != true,
             IntentPrior.normalized(last.text).contains(/^(?:find|locate|search)\s/),
             let answer = last.answer?.lowercased().trimmingCharacters(in: .whitespacesAndNewlines),
             answer.contains(/^(?:i )?(?:found|located) [\p{L}\p{N} _-]{1,120}\.[a-z][a-z0-9]{0,11}[.!]?$/),
             !answer.contains(/\b(?:and|or)\b/)
         else { return nil }
-        let payload = Chat.task(text, history: [last], now: now)
-        return planner.task(text, withHistory: payload) == payload ? .task(.act, question: payload) : nil
+        return Chat.task(text, history: [last], now: now)
     }
 }

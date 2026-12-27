@@ -696,8 +696,9 @@ Approval and private-app checks apply to local commands too.
   A request that is only a press and one control's whole name skips the planner
   (`NamedPress.swift`): the words are the user's, but the name is matched against untrusted
   labels, so a page can name its own control to match. The same words elsewhere in the window,
-  an incomplete read, or something else showing where the control is, send the request to the planner. The press goes through the same gate,
-  and the run ends without a second observation.
+  an incomplete read or something covering the control stops the local press. Morse
+  asks for clarification without sharing the screen. The gate rechecks the target
+  after any wait. There is no screenshot to confirm the result.
   A recognized Send button, messaging Return or send shortcut cannot be cleared by the
   decision model. Background mode requires one visible native Send control in Mail or
   Messages and a complete local read of the composer. Only a fresh review ID can approve

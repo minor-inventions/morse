@@ -18,7 +18,7 @@ public protocol Workspace: Sendable {
 
 extension Workspace {
     public func matchingApps(_ name: String) async -> [URL] {
-        await installedApps().filter { $0.matches(name) }.map(\.url)
+        await installedApps().filter { $0.matchesTarget(name) }.map(\.url)
     }
 }
 
@@ -51,24 +51,23 @@ public struct Opener: Sendable {
         case .app(let written):
             if let refusal = Self.refusal(written) { throw StepRefusal(refusal) }
             let name = Self.appName(written)
-            if name.lowercased() == "claude code" {
-                guard let app = await workspace.application(named: Self.claudeID) else {
-                    throw StepRefusal("Claude Desktop isn’t installed")
-                }
-                try GatedExecutor.stillWanted()
-                try await workspace.openClaudeCode(in: app)
-                return "opened Claude Code"
-            }
-            guard let app = await workspace.application(named: name) else {
+            let composer = name.lowercased() == "claude code"
+            let target = composer ? Self.claudeID : name
+            guard let app = await workspace.application(named: target) else {
+                if composer { throw StepRefusal("Claude Desktop isn’t installed") }
                 throw StepRefusal("there's no app named \(name); for a website, open its address")
             }
             if QuickCommand.opening {
-                let paths = await workspace.matchingApps(name).map { $0.standardizedFileURL.path }
+                let paths = await workspace.matchingApps(target).map { $0.standardizedFileURL.path }
                 guard Set(paths) == [app.standardizedFileURL.path] else {
                     throw StepRefusal("I couldn’t verify a single app with that name")
                 }
             }
             try GatedExecutor.stillWanted()
+            if composer {
+                try await workspace.openClaudeCode(in: app)
+                return "opened Claude Code"
+            }
             try await workspace.launch(app)
             return "opened \(app.deletingPathExtension().lastPathComponent)"
         }

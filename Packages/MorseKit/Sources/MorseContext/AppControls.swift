@@ -191,7 +191,9 @@ extension AppControls {
         /// The app whose controls these are.
         public var pid: Int32? { lock.withLock { owner } }
 
-        public init() {}
+        private let enabled: @Sendable (AXUIElement) -> Bool?
+        public init() { enabled = { ScreenReader.isEnabled($0) } }
+        init(enabled: @escaping @Sendable (AXUIElement) -> Bool?) { self.enabled = enabled }
 
         func keep(_ element: AXUIElement, as number: Int, pid: Int32) {
             lock.withLock {
@@ -202,7 +204,7 @@ extension AppControls {
 
         /// False when the app says the control can't be used now; nil when it doesn't say.
         package func isEnabled(_ number: Int) -> Bool? {
-            element(number).flatMap { ScreenReader.isEnabled($0) }
+            element(number).flatMap(enabled)
         }
 
         package func element(_ number: Int) -> AXUIElement? {
