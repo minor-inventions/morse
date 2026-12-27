@@ -132,7 +132,9 @@ extension OpenRouterTests {
         let transport = DecisionsTransport(http: http)
         _ = try await transport.router.resolve("text", for: .cleanup)
         let judge = OpenRouterDecisions(model: "judge", key: "fixture", transport: transport)
-        let pending = Task { await Decisions(model: judge).decide([.risk], in: DecisionContext()) }
+        // Keep the deadline from racing the policy refresh while discovery is suspended.
+        let gate = Decisions(model: judge, clock: ManualClock())
+        let pending = Task { await gate.decide([.risk], in: DecisionContext()) }
         for await _ in http.started.stream {}
         if fails {
             await #expect(throws: CleanupError.timeout) { try await transport.router.models(refresh: true) }

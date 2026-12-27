@@ -462,8 +462,14 @@ API key for OpenAI, Anthropic, OpenRouter, Google Gemini or Groq, or connect a
 server that speaks OpenAI’s API. Morse sends only the current text when it needs
 cleanup. It skips private dictations.
 If the reply is slow or changes a number or a negation like “without”, Morse falls
-back to the text from before cleanup. In code apps it also checks the spelling and
-order of flags, paths and identifiers such as `--dry-run`, `AppModel.swift` and `API_KEY`.
+back to the text from before cleanup. It also checks for lost instructions when a
+request sounds like a correction. For example, in “Text John. Sorry, Jane, can you
+call him instead?” Morse keeps both names and the instruction to text John.
+When checking a spoken correction, Morse also compares the words inside each
+quotation. If cleanup moves an instruction into or out of a quote, Morse keeps
+the original text.
+In code apps it also checks the spelling and order of flags, paths and identifiers
+such as `--dry-run`, `AppModel.swift` and `API_KEY`.
 A direct correction like “Old.swift, no, New.swift” can keep just the replacement.
 
 **Choose an assistant model (optional, off by default).** In **Settings → Assistant**, pick
