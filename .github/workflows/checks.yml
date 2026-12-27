@@ -22,6 +22,8 @@ concurrency:
 jobs:
   # What this run checks: scripts/checks-scope.sh. A skipped job counts as passed.
   changes:
+    # The queue always runs all three jobs. Let them request Macs immediately.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -30,7 +32,9 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          fetch-depth: 0
+          # The PR merge commit and its parents include the base for the scope diff.
+          # A missing base conservatively selects every check.
+          fetch-depth: 2
           persist-credentials: false
       - id: scope
         env:
@@ -43,6 +47,8 @@ jobs:
 
   static:
     needs: changes
+    # An empty SCRIPT_TESTS on the queue runs the whole suite.
+    if: "!cancelled() && (github.event_name == 'merge_group' || needs.changes.result == 'success')"
     runs-on: xcode-27
     timeout-minutes: 15
     steps:
@@ -62,7 +68,9 @@ jobs:
 
   tests:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: >-
+      !cancelled() && (github.event_name == 'merge_group' ||
+      (needs.changes.result == 'success' && needs.changes.outputs.code == 'true'))
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -78,7 +86,9 @@ jobs:
 
   build:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: >-
+      !cancelled() && (github.event_name == 'merge_group' ||
+      (needs.changes.result == 'success' && needs.changes.outputs.code == 'true'))
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
