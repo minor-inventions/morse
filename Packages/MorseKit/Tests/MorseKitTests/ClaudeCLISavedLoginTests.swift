@@ -54,6 +54,7 @@ import Testing
     @Test(
         "Missing or changed identity after discovery stops text and images before model selection",
         arguments: [
+            #"{"apiProvider":"firstParty","apiKeySource":"helper"}"#,
             #"{"apiProvider":"firstParty"}"#,
             #"{"apiProvider":"firstParty","email":"other@example.invalid"}"#,
             #"{"apiProvider":"firstParty","email":"test@example.invalid","tokenSource":"none"}"#,

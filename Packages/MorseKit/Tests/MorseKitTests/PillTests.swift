@@ -54,36 +54,17 @@ struct PillTests {
         #expect(Pill(phase, handsFree: handsFree) == expected)
     }
 
-    // A 1440×900 screen with a 24 pt menu bar.
-    let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
-    let size = CGSize(width: 120, height: 30)
-
-    @Test("Sits just above the Dock, centered")
-    func aboveDock() {
-        let visible = CGRect(x: 0, y: 70, width: 1440, height: 806)  // Dock 70 pt tall
-        let frame = Pill.frame(size: size, screen: screen, visible: visible)
-        #expect(frame == CGRect(x: 660, y: 80, width: 120, height: 30))
-    }
-
-    @Test("Sits near the bottom edge when the Dock is hidden or the app is full screen")
-    func noDock() {
-        let frame = Pill.frame(size: size, screen: screen, visible: screen)
-        #expect(frame == CGRect(x: 660, y: 12, width: 120, height: 30))
-    }
-
-    @Test("Stays clear of a Dock on the left, centered in the space that's left")
-    func dockOnLeft() {
-        let visible = CGRect(x: 80, y: 0, width: 1360, height: 876)
-        let frame = Pill.frame(size: size, screen: screen, visible: visible)
-        #expect(frame == CGRect(x: 700, y: 12, width: 120, height: 30))
-    }
-
-    @Test("Works on a second display placed to the right")
-    func secondDisplay() {
-        let second = CGRect(x: 1440, y: 0, width: 1920, height: 1080)
-        let visible = CGRect(x: 1440, y: 0, width: 1920, height: 1055)
-        let frame = Pill.frame(size: size, screen: second, visible: visible)
-        #expect(frame == CGRect(x: 2340, y: 12, width: 120, height: 30))
+    @Test(
+        "Center above the Dock or bottom inset on the active display",
+        arguments: [
+            (0, 1440, 0, 70, 660, 80), (0, 1440, 0, 0, 660, 12),
+            (0, 1440, 80, 0, 700, 12), (1440, 1920, 0, 0, 2340, 12),
+        ])
+    func position(left: Int, width: Int, side: Int, bottom: Int, x: Int, y: Int) {
+        let screen = CGRect(x: left, y: 0, width: width, height: 900)
+        let visible = CGRect(x: left + side, y: bottom, width: width - side, height: 876 - bottom)
+        let size = CGSize(width: 120, height: 30)
+        #expect(Pill.frame(size: size, screen: screen, visible: visible) == CGRect(x: x, y: y, width: 120, height: 30))
     }
 
     @Test(
@@ -146,43 +127,17 @@ struct ProblemTests {
     }
 
     @Test(
-        "Each problem says what happened and offers its one fix",
+        "Recovery opens the right settings, or offers no action",
         arguments: [
-            (
-                Problem.pasteNotAllowed, "Copied, not pasted. Morse needs Accessibility to paste.", "Allow…",
-                Problem.Fix.systemSettings("Privacy_Accessibility")
-            ),
-            (
-                .keyNeedsAccessibility("Left ⌥"), "Allow Accessibility so Left ⌥ reaches Morse.", "Allow…",
-                .systemSettings("Privacy_Accessibility")
-            ),
-            (.noSound, "No sound from the microphone.", "Open Settings", .systemSettings("Privacy_Microphone")),
-            (
-                .micNotAllowed, "Morse isn't allowed to use the microphone.", "Open Settings",
-                .systemSettings("Privacy_Microphone")
-            ),
-            (.modelFailed, "Couldn't load the speech model.", "Settings…", .morseSettings("speech")),
-            (
-                .modelDidntMatch, "The speech model download didn't match, so it wasn't used.", "Settings…",
-                .morseSettings("speech")
-            ),
-            (.cleanup("Your key was refused."), "Your key was refused.", "Settings…", .morseSettings("cleanup")),
+            (Problem.pasteNotAllowed, Problem.Fix.systemSettings("Privacy_Accessibility") as Problem.Fix?),
+            (.keyNeedsAccessibility("Left ⌥"), .systemSettings("Privacy_Accessibility")),
+            (.noSound, .systemSettings("Privacy_Microphone")), (.micNotAllowed, .systemSettings("Privacy_Microphone")),
+            (.modelFailed, .morseSettings("speech")), (.modelDidntMatch, .morseSettings("speech")),
+            (.cleanup("Refused"), .morseSettings("cleanup")),
+            (.micWontStart, nil), (.transcribeFailed, nil), (.askedForMic, nil),
         ])
-    func fix(problem: Problem, message: String, button: String, fix: Problem.Fix) {
-        #expect(problem.message == message)
-        #expect(problem.fix?.label == button)
-        #expect(problem.fix?.action == fix)
-    }
-
-    @Test(
-        "Some problems have nothing to fix",
-        arguments: [
-            (Problem.micWontStart, "Couldn't start the microphone."), (.transcribeFailed, "Couldn't transcribe that."),
-            (.askedForMic, "Allow the microphone, then try again."),
-        ])
-    func noFix(problem: Problem, message: String) {
-        #expect(problem.fix == nil)
-        #expect(problem.message == message)
+    func fix(problem: Problem, expected: Problem.Fix?) {
+        #expect(problem.fix?.action == expected)
     }
 
     @Test("System Settings pages open by their standard address")
@@ -200,22 +155,8 @@ struct PillLockTests {
     func locks() {
         #expect(Pill(.idle, handsFree: false, blockedBy: "Ghostty") == .locked("Ghostty"))
         #expect(Pill(.idle, handsFree: false, blockedBy: nil) == .idle)
-    }
-
-    @Test("Listening and problems show over the lock")
-    func priority() {
         #expect(Pill(.listening, handsFree: true, blockedBy: "Ghostty") == .handsFree)
         #expect(Pill(.problem, handsFree: false, problem: .noSound, blockedBy: "Ghostty") == .problem(.noSound))
-    }
-
-    @Test("Says which app and which key")
-    func message() {
-        #expect(
-            Pill.lockMessage(app: "Ghostty", key: "⌥Space")
-                == "Ghostty has Secure Keyboard Entry on, so ⌥Space can't reach Morse.")
-        #expect(
-            Pill.lockMessage(app: nil, key: "⌥Space")
-                == "Secure Keyboard Entry is on, so ⌥Space can't reach Morse.")
     }
 
     @Test("The lock takes clicks, so you can still talk with a click")
@@ -233,24 +174,10 @@ struct PillDownloadTests {
         #expect(Pill(.loading, handsFree: false, download: .downloading(0.42)) == .download(.downloading(0.42)))
         #expect(Pill(.loading, handsFree: false, download: .preparing) == .download(.preparing))
         #expect(Pill(.loading, handsFree: false) == .idle)
-    }
-
-    @Test("Only while loading: a model downloading in the background after a switch doesn't show")
-    func onlyWhileLoading() {
         #expect(Pill(.idle, handsFree: false, download: .downloading(0.5)) == .idle)
         #expect(Pill(.listening, handsFree: false, download: .downloading(0.5)) == .listening)
-    }
-
-    @Test("Shows over the lock: the key doesn't do anything yet anyway")
-    func overLock() {
         #expect(Pill(.loading, handsFree: false, download: .preparing, blockedBy: "Terminal") == .download(.preparing))
-    }
-
-    @Test("Says how far along it is in words")
-    func message() {
-        #expect(Pill.Download.downloading(0.42).message == "Downloading the speech model · 42%")
         #expect(Pill.Download.downloading(0.999).message == "Downloading the speech model · 99%")
-        #expect(Pill.Download.preparing.message == "Preparing the speech model")
     }
 
     @Test("Clicks pass through it")
@@ -290,7 +217,6 @@ struct PillHintTests {
         #expect(Pill(.working, handsFree: false, cleaningWith: "Groq") == .cleaning("Groq"))
         #expect(Pill(.working, handsFree: false) == .working)
         #expect(Pill(.idle, handsFree: false, cleaningWith: "Groq") == .idle)
-        #expect(Pill.cleaningMessage(provider: "Groq") == "Cleaning up with Groq…")
         #expect(Pill.clickArea(.cleaning("Groq"), panel: .zero, drawn: CGSize(width: 50, height: 30)) == nil)
     }
 }

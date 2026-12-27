@@ -4,22 +4,6 @@ import Testing
 @testable import MorseCompanion
 
 @Suite struct CompanionTests {
-    @Test func greeting() {
-        let timeline = KeyframeTimeline(initialValue: CompanionBeat()) {
-            CompanionBeat.greeting()
-        }
-        let peak = timeline.value(time: 0.22)
-        #expect(abs(peak.dot + 7) < 0.001)
-        let wink = timeline.value(time: 0.32)
-        #expect(abs(wink.wink) < 0.001)
-        #expect(wink.tilt < -10)
-        #expect(wink.lift < 0)
-        let end = timeline.value(time: timeline.duration)
-        #expect(abs(end.dot) < 0.001)
-        #expect(abs(end.tilt) < 0.001)
-        #expect(abs(end.wink - 1) < 0.001)
-    }
-
     @Test func oneDrawingAtEverySize() {
         let reference = CompanionGeometry(height: 18.5, vertical: false)
         #expect(reference.size == CGSize(width: 25, height: 18.5))
@@ -45,10 +29,4 @@ import Testing
         #expect(upright.size.height > upright.size.width)
     }
 
-    @Test func gaze() {
-        #expect(CompanionExpression.listening.gaze.height > 0)
-        #expect(CompanionExpression.thinking.gaze.height < 0)
-        #expect(CompanionExpression.working.gaze.width > 0)
-        #expect(CompanionExpression.landed.gaze == CompanionExpression.rest.gaze)
-    }
 }

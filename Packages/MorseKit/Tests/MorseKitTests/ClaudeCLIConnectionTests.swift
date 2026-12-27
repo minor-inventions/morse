@@ -211,13 +211,17 @@ struct ClaudeFixture {
 
     private func route(
         method: String = "claude.ai", provider: String = "firstParty", token: String = "claude.ai",
-        key: String = "none", environment: [String: String] = [:]
+        key: Any = "none", environment: [String: String] = [:]
     ) throws -> ClaudeRoute {
         let status = #"{"loggedIn":true,"authMethod":"\#(method)","apiProvider":"\#(provider)","email":"private"}"#
         let signIn = try JSONDecoder().decode(ClaudeSignIn.self, from: Data(status.utf8))
         return try ClaudeRoute(
             ["apiProvider": provider, "tokenSource": token, "apiKeySource": key],
             signIn: signIn, environment: environment)
+    }
+
+    @Test func malformedKeySource() {
+        #expect(throws: CLIError.incompatible) { try route(key: true) }
     }
 
     @Test("A status document above the byte limit fails even if the JSON is valid")
@@ -254,26 +258,14 @@ struct ClaudeFixture {
     }
 
     @Test(
-        "Unresolved destination cannot label or send a single task frame",
+        "Inconsistent account metadata is refused",
         arguments: [
-            ("unrecognized", "none", "claude.ai"),
-            ("claude.ai", "ANTHROPIC_API_KEY", "claude.ai"),
-            ("claude.ai", "unknown", "api_key"),
-            ("claude.ai", "none", "api_key"),
-            ("none", "ANTHROPIC_API_KEY", "claude.ai"),
-            ("claude.ai", "none", "third_party"),
+            ("unrecognized", "none", "claude.ai"), ("claude.ai", "ANTHROPIC_API_KEY", "claude.ai"),
+            ("claude.ai", "unknown", "api_key"), ("claude.ai", "none", "api_key"),
+            ("none", "ANTHROPIC_API_KEY", "claude.ai"), ("claude.ai", "none", "third_party"),
         ])
-    func unresolved(token: String, key: String, method: String) async throws {
-        let cli = try ClaudeFixture(
-            scratch,
-            account: #"{"apiProvider":"firstParty","tokenSource":"\#(token)","apiKeySource":"\#(key)"}"#,
-            status: #"{"loggedIn":true,"authMethod":"\#(method)","apiProvider":"firstParty"}"#)
-        await #expect(throws: AssistantError.self) { _ = try await cli.client.models() }
-        #expect(cli.client.signInMethod == nil)
-        await #expect(throws: AssistantError.self) {
-            try await cli.client.plan(ClaudeCLITests.turn, model: "claude-test") { _ in }
-        }
-        #expect(try cli.userFrames().isEmpty)
+    func unresolved(token: String, key: String, method: String) {
+        #expect(throws: CLIError.configuration) { try route(method: method, token: token, key: key) }
     }
 
     @Test(
@@ -334,32 +326,6 @@ struct ClaudeFixture {
         #expect(try cli.lines("statusChecks").count == 3)
         #expect(try cli.userFrames().count == 1)
         #expect(try cli.lines("workspace").allSatisfy { !FileManager.default.fileExists(atPath: $0) })
-    }
-
-    @Test("Malformed session metadata cannot masquerade as a missing key")
-    func malformed() async throws {
-        let cli = try ClaudeFixture(
-            scratch, account: #"{"apiProvider":"firstParty","tokenSource":"claude.ai","apiKeySource":true}"#)
-        await #expect(throws: AssistantError.self) { _ = try await cli.client.models() }
-        #expect(cli.client.signInMethod == nil)
-        #expect(try cli.userFrames().isEmpty)
-    }
-
-    @Test("Changing the CLI’s sign-in after discovery stops before any user content")
-    func changedAccount() async throws {
-        let cli = try ClaudeFixture(
-            scratch, account: #"'"$account"'"#,
-            check: """
-                account='{"apiProvider":"firstParty","tokenSource":"claude.ai"}'
-                if [ -f "$dir/changed" ]; then account='{"apiProvider":"firstParty","apiKeySource":"helper"}'; fi
-                """)
-        _ = try await cli.client.models()
-        try Data().write(to: cli.root.appending(path: "changed"))
-        await #expect(throws: AssistantError.self) {
-            try await cli.client.plan(ClaudeCLITests.turn, model: "claude-test") { _ in Issue.record("Unexpected reply")
-            }
-        }
-        #expect(try cli.userFrames().isEmpty)
     }
 
     @Test(

@@ -66,25 +66,6 @@ import Testing
         #expect(try cli.requests().filter { $0["subtype"] == "set_model" }.count == 2)
     }
 
-    @Test("Distinct text blocks cannot join into a different control number")
-    func textBlocks() async throws {
-        let cli = try ClaudeFixture(
-            scratch,
-            answer: #"""
-                \#(Self.start)
-                echo '{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"text"}}}'
-                echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"press #1"}}}'
-                echo '{"type":"stream_event","event":{"type":"content_block_start","index":1,"content_block":{"type":"text"}}}'
-                echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"2"}}}'
-                echo '{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn"}'
-                """#)
-        _ = try await cli.client.models()
-        let planner = ClaudeCLIPlanner(client: cli.client, model: "claude-test")
-        var reply = ""
-        for try await piece in planner.plan(Self.turn) { reply += piece }
-        #expect(reply == "press #1\n2")
-    }
-
     @Test("Chat, Guide and Drive reach Morse’s command reader in order with no duplicate final message")
     func stream() async throws {
         let cli = try ClaudeFixture(
@@ -269,19 +250,6 @@ import Testing
         #expect(events.all.contains { $0.hasPrefix("ran press #2 → would AXPress") })
         #expect(events.all.contains("refused press #9: there's no control #9"))
         #expect(!events.all.contains { $0.hasPrefix("ran press return") })
-    }
-
-    @Test("Never forward a delta received before Claude Code confirms tools are off")
-    func prematureSpeech() async throws {
-        let cli = try ClaudeFixture(
-            scratch,
-            answer: """
-                echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"Early"}}}'
-                """)
-        _ = try await cli.client.models()
-        await #expect(throws: AssistantError.cutOff) {
-            try await cli.client.plan(Self.turn, model: "claude-test") { _ in Issue.record("Unexpected text") }
-        }
     }
 
     @Test("A timeout interrupts Claude Code before closing the pipe")

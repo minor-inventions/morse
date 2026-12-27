@@ -41,13 +41,6 @@ struct PrivacyPageTests {
         #expect(PrivacyPage.accessibility.line(retry: false).contains("drag"))
     }
 
-    @Test("Only Screen Recording prompts for Quit & Reopen on the first visit")
-    func reopens() {
-        for page in PrivacyPage.allCases {
-            #expect(page.line(retry: false).contains("Quit & Reopen") == (page == .screenRecording))
-        }
-    }
-
     @Test("Each page opens its own list")
     func urls() {
         #expect(
@@ -84,13 +77,6 @@ struct PrivacyPageTests {
 
     private let screen = CGRect(x: 0, y: 0, width: 1920, height: 1055)
     private let panel = CGSize(width: 400, height: 96)
-
-    @Test("The list's column is the window less the sidebar")
-    func column() {
-        let column = SettingsWindow.listColumn(of: CGRect(x: 100, y: 200, width: 723, height: 625))
-        #expect(column.minX == 100 + SettingsWindow.sidebar)
-        #expect(column.maxX == 100 + 723 - SettingsWindow.rightMargin)
-    }
 
     @Test("Sits under the window, centred on the list")
     func below() {

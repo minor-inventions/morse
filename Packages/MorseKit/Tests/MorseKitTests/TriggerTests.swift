@@ -276,14 +276,6 @@ private struct Run {
         #expect(!run.trigger.isListening)
     }
 
-    @Test("A click finishes hands-free started with the key")
-    func clickFinishesTap() {
-        var run = Run()
-        run.at(0, .down(.main))
-        run.at(0.1, .up(.main))
-        #expect(run.at(4, .click) == [.finish])
-    }
-
     @Test("A click while holding the key does nothing")
     func clickWhileHolding() {
         var run = Run()

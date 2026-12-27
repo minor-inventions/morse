@@ -41,23 +41,4 @@ import Testing
         }
     }
 
-    @Test("Even with ten plugins, refuse active capabilities and plugin errors before delivering text")
-    func refuse() async throws {
-        let cases: [[String: Any]] = [
-            ["plugin_errors": [["type": "hook-load-failed"]]], ["plugin_errors": "invalid"],
-            ["tools": ["Read"]], ["skills": ["skill"]], ["mcp_servers": [["name": "external"]]],
-            ["tools": NSNull()], ["skills": NSNull()], ["mcp_servers": NSNull()],
-        ]
-        for var fields in cases {
-            fields["plugins"] = Self.inventory
-            let cli = try fixture(fields)
-            _ = try await cli.client.models()
-            let planner = ClaudeCLIPlanner(client: cli.client, model: "claude-test")
-            await #expect(throws: AssistantError.refused) {
-                for try await _ in planner.plan(ClaudeCLITests.turn) { Issue.record("Unexpected output") }
-            }
-            // system.init arrives only after sending the first synthetic user frame.
-            #expect(try cli.userFrames().count == 1)
-        }
-    }
 }

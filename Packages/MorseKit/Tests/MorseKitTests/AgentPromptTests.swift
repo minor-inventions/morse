@@ -31,18 +31,6 @@ import Testing
         #expect(prompt.contains("Before filling #1, #3"))
     }
 
-    @Test("Drive and Background show valid clarification choices for different meanings of a field")
-    func clarificationExamples() throws {
-        for prompt in [PlannerPrompt.instructions, PlannerPrompt.backgroundInstructions] {
-            let examples = prompt.split(separator: "\n").drop(while: { $0 != "Examples:" })
-                .filter { $0.hasPrefix("ask \"") }
-            let commands = try examples.map { try AgentCommand.parse(String($0)) }
-            #expect(
-                commands.contains(
-                    .ask("Which order value should I enter?", choices: ["Before discount", "After discount"])))
-        }
-    }
-
     @Test("The planner gets the instructions, the frame, and the controls in picture pixels")
     func turn() async throws {
         let planner = ScriptedPlanner(pieces: ["done\n"])

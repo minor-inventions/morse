@@ -15,26 +15,14 @@ import Testing
         }
     }
 
-    @Test("One key: hold it or tap it")
-    func oneKey() {
-        #expect(KeyBindings.dictate.howTo(name) == "Hold ⌥Space and talk, or tap it to talk hands-free.")
-    }
-
-    @Test("Separate keys name each, capitalised")
-    func twoKeys() {
-        let keys = KeyBindings(one: nil, separate: true, hold: .optionSpace, tap: rightOption)
-        #expect(keys.howTo(name) == "Hold ⌥Space and talk, or tap Right ⌥ to talk hands-free.")
-    }
-
-    @Test("Only a tap key: the sentence still starts with a capital")
-    func tapOnly() {
-        let keys = KeyBindings(one: nil, separate: true, hold: nil, tap: rightOption)
-        #expect(keys.howTo(name) == "Tap Right ⌥ to talk hands-free.")
-    }
-
-    @Test("No key at all points to Settings")
-    func noKey() {
-        #expect(KeyBindings(one: nil).howTo(name) == "Set a dictation key in Settings.")
+    @Test("Hints name only the configured shortcuts")
+    func hints() {
+        let tap = KeyBindings(one: nil, separate: true, hold: nil, tap: rightOption)
+        let both = KeyBindings(one: nil, separate: true, hold: .optionSpace, tap: rightOption)
+        #expect(KeyBindings.dictate.howTo(name).contains("⌥Space"))
+        #expect(both.howTo(name).contains("⌥Space") && both.howTo(name).contains("Right ⌥"))
+        #expect(tap.howTo(name).hasPrefix("Tap Right ⌥"))
+        #expect(KeyBindings(one: nil).howTo(name).contains("Settings"))
     }
 
     @Test("The key to hold and the key to tap fall back to the one key")

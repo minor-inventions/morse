@@ -4,6 +4,45 @@ import Testing
 @testable import MorseModels
 
 struct ClaudeReplyTests {
+    private func decode(_ frames: [String], receive: (String) -> Void) throws {
+        var input = frames.makeIterator()
+        var reply = ClaudeReply()
+        try reply.stream(
+            model: "claude-test",
+            next: {
+                let frame = input.next()
+                return Data(try #require(frame).utf8)
+            }, receive: receive)
+    }
+
+    @Test("A new text block cannot extend a control number, and text before init is never delivered")
+    func textBlocks() throws {
+        let delta =
+            #"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"press #1"}}}"#
+        #expect(throws: AssistantError.cutOff) {
+            try decode([delta]) { _ in Issue.record("Text before initialization") }
+        }
+        var text = ""
+        try decode([
+            ClaudeCLITests.initialFrame,
+            #"{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"text"}}}"#,
+            delta,
+            #"{"type":"stream_event","event":{"type":"content_block_start","index":1,"content_block":{"type":"text"}}}"#,
+            #"{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"2"}}}"#,
+            #"{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn"}"#,
+        ]) { text += $0 }
+        #expect(text == "press #1\n2")
+    }
+
+    @Test(
+        "Null capability lists do not establish an empty set of tools", arguments: ["tools", "skills", "mcp_servers"])
+    func nullCapabilities(field: String) {
+        let frame = ClaudeCLITests.initialFrame.replacingOccurrences(of: "\"\(field)\":[]", with: "\"\(field)\":null")
+        #expect(throws: AssistantError.refused) {
+            try decode([frame]) { _ in Issue.record("Unexpected text") }
+        }
+    }
+
     @Test(
         "Fail closed on a changed model, tools, permission requests or an incomplete result",
         arguments: [
@@ -26,6 +65,10 @@ struct ClaudeReplyTests {
             ),
             (#"{"type":"stream_event","event":{"type":"message_delta","delta":{"stop_reason":"refusal"}}}"#, .refused),
             ("not-json", .cutOff),
+            (
+                #"{"type":"system","subtype":"init","model":"claude-test","tools":[],"skills":[],"mcp_servers":[],"plugin_errors":"invalid"}"#,
+                .refused
+            ),
             (#"{"type":"stream_event","session_id":"another","event":{}}"#, .refused),
             (#"{"type":"system","subtype":"init","model":"claude-test","tools":["Read"],"mcp_servers":[]}"#, .refused),
             (#"{"type":"system","subtype":"init","model":"claude-test","tools":[],"mcp_servers":[{}]}"#, .refused),
@@ -52,16 +95,8 @@ struct ClaudeReplyTests {
             ),
         ])
     func failure(response: String, expected: AssistantError) {
-        var frames = [ClaudeCLITests.initialFrame, response].makeIterator()
-        var reply = ClaudeReply()
         #expect(throws: expected) {
-            try reply.stream(
-                model: "claude-test",
-                next: {
-                    let frame = frames.next()
-                    return Data(try #require(frame).utf8)
-                },
-                receive: { _ in Issue.record("Unexpected planner text") })
+            try decode([ClaudeCLITests.initialFrame, response]) { _ in Issue.record("Unexpected planner text") }
         }
     }
 }
