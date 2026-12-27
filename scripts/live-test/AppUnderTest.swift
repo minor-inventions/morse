@@ -6,6 +6,10 @@ enum AppUnderTest {
     static let id = "fyi.savi.morse.dev"
     static let process = "Morse Dev"
 
+    static func audioEnvironment(speakers: Bool) -> [String] {
+        ["--env", "MORSE_LIVE_TEST=1", "--env", "MORSE_LIVE_SPEAKERS=\(speakers ? 1 : 0)"]
+    }
+
     static func requireDev(_ path: String) {
         guard let bundle = Bundle(path: path), bundle.bundleIdentifier == id,
             bundle.object(forInfoDictionaryKey: "CFBundleExecutable") as? String == process
