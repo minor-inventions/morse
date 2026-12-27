@@ -160,6 +160,8 @@ private struct NotchCompanion: View {
         let drop = sleep.asleep && !sleep.reduceMotion ? Tuning.drop : 0
         return MorseFace(height: height, expression: expression, pose: pose)
             .modifier(LitMorse(height: height))
+            // Beside the camera he has black all round; in the copied card the words are close.
+            .dressed(!card)
             .offset(y: drop / tab)
             .opacity(sleep.asleep ? 1 - Tuning.dim : 1)
             // Leaving the tab (the key pressed) drops whatever it was doing on the first frame;

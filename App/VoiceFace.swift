@@ -35,6 +35,8 @@ struct DesktopCompanion: View {
                 pose: pose, reduceOverride: reduced
             )
             .modifier(LitMorse(height: 15))
+            // Only the idle mark: the other states have a check or words right beside him.
+            .dressed(state == .asleep)
             if state == .inserted {
                 Image(systemName: "checkmark").font(Look.bodyMedium)
             }

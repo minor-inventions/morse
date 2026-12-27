@@ -281,6 +281,15 @@ Morse is only ever in one place. A take that began in the notch stays there unti
     that face is the same as ever. Reduce Motion keeps the eyes in the middle with no blink or widening,
     and sleep is only the dimming.
   - The bottom pill's mark keeps its sleeping face and doesn't follow the pointer.
+- On January 1, all day by the Mac's clock, Morse wears a small party hat (`App/PartyHat.swift`):
+  an orange cone with one pale band and a pom, tipped 45° and sitting low on the right of his head
+  so it stays under the camera in the idle tab. It's on the face in the tab (awake and asleep) and
+  beside the camera in every state, and on the bottom pill's idle mark. It's left off the copied
+  card and the bottom pill's active faces, where words or the check sit right beside him. It hangs
+  outside the face's frame, so no size, click area or transition changes, and nothing animates.
+  The day comes from `MorseShell/SpecialDay.swift` (tested), looked at on launch and when macOS
+  says the day, clock or time zone changed. `MORSE_SPECIAL_DAY=newYear` forces it in Debug, and
+  `just snapshots .build/hat --here MORSE_SNAPSHOT_HAT=1` captures it.
 - A pointer that stops on the notch for 140 ms opens it (one passing
   over it doesn't), and a click does what clicking the pill does. Without a notch, only the top
   2 pt of the screen count, so the menu bar still works, and the lock shows only on hover.
