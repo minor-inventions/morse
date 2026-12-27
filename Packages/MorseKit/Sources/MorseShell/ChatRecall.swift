@@ -31,7 +31,10 @@ public struct ChatRecall: Equatable, Sendable {
         words = match.2.trimmingCharacters(in: .whitespaces)
         from = day("from")
         to = day("to").flatMap { calendar.date(byAdding: .day, value: 1, to: $0) }
-        guard !words.isEmpty || from != nil || to != nil else { return nil }
+        guard !words.isEmpty || from != nil || to != nil,
+            // Each supplied bound must have parsed exactly once. Never broaden an invalid query.
+            match.1.split(separator: " ").count == [from, to].compactMap({ $0 }).count
+        else { return nil }
     }
 
     /// The best matches, oldest first, from chats the conversation doesn't already carry.
@@ -41,9 +44,16 @@ public struct ChatRecall: Equatable, Sendable {
             entry.isAssistant && !carried.contains(entry.id) && entry.answer?.isEmpty == false
                 && from.map { entry.date >= $0 } != false && to.map { entry.date < $0 } != false
         }
-        let wanted = Set(Self.words(words))
-        guard !wanted.isEmpty else { return Self.fitting(pool.prefix(Self.most * 2)) }
-        let texts = pool.map { (Set(Self.words($0.text)), Set(Self.words(($0.answer ?? "").prefix(4000)))) }
+        // Only a deliberately wordless date search may include chats without a term match.
+        if words.isEmpty { return Self.fitting(pool.prefix(Self.most * 2)) }
+        let wanted = Set(Self.words(words, includeShort: true))
+        guard !wanted.isEmpty else { return [] }
+        let texts = pool.map {
+            (
+                Set(Self.words($0.text, includeShort: true)),
+                Set(Self.words(($0.answer ?? "").prefix(4000), includeShort: true))
+            )
+        }
         var scores = [Double](repeating: 0, count: pool.count)
         for word in wanted {
             let hits = texts.map { text in
@@ -89,12 +99,12 @@ public struct ChatRecall: Equatable, Sendable {
             .joined(separator: "\n")
     }
 
-    static func words(_ text: some StringProtocol) -> [String] {
+    static func words(_ text: some StringProtocol, includeShort: Bool = false) -> [String] {
         let text = String(text).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
         let tokenizer = NLTokenizer(unit: .word)
         tokenizer.string = text
         return tokenizer.tokens(for: text.startIndex..<text.endIndex).map { String(text[$0]) }
-            .filter { $0.count >= 3 || $0.contains { !$0.isASCII || $0.isNumber } }
+            .filter { $0.count >= (includeShort ? 2 : 3) || $0.contains { !$0.isASCII || $0.isNumber } }
             .filter { !common.contains($0) }
     }
 
@@ -107,6 +117,8 @@ public struct ChatRecall: Equatable, Sendable {
     }
 
     private static let common: Set<String> = [
+        "am", "an", "as", "at", "be", "by", "do", "go", "he", "if", "in", "is", "it", "me", "my", "no", "of",
+        "on", "or", "so", "to", "up", "us", "we",
         "the", "and", "you", "your", "for", "are", "was", "were", "that", "this", "with", "what", "when", "where",
         "which", "who", "how", "why", "did", "does", "about", "have", "has", "had", "can", "could", "would", "should",
         "from", "they", "them", "there", "then", "than", "but", "not", "tell", "said", "say", "talk", "talked", "chat",

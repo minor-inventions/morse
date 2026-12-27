@@ -68,17 +68,27 @@ public struct AboutYou: Codable, Equatable, Sendable {
 
     // MARK: What may be kept
 
-    /// The user asked for it: "remember that…", "from now on…", "call me…".
+    /// A request to store something, as opposed to "do you remember?" or "I remember".
     static func asks(_ request: String) -> Bool {
         request.lowercased().contains(
-            /\b(?:remember|memorize|keep in mind|don['’]?t forget|make a note|note that|from now on|call me)\b/)
+            /(?:^|[.!?]\s+)(?:morse[,\s]+)?(?:(?:can|could|would|will) you )?(?:please[,\s]+)?(?:remember|memorize|keep in mind|don['’]?t forget|do not forget|make a note|note that|from now on|call me)\b/
+        )
+    }
+
+    /// A refusal covers the whole reply, even if a separate clause would allow an addition.
+    private static func refuses(_ request: String) -> Bool {
+        request.lowercased().contains(
+            /\b(?:don['’]?t|do not|never|not|stop|avoid|cannot|can['’]?t|won['’]?t|shouldn['’]?t)\s+(?:(?:ever|please|want you to|to)\s+)*(?:remember|memori[sz]e|save|store|retain|keep|record|note|make a note|add to memory|call me)\w*\b/
+        )
     }
 
     /// Whether a line the model proposed may be kept. Unasked, it must come from what the user just
     /// said, not from a page, a message or an earlier reply, and must not be sensitive.
     static func mayKeep(_ fact: String, from request: String, spoken: Bool) -> Bool {
         guard let fact = tidy(fact), !isSecret(fact), !isIdentifier(fact, from: request) else { return false }
-        if asks(request) { return true }
+        let request = request.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard !refuses(request) else { return false }
+        if asks(request) { return !isSensitive(fact) || rests(fact, on: request) }
         return !spoken && !isSensitive(fact) && rests(fact, on: request)
     }
 
