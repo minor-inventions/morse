@@ -224,6 +224,7 @@ import Testing
     func privateDraftSwitch() throws {
         let session = session()
         let host = DraftHost()
+        host.expectedProblem = .privatePasteStopped
         session.host = host
         host.draft.edit("Existing question", during: nil)
         session.chatTake = host.draft.recording(during: nil)
@@ -236,6 +237,7 @@ import Testing
         session.paste(
             "private detail", samples: [], changes: [], job: job, cleanup: nil, by: nil,
             backupSent: false, signals: [])
+        #expect(host.reportedProblem == .privatePasteStopped)
         #expect(host.draft.text == "Existing question")
         #expect(job.result == .discarded)
     }
@@ -371,8 +373,11 @@ private final class DraftHost: DictationHost {
     var suggestedSpelling: FollowUp.Spelling?
     func suggestSpelling(_ spelling: FollowUp.Spelling?) {}
     func showCopied(_ text: String, revision: Bool) { Issue.record("Unexpected clipboard preview") }
+    var expectedProblem: Problem?
+    var reportedProblem: Problem?
     func showResult(problem: Problem?, status: String, landed: Bool) {
-        #expect(problem == nil && !landed)
+        reportedProblem = problem
+        #expect(problem == expectedProblem && !landed)
         phase = .idle
     }
     func askForAccessibilityOnce() { Issue.record("Unexpected paste") }
