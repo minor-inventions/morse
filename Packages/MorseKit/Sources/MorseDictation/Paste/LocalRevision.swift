@@ -122,6 +122,7 @@ public enum LocalRevision {
     static func preservesFacts(_ draft: String, _ result: String, request: String) -> Bool {
         guard let original = MeaningGuard.orderedNumbers(in: draft),
             let revised = MeaningGuard.orderedNumbers(in: result),
+            var available = MeaningGuard.orderedNumbers(in: request)
         else { return false }
         if original != revised {
             guard request.range(of: "^" + list, options: [.regularExpression, .caseInsensitive]) == nil else {
