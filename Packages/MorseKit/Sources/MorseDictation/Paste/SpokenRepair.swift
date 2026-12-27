@@ -9,13 +9,16 @@ enum SpokenRepair {
         var spelling: FollowUp.Spelling?
     }
 
-    private static let cue =
-        #"[, .]+(?:no|sorry|actually|i mean(?:t)?|or rather|scratch that|(?:wait[, ]+)?make (?:that|it))[, .]+"#
+    private static func cuePattern(_ takeBack: String) -> String {
+        #"[, .]+(?:no|sorry|actually|i mean(?:t)?|or rather|\#(takeBack)|(?:wait[, ]+)?make (?:that|it))[, .]+"#
+    }
+
+    private static let cue = cuePattern("scratch that")
     // Speech can split "Sorry, Jane, can you help?" after Jane. A stop
     // after an explicit correction ("no, Tuesday. Can you come?") is fine.
     private static let directRequest: NSRegularExpression = {
         let name = #"(?:to )?[\p{L}’'-]+(?: and [\p{L}’'-]+)?"#
-        let address = cue + name + ",?"
+        let address = cuePattern(CleanupGate.retractionPattern) + name + ",?"
         let apology = #"[, .]+sorry[, .]+"# + name + #"\."#
         let question = #" (?:can|could|would|will|do|did|are|have) you\b"#
         return try! NSRegularExpression(
@@ -27,10 +30,8 @@ enum SpokenRepair {
             && directRequest.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
-    static func inRequest(_ cue: NSRange, in text: String) -> Bool {
-        directRequest.matches(in: text, range: NSRange(text.startIndex..., in: text)).contains {
-            NSIntersectionRange($0.range, cue).length > 0
-        }
+    static func requests(in text: String) -> [NSTextCheckingResult] {
+        directRequest.matches(in: text, range: NSRange(text.startIndex..., in: text))
     }
 
     /// Cleanup can remove fillers and change punctuation. Any further edit
@@ -183,12 +184,11 @@ enum SpokenRepair {
                 of: #"\b(?:no|sorry|actually|mean(?:t)?|rather|make|scratch)\b"#,
                 options: [.regularExpression, .caseInsensitive]) != nil
         else { return .unmatched }
-        let all = NSRange(input.startIndex..., in: input)
         // A direct request is a boundary even if speech dropped the stop.
         // Match and check the continuation in the same unprotected span.
         var spans: [Range<String.Index>] = []
         var start = input.startIndex
-        for request in directRequest.matches(in: input, range: all) {
+        for request in requests(in: input) {
             guard let range = Range(request.range, in: input) else { continue }
             spans.append(start..<range.lowerBound)
             start = range.upperBound

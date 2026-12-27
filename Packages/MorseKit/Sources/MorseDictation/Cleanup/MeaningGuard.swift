@@ -45,6 +45,10 @@ public enum MeaningGuard {
             guard corrected, keptNegations(from: said, to: cleaned, dropped: saidNots - cleanedNots) else {
                 return .negation
             }
+        } else if corrected, saidNots > 0, CleanupGate.removedRetraction(from: said, to: cleaned) {
+            // Repeated "don't"s count once. Keeping one on the corrected action
+            // can reverse the instruction without changing the count.
+            guard CleanupGate.verifiesRetraction(from: said, to: cleaned) else { return .negation }
         } else if !SpokenRepair.keepsDirectRequest(from: said, to: cleaned) {
             return .request
         }

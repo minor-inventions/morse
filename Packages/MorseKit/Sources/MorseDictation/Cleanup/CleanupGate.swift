@@ -29,20 +29,23 @@ public enum CleanupGate {
     /// This only checks a proposed edit. It never writes or sends a transcript.
     package static func keepsLocalContent(from said: String, to reply: String, requireRetraction: Bool = false) -> Bool
     {
+        let cue = retractionCue(in: said)
+        if requireRetraction, cue == nil { return false }
         let words = Word.split(said)
         let proposed = content(Word.split(reply))
         guard !proposed.isEmpty else { return false }
         if !requireRetraction, content(words) == proposed { return true }
-        if hasRetractionCue(in: said[...]), SpokenRepair.hasDirectRequest(in: said),
-            keepsReversal(words, as: proposed)
+        // Only the exact unquoted cue can authorize a whole-clause edit.
+        if let cue, let index = words.firstIndex(where: { $0.start == cue }),
+            wholeClause.contains(where: At(words: words, index: index).starts),
+            keeps(words, correctedAt: index, as: proposed, besideRequest: SpokenRepair.hasDirectRequest(in: said))
         {
             return true
         }
-        guard let pivot = words.indices.last(where: { At(words: words, index: $0).isCorrection }) else {
-            return false
-        }
+        guard !requireRetraction, let pivot = words.indices.last(where: { At(words: words, index: $0).isCorrection })
+        else { return false }
         let marker = At(words: words, index: pivot)
-        if requireRetraction, !wholeClause.contains(where: marker.starts) { return false }
+        guard !wholeClause.contains(where: marker.starts) else { return false }
         // "No, I mean" is one correction, even though both parts signal a retry.
         let combined =
             marker.word(-1) == "no" && marker.word.before != .stop
@@ -58,26 +61,9 @@ public enum CleanupGate {
         content(Word.split(text))
     }
 
-    /// The recognizer can join sentences with commas. In "No calls, don't
-    /// deploy, scratch that, deploy it, sorry, Jane, ..." the last "sorry"
-    /// addresses Jane. Require the repeated action and every surrounding word.
-    private static func keepsReversal(_ words: [Word], as proposed: [String]) -> Bool {
-        guard
-            let pivot = words.indices.last(where: { index in
-                wholeClause.contains(where: At(words: words, index: index).starts)
-            })
-        else { return false }
-        let marker = At(words: words, index: pivot)
-        guard marker.word.before != .none, marker.after(1) != .none else { return false }
-        let clause = words[marker.previousClause].map(\.text)
-        let skip = clause.starts(with: ["do", "not"]) ? 2 : 1
-        guard clause.first == "don't" || skip == 2, clause.count > skip else { return false }
-        let after = words.dropFirst(pivot + 2)
-        guard after.lazy.map(\.text).starts(with: clause.dropFirst(skip)) else { return false }
-        return content(Array(words.prefix(marker.previousClause.lowerBound)) + after) == proposed
-    }
-
-    private static func keeps(_ words: [Word], correctedAt pivot: Int, as proposed: [String]) -> Bool {
+    private static func keeps(
+        _ words: [Word], correctedAt pivot: Int, as proposed: [String], besideRequest: Bool = false
+    ) -> Bool {
         let marker = At(words: words, index: pivot)
         let phrase = (At.takeBacks + ["i mean"]).first(where: marker.starts)
         let wholeClause = phrase.map(CleanupGate.wholeClause.contains) == true
@@ -121,12 +107,16 @@ public enum CleanupGate {
             }
             // A "don't" kept from a clause taken back whole, said again ("send it, no, send it
             // later") or right before the replacement ("don't ever merge it, no, revert it") reverses it.
-            let last = kept.reversed().first { !At.adverbs.contains($0) }
-            if MeaningGuard.negations(in: kept.joined(separator: " ")) > 0,
-                wholeClause || replacement.starts(with: dropped.prefix(2))
-                    || last.map({ MeaningGuard.negations(in: $0) > 0 }) == true
-            {
-                return false
+            let last = (wholeClause ? retained : kept).reversed().first { !At.adverbs.contains($0) }
+            if let last, MeaningGuard.negations(in: last) > 0 { return false }
+            if MeaningGuard.negations(in: kept.joined(separator: " ")) > 0 {
+                // Speech can join "No calls, don't deploy, scratch that, deploy it, sorry, Jane..."
+                // with commas. Only the repeated action can override the earlier refusal check.
+                if wholeClause {
+                    return besideRequest && retained.elementsEqual(fixed)
+                        && repeatsAction(dropped, in: replacement)
+                }
+                if replacement.starts(with: dropped.prefix(2)) { return false }
             }
             if wholeClause, retained.elementsEqual(fixed) { return !dropped.isEmpty }
             // A short substitution may replace “at 3” with “at 4”: no more words than the correction
@@ -170,6 +160,7 @@ public enum CleanupGate {
 private struct Word {
     enum Pause { case none, comma, stop }
 
+    var start: String.Index
     var text: String
     var before: Pause
     var after: Pause
@@ -179,6 +170,7 @@ private struct Word {
     /// Words and the pauses between them. The text's start and end count as stops.
     static func split(_ text: String) -> [Word] {
         var words: [Word] = []
+        var start = text.startIndex
         var current = ""
         var pause = Pause.stop
         func finish() {
@@ -193,11 +185,13 @@ private struct Word {
                 return
             }
             if !words.isEmpty { words[words.count - 1].after = pause }
-            words.append(Word(text: word.lowercased(), before: pause, after: .stop, cut: cut))
+            words.append(Word(start: start, text: word.lowercased(), before: pause, after: .stop, cut: cut))
             pause = .none
         }
-        for character in text {
+        for index in text.indices {
+            let character = text[index]
             if character.isLetter || character.isNumber || character == "'" || character == "’" || character == "-" {
+                if current.isEmpty { start = index }
                 current.append(character == "’" ? "'" : character)
                 continue
             }

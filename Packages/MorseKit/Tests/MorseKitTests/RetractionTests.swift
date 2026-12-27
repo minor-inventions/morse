@@ -1,0 +1,73 @@
+import MorseCore
+import MorseSpeech
+import Testing
+
+@testable import MorseDictation
+
+@Suite struct RetractionTests {
+    @Test(
+        "A take-back cannot leave a negation on the replacement or rewrite a quote",
+        arguments: [
+            (
+                "Please don’t, don’t deploy, scratch that, deploy it, sorry, Jane, can you help?",
+                "Please don’t deploy it, sorry, Jane, can you help?"
+            ),
+            ("Please don't, don't deploy, scratch that, deploy it.", "Please don't deploy it."),
+            ("Please don't. Don't deploy, scratch that, deploy it.", "Please don't deploy it."),
+            (
+                "Do not ever, do not deploy, scratch that, deploy it, sorry, Jane, can you help?",
+                "Do not ever deploy it, sorry, Jane, can you help?"
+            ),
+            (
+                "Call Bill, scratch that, ask Joy. The log reads: “Don’t deploy, scratch  that, deploy it”, sorry, Jane, can you help?",
+                "Call Bill, scratch that, ask Joy. The log reads: “Deploy it”, sorry, Jane, can you help?"
+            ),
+            (
+                "Call Bill, scratch that, ask Joy. The log reads: “Don’t deploy, scratch  that, deploy it”.",
+                "Call Bill, scratch that, ask Joy. The log reads: “Deploy it”."
+            ),
+        ])
+    func rejected(_ said: String, _ proposed: String) async throws {
+        #expect(!CleanupGate.keepsLocalContent(from: said, to: proposed))
+        #expect(MeaningGuard.change(from: said, to: proposed) != nil)
+        try await checkPaste(said, proposed, expected: said)
+    }
+
+    @Test(
+        "A later quotation or request cannot mask an earlier correction",
+        arguments: [
+            (
+                "Don't deploy, scratch that, deploy it. The note says \"scratch that\".",
+                "Deploy it. The note says \"scratch that\"."
+            ),
+            (
+                "Don't deploy, scratch that, deploy it. The note says “scratch that, never mind, scratch that, never mind”.",
+                "Deploy it. The note says “scratch that, never mind, scratch that, never mind”."
+            ),
+            (
+                "Don't deploy, scratch  that, deploy it. The note says “never mind”.",
+                "Deploy it. The note says “never mind”."
+            ),
+            (
+                "Don't deploy, scratch that, deploy it. Text John. Never  mind, Jane, can you help?",
+                "Deploy it. Text John. Never  mind, Jane, can you help?"
+            ),
+            (
+                "Don't deploy, scratch that, deploy it. Text John. Scratch that, Jane, can you help?",
+                "Deploy it. Text John. Scratch that, Jane, can you help?"
+            ),
+        ])
+    func accepted(_ said: String, _ proposed: String) async throws {
+        #expect(CleanupGate.keepsLocalContent(from: said, to: proposed))
+        #expect(MeaningGuard.change(from: said, to: proposed) == nil)
+        try await checkPaste(said, proposed, expected: proposed)
+    }
+
+    private func checkPaste(_ said: String, _ proposed: String, expected: String) async throws {
+        for inline in [true, false] {
+            let result = try await Pipeline(speech: FixedSpeech(text: said), cleanup: FakeCleanup(.success(proposed)))
+                .run(testTone, prepared: PreparedContext(Context(place: .prose)), mode: .clean, allowInlineEdit: inline)
+            #expect(result.outcome == .paste(expected))
+        }
+    }
+}

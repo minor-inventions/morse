@@ -5,19 +5,53 @@ extension CleanupGate {
     /// permits trying cleanup. Only the full content check can accept it.
     static let wholeClause = ["scratch that", "never mind"]
 
+    static let retractionPattern = wholeClause.joined(separator: "|").replacingOccurrences(of: " ", with: #"\s+"#)
     private static let retraction = try! NSRegularExpression(
-        pattern: #"\b(?:"# + wholeClause.joined(separator: "|") + #")\b"#, options: .caseInsensitive)
+        pattern: #"\b(?:"# + retractionPattern + #")\b"#, options: .caseInsensitive)
 
     static func hasRetractionCue(in span: Substring) -> Bool {
-        let text = span.base
-        guard let match = retraction.matches(in: text, range: NSRange(span.startIndex..<span.endIndex, in: text)).last,
-            let cue = Range(match.range, in: text)
-        else { return false }
-        return !MeaningGuard.insideQuote(text[..<cue.lowerBound]) && !SpokenRepair.inRequest(match.range, in: text)
+        retraction.firstMatch(in: span.base, range: NSRange(span.startIndex..<span.endIndex, in: span.base)) != nil
+    }
+
+    static func removedRetraction(from said: String, to reply: String) -> Bool {
+        func count(_ text: String) -> Int {
+            retraction.numberOfMatches(in: text, range: NSRange(text.startIndex..., in: text))
+        }
+        let before = count(said)
+        return before > 0 && before > count(reply)
+    }
+
+    /// Walk both sets of matches in order. Carry quote state forward so that
+    /// even a long quotation with many mentions only needs one scan.
+    static func retractionCue(in text: String) -> String.Index? {
+        let matches = retraction.matches(in: text, range: NSRange(text.startIndex..., in: text))
+        guard !matches.isEmpty else { return nil }
+        var requests = SpokenRepair.requests(in: text)[...]
+        var start = text.startIndex
+        var closing: Character?
+        var last: String.Index?
+        for match in matches {
+            guard let cue = Range(match.range, in: text) else { continue }
+            closing = MeaningGuard.closingQuote(in: text[start..<cue.lowerBound], startingWith: closing)
+            start = cue.lowerBound
+            guard closing == nil else { continue }
+            while let request = requests.first, NSMaxRange(request.range) <= match.range.location {
+                requests.removeFirst()
+            }
+            if let request = requests.first, NSIntersectionRange(request.range, match.range).length > 0 { continue }
+            last = cue.lowerBound
+        }
+        return last
+    }
+
+    static func repeatsAction(_ dropped: ArraySlice<String>, in replacement: ArraySlice<String>) -> Bool {
+        let skip = dropped.starts(with: ["do", "not"]) ? 2 : 1
+        guard dropped.first == "don't" || skip == 2, dropped.count > skip else { return false }
+        return replacement.starts(with: dropped.dropFirst(skip))
     }
 
     static func verifiesRetraction(from said: String, to cleaned: String) -> Bool {
-        hasRetractionCue(in: said[...]) && keepsLocalContent(from: said, to: cleaned, requireRetraction: true)
+        keepsLocalContent(from: said, to: cleaned, requireRetraction: true)
     }
 }
 
@@ -60,8 +94,8 @@ extension MeaningGuard {
 
     /// An earlier closed quote is harmless. Inside one, even a convincing
     /// correction may be literal text. Skip apostrophes within words.
-    fileprivate static func insideQuote(_ prefix: Substring) -> Bool {
-        var closing: Character?
+    fileprivate static func closingQuote(in prefix: Substring, startingWith initial: Character? = nil) -> Character? {
+        var closing = initial
         for index in prefix.indices {
             let mark = prefix[index]
             if mark == "'" || mark == "’", index != prefix.startIndex,
@@ -81,13 +115,13 @@ extension MeaningGuard {
                 }
             }
         }
-        return closing != nil
+        return closing
     }
 
     private static func verifiesReplacement(
         in said: String, at cue: Range<String.Index>, reply: [String], dropped: Int
     ) -> Bool {
-        guard !insideQuote(said[..<cue.lowerBound]) else { return false }
+        guard closingQuote(in: said[..<cue.lowerBound]) == nil else { return false }
         let marker = said[cue].lowercased()
         let no = marker.hasPrefix("no")
         if no, !correctionNo(in: said, at: cue) { return false }
