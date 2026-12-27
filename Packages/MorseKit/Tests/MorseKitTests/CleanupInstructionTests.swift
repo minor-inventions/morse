@@ -17,7 +17,7 @@ import Testing
     func fallbackMessage() {
         #expect(
             CleanupError.changedMeaning.message(provider: "Fake")
-                == "Pasted without cleanup: the model changed a request, code, a number, or a word like “not” or “without”."
+                == "Pasted without cleanup: the model changed a request, a quote, code, a number, or a word like “not” or “without”."
         )
     }
 

@@ -176,7 +176,7 @@ enum SpokenRepair {
 
     static func resolve(_ input: String) -> Resolution {
         guard input.utf16.count <= 2000, !input.contains(where: \.isNewline),
-            !input.contains("“"), !input.contains("\""), !input.contains("‘"), !input.contains(#/(?:^|\s)'\p{L}/#)
+            MeaningGuard.quotations(in: input).isEmpty
         else { return .unmatched }
         if let edit = spelling(input) { return .repaired(edit) }
         guard

@@ -12,6 +12,21 @@ import Testing
                 "Please don’t, don’t deploy, scratch that, deploy it, sorry, Jane, can you help?",
                 "Please don’t deploy it, sorry, Jane, can you help?"
             ),
+            ("The label says «no». Don’t deploy, scratch that, call her.", "The label says «no. Call her.»"),
+            ("The label says “no”. Don’t deploy, scratch that, call her.", "The label says “no. Call her."),
+            (
+                "The notes say “wait” and “go”. Call John, scratch that, call Jane.",
+                "The notes say “wait and go”. Call Jane."
+            ),
+            ("The sign reads “No, don’t deploy”, scratch that, deploy it.", "The sign reads “No”. Deploy it."),
+            ("The label says “no”. Don’t deploy, scratch that, call her.", "The label says “no. Call her.”"),
+            ("The label says “no”. Don’t deploy, scratch that, deploy it.", "The label says “no. Deploy it.”"),
+            (#"The sign reads "No, don't deploy", scratch that, deploy it."#, #"The sign reads "No". Deploy it."#),
+            ("The label says ‘no’. Don’t deploy, scratch that, call her.", "The label says ‘no. Call her.’"),
+            ("The label says 'no'. Don't deploy, scratch that, call her.", "The label says 'no. Call her.'"),
+            ("The sign reads “Stop, call John”, scratch that, call Jane.", "The sign reads “Stop”. Call Jane."),
+            ("The note says “go”. Call John, scratch that, call Jane.", "The note says “go. Call Jane.”"),
+            ("The note says “go”. Call John, scratch that, call Jane.", "The note says go. Call Jane."),
             ("The answer is no. Don't deploy, scratch that, deploy it.", "The answer is no deploy it."),
             ("the answer is no don't deploy scratch that deploy it", "The answer is no deploy it."),
             ("the answer is no don't deploy scratch that call her", "The answer is no. Call her."),
@@ -40,6 +55,21 @@ import Testing
     @Test(
         "A separate sentence does not block a take-back",
         arguments: [
+            (
+                "The users' guide says «no». Don't deploy, scratch that, call her.",
+                "The users' guide says «no». Call her."
+            ),
+            (
+                "The notes say “wait” and “go”. Call John, scratch that, call Jane.",
+                "The notes say “wait” and “go”. Call Jane."
+            ),
+            ("The label says “no”. Don’t deploy, scratch that, call her.", "The label says “no”. Call her."),
+            ("The label says “no”. Don’t deploy, scratch that, deploy it.", "The label says “no.” Deploy it."),
+            (#"The sign says "no". Don't deploy, scratch that, call her."#, "The sign says “no”. Call her."),
+            (
+                "The sign says ‘it’s closed’. Don’t deploy, scratch that, call her.",
+                "The sign says ‘it’s closed’. Call her."
+            ),
             ("The answer is no. Don't deploy, scratch that, deploy it.", "The answer is no. Deploy it."),
             ("The answer is no. Don't deploy. Scratch that, deploy it.", "The answer is no. Deploy it."),
             ("The answer is no. Don't deploy—scratch that, deploy it.", "The answer is no. Deploy it."),

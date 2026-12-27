@@ -29,7 +29,7 @@ public enum CleanupGate {
         let words = Word.split(said)
         var stops = Set<Int>()
         let proposed = content(Word.split(reply)) { if cue != nil { stops.insert($0) } }
-        guard !proposed.isEmpty else { return false }
+        guard !proposed.isEmpty, MeaningGuard.keepsQuotes(from: said, to: reply) else { return false }
         if !requireRetraction, content(words) == proposed { return true }
         // Only the exact unquoted cue can authorize a whole-clause edit.
         if let cue, let index = words.firstIndex(where: { $0.start == cue }),

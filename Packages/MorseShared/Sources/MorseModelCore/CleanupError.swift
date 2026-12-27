@@ -28,7 +28,7 @@ public enum CleanupError: Error, Sendable, Equatable {
     case refused
     /// The reply was empty, cut off, or longer than what was said (cleanup never adds).
     case unusable
-    /// The reply changed a request, code, a number or a negation (`MeaningGuard`).
+    /// The reply changed a request, a quote, code, a number or a negation (`MeaningGuard`).
     case changedMeaning
     /// Any other error from the server, with its HTTP status.
     case server(Int)
@@ -70,7 +70,7 @@ public enum CleanupError: Error, Sendable, Equatable {
         case .timeout: "\(provider) took too long."
         case .refused: "the model declined."
         case .unusable: "the model's reply didn't look like your words."
-        case .changedMeaning: "the model changed a request, code, a number, or a word like “not” or “without”."
+        case .changedMeaning: "the model changed a request, a quote, code, a number, or a word like “not” or “without”."
         case .server(let status): "\(provider) had a problem (error \(status))."
         }
     }

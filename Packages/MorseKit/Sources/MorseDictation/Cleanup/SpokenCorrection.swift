@@ -21,20 +21,18 @@ extension CleanupGate {
         return before > 0 && before > count(reply)
     }
 
-    /// Walk both sets of matches in order. Carry quote state forward so that
-    /// even a long quotation with many mentions only needs one scan.
+    /// Walk the cues, quotations and requests in order so a long quotation
+    /// with many mentions only needs one scan.
     static func retractionCue(in text: String) -> String.Index? {
         let matches = retraction.matches(in: text, range: NSRange(text.startIndex..., in: text))
         guard !matches.isEmpty else { return nil }
         var requests = SpokenRepair.requests(in: text)[...]
-        var start = text.startIndex
-        var closing: Character?
+        var quotes = MeaningGuard.quotations(in: text)[...]
         var last: String.Index?
         for match in matches {
             guard let cue = Range(match.range, in: text) else { continue }
-            closing = MeaningGuard.closingQuote(in: text[start..<cue.lowerBound], startingWith: closing)
-            start = cue.lowerBound
-            guard closing == nil else { continue }
+            while let quote = quotes.first, quote.endIndex <= cue.lowerBound { quotes.removeFirst() }
+            if let quote = quotes.first, quote.startIndex < cue.upperBound { continue }
             while let request = requests.first, NSMaxRange(request.range) <= match.range.location {
                 requests.removeFirst()
             }
@@ -87,41 +85,53 @@ extension MeaningGuard {
             of: #/(?i)\b(?:no(?:[,\s]+no)*(?:[,\s]+i mean(?:t)?)?|i mean(?:t)?|sorry|actually|or rather|make that)\b/#)
         // A refusal can follow the actual correction. Bound the number of
         // candidates so validation stays linear on a long dictation.
+        let quotes = quotations(in: said)
         return cues.suffix(4).contains { cue in
-            verifiesReplacement(in: said, at: cue.range, reply: reply, dropped: dropped)
+            guard
+                !quotes.contains(where: { $0.startIndex <= cue.range.lowerBound && cue.range.lowerBound < $0.endIndex })
+            else { return false }
+            return verifiesReplacement(in: said, at: cue.range, reply: reply, dropped: dropped)
         }
     }
 
-    /// An earlier closed quote is harmless. Inside one, even a convincing
-    /// correction may be literal text. Skip apostrophes within words.
-    fileprivate static func closingQuote(in prefix: Substring, startingWith initial: Character? = nil) -> Character? {
-        var closing = initial
-        for index in prefix.indices {
-            let mark = prefix[index]
-            if mark == "'" || mark == "’", index != prefix.startIndex,
-                prefix[prefix.index(before: index)].isLetter,
-                closing == nil || prefix[prefix.index(after: index)...].first?.isLetter == true
+    /// Capture the words between each pair of marks. A missing closing
+    /// mark protects the rest of the transcript. Apostrophes in words
+    /// and possessives like "the users' guide" do not open a quotation.
+    static func quotations(in text: String) -> [Substring] {
+        var quotes: [Substring] = []
+        var open: (start: String.Index, end: Character)?
+        for index in text.indices {
+            let mark = text[index]
+            if mark == "'" || mark == "’", index != text.startIndex,
+                text[text.index(before: index)].isLetter,
+                open == nil || text[text.index(after: index)...].first?.isLetter == true
             {
                 continue
             }
-            if let end = closing {
-                if mark == end { closing = nil }
-            } else {
-                switch mark {
-                case "“": closing = "”"
-                case "‘": closing = "’"
-                case "\"", "'": closing = mark
-                default: break
+            if let quote = open {
+                if mark == quote.end {
+                    quotes.append(text[quote.start..<index])
+                    open = nil
                 }
+                continue
             }
+            let end: Character
+            switch mark {
+            case "“": end = "”"
+            case "‘": end = "’"
+            case "«": end = "»"
+            case "\"", "'": end = mark
+            default: continue
+            }
+            open = (text.index(after: index), end)
         }
-        return closing
+        if let open { quotes.append(text[open.start...]) }
+        return quotes
     }
 
     private static func verifiesReplacement(
         in said: String, at cue: Range<String.Index>, reply: [String], dropped: Int
     ) -> Bool {
-        guard closingQuote(in: said[..<cue.lowerBound]) == nil else { return false }
         let marker = said[cue].lowercased()
         let no = marker.hasPrefix("no")
         if no, !correctionNo(in: said, at: cue) { return false }
