@@ -129,16 +129,9 @@ actor FileIndex {
                         unavailable = true; return true
                     })
             else { unavailable = true; continue }
-            var next: URL? = root
-            while let url = next {
-                try Task.checkCancellation()
-                defer { next = (files.nextObject() as? URL)?.standardizedFileURL }
-                guard scope.allows(url), let values = FileTree.attributes(url), url == root || values.isVolume != true
-                else {
-                    if url != root && url.hasDirectoryPath { files.skipDescendants() }
-                    continue
-                }
-                let item = FileTree.item(url, values)
+            var walk = FileWalk(root, files, scope)
+            while let item = try walk.next() {
+                let url = item.url
                 guard scanned.insert(url.path).inserted else { continue }
                 if item.kind == "project" { projects[item.id] = item.used }
                 if !item.isFolder && !projects.isEmpty {
