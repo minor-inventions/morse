@@ -22,6 +22,26 @@ root=$(git rev-parse --show-toplevel 2>/dev/null || printf '%s' "${CLAUDE_PROJEC
 common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
 [[ $common == */.git ]] && main=${common%/.git} || main=""
 
+# Read literal arguments without running substitutions or expanding globs.
+# The existing separator pass can leave unmatched quotes in a fragment.
+read_words() {
+  words=()
+  local word
+  while IFS= read -r -d '' word; do
+    words+=("$word")
+  done < <(printf '%s' "$1" | python3 -c '
+import shlex, sys
+text = sys.stdin.read()
+try:
+    words = shlex.split(text)
+except ValueError:
+    words = text.split()
+for word in words:
+    sys.stdout.write(word + "\0")
+' 2>/dev/null)
+  (( ${#words[@]} )) || block "cannot read command arguments"
+}
+
 # Check each sub-command separately (split on ; && || | and newlines).
 while IFS= read -r part; do
   part=$(printf '%s' "$part" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
@@ -33,6 +53,22 @@ while IFS= read -r part; do
     [[ $g =~ [[:space:]](--force|--force-with-lease|--force-if-includes|-[a-zA-Z]*f[a-zA-Z]*)([[:space:]=]|$) ]] && block "force-push is not allowed"
     [[ $g =~ [[:space:]]\+[^[:space:]]+ ]] && block "force-push (+refspec) is not allowed"
     [[ $g =~ [[:space:]](--mirror|--all|--delete|-d)([[:space:]]|$) ]] && block "this kind of push can overwrite or delete remote branches"
+    read_words "$g"
+    push_seen=false options=true skip=false
+    for word in "${words[@]}"; do
+      if ! $push_seen; then
+        [[ $word == push ]] && push_seen=true
+        continue
+      fi
+      if $skip; then skip=false; continue; fi
+      if $options; then
+        case "$word" in
+          --) options=false; continue ;;
+          -o|--push-option|--repo|--receive-pack|--exec) skip=true; continue ;;
+        esac
+      fi
+      [[ $word == :?* ]] && block "this kind of push can overwrite or delete remote branches"
+    done
   fi
   [[ $g =~ (^|[[:space:]])git[[:space:]]+reset([[:space:]].*)?[[:space:]]--hard([[:space:]]|$) ]] && block "git reset --hard discards work"
   [[ $g =~ (^|[[:space:]])git[[:space:]]+clean([[:space:]].*)?[[:space:]](-[a-zA-Z]*f[a-zA-Z]*|--force)([[:space:]]|$) ]] && block "git clean -f deletes untracked files"
