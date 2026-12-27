@@ -189,7 +189,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let model else { return .terminateNow }
         Task {
             await model.doing.stop()
-            model.historyWriter.flush()
+            while !(await model.historyWriter.flush()) {
+                let alert = NSAlert()
+                alert.messageText = "Morse couldn’t confirm that history was saved."
+                alert.informativeText = "If you quit now, your latest changes may be lost."
+                alert.addButton(withTitle: "Retry")
+                alert.addButton(withTitle: "Quit Anyway")
+                if alert.runModal() == .alertSecondButtonReturn { break }
+                model.saveHistory()
+            }
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater

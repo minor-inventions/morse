@@ -34,7 +34,7 @@ import Testing
             Issue.record("Unexpected failure")
         }
         release.signal()
-        writer.flush()
+        #expect(await writer.flush())
         #expect(file.load().entries.map(\.text) == ["Second", "First"])
     }
 
@@ -50,8 +50,8 @@ import Testing
         } onFailure: {
             failures += 1
         }
-        writer.flush()
-        // A second take arrives while the first failure is still waiting on the main actor.
+        #expect(await writer.flush() == false)
+        // A second take arrives before clearing.
         recent.add("Still old", app: "Notes")
         writer.schedule { [file, recent] in
             try file.save(recent)
@@ -60,7 +60,7 @@ import Testing
         }
         writer.invalidate()
         try file.clear()
-        writer.flush()
+        #expect(await writer.flush())
         #expect(!FileManager.default.fileExists(atPath: file.url.path))
         await withCheckedContinuation { failed in
             writer.schedule {
@@ -78,10 +78,45 @@ import Testing
         #expect(file.load().entries.map(\.text) == ["New"])
     }
 
+    @Test("Quit sees a failed final write before its UI callback and can retry the latest snapshot")
+    func retryBeforeQuit() async {
+        let writer = HistoryWriter()
+        writer.schedule {
+            throw CocoaError(.fileWriteUnknown)
+        } onFailure: {
+            Issue.record("Quit already owns the warning")
+        }
+        #expect(await writer.flush() == false)
+        #expect(await writer.flush() == false)
+        var recent = RecentDictations()
+        recent.add("Last take", app: "Notes")
+        writer.schedule { [file, recent] in
+            try file.save(recent)
+        } onFailure: {
+            Issue.record("Unexpected failure")
+        }
+        #expect(await writer.flush())
+        #expect(file.load().entries.map(\.text) == ["Last take"])
+    }
+
+    @Test("A stuck write offers a way out and a later successful drain clears the warning")
+    func stalledWrite() async {
+        let writer = HistoryWriter()
+        let release = DispatchSemaphore(value: 0)
+        writer.schedule {
+            #expect(release.wait(timeout: .now() + 5) == .success)
+        } onFailure: {
+            Issue.record("Unexpected failure")
+        }
+        #expect(await writer.flush(timeout: .milliseconds(5)) == false)
+        release.signal()
+        #expect(await writer.flush())
+    }
+
     /// Run with MORSE_HISTORY_TIMING=1 just test -c release --filter HistoryWriterTests.
     /// Time only the main actor's work, using the same snapshot for both paths.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["MORSE_HISTORY_TIMING"] == "1"))
-    func visualHistoryTiming() throws {
+    func visualHistoryTiming() async throws {
         let visual = VisualAttachment(
             flow: try VisualFixture.decode(VisualFixture.drawing), provider: "Fixture", model: "Fixture")
         let writer = HistoryWriter()
@@ -103,7 +138,7 @@ import Testing
                 }
             }
             queued.append(elapsed)
-            writer.flush()
+            #expect(await writer.flush())
         }
         #expect(file.load().entries.count == 1000)
         print("Visual history main actor medians, direct \(direct.sorted()[10]), queued \(queued.sorted()[10])")
