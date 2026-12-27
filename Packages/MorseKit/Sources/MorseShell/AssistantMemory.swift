@@ -137,14 +137,14 @@ extension AssistantReply {
                 instructions: base + memory.instructions(now: now, searched: false), text: request, frame: nil),
             planner: planner)
         var recalled = 0
-        if let recall = ChatRecall(reading: raw) {
+        if ChatRecall.isCommand(raw) {
             // Refused here, not by the model, so a private chat can't reach an earlier one.
             guard memory.mode != .privateChat else {
                 return Exchange(
                     reply: .text("This is a private chat, so I can’t look at earlier ones. End it and ask me again."),
                     change: .init(), recalled: 0)
             }
-            let found = recall.search(history, now: now)
+            let found = ChatRecall(reading: raw)?.search(history, now: now) ?? []
             recalled = found.count
             raw = try await complete(
                 PlannerTurn(
@@ -158,7 +158,7 @@ extension AssistantReply {
         // Only a change came back: it still needs an answer to stand under.
         let answer = words.allSatisfy(\.isWhitespace) && !change.isEmpty ? "OK." : words
         // A second search isn't offered. Its line must not show.
-        guard ChatRecall(reading: answer) == nil, let reply = Self(reading: answer, to: text) else {
+        guard !ChatRecall.isCommand(answer), let reply = Self(reading: answer, to: text) else {
             throw Failure.invalid
         }
         return Exchange(reply: reply, change: change, recalled: recalled)

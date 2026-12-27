@@ -205,6 +205,21 @@ import Testing
         #expect(session.activeTake == next && next != nil)
     }
 
+    @Test("Switching private mode replaces the draft while speech is still in flight")
+    func discardedDraft() throws {
+        let session = session()
+        let host = DraftHost()
+        session.host = host
+        session.chatTake = host.draft.recording(during: nil)
+        let job = try release(session)
+        host.draft = Chat.Draft()
+        host.draft.edit("New question", during: nil)
+        session.paste(
+            "private detail", samples: [], changes: [], job: job, cleanup: nil, by: nil,
+            backupSent: false, signals: [])
+        #expect(host.draft.text == "New question")
+    }
+
     @Test func cancelledTranscriptCannotOverwriteDraft() throws {
         let session = session()
         let host = DraftHost()
@@ -294,7 +309,7 @@ import Testing
         let host = DraftHost()
         session.host = host
         let run = UUID()
-        session.chatTake = Chat.Draft().recording(during: run)
+        session.chatTake = host.draft.recording(during: run)
         let job = try release(session)
         session.chatTake = nil
         _ = try #require(job.chat)

@@ -53,6 +53,86 @@ struct AssistantMemoryTests {
         }
     }
 
+    @Test(arguments: [true, false])
+    func refusedMemory(spoken: Bool) {
+        let memory = AssistantMemory(.on, about: about("Lives in Porto"), spoken: spoken)
+        for request in [
+            "Don't remember that I have diabetes.", "I don’t remember having diabetes.",
+            "Do you remember my diabetes?", "I remember having diabetes.", "Please never save my diabetes.",
+            "Don't remember I live in Porto.", "Do not keep Porto in memory.", "Never memorize Porto.",
+            "I live in Porto don’t save this.", "Avoid saving Porto.",
+            "I don’t want this remembered: I live in Porto.", "I do not want you to store Porto.",
+            "Remember Porto. Actually, don’t save this.", "I don't want you to remember Porto.",
+        ] {
+            let parsed = memory.split(
+                "OK.\n<remember>Has diabetes</remember>\n<remember>Lives in Porto</remember>\n<forget>1</forget>",
+                request: request)
+            #expect(parsed.change.added.isEmpty)
+            #expect(parsed.change.removed.count == 1)
+        }
+        let unrelated = memory.split("OK.\n<remember>Has diabetes</remember>", request: "Remember my name is Alex.")
+        #expect(unrelated.change.added.isEmpty)
+        let pets = memory.split("OK.\n<remember>Has no pets</remember>", request: "Remember that I don’t keep pets.")
+        #expect(pets.change.added.count == 1)
+        for request in [
+            "Please remember I have diabetes.", "Don’t forget I have diabetes.",
+            "I want you to remember I have diabetes.", "I’d like you to remember I have diabetes.",
+        ] {
+            #expect(memory.split("OK.\n<remember>Has diabetes</remember>", request: request).change.added.count == 1)
+        }
+    }
+
+    @Test(arguments: ["AI", "VR", "the", "of", "?!"])
+    func unmatchedWordsSendNoChats(_ query: String) async throws {
+        let planner = Replies(["<recall>\(query)</recall>", "OK."])
+        let exchange = try await AssistantReply.converse(
+            "What did we say about \(query)?", planner: planner, history: history, memory: .init(.on), now: now)
+        #expect(exchange.recalled == 0)
+        let sent = planner.sent.withLock { $0 }
+        #expect(sent.count == 2)
+        #expect(!sent.contains { $0.contains("Alfama") || $0.contains("Seven minutes") })
+    }
+
+    @Test func invalidSearchesStayInternal() async throws {
+        let invalid = #"<recall from="2027-02-31">AI</recall>"#
+        let planner = Replies([invalid, "No results."])
+        let response = try await AssistantReply.converse(
+            "Did we discuss AI?", planner: planner, history: history, memory: .init(.on), now: now)
+        #expect(response.reply == .text("No results."))
+        #expect(response.recalled == 0)
+        #expect(planner.sent.withLock { $0.last?.contains("found nothing") == true })
+        let twice = Replies(["<recall>AI</recall>", invalid])
+        await #expect(throws: (any Error).self) {
+            try await AssistantReply.converse(
+                "Did we discuss AI?", planner: twice, history: history, memory: .init(.on), now: now)
+        }
+    }
+
+    @Test func comparisonIsNotAMatch() throws {
+        var recent = RecentDictations()
+        recent.add("React vs Vue", app: "", at: now - 9 * 86400, answer: "Components.")
+        let comparison = try #require(ChatRecall(reading: "<recall>Kubernetes vs Nomad</recall>"))
+        #expect(comparison.search(recent.entries, now: now).isEmpty)
+    }
+
+    @Test func constrainedSearches() async throws {
+        var recent = RecentDictations()
+        recent.add("Air travel", app: "", at: now - 10 * 86400, answer: "Tickets.")
+        recent.add("Research", app: "", at: now - 9 * 86400, answer: "AI tools.")
+        let ai = try #require(ChatRecall(reading: "<recall>ai</recall>"))
+        #expect(ai.search(recent.entries, now: now).map(\.text) == ["Research"])
+        #expect(ChatRecall(reading: #"<recall from="2027-02-31">AI</recall>"#) == nil)
+        #expect(ChatRecall(reading: #"<recall from="2027-01-08" from="2027-01-09"></recall>"#) == nil)
+        let filtered = try #require(ChatRecall(reading: #"<recall from="2027-01-08">the</recall>"#))
+        #expect(filtered.search(history, now: now).isEmpty)
+        let planner = Replies([#"<recall from="2027-01-08"></recall>"#, "OK."])
+        let response = try await AssistantReply.converse(
+            "What did we discuss?", planner: planner, history: history, memory: .init(.on), now: now)
+        #expect(response.recalled == 1)
+        let sent = try #require(planner.sent.withLock { $0.last })
+        #expect(!sent.contains("Alfama") && sent.contains("Seven minutes"))
+    }
+
     @Test("Facts are sent only when remembering is on")
     func facts() {
         #expect(AssistantMemory(.on, about: about("Lives in Porto")).text(before: "Hi").contains("1. Lives in Porto"))
