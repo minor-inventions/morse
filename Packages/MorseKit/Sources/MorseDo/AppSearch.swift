@@ -42,6 +42,7 @@ public struct AppSearch: Sendable {
         case .appOnly(let name): return .open(.app(name))
         case .preferApp(let name, let website):
             if await workspace.application(named: name) != nil { return .open(.app(name)) }
+            guard await workspace.matchingApps(name).isEmpty else { return .ask([]) }
             return .open(.web(website))
         case .description(let query, let name):
             guard let scores else {

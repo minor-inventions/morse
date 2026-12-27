@@ -23,7 +23,7 @@ struct AssistantPage: View {
                             Text("Try asking").font(Look.section).accessibilityAddTraits(.isHeader)
                             Text("“Open Calculator.”")
                             if model.assistant.selection == nil {
-                                Text("“Find my invoice from last month.”")
+                                Text("“Search my files for receipts.”")
                             } else {
                                 Text("“What’s the shortcut for a screenshot?”")
                             }

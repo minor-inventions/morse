@@ -198,6 +198,7 @@ final class DoCoordinator {
     /// The assistant's model or the decision model changed: a request under way stops, so
     /// nothing more goes where the user just turned off.
     func settingsChanged() {
+        planner = nil
         resetVisuals(chatStays: true)
         if model?.assistant.cloud == .claudeCLI { choices = nil }
         follow(take.drop())
@@ -316,7 +317,8 @@ final class DoCoordinator {
         let calendar = command == nil ? appCalendar : nil
         let gmail = command == nil ? appGmail : nil
         let looksOnly = reviewing || CalendarQuestion.onlyAsks(question ?? task)
-        let report = presence.reporter(drive: drive)
+        let report: @Sendable (Activity) -> Void
+        if command == nil { report = presence.reporter(drive: drive) } else { report = { _ in } }
         session.start(task, released: released) { hooks in
             var executor = GatedExecutor.onMac(
                 input: input, decider: decider, opener: opener, confirm: hooks.confirm, say: hooks.say,

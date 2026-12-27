@@ -1,3 +1,4 @@
+import Foundation
 import MorseSearch
 
 extension AgentRun {
@@ -53,6 +54,9 @@ extension AgentRun.State {
         case .plan: return nil
         case .ask(let names):
             guard replies?.finishIfEmpty() != false else { return nil }
+            if run.planner == nil, !names.isEmpty {
+                return .asked("Which app? Say “Open” and its name. " + names.joined(separator: ", "), choices: [])
+            }
             return .asked("Which app should I open?", choices: names)
         case .open(let target):
             if case .description = command { try await run.observer.check() }

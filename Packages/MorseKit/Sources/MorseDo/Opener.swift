@@ -63,8 +63,8 @@ public struct Opener: Sendable {
                 throw StepRefusal("there's no app named \(name); for a website, open its address")
             }
             if QuickCommand.opening {
-                let matches = await workspace.matchingApps(name)
-                guard matches.count == 1, matches.first?.standardizedFileURL == app.standardizedFileURL else {
+                let paths = await workspace.matchingApps(name).map { $0.standardizedFileURL.path }
+                guard Set(paths) == [app.standardizedFileURL.path] else {
                     throw StepRefusal("I couldn’t verify a single app with that name")
                 }
             }
@@ -114,7 +114,14 @@ public struct MacWorkspace: Workspace {
         ].map { URL(fileURLWithPath: $0) } + [home.appending(path: "Applications")]
     }()
 
+    @MainActor private func checkLaunch() throws {
+        guard QuickCommand.opening else { return }
+        guard !MacObserver.passwordInFront() else { throw AgentError.privateScreen }
+        try GatedExecutor.stillWanted()
+    }
+
     @MainActor public func open(_ url: URL) async throws {
+        try checkLaunch()
         guard ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") else {
             throw StepRefusal("only web pages and mail drafts open by address")
         }
@@ -154,6 +161,7 @@ public struct MacWorkspace: Workspace {
     }
 
     @MainActor public func openClaudeCode(in app: URL) async throws {
+        try checkLaunch()
         // Never dispatch a custom scheme through a default handler or accept parameters.
         guard Bundle(url: app)?.bundleIdentifier == Opener.claudeID else {
             throw StepRefusal("Claude Desktop isn’t installed")
@@ -167,6 +175,7 @@ public struct MacWorkspace: Workspace {
     }
 
     @MainActor public func launch(_ app: URL) async throws {
+        try checkLaunch()
         guard app.pathExtension == "app" else { throw StepRefusal("that isn't an app") }
         do {
             _ = try await NSWorkspace.shared.openApplication(at: app, configuration: configuration())

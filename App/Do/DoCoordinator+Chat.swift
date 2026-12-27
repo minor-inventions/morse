@@ -15,6 +15,14 @@ extension DoCoordinator {
         if incoming.destination != .correction {
             canvas.stopTour()
             session.stop("Stopped for a new request")
+            if planner == nil, model.assistant.brain == .cloud, incoming.macCommand == nil {
+                if let refused = ready(model) {
+                    _ = begin(.text, text, model: model)
+                    refuse(refused)
+                    return true
+                }
+                return startVisual(text, fromChat: true, model: model, planner: planner, allowed: allowed)
+            }
             return startVisual(
                 text, fromChat: true, model: model, planner: planner, incoming: incoming, allowed: allowed)
         }

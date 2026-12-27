@@ -88,7 +88,13 @@ public struct MacExecutor: CommandExecutor {
             else { return false }
         }
         guard let window = window(at: middle), window.pid == observation.pid, !window.isPrivate else { return false }
-        return try await controls.isOnTop(number, in: observation)
+        guard try await controls.isOnTop(number, in: observation) else { return false }
+        if NamedPress.localRequest != nil {
+            guard await front() == observation.pid, !(await MacObserver.passwordInFront()),
+                windows.topmost(at: middle) == window
+            else { return false }
+        }
+        return true
     }
 
     public func prepare(_ observation: Sight) async {
@@ -139,6 +145,7 @@ public struct MacExecutor: CommandExecutor {
                 }
                 return "pressed #\(number)"
             }
+            guard NamedPress.localRequest == nil else { throw StepRefusal("That control doesn’t support a press") }
             // Some controls (many web links) don't take AXPress: click their middle instead,
             // when that's where the app's own window is, not one covering it.
             // The gate judged this control, so the click may land on no other.

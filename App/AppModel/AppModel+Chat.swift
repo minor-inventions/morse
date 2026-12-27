@@ -94,7 +94,7 @@ extension AppModel {
     /// The draft remembers which task was running when the user started replying.
     /// Never fall through to a new request on a late send.
     func sendChat(_ text: String, answering: Bool = false) {
-        guard chatOpen, doing.takesRequests, doing.session.stoppingID == nil else { return }
+        guard assistant.isOn, chatOpen, doing.takesRequests, doing.session.stoppingID == nil else { return }
         if let edit = pill.model.revisionDraft {
             recover(edit.recovery, revised: text)
             return

@@ -4,7 +4,7 @@ import MorseContext
 
 /// "Click Reply": a control asked for by its own name, which needs no planner. Only a request
 /// that is nothing but a press word and the whole name of exactly one control on screen counts.
-/// Anything else (two that fit, a description, a second step) is left to the planner.
+/// A local request ends with a question if the match cannot be verified.
 package enum NamedPress {
     /// While one is pressed: nobody saw the screen for it but Morse, so it must still show once the gate is done.
     @TaskLocal static var pressing = false

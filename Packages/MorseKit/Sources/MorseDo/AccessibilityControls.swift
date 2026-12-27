@@ -58,7 +58,10 @@ public struct AccessibilityControls: ControlActing {
         let element = try handle(number, observation)
         // Chrome that has only just begun to describe a page lists its buttons without a press, and still
         // answers that one worked: nothing happens.
-        if calls.offers(element, kAXPressAction) == false {
+        let pressable = calls.offers(element, kAXPressAction)
+        if NamedPress.localRequest != nil {
+            guard pressable == true, observation.handles?.isEnabled(number) == true else { return false }
+        } else if pressable == false {
             // A click does for a button, but the driver won't open a page's pop-up with one.
             guard try await describedMenu(element) else { return false }
             // That took a while: it must still be the pop-up the gate judged.

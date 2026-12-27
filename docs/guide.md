@@ -26,11 +26,10 @@ on an M1 Pro. It compiles it again after a macOS update, or after it clears cach
 space on a nearly full disk, and the pill says "Preparing the speech model" until you can
 dictate. Updating Morse usually doesn't repeat this step.
 
-For Mac control, click **Allow** beside Accessibility and Screen Recording. Follow the
-instructions in System Settings. Once both are allowed, choose **Try Morse**. The
-**Open Calculator** example opens Calculator locally without sending a request to a
-model. Choose **Choose a model** to connect the assistant for your own tasks. You can
-also choose **Set up later** and return from **Settings → Set up Morse**.
+Choose **Try Morse** to open Calculator without granting access. To use your own
+commands, choose **Assistant settings** and **Use Mac commands**. Accessibility
+lets Morse press controls. Screen Recording lets it see the display for visual tasks.
+You can choose **Set up later** and return from **Settings → Set up Morse**.
 
 For dictation, choose **Just set up dictation**, allow Microphone and Accessibility,
 then choose **Try Morse** and try your shortcut. While you speak, the dot in the pill
@@ -472,7 +471,12 @@ In code apps it also checks the spelling and order of flags, paths and identifie
 such as `--dry-run`, `AppModel.swift` and `API_KEY`.
 A direct correction like “Old.swift, no, New.swift” can keep just the replacement.
 
-**Choose an assistant model (optional, off by default).** In **Settings → Assistant**, pick
+**Assistant starts off.** In **Settings → Assistant**, choose **Use Mac commands**
+to open apps, search folders you’ve allowed and press named controls. No assistant
+account or model is needed. Pause with the switch on the Assistant page and use it
+again to resume. **Turn off Assistant** clears the choice.
+
+**Choose an assistant model (optional).** For other tasks, pick
 your ChatGPT plan or an OpenAI, Anthropic or OpenRouter API key (shared with cleanup).
 [Do it](#do-it) plans with it. A server on your Mac or the downloaded model can't plan.
 Dictation cleanup keeps its own settings.
@@ -538,7 +542,13 @@ you to choose a model; continue with ChatGPT again or pick another account.
 
 ## Do it
 
-By default, hold **⌃⇧Space**, say what you want done, and let go. If Morse captures less than
+Try “Open Calculator” or “Search my files for receipts” by voice or in chat.
+Opening an app and searching chosen folders work without Accessibility or
+Screen Recording. “Click Reply” needs Accessibility. Voice needs Microphone and
+a ready speech model. These commands also work when you have an assistant model
+selected. If Morse can’t identify the target, give its full name in a new command.
+
+**With a model.** By default, hold **⌃⇧Space**, say what you want done, and let go. If Morse captures less than
 a quarter second of audio, it reminds you to hold the shortcut and skips transcription. "Open
 gmail" opens Gmail in your browser; "reply on my way to this message" clicks and types, and leaves
 the reply open for you. Even “and send it” starts with an editable draft.
@@ -625,8 +635,8 @@ another Space, a small live picture of it opens in the bottom-right corner, with
 cursor on it and “esc esc to stop”. It closes when the window is back in sight or the task
 ends. Drive mode doesn’t use it.
 
-**Typing instead.** Once you’ve picked a model, choose **Assistant → Open Chat** in Morse
-or click the pill. Both open the same floating chat. To ask
+**Typing instead.** With Assistant on, choose **Assistant → Open Chat** in Morse
+or click the pill. Both open the same floating chat without using the microphone. To ask
 about a particular window, bring it forward and click the pill or hold the Assistant
 shortcut. Morse doesn’t read its own windows. Above the
 message field you’ll see your recent requests, the steps Morse took (click to expand them)
@@ -987,12 +997,12 @@ can't plan these yet. A request that only opens something ("open Gmail",
 in your browser. With a password showing, nothing opens.
 
 A request that only presses something by its name (“click the Archive button”, “press Reply”)
-is matched on this Mac: Morse looks once and presses it without asking the planner. It has to be
-the whole name of one button, link or other control that's in view in the front window and turned
-on. If anything else in that window has the same name, if Morse couldn't read all of it, or if
-the request says anything more, the planner decides as usual. “Press Return” and other key names go
-to the planner too. The same safety check runs first, so a Send button still counts down.
-Morse says what it pressed and doesn't look again to see what the press did.
+uses Accessibility without a screenshot. Morse checks the whole name, visibility and
+enabled state in the front window and checks the target again before pressing it.
+If the control is covered, changed, duplicated or can’t be verified, Morse asks for
+clarification. “Press Return” and multi-step instructions still need a planner.
+The same safety checks apply. Naming Send can’t replace reviewing the draft and
+positively approving it.
 
 **Opening apps.** “Open Claude Code” opens a blank Code composer in Claude Desktop.
 “Open Claude Code in my browser” opens the website. For names like ChatGPT and Outlook,
@@ -1591,10 +1601,8 @@ Morse goes online for these purposes:
 - When Do it handles an open locally, including with EmbeddingGemma 2, it sends no request
   or screenshot to the planner. App matching uses text only and stays
   on your Mac. The index holds app descriptions and their vectors in memory and
-  doesn’t record a history of app use. With search set up or the model downloaded,
-  Morse asks for an app name locally if it can’t match a description, even when
-  search is off. Without either, unmatched descriptions go to the planner. Follow-up answers also use
-  the planner. For websites, your default browser loads the address as if you’d typed it.
+  doesn’t record a history of app use. If a direct open can’t be matched, Morse asks for an app name
+  locally. Use a new “Open …” command to specify the app. For websites, your default browser loads the address as if you’d typed it.
   A web search you ask Do it for opens a search site with your words in the address,
   whatever search engine your browser uses: Google when Morse handles the request itself, or
   the search page the planner picks otherwise (its instructions point it to Google).
@@ -1619,9 +1627,8 @@ Morse goes online for these purposes:
 - When you set up iPhone control in the local iPhone version, it downloads Apple’s developer image from GitHub (or jsDelivr) and
   keeps it. Then, and after each restart when you next use it, it asks Apple to sign the image, sending the iPhone’s chip
   identifiers. Nothing you said goes with either.
-- For single requests, once Morse knows a request is coming (the do-it key with any planner, your ChatGPT plan
-  included, except OpenRouter which loads public lists as above), one empty request to that provider's address opens the connection early. It
-  carries no key, request, screen or cookie, and goes even if you then don't ask.
+- Pressing the Assistant shortcut doesn’t open a planner connection. Morse waits
+  for your words before deciding whether a planner is needed.
 - `just do`, the developer command for the same agent, sends the same to the planner you
   pick: OpenAI or Anthropic with your API key, or your ChatGPT plan. A dry run clicks and
   types nothing; `--live` and `--drive` carry the steps out, and with `OPENAI_API_KEY` set the
@@ -1630,7 +1637,7 @@ Morse goes online for these purposes:
 - The decision model you chose (Settings → Assistant → Mac access → **Decision model**; None by default):
   while a do-it request runs, when Morse's own rules can't tell whether a step could send,
   delete or pay, that model gets the step, what it acts on (its role and label, the app's
-  name and the window's title) and the same picture of the screen. Nothing about a password manager's or
+  name and the window's title) and the screen picture if one was taken. A direct named press has no picture. Nothing about a password manager's or
   Morse's own windows goes to it, nothing goes otherwise, and with None nothing goes at all.
   The provider key (saved under Accounts & API keys) and
   what you say never reach logs.
