@@ -58,8 +58,8 @@ struct ClaudeReplyTests {
             try reply.stream(
                 model: "claude-test",
                 next: {
-                    let frame = try #require(frames.next())
-                    return Data(frame.utf8)
+                    let frame = frames.next()
+                    return Data(try #require(frame).utf8)
                 },
                 receive: { _ in Issue.record("Unexpected planner text") })
         }
