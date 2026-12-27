@@ -11,6 +11,13 @@ public struct ChatRecall: Equatable, Sendable {
     static let most = 5
     static let limit = 6000
 
+    /// Recognize the control line even when a date or term fails validation. A failed
+    /// search returns no matches and the raw command must never become an answer.
+    static func isCommand(_ line: String) -> Bool {
+        line.trimmingCharacters(in: .whitespacesAndNewlines).wholeMatch(
+            of: /<recall(?:\s[^>]*)?>[^<]*<\/recall>/) != nil
+    }
+
     /// `<recall from="2026-12-20" to="2026-12-21">lisbon trip</recall>`. Dates are optional, and so
     /// are words when there's a date.
     init?(reading line: String, in zone: TimeZone = .current) {
@@ -118,7 +125,7 @@ public struct ChatRecall: Equatable, Sendable {
 
     private static let common: Set<String> = [
         "am", "an", "as", "at", "be", "by", "do", "go", "he", "if", "in", "is", "it", "me", "my", "no", "of",
-        "on", "or", "so", "to", "up", "us", "we",
+        "on", "or", "so", "to", "up", "us", "we", "vs", "eg", "ie", "ok", "oh", "uh", "um", "hi", "re",
         "the", "and", "you", "your", "for", "are", "was", "were", "that", "this", "with", "what", "when", "where",
         "which", "who", "how", "why", "did", "does", "about", "have", "has", "had", "can", "could", "would", "should",
         "from", "they", "them", "there", "then", "than", "but", "not", "tell", "said", "say", "talk", "talked", "chat",

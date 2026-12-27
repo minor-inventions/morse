@@ -71,15 +71,35 @@ public struct AboutYou: Codable, Equatable, Sendable {
     /// A request to store something, as opposed to "do you remember?" or "I remember".
     static func asks(_ request: String) -> Bool {
         request.lowercased().contains(
-            /(?:^|[.!?]\s+)(?:morse[,\s]+)?(?:(?:can|could|would|will) you )?(?:please[,\s]+)?(?:remember|memorize|keep in mind|don['’]?t forget|do not forget|make a note|note that|from now on|call me)\b/
+            /(?:^|[.!?]\s+)(?:morse[,\s]+)?(?:(?:can|could|would|will) you |(?:i want|i would like|i[’']d like) you to )?(?:please[,\s]+)?(?:remember|memorize|keep in mind|don['’]?t forget|do not forget|make a note|note that|from now on|call me)\b/
         )
     }
 
     /// A refusal covers the whole reply, even if a separate clause would allow an addition.
     private static func refuses(_ request: String) -> Bool {
-        request.lowercased().contains(
-            /\b(?:don['’]?t|do not|never|not|stop|avoid|cannot|can['’]?t|won['’]?t|shouldn['’]?t)\s+(?:(?:ever|please|want you to|to)\s+)*(?:remember|memori[sz]e|save|store|retain|keep|record|note|make a note|add to memory|call me)\w*\b/
-        )
+        let text = request.lowercased()
+        if text.contains(
+            /\b(?:don['’]?t|do not|never|not|stop|avoid|cannot|can['’]?t|won['’]?t|shouldn['’]?t)\s+(?:(?:ever|please|want you to|to)\s+)*(?:remember|memori[sz]e|make a note|add to memory|call me)\w*\b/
+        ) {
+            return true
+        }
+        if text.contains(
+            /\b(?:don['’]?t|do not|never|not) want (?:this|that|it|anything|these|those)(?: to be)? (?:remembered|saved|stored|recorded|kept|in (?:your )?memory)\b/
+        ) {
+            return true
+        }
+        // “Remember that I don't keep pets” describes the speaker. A directive to
+        // Morse (“don't keep this”) still wins over an earlier request to remember.
+        let storage =
+            /\b(?:don['’]?t|do not|never|not|stop|avoid|shouldn['’]?t)\s+(?:(?:ever|please|want you to|to)\s+)*(?:sav(?:e|ing)|stor(?:e|ing)|retain|keep|record|note)\w*\b/
+        for match in text.matches(of: storage) {
+            let before = text[..<match.range.lowerBound].split(whereSeparator: \.isWhitespace).last
+            if before == "i" || before == "we" {
+                if !match.0.contains("want you to") { continue }
+            }
+            return true
+        }
+        return false
     }
 
     /// Whether a line the model proposed may be kept. Unasked, it must come from what the user just
