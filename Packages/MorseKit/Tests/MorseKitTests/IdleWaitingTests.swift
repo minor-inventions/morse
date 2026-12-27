@@ -114,7 +114,9 @@ struct WaitingRowsTests {
         #expect(list.rows.map(\.needsYou) == [true, false, false])
         #expect(list.rows.first?.id == list.top?.key)
         #expect(list.hidden == 0)
-        #expect(list.spoken == "Claude Code needs you in nomu. Claude Code finished in morse. Codex finished in savi-portfolio.")
+        #expect(
+            list.spoken
+                == "Claude Code needs you in nomu. Claude Code finished in morse. Codex finished in savi-portfolio.")
     }
 
     @Test("Answered, cleared or clicked away: the list empties and the dot goes")
@@ -146,7 +148,9 @@ struct WaitingRowsTests {
     @Test("Past three, the rest are counted")
     func more() {
         var list = Waiting()
-        for index in 0..<5 { list.receive(signal("aider", "s\(index)", .done, folder: "/p\(index)"), at: start + Double(index)) }
+        for index in 0..<5 {
+            list.receive(signal("aider", "s\(index)", .done, folder: "/p\(index)"), at: start + Double(index))
+        }
         #expect(list.rows.count == 3 && list.hidden == 2)
         #expect(list.rows.first?.title == "Aider finished")
         #expect(list.spoken.hasSuffix("2 more."))

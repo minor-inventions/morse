@@ -18,7 +18,8 @@ extension Waiting {
     public var rows: [Row] {
         items.prefix(Self.shownRows).map { item in
             Row(
-                id: item.key, title: "\(Self.name(of: item.tool)) \(item.state == .needsYou ? "needs you" : "finished")",
+                id: item.key,
+                title: "\(Self.name(of: item.tool)) \(item.state == .needsYou ? "needs you" : "finished")",
                 folder: item.folderName, needsYou: item.state == .needsYou)
         }
     }

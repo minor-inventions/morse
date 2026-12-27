@@ -192,9 +192,12 @@ private struct NotchCompanion: View {
                         .offset(x: -head * Tuning.Waiting.dotOffset, y: drop)
                         .opacity(sleep.asleep ? 1 - Tuning.dim : 1)
                         .animation(
-                            sleep.reduceMotion ? nil : .easeInOut(duration: sleep.asleep ? Tuning.closing : Tuning.opening),
-                            value: sleep.asleep)
-                        .transition(.opacity.animation(sleep.reduceMotion ? nil : .easeOut(duration: Tuning.Waiting.fade)))
+                            sleep.reduceMotion
+                                ? nil : .easeInOut(duration: sleep.asleep ? Tuning.closing : Tuning.opening),
+                            value: sleep.asleep
+                        )
+                        .transition(
+                            .opacity.animation(sleep.reduceMotion ? nil : .easeOut(duration: Tuning.Waiting.fade)))
                 }
             }
             .animation(nil, value: resting)
