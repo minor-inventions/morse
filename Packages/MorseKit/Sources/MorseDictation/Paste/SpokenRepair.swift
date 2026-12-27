@@ -20,27 +20,74 @@ enum SpokenRepair {
     private static let amount = #"(?:(?:\$|£|€)?\d[\d,.:]*\d|(?:\$|£|€)?\d|"# + number + ")(?: " + number + "){0,4}"
     private static let end =
         #"(?=[.!?]?$|, | (?:morning|evening|afternoon|at|on|by|for|before|after|and|to|in|please|boxes|people|seconds|minutes|dollars)\b)"#
-    private static let patterns: [NSRegularExpression] = {
+    private enum Kind { case literal, name, calendar }
+
+    private static let patterns: [(Kind, NSRegularExpression)] = {
         let name = #"(?-i:\p{Lu}\p{Ll}{1,30})"#
         let month = "(?:january|february|march|april|may|june|july|august|september|october|november|december)"
-        let rules = [
-            #"\bto ([a-z]+)[, .]+(?:no|sorry|i mean)[, .]+to ([a-z]+)"# + end,
-            #"\b(in (?:the|my) [a-z]+ (?:drive|folder))"# + cue + #"(in (?:the|my) [a-z]+ (?:drive|folder))"# + end,
-            #"\bbook (?:the )?(?:flight|room) for ("# + day + #")[.,] scratch that[, .]+book it for ("# + day + ")"
-                + end,
-            #"\b("# + month + ")" + cue + "((?:early |late )?" + month + ")" + end,
-            #"\b(?:invite|ask|email) ("# + name + " and " + name + ")" + cue + "(" + name + " and " + name + ")" + end,
-            #"\b("# + day + ")" + cue + #"(?:on |for )?("# + day + ")" + end,
-            #"(?<![\w$£€.,:])("# + amount + ")" + cue + #"(?:at |to |the )?("# + amount + ")" + end,
-            #"(?<![\w$£€.,:])("# + amount + #" (seconds|minutes|hours|dollars))"# + cue + "(" + amount + #" \2)"# + end,
-            #"\b(?:to|invite|ask|call|email|text|message|with|copy|tell) ("# + name + ")" + cue + "(?:to )?(" + name
-                + ")" + end,
-            #"\b((the |a |an )?[a-z]+ (folder|file|button|page))"# + cue + #"((?:the |a |an )?[a-z]+ \3)"# + end,
-            #"\b((book (?:the )?(?:flight|room) for |meet on )"# + day + #")[.,] scratch that[, .]+(\2"# + day + ")"
-                + end,
+        let rules: [(Kind, String)] = [
+            (.literal, #"\bto ([a-z]+)[, .]+(?:no|sorry|i mean)[, .]+to ([a-z]+)"# + end),
+            (
+                .literal,
+                #"\b(in (?:the|my) [a-z]+ (?:drive|folder))"# + cue + #"(in (?:the|my) [a-z]+ (?:drive|folder))"# + end
+            ),
+            (
+                .literal,
+                #"\bbook (?:the )?(?:flight|room) for ("# + day + #")[.,] scratch that[, .]+book it for ("# + day + ")"
+                    + end
+            ),
+            (.calendar, #"\b("# + month + ")" + cue + "((?:early |late )?" + month + ")" + end),
+            (
+                .literal,
+                #"\b(?:invite|ask|email) ("# + name + " and " + name + ")" + cue + "(" + name + " and " + name + ")"
+                    + end
+            ),
+            (.calendar, #"\b("# + day + ")" + cue + #"(?:on |for )?("# + day + ")" + end),
+            (.literal, #"(?<![\w$£€.,:])("# + amount + ")" + cue + #"(?:at |to |the )?("# + amount + ")" + end),
+            (
+                .literal,
+                #"(?<![\w$£€.,:])("# + amount + #" (seconds|minutes|hours|dollars))"# + cue + "(" + amount + #" \2)"#
+                    + end
+            ),
+            (
+                .name,
+                #"\b(?:to|invite|ask|call|email|text|message|with|copy|tell) ("# + name + ")" + cue + "(?:to )?(" + name
+                    + ")" + end
+            ),
+            (
+                .literal,
+                #"\b((the |a |an )?[a-z]+ (folder|file|button|page))"# + cue + #"((?:the |a |an )?[a-z]+ \3)"# + end
+            ),
+            (
+                .literal,
+                #"\b((book (?:the )?(?:flight|room) for |meet on )"# + day + #")[.,] scratch that[, .]+(\2"# + day + ")"
+                    + end
+            ),
         ]
-        return rules.map { try! NSRegularExpression(pattern: $0, options: .caseInsensitive) }
+        return rules.map { ($0.0, try! NSRegularExpression(pattern: $0.1, options: .caseInsensitive)) }
     }()
+
+    /// Counts and other literal matches never name a recipient. A calendar
+    /// match can still be a name in "Text May" or "Send a message to May".
+    private static func isRecipient(_ kind: Kind, prefix: String, hasNo: Bool) -> Bool {
+        switch kind {
+        case .literal:
+            return false
+        case .name:
+            return hasNo || !prefix.contains(#/(?i)\b(?:to|with)\s+$/#)
+        case .calendar:
+            // "Move the call to Tuesday" uses call as a noun. Only look
+            // for indirect recipients within the current action.
+            guard let clause = prefix.split(whereSeparator: { ".,!?;".contains($0) }).last else { return false }
+            let words = clause.lowercased().split(whereSeparator: { !$0.isLetter })
+            guard let lead = words.last else { return false }
+            if lead == "to" || lead == "with" {
+                let action = words.dropLast().reversed().prefix { !["and", "but", "then"].contains($0) }
+                return action.contains { ["send", "reply", "forward", "write", "share", "talk", "speak"].contains($0) }
+            }
+            return ["text", "message", "email", "call", "ask", "tell", "copy", "invite"].contains(lead)
+        }
+    }
 
     /// A single corrected recipient can end the sentence or have a short
     /// modifier. "Jane and I will call" starts a clause of its own.
@@ -61,7 +108,7 @@ enum SpokenRepair {
                 options: [.regularExpression, .caseInsensitive]) != nil
         else { return nil }
         let all = NSRange(input.startIndex..., in: input)
-        for regex in patterns {
+        for (kind, regex) in patterns {
             guard let match = regex.firstMatch(in: input, range: all),
                 let old = Range(match.range(at: 1), in: input),
                 let new = Range(match.range(at: match.numberOfRanges - 1), in: input)
@@ -88,11 +135,8 @@ enum SpokenRepair {
                 for unit in ["$", "€", "£", "thousand", "million", "billion"]
                 where original.lowercased().contains(unit) && !replacement.lowercased().contains(unit) { return nil }
             }
-            // Check the verb even if another rule matched the name ("Text May").
-            if !original.contains(" "), let lead = prefix.split(whereSeparator: { !$0.isLetter }).last?.lowercased() {
-                let direct = ["text", "message", "email", "call", "ask", "tell", "copy", "invite"].contains(lead)
-                let indirect = no != nil && original.first?.isUppercase == true && (lead == "to" || lead == "with")
-                if (direct || indirect) && !endsName(input[new.upperBound...]) { return nil }
+            if isRecipient(kind, prefix: prefix, hasNo: no != nil), !endsName(input[new.upperBound...]) {
+                return nil
             }
             let suffix = String(input[new.upperBound...])
             if suffix.range(of: #"^, (?:no|actually|sorry|i mean)\b"#, options: [.regularExpression, .caseInsensitive])

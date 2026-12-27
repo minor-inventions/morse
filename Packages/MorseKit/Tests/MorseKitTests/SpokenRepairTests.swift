@@ -46,6 +46,35 @@ import Testing
         #expect(result.beforeCorrection != nil)
         #expect(result.cleanup == nil)
     }
+    @Test(
+        "Dates and counts keep their modifiers across inline and model cleanup",
+        arguments: [
+            ("Move the meeting to Tuesday, no, Wednesday morning.", "Move the meeting to Wednesday morning."),
+            ("Move the meeting to Tuesday, no, to Wednesday afternoon.", "Move the meeting to Wednesday afternoon."),
+            ("Move the call to Tuesday, no, Wednesday morning.", "Move the call to Wednesday morning."),
+            (
+                "Text Sam and move the meeting to Tuesday, no, Wednesday morning.",
+                "Text Sam and move the meeting to Wednesday morning."
+            ),
+            (
+                "Send it now. Move the call to Tuesday, no, Wednesday morning.",
+                "Send it now. Move the call to Wednesday morning."
+            ),
+            ("Move the launch to May, no, June for the conference.", "Move the launch to June for the conference."),
+            ("Invite five, no, six people.", "Invite six people."),
+            ("Invite 5, no, 6 people.", "Invite 6 people."),
+            ("Start with Five, no, Six boxes.", "Start with Six boxes."),
+        ])
+    func dateAndCount(_ words: String, _ expected: String) async throws {
+        #expect(SpokenRepair.apply(words)?.text == expected)
+        #expect(CleanupGate.keepsLocalContent(from: words, to: expected))
+        #expect(MeaningGuard.change(from: words, to: expected) == nil)
+        let result = try await Pipeline(
+            speech: FixedSpeech(text: words), cleanup: FakeCleanup(.success(expected)), skipsCleanText: false
+        ).run(testTone, context: Context(), mode: .clean)
+        #expect(result.outcome == .paste(expected))
+    }
+
     @Test func untouched() async throws {
         let text = "Email Sara, Sara with an H."
         for (place, allowed) in [(Place.terminal, true), (.prose, false)] {
@@ -113,6 +142,7 @@ import Testing
             ("Message John, no, Jane and Sam will call instead.", "Message Jane and Sam will call instead."),
             ("Text John. No, Jane at work will handle it.", "Text Jane at work will handle it."),
             ("Send a message to John. No, Jane and I can go.", "Send a message to Jane and I can go."),
+            ("Send a message to May. No, June and I can go.", "Send a message to June and I can go."),
             ("Text May. No, June and I will call instead.", "Text June and I will call instead."),
             ("Call John, no, Jane and I are going instead.", "Call Jane and I are going instead."),
         ])
