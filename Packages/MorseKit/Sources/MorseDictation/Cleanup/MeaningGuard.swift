@@ -57,6 +57,13 @@ public enum MeaningGuard {
         if corrected, !keepsQuotes(from: said, to: cleaned) { return .quotation }
         if saidNots > 0, !keptWithout(from: said, to: cleaned, corrected: corrected) { return .negation }
         if Place.code.contains(place), !keptCode(from: said, to: cleaned, corrected: corrected) { return .code }
+        // A dropped “no” already passed keptNegations, which verifies the replacement
+        // and allows joined words like “read me” → “README” outside it.
+        if saidNots == cleanedNots, saidNumbers != cleanedNumbers,
+            !CleanupGate.keepsLocalContent(from: said, to: cleaned)
+        {
+            return .numbers
+        }
         return nil
     }
 
