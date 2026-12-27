@@ -90,7 +90,7 @@ extension DoCoordinator {
                     && model.recent.entries.first(where: \.isAssistant)?.id
                         == history.entries.first(where: \.isAssistant)?.id
             }
-            let reply = EarlyReply { () throws -> AssistantReply.Exchange in
+            let reply = EarlyReply { @MainActor () throws -> AssistantReply.Exchange in
                 // This can take a moment, so it comes before the last check on whether to send.
                 let apps = await self.knownApps.names()
                 guard isCurrent() else { throw CancellationError() }
@@ -101,7 +101,7 @@ extension DoCoordinator {
             }
             defer { reply.cancel() }
             let destination = await incoming.resolve(
-                planner: planner, engine: model.intentEngine, replies: { Task { @MainActor in reply.start() } })
+                planner: planner, engine: model.intentEngine, replies: { reply.start() })
             guard isCurrent() else { return Self.unanswered }
             @MainActor func currentDrawing() -> Bool {
                 guard let revision = incoming.revision else { return false }

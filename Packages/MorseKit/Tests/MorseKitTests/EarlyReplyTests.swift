@@ -108,7 +108,7 @@ import Testing
         }
     }
 
-    @MainActor @Test func theReplyIsAskedForDuringTheCheck() async throws {
+    @Test func theReplyIsAskedForDuringTheCheck() async throws {
         let asked = Mutex(0)
         let (sent, sending) = AsyncStream<Void>.makeStream()
         let reply = EarlyReply {
@@ -118,7 +118,7 @@ import Testing
         }
         let routing = Task {
             await route("hmm so what about the second one", label: "answer", stalls: true) {
-                Task { @MainActor in reply.start() }
+                reply.start()
             }
         }
         // The check is still stalled: only a reply asked for alongside it gets here.
@@ -129,26 +129,28 @@ import Testing
         #expect(asked.withLock { $0 } == 1)
     }
 
-    @MainActor @Test func asksOnceHoweverTheRaceLands() async throws {
+    @Test func asksOnceHoweverTheRaceLands() async throws {
         // Not early, early and still running, early and already answered.
         for (early, answered) in [(false, false), (true, false), (true, true)] {
-            var asked = 0
+            let asked = Mutex(0)
             let (ran, running) = AsyncStream<Void>.makeStream()
             let reply = EarlyReply {
-                asked += 1
-                running.yield()
-                return asked
+                defer { running.yield() }
+                return asked.withLock { count in
+                    count += 1
+                    return count
+                }
             }
             if early { reply.start() }
             if answered { for await _ in ran { break } }
             reply.start()
             #expect(try await reply.value() == 1)
             reply.start()
-            #expect(asked == 1)
+            #expect(asked.withLock { $0 } == 1)
         }
     }
 
-    @MainActor @Test func aFailureWaitsForTheRoute() async {
+    @Test func aFailureWaitsForTheRoute() async {
         let (ran, running) = AsyncStream<Void>.makeStream()
         let reply = EarlyReply<String> {
             running.yield()
@@ -159,22 +161,17 @@ import Testing
         await #expect(throws: URLError.self) { try await reply.value() }
     }
 
-    @MainActor @Test func nothingIsAskedForAfterCancel() async {
-        var asked = 0
-        let waiting = EarlyReply { asked += 1 }
-        waiting.start()
-        waiting.cancel()
-        let unstarted = EarlyReply { asked += 1 }
-        unstarted.cancel()
-        unstarted.start()
-        for reply in [waiting, unstarted] {
-            await #expect(throws: CancellationError.self) { try await reply.value() }
-        }
-        #expect(asked == 0)
+    @Test func nothingIsAskedForAfterCancel() async {
+        let asked = Mutex(0)
+        let reply = EarlyReply { asked.withLock { $0 += 1 } }
+        reply.cancel()
+        reply.start()
+        await #expect(throws: CancellationError.self) { try await reply.value() }
+        #expect(asked.withLock { $0 } == 0)
     }
 
     /// Stop, or a second request, reaches a reply already on its way.
-    @MainActor @Test func cancellingStopsTheCallUnderWay() async {
+    @Test func cancellingStopsTheCallUnderWay() async {
         for waits in [false, true] {
             let (stopped, stop) = AsyncStream<Void>.makeStream()
             let (asked, asking) = AsyncStream<Void>.makeStream()

@@ -144,12 +144,13 @@ public enum AssistantIntent: String, Equatable, Sendable {
     }
 
     /// `checking` hears that the slow on-device model is about to be asked, with every route its answer
-    /// could still give. It isn't called for the checks that can only allow or refuse a Mac task.
+    /// could still give, listed only when someone is listening. It isn't called for the checks that can
+    /// only allow or refuse a Mac task.
     static func classify(
         _ text: String, context: Context, entry: IntentPrior.Entry, previous: String?, prior: IntentPrior,
         specialist: IntentClassifier?, engine: (any LocalTextEngine)?,
         applicationExists: @escaping @Sendable (String) async -> Bool,
-        checking: @escaping @Sendable (Set<Self>) -> Void = { _ in }
+        checking: (@Sendable (Set<Self>) -> Void)? = nil
     ) async -> Self {
         guard !Task.isCancelled else { return .clarify }
         let destination = IntentPrior.creationDestination(text)
@@ -198,7 +199,7 @@ public enum AssistantIntent: String, Equatable, Sendable {
                     // A standalone answer cannot see an explicitly referenced
                     // live surface. Ask the local fallback to resolve that conflict.
                     if route == .answer, IntentPrior.surface(text) != nil, !IntentPrior.blocked(text) {
-                        async let told: Void = checking(
+                        async let told: Void? = checking?(
                             possible([
                                 .answer,
                                 resolve(
@@ -216,7 +217,7 @@ public enum AssistantIntent: String, Equatable, Sendable {
                     if route == .answer, context == .conversation, previous != nil,
                         text.lowercased().contains(Patterns.comparative)
                     {
-                        async let told: Void = checking(possible([.answer, .followUp]))
+                        async let told: Void? = checking?(possible([.answer, .followUp]))
                         let second = try? await TaskIntent.predict(
                             text, context: context, previous: previous, engine: engine, destination: .chat)
                         await told
@@ -229,7 +230,7 @@ public enum AssistantIntent: String, Equatable, Sendable {
                 try Task.checkCancellation()
                 // Alongside the check: working this out takes long enough to delay it.
                 async let told: Void = {
-                    guard scope == nil else { return }
+                    guard let checking, scope == nil else { return }
                     let labels: [TaskIntent?] = TaskIntent.allCases + [nil]
                     let answers = labels.map {
                         resolve($0, text: text, context: context, prior: prior, destination: checked)

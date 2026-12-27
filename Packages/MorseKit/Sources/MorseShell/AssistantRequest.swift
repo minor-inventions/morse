@@ -90,7 +90,7 @@ public struct AssistantRequest: Sendable {
         applicationExists: @escaping @Sendable (String) async -> Bool = {
             await MacWorkspace().application(named: $0) != nil
         },
-        replies: @escaping @Sendable () -> Void = {}
+        replies: (@Sendable () -> Void)? = nil
     ) async -> Destination {
         await resolve(
             planner: planner, specialist: .shared, engine: engine, applicationExists: applicationExists,
@@ -99,20 +99,23 @@ public struct AssistantRequest: Sendable {
 
     func resolve(
         planner: any Planner, specialist: IntentClassifier?, engine: (any LocalTextEngine)?,
-        applicationExists: @escaping @Sendable (String) async -> Bool, replies: @escaping @Sendable () -> Void
+        applicationExists: @escaping @Sendable (String) async -> Bool, replies: (@Sendable () -> Void)?
     ) async -> Destination {
         guard !Task.isCancelled else { return .text(.clarify) }
         guard destination == .classify else { return destination }
+        var checking: (@Sendable (Set<AssistantIntent>) -> Void)?
+        if let replies, !(planner is any SessionPlanner) {
+            checking = { possible in
+                // A drawing takes the longest to rule out, so it goes last.
+                for route in possible.sorted(by: { $0 != .draw && $1 == .draw }) {
+                    guard case .text = resolved(route.leavingDrawingToModel(text, planner: planner)) else { return }
+                }
+                replies()
+            }
+        }
         let intent = await AssistantIntent.classify(
             text, context: context, entry: entry, previous: previous, prior: prior, specialist: specialist,
-            engine: engine, applicationExists: applicationExists
-        ) { possible in
-            guard !(planner is any SessionPlanner) else { return }
-            let onlyText = possible.allSatisfy {
-                if case .text = resolved($0.leavingDrawingToModel(text, planner: planner)) { true } else { false }
-            }
-            if onlyText { replies() }
-        }
+            engine: engine, applicationExists: applicationExists, checking: checking)
         return resolved(intent.leavingDrawingToModel(text, planner: planner))
     }
 

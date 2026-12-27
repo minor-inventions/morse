@@ -1,25 +1,39 @@
+import Synchronization
+
 /// One text reply that may be asked for before routing has finished. However the two race, `ask` runs once,
 /// and its result reaches only whoever waits for `value()`: dropped or cancelled, it leaves no trace.
-@MainActor
-public final class EarlyReply<Reply: Sendable> {
-    private let ask: @MainActor () async throws -> Reply
-    private var asking: Task<Reply, any Error>?
-    private var cancelled = false
+public final class EarlyReply<Reply: Sendable>: Sendable {
+    private enum State {
+        case waiting, cancelled
+        case asking(Task<Reply, any Error>)
+    }
 
-    public init(ask: @escaping @MainActor () async throws -> Reply) { self.ask = ask }
+    private let ask: @Sendable () async throws -> Reply
+    private let state = Mutex(State.waiting)
 
-    public func start() {
-        guard !cancelled, asking == nil else { return }
-        asking = Task { [ask] in
-            try Task.checkCancellation()
-            return try await ask()
+    public init(ask: @escaping @Sendable () async throws -> Reply) { self.ask = ask }
+
+    public func start() { _ = started() }
+
+    private func started() -> Task<Reply, any Error>? {
+        state.withLock { state in
+            switch state {
+            case .cancelled: return nil
+            case .asking(let task): return task
+            case .waiting:
+                let task = Task { [ask] in
+                    try Task.checkCancellation()
+                    return try await ask()
+                }
+                state = .asking(task)
+                return task
+            }
         }
     }
 
     /// The reply, asked for now if it wasn't already.
     public func value() async throws -> Reply {
-        start()
-        guard let asking else { throw CancellationError() }
+        guard let asking = started() else { throw CancellationError() }
         return try await withTaskCancellationHandler {
             try await asking.value
         } onCancel: {
@@ -29,7 +43,9 @@ public final class EarlyReply<Reply: Sendable> {
 
     /// Nothing is asked for after this.
     public func cancel() {
-        cancelled = true
-        asking?.cancel()
+        state.withLock { state in
+            if case .asking(let task) = state { task.cancel() }
+            state = .cancelled
+        }
     }
 }
