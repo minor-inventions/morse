@@ -7,9 +7,17 @@ import Testing
 @testable import MorseShell
 
 /// A text reply may be asked for while the slow on-device check still runs.
-@MainActor @Suite(.timeLimit(.minutes(1))) struct EarlyReplyTests {
+@Suite(.timeLimit(.minutes(1))) struct EarlyReplyTests {
     /// Every label the check could answer with, nonsense, and a failure.
-    static let answers = TaskIntent.allCases.map(\.rawValue) + ["nonsense", ""]
+    private static let answers = TaskIntent.allCases.map(\.rawValue) + ["nonsense", ""]
+    private static let plain = [
+        "hmm so what about the second one", "Why is that better", "okay and the reason for it",
+    ]
+    /// One answer of the check would act, look, draw or let Morse ask by itself.
+    private static let others = [
+        "Close the current spreadsheet", "Any accessibility issues on my computer screen?",
+        "I'd love a sketch of a treehouse", "Draw a tree in Keynote", "In Atlas, select the first row",
+    ]
 
     private struct Checker: LocalTextEngine {
         let label: String
@@ -39,51 +47,68 @@ import Testing
         func openSession() -> any PlannerSession { fatalError("Never opened to route a request") }
     }
 
+    private func request(_ text: String, planner: any Planner, talked: Bool) -> AssistantRequest {
+        var history = RecentDictations()
+        if talked { history.add("Name two fruits", app: "", answer: "Apple and pear.", steps: []) }
+        return AssistantRequest(text, entry: .chat, history: history.entries, planner: planner)
+    }
+
+    // Off the main actor, which the whole test run shares: waiting for it at every step made this slow.
     private func route(
         _ text: String, label: String, stalls: Bool = false, planner: any Planner = ScriptedPlanner(pieces: []),
         talked: Bool = false, replies: @escaping @Sendable () -> Void
     ) async -> AssistantRequest.Destination {
-        var history = RecentDictations()
-        if talked { history.add("Name two fruits", app: "", answer: "Apple and pear.", steps: []) }
-        return await AssistantRequest(text, entry: .chat, history: history.entries, planner: planner).resolve(
+        await request(text, planner: planner, talked: talked).resolve(
             planner: planner, specialist: nil, engine: Checker(label: label, stalls: stalls),
             applicationExists: { _ in true }, replies: replies)
     }
 
-    @Test func onlyWhenEveryAnswerIsATextReply() async {
-        let plain = ["hmm so what about the second one", "Why is that better", "okay and the reason for it"]
-        // One answer of the check would act, look, draw or let Morse ask by itself.
-        let others = [
-            "Close the current spreadsheet", "Any accessibility issues on my computer screen?",
-            "I'd love a sketch of a treehouse", "Draw a tree in Keynote", "In Atlas, select the first row",
-        ]
-        for label in Self.answers {
-            for talked in [false, true] {
-                for text in plain {
-                    let calls = Mutex(0)
-                    let result = await route(text, label: label, talked: talked) { calls.withLock { $0 += 1 } }
-                    #expect(calls.withLock { $0 } == 1, "\(text), \(label)")
-                    guard case .text = result else { Issue.record("\(text), \(label) → \(result)"); continue }
-                }
-                for text in others where ["answer", "act", ""].contains(label) {
-                    let request = AssistantRequest(
-                        text, entry: .chat, history: [], planner: ScriptedPlanner(pieces: []))
+    /// What the check answers can't change what it may answer, so each label needs one full route here;
+    /// the table below holds every label against every request.
+    @Test func sentOnceWhateverTheCheckAnswers() async {
+        for (index, label) in Self.answers.enumerated() {
+            let text = Self.plain[index % 3]
+            let calls = Mutex(0)
+            let result = await route(text, label: label, talked: index / 3 % 2 == 1) { calls.withLock { $0 += 1 } }
+            #expect(calls.withLock { $0 } == 1, "\(text), \(label)")
+            guard case .text = result else { Issue.record("\(text), \(label) → \(result)"); continue }
+        }
+    }
+
+    @Test func everyAnswerIsATextReplyOrNothingGoesEarly() async {
+        let planner = ScriptedPlanner(pieces: [])
+        for talked in [false, true] {
+            for (texts, onlyText) in [(Self.plain, true), (Self.others, false)] {
+                for text in texts {
+                    let request = request(text, planner: planner, talked: talked)
                     #expect(request.destination == .classify, "\(text)")
-                    _ = await route(text, label: label, talked: talked) { Issue.record("Sent early: \(text)") }
+                    let context = request.context
+                    let prior = IntentPrior.choose(text, context: context.visual, entry: .chat)
+                    // `nil` is a check that failed or ran out of time.
+                    let labels: [TaskIntent?] = TaskIntent.allCases + [nil]
+                    if onlyText {
+                        for label in labels {
+                            let route = AssistantIntent.resolve(label, text: text, context: context, prior: prior)
+                            let end = request.resolved(route.leavingDrawingToModel(text, planner: planner))
+                            guard case .text = end else { Issue.record("\(text) → \(end)"); continue }
+                        }
+                        let late = AssistantIntent.fallback(text, context: context, prior: prior, verifying: false)
+                        guard case .text = request.resolved(late) else { Issue.record("\(text) → \(late)"); continue }
+                    } else {
+                        _ = await route(text, label: "answer", talked: talked) { Issue.record("Sent early: \(text)") }
+                    }
                 }
             }
         }
     }
 
     @Test func neverForAConnectionWithASession() async {
-        for label in Self.answers {
-            _ = await route("hmm so what about the second one", label: label, planner: Session()) {
-                Issue.record("Started a session early")
-            }
+        for text in Self.plain {
+            _ = await route(text, label: "answer", planner: Session()) { Issue.record("Started a session early") }
         }
     }
 
-    @Test func theReplyIsAskedForDuringTheCheck() async throws {
+    @MainActor @Test func theReplyIsAskedForDuringTheCheck() async throws {
         let asked = Mutex(0)
         let (sent, sending) = AsyncStream<Void>.makeStream()
         let reply = EarlyReply {
@@ -104,31 +129,37 @@ import Testing
         #expect(asked.withLock { $0 } == 1)
     }
 
-    @Test func asksOnceHoweverTheRaceLands() async throws {
-        for early in [false, true] {
-            for settle in [false, true] {
-                var asked = 0
-                let reply = EarlyReply {
-                    asked += 1; return asked
-                }
-                if early { reply.start() }
-                if settle { for _ in 0..<20 { await Task.yield() } }
-                reply.start()
-                #expect(try await reply.value() == 1)
-                reply.start()
-                #expect(asked == 1)
+    @MainActor @Test func asksOnceHoweverTheRaceLands() async throws {
+        // Not early, early and still running, early and already answered.
+        for (early, answered) in [(false, false), (true, false), (true, true)] {
+            var asked = 0
+            let (ran, running) = AsyncStream<Void>.makeStream()
+            let reply = EarlyReply {
+                asked += 1
+                running.yield()
+                return asked
             }
+            if early { reply.start() }
+            if answered { for await _ in ran { break } }
+            reply.start()
+            #expect(try await reply.value() == 1)
+            reply.start()
+            #expect(asked == 1)
         }
     }
 
-    @Test func aFailureWaitsForTheRoute() async {
-        let reply = EarlyReply<String> { throw URLError(.networkConnectionLost) }
+    @MainActor @Test func aFailureWaitsForTheRoute() async {
+        let (ran, running) = AsyncStream<Void>.makeStream()
+        let reply = EarlyReply<String> {
+            running.yield()
+            throw URLError(.networkConnectionLost)
+        }
         reply.start()
-        for _ in 0..<20 { await Task.yield() }
+        for await _ in ran { break }
         await #expect(throws: URLError.self) { try await reply.value() }
     }
 
-    @Test func nothingIsAskedForAfterCancel() async {
+    @MainActor @Test func nothingIsAskedForAfterCancel() async {
         var asked = 0
         let waiting = EarlyReply { asked += 1 }
         waiting.start()
@@ -143,17 +174,21 @@ import Testing
     }
 
     /// Stop, or a second request, reaches a reply already on its way.
-    @Test func cancellingStopsTheCallUnderWay() async {
+    @MainActor @Test func cancellingStopsTheCallUnderWay() async {
         for waits in [false, true] {
             let (stopped, stop) = AsyncStream<Void>.makeStream()
+            let (asked, asking) = AsyncStream<Void>.makeStream()
             let planner = ScriptedPlanner { _ in
-                AsyncThrowingStream { output in output.onTermination = { _ in stop.yield() } }
+                AsyncThrowingStream { output in
+                    output.onTermination = { _ in stop.yield() }
+                    asking.yield()
+                }
             }
             let reply = EarlyReply {
                 try await AssistantReply.converse("Hello", planner: planner, history: [], memory: .init(.on))
             }
             reply.start()
-            while planner.asked.withLock({ $0.isEmpty }) { await Task.yield() }
+            for await _ in asked { break }
             if waits {
                 let waiter = Task { try await reply.value() }
                 await Task.yield()

@@ -56,8 +56,7 @@ public actor ChatGPTAccounts {
         changed: @escaping @MainActor @Sendable (ChatGPTAccount) -> Void = { _ in }
     ) {
         self.keys = keys
-        // Only the real Keychain is shared with other Morse copies.
-        self.renewal = renewal ?? (keys is Keychain ? .standard : nil)
+        self.renewal = renewal ?? (keys.isSharedAcrossProcesses ? .standard : nil)
         self.changed = changed
         oauth = ChatGPTOAuth(http: http)
     }

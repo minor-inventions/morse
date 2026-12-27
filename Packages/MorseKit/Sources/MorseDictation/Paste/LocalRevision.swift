@@ -120,13 +120,14 @@ public enum LocalRevision {
     /// A wording change cannot swap the endpoints of a range, lose a
     /// recipient or change a day. Explicitly requested new values are allowed.
     static func preservesFacts(_ draft: String, _ result: String, request: String) -> Bool {
-        let original = MeaningGuard.orderedNumbers(in: draft)
-        let revised = MeaningGuard.orderedNumbers(in: result)
+        guard let original = MeaningGuard.orderedNumbers(in: draft),
+            let revised = MeaningGuard.orderedNumbers(in: result),
+            let requested = MeaningGuard.checkedNumbers(in: request)
+        else { return false }
         if original != revised {
             guard request.range(of: "^" + list, options: [.regularExpression, .caseInsensitive]) == nil else {
                 return false
             }
-            let requested = MeaningGuard.numbers(in: request)
             guard original.count == revised.count,
                 zip(original, revised).allSatisfy({
                     $0 == $1 || requested.contains($1) && !original.contains($1)

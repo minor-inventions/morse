@@ -2,6 +2,7 @@ import Foundation
 import MorseDo
 import MorseModels
 import MorseSearch
+import Synchronization
 
 /// Shared policy for typed and spoken requests. The local classifier can see
 /// one recent user request. It has no tools, model replies or observations.
@@ -155,14 +156,15 @@ public enum AssistantIntent: String, Equatable, Sendable {
     ) async -> Self {
         guard !Task.isCancelled else { return .clarify }
         let destination = IntentPrior.creationDestination(text)
-        // Out of time or cancelled, a check ends in one of these.
-        let unchecked: Set<Self> = [
-            .clarify, resolve(nil, text: text, context: context, prior: prior, destination: destination),
-        ]
+        let verifying = Mutex(false)
+        // Out of time, failed or cancelled, any check but an operation's ends in one of these.
+        @Sendable func possible(_ answers: Set<Self>) -> Set<Self> {
+            answers.union([.clarify, fallback(text, context: context, prior: prior, verifying: false)])
+        }
         let result: Self? =
             text.utf8.count <= 4096
             ? await TaskIntent.bounded(.seconds(3)) {
-                var checked = destination
+                let checked: IntentPrior.CreationDestination?
                 if case .candidate(let name) = destination {
                     if await applicationExists(name) {
                         checked = .application(name)
@@ -170,6 +172,8 @@ public enum AssistantIntent: String, Equatable, Sendable {
                         if prior == .draw { return .draw }
                         checked = .chat
                     }
+                } else {
+                    checked = destination
                 }
                 let action = ActionEvidence(text)
                 let scope = action.scoped
@@ -191,26 +195,34 @@ public enum AssistantIntent: String, Equatable, Sendable {
                         prior == .clarify || prior == .act || prior == .local,
                         action.canReconsider
                     {
+                        verifying.withLock { $0 = true }
                         return await verifyTask(text, engine: engine)
                     }
                     // A standalone answer cannot see an explicitly referenced
                     // live surface. Ask the local fallback to resolve that conflict.
                     if route == .answer, IntentPrior.surface(text) != nil, !IntentPrior.blocked(text) {
-                        let look = resolve(
-                            .inspectComputer, text: text, context: context, prior: prior, destination: checked)
-                        checking(unchecked.union([.answer, look]))
+                        async let told: Void = checking(
+                            possible([
+                                .answer,
+                                resolve(
+                                    .inspectComputer, text: text, context: context, prior: prior,
+                                    destination: checked),
+                            ]))
                         let second = try? await TaskIntent.predict(
                             text, context: context, previous: previous, engine: engine, destination: checked)
-                        return second == .inspectComputer ? look : .answer
+                        await told
+                        guard second == .inspectComputer else { return .answer }
+                        return resolve(second, text: text, context: context, prior: prior, destination: checked)
                     }
                     // A comparative question can depend on earlier options.
                     // Limit the second opinion to text-only outcomes.
                     if route == .answer, context == .conversation, previous != nil,
                         text.lowercased().contains(/\b(?:that|those|these|which|either)\b/)
                     {
-                        checking(unchecked.union([.answer, .followUp]))
+                        async let told: Void = checking(possible([.answer, .followUp]))
                         let second = try? await TaskIntent.predict(
                             text, context: context, previous: previous, engine: engine, destination: .chat)
+                        await told
                         return second == .followUp ? .followUp : .answer
                     }
                     // If the request lacks permission for input, a second model
@@ -218,26 +230,32 @@ public enum AssistantIntent: String, Equatable, Sendable {
                     if route != .clarify || [.unclear, .mixed, .act, .continueAction].contains(label) { return route }
                 }
                 try Task.checkCancellation()
-                if scope == nil {
+                // Alongside the check: working this out takes long enough to delay it.
+                async let told: Void = {
+                    guard scope == nil else { return }
                     let labels: [TaskIntent?] = TaskIntent.allCases + [nil]
-                    checking(
-                        unchecked.union(
-                            labels.map {
-                                resolve($0, text: text, context: context, prior: prior, destination: checked)
-                            }))
-                }
+                    let answers = labels.map {
+                        resolve($0, text: text, context: context, prior: prior, destination: checked)
+                    }
+                    checking(possible(Set(answers)))
+                }()
                 let prediction = try await TaskIntent.predict(
                     text, context: context, previous: previous, engine: engine, destination: checked)
+                await told
                 if let scope { return scopedRoute(prediction, instruction: scope.instruction, entry: entry) }
                 return resolve(prediction, text: text, context: context, prior: prior, destination: checked)
             } : nil
         guard !Task.isCancelled else { return .clarify }
-        // A timeout during verification must not fall through to a screen read.
-        if result == nil {
-            let evidence = ActionEvidence(text)
-            if evidence.scoped != nil || (evidence.canReconsider && prior == .clarify) { return .clarify }
-        }
-        return result ?? resolve(nil, text: text, context: context, prior: prior, destination: destination)
+        if let result { return result }
+        return fallback(text, context: context, prior: prior, verifying: verifying.withLock { $0 })
+    }
+
+    static func fallback(_ text: String, context: Context, prior: IntentPrior, verifying: Bool) -> Self {
+        // Once an operation is being verified, a deadline cannot turn it into a screen read.
+        if verifying { return .clarify }
+        let evidence = ActionEvidence(text)
+        if evidence.scoped != nil || (evidence.canReconsider && prior == .clarify) { return .clarify }
+        return resolve(nil, text: text, context: context, prior: prior)
     }
 
     private static func verifyTask(_ text: String, engine: (any LocalTextEngine)?) async -> Self {
