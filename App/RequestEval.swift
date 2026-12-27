@@ -86,12 +86,14 @@
             for turn in item.earlier ?? [] { history.add(turn[0], app: "", at: said, answer: turn[1], steps: []) }
             let start = ContinuousClock.now
             let state = AssistantIntent.Context(history: history.entries, request: item.request)
-            let route = await AssistantIntent.route(
-                item.request, context: state, entry: .chat,
+            // MORSE_ASK_ALOUD=1 asks as a held Do it key does, not as typed in the chat.
+            let aloud = ProcessInfo.processInfo.environment["MORSE_ASK_ALOUD"] == "1"
+            var route = await AssistantIntent.route(
+                item.request, context: state, entry: aloud ? .shortcut : .chat,
                 previous: history.entries.first?.text, engine: engine,
                 applicationExists: { ImaginaryMac.has($0) }
             )
-            .leavingDrawingToModel(item.request, planner: planner)
+            if !aloud { route = route.leavingDrawingToModel(item.request, planner: planner) }
             var got = route.rawValue
             var words = ""
             var task: String?
@@ -108,7 +110,7 @@
             case .answer, .followUp, .clarify:
                 switch try? await AssistantReply.converse(
                     item.request, planner: planner, history: history.entries, memory: .init(.on),
-                    apps: ImaginaryMac.sent, mayDraw: true
+                    apps: ImaginaryMac.sent, mayDraw: !aloud, spoken: aloud
                 ).reply {
                 case .text(let text):
                     let table = RichReply(text).blocks.contains { if case .table = $0 { true } else { false } }

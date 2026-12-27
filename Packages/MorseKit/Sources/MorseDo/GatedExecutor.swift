@@ -5,6 +5,8 @@ public struct GatedExecutor: CommandExecutor {
     public let gate: SafetyGate
     /// True when the countdown ran out, false when the user stopped it.
     public let confirm: @Sendable (Confirmation) async -> Bool
+    /// It runs a question, which changes nothing (`SafetyGate.question`).
+    public var answersOnly = false
     /// The run's last typing, checked before its next step.
     let readBack = ReadBack()
 
@@ -36,7 +38,11 @@ public struct GatedExecutor: CommandExecutor {
         }
         let verdict = await verdict(command, on: observation)
         GateClock.current?.checked(clock.now - checking)
-        if case .confirm(let confirmation) = verdict { try await countdown(confirmation) }
+        switch verdict {
+        case .go: break
+        case .confirm(let confirmation): try await countdown(confirmation)
+        case .refuse(let why): throw StepRefusal(why)
+        }
         // Stopped while the gate waited: nothing is posted.
         try Self.stillWanted()
         let effect = try await inner.perform(command, on: observation)

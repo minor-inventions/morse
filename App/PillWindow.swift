@@ -76,6 +76,11 @@ final class PlaceWindow: PillWindow {
                     // Else macOS opens its AutoFill panel under the card.
                     field.isAutomaticTextCompletionEnabled = false
                     makeFirstResponder(field)
+                    // A soft wash of the glass's own white, the same whether or not Morse is the active app,
+                    // not the system's grey or accent block.
+                    (field.currentEditor() as? NSTextView)?.selectedTextAttributes = [
+                        .backgroundColor: NSColor(Look.capsuleInk).withAlphaComponent(0.24)
+                    ]
                     return
                 }
                 try? await Task.sleep(for: .milliseconds(16))

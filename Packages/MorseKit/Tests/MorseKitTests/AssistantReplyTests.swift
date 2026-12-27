@@ -1,4 +1,5 @@
 import Foundation
+import MorseDecide
 import MorseDo
 import MorseModels
 import Testing
@@ -77,13 +78,16 @@ import Testing
         #expect(Chat.Choices(entry: entry.id, answers: ["Yes"]).look == nil)
     }
 
-    @Test func aLookTellsThePlannerItIsReadOnly() {
-        #expect(ReviewExecutor(DryRunExecutor()).readOnly)
-        #expect(!DryRunExecutor().readOnly)
-        let normal = PlannerPrompt.instructions(background: true, richAnswer: true)
-        #expect(!normal.contains("read-only look"))
-        #expect(
-            PlannerPrompt.instructions(background: true, richAnswer: true, readOnly: true).contains("read-only look"))
+    @Test func aQuestionTellsThePlannerToFindTheAnswerAndChangeNothing() {
+        #expect(!DryRunExecutor().answersOnly)
+        let rule = "This task is a question"
+        #expect(!PlannerPrompt.instructions(background: true, richAnswer: true).contains(rule))
+        #expect(PlannerPrompt.instructions(background: true, richAnswer: true, answersOnly: true).contains(rule))
+    }
+
+    @Test func onlyASpokenQuestionLooksWhenUnsure() {
+        #expect(AssistantReply.instructions(mayDraw: false, spoken: true).contains("asked this out loud"))
+        #expect(!AssistantReply.instructions(mayDraw: true).contains("asked this out loud"))
     }
 
     @Test func routeBeforeTheLookIsExported() throws {

@@ -53,8 +53,8 @@ extension PlannerPrompt {
     /// The paragraph the Gmail rule goes before: in every variant of the instructions.
     private static let doneRule = "Write done only when the task will be complete"
 
-    /// The instructions with `gmail` lines when Gmail can be reached: none in a dry run, a
-    /// read-only look or `just do-suite --screen-only`, where the planner works on screen.
+    /// The instructions with `gmail` lines when Gmail can be reached: none in a dry run or
+    /// `just do-suite --screen-only`, where the planner works on screen.
     static func gmail(_ instructions: String, _ use: GmailUse?) -> String {
         guard let use else { return instructions }
         return

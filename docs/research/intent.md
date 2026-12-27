@@ -30,9 +30,9 @@ still apply. Drawing edits must still pass the revision and provider checks.
 Routing guesses before anyone has read the question closely, so a wrong guess must not be
 a dead end. The text-only model can return one of two fixed replies instead of an answer
 ([AssistantReply](../../Packages/MorseKit/Sources/MorseShell/AssistantReply.swift)): it needs a
-look, or a look might help. The first starts a read-only review, with the conversation
+look, or a look might help. The first starts a look, with the conversation
 when the request was routed as part of one. The second offers a button. A reply is a request, not a permission:
-`ReviewExecutor` refuses every input, and “don’t look” in the user’s own words turns a look into
+`SafetyGate.question` lets it open, scroll and search, refuses steps that would change something and counts down before one it can't be sure about, and “don’t look” in the user’s own words turns a look into
 the button. Every unclear request takes the same text turn, which asks when it has to. The history entry keeps the first route in `before`, so exports show
 how often this happens. The extra model call is paid only when the first guess was wrong.
 

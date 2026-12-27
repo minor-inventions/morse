@@ -1,7 +1,8 @@
 # Design system
 
 Morse shares design tokens in `App/Look.swift` (the share cards' fixed Terminal and Paper
-looks in `App/LookCard.swift`) and components in `App/LookParts.swift`.
+looks in `App/LookCard.swift`, and inks that ignore the Mac's appearance, such as illustrations and
+the New Year hat, in `App/LookInks.swift`) and components in `App/LookParts.swift`.
 The window
 and typeface decisions update the
 original design system.

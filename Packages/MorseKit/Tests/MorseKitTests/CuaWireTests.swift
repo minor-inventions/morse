@@ -112,14 +112,24 @@ import Testing
         let input = CuaInput(helper: helper, startTimeout: 60, windows: OneWindow())
         let replies = RunReplies()
         let acting = Task { try await RunReplies.$current.withValue(replies) { try await act(input) } }
+        // The driver's four-second input deadline keeps running even when other tests
+        // occupy every Swift task thread. Submit the reply and release it on one thread of our own.
         let deadline = ContinuousClock.now + .seconds(30)
-        while !FileManager.default.fileExists(atPath: started.path) || calls(in: folder) != tools {
-            try #require(ContinuousClock.now < deadline, "the stand-in driver never got there")
-            // timing-ok: a capped poll on a file; the deadline above fails it, never the pace.
-            try await Task.sleep(for: .milliseconds(5))
+        @Sendable func answer() throws -> Bool? {
+            while !FileManager.default.fileExists(atPath: started.path) || calls(in: folder) != tools {
+                guard ContinuousClock.now < deadline else { return nil }
+                // timing-ok: the files determine when to reply, with a deadline for a stuck driver.
+                Thread.sleep(forTimeInterval: 0.005)
+            }
+            let accepted = reply.map(replies.submit) ?? true
+            try release(folder)
+            return accepted
         }
-        if let reply { #expect(replies.submit(reply)) }
-        try release(folder)
+        let result: Bool? = try await withCheckedThrowingContinuation { continuation in
+            Thread { continuation.resume(with: Result { try answer() }) }.start()
+        }
+        let accepted = try #require(result as Bool?, "the stand-in driver never got there")
+        #expect(accepted)
         var thrown: (any Error)?
         do { try await acting.value } catch { thrown = error }
         await input.stop()

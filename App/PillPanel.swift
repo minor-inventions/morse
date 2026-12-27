@@ -51,6 +51,8 @@ final class PillPanel {
         }
     }
     private var observers: [NSObjectProtocol] = []
+    /// Looks how long since any input, to put the idle Morse to sleep and wake it.
+    var idleCheck: Task<Void, Never>?
     private var mouse: [Any] = []
     /// The next change to idle is because the text was just pasted.
     private var landNext = false
@@ -140,6 +142,7 @@ final class PillPanel {
             center.addObserver(
                 forName: NSWindow.didResignKeyNotification, object: window, queue: .main, using: closes)
         }
+        observers += watchIdle()
         observers += [
             center.addObserver(
                 forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main, using: replace),
@@ -187,6 +190,8 @@ final class PillPanel {
         if !model.stage.pill.hears && pill.hears {
             model.levels = model.levels.map { _ in 0 }
         }
+        // A take, a hint or anything else to show is Morse at work: awake.
+        if pill != .idle { changeIdle { $0.wake() } }
         var stage = model.stage
         let move = stage.show(pill, landed: landed)
         apply(move, stage)
@@ -231,13 +236,6 @@ final class PillPanel {
             apply(move, stage)
             place()
         }
-    }
-
-    private var reduceMotion: Bool {
-        #if DEBUG
-            if let reduceOverride { return reduceOverride }
-        #endif
-        return NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 
     #if DEBUG
@@ -311,6 +309,9 @@ final class PillPanel {
         pointerMoved()
     }
 
+    /// What's shown changed size without a new state: place it again.
+    func refit() { place() }
+
     /// macOS can name the old screen until the app's window has the keyboard: look again then.
     private func follow() {
         place()
@@ -341,6 +342,7 @@ final class PillPanel {
         #else
             let mouse = NSEvent.mouseLocation
         #endif
+        aimEyes(mouse, head: model.atTop ? notch?.idleHead : nil, moved: moved)
         let inside = model.atTop ? notch?.clickArea?.contains(mouse) == true : bottom.contains(mouse)
         let over = inside || overTypingStep(mouse)
         if model.atTop, notch?.face?.opens == true {

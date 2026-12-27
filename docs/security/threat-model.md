@@ -50,6 +50,7 @@ Out of scope: someone with physical access to an unlocked Mac, and macOS itself.
 | 9 | Dependencies | Low | High | Release builds use exactly the committed pins |
 | 10 | The release keys | Medium | High | The keys live only in a GitHub environment only `main` can use, and `main` takes changes only through PRs; no Mac holds them |
 | 11 | The assistant: Do it sends the screen to a model and acts | Medium | Medium | Built with the limits in section 11 |
+| 12 | Coding agents' local messages | Low | Low | Built with the limits in section 12 |
 
 ## 1. Accessibility and input monitoring
 
@@ -616,13 +617,21 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   look (`MacObserver.swift`) captures the whole display (password managers and Morse's own
   windows left out; Morse's capsule has `sharingType = .none`) and reads the controls of the
   app it works in (the front app, or the app its last `open` opened), never a secure field's
-  name or value, and sends both with the request and steps to the assistant's model. The names of up to 60
+  name or value, and sends both with the request and steps to the assistant's model. With them go the title of the
+  window the user asked from, the text beside controls that share a name, or lack one like others of their kind, and the names of controls and
+  text that appeared or went after each step; the rest of the window's text is read and compared only on this Mac. The names of up to 60
   installed apps go too, without Apple's own (`AppNames.swift`), here and with a text answer. They tell the provider what
   the user has installed. An app chooses its own name, so names over 40 characters are left out. Nothing
   is captured between requests or while a password is in front. The first look waits for local routing after transcription.
   A text-only answer has no observer either. Its model can ask for a look, which
-  Morse runs with the same privacy checks and an executor that refuses all input
-  (`AssistantReply.swift`, `ReviewExecutor.swift`). The model can also
+  Morse runs with the same privacy checks and an executor that may open, scroll, search and press to
+  find the answer. It refuses what would change something: a button named for a change, a switch or slider, a drag,
+  cut and paste, typing anywhere but a search or empty one-line field, calendar changes and new email drafts. A checkbox,
+  and what else the gate would flag, such as a link about an order or a click on a spot with no name, waits on the countdown
+  (`AssistantReply.swift`, `SafetyGate+Question.swift`). Buttons are judged by name, so one
+  with a harmless name that changes something still goes through. Text on a page can lead a question astray, as it can
+  a task: to another page, or to an address made up of words from the screen, which `open` loads without a countdown.
+  The model can also
   reply that the user wants something done, which starts a task. Text in the conversation, such as a
   page Morse read aloud earlier, could provoke that wrongly. It can't choose the task: that is
   always the user's latest message, and steps that could send, delete or pay still wait on the
@@ -720,6 +729,38 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   Computer control keeps three exchanges from the last 10 minutes. During the
   current run the planner can see its own earlier commands, including text it asked
   Morse to type.
+
+## 12. Coding agents' local messages
+
+Added 2026-12-26 (ADR 0093). Coding agents' hooks run `Morse.app/Contents/Helpers/morse-notify`,
+which tells the running app a session is done or needs you over a Unix domain socket.
+
+**What could go wrong.** Another program running as the user sends fake messages: the dot turns
+orange for a session that isn't waiting. A program running as another user can't connect: the
+socket sits in the user's own Darwin folder (`/var/folders/…/0/<Morse or Morse Dev>/`), that
+folder is 0700 and checked to be the user's and not a link, the socket 0600, and `SignalListener` checks the caller's user id. The
+messages could be a way in if Morse acted on them, so it doesn't: a destination is an app from
+a fixed list, a T3 Code thread id checked against T3's pattern, or a folder, and Morse never
+opens a URL or runs a command it's sent (`AgentSignal(wire:)` refuses any other field). A
+flood is capped at 16 sessions, and a caller that connects and never writes is cut off after
+200 ms. The hook's JSON holds the agent's last reply, a tool's input and output (PostToolUse)
+and the transcript's path; the helper reads four fields, plus whether `agent_id` is there, and
+copies none of the rest (`HookInputTests`, `PostToolUseTests`).
+
+**Going back** (added 2026-12-26). A click acts on a destination, so a faked message decides
+where the click goes, within limits: `GoingBack` builds T3 Code's link from T3 Code's own
+environment id (`~/.t3/userdata/environment-id`, which must be a UUID) and a thread id that
+passes a stricter check than the wire's (`%` only in a `%XX` escape, no leading dot, no `/`,
+`\`, `?` or `#` once decoded), escapes it as one path segment, and opens it only with T3 Code's
+app, so another app that claims `t3code://` never gets it. Any other destination brings forward
+an app from `AgentSignal.KnownApp` by bundle id, raising its window through Accessibility; a
+folder only chooses among that app's windows. The worst a fake can do is open a T3 Code thread
+or bring a listed app forward when the user clicks (`GoingBackTests`). Choosing the window and
+clearing on focus read other apps' window titles and `AXDocument`; they're compared and dropped,
+never kept or logged.
+
+**Likelihood** low (a program already running as the user has easier targets); **impact** low
+(a wrong dot). Open: none.
 
 ## The privacy promise, checked against the code
 

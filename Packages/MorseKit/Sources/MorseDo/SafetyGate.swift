@@ -9,6 +9,8 @@ public enum GateVerdict: Sendable, Equatable {
     case go
     /// Sends, deletes, pays or the like: runs only after a countdown the user can stop.
     case confirm(Confirmation)
+    /// Never runs, and why: a question's step that would change something.
+    case refuse(String)
 }
 
 /// A step that waits on the countdown, as the pill names it.
@@ -262,7 +264,7 @@ public struct SafetyGate: Sendable {
             }
             reach.always = tabs
             return reach
-        case .move, .scroll, .focus, .open, .wait, .say, .show, .ask, .done, .calendar:
+        case .move, .scroll, .focus, .open, .wait, .say, .show, .ask, .done, .calendar, .volume:
             return nil
         }
     }

@@ -31,6 +31,12 @@ enum MorseMain {
                 application.run()
                 return
             }
+            if CommandLine.arguments.dropFirst().first == "--page-eval" {
+                let application = NSApplication.shared
+                Task { @MainActor in exit(await PageEval.run() ? EXIT_SUCCESS : EXIT_FAILURE) }
+                application.run()
+                return
+            }
             if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_CLAUDE"] == "1" {
                 guard AppDefaults.snapshotting, Bundle.main.bundleIdentifier == AppIdentity.dev.bundleID else {
                     exit(EXIT_FAILURE)

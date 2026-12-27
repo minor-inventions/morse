@@ -28,6 +28,8 @@ public enum AgentCommand: Sendable, Equatable {
     case done(String?)
     /// The Mac's calendars, through EventKit rather than the screen.
     case calendar(CalendarStep)
+    /// The Mac's sound: no key reaches it from the background.
+    case volume(VolumeStep)
 
     /// The longest `wait` a line may ask for.
     public static let longestWait = 10_000
@@ -41,7 +43,26 @@ public enum AgentCommand: Sendable, Equatable {
     public var acts: Bool {
         switch self {
         case .move, .click, .double, .drag, .scroll, .type, .press, .pressControl, .typeInto, .focus: true
-        case .open, .wait, .say, .show, .ask, .done, .calendar: false
+        case .open, .wait, .say, .show, .ask, .done, .calendar, .volume: false
+        }
+    }
+
+    /// What a press or click lands on, to tell when a reply does the same one twice.
+    enum Pressed: Hashable {
+        case control(Int), point(Int, Int)
+    }
+
+    var pressed: Pressed? {
+        switch self {
+        case .pressControl(let number): .control(number)
+        case .click(let point, _, _), .double(let point):
+            // A model can write any number; one past every picture is no point at all.
+            if let x = Int(exactly: point.x.rounded()), let y = Int(exactly: point.y.rounded()) {
+                .point(x, y)
+            } else {
+                nil
+            }
+        default: nil
         }
     }
 
@@ -71,6 +92,7 @@ public enum AgentCommand: Sendable, Equatable {
         case .ask: "ask"
         case .done: "done"
         case .calendar: "calendar"
+        case .volume: "volume"
         }
     }
 }

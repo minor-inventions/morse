@@ -6,6 +6,28 @@
     import os
 
     extension AppModel {
+        /// The New Year hat on the bottom pill's idle mark and on the notch's faces, light and dark.
+        func snapshotHat(_ save: (NSWindow, String) -> Void) async {
+            defer {
+                SpecialDays.shared.force(nil)
+                NSApp.appearance = nil
+                snapshotPillDone()
+            }
+            for (look, appearance) in [("", NSAppearance(named: .aqua)), ("-dark", NSAppearance(named: .darkAqua))] {
+                NSApp.appearance = appearance
+                SpecialDays.shared.force(nil)
+                let pill = snapshotPill(.idle, level: 0)
+                try? await Task.sleep(for: .milliseconds(400))
+                save(pill, "pill-idle" + look)
+                SpecialDays.shared.force(.newYear)
+                try? await Task.sleep(for: .milliseconds(400))
+                save(pill, "pill-idle-hat" + look)
+                // It dresses the notch itself, after the ordinary idle faces.
+                SpecialDays.shared.force(nil)
+                await snapshotNotch(look, save: save)
+            }
+        }
+
         /// Exercise the real notch window even on a Mac without a camera cutout.
         func snapshotNotch(_ look: String, save: (NSWindow, String) -> Void) async {
             guard let screen = NSScreen.main else { return }
@@ -32,6 +54,56 @@
             }
             await capture("idle", on: camera.presented(fullScreen: false, desktop: true))
             await capture("compact", on: tab)
+            // Asleep: eyes closed to lines, a touch lower and dimmer.
+            model.idle.lock(true, at: 0)
+            try? await Task.sleep(for: .seconds(IdleMorse.Tuning.closing))
+            await capture("asleep", on: tab)
+            SpecialDays.shared.force(.newYear)
+            await capture("asleep-hat", on: tab)
+            model.idle.wake()
+            await capture("compact-hat", on: tab)
+            model.levels = [0.1, 0.5, 0.85, 0.3, 1, 0.65, 0.2]
+            for (name, pill) in [
+                ("listening-hat", Pill.listening), ("done-hat", .assistant(.ended(.done, "Turned on Do Not Disturb"))),
+            ] {
+                _ = model.stage.show(pill, landed: false)
+                await capture(name, on: tab)
+            }
+            _ = model.stage.show(
+                .assistant(.working("Checking your calendar for a time that works for everyone next week")),
+                landed: false)
+            await capture("working-hat", on: tab)
+            _ = model.stage.show(.copied("Let’s move the review to tomorrow morning", revision: false), landed: false)
+            await capture("copied-hat", on: tab)
+            _ = model.stage.show(.idle, landed: false)
+            SpecialDays.shared.force(nil)
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_HAT"] == "1" { return }
+            // Late at night: the lid down, looking about, perking up, asleep, with the hat, and with Reduce Motion.
+            func late(_ name: String, settle: Bool = false) async {
+                if settle { try? await Task.sleep(for: .seconds(IdleMorse.Tuning.Late.easing)) }
+                await capture(name, on: tab)
+            }
+            let head = tab.idleHead
+            model.idle.lateNight = true
+            await late("late", settle: true)
+            model.idle.look(at: CGPoint(x: head.x - 160, y: head.y - 40), head: head)
+            await late("late-left")
+            model.idle.look(at: CGPoint(x: head.x + 160, y: head.y - 40), head: head)
+            await late("late-right")
+            model.idle.look(at: CGPoint(x: head.x + 12, y: head.y - 4), head: head)
+            await late("late-near")
+            model.idle.lookAway()
+            model.idle.lock(true, at: 0)
+            await late("late-asleep", settle: true)
+            model.idle.wake()
+            SpecialDays.shared.force(.newYear)
+            await late("late-hat", settle: true)
+            SpecialDays.shared.force(nil)
+            model.idle.reduceMotion = true
+            await late("late-reduced")
+            (model.idle.reduceMotion, model.idle.lateNight) = (false, false)
+            await late("awake", settle: true)
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_LATE"] == "1" { return }
             _ = model.stage.hover(true)
             await capture("hover", on: tab)
             _ = model.stage.hover(false)

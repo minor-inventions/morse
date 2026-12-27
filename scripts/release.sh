@@ -198,6 +198,10 @@ driver="$app/Contents/Helpers/cua-driver"
 codesign "${sign_flags[@]}" --identifier "$BUNDLE_ID.cua-driver" "$driver"
 driver_hash=$(shasum -a 256 "$driver" | awk '{print $1}')
 plutil -insert MorseCuaDriverSHA256 -string "$driver_hash" "$app/Contents/Info.plist"
+# The helper coding agents' hooks call (ADR 0093). Built here, so no vendor hash to check.
+notify="$app/Contents/Helpers/morse-notify"
+[ -x "$notify" ] || fail "Contents/Helpers/morse-notify is missing"
+codesign "${sign_flags[@]}" --identifier "$BUNDLE_ID.morse-notify" "$notify"
 codesign "${sign_flags[@]}" --entitlements App/Morse.entitlements "$app"
 
 # ── Check the signature before Apple does ─────────────────────────────────────────────
@@ -229,7 +233,7 @@ while IFS= read -r -d '' code; do
         grep -q "^Timestamp=" <<<"$details" || fail "$name has no secure timestamp"
     fi
 done < <(find "$app" \( -name "*.app" -o -name "*.xpc" -o -name "*.framework" -o -perm -u+x -type f -path "*/MacOS/*" \
-    -o -name Autoupdate -type f -o -name cua-driver -type f \) -print0)
+    -o -name Autoupdate -type f -o -name cua-driver -type f -o -name morse-notify -type f \) -print0)
 
 # Allow only the microphone and Photos library. Accessibility needs none: it's a grant in Privacy &
 # Security, tied to this signature. get-task-allow (debugging) would fail notarization.

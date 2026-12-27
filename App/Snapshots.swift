@@ -67,7 +67,19 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
                 Task { await model.speechModels.choose(speechModel) }
             }
             try? await Task.sleep(for: .seconds(2))
-            let notchOnly = ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_NOTCH"] == "1"
+            // `MORSE_SNAPSHOT_HAT=1`: just the New Year hat, on the bottom pill and in the notch.
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_HAT"] == "1" {
+                await model.snapshotHat { save($0, to: folder.appendingPathComponent("\($1).png")) }
+                return log.notice("snapshots done")
+            }
+            // `MORSE_SNAPSHOT_WAITING=1`: just a coding agent waiting, in the notch and on the pill.
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_WAITING"] == "1" {
+                await model.snapshotWaiting { save($0, to: folder.appendingPathComponent("\($1).png")) }
+                return log.notice("snapshots done")
+            }
+            let notchOnly =
+                ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_NOTCH"] == "1"
+                || ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_LATE"] == "1"
             if notchOnly || ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_COMPOSER"] == "1" {
                 await model.snapshotAssistant(composerOnly: !notchOnly, notchOnly: notchOnly) {
                     save($0, to: folder.appendingPathComponent("\($1).png"))
@@ -139,38 +151,7 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             await shootSetup(main, into: folder)
             await shootPopovers(into: folder)
 
-            for (name, shown) in [
-                ("idle", Pill.idle), ("listening", .listening), ("hands-free", .handsFree), ("working", .working),
-                ("cleaning", .cleaning("Groq")), ("locked", .locked("Ghostty")),
-                ("downloading", .download(.downloading(0.42))), ("preparing", .download(.preparing)),
-                ("hint", .hint("⌥Space")),
-                ("problem-paste", .problem(.pasteNotAllowed)),
-                ("problem-key", .problem(.keyNeedsAccessibility("Left ⌥"))), ("problem-mic", .problem(.noSound)),
-                ("problem-ask-mic", .problem(.askedForMic)), ("problem-mic-off", .problem(.micNotAllowed)),
-                ("problem-mic-start", .problem(.micWontStart)), ("problem-model", .problem(.modelFailed)),
-                ("problem-model-check", .problem(.modelDidntMatch)),
-                ("problem-transcribe", .problem(.transcribeFailed)),
-                (
-                    "problem-cleanup",
-                    .problem(
-                        .cleanup("Pasted without cleanup: Anthropic didn't accept your key. Check it in Settings."))
-                ),
-            ] {
-                let panel = model.snapshotPill(shown, level: 0.9)
-                try? await Task.sleep(for: .milliseconds(400))
-                save(panel, to: folder.appendingPathComponent("pill-\(name).png"))
-            }
-            let idle = model.snapshotPill(.idle, level: 0)
-            model.snapshotHover(true)
-            try? await Task.sleep(for: .milliseconds(400))
-            save(idle, to: folder.appendingPathComponent("pill-hover.png"))
-            model.snapshotHover(false)
-            let locked = model.snapshotPill(.locked("Ghostty"), level: 0)
-            model.snapshotHover(true)
-            try? await Task.sleep(for: .milliseconds(400))
-            save(locked, to: folder.appendingPathComponent("pill-locked-hover.png"))
-            model.snapshotHover(false)
-            model.snapshotPillDone()
+            await shootPill(into: folder)
             // The assistant's states in the same pill, and the chat, light and dark.
             await model.snapshotAssistant { save($0, to: folder.appendingPathComponent("\($1).png")) }
 

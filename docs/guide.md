@@ -15,7 +15,8 @@ the menu bar. The dot beside it changes to sound bars while Morse listens, three
 while it works, and `!` when something goes wrong. A pill at the bottom of the screen
 shows what Morse is doing even in full-screen apps. On a screen with a notch, the notch
 itself opens instead. Click the small face below the camera or pause there to see the shortcut
-or chat prompt. In full screen the face tucks away. Pause on the camera to bring it back.
+or chat prompt. Bring the pointer near the face and its eyes follow it; after three minutes
+without input, or when the screen locks, it dozes off until you're back. In full screen the face tucks away. Pause on the camera to bring it back.
 **Settings → General → Show Morse** moves Morse to the top or the bottom of every screen.
 Without a notch, push the pointer to the middle of the top edge. Wherever this guide says
 the pill, it means whichever one you use. On first launch Morse
@@ -345,7 +346,9 @@ you'd post: your words a minute, this week's words and code names (once there ar
 started, with what Morse is and where to get it. Pick **Terminal** or **Paper** at the top
 (← and → switch). **Copy Image** (or Return) puts it on the clipboard as a 1200 × 630
 picture; **Save Image…** saves the same PNG; **Share** opens the Mac's share menu (Messages,
-Mail, AirDrop and the rest, with Copy Image and Save Image… at the top). Esc closes it. It
+Mail, AirDrop and the rest, with Copy Image and Save Image… at the top) and sends the
+picture with the line "Made with Morse: https://github.com/minor-inventions/morse", so the
+link can be clicked; Copy Image copies the picture alone. Esc closes it. It
 isn't there in a week you haven't dictated.
 
 In the menu bar, click a dictation or use ↑ and ↓ to select one and press ⌘C or Return.
@@ -564,6 +567,10 @@ on screen. Morse tells which mail you use by whether the Mail app is running: wh
 it is, Morse takes Mail as your mail app and uses Gmail only when you say "Gmail"; while it
 isn't, every email request goes to Gmail.
 
+**The sound.** Say "turn the volume down a bit", "volume to thirty" or "mute the sound" and Morse sets
+your Mac's own sound output, whatever app is in front. An output with no volume of its own, as on
+many HDMI screens, you set on the device.
+
 **Asking how.** Ask how to do something ("how do I share this?", "where's the export
 button?") and Morse shows you instead of doing it: it circles, points at, highlights or draws
 an arrow to what to use on screen, one mark at a time, and answers in a sentence or two in the
@@ -606,7 +613,7 @@ In Background mode, click the step count to see earlier actions above it. Click 
 to fold them. When Morse replies, the steps fold into a gray activity line below the reply.
 Actions allowed through a countdown stay visible there. The countdown records an attempt,
 so check the reply for the outcome. “Waiting for your reply” means Morse needs an answer.
-Stopped tasks stay gray and failures are amber. With history on, new stopped and failed requests
+Stopped tasks stay gray and failures are amber. With history on, new stopped and failed tasks
 keep that status in local history.
 
 **Stopping from chat.** Click the square beside the message field to stop a reply.
@@ -614,6 +621,17 @@ Once Morse starts taking steps, **Stop** moves to the activity line above the fi
 For a drawing, click **Stop** or **Stop edit** in the drawing turn. The previous drawing
 stays available if you stop an edit. “Stopping…” means Morse is still finishing cancellation.
 Stopping keeps your unsent draft and does not undo actions already taken in other apps.
+A task also stops if you dictate with the card closed, speak a new request, or send one from the
+card for Morse to make something, such as “Draw a gear”. It stays in the chat as stopped, with its
+steps. Anything else you send from the card, such as “Open Notes”, corrects the task, which keeps
+going. Dictating into the open card only fills in the message until you send it.
+
+**When a question gets no answer.** If Morse can’t answer, or won’t because a password field is
+in front, your question stays in the card with the reason until you send something else or close
+the card. If the card is closed, the pill shows the reason for three seconds. Click it in that
+time to open the chat with your question. The same goes for a drawing that fails, and when Morse
+asks which part of a drawing you mean. Morse doesn’t save these in history or send them with
+later requests.
 
 **Recovering in chat.** After stopping a partial text reply with the square, click
 **Continue** to send the question and partial answer to the same assistant for more text.
@@ -627,6 +645,8 @@ If a task stops or fails after an identified Send countdown in Apple Mail, **Che
 opens Mail for you to verify delivery. Morse uses Accessibility to look for a unique
 All Sent or Sent mailbox in the English sidebar. If it cannot identify one, select the
 mailbox yourself. Morse does not read the messages, infer delivery or resend anything.
+**Check Sent** stays for up to ten minutes, even if you switch models, until something newer is
+saved in the chat.
 
 **Reading chat replies.** Morse can show numbered plans, code examples and tables.
 Click a numeric column heading to compare values with bars when the values share a unit.
@@ -668,11 +688,13 @@ from the card in Drive, the message field comes back when Morse asks a question,
 when there are no buttons.
 Morse checks whether a new request within 10 minutes continues the previous
 task. A new subject can start a separate conversation. For example, after a
-drawing, “Review my computer screen” starts a read-only review. You don’t have to
+drawing, “Review my computer screen” starts a look. You don’t have to
 mention the screen: ask “What did Priya say in Slack?” and, when the model says it can’t
-answer without seeing your Mac, Morse takes one read-only look. It reads what is visible
-and can’t click, scroll or open anything, so bring the conversation or page forward first. If your
-question is ambiguous or asks Morse not to look, Morse shows **Look at my screen** instead
+answer without seeing your Mac, Morse looks. If the answer isn’t on screen, it goes and finds it:
+it can open, scroll and search as in a task, but it refuses to send, save, delete, move or switch
+anything, or to type over what you wrote. A step it can’t be sure about, such as a checkbox, a link about an order or a
+click on a spot with no name, waits on the countdown below. If you ask Morse not to look, or a question
+typed in the chat could mean something else, Morse shows **Look at my screen** instead
 and looks only if you click it. The same goes for tasks: say it your way, such as “close Slack”, “no, I meant the
 app” or just “yes” after a question, and the model decides whether you want something done. Morse then
 starts the task from your own words. If your message is long or has line breaks, like a pasted email, it
@@ -921,14 +943,14 @@ load in a window Morse hasn't acted in yet ends with the settle too. It reads on
 those signs, never the page itself, and counts only signs that weren't there at the last look,
 so a page that always looks busy doesn't hold anything up. A page still loading after 10 s is
 looked at as it is, and the planner is told it was still loading. Each request has a budget of
-10 turns. When the planner waits for a page that's still loading, the wait ends as soon as the
+20 turns. When the planner waits for a page that's still loading, the wait ends as soon as the
 screen changes and holds still; the time it gives is only the longest it can take. In Background mode, Morse can watch the front window briefly
 between steps and the next look. It compares small grayscale images of that window locally and stops
 watching before taking the next display picture. When you switch apps or the window moves
 or closes, Morse checks the display instead. A turn interrupted by your correction gets
 another look.
 A reply that comes back empty or cut off before anything ran is
-asked again, once per request, except with Claude Code, which stops on an interrupted stream.
+asked again, once until another step has run, except with Claude Code, which stops on an interrupted stream.
 After steps ran, an empty reply once that retry is used ends the request as failed ("The planner
 stopped replying"), never as done, since the task may or may not have finished. The planner is
 the assistant's model (Settings → Assistant): your ChatGPT plan or OpenAI, Anthropic or OpenRouter with your
@@ -1090,6 +1112,105 @@ click into a text field, typing into one without a return, and Return in a searc
 the browser's address bar).
 `just decide-eval` scores the rules and the model on a labelled set (`evals/decisions/`).
 
+## Agents waiting
+
+Claude Code, Codex and T3 Code can tell Morse when a session finishes or needs an answer. Each
+tool runs a hook, a command you add to its settings, which calls a small helper inside Morse:
+`/Applications/Morse.app/Contents/Helpers/morse-notify`. For Morse Dev, write
+`m="/Applications/Morse Dev.app/Contents/Helpers/morse-notify"` in the commands below, with the
+quotes. Settings will add these hooks for you in a later release; until then you can add them
+by hand. Back up the file first.
+
+While anything waits, Morse's dot turns orange: beside his face under the notch, or in the
+bottom pill on a Mac without one. When something arrives while nothing waited, he looks at the
+dot once and his eyes rest there; something that needs you adds one small hop of his eyes.
+Anything else that arrives only joins the list. Asleep, the dot changes quietly and he looks
+at it when you're back. Hover over him to see the list: each tool, whether it finished or needs
+you, and the project folder's name. Nothing about it shows or moves while you dictate, and there's
+no sound, notification or count. Clicking Morse while something waits takes you to the first
+session on the list (see **Going back** below).
+
+**Claude Code** (also Claude sessions in T3 Code): add this to `~/.claude/settings.json`. If
+the file already has a `"hooks"` section, add these five events to it.
+
+```json
+{
+  "hooks": {
+    "Stop": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool claude || true" }] }],
+    "Notification": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool claude || true" }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool claude || true" }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool claude || true" }] }],
+    "PostToolUse": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool claude || true" }] }]
+  }
+}
+```
+
+Stop means the session is done, a permission prompt or a question means it needs you, your
+next message takes it off the list, and closing the session takes away a question it was still
+asking. PostToolUse runs after each tool the agent uses, so once you approve a prompt and the
+tool runs, the session stops needing you (a subagent's tools don't count: one working in the
+background mustn't clear a question the main agent is still asking). Claude Code picks up the
+change in sessions already running.
+
+**Codex** (the CLI and the app): create `~/.codex/hooks.json`.
+
+```json
+{
+  "hooks": {
+    "Stop": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool codex || true" }] }],
+    "PermissionRequest": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool codex || true" }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool codex || true" }] }]
+  }
+}
+```
+
+Codex runs a new or changed hook only after you trust it once: type `/hooks` in Codex, or open
+**Settings → Hooks** in the app, and trust these. Leave the `notify` line in
+`~/.codex/config.toml` alone; Codex Computer Use relies on it.
+
+**Any other tool** that can run a command when it stops can call the helper and say the state
+itself, from the project's folder:
+
+```sh
+/Applications/Morse.app/Contents/Helpers/morse-notify --tool cursor --state done
+```
+
+`--state` is `done`, `needsYou`, `clear` (working again), `ended` (closed) or `answered`
+(what it asked about was answered: "needs you" goes, "done" stays);
+`--session <id>` keeps two sessions in the same folder apart. The helper prints nothing,
+always succeeds, takes about 5 ms (under 8 ms with a megabyte of tool output after
+PostToolUse) and does nothing when Morse isn't running, so a hook never gets in your agent's way. If you delete Morse, the `[ -x … ]` check makes the hooks above do
+nothing; remove them when you like.
+
+**Going back.** Clicking Morse while something waits takes you to the first session on his list,
+the newest that needs you, else the newest that finished, and takes it off the list. When the
+list empties the orange dot goes. It doesn't start the mic: press ⌥Space to answer. (A Debug
+build's menu bar popover also lists each session to click.)
+
+- **T3 Code:** opens that exact thread. Codex sessions inside T3 Code don't say which thread
+  they're in, so T3 Code just comes forward.
+- **Terminal:** comes forward with the window showing the session's folder on top. If that
+  session is in a tab behind another, or no window shows the folder, Terminal just comes forward.
+- **iTerm2, Ghostty, VS Code, Cursor:** the same way, by the window's folder or a title naming
+  it, else the app comes forward. Not yet tried on a Mac that has them.
+- **Codex and Claude apps, Warp, Zed:** the app comes forward.
+
+Morse picks the window through Accessibility, which it already has for pasting; no new
+permission, and no Automation prompt.
+
+A finished session also leaves the list when you go to it yourself: when its app comes to the
+front showing a window with its folder, or you switch to that window inside the app. A session
+that needs you stays until you answer it, and a T3 Code thread stays until you click it or send
+it a message, since T3 Code's window doesn't say which thread is open.
+
 ## Privacy
 
 Morse transcribes dictation and single Assistant requests on your Mac. You choose whether to send text to
@@ -1172,7 +1293,9 @@ Clearing history does not delete files you saved or copies you already shared.
 Mac and sends what it found to the assistant model you chose, the same one that sees your screen,
 and to nothing else: at most 10 events per lookup, each with its title, time, calendar name,
 how many others are invited and whether it shows as Free; locations and notes only when the
-request asks about them. A spoken question about your calendar goes without a screenshot.
+request asks about them. When Morse has read the days a spoken question asks about, its first request goes
+without a screenshot. If the calendar can’t be read, or the assistant needs another look, requests go as in
+any [Do it](#do-it) task.
 Events Morse adds or moves are changed through macOS on your Mac; your calendar account syncs
 them as it syncs any change. After adding or moving one, Morse sends that model the event's
 title, time and calendar name, so it can tell you what it did. Event text never goes into
@@ -1187,6 +1310,20 @@ search words, or the draft's recipients, subject and text (at most 2,000 charact
 browser's history keeps it. Morse doesn't call Google itself. What the Gmail page then shows
 reaches the assistant model as any screen does. The search words and drafts never go into
 Morse's logs or step timings.
+
+**Coding agents.** With the [agents waiting](#agents-waiting) hooks added, Claude Code or Codex
+runs Morse's helper when a session stops, asks for permission, gets your next message, finishes
+running a tool or closes. The tool hands the helper what it knows about that moment, including
+its last reply, a tool's input and output, and the path to the session's transcript. The helper keeps only the tool's name, the session's id,
+whether it's done or needs you, the session's folder, and which app or T3 Code thread it runs
+in. It drops the rest and never opens the transcript. It passes that to Morse through a
+connection only your Mac account can reach (a socket in your account's private system folder,
+`/var/folders/…/0/Morse/waiting.sock`). Morse keeps the list in memory, never saves it, and
+logs only how many sessions are waiting. None of it leaves the Mac. Morse never opens a link or
+runs a command that arrives this way: when you click a session, it builds T3 Code's link itself
+and hands it only to T3 Code, or brings forward an app from a fixed list. To pick that app's
+window, and to notice you've gone to it yourself, it reads the titles and folders of that
+app's windows through Accessibility at that moment, and keeps none of them.
 
 **The provider's prompt cache.** A provider can keep the start of a recent request in a
 short-lived cache, so the next request that starts the same way gets an answer sooner. OpenAI
@@ -1226,7 +1363,7 @@ For the numbers beside Dictation and on Insights, Morse also keeps a small file 
 clearing history deletes it, and with saving off the numbers last only until Morse quits.
 The share cards are drawn on your Mac from those numbers alone: never what you said, app
 names or file names. A card goes nowhere until you paste it or save it, or pick a target in
-the share menu, which sends the picture only to the target you pick.
+the share menu, which sends the picture and a line with Morse's link only to the target you pick.
 Nothing typed into a password field is
 kept, and what you said never goes into logs.
 In terminals, code editors and AI chat apps Morse reads the text around your cursor when you
@@ -1345,15 +1482,14 @@ Morse goes online for these purposes:
   Routing needs no cloud service or additional model download. Text answers
   send the request and applicable follow-up text to your chosen assistant
   without a screen image or computer controls. If the assistant replies that your
-  question needs your screen, Morse takes a read-only look and sends that picture of the
-  display, as in a Do it task. Ambiguous questions, and requests that ask Morse not to
-  look, wait for you to click **Look at my screen**. Screen reviews can read the
-  display and point at items. They cannot click, type or open apps. If the assistant replies that
+  question needs your screen, Morse looks and sends the same as a Do it task, once per look,
+  while it opens and scrolls to find the answer. Requests that ask Morse not to look, and ambiguous
+  questions typed in the chat, wait for you to click **Look at my screen**. If the assistant replies that
   you want something done on your Mac, Morse starts a [Do it](#do-it) task with your own words, and that
   task sends what is listed below. Long or multi-line messages wait for you to click **Do it on my Mac**.
 - Text answers and computer tasks also send the names of up to 60 apps you have installed, most recently
   used first, so the model can recognize one that was misheard. Apple’s own apps are left out, as is
-  anything else about the apps. The list isn’t sent for read-only looks or to Claude Code.
+  anything else about the apps. The list isn’t sent to Claude Code.
 - When a chat answer calls for a drawing you didn’t ask for, Morse sends a second request to the same
   model: what to draw, with the conversation described next, including the answer it just gave.
 - A text answer, or a new drawing, sends your request with the conversation so far: up to 20
@@ -1370,8 +1506,10 @@ Morse goes online for these purposes:
 - While a [Do it](#do-it) computer task runs, the assistant's model gets your request, any
   corrections you send, a picture of the whole display (password managers and Morse's own
   windows left out), the names of the app it works in and the app in front, that app's
-  controls (their names, values and places; a password field's place only, never its name or
-  contents) and the steps taken so far, once per look, only while the request runs.
+  controls (their names, values and places, and the text beside ones that share a name, or lack one like others of their kind; a password
+  field's place only, never its name or contents), the title of the window you asked from, and the
+  steps taken so far, with the controls and text that appeared or went in that app's window after
+  each and its title when that changed, once per look, only while the request runs.
   If you choose a thinking effort, Morse sends that level with each planning request to
   your selected provider. Changing the level itself sends nothing. A
   follow-up within 10 minutes carries up to three earlier requests, your corrections

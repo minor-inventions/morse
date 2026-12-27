@@ -36,14 +36,14 @@ extension ScreenReader {
         AXUIElementSetMessagingTimeout(app, 0.05)
         var found: AXUIElement?
         guard AXUIElementCopyElementAtPosition(app, Float(point.x), Float(point.y), &found) == .success,
-            let found = found.map({ quick($0) }), let (role, secure) = kind(of: found)
+            let found = found.map({ quick($0) }), let (role, secure) = pressed(found)
         else { return nil }
         let window = title(of: found)
         guard !secure else { return Hit(role: kAXSecureTextFieldSubrole, label: "", window: window, pid: pid) }
         var naming = Naming(role: role, name: name(of: found, role: role), window: window, pid: pid)
         var node = element(found, kAXParentAttribute).map({ quick($0) })
         for _ in 0..<3 where !naming.done {
-            guard let current = node, let (role, secure) = kind(of: current) else { break }
+            guard let current = node, let (role, secure) = pressed(current) else { break }
             if secure { return Hit(role: kAXSecureTextFieldSubrole, label: "", window: window, pid: pid) }
             naming.parent(role: role, name: name(of: current, role: role))
             node = element(current, kAXParentAttribute).map({ quick($0) })
@@ -87,7 +87,16 @@ extension ScreenReader {
     ])
 
     /// Roles a click presses, whatever inside them it lands on.
-    static let pressable: Set<String> = ["AXButton", "AXLink", "AXMenuItem", "AXMenuButton", "AXPopUpButton"]
+    static let pressable: Set<String> = [
+        "AXButton", "AXLink", "AXMenuItem", "AXMenuButton", "AXPopUpButton", "AXCheckBox", "AXRadioButton", "AXSwitch",
+    ]
+
+    /// `kind`, with a switch told from a checkbox: macOS and Chrome give one the checkbox's role.
+    private static func pressed(_ element: AXUIElement) -> (role: String, secure: Bool)? {
+        guard let found = kind(of: element) else { return nil }
+        let isSwitch = found.role == "AXCheckBox" && string(element, kAXSubroleAttribute) == "AXSwitch"
+        return isSwitch ? ("AXSwitch", found.secure) : found
+    }
 
     /// An element's name: its title or description, or for static text its value.
     private static func name(of element: AXUIElement, role: String) -> String? {
@@ -111,7 +120,7 @@ extension ScreenReader {
         guard AXIsProcessTrusted(), pid != getpid() else { return nil }
         let app = quick(AXUIElementCreateApplication(pid), within: 0.25)
         guard let focused = element(app, kAXFocusedUIElementAttribute).map({ quick($0, within: 0.25) }),
-            let (role, secure) = kind(of: focused)
+            let (role, secure) = pressed(focused)
         else { return nil }
         let window = title(of: focused)
         let label =

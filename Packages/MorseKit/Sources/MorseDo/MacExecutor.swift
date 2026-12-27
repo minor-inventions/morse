@@ -28,6 +28,7 @@ public struct MacExecutor: CommandExecutor {
     /// The Mac's calendars, for `calendar` lines.
     public let calendar: CalendarDesk?
     public let gmail: GmailUse?
+    let sound: any SoundOutput
     /// Told what each step is about to do, just before it does it: the companion cursor.
     /// Called without waiting, so a step is never held up for a drawing.
     public let activity: @Sendable (Activity) -> Void
@@ -41,9 +42,10 @@ public struct MacExecutor: CommandExecutor {
         prompted: @escaping @Sendable () -> Bool = { SystemPrompt.isShowing() },
         pause: @escaping @Sendable () async throws -> Void = { try await Task.sleep(for: .milliseconds(200)) },
         say: @escaping @Sendable (String) -> Void, show: @escaping @Sendable (Pointing) -> Void = { _ in },
-        calendar: CalendarDesk? = nil, gmail: GmailUse? = nil,
+        calendar: CalendarDesk? = nil, gmail: GmailUse? = nil, sound: any SoundOutput = MacSound(),
         activity: @escaping @Sendable (Activity) -> Void = { _ in }
     ) {
+        self.sound = sound
         self.calendar = calendar
         self.gmail = gmail
         self.show = show
@@ -112,7 +114,12 @@ public struct MacExecutor: CommandExecutor {
             }
             // Some controls (many web links) don't take AXPress: click their middle instead,
             // when that's where the app's own window is, not one covering it.
+            // The gate judged this control, so the click may land on no other.
+            guard try await !controls.covered(number, in: observation) else {
+                throw StepRefusal("#\(number) doesn't take a press, and something else covers it: look again")
+            }
             let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
+            // Last, since another app can come forward meanwhile.
             guard let window = window(at: middle), window.pid == observation.pid, !window.isPrivate else {
                 throw StepRefusal("#\(number) doesn't take a press, and another window covers it")
             }
@@ -149,6 +156,7 @@ public struct MacExecutor: CommandExecutor {
         case .calendar(let step):
             guard let calendar else { throw StepRefusal("the calendar can't be reached here") }
             return try await calendar.perform(step, say: say)
+        case .volume(let step): return try step.perform(on: sound)
         }
     }
 

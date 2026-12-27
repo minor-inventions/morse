@@ -8,6 +8,8 @@ extension AppModel {
     /// Only a pill click can fall back to hands-free dictation.
     func pillClicked() {
         guard !chatOpen else { return }
+        // A coding agent waits: a click on Morse at rest goes to it.
+        if pill.model.stage.pill == .idle, !agentsWaiting.isEmpty { return openTopWaitingAgent() }
         if canOpenChat { return openChat() }
         if doing.showsEnding { doing.dismissEnding() }
         handle(.click)
@@ -44,10 +46,11 @@ extension AppModel {
 
     func openChat() {
         guard canOpenChat else { return }
-        if doing.showsEnding { doing.dismissEnding() }
         chatFollowsRun = doing.session.phase.isRunning
         pruneHistory()
+        // Before the ending leaves the pill, so the card is there to keep it.
         chatOpen = true
+        if doing.showsEnding { doing.dismissEnding() }
         doing.knownApps.refresh()
         showPill()
     }
@@ -56,6 +59,7 @@ extension AppModel {
     func closeChat() {
         guard chatOpen else { return }
         doing.canvas.emphasis = nil
+        doing.request?.closeCard()
         chatOpen = false
         chatFollowsRun = false
         // Never leave an invisible mic recording behind the running assistant.

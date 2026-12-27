@@ -42,6 +42,15 @@ public enum GmailLink: Sendable, Equatable {
         }
     }
 
+    /// Whether a web address opens a new message in Gmail, as `draft` does.
+    static func drafts(_ url: URL) -> Bool {
+        guard url.host()?.lowercased() == "mail.google.com",
+            let parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        else { return false }
+        return parts.queryItems?.contains { $0.name == "view" && $0.value == "cm" } == true
+            || parts.fragment.map { $0.hasPrefix("compose") || $0.contains("compose=") } == true
+    }
+
     /// The planner's line for it, as `gmail` reads it back.
     var line: String {
         switch self {
