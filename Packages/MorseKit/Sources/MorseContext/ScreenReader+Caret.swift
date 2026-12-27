@@ -116,7 +116,8 @@ extension TextPlaces {
             var range = CFRange()
             guard let answer, CFGetTypeID(answer) == AXValueGetTypeID(),
                 AXValueGetValue(answer as! AXValue, .cfRange, &range),  // Checked by type ID above.
-                range.location >= 0, range.length >= 0
+                // An app can answer "not found", the largest number there is.
+                (0...Int(Int32.max)).contains(range.location), (0...Int(Int32.max)).contains(range.length)
             else { return nil }
             return range.location..<range.location + range.length
         }

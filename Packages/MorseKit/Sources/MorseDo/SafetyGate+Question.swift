@@ -23,11 +23,13 @@ extension SafetyGate {
             let role = AppControls.role(named: control.role)
             return Self.pressing(role, control.label ?? "", at: control.frame, observation)
         case .choose(let number, let option):
-            // It may filter or sort, or be a setting.
+            // It may filter or sort, or be a setting: one that's on or off only ever is.
             guard let control = observation.control(number) else { return .go }
             let opener = Self.naming(role: AppControls.role(named: control.role), label: control.label ?? "")
             let picked = Self.naming(role: kAXMenuItemRole, label: option)
-            guard AccessibilityControls.opensMenu(control), opener != .change, picked != .change else {
+            guard AccessibilityControls.opensMenu(control), opener != .change, picked != .change,
+                !Self.states.contains(option.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+            else {
                 return Self.refusal
             }
             return .confirm(
@@ -143,6 +145,8 @@ extension SafetyGate {
         "pay", "pin", "place", "post", "purchase", "report", "reserve", "shut", "sign", "snooze", "star", "transfer",
         "trash", "update",
     ]
+    /// What a setting is set to.
+    private static let states: Set<String> = ["on", "off", "enabled", "disabled", "always", "never"]
     /// Filtering, as often as not.
     private static let either: Set<String> = ["apply", "clear", "reset"]
     private static let particles: Set<String> = ["on", "off", "in", "out", "up", "all", "now", "this", "it"]

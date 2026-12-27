@@ -27,6 +27,9 @@ extension AccessibilityControls {
             throw StepRefusal("#\(number) isn't a pop-up button")
         }
         let button = try handle(number, observation)
+        guard let kind = calls.kind(button), !kind.secure, Self.menuRoles.contains(kind.role) else {
+            throw StepRefusal("#\(number) changed since the picture: look again")
+        }
         if calls.menu(button) == nil {
             guard try await press(number, in: observation) else { throw StepRefusal("#\(number) doesn't open") }
         }
@@ -37,9 +40,9 @@ extension AccessibilityControls {
             guard let index = Self.match(option, items.map(\.name)) else {
                 throw StepRefusal("#\(number) has no one option of that name. " + Self.offer(items.map(\.name)))
             }
-            try GatedExecutor.stillWanted()
             // Chrome empties a page's menu when the option it already shows is picked again.
             if calls.value(button, kAXValueAttribute) as? String == items[index].name { return close(button) }
+            try GatedExecutor.stillWanted()
             switch Delivery(calls.perform(items[index].item, kAXPressAction)) {
             case .delivered: break
             case .refused: throw StepRefusal("#\(number) didn't take that option")

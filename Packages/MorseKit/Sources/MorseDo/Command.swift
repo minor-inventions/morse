@@ -52,7 +52,8 @@ public enum AgentCommand: Sendable, Equatable {
     /// Whether it changes something, on screen or not: a second one would change it again.
     var does: Bool {
         switch self {
-        case .calendar(.add), .calendar(.move), .volume: true
+        case .calendar(.add), .calendar(.move), .volume, .open(.gmail(.draft)), .open(.mail): true
+        case .open(.web(let url)): GmailLink.drafts(url)
         default: acts
         }
     }

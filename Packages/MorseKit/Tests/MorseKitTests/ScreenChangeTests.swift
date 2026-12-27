@@ -223,6 +223,20 @@ extension ScreenChangeTests {
         #expect(ran.withLock { $0 } == times)
     }
 
+    @Test(
+        "A draft is never opened twice after a line that's no command",
+        arguments: [
+            #"open "mailto:ana@example.com""#,
+            #"open "https://mail.google.com/mail/u/0/?view=cm&fs=1&to=ana%40example.com""#,
+        ])
+    func draftsOnce(_ line: String) throws {
+        var tally = ReplyTally()
+        let (draft, page) = (try AgentCommand.parse(line), try AgentCommand.parse(#"open "https://example.com""#))
+        for command in [draft, page] { tally.ran(command, live: true, on: Sight(app: "Web")) }
+        tally.strayed = true
+        #expect(tally.held(draft) != nil && tally.held(page) == nil)
+    }
+
     @Test("An event is never added twice after a line that's no command, nor the sound turned up forever")
     func offScreen() throws {
         let sight = Sight(app: "Web"), louder = try AgentCommand.parse("volume up")

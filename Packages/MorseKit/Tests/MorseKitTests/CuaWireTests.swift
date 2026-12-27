@@ -277,6 +277,27 @@ import Testing
         }
     }
 
+    @Test("Text sent without the driver stops once focus moves, and says part of it went in")
+    func unsureMidway() async throws {
+        let (helper, _, folder) = try Self.driver(.unsure)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let field = ScreenReader.Focus(AXUIElementCreateApplication(1_000_042), secure: false)
+        let password = ScreenReader.Focus(AXUIElementCreateApplication(1_000_043), secure: true)
+        let keys = Keys()
+        let input = CuaInput(
+            helper: helper, startTimeout: 60, windows: OneWindow(),
+            calls: .init(
+                front: { 42 }, keys: keys, focus: { _ in keys.sent.withLock { $0.isEmpty } ? field : password },
+                prompted: { false }))
+        await #expect {
+            try await input.type(String(repeating: "a", count: 50), pid: 42)
+        } throws: { error in
+            (error as? StepRefusal)?.inputPosted == true
+        }
+        await input.stop()
+        #expect(keys.sent.withLock { $0 } == [String(repeating: "a", count: 20)])
+    }
+
     @Test("Behind other apps, keys for a panel never go to the document under it")
     func unsurePanel() async throws {
         let (helper, _, folder) = try Self.driver(.unsure)

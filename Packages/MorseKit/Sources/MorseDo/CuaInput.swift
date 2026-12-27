@@ -144,9 +144,11 @@ public actor CuaInput: InputDriver {
                 switch piece {
                 case .key(let name): try await press(KeyChord([], name), pid: pid, underWay: landed)
                 case .text(let chunk):
-                    try await keys("type_text", ["text": chunk], pid: pid, underWay: landed) {
-                        try await $0.type(chunk, pid: pid)
-                    }
+                    // Without the driver it goes a few characters at a time, and the focus can move between them.
+                    let few = DriveInput.pieces(chunk).compactMap { if case .text(let few) = $0 { few } else { nil } }
+                    try await keys(
+                        "type_text", ["text": chunk], pid: pid, underWay: landed,
+                        direct: few.map { few in { try await $0.type(few, pid: pid) } })
                 }
             }
             landed = true
@@ -172,7 +174,7 @@ public actor CuaInput: InputDriver {
         let names = chord.parts
         let (tool, named): (String, CuaWire.Object) =
             names.count == 1 ? ("press_key", ["key": names[0]]) : ("hotkey", ["keys": names])
-        try await keys(tool, named, pid: pid, underWay: underWay) { try await $0.press(chord, pid: pid) }
+        try await keys(tool, named, pid: pid, underWay: underWay, direct: [{ try await $0.press(chord, pid: pid) }])
     }
 
     /// Keys for the app with `pid`. When it has several windows and the driver can't tell which takes them, it
@@ -181,7 +183,7 @@ public actor CuaInput: InputDriver {
     /// what had focus before the first try, which was checked, still does.
     private func keys(
         _ tool: String, _ arguments: CuaWire.Object, pid: Int32, underWay: Bool,
-        direct: (any InputDriver) async throws -> Void
+        direct: [@Sendable (any InputDriver) async throws -> Void]
     ) async throws {
         var arguments = arguments
         arguments["pid"] = pid
@@ -190,13 +192,27 @@ public actor CuaInput: InputDriver {
             try call(tool, Self.background(arguments), posts: true, retrying: Self.unsureWindow, underWay: underWay)
         } catch let refusal as CuaRefusal {
             let inFront = await calls.front() == pid
-            guard let focus, !focus.secure, calls.focus(pid) == focus, let window, !window.isPrivate,
-                windows.front(of: pid) == window, !calls.prompted()
-            else { throw StepRefusal("Cua Driver refused it (\(refusal.code)): look again") }
+            func check() throws {
+                guard let focus, !focus.secure, calls.focus(pid) == focus, let window, !window.isPrivate,
+                    windows.front(of: pid) == window, !calls.prompted()
+                else { throw StepRefusal("Cua Driver refused it (\(refusal.code)): look again") }
+            }
+            try check()
             if !underWay { try GatedExecutor.stillWanted() }
-            if inFront { return try await direct(calls.keys) }
+            if inFront {
+                for (index, piece) in direct.enumerated() {
+                    try await send(after: index > 0) {
+                        if index > 0 {
+                            guard await calls.front() == pid else { throw StepRefusal("another app came in front") }
+                            try check()
+                        }
+                        try await piece(calls.keys)
+                    }
+                }
+                return
+            }
             // The focus can be in a panel over the document, and the keys would go to the document.
-            guard focus.window.map({ AccessibilityControls.same($0, window.bounds) }) == true else {
+            guard let window, focus?.window.map({ AccessibilityControls.same($0, window.bounds) }) == true else {
                 throw StepRefusal("Cua Driver refused it (\(refusal.code)): look again")
             }
             arguments["window_id"] = window.id

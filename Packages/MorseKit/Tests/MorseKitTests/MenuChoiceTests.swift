@@ -14,14 +14,16 @@ import Testing
         let names: [String], web: Bool, opens: Bool, shows: String?, button: AppControl
         /// What it becomes once described, and how its button answers a press.
         let turns: String, answers: AXError
+        /// Esc comes while its value is read.
+        let stops: Bool
         let state: Mutex<(open: Bool, described: Bool, posted: [String])>
         init(
             _ names: [String], web: Bool = true, opens: Bool = true, described: Bool = true, shows: String? = nil,
-            turns: String = kAXPopUpButtonRole, answers: AXError = .success,
+            turns: String = kAXPopUpButtonRole, answers: AXError = .success, stops: Bool = false,
             on button: (role: String, label: String) = ("pop-up button", "Sort by")
         ) {
             (self.names, self.web, self.opens, self.shows) = (names, web, opens, shows)
-            (self.turns, self.answers) = (turns, answers)
+            (self.turns, self.answers, self.stops) = (turns, answers, stops)
             self.button = AppControl(
                 number: 1, role: button.role, label: button.label, value: nil,
                 frame: CGRect(x: 0, y: 0, width: 90, height: 20))
@@ -35,7 +37,10 @@ import Testing
             AccessibilityCalls(
                 frame: { _ in self.button.frame }, label: { _ in self.button.label },
                 kind: { _ in (self.state.withLock { $0.described } ? self.turns : kAXPopUpButtonRole, false) },
-                value: { _, _ in self.shows as CFString? },
+                value: { _, _ in
+                    if self.stops { withUnsafeCurrentTask { $0?.cancel() } }
+                    return self.shows as CFString?
+                },
                 offers: { _, _ in self.state.withLock { $0.described } },
                 menu: { _ in self.state.withLock { $0.open } ? Self.element(Self.menu) : nil },
                 options: { _ in self.names.enumerated().map { (Self.element(10 + Int32($0)), $1) } },
@@ -87,6 +92,24 @@ import Testing
         let (open, _, posted) = popup.state.withLock { $0 }
         #expect(!open)
         #expect(posted == ["press", "Price: low to high"] + (web ? ["press"] : []))
+    }
+
+    @Test("A pop-up that has become an ordinary button since the picture isn't pressed")
+    func becameButton() async throws {
+        let popup = Popup(Self.sorts, turns: "AXButton")
+        await #expect(throws: StepRefusal("#1 changed since the picture: look again")) {
+            try await popup.run(#"choose #1 "Featured""#)
+        }
+        #expect(popup.state.withLock { $0.posted.isEmpty })
+    }
+
+    @Test("Esc while the menu is read picks nothing and closes it")
+    func stopped() async throws {
+        let popup = Popup(Self.sorts, stops: true)
+        await #expect(throws: CancellationError.self) {
+            try await Task { try await popup.run(#"choose #1 "Featured""#) }.value
+        }
+        #expect(popup.state.withLock { !$0.open && $0.posted == ["press", "press"] })
     }
 
     @Test("The option it already shows isn't picked again, which Chrome would take for none")

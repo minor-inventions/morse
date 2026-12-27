@@ -73,6 +73,7 @@ import Testing
             #"open "https://mail.google.com/mail/u/0/#inbox?compose=new""#, #"open "mailto:ana@example.com""#,
             #"calendar add "Trip" today"#, "volume mute", "volume 20",
             #"choose #18 "Delete all""#, #"choose #2 "Newest first""#, #"choose #19 "Newest first""#,
+            #"choose #18 "Off""#,
         ])
     func changesNothing(_ line: String) async throws { #expect(try await ask(line) == (false, false)) }
 
