@@ -78,9 +78,14 @@ extension AssistantRequestTests {
             #expect(choose("Show me an exploded view of it.", replying: true) == .visual(.edit))
             #expect(choose("Open it") == .openDrawing(visual.flow.revision))
             #expect(choose("Open my drawing") == .openDrawing(visual.flow.revision))
-            let app = "Open the Visual Studio Code app"
-            #expect(choose(app) == .task(.local))
-            #expect(AssistantRequest(app, entry: entry, history: [], planner: planner).destination == .task(.local))
+            for app in [
+                "Open the Visual Studio Code app", "Open the app for drawing", "Open my app for drawing",
+                "Open the app for animation",
+            ] {
+                #expect(choose(app) == .task(.local), "\(app) with a drawing")
+                let fresh = AssistantRequest(app, entry: entry, history: [], planner: planner)
+                #expect(fresh.destination == .task(.local), "\(app) without a drawing")
+            }
             let missing = AssistantRequest("Open my drawing", entry: entry, history: [], planner: planner)
             guard case .ask = missing.destination else { Issue.record("No drawing bound"); return }
             #expect(choose("Open the chart") == .openDrawing(visual.flow.revision))

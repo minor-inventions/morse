@@ -16,6 +16,26 @@ import Testing
         #expect(QuickCommand.target("open the Outlook app") == .app("Microsoft Outlook"))
     }
 
+    @Test func descriptionsOfDrawingAppsRemainAppSearches() {
+        for (request, expected) in [
+            ("open the app for drawing", "App For Drawing"),
+            ("open my app for drawing", "App For Drawing"),
+            ("open the app for animation", "App For Animation"),
+            ("open the tool for drawing", "Tool For Drawing"),
+        ] {
+            #expect(QuickCommand.reference(request) == nil)
+            guard case .description(let query, let name) = QuickCommand.parse(request) else {
+                Issue.record("Lost the app description in \(request)")
+                continue
+            }
+            #expect(query == request && name == expected)
+        }
+        #expect(QuickCommand.reference("Open the drawing") == .drawing)
+        #expect(QuickCommand.reference("Open the second drawing") == .qualified)
+        #expect(QuickCommand.reference("Open the drawing in an image viewer") == .qualified)
+        #expect(QuickCommand.reference("Open it") == .item)
+    }
+
     @Test func referencesAreNeverAppNames() {
         for request in [
             "Open my drawing", "Open it up", "Open the first", "Open the chart", "Open it.", "Please open that one",

@@ -63,9 +63,17 @@ public enum QuickCommand: Sendable {
         openTarget(normalized(request)).flatMap(referenceTo)
     }
 
+    private static func appName(_ target: String) -> String {
+        var name = target
+        for article in ["the ", "my "] where name.hasPrefix(article) { name.removeFirst(article.count) }
+        return name
+    }
+
     private static func referenceTo(_ target: String) -> Reference? {
         if target.contains(/^(?:it|this|that|this one|that one)(?: now| again| up)?$/) { return .item }
-        if let name = target.prefixMatch(of: drawingName) {
+        if let name = target.prefixMatch(of: drawingName),
+            !AppSearch.isDescription(appName(String(name.output)))
+        {
             let tail = target[name.range.upperBound...]
             if tail.isEmpty || tail.contains(/^ (?:now|again|you (?:just )?drew)$/) {
                 let words = name.output.split(separator: " ")
@@ -86,8 +94,8 @@ public enum QuickCommand: Sendable {
     public static func parse(_ request: String) -> QuickCommand? {
         let text = normalized(request)
         if let query = search(text) { return .direct(query) }
-        guard var name = openTarget(text), referenceTo(name) == nil else { return nil }
-        for article in ["the ", "my "] where name.hasPrefix(article) { name.removeFirst(article.count) }
+        guard let target = openTarget(text), referenceTo(target) == nil else { return nil }
+        var name = appName(target)
         guard !name.isEmpty, !name.contains(" and "), !name.contains(" then ") else { return nil }
         let browser = [" in the browser", " in my browser", " in browser", " on the web", " website"]
             .first(where: { name.hasSuffix($0) })
