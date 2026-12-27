@@ -346,7 +346,9 @@ you'd post: your words a minute, this week's words and code names (once there ar
 started, with what Morse is and where to get it. Pick **Terminal** or **Paper** at the top
 (← and → switch). **Copy Image** (or Return) puts it on the clipboard as a 1200 × 630
 picture; **Save Image…** saves the same PNG; **Share** opens the Mac's share menu (Messages,
-Mail, AirDrop and the rest, with Copy Image and Save Image… at the top). Esc closes it. It
+Mail, AirDrop and the rest, with Copy Image and Save Image… at the top) and sends the
+picture with the line "Made with Morse: https://github.com/minor-inventions/morse", so the
+link can be clicked; Copy Image copies the picture alone. Esc closes it. It
 isn't there in a week you haven't dictated.
 
 In the menu bar, click a dictation or use ↑ and ↓ to select one and press ⌘C or Return.
@@ -1234,7 +1236,7 @@ For the numbers beside Dictation and on Insights, Morse also keeps a small file 
 clearing history deletes it, and with saving off the numbers last only until Morse quits.
 The share cards are drawn on your Mac from those numbers alone: never what you said, app
 names or file names. A card goes nowhere until you paste it or save it, or pick a target in
-the share menu, which sends the picture only to the target you pick.
+the share menu, which sends the picture and a line with Morse's link only to the target you pick.
 Nothing typed into a password field is
 kept, and what you said never goes into logs.
 In terminals, code editors and AI chat apps Morse reads the text around your cursor when you

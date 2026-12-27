@@ -51,6 +51,9 @@ public struct ShareCard: Equatable, Sendable {
     public static let prompt = "morse stats"
     public static let tagline = "Open source. Runs on your Mac."
     public static let link = "github.com/minor-inventions/morse"
+    /// Sent beside the picture through the share menu, since the link printed on the card
+    /// can't be clicked once it's posted.
+    public static let shareText = "Made with Morse: https://\(link)"
     /// The card's tape is at most this many cells before the companion.
     public static let widest = 52
     /// The most tape lines a card holds; past them the oldest lines are left off.

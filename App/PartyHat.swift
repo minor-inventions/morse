@@ -62,16 +62,12 @@ final class SpecialDays {
     }
 
     #if DEBUG
-        /// Snapshots set these; they win over the env vars and the real date while they're set.
+        /// Snapshots set `forced`; each wins over the real date while it's set.
         static var forced: SpecialDay? = ProcessInfo.processInfo.environment["MORSE_SPECIAL_DAY"]
             .flatMap(SpecialDay.init(rawValue:))
         static var forcedLate: Bool? = ProcessInfo.processInfo.environment["MORSE_LATE_NIGHT"].map { $0 == "1" }
         func force(_ day: SpecialDay?) {
             Self.forced = day
-            refresh()
-        }
-        func forceLate(_ late: Bool?) {
-            Self.forcedLate = late
             refresh()
         }
     #endif
@@ -89,8 +85,6 @@ extension View {
 /// it's the same hat on the notch's 11½ pt head and the pill's 15 pt one. Leaning over, low on his
 /// side, keeps it inside the notch's idle tab, which has only 2¼ pt of black above the head.
 struct PartyHat: View {
-    static let accent = Color(red: 0xF0 / 255, green: 0x54 / 255, blue: 0x29 / 255)
-    static let pale = Color(red: 1, green: 0.93, blue: 0.85)
     /// From upright, toward his right.
     static let tilt = 45.0
     /// Where on the round end it sits, up from level. Low enough that the pom stays 0.4 pt
@@ -125,14 +119,16 @@ struct PartyHat: View {
         cone.addLine(to: CGPoint(x: brim / 2, y: 0))
         cone.addQuadCurve(to: CGPoint(x: -brim / 2, y: 0), control: CGPoint(x: 0, y: 0.06 * height))
         cone.closeSubpath()
-        context.fill(cone, with: .color(accent))
+        context.fill(cone, with: .color(Look.Hat.cone))
         // One pale band across the middle, and a pom on the tip.
         var band = context
         band.clip(to: cone)
-        band.fill(Path(CGRect(x: -brim, y: -tall * 0.52, width: 2 * brim, height: 0.16 * height)), with: .color(pale))
+        band.fill(
+            Path(CGRect(x: -brim, y: -tall * 0.52, width: 2 * brim, height: 0.16 * height)), with: .color(Look.Hat.band)
+        )
         let pom = 0.1 * height
         context.fill(
             Path(ellipseIn: CGRect(x: -pom, y: -tall - pom * 0.6, width: 2 * pom, height: 2 * pom)),
-            with: .color(pale))
+            with: .color(Look.Hat.band))
     }
 }
