@@ -122,17 +122,18 @@ public enum LocalRevision {
     static func preservesFacts(_ draft: String, _ result: String, request: String) -> Bool {
         guard let original = MeaningGuard.orderedNumbers(in: draft),
             let revised = MeaningGuard.orderedNumbers(in: result),
-            let requested = MeaningGuard.checkedNumbers(in: request)
         else { return false }
         if original != revised {
             guard request.range(of: "^" + list, options: [.regularExpression, .caseInsensitive]) == nil else {
                 return false
             }
-            guard original.count == revised.count,
-                zip(original, revised).allSatisfy({
-                    $0 == $1 || requested.contains($1) && !original.contains($1)
-                })
-            else { return false }
+            guard original.count == revised.count else { return false }
+            // “Change the time to 6” supplies one replacement, even if the
+            // model puts 6 in both the quantity and the time slots.
+            for (old, new) in zip(original, revised) where old != new {
+                guard !original.contains(new), let index = available.firstIndex(of: new) else { return false }
+                available.remove(at: index)
+            }
         }
         let days = Set([
             "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "today", "tomorrow",
@@ -181,12 +182,6 @@ public enum LocalRevision {
             MeaningGuard.negations(in: draft) == MeaningGuard.negations(in: text)
         else { return nil }
         guard preservesFacts(draft, text, request: request) else { return nil }
-        let before = MeaningGuard.numbers(in: draft)
-        let after = MeaningGuard.numbers(in: text)
-        let requested = MeaningGuard.numbers(in: request)
-        guard after.subtracting(before).isSubset(of: requested),
-            before.isSubset(of: after) || !after.subtracting(before).isEmpty
-        else { return nil }
         if Place.code.contains(place), !MeaningGuard.keptCode(from: draft, to: text, corrected: false) { return nil }
         let words = { (value: String) in
             Set(value.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init))
