@@ -26,6 +26,12 @@ the driver after input ends the run: the input may have landed, so it's never re
 mode, opt-in, posts real input itself instead, and sends keys only while the app worked in is
 in front.
 
+Three things Morse does itself, because the driver can't. Its click in an app's own text leaves
+the cursor at the start, up to a second late, so Morse puts the cursor at the point through
+Accessibility. When the driver can't tell which of an app's windows takes keys and that app is
+in front, Morse posts them to that app's process. And it opens, reads and picks from a pop-up
+button's menu through Accessibility, since the driver won't open one in a page.
+
 Each countdown costs about 3.4 s, and the owner's own runs spent 15 to 21 s of a 54 to 88 s
 task on them. So the gate leaves out steps that can't commit, model or not: a click into a
 text field only takes focus, and Return in a search field (by role, or a one-line field named for search that the rules don't flag) only

@@ -383,12 +383,18 @@
                 guard let index = $0.firstIndex(where: { $0.id == event.id && $0.start == event.start }) else {
                     throw CalendarError.missing
                 }
+                guard $0[index] == event else { throw CalendarError.changed }
                 $0[index].start = start
                 $0[index].end = end
                 $0[index].allDay = allDay
                 return $0[index]
             }
         }
-        func remove(_ id: String) async throws { events.withLock { $0.removeAll { $0.id == id } } }
+        func remove(_ event: CalendarEvent) async throws {
+            try events.withLock {
+                guard let index = $0.firstIndex(of: event) else { throw CalendarError.changed }
+                $0.remove(at: index)
+            }
+        }
     }
 #endif

@@ -144,6 +144,9 @@ final class PillPanel {
         }
         observers += watchIdle()
         observers += [
+            workspace.addObserver(
+                forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
+            ) { [weak self] _ in MainActor.assumeIsolated { self?.changeIdle { _ in } } },
             center.addObserver(
                 forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main, using: replace),
             // A new choice in Settings shows at once.
@@ -256,7 +259,7 @@ final class PillPanel {
         }
         var reduceOverride: Bool? {
             get { model.reduceOverride }
-            set { model.reduceOverride = newValue }
+            set { model.reduceOverride = newValue; changeIdle { _ in } }
         }
         /// For `MORSE_SNAPSHOT_FILM`: every animation this many times slower, to look at closely.
         static var slowdown = 1.0
@@ -309,6 +312,9 @@ final class PillPanel {
         pointerMoved()
     }
 
+    /// What's shown changed size without a new state: place it again.
+    func refit() { place() }
+
     /// macOS can name the old screen until the app's window has the keyboard: look again then.
     private func follow() {
         place()
@@ -339,16 +345,17 @@ final class PillPanel {
         #else
             let mouse = NSEvent.mouseLocation
         #endif
-        aimEyes(mouse, head: model.atTop ? notch?.idleHead : nil, moved: moved)
-        let inside = model.atTop ? notch?.clickArea?.contains(mouse) == true : bottom.contains(mouse)
-        let over = inside || overTypingStep(mouse)
-        if model.atTop, notch?.face?.opens == true {
-            // The tab accepts a click immediately. Only expansion waits for a dwell.
-            if notch?.showsTab == true, shown.ignoresMouseEvents == inside, AppDefaults.launch.acceptsInput {
+        if model.atTop, let target = notch?.openingTarget {
+            aimEyes(mouse, head: target.head, moved: moved)
+            let inside = target.area.contains(mouse)
+            if target.head != nil, shown.ignoresMouseEvents == inside, AppDefaults.launch.acceptsInput {
                 shown.ignoresMouseEvents = !inside
             }
-            return arrive(over && NSEvent.pressedMouseButtons == 0 ? mouse : nil, moved: moved)
+            return arrive(inside && NSEvent.pressedMouseButtons == 0 ? mouse : nil, moved: moved)
         }
+        aimEyes(mouse, head: nil, moved: moved)
+        let inside = model.atTop ? notch?.clickArea?.contains(mouse) == true : bottom.contains(mouse)
+        let over = inside || overTypingStep(mouse)
         arriving?.cancel()
         if AppDefaults.launch.acceptsInput, shown.ignoresMouseEvents == over { shown.ignoresMouseEvents = !over }
         #if DEBUG

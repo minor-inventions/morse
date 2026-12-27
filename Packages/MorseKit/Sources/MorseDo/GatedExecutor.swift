@@ -21,6 +21,10 @@ public struct GatedExecutor: CommandExecutor {
     public var isLive: Bool { inner.isLive }
     public var reachesBehind: Bool { inner.reachesBehind }
 
+    public func shows(_ number: Int, on observation: Sight) async throws -> Bool {
+        try await inner.shows(number, on: observation)
+    }
+
     public func prepare(_ observation: Sight) async {
         await inner.prepare(observation)
     }
@@ -36,16 +40,25 @@ public struct GatedExecutor: CommandExecutor {
                 throw error
             }
         }
-        let verdict = await verdict(command, on: observation)
+        let (verdict, move) = await verdict(command, on: observation)
         GateClock.current?.checked(clock.now - checking)
         switch verdict {
         case .go: break
-        case .confirm(let confirmation): try await countdown(confirmation)
+        case .confirm(let confirmation):
+            try await countdown(confirmation)
         case .refuse(let why): throw StepRefusal(why)
+        }
+        // The gate can take seconds, and nobody else saw the screen for this press.
+        if NamedPress.pressing, case .pressControl(let number) = command,
+            try await !inner.shows(number, on: observation)
+        {
+            throw StepRefusal("#\(number) was covered or turned off since the picture: look again")
         }
         // Stopped while the gate waited: nothing is posted.
         try Self.stillWanted()
-        let effect = try await inner.perform(command, on: observation)
+        let effect = try await CalendarDesk.CheckedMove.$current.withValue(move) {
+            try await inner.perform(command, on: observation)
+        }
         readBack.ran(command, pid: observation.pid, effect: effect)
         return effect
     }

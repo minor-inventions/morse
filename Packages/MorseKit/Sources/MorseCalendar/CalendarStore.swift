@@ -16,6 +16,8 @@ public struct CalendarEvent: Sendable, Equatable {
     public var notes: String?
     /// People invited besides the user: changing the event tells them.
     public var others: Int
+    /// Local only. Compare the actual guests even if the headcount stays the same.
+    var guestURLs: [String] = []
     /// Whether its calendar lets the user change it.
     public var editable: Bool
     /// Whether it's set to show as Free: listed, but it takes up no time.
@@ -67,6 +69,8 @@ public enum CalendarAccess: Sendable, Equatable {
 public enum CalendarError: Error, Sendable, Equatable {
     /// No event with that identifier any more.
     case missing
+    /// The event no longer matches the snapshot the gate checked.
+    case changed
     /// Its calendar is read-only.
     case readOnly
     /// No calendar takes new events.
@@ -86,10 +90,11 @@ public protocol CalendarStore: Sendable {
     func add(_ event: NewEvent) async throws -> CalendarEvent
     /// The event as it is now (this occurrence of a repeating one), or nil when it's gone.
     func current(_ event: CalendarEvent) async throws -> CalendarEvent?
-    /// Moves an event (only this occurrence of a repeating one) and returns it as saved.
+    /// Moves only this occurrence and returns it as saved. Both move and remove must reject
+    /// a changed event, including a change in guests, at the point of the write.
     func move(_ event: CalendarEvent, start: Date, end: Date, allDay: Bool) async throws -> CalendarEvent
     /// Takes back an event Morse itself just added: only undo reaches this.
-    func remove(_ id: String) async throws
+    func remove(_ event: CalendarEvent) async throws
 }
 
 /// The calendars macOS keeps: iCloud, and any Google or Exchange account added in System Settings.
@@ -129,16 +134,23 @@ public actor EventKitCalendar: CalendarStore {
     public func current(_ event: CalendarEvent) -> CalendarEvent? { find(event).map(Self.read) }
 
     public func move(_ moving: CalendarEvent, start: Date, end: Date, allDay: Bool) throws -> CalendarEvent {
-        guard let event = find(moving) else { throw CalendarError.missing }
-        guard event.calendar?.allowsContentModifications == true else { throw CalendarError.readOnly }
+        let event = try unchanged(moving)
         Self.set(event, start: start, end: end, allDay: allDay)
         do { try store.save(event, span: .thisEvent, commit: true) } catch { throw CalendarError.refused }
         return Self.read(event)
     }
 
-    public func remove(_ id: String) throws {
-        guard let event = store.event(withIdentifier: id) else { throw CalendarError.missing }
+    public func remove(_ removing: CalendarEvent) throws {
+        let event = try unchanged(removing)
         do { try store.remove(event, span: .thisEvent, commit: true) } catch { throw CalendarError.refused }
+    }
+
+    /// Check the very EventKit object we're about to change, without yielding before the save.
+    private func unchanged(_ expected: CalendarEvent) throws -> EKEvent {
+        guard let event = find(expected) else { throw CalendarError.missing }
+        guard event.calendar?.allowsContentModifications == true else { throw CalendarError.readOnly }
+        guard Self.read(event) == expected else { throw CalendarError.changed }
+        return event
     }
 
     /// The event Morse read before. Every occurrence of a repeating event has the same identifier,
@@ -169,12 +181,14 @@ public actor EventKitCalendar: CalendarStore {
     }
 
     private static func read(_ event: EKEvent) -> CalendarEvent {
-        let others = (event.attendees ?? []).filter { !$0.isCurrentUser }.count
-        return CalendarEvent(
+        let guests = (event.attendees ?? []).filter { !$0.isCurrentUser }
+        var result = CalendarEvent(
             id: event.eventIdentifier ?? event.calendarItemIdentifier, title: event.title ?? "",
             start: event.startDate, end: event.endDate, allDay: event.isAllDay,
             calendar: event.calendar?.title ?? "", location: event.location.flatMap { $0.isEmpty ? nil : $0 },
-            notes: event.notes.flatMap { $0.isEmpty ? nil : $0 }, others: others,
+            notes: event.notes.flatMap { $0.isEmpty ? nil : $0 }, others: guests.count,
             editable: event.calendar?.allowsContentModifications == true, free: event.availability == .free)
+        result.guestURLs = guests.map { $0.url.absoluteString }.sorted()
+        return result
     }
 }

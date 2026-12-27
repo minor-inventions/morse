@@ -5,6 +5,20 @@ extension EnvironmentValues {
     /// What Morse is doing and the light that shows it, for whatever is drawn in light and glass. Nil with Reduce
     /// Transparency or Increase Contrast, and the same controls are plain.
     @Entry var lit: Lit.Scene?
+    /// The Mac is in Light Mode, so the windows behind are likely bright. Read before the notch and pill force their
+    /// own dark look.
+    @Entry var lightMode = false
+}
+
+extension View {
+    /// Tells the glass inside whether the Mac is in Light Mode, before a forced dark look hides it.
+    func readsLightMode() -> some View { modifier(LightModeReader()) }
+}
+
+private struct LightModeReader: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View { content.environment(\.lightMode, scheme == .light) }
 }
 
 /// What the notch, the pill and their chat are made of.

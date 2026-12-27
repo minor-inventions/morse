@@ -8,7 +8,7 @@ import Testing
 
 /// Stands in for the cleanup model. Replies with `reply`, or throws, at once or after
 /// `delay` on the test's clock, and remembers what it was sent.
-private actor FakeCleanup: Cleanup {
+actor FakeCleanup: Cleanup {
     nonisolated let name = "Fake Model"
     private let reply: Result<String, CleanupError>
     private let delay: (Duration, ManualClock)?

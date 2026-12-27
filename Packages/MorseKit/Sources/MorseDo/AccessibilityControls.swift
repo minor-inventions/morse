@@ -9,6 +9,8 @@ public protocol ControlActing: Sendable {
     func press(_ number: Int, in observation: Sight) async throws -> Bool
     /// Whether something else lies over its middle, and would get a click there.
     func covered(_ number: Int, in observation: Sight) async throws -> Bool
+    /// Whether the control itself is what shows at its middle: false when that can't be told.
+    func isOnTop(_ number: Int, in observation: Sight) async throws -> Bool
     func focus(_ number: Int, in observation: Sight) async throws
     func set(_ number: Int, to text: String, in observation: Sight) async throws -> SetOutcome
     /// Selects all of the field's text; false when it can't.
@@ -17,10 +19,22 @@ public protocol ControlActing: Sendable {
     func readyForTyping(_ number: Int, in observation: Sight) async throws -> Bool
     /// Whether the field reads as `text` now.
     func holds(_ number: Int, _ text: String, in observation: Sight) async throws -> Bool
+    /// The options of the menu it just opened, closed again; nil when a press opened none.
+    func options(_ number: Int, in observation: Sight) async throws -> [String]?
+    /// Picks from the menu it opens; refuses, naming what's there, when that isn't an option.
+    func choose(_ number: Int, _ option: String, in observation: Sight) async throws
 }
 
 extension ControlActing {
+    public func options(_ number: Int, in observation: Sight) async throws -> [String]? { nil }
+    public func choose(_ number: Int, _ option: String, in observation: Sight) async throws {
+        throw StepRefusal("#\(number) has no menu to choose from here")
+    }
     public func covered(_ number: Int, in observation: Sight) async throws -> Bool { false }
+}
+
+extension ControlActing {
+    public func isOnTop(_ number: Int, in observation: Sight) async throws -> Bool { false }
 }
 
 /// What became of setting a field's whole value.
@@ -35,7 +49,7 @@ public enum SetOutcome: Sendable {
 /// Through Accessibility, on the handle read with the controls: never a control found again
 /// by number, which could be another one by now. One that moved since is refused.
 public struct AccessibilityControls: ControlActing {
-    private let calls: AccessibilityCalls
+    let calls: AccessibilityCalls
 
     public init() { self.init(calls: AccessibilityCalls()) }
     init(calls: AccessibilityCalls) { self.calls = calls }
@@ -44,7 +58,15 @@ public struct AccessibilityControls: ControlActing {
         let element = try handle(number, observation)
         // Chrome that has only just begun to describe a page lists its buttons without a press, and still
         // answers that one worked: nothing happens.
-        if calls.offers(element, kAXPressAction) == false { return false }
+        if calls.offers(element, kAXPressAction) == false {
+            // A click does for a button, but the driver won't open a page's pop-up with one.
+            guard try await describedMenu(element) else { return false }
+            // That took a while: it must still be the pop-up the gate judged.
+            _ = try handle(number, observation)
+            guard let kind = calls.kind(element), !kind.secure, Self.menuRoles.contains(kind.role) else {
+                throw StepRefusal("#\(number) changed since the picture: look again")
+            }
+        }
         try GatedExecutor.stillWanted()
         let answer = calls.perform(element, kAXPressAction)
         switch Delivery(answer) {
@@ -53,6 +75,10 @@ public struct AccessibilityControls: ControlActing {
             if answer == .actionUnsupported { return false }
             throw StepRefusal("#\(number) didn't respond")
         case .uncertain:
+            // It may have opened its menu all the same.
+            if observation.control(number).map(Self.opensMenu) == true, try await opened(element) != nil {
+                close(element)
+            }
             throw StepRefusal(
                 "#\(number) never confirmed the press, so it may have happened: look before pressing it again",
                 inputPosted: true)
@@ -63,6 +89,13 @@ public struct AccessibilityControls: ControlActing {
         let element = try handle(number, observation)
         guard let control = observation.control(number), let pid = observation.pid else { return false }
         return calls.covered(element, CGPoint(x: control.frame.midX, y: control.frame.midY), pid)
+    }
+
+    public func isOnTop(_ number: Int, in observation: Sight) async throws -> Bool {
+        guard let control = observation.control(number) else { return false }
+        let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
+        return try await ScreenReader.isOnTop(try handle(number, observation), at: middle)
+            && observation.handles?.isEnabled(number) == true
     }
 
     public func focus(_ number: Int, in observation: Sight) async throws {
@@ -191,7 +224,7 @@ public struct AccessibilityControls: ControlActing {
         }
     }
 
-    private func handle(_ number: Int, _ observation: Sight) throws -> AXUIElement {
+    func handle(_ number: Int, _ observation: Sight) throws -> AXUIElement {
         guard let control = observation.control(number), let handles = observation.handles,
             handles.pid == observation.pid, let element = handles.element(number)
         else {

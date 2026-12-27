@@ -37,8 +37,8 @@ including "no". Explain results to Savi in plain language with proof (screenshot
   Mac is listed in `docs/guide.md`, Privacy: keep it true.
 - Speed: measure key release → text pasted. A change that could slow it shows numbers in the PR.
 - Minimal UI: no onboarding, badges or settings nobody asked for.
-- Every PR fixes the docs it makes wrong, in the same PR, and its description lists them (or says
-  "no docs affected"). Write only what's true at that commit; no numbers that weren't measured.
+- Fix and list affected docs or say "no docs affected". Review `README.md` for additions and
+  removals. If unchanged, say "README unchanged because …". Use only measured numbers.
 - Several sessions share a Mac, each in its own worktree. Start the app only through
   `just run`, `install`, `snapshots` or `live-test`: they take a lock.
 - If Microphone or Accessibility grants vanish, check code signing first. Release keys live only

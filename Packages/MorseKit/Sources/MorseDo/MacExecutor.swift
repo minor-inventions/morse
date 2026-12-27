@@ -28,6 +28,7 @@ public struct MacExecutor: CommandExecutor {
     /// The Mac's calendars, for `calendar` lines.
     public let calendar: CalendarDesk?
     public let gmail: GmailUse?
+    let sound: any SoundOutput
     /// Told what each step is about to do, just before it does it: the companion cursor.
     /// Called without waiting, so a step is never held up for a drawing.
     public let activity: @Sendable (Activity) -> Void
@@ -41,9 +42,10 @@ public struct MacExecutor: CommandExecutor {
         prompted: @escaping @Sendable () -> Bool = { SystemPrompt.isShowing() },
         pause: @escaping @Sendable () async throws -> Void = { try await Task.sleep(for: .milliseconds(200)) },
         say: @escaping @Sendable (String) -> Void, show: @escaping @Sendable (Pointing) -> Void = { _ in },
-        calendar: CalendarDesk? = nil, gmail: GmailUse? = nil,
+        calendar: CalendarDesk? = nil, gmail: GmailUse? = nil, sound: any SoundOutput = MacSound(),
         activity: @escaping @Sendable (Activity) -> Void = { _ in }
     ) {
+        self.sound = sound
         self.calendar = calendar
         self.gmail = gmail
         self.show = show
@@ -68,6 +70,13 @@ public struct MacExecutor: CommandExecutor {
         else { return false }
         return (control.value ?? "").isEmpty && ReadBack.plainly(text)
             && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    public func shows(_ number: Int, on observation: Sight) async throws -> Bool {
+        guard let control = observation.control(number) else { return false }
+        let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
+        guard let window = window(at: middle), window.pid == observation.pid, !window.isPrivate else { return false }
+        return try await controls.isOnTop(number, in: observation)
     }
 
     public func prepare(_ observation: Sight) async {
@@ -108,6 +117,14 @@ public struct MacExecutor: CommandExecutor {
         case .pressControl(let number):
             let control = try Self.control(number, observation)
             if try await controls.press(number, in: observation) {
+                // Its menu isn't on the planner's list: closed again, with its options told instead.
+                if input.reachesBehind, AccessibilityControls.opensMenu(control),
+                    let options = try await controls.options(number, in: observation)
+                {
+                    throw StepRefusal(
+                        "#\(number) opens a menu: pick from it with choose #\(number) \"option\". "
+                            + AccessibilityControls.offer(options))
+                }
                 return "pressed #\(number)"
             }
             // Some controls (many web links) don't take AXPress: click their middle instead,
@@ -130,6 +147,9 @@ public struct MacExecutor: CommandExecutor {
             guard !control.secure else { throw StepRefusal("#\(number) is a password field: the user types those") }
             try await controls.focus(number, in: observation)
             return "focused #\(number)"
+        case .choose(let number, let option):
+            try await controls.choose(number, option, in: observation)
+            return "chose from #\(number)"
         case .typeInto(let number, let text):
             return try await type(text, into: number, on: observation)
         case .open(let target):
@@ -154,6 +174,7 @@ public struct MacExecutor: CommandExecutor {
         case .calendar(let step):
             guard let calendar else { throw StepRefusal("the calendar can't be reached here") }
             return try await calendar.perform(step, say: say)
+        case .volume(let step): return try step.perform(on: sound)
         }
     }
 

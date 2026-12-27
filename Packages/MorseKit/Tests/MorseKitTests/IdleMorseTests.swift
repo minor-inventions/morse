@@ -133,6 +133,20 @@ struct IdleMorseTests {
         #expect(!morse.asleep)
     }
 
+    @Test(arguments: [true, false])
+    func panelUnlock(alreadyAsleep: Bool) throws {
+        var idle = IdleMorse()
+        if alreadyAsleep { idle.check(idleFor: T.sleepAfter, at: 1) }
+        let locked = try #require(idle.updating { $0.lock(true, at: 10) })
+        #expect(locked.locked && locked.asleep)
+        #expect(locked.updating { $0.look(at: head, head: head) } == nil)
+        let unlocked = try #require(locked.updating { $0.lock(false, at: 15) })
+        #expect(!unlocked.locked && unlocked.asleep)
+        let awake = try #require(unlocked.updating { $0.look(at: head, head: head) })
+        #expect(!awake.asleep && awake.attention == 1)
+        #expect(awake.updating { $0.look(at: head, head: head) } == nil)
+    }
+
     @Test("Pressing the key wakes Morse whatever it was doing")
     func keyWakes() {
         var morse = IdleMorse()

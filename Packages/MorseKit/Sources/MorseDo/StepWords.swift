@@ -28,6 +28,7 @@ public enum StepWords {
         case .pressControl(let number):
             observation?.control(number)?.label.map { "Pressing “\(line($0, preview))”" } ?? "Pressing a button"
         case .focus: "Choosing a field"
+        case .choose(_, let option): "Choosing “\(line(option, preview))”"
         case .wait: "Waiting for the screen"
         case .say(let text), .ask(let text, _): text
         case .show(let mark): mark.described(observation, preview: preview)
@@ -36,6 +37,10 @@ public enum StepWords {
         case .calendar(.add(let title, _, _)): "Adding “\(line(title, preview))” to your calendar"
         case .calendar(.move): "Moving an event"
         case .calendar(.show): "Opening the event in Calendar"
+        case .volume(.mute(true)): "Muting the sound"
+        case .volume(.mute(false)): "Unmuting the sound"
+        case .volume(.by(let change)): change < 0 ? "Turning the volume down" : "Turning the volume up"
+        case .volume(.to(let level)): "Setting the volume to \(level)"
         }
     }
 

@@ -66,8 +66,14 @@ final class NotchPanel {
 
     var showsTab: Bool { isShown && (housing?.idleDepth ?? 0) > 0 && face == .resting }
 
-    /// Where Morse's head is in the idle tab, while it shows.
-    var idleHead: CGPoint? { showsTab ? housing?.idleHead : nil }
+    /// Resolve the face once per move for both the click target and the eyes.
+    var openingTarget: (area: CGRect, head: CGPoint?)? {
+        guard let housing else { return nil }
+        let face = face(on: housing)
+        guard face.opens else { return nil }
+        let tab = isShown && housing.idleDepth > 0 && face == .resting
+        return (housing.restingArea, tab ? housing.idleHead : nil)
+    }
 
     var face: NotchFace? { housing.map(face(on:)) }
 
@@ -85,7 +91,8 @@ final class NotchPanel {
             return housing.restingArea
         }
         guard face != .pasted, model.stage.pill.takesClicks(canReply: model.replyTo != nil) else { return nil }
-        let form = NotchForm(face, housing, card: model.cardHeight)
+        let agents = model.agents.count + (model.moreAgents > 0 ? 1 : 0)
+        let form = NotchForm(face, housing, card: model.cardHeight, agents: agents)
         let bottom = housing.rect.maxY - form.height
         if model.showsChat, !model.composing, case .assistant = model.stage.pill {
             // Only the conversation's last row, so a run's own clicks can land under the rest.

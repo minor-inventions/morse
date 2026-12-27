@@ -66,6 +66,13 @@ targets:
         product: MorseKit
       - package: KeyboardShortcuts
       - package: Sparkle
+      # Coding agents' hooks run it from here, so the path is a promise (ADR 0093).
+      - target: morse-notify
+        embed: true
+        codeSign: true
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
     postBuildScripts:
       - name: Embed verified Cua Driver
         script: '"$SRCROOT/scripts/cua.sh" embed'
@@ -112,3 +119,18 @@ targets:
         PRODUCT_NAME: $(MORSE_APP_NAME)
         # The Swift module stays Morse whatever the app is called.
         PRODUCT_MODULE_NAME: Morse
+  # The helper coding agents' hooks call: Morse.app/Contents/Helpers/morse-notify (ADR 0093).
+  # It links only MorseAgentWaiting, so it starts in a few milliseconds.
+  morse-notify:
+    type: tool
+    platform: macOS
+    sources:
+      - path: Packages/MorseKit/Sources/morse-notify
+    dependencies:
+      - package: MorseKit
+        product: MorseAgentWaiting
+    settings:
+      base:
+        PRODUCT_NAME: morse-notify
+        PRODUCT_BUNDLE_IDENTIFIER: $(MORSE_BUNDLE_ID).morse-notify
+        SKIP_INSTALL: YES

@@ -58,7 +58,7 @@ public actor CalendarDesk {
 
         init(request: Int) { self.request = request }
 
-        func event(_ number: Int) throws -> CalendarEvent {
+        func event(_ number: Int) throws(StepRefusal) -> CalendarEvent {
             guard events.indices.contains(number - 1) else {
                 throw StepRefusal("there's no E\(number): find the events first")
             }
@@ -108,13 +108,23 @@ public actor CalendarDesk {
             return "added an event"
         case .move(let number, let start, let length):
             let event = try listed.event(number)
+            if let checked = CheckedMove.current {
+                guard self.listed === listed, checked.request == listed.request, checked.event == event else {
+                    throw StepRefusal(Self.changed)
+                }
+            }
             guard event.editable else { throw StepRefusal("E\(number)'s calendar is read-only") }
             let (begin, end, allDay) = try Self.span(start, length, keeping: event, dates: dates)
             let moved: CalendarEvent
-            do { moved = try await store.move(event, start: begin, end: end, allDay: allDay) } catch {
+            do {
+                moved = try await store.move(event, start: begin, end: end, allDay: allDay)
+            } catch CalendarError.changed {
+                throw StepRefusal(Self.changed)
+            } catch {
                 throw StepRefusal("the calendar didn't take the change")
             }
-            listed.events[number - 1] = moved
+            // A concurrent find may have cleared or replaced this entry while the save ran.
+            if (try? listed.event(number)) == event { listed.events[number - 1] = moved }
             remember(.moved(from: event, to: moved), by: listed.request)
             CalendarReadout.current?.text =
                 "Moved E\(number) to " + Self.line(moved, dates: dates)
@@ -129,20 +139,16 @@ public actor CalendarDesk {
 
     // MARK: Changes and undo
 
-    /// Whether a step waits on the countdown first, and what it says: moving an event that has
-    /// invitees tells them, so it counts as sending.
-    public func confirmation(_ step: CalendarStep) -> Confirmation? {
-        guard case .move(let number, _, _) = step, let event = try? listed.event(number), event.others > 0 else {
-            return nil
-        }
-        return Self.telling(event) { "Move “\($0)”" }
-    }
+    private static let changed = "the event changed or is unavailable. Find the events again before moving it"
 
-    /// The countdown for a change to an event that has invitees, since they're told of it.
-    private static func telling(_ event: CalendarEvent, _ change: (String) -> String) -> Confirmation {
-        let people = event.others == 1 ? "1 person is" : "\(event.others) people are"
-        return Confirmation(
-            target: change(clip(event.title, 40)) + " (\(people) told)", source: "rules", app: "Calendar")
+    /// Keep this snapshot through the countdown. E-numbers can change at any await.
+    func check(_ step: CalendarStep) async -> (verdict: GateVerdict, move: CheckedMove?) {
+        guard case .move(let number, _, _) = step else { return (.go, nil) }
+        let event: CalendarEvent
+        do { event = try listed.event(number) } catch { return (.refuse(error.reason), nil) }
+        let move = CheckedMove(request: listed.request, event: event)
+        guard (try? await store.current(event)) == event else { return (.refuse(Self.changed), nil) }
+        return (move.verdict, move)
     }
 
     /// A change Morse made, which "undo that" can take back.
@@ -178,43 +184,55 @@ public actor CalendarDesk {
         Self.undoable.withLock { $0 = now }
     }
 
-    /// Whether undoing `made` (the last change, if nil) waits on the countdown first: taking back a
-    /// change to an event that has invitees tells them too. Reads the event again, since people can
-    /// be invited meanwhile.
-    func undoConfirmation(_ made: Made? = nil) async -> Confirmation? {
-        guard let made = made ?? recent else { return nil }
+    struct Undo {
+        let made: Made
+        let event: CalendarEvent
+        let confirmation: Confirmation?
+    }
+
+    /// Carry the exact event checked here through the countdown and into the write.
+    /// A failed lookup must never count as an event without guests.
+    func prepareUndo(_ made: Made) async -> Undo? {
+        let event: CalendarEvent
+        let action: (String) -> String
         switch made.change {
-        case .added(let event):
-            guard let now = try? await store.current(event), now.others > 0 else { return nil }
-            return Self.telling(now) { "Remove “\($0)”" }
-        case .moved(_, let event):
-            guard let now = try? await store.current(event), now.others > 0 else { return nil }
-            return Self.telling(now) { "Move “\($0)” back" }
+        case .added(let added):
+            event = added
+            action = { "Remove “\($0)”" }
+        case .moved(_, let moved):
+            event = moved
+            action = { "Move “\($0)” back" }
         }
+        guard let now = try? await store.current(event) else { return nil }
+        return Undo(made: made, event: now, confirmation: now.others > 0 ? Self.telling(now, action) : nil)
     }
 
     func isLast(_ made: Made) -> Bool { last?.id == made.id }
 
-    /// Takes back `made` (the last change, if nil): removes the event it added, or moves one back.
-    /// The words to say, or nil when it's no longer the last change, unless a countdown `named` it.
-    func undo(_ made: Made? = nil, named: Bool = false) async -> String? {
-        guard !Task.isCancelled, let made = made ?? recent, named || isLast(made) else { return nil }
-        if isLast(made) {
+    static let undoFailed = "I couldn't undo that in your calendar. Please check it in Calendar."
+
+    /// Only a countdown naming the change can authorize it after a newer save lands.
+    func undo(_ target: Undo) async -> String? {
+        guard !Task.isCancelled, target.confirmation != nil || isLast(target.made) else { return nil }
+        let title = Self.clip(target.event.title, 60)
+        let result: String
+        do {
+            switch target.made.change {
+            case .added:
+                try await store.remove(target.event)
+                result = "Removed “\(title)” from your calendar."
+            case .moved(let before, _):
+                _ = try await store.move(target.event, start: before.start, end: before.end, allDay: before.allDay)
+                result = "Moved “\(title)” back."
+            }
+        } catch {
+            return Self.undoFailed
+        }
+        if isLast(target.made) {
             last = nil
             Self.undoable.withLock { $0 = nil }
         }
-        do {
-            switch made.change {
-            case .added(let event):
-                try await store.remove(event.id)
-                return "Removed “\(Self.clip(event.title, 60))” from your calendar."
-            case .moved(let before, let after):
-                _ = try await store.move(after, start: before.start, end: before.end, allDay: before.allDay)
-                return "Moved “\(Self.clip(before.title, 60))” back."
-            }
-        } catch {
-            return "I couldn't undo that in your calendar. Please check it in Calendar."
-        }
+        return result
     }
 
     /// Start, end and all-day for `start` and `length`. With no length: an hour, all day for a
@@ -225,6 +243,7 @@ public actor CalendarDesk {
         guard let begin = dates.start(start) else { throw StepRefusal("can't read the start \(start)") }
         let calendar = dates.calendar
         let measured = length.flatMap(CalendarDates.length)
+        if length != nil, measured == nil { throw StepRefusal("can't read the event length") }
         let keepsAllDay = event?.allDay == true && !begin.timed && measured == nil
         if measured == .allDay || keepsAllDay || (measured == nil && event == nil && !begin.timed) {
             let day = calendar.startOfDay(for: begin.date)
@@ -376,21 +395,5 @@ public actor CalendarDesk {
         formatter.timeZone = calendar.timeZone
         formatter.dateFormat = pattern
         return formatter.string(from: date)
-    }
-}
-
-/// Where a calendar step leaves its text for the planner, set by the run around each step.
-/// Never logged: only `AgentRun` reads it, into the next turn's steps.
-public final class CalendarReadout: @unchecked Sendable {
-    // @unchecked: `lock` guards `stored`, its only state.
-    @TaskLocal public static var current: CalendarReadout?
-    private let lock = NSLock()
-    private var stored: String?
-
-    public init() {}
-
-    public var text: String? {
-        get { lock.withLock { stored } }
-        set { lock.withLock { stored = newValue } }
     }
 }

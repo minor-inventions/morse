@@ -122,6 +122,9 @@ directly without republishing Morse.
    `docs/quality/scoreboard.md`). Add the rows to the scoreboard in a small PR.
 3. Write the notes in a file, one `- ` line per change a user would notice, in plain words,
    from the PRs since the last stable tag (`git log --format=%s v<last>..<beta's commit>`).
+   Compare the notes and the beta with the [README](../README.md). Verify the install
+   steps, shortcuts, examples, screenshots and privacy claims. Remove stale preview
+   labels and retired features, and link to the guide for details.
 4. Publish:
 
    ```bash

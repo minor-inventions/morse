@@ -18,15 +18,20 @@ extension AgentRun.State {
     /// The steps for the next turn, under where the user was when they asked: once "close this tab" has
     /// run, another tab is in front, and "this" read against it would close that one too.
     mutating func reminded(on sight: Sight) -> [String] {
-        defer { memo.looked = true }
-        if !memo.looked, let app = sight.app, let window = sight.window, !window.isEmpty {
-            memo.asked = "\(app), window \(PlannerPrompt.quoted(AppControls.clipped(window)))"
-        }
+        noteAsked(on: sight)
         guard run.executor.reachesBehind, !steps.isEmpty, let asked = memo.asked else { return steps }
         return [
             "(asked in \(asked): \"this\", \"here\" and \"next\" in the task mean from there, not from what shows now)"
         ]
             + steps
+    }
+
+    /// Keeps where the user was at the first look.
+    mutating func noteAsked(on sight: Sight) {
+        defer { memo.looked = true }
+        if !memo.looked, let app = sight.app, let window = sight.window, !window.isEmpty {
+            memo.asked = "\(app), window \(PlannerPrompt.quoted(AppControls.clipped(window)))"
+        }
     }
 
     /// A reply that only told the user something changed nothing, so the next look shows the same

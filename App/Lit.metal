@@ -51,7 +51,7 @@ static float2 lit_behind(float2 p, float2 size, float rise, float corner, float 
     float n = max(d, 0.0);
     // Rounded off at the edge, or it peaks there and draws a border.
     float m = sqrt(n * n + 100) - 10;
-    float out = 0.55 * exp(-m / (15 * reach)) + 0.45 * exp(-m / (36 * reach));
+    float out = 0.55 * exp(-m / (15 * reach)) + 0.45 * exp(-m / (26 * reach));
     // Inside, it rests in the glass at the edge and thins out toward the black.
     float in = exp(min(d, 0.0) / 13) * lit_clear(p.y, solid, size.y);
     float fall = mix(in, out, smoothstep(-1.0, 1.0, d));
@@ -66,11 +66,12 @@ static float lit_dither(float2 position) {
     return (lit_hash(position * 2) + lit_hash(position * 2 + 17.3) - 1) / 255.0;
 }
 
-/// The light behind the notch or the pill: soft and smooth, brightest where it rests in the clear glass at the
-/// bottom, falling away outside it. The glass gathers light: a quarter more than there is around it.
-/// `above`: how much of the room is over the glass. `mood`: listening, working, finished, trouble.
+/// The light behind the notch or the pill: a soft glow with still square pixels in it, brightest where it rests in
+/// the clear glass at the bottom, falling away outside it. The glass gathers light: a quarter more than there is
+/// around it. `above`: how much of the room is over the glass. `mood`: listening, working, finished, trouble.
+/// `scale`: the screen's pixels per point.
 [[stitchable]] half4 lit_glow(float2 position, half4 color, float2 room, float above, float2 size, float rise, float corner, float solid,
-                             float voice, float4 mood, float lit) {
+                             float voice, float4 mood, float lit, float scale) {
     // SwiftUI animates these with springs, which overshoot: past white is blue.
     mood = saturate(mood);
     voice = saturate(voice);
@@ -79,15 +80,52 @@ static float lit_dither(float2 position) {
 
     float clear = lit_clear(p.y, solid, size.y) * lit;
     float under = clear * (1 - smoothstep(-0.5, 0.5, here.y));
-    float heat = 1.17 * here.x * lit;
+    // The pixels: a still grid laid on the screen's own pixels, so every dot is the same crisp square and nothing
+    // shimmers as the light changes under it. Each dot shows the light at its middle and fades in with it, so none
+    // pops at the edge.
+    float cell = max(2.0, round(3.0 * scale));
+    float2 pixel = position * scale, id = floor(pixel / cell), local = pixel - id * cell;
+    float2 middle = (id + 0.5) * cell / scale;
+    float2 there = lit_behind(float2(middle.x - room.x * 0.5, middle.y - above), size, rise, corner, solid, voice, mood);
+    float edge = round(cell * 0.5);
+    float square = local.x < edge && local.y < edge ? 1.0 : 0.0;
+    // A meter: rings of dots light outward from the glass, a ring every 3 pt, as far as the voice carries. At rest
+    // and while working they hold still a few rings out. The edge of the lit rings is soft, so it moves smoothly.
+    float ring = max(there.y, 0.0) / 3.0;
+    float reach = 3 + 1.5 * mood.y + 16 * mood.x * voice + 3 * (mood.z + mood.w);
+    float meter = smoothstep(reach + 2.5, reach - 2.5, ring);
+    // The pixels live only outside the glass: inside, the glass holds a clean, smooth light. They fade in over the
+    // first 10 pt, so the smooth light dissolves into them instead of meeting a first row of dots that reads as a
+    // border, and they wrap a corner as evenly as a side.
+    float outside = smoothstep(1.0, 10.0, there.y);
+    // On tall glass they gather low, where the light rests, instead of climbing the sides like a frame.
+    float tall = smoothstep(120.0, 260.0, size.y);
+    float low = smoothstep(0.4, 0.95, (middle.y - above) / size.y);
+    float dots = square * outside * mix(1.0, low, tall) * smoothstep(0.0, 0.05, there.x);
+    float shine = dots * (0.94 + 0.12 * lit_hash(id + 0.5));
+    float smooth = mix(1.17, 0.95, smoothstep(0.0, 4.0, here.y));
+    // Beyond the meter's reach they're faint, so at rest they hug the glass and cover little of what's behind.
+    float heat = (smooth * here.x + there.x * shine * (0.12 + 1.3 * meter)) * lit;
     // Beside black, the light is shaded. Beside glass, it runs straight through.
     heat *= (1 + 0.25 * under) * mix(mix(0.55, 1.0, smoothstep(-1.0, 5.0, here.y)), 1.0, clear);
     // The room it's drawn in has edges. The light mustn't.
-    heat *= smoothstep(0.0, 44.0, min(room.y - position.y, room.x * 0.5 - abs(p.x)));
-    if (above > 0) heat *= smoothstep(0.0, 44.0, position.y);
+    float edges = smoothstep(0.0, 44.0, min(room.y - position.y, room.x * 0.5 - abs(p.x)));
+    if (above > 0) edges *= smoothstep(0.0, 44.0, position.y);
+    heat *= edges;
 
     float3 rgb = lit_light(heat * 1.5, 0.45, mood) * (1 - exp(-1.9 * heat));
     float glow = 0.94 * max(rgb.r, max(rgb.g, rgb.b));
+    // A soft shadow a little below the glass. Over a light app, where white light can't show, it lifts the glass off
+    // the page; over a dark one it disappears and the light carries it.
+    // It starts right at the edge, so no strip of bare page shows between the glass and its shadow.
+    float2 low_q = lit_out(p - float2(0, 2), size, rise, corner);
+    float below = length(max(low_q, 0.0)) + min(max(low_q.x, low_q.y), 0.0) - corner;
+    float shade = 0.24 * exp(-max(below, 0.0) / 14) * smoothstep(-0.5, 0.5, here.y) * edges * lit;
+    // Each pixel is an LED: a little dark housing under its light. Over a dark app the light wins and the pixel is
+    // bright; over a light one, where white light can't show, the housing does, so the pattern and the meter read the
+    // same way on both instead of turning into pale holes in the shadow.
+    shade += 0.30 * dots * (0.25 + 0.75 * meter) * edges * lit;
+    glow += saturate(shade) * (1 - glow);
     // Dithered together, or the edge of the glow bands where only one of them steps.
     float grain = lit_dither(position) * smoothstep(0.0, 0.02, heat);
     return half4(half3(saturate(rgb + grain)), half(saturate(glow + grain)));

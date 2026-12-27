@@ -216,6 +216,17 @@ public struct SafetyGate: Sendable {
         case .pressControl(let number):
             guard let control = observation.control(number) else { return nil }
             return Self.control(control, number, observation, step: "press")
+        case .choose(let number, let option):
+            guard let control = observation.control(number) else { return nil }
+            let opener = Self.control(control, number, observation, step: "press")
+            guard AccessibilityControls.opensMenu(control) else { return opener }
+            // The option is what it does: "Delete" in a menu named "Actions". A page can also give "Send" a menu.
+            let facts = ControlFacts(
+                role: kAXMenuItemRole, label: option, window: observation.window ?? "", app: observation.app ?? "")
+            let risky = RiskRules.level(opener.facts) != nil
+            return Reach(
+                facts: facts, name: risky ? "\(opener.name): \(option)" : option,
+                step: "choose \(Self.describe(facts.role, option))", always: risky, place: control.frame)
         case .typeInto(let number, let text):
             guard let control = observation.control(number) else { return nil }
             let tabs = Self.tabsAway(text)
@@ -264,7 +275,7 @@ public struct SafetyGate: Sendable {
             }
             reach.always = tabs
             return reach
-        case .move, .scroll, .focus, .open, .wait, .say, .show, .ask, .done, .calendar:
+        case .move, .scroll, .focus, .open, .wait, .say, .show, .ask, .done, .calendar, .volume:
             return nil
         }
     }
@@ -351,6 +362,12 @@ public struct SafetyGate: Sendable {
     static func commits(_ chord: KeyChord) -> Bool {
         if chord.modifiers.isEmpty { return ["return", "space", "delete", "forwarddelete"].contains(chord.key) }
         return !everyday.contains(chord.written)
+    }
+
+    /// Shortcuts that make, close or send something each time, so one more press is one too many. Keys on their
+    /// own, and shortcuts that move around or undo, are often pressed several times on purpose.
+    static func makes(_ chord: KeyChord) -> Bool {
+        !chord.modifiers.isEmpty && (commits(chord) || ["cmd+n", "cmd+t", "cmd+v", "cmd+w"].contains(chord.written))
     }
 
     static let everyday: Set<String> = [

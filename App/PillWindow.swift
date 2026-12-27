@@ -76,6 +76,11 @@ final class PlaceWindow: PillWindow {
                     // Else macOS opens its AutoFill panel under the card.
                     field.isAutomaticTextCompletionEnabled = false
                     makeFirstResponder(field)
+                    // A soft wash of the glass's own white, the same whether or not Morse is the active app,
+                    // not the system's grey or accent block.
+                    (field.currentEditor() as? NSTextView)?.selectedTextAttributes = [
+                        .backgroundColor: NSColor(Look.capsuleInk).withAlphaComponent(0.24)
+                    ]
                     return
                 }
                 try? await Task.sleep(for: .milliseconds(16))
@@ -85,7 +90,7 @@ final class PlaceWindow: PillWindow {
 }
 
 /// Hosts the pill. Takes the first click, so the pill works without Morse being
-/// the active app (and without becoming it), and reports pointer moves over the
+/// the active app (and without becoming it), and reports pointer exits from the
 /// panel even while another app is active.
 final class PillHost<Content: View>: NSHostingView<Content> {
     var onPointer: () -> Void = {}
@@ -98,15 +103,12 @@ final class PillHost<Content: View>: NSHostingView<Content> {
         guard AppDefaults.launch.acceptsInput else { return }
         // Only ours: SwiftUI keeps its own tracking areas on this view.
         if let pointerArea { removeTrackingArea(pointerArea) }
+        // Keep moves arriving while inactive. The local event monitor handles them once.
+        // Track exits separately so crossing windows can still collapse the pill immediately.
         let area = NSTrackingArea(
             rect: .zero, options: [.activeAlways, .inVisibleRect, .mouseMoved, .mouseEnteredAndExited], owner: self)
         addTrackingArea(area)
         pointerArea = area
-    }
-
-    override func mouseMoved(with event: NSEvent) {
-        super.mouseMoved(with: event)
-        onPointer()
     }
 
     override func mouseExited(with event: NSEvent) {

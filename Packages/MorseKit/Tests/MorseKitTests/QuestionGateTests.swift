@@ -26,6 +26,7 @@ import Testing
         ("text area", "Message", ""), ("tab", "Orders", nil), ("button", "Next page", nil),
         ("switch", "Dark mode", "0"), ("button", "Save changes to profile", nil), ("button", "Orders", nil),
         ("button", "Report on the winter tides", nil), ("checkbox", "Share order updates", "0"),
+        ("pop-up button", "Sort by", nil), ("menu button", "Send", nil),
     ]
     private static let sight = Sight(
         app: "Mail", pid: 1, picture: .init(jpeg: Data(), geometry: FrameGeometry(pixels: area.size, display: area)),
@@ -70,13 +71,18 @@ import Testing
             "press return", "press #14", "drag 1 1 9 9", #"type #7 "leeds\tx""#, #"type #7 "leeds\nhello\n""#,
             #"open "https://mail.google.com/mail/u/0/?view=cm&fs=1&to=ana%40example.com""#,
             #"open "https://mail.google.com/mail/u/0/#inbox?compose=new""#, #"open "mailto:ana@example.com""#,
-            #"calendar add "Trip" today"#,
+            #"calendar add "Trip" today"#, "volume mute", "volume 20",
+            #"choose #18 "Delete all""#, #"choose #2 "Newest first""#, #"choose #19 "Newest first""#,
+            #"choose #18 "Off""#,
         ])
     func changesNothing(_ line: String) async throws { #expect(try await ask(line) == (false, false)) }
 
     @Test(
         "What may only look risky waits on the countdown",
-        arguments: ["press #3", "press #6", "press #11", "press #15", "press #16", "press #17", "click 5 5"])
+        arguments: [
+            "press #3", "press #6", "press #11", "press #15", "press #16", "press #17", "click 5 5",
+            #"choose #18 "Newest first""#,
+        ])
     func countsDown(_ line: String) async throws {
         #expect(try await ask(line) == (true, true))
         // Stopped there, the run ends: it doesn't look for another way.

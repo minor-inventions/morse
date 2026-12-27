@@ -23,11 +23,15 @@ nonisolated struct NotchForm: Equatable, Sendable {
     static let cardWidth: CGFloat = 414
     /// Between the camera and what's written below it.
     static let gap: CGFloat = 2
+    /// The hover list of waiting agents: its width and each line's height.
+    static let agentsWidth: CGFloat = 320
+    static let agentLine: CGFloat = 20
     /// The most any form needs below the housing, with the light around it.
     static let room = CGSize(width: 720, height: 640)
 
-    /// `card`: how tall the conversation and its field are.
-    init(_ face: NotchFace, _ housing: PillHousing, card: CGFloat = 0) {
+    /// `card`: how tall the conversation and its field are. `agents`: lines in the hover list
+    /// while a coding agent waits, in place of the one line saying what a click does.
+    init(_ face: NotchFace, _ housing: PillHousing, card: CGFloat = 0, agents: Int = 0) {
         let top = housing.rect.height, strip = housing.rect.width + 2 * Self.side
         /// A line or two under the camera, on black, with glass below them.
         func words(_ width: CGFloat, _ height: CGFloat) -> NotchForm {
@@ -49,6 +53,7 @@ nonisolated struct NotchForm: Equatable, Sendable {
             self.init(
                 width: strip, height: top + 30, corner: 27, solid: top - 1, floor: LitLens.floor, bend: LitLens.bend,
                 shoulder: 9)
+        case .offer where agents > 0: self = words(max(strip, Self.agentsWidth), CGFloat(agents) * Self.agentLine)
         case .offer, .working, .cleaning: self = words(strip, 20)
         case .hint, .download, .assistant(.listening), .assistant(.working), .assistant(.ended):
             self = words(max(strip, 360), 20)
@@ -110,6 +115,7 @@ private struct NotchPane: View, Animatable {
     let frame: LitFrame
     /// Reduce Transparency or Increase Contrast: black throughout, with a plain outline.
     let plain: Bool
+    @Environment(\.lightMode) private var lightMode
 
     typealias Two = AnimatablePair<CGFloat, CGFloat>
     nonisolated var animatableData: AnimatablePair<AnimatablePair<Two, CGFloat>, AnimatablePair<Two, Two>> {
@@ -132,6 +138,12 @@ private struct NotchPane: View, Animatable {
     /// The shape continues this far above the screen, so only its lower corners show.
     private let over: CGFloat = 60
 
+    /// In Light Mode a chat keeps less clear glass, and darker, at the bottom, so a bright window behind doesn't
+    /// wash out the composer.
+    private var light: CGFloat { lightMode ? min(1, max(0, (form.height - 160) / 120)) : 0 }
+    private var floor: CGFloat { min(1, form.floor + LitLens.lightChat * light) }
+    private var solid: CGFloat { min(form.height, form.solid + LitLens.lightDrop * light) }
+
     var body: some View {
         let shell = RoundedRectangle(cornerRadius: form.corner, style: .continuous)
         ZStack(alignment: .top) {
@@ -142,7 +154,7 @@ private struct NotchPane: View, Animatable {
                 shell.fill(
                     plain
                         ? AnyShapeStyle(.black)
-                        : AnyShapeStyle(LitLens.smoke(from: form.solid + over, in: form.height + over, to: form.floor)))
+                        : AnyShapeStyle(LitLens.smoke(from: solid + over, in: form.height + over, to: floor)))
                 if plain { shell.strokeBorder(.white.opacity(0.65 * min(1, 2 * (1 - form.floor))), lineWidth: 1) }
             }
             .frame(width: form.width, height: form.height + over)
@@ -151,7 +163,7 @@ private struct NotchPane: View, Animatable {
             if !plain {
                 LitGlow(
                     size: CGSize(width: form.width, height: form.height), rise: over, corner: form.corner,
-                    solid: form.solid, lit: form.floor < 0.99 ? frame.mood.awake : 0, away: 150, frame: frame)
+                    solid: solid, lit: form.floor < 0.99 ? frame.mood.awake : 0, away: 150, frame: frame)
             }
         }
         .frame(width: form.width, height: form.height, alignment: .top)

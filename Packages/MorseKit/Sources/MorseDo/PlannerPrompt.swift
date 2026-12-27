@@ -48,7 +48,8 @@ public enum PlannerPrompt {
         Write done only when the task will be complete once the lines before it have run, and \
         then right after the last of those lines, with no wait before it. To see the result \
         of an action, end the reply there without wait or done. Morse automatically waits for \
-        the screen to settle and returns a fresh picture. Use wait only if the new picture \
+        the screen to settle, and for a page your steps open to finish loading, and returns a \
+        fresh picture. Use wait only if the new picture \
         still shows loading: it ends as soon as the screen changes and holds still, so its MS \
         is only the longest it may take. Write one wait of 3000 or less, never several in a row.
 
@@ -172,9 +173,13 @@ public enum PlannerPrompt {
         press #N (or click #N)         press control N
         type #N "text"                 put text into field N
         focus #N                       focus control N
+        choose #N "option"             pick an option in the menu of pop-up button N, without opening it; if
+                                       no option has that name, Morse answers with the ones there are
         open "App"                     open an app, or bring it forward
         open "https://…"               open a web page in the default browser (or open example.com)
         open "mailto:…"                start an email draft (subject and body only)
+        volume up [N], volume down [N]   turn the Mac's sound up or down by N of 100 (10 if left out)
+        volume N, volume mute, volume unmute   set it from 0 to 100, or silence it; no key or button does this
         wait MS                        wait for the screen to change and settle, at most MS (up to 10000)
         say "text"                     tell the user something short
         point #N (or point X Y)        point at something, to show the user where
@@ -221,6 +226,11 @@ public enum PlannerPrompt {
                     + "without that; some may be hidden behind \(front).")
         } else {
             lines.append("Working in: \(app), in front.")
+        }
+        if observation.stillLoading {
+            let seconds = Int(PageLoad.longest / .seconds(1))
+            lines.append(
+                "The page your last steps opened was still loading after \(seconds) s: this is how far it got.")
         }
         if observation.controls.isEmpty {
             lines.append("No controls of \(app) could be read.")
@@ -286,7 +296,7 @@ public enum PlannerPrompt {
         guard executor.reachesBehind else { return line }
         let number: Int
         switch command {
-        case .pressControl(let n), .typeInto(let n, _), .focus(let n): number = n
+        case .pressControl(let n), .typeInto(let n, _), .focus(let n), .choose(let n, _): number = n
         default: return line
         }
         guard let control = sight.control(number), !control.secure, let label = control.label else { return line }

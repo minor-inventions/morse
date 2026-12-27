@@ -67,6 +67,9 @@ extension AgentCommand {
         case "focus":
             guard let control = arguments.optionalControl() else { throw LineError("focus takes #N") }
             command = .focus(control)
+        case "choose", "select":
+            guard let control = arguments.optionalControl() else { throw LineError("choose takes #N and an option") }
+            command = try .choose(control, arguments.quoted("choose #N"))
         case "open": command = try .open(OpenTarget.read(arguments.text("open")))
         case "wait":
             let ms = try arguments.integer()
@@ -76,6 +79,7 @@ extension AgentCommand {
         case "point", "circle", "highlight", "arrow":
             command = try .show(GuideMark.read(first.lowercased(), &arguments))
         case "calendar": command = try .calendar(CalendarStep.read(&arguments))
+        case "volume": command = try .volume(VolumeStep.read(&arguments))
         case "gmail": command = try .open(.gmail(GmailLink.read(&arguments)))
         case "ask":
             let question = try arguments.quoted("ask")
@@ -134,8 +138,9 @@ extension AgentCommand {
 
     /// Every command `parse` reads.
     static let names: Set<String> = [
-        "move", "click", "double", "drag", "scroll", "type", "press", "key", "focus", "open", "wait", "say", "ask",
-        "done", "point", "circle", "highlight", "arrow", "calendar", "gmail",
+        "move", "click", "double", "drag", "scroll", "type", "press", "key", "focus", "choose", "select", "open",
+        "wait", "say", "ask",
+        "done", "point", "circle", "highlight", "arrow", "calendar", "gmail", "volume",
     ]
 }
 

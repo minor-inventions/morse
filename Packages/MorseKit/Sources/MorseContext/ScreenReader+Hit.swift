@@ -128,6 +128,33 @@ extension ScreenReader {
         return Hit(role: secure ? kAXSecureTextFieldSubrole : role, label: label, window: window, pid: pid)
     }
 
+    /// The very element that has focus, to tell whether it's still the same one.
+    package struct Focus: Equatable, @unchecked Sendable {
+        // @unchecked: both are constants, and an AXUIElement may be used from any thread.
+        let element: AXUIElement
+        package let secure: Bool
+        /// The frame of the window it's in.
+        package let window: CGRect?
+
+        package init(_ element: AXUIElement, secure: Bool, window: CGRect? = nil) {
+            (self.element, self.secure, self.window) = (element, secure, window)
+        }
+        package static func == (a: Self, b: Self) -> Bool {
+            CFEqual(a.element, b.element) && a.secure == b.secure && a.window == b.window
+        }
+    }
+
+    package static func focusNow(pid: Int32) -> Focus? {
+        guard AXIsProcessTrusted(), pid != getpid() else { return nil }
+        let app = quick(AXUIElementCreateApplication(pid), within: 0.25)
+        guard let focused = element(app, kAXFocusedUIElementAttribute).map({ quick($0, within: 0.25) }),
+            let (_, secure) = kind(of: focused)
+        else { return nil }
+        return Focus(
+            focused, secure: secure,
+            window: self.element(focused, kAXWindowAttribute).flatMap { frame(of: quick($0, within: 0.25)) })
+    }
+
     /// The text in the focused element of the app with `pid`, untrimmed, or nil when it has
     /// none Accessibility can read. A password field's is never read.
     public static func focusedText(pid: Int32) -> String? {

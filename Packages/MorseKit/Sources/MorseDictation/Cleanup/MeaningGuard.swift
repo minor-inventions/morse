@@ -16,6 +16,10 @@ import MorseSpeech
 ///   one with fewer only after a correction ("don't, scratch that, do deploy"),
 ///   where the "no" or "don't" taken back is meant to go. "No no no" counts once,
 ///   so a repeat can be cut.
+/// - **Requests.** An unrelated "no" does not authorize dropping or
+///   rewriting an instruction. Check the whole reply against the spoken
+///   words or the independently verified correction.
+/// - **Quotes.** A correction must preserve the words in each quoted passage.
 /// - **Code.** In code places, keep the same tokens in order, including
 ///   repeats, even when the speech model spelled them right on its own.
 ///   A direct self-correction can replace a token with the next one.
@@ -24,6 +28,8 @@ public enum MeaningGuard {
     public enum Change: String, Sendable, Equatable {
         case numbers
         case negation
+        case request
+        case quotation
         case code
     }
 
@@ -36,10 +42,31 @@ public enum MeaningGuard {
         if !corrected, cleanedNumbers != saidNumbers { return .numbers }
         let saidNots = negations(in: said)
         let cleanedNots = negations(in: cleaned)
-        if cleanedNots > saidNots || (!corrected && cleanedNots < saidNots) { return .negation }
+        if cleanedNots > saidNots { return .negation }
+        if cleanedNots < saidNots {
+            guard corrected, keptNegations(from: said, to: cleaned, dropped: saidNots - cleanedNots) else {
+                return .negation
+            }
+        } else if corrected, saidNots > 0, CleanupGate.removedRetraction(from: said, to: cleaned) {
+            // Repeated "don't"s count once. Keeping one on the corrected action
+            // can reverse the instruction without changing the count.
+            guard CleanupGate.verifiesRetraction(from: said, to: cleaned) else { return .negation }
+        } else if !SpokenRepair.keepsDirectRequest(from: said, to: cleaned) {
+            return .request
+        }
+        if corrected, !keepsQuotes(from: said, to: cleaned) { return .quotation }
         if saidNots > 0, !keptWithout(from: said, to: cleaned, corrected: corrected) { return .negation }
         if Place.code.contains(place), !keptCode(from: said, to: cleaned, corrected: corrected) { return .code }
         return nil
+    }
+
+    /// A cue outside quotes cannot take back part of a quotation or
+    /// move the replacement into it. Compare each passage separately.
+    static func keepsQuotes(from said: String, to reply: String) -> Bool {
+        func words(_ quote: Substring) -> [String] {
+            tokens(quote.replacingOccurrences(of: "’", with: "'"))
+        }
+        return quotations(in: said).map(words) == quotations(in: reply).map(words)
     }
 
     /// "With" and "without" must stay in order even if the negation count is unchanged.

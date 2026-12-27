@@ -7,6 +7,8 @@ import MorseSearch
 /// turns run out.
 public struct AgentRun: Sendable {
     public let task: String
+    /// The user's own words, when `task` carries more (earlier requests).
+    let said: String
     public let planner: any Planner
     public let observer: any Observer
     public let executor: any CommandExecutor
@@ -17,7 +19,8 @@ public struct AgentRun: Sendable {
     public let released: ContinuousClock.Instant?
     /// `just live-do`'s record of each step in words; nil everywhere else.
     public let trace: LiveTrace?
-    /// A request `QuickCommand` reads ("open gmail") is opened at once, with no look or planner.
+    /// A request `QuickCommand` reads ("open gmail") is opened at once, with no look or planner, and one that
+    /// names a control ("click Reply") is pressed after the look (`NamedPress`).
     public let quick: Bool
     let richAnswer: Bool
     /// Read when a model is asked, not when the run starts: the list may still be on its way.
@@ -32,7 +35,8 @@ public struct AgentRun: Sendable {
     public static let mostText = 16_000
 
     public init(
-        task: String, planner: any Planner, observer: any Observer, executor: any CommandExecutor, turns: Int = 1,
+        task: String, said: String? = nil, planner: any Planner, observer: any Observer, executor: any CommandExecutor,
+        turns: Int = 1,
         log: StepLog? = nil, released: ContinuousClock.Instant? = nil, trace: LiveTrace? = nil, quick: Bool = true,
         appSearch: AppSearch? = nil, richAnswer: Bool = false, apps: @escaping Apps = { [] },
         showFiles: ShowFiles? = nil
@@ -40,6 +44,7 @@ public struct AgentRun: Sendable {
         self.apps = apps
         self.richAnswer = richAnswer
         self.task = task
+        self.said = said ?? task
         self.planner = planner
         self.observer = observer
         self.executor = executor
@@ -114,26 +119,35 @@ public struct AgentRun: Sendable {
         // The same, a `wait` after them or not: what the next look is compared with.
         var before: Sight?
         var lookedUp = quick ? calendarLookup() : nil  // A calendar question is looked up before the first call.
+        var byName = quick && !executor.answersOnly
         // If a reply races the last turn, either take it or tell the composer it was too late.
         while turn < turns || replies?.finishIfEmpty() == false {
             try Task.checkCancellation()
             turn += 1
             state.turn = turn
-            if let acted {
-                let settling = state.clock.now
-                await observer.settle(after: acted)
-                // Esc while it settled: no look after a stop.
-                try Task.checkCancellation()
-                state.mark(.settle, took: State.ms(state.clock.now - settling))
-            }
+            let stillLoading = try await state.settled(after: acted, observer)
             let looking = state.clock.now
-            let observation = try await observer.observe()
+            var looked = try await observer.observe()
+            looked.stillLoading = stillLoading
+            let observation = looked
             try Task.checkCancellation()
             let took = State.ms(state.clock.now - looking)
             if let before { state.compare(before, observation) }
             state.record(.observe, took: took) { [turn] in .observed(observation, turn: turn, at: $0, took: took) }
             let executor = self.executor
             Task { await executor.prepare(observation) }
+            if byName {
+                byName = false
+                switch try await state.pressNamed(said, on: observation) {
+                case .done(let ending): return ending
+                case .plan: break
+                case .lookAgain(let tally):
+                    acted = tally.settleTarget(observation)
+                    before = tally.changed ? observation : nil
+                    turn -= 1
+                    continue
+                }
+            }
             if case .some(let summary) = try await state.finishExpected(on: observation) { return .done(summary) }
             if let changes = replies?.take(), !changes.isEmpty {
                 corrections += changes
@@ -245,19 +259,6 @@ public struct AgentRun: Sendable {
         return Reply(outcome: outcome, tally: tally, cut: nil)
     }
 
-    /// What a line leaves the run to do.
-    enum Outcome: Equatable {
-        /// Read the reply's next line.
-        case next
-        /// `done`: the task is complete.
-        case finished(String?)
-        /// `ask`: the run waits on the user's answer, which comes as the next request.
-        case asked(String, [String])
-        /// A refused step, or a `done` the run doesn't believe yet: stop reading the reply and
-        /// look again.
-        case lookAgain
-    }
-
     /// The run's clock, steps and log as it goes.
     struct State {
         let run: AgentRun
@@ -331,6 +332,7 @@ public struct AgentRun: Sendable {
                 record(.unreadable) { .unreadable(line: text, error, at: $0) }
                 remember("(skipped an unreadable line: \(error.reason))")
                 tally.doubt = tally.doubt ?? "a line before it couldn't be read"
+                tally.strayed = true
                 if AgentCommand.meant(text) { tally.stale = tally.stale ?? "a step before it couldn't be read" }
                 return .next
             case .command(let command, let text):

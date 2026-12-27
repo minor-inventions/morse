@@ -50,6 +50,7 @@ Out of scope: someone with physical access to an unlocked Mac, and macOS itself.
 | 9 | Dependencies | Low | High | Release builds use exactly the committed pins |
 | 10 | The release keys | Medium | High | The keys live only in a GitHub environment only `main` can use, and `main` takes changes only through PRs; no Mac holds them |
 | 11 | The assistant: Do it sends the screen to a model and acts | Medium | Medium | Built with the limits in section 11 |
+| 12 | Coding agents' local messages | Low | Low | Built with the limits in section 12 |
 
 ## 1. Accessibility and input monitoring
 
@@ -618,7 +619,7 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   app it works in (the front app, or the app its last `open` opened), never a secure field's
   name or value, and sends both with the request and steps to the assistant's model. With them go the title of the
   window the user asked from, the text beside controls that share a name, or lack one like others of their kind, and the names of controls and
-  text that appeared or went after each step; the rest of the window's text is read and compared only on this Mac. The names of up to 60
+  text that appeared or went after each step, and the options of a menu it tried to pick from (up to 30); the rest of the window's text is read and compared only on this Mac. The names of up to 60
   installed apps go too, without Apple's own (`AppNames.swift`), here and with a text answer. They tell the provider what
   the user has installed. An app chooses its own name, so names over 40 characters are left out. Nothing
   is captured between requests or while a password is in front. The first look waits for local routing after transcription.
@@ -690,6 +691,11 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   value after typing. A failed check discards the rest of that reply. In Background
   mode a click, keystroke or other unverified input blocks `done` until the planner
   receives a new observation. The planner judges the outcome and can be wrong.
+  A request that is only a press and one control's whole name skips the planner
+  (`NamedPress.swift`): the words are the user's, but the name is matched against untrusted
+  labels, so a page can name its own control to match. The same words elsewhere in the window,
+  an incomplete read, or something else showing where the control is, send the request to the planner. The press goes through the same gate,
+  and the run ends without a second observation.
   Each command still goes through the gate. Before every step that could commit (a
   click or press on anything but a click into a text field, Return outside a search field,
   Space, Delete, a shortcut outside the everyday ones, typing outside a text field or ending
@@ -704,7 +710,10 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   `morseInputTag`) takes over. Drive's keys go only to the app worked in while it's in front, posted to its process so
   Morse's own hotkeys (Esc, its keys) never take one as the user's. Background mode posts
   through the pinned, verified Cua Driver (ADR 0091); a lost answer after input ends the run
-  and the input is never resent. Logs keep step names and milliseconds only.
+  and the input is never resent. Morse itself puts the cursor in an app's own text and picks from a
+  pop-up's menu, through Accessibility. When the driver can't tell which window takes keys, Morse
+  sends them to the front app's process, or has the driver send them to the app's front window, only
+  while the same element has focus, it isn't a password field and no system prompt shows. Logs keep step names and milliseconds only.
 - *OpenRouter routing.* The account can allow Safety Retention even with `provider.zdr`.
   Morse intersects the model catalog with `/endpoints/zdr`, allowing only tags with
   explicit `safety_retention: false` and excluding broader tags that match an unsafe
@@ -728,6 +737,48 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   Computer control keeps three exchanges from the last 10 minutes. During the
   current run the planner can see its own earlier commands, including text it asked
   Morse to type.
+
+## 12. Coding agents' local messages
+
+Added 2026-12-26 (ADR 0093). Coding agents' hooks run `Morse.app/Contents/Helpers/morse-notify`,
+which tells the running app a session is done or needs you over a Unix domain socket.
+
+**What could go wrong.** Another program running as the user sends fake messages: the dot turns
+orange for a session that isn't waiting. A program running as another user can't connect: the
+socket sits in the user's own Darwin folder (`/var/folders/…/0/<Morse or Morse Dev>/`), that
+folder is 0700 and checked to be the user's and not a link, the socket 0600, and `SignalListener` checks the caller's user id. The
+messages could be a way in if Morse acted on them, so it doesn't: a destination is an app from
+a fixed list, a T3 Code thread id checked against T3's pattern, or a folder, and Morse never
+opens a URL or runs a command it's sent (`AgentSignal(wire:)` refuses any other field). A
+flood is capped at 16 sessions, and a caller that connects and never writes is cut off after
+200 ms. The hook's JSON holds the agent's last reply, a tool's input and output (PostToolUse)
+and the transcript's path; the helper reads four fields, plus whether `agent_id` is there, and
+copies none of the rest (`HookInputTests`, `PostToolUseTests`).
+
+**Going back** (added 2026-12-26). A click acts on a destination, so a faked message decides
+where the click goes, within limits: `GoingBack` builds T3 Code's link from T3 Code's own
+environment id (`~/.t3/userdata/environment-id`, which must be a UUID) and a thread id that
+passes a stricter check than the wire's (`%` only in a `%XX` escape, no leading dot, no `/`,
+`\`, `?` or `#` once decoded), escapes it as one path segment, and opens it only with T3 Code's
+app, so another app that claims `t3code://` never gets it. Any other destination brings forward
+an app from `AgentSignal.KnownApp` by bundle id, raising its window through Accessibility; a
+folder only chooses among that app's windows. The worst a fake can do is open a T3 Code thread
+or bring a listed app forward when the user clicks (`GoingBackTests`). Choosing the window and
+clearing on focus read other apps' window titles and `AXDocument`; they're compared and dropped,
+never kept or logged.
+
+**Setup** (added 2026-12-26). Settings → Coding agents writes the hooks into
+`~/.claude/settings.json` and `~/.codex/hooks.json`: commands those tools then run. Morse writes
+only its own fixed command with the running app's helper path, shell-quoted
+(`AgentHooks.shellQuoted`), and nothing from a message or another file. It never writes a file
+that doesn't parse, follows a link to the real file instead of replacing the link, writes
+through a temporary file in the same folder and renames it, keeps the file's permissions (0600,
+in a 0700 folder, for one it creates), and refuses to write if the file changed after it read
+it. The one backup, made before the first Connect, is 0600 because the settings can hold keys
+in `env`. Codex's `config.toml` is only read, for the hooks' trust (`AgentHookFilesTests`).
+
+**Likelihood** low (a program already running as the user has easier targets); **impact** low
+(a wrong dot). Open: none.
 
 ## The privacy promise, checked against the code
 

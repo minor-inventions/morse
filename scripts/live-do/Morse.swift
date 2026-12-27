@@ -113,10 +113,12 @@ func launch(_ app: String, settings: [String] = []) {
 /// didn't, as with history on or an older build.
 func startFresh(alone: Bool) -> Bool {
     let since = Date()
-    DistributedNotificationCenter.default().postNotificationName(
-        .init("fyi.savi.morse.live-test.fresh"), object: alone ? "alone" : nil, userInfo: nil, deliverImmediately: true)
+    // Asked again each time: on a busy Mac Morse can be slow to hear it, and its log slow to show it did.
     for _ in 0..<10 {
-        sleep(ms: 300)
+        DistributedNotificationCenter.default().postNotificationName(
+            .init("fyi.savi.morse.live-test.fresh"), object: alone ? "alone" : nil, userInfo: nil,
+            deliverImmediately: true)
+        sleep(ms: 1000)
         if !morseLog(containing: "live test: started fresh", since: since).isEmpty { return true }
     }
     return false

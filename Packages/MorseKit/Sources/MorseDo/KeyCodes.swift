@@ -50,6 +50,11 @@ public enum KeyCodes {
         }
         let key = aliases[last] ?? last
         guard codes[key] != nil else { return nil }
+        // Windows' keys for the two ends of a text. On a Mac they do nothing, and the ends are ⌘↑ and ⌘↓.
+        if key == "home" || key == "end", held.contains(.command) || held.contains(.control) {
+            held.removeAll { $0 == .control || $0 == .command }
+            return KeyChord(held + [.command], key == "home" ? "up" : "down")
+        }
         return KeyChord(held, key)
     }
 }

@@ -1,6 +1,7 @@
 import AVFoundation
 import AppKit
 import Carbon
+import MorseAgentWaiting
 import MorseAudio
 import MorseContext
 import MorseCore
@@ -48,6 +49,7 @@ final class AppModel {
     var status = "Getting ready…"
     /// Dictation and the popover share a week of history, read back at launch.
     var historyUpdateFailures = 0
+    let historyWriter = HistoryWriter()
     @ObservationIgnored var historyExpiry: Task<Void, Never>?
     var suggestedSpelling: FollowUp.Spelling?
     var recent = RecentDictations() {
@@ -182,6 +184,16 @@ final class AppModel {
         var liveTestAlone = false
     #endif
     let log = Log.make("app")
+    /// Coding-agent sessions that told Morse they're done or need you. Memory only.
+    var agentsWaiting = Waiting()
+    @ObservationIgnored var agentListener: SignalListener?
+    /// Settings → Coding agents: the hooks that send those signals.
+    let agentHooks = AgentHookSetup(files: AgentHookFiles(helper: AgentHookFiles.helper()))
+    @ObservationIgnored var agentExpiry: Task<Void, Never>?
+    /// Notices an agent's app coming forward on its own, to clear what it shows.
+    @ObservationIgnored var agentActivation: NSObjectProtocol?
+    /// The front app's focused-window changes, while a session waits in it.
+    @ObservationIgnored var agentWindowWatch: FocusedWindowWatch?
 
     init() {
         let testing = AppDefaults.snapshotting || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"
@@ -240,6 +252,7 @@ final class AppModel {
             if !enabled { self?.fileWindow.close() }
         }
         if active { localFiles.startWatching() }
+        if active { listenForAgents() }
         localFiles.refreshIfIdle()
         Task { await library.refresh() }
         keyMonitor.onControl = { [weak self] down in self?.doing.key(down: down) }
