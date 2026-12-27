@@ -75,6 +75,7 @@ public struct AccessibilityControls: ControlActing {
         guard let control = observation.control(number) else { return false }
         let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
         return try await ScreenReader.isOnTop(try handle(number, observation), at: middle)
+            && observation.handles?.isEnabled(number) == true
     }
 
     public func focus(_ number: Int, in observation: Sight) async throws {

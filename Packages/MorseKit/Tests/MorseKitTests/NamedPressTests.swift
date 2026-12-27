@@ -83,6 +83,15 @@ import Testing
         #expect(NamedPress.control("click ok", on: Self.sight([("button", "OK"), ("link", "OK")])) == nil)
     }
 
+    @Test("\"Yes please\" is a button of that name or a polite \"Yes\"; with both, the planner's")
+    func please() {
+        #expect(NamedPress.control("click yes please", on: Self.sight([("button", "Yes")]))?.number == 1)
+        #expect(NamedPress.control("click yes please", on: Self.sight([("button", "Yes please")]))?.number == 1)
+        let both = Self.sight([("button", "Yes"), ("button", "Yes please")])
+        #expect(NamedPress.control("click yes please", on: both) == nil)
+        #expect(NamedPress.control("press delete please", on: Self.sight([("button", "Delete")])) == nil)
+    }
+
     @Test("A name too long to be read whole is the planner's")
     func clipped() {
         let long = "Quarterly report " + String(repeating: "x", count: 62) + "…"
@@ -147,12 +156,18 @@ import Testing
         let covered: Mutex<Bool>
         var isLive: Bool { true }
         var reachesBehind: Bool { true }
-        init(refuses: Bool = false, answersOnly: Bool = false, covered: Bool = false) {
-            (self.refuses, self.answersOnly) = (refuses, answersOnly)
+        let shownOnce: Bool
+        init(refuses: Bool = false, answersOnly: Bool = false, covered: Bool = false, shownOnce: Bool = false) {
+            (self.refuses, self.answersOnly, self.shownOnce) = (refuses, answersOnly, shownOnce)
             self.covered = Mutex(covered)
         }
 
-        func shows(_ number: Int, on observation: Sight) async throws -> Bool { covered.withLock { !$0 } }
+        func shows(_ number: Int, on observation: Sight) async throws -> Bool {
+            covered.withLock { covered in
+                defer { covered = covered || shownOnce }
+                return !covered
+            }
+        }
 
         func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
             if refuses, case .pressControl = command { throw StepRefusal("#1 changed since the picture: look again") }
@@ -216,6 +231,18 @@ import Testing
         #expect(try await run.run { _ in } == .done("Asked"))
         #expect(!hands.ran.withLock { $0.contains(.pressControl(4)) })
         #expect(planner.asked.withLock { $0.count } == 1)
+    }
+
+    @Test("One that was covered or turned off while the gate let it through at once isn't pressed")
+    func coveredInGate() async throws {
+        let hands = Hands(shownOnce: true)
+        let gate = SafetyGate(decisions: Decisions(model: nil), targets: Nothing())
+        let executor = GatedExecutor(hands, gate: gate) { _ in true }
+        let planner = ScriptedPlanner(pieces: ["done \"Asked\"\n"])
+        let run = AgentRun(
+            task: "click reply", planner: planner, observer: FixedObserver(Self.mail), executor: executor)
+        #expect(try await run.run { _ in } == .done("Asked"))
+        #expect(!hands.ran.withLock { $0.contains(.pressControl(1)) })
     }
 
     @Test("A control that moved before it was pressed gets a new look")

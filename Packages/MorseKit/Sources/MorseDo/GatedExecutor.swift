@@ -46,12 +46,13 @@ public struct GatedExecutor: CommandExecutor {
         case .go: break
         case .confirm(let confirmation):
             try await countdown(confirmation)
-            if NamedPress.pressing, case .pressControl(let number) = command,
-                try await !inner.shows(number, on: observation)
-            {
-                throw StepRefusal("something came up over #\(number): look again")
-            }
         case .refuse(let why): throw StepRefusal(why)
+        }
+        // The gate can take seconds, and nobody else saw the screen for this press.
+        if NamedPress.pressing, case .pressControl(let number) = command,
+            try await !inner.shows(number, on: observation)
+        {
+            throw StepRefusal("#\(number) was covered or turned off since the picture: look again")
         }
         // Stopped while the gate waited: nothing is posted.
         try Self.stillWanted()

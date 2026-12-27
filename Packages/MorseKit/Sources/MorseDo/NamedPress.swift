@@ -5,7 +5,7 @@ import MorseContext
 /// that is nothing but a press word and the whole name of exactly one control on screen counts.
 /// Anything else (two that fit, a description, a second step) is left to the planner.
 enum NamedPress {
-    /// While one is pressed: nobody saw the screen for it but Morse, so it must still show after a countdown.
+    /// While one is pressed: nobody saw the screen for it but Morse, so it must still show once the gate is done.
     @TaskLocal static var pressing = false
 
     static let verbs: Set<String> = ["click", "press", "tap", "hit"]
@@ -51,7 +51,8 @@ enum NamedPress {
         var words = words(request)
         if words.first == "please" { words.removeFirst() }
         if words.count > 2, ["can", "could"].contains(words[0]), words[1] == "you" { words.removeFirst(2) }
-        if words.last == "please" { words.removeLast() }
+        let polite = words.last == "please"
+        if polite { words.removeLast() }
         guard let verb = words.first, verbs.contains(verb) else { return nil }
         words.removeFirst()
         var names = [words]
@@ -61,6 +62,8 @@ enum NamedPress {
         }
         // "Press delete" is the key; "press the delete button" isn't.
         guard !words.isEmpty, verb == "click" || words.count > 1 || !isKey(words[0]) else { return nil }
+        // "Click yes please" is "Yes" said politely, or "Yes please".
+        if polite { names += names.map { $0 + ["please"] } }
         return names.map { Reading(name: $0) }
             + names.compactMap { name in
                 guard name.count > 1, let roles = name.last.flatMap({ kinds[$0] }) else { return nil }
