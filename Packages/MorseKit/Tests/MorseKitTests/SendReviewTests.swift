@@ -160,7 +160,7 @@ extension SendReviewTests {
 
     @Test("A new draft or unreadable field blocks a multiline edit without a write", arguments: [true, false])
     func staleEdit(unreadable: Bool) async throws {
-        let fake = FakeApp(silent: unreadable ? [.value: 1] : [:])
+        let fake = FakeApp(textAreaNumber: 2, silent: unreadable ? [.value: 1] : [:])
         var sight = FakeApp.sight()
         sight.app = "Mail"
         let field = sight.controls[1]
@@ -173,7 +173,7 @@ extension SendReviewTests {
 
     @Test("A multiline draft is set once, with no Return or fallback", arguments: [true, false])
     func body(accepted: Bool) async throws {
-        let fake = FakeApp(setting: accepted ? .late(0) : .refused)
+        let fake = FakeApp(setting: accepted ? .late(0) : .refused, textAreaNumber: 3)
         var sight = FakeApp.sight()
         sight.app = "Mail"
         let field = sight.controls[2]
