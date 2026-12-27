@@ -50,7 +50,7 @@ extension PillPanel {
         if changed { model.idle = idle }
     }
 
-    /// Heavy lids from 23:00 to 05:00: `SpecialDays` says when the hour passes, twice a day.
+    /// The sleepy lid from 23:00 to 05:00: `SpecialDays` says when the hour passes, twice a day.
     private func watchLateHours() {
         withObservationTracking {
             _ = SpecialDays.shared.lateNight

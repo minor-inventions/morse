@@ -301,11 +301,15 @@ Morse is only ever in one place. A take that began in the notch stays there unti
   The day comes from `MorseShell/SpecialDay.swift` (tested), looked at on launch and when macOS
   says the day, clock or time zone changed. `MORSE_SPECIAL_DAY=newYear` forces it in Debug, and
   `just snapshots .build/hat --here MORSE_SNAPSHOT_HAT=1` captures it.
-- From 23:00 to 05:00 by the Mac's clock, the awake face in the idle tab has heavy lids: open eyes
-  at 60% of their height, with the widening still on top, settling 1.4× slower (98 ms) and blinking
-  1.3× less often (the first blink as soon as ever). Nothing else moves. When the hour passes the
-  lids change over one 1.2 s ease; with Reduce Motion they're just heavy, eyes centred. Asleep still
-  closes to the same lines, and the hat wears fine with it. The hours come from
+- From 23:00 to 05:00 by the Mac's clock, the awake face in the idle tab looks sleepy: a flat
+  upper lid covers the top 40% of each eye, which keeps its width and its round bottom. A uniformly
+  smaller eye read as beady, not sleepy. Coming close still widens the eyes and lifts the lid by
+  half (he perks up); a blink shuts what the lid leaves open and reopens to it. The eyes settle
+  1.4× slower (98 ms) and blink 1.3× less often (the first blink as soon as ever). Nothing else
+  moves. When the hour passes the lid line moves over one 1.2 s ease; with Reduce Motion the lid
+  is just down, eyes centred. In the tab each eye is a capsule layer inside a clip framed on its
+  open part, so the lid costs no path or SwiftUI work. Asleep still closes to the same lines, and
+  the hat wears fine with it. The hours come from
   `MorseShell/LateHours.swift` (tested); `SpecialDays` sets one timer for the next 23:00 or 05:00
   and sets it again on wake and on day, clock or time-zone changes. `MORSE_LATE_NIGHT=1` (or `0`)
   forces it in Debug, and `just snapshots .build/late --here MORSE_SNAPSHOT_LATE=1` captures it.
