@@ -123,12 +123,20 @@ struct Suite {
         let saved = Bundle(path: app)?.bundleIdentifier.map(Saved.init) ?? Saved("fyi.savi.morse.dev")
         let used = decider ?? saved["decisionModel"] ?? "off"
         let mode = drive || saved["doDriveMode"] == "1" ? "Drive" : "Background"
-        launch(
-            app,
-            settings: ["-keepHistory", "<false/>"] + (decider.map { ["-decisionModel", $0] } ?? [])
-                + (drive ? ["-doDriveMode", "YES"] : []) + (screenOnly ? ["-doAppControls", "NO"] : [])
-                + (effort.flatMap { saved.effortArguments($0) } ?? []))
+        let settings =
+            ["-keepHistory", "<false/>"] + (decider.map { ["-decisionModel", $0] } ?? [])
+            + (drive ? ["-doDriveMode", "YES"] : []) + (screenOnly ? ["-doAppControls", "NO"] : [])
+            + (effort.flatMap { saved.effortArguments($0) } ?? [])
+        launch(app, settings: settings)
         defer { finish() }
+        /// Nothing said before: by asking Morse, or when it doesn't answer (a request it can't end, a window
+        /// that hangs) by starting it again.
+        func clears(for task: Task) -> Bool {
+            if startFresh(alone: task.page != nil) { return true }
+            print("Morse didn't clear its last request: starting it again.")
+            launch(app, settings: settings)
+            return startFresh(alone: task.page != nil)
+        }
         print(
             "Suite: \(tasks.count)\(held ? " held-out" : "") tasks × \(runs) runs, decision model: \(used), \(mode) mode"
                 + (effort.map { ", effort \($0)" } ?? ""))
@@ -142,17 +150,15 @@ struct Suite {
             for task in tasks {
                 stopped = Self.blocked()
                 if stopped != nil { break suite }
-                guard startFresh(alone: task.page != nil) else {
-                    print("Morse didn't clear its last request, so tasks would leak into each other. Build it again.")
-                    return false
+                guard clears(for: task) else {
+                    stopped = "Morse didn't clear its last request, even started again. Build it again."
+                    break suite
                 }
                 var result = one(task, attempt: attempt, server: server)
                 // Swamped part way: once more when there's room, and only that run counts.
                 if Load.now > Load.most {
                     stopped = Self.blocked()
-                    if stopped == nil, !startFresh(alone: task.page != nil) {
-                        stopped = "Morse didn't clear its last request"
-                    }
+                    if stopped == nil, !clears(for: task) { stopped = "Morse didn't clear its last request" }
                     if stopped != nil { break suite }
                     print("\(held ? "a task" : task.id): again, the Mac was too busy")
                     result = one(task, attempt: attempt, server: server)
