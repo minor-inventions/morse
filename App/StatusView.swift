@@ -74,11 +74,12 @@ struct StatusView: View {
                         model.confirmCapture()
                     }
                 }
-                // Agents waiting, until the idle face shows them: each row clears its session.
+                // Agents waiting, until the idle face shows them: each row goes back to its
+                // session and clears it, as a click on the face will.
                 ForEach(model.agentsWaiting.items) { item in
                     MenuItem(
                         "\(item.state == .needsYou ? "Needs you" : "Done"): \(item.tool) · \(item.folderName ?? "no folder")"
-                    ) { model.clearAgent(item.key) }
+                    ) { model.openWaitingAgent(item.key) }
                 }
             #endif
             MenuItem("Settings…", shortcut: "⌘,") { MainWindow.openSettings(with: openWindow) }

@@ -62,7 +62,7 @@ public struct Waiting: Equatable, Sendable {
     public mutating func receive(_ signal: AgentSignal, at now: Date) -> Bool {
         let key = Key(signal)
         let old = items.firstIndex { $0.key == key }
-        guard signal.state != .clear, signal.state != .ended else {
+        guard signal.state == .done || signal.state == .needsYou else {
             guard let old, signal.state == .clear || items[old].state == .needsYou else { return false }
             items.remove(at: old)
             if arrival?.item.key == key { arrival = nil }

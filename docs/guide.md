@@ -1109,7 +1109,7 @@ release, and Settings will add these hooks for you. Until then you can add them 
 the file first.
 
 **Claude Code** (also Claude sessions in T3 Code): add this to `~/.claude/settings.json`. If
-the file already has a `"hooks"` section, add these four events to it.
+the file already has a `"hooks"` section, add these five events to it.
 
 ```json
 {
@@ -1121,6 +1121,8 @@ the file already has a `"hooks"` section, add these four events to it.
     "UserPromptSubmit": [{ "hooks": [{ "type": "command", "timeout": 5,
       "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool claude || true" }] }],
     "SessionEnd": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool claude || true" }] }],
+    "PostToolUse": [{ "hooks": [{ "type": "command", "timeout": 5,
       "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool claude || true" }] }]
   }
 }
@@ -1128,7 +1130,10 @@ the file already has a `"hooks"` section, add these four events to it.
 
 Stop means the session is done, a permission prompt or a question means it needs you, your
 next message takes it off the list, and closing the session takes away a question it was still
-asking. Claude Code picks up the change in sessions already running.
+asking. PostToolUse runs after each tool the agent uses, so once you approve a prompt and the
+tool runs, the session stops needing you (a subagent's tools don't count: one working in the
+background mustn't clear a question the main agent is still asking). Claude Code picks up the
+change in sessions already running.
 
 **Codex** (the CLI and the app): create `~/.codex/hooks.json`.
 
@@ -1156,11 +1161,32 @@ itself, from the project's folder:
 /Applications/Morse.app/Contents/Helpers/morse-notify --tool cursor --state done
 ```
 
-`--state` is `done`, `needsYou`, `clear` (working again) or `ended` (closed);
+`--state` is `done`, `needsYou`, `clear` (working again), `ended` (closed) or `answered`
+(what it asked about was answered: "needs you" goes, "done" stays);
 `--session <id>` keeps two sessions in the same folder apart. The helper prints nothing,
-always succeeds, takes about 5 ms and does nothing when Morse isn't running, so a hook never
-gets in your agent's way. If you delete Morse, the `[ -x … ]` check makes the hooks above do
+always succeeds, takes about 5 ms (under 8 ms with a megabyte of tool output after
+PostToolUse) and does nothing when Morse isn't running, so a hook never gets in your agent's way. If you delete Morse, the `[ -x … ]` check makes the hooks above do
 nothing; remove them when you like.
+
+**Going back.** Clicking a waiting session (for now, its row in the menu bar popover of a Debug
+build; the idle face will take the click) takes you to it and takes it off the list. It doesn't
+start the mic: press ⌥Space to answer.
+
+- **T3 Code:** opens that exact thread. Codex sessions inside T3 Code don't say which thread
+  they're in, so T3 Code just comes forward.
+- **Terminal:** comes forward with the window showing the session's folder on top. If that
+  session is in a tab behind another, or no window shows the folder, Terminal just comes forward.
+- **iTerm2, Ghostty, VS Code, Cursor:** the same way, by the window's folder or a title naming
+  it, else the app comes forward. Not yet tried on a Mac that has them.
+- **Codex and Claude apps, Warp, Zed:** the app comes forward.
+
+Morse picks the window through Accessibility, which it already has for pasting; no new
+permission, and no Automation prompt.
+
+A finished session also leaves the list when you go to it yourself: when its app comes to the
+front showing a window with its folder, or you switch to that window inside the app. A session
+that needs you stays until you answer it, and a T3 Code thread stays until you click it or send
+it a message, since T3 Code's window doesn't say which thread is open.
 
 ## Privacy
 
@@ -1263,15 +1289,18 @@ reaches the assistant model as any screen does. The search words and drafts neve
 Morse's logs or step timings.
 
 **Coding agents.** With the [agents waiting](#agents-waiting) hooks added, Claude Code or Codex
-runs Morse's helper when a session stops, asks for permission, gets your next message or closes.
-The tool hands the helper what it knows about that moment, including its last reply and the
-path to the session's transcript. The helper keeps only the tool's name, the session's id,
+runs Morse's helper when a session stops, asks for permission, gets your next message, finishes
+running a tool or closes. The tool hands the helper what it knows about that moment, including
+its last reply, a tool's input and output, and the path to the session's transcript. The helper keeps only the tool's name, the session's id,
 whether it's done or needs you, the session's folder, and which app or T3 Code thread it runs
 in. It drops the rest and never opens the transcript. It passes that to Morse through a
 connection only your Mac account can reach (a socket in your account's private system folder,
 `/var/folders/…/0/Morse/waiting.sock`). Morse keeps the list in memory, never saves it, and
 logs only how many sessions are waiting. None of it leaves the Mac. Morse never opens a link or
-runs a command that arrives this way.
+runs a command that arrives this way: when you click a session, it builds T3 Code's link itself
+and hands it only to T3 Code, or brings forward an app from a fixed list. To pick that app's
+window, and to notice you've gone to it yourself, it reads the titles and folders of that
+app's windows through Accessibility at that moment, and keeps none of them.
 
 **The provider's prompt cache.** A provider can keep the start of a recent request in a
 short-lived cache, so the next request that starts the same way gets an answer sooner. OpenAI
