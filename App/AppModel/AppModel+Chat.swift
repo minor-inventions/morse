@@ -1,3 +1,4 @@
+import Foundation
 import MorseDo
 import MorseShell
 
@@ -83,6 +84,13 @@ extension AppModel {
         showPill()
     }
 
+    func decideSend(_ id: UUID, sending: Bool) {
+        guard doing.session.pendingReview?.id == id else { return }
+        if !sending { return doing.session.escape() }
+        guard doing.takesRequests, pill.draft.text.isEmpty else { return }
+        doing.session.approve(id)
+    }
+
     /// The draft remembers which task was running when the user started replying.
     /// Never fall through to a new request on a late send.
     func sendChat(_ text: String, answering: Bool = false) {
@@ -93,7 +101,13 @@ extension AppModel {
         }
         switch pill.draft.destination {
         case .reply(let id):
-            guard doing.reply(text, to: id) else { return pill.tooLate() }
+            switch doing.session.answerReview(text, to: id) {
+            case .handled: break
+            case .correction:
+                guard let run = doing.session.runningID, doing.reply(text, to: run) else { return pill.tooLate() }
+            case .stale:
+                guard doing.reply(text, to: id) else { return pill.tooLate() }
+            }
             pill.clearDraft()
         case .newRequest:
             guard !doing.session.phase.isRunning else { return pill.tooLate() }

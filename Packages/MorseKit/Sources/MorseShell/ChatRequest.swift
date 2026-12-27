@@ -133,14 +133,15 @@ extension Chat {
             return true
         }
 
-        /// A step, and the phase it was carried out in: allowing a countdown is what may have sent mail.
-        public mutating func step(
-            _ words: String, progress: AgentSession.ChatProgress?, during phase: AgentSession.Phase
-        ) {
+        public mutating func attemptedSend(in app: String) {
             guard isRunning else { return }
-            if case .confirming(let countdown) = phase, StepWords.isGoingAhead(words), Recovery.mailSend(countdown) {
-                triedToSend = true
-            }
+            triedToSend = app == "Mail"
+            let words = StepWords.goingAhead("Send")
+            turn.record(words, progress: .step(words))
+        }
+
+        public mutating func step(_ words: String, progress: AgentSession.ChatProgress?) {
+            guard isRunning else { return }
             turn.record(words, progress: progress)
         }
 

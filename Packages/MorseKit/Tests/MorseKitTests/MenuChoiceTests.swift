@@ -64,7 +64,7 @@ import Testing
         }
 
         /// Runs the line behind the gate, and says what it waited for.
-        func run(_ line: String) async throws -> (effect: String, waited: String?) {
+        func run(_ line: String, question: Bool = false) async throws -> (effect: String, waited: String?) {
             let kept = AppControls.Handles()
             kept.keep(Self.element(Self.opener), as: 1, pid: 42)
             let sight = Sight(app: "Shop", pid: 42, controls: [button], handles: kept)
@@ -72,14 +72,24 @@ import Testing
             let mac = MacExecutor(
                 input: FakeApp(behind: true), controls: AccessibilityControls(calls: calls), windows: FakeApp(),
                 targets: FakeApp(), front: { 42 }, prompted: { false }, say: { _ in })
-            let gated = GatedExecutor(mac, gate: SafetyGate(decisions: Decisions(model: nil), targets: FakeApp())) {
+            var gated = GatedExecutor(mac, gate: SafetyGate(decisions: Decisions(model: nil), targets: FakeApp())) {
                 ask in
                 waited.withLock { $0 = ask.target }
                 return true
             }
+            gated.answersOnly = question
             let effect = try await gated.perform(try AgentCommand.parse(line), on: sight)
             return (effect, waited.withLock { $0 })
         }
+    }
+
+    @Test("Even a permissive countdown cannot authorize a read-only Resend", arguments: ["Resend", "Résend"])
+    func readOnly(option: String) async throws {
+        let popup = Popup(["Resend"])
+        await #expect(throws: StepRefusal.self) {
+            try await popup.run("choose #1 \"\(option)\"", question: true)
+        }
+        #expect(popup.state.withLock { $0.posted.isEmpty })
     }
 
     private static let sorts = ["Featured", "Price: low to high", "Price: high to low"]
@@ -157,16 +167,17 @@ import Testing
     @Test("A button that isn't a pop-up is never pressed for a menu")
     func notMenu() async throws {
         let send = Popup(["Newest first"], on: ("button", "Send"))
-        await #expect(throws: StepRefusal("#1 isn't a pop-up button")) {
+        await #expect(throws: SendResult.manual) {
             try await send.run(#"choose #1 "Newest first""#)
         }
         #expect(send.state.withLock { $0.posted.isEmpty })
     }
 
-    @Test("A page's Send that opens a menu waits on the countdown, whatever the option")
+    @Test("An unverifiable Send menu is left to the user")
     func opener() async throws {
         let send = Popup(["Newest first"], on: ("pop-up button", "Send"))
-        #expect(try await send.run(#"choose #1 "Newest first""#).waited == "Send: Newest first")
+        await #expect(throws: SendResult.manual) { try await send.run(#"choose #1 "Newest first""#) }
+        #expect(send.state.withLock { $0.posted.isEmpty })
     }
 
     @Test("A pop-up that became something else while the browser described it isn't pressed")

@@ -15,7 +15,11 @@ extension DoCoordinator {
         case .listen:
             log.info("key down")
             let refused = listen()
-            guard !mic.recording else { return getReady() }
+            guard !mic.recording else {
+                if answeringReview == nil { getReady() } else { refresh() }
+                return
+            }
+            answeringReview = nil
             // Nothing to listen with, or nothing it may do: the take ends with the press, and
             // an earlier take still being transcribed goes with it.
             _ = take.drop()
@@ -27,10 +31,20 @@ extension DoCoordinator {
         case .finish(let held):
             log.notice("key up: held \(Int((held / .milliseconds(1)).rounded()), privacy: .public) ms")
             mic.finish()
+            if answeringReview != nil { refresh() }
         case .drop:
+            answeringReview = nil
             mic.cancel()
+            refresh()
             session.cancelListening()
         case .run(let task, let released):
+            if let review = answeringReview {
+                answeringReview = nil
+                if case .correction = session.answerReview(task, to: review), let run = session.runningID {
+                    _ = reply(task, to: run)
+                }
+                return refresh()
+            }
             start(task, released: released)
         case .fail(let why):
             let diagnostics = model?.diagnostics
@@ -43,7 +57,9 @@ extension DoCoordinator {
             case .recognition: diagnostics?.signal(.assistant, .transcribe, .failed)
             }
             mic.cancel()
+            answeringReview = nil
             session.couldNotStart(why.line)
+            refresh()
         }
     }
 
@@ -51,9 +67,11 @@ extension DoCoordinator {
     /// the assistant has it).
     private func listen() -> Refusal? {
         guard let model, model.phase != .listening, model.phase != .working else { return nil }
-        clearForRequest(model)
-        // Spoken, it isn't the chat's: the chat stays down.
-        model.chatFollowsRun = false
+        answeringReview = session.pendingReview?.id
+        if answeringReview == nil {
+            clearForRequest(model)
+            model.chatFollowsRun = false
+        }
         guard let engine = model.speechModels.engine else {
             model.diagnostics.signal(.assistant, .modelLoad, .unavailable)
             return Refusal("The speech model isn't ready yet")
@@ -63,7 +81,7 @@ extension DoCoordinator {
             if model.micAccess == .notAsked { Task { await model.askForMic() } }
             return Refusal("Allow the microphone in System Settings")
         }
-        if let refused = ready(model, computer: false) { return refused }
+        if answeringReview == nil, let refused = ready(model, computer: false) { return refused }
         var source: any AudioSource = Microphone()
         #if DEBUG || LIVE_TEST
             if let played = model.takeLiveTestFeed() {
@@ -81,7 +99,7 @@ extension DoCoordinator {
             switch event {
             case .partial(let text): if case .held = take.state { session.listening(text) }
             case .finished(let result):
-                if case .success(let words) = result { liveTrace()?.heard(words) }
+                if answeringReview == nil, case .success(let words) = result { liveTrace()?.heard(words) }
                 follow(take.heard(result))
             case .tooLong: follow(take.tooLong())
             }

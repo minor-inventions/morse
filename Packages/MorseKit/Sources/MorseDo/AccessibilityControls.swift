@@ -118,6 +118,11 @@ public struct AccessibilityControls: ControlActing {
     /// place, and Cua Driver, seeing it there, sent only a space and a delete: a blank field.
     public func set(_ number: Int, to text: String, in observation: Sight) async throws -> SetOutcome {
         let element = try handle(number, observation)
+        if let control = observation.control(number), SafetyGate.valueOnly(control, text: text) {
+            guard try fieldValue(element, number: number) == (control.value ?? "") else {
+                throw StepRefusal("The draft changed or couldn't be read. Look again before editing.")
+            }
+        }
         try GatedExecutor.stillWanted()
         let read = { calls.value(element, kAXValueAttribute) as? String }
         switch Delivery(calls.set(element, kAXValueAttribute, text as CFString)) {

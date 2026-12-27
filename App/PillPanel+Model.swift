@@ -1,5 +1,6 @@
 import AppKit
 import MorseAgentWaiting
+import MorseDo
 import MorseShell
 import Observation
 
@@ -106,6 +107,9 @@ extension PillPanel {
         var editor = Chat.Draft()
         @ObservationIgnored var revealCaret: () -> Void = {}
         var composerGrowth: CGFloat = 0
+        var sendReview: SendReview?
+        var hearingReview = false
+        @ObservationIgnored var decideSend: (UUID, Bool) -> Void = { _, _ in }
         var replyTo: UUID?
         var stopControl: Chat.Stop?
         var visualStopNotice: String?

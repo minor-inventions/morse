@@ -122,6 +122,7 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
     case stopped
     /// Input was sent but Cua Driver never said it landed: sending it again could do it twice.
     case inputUnconfirmed
+    case sendUnknown
     /// After steps ran, the planner's replies came back with no text at all.
     case plannerStopped
 
@@ -137,6 +138,7 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
         case .runaway: "The planner's reply ran past what one turn may hold, so Morse stopped it."
         case .noApp(let name): "No running app is named \(name), so Morse didn't look or send anything."
         case .stopped: "Stopped."
+        case .sendUnknown: SendResult.unknown.summary
         case .inputUnconfirmed:
             "Cua Driver stopped answering after a step was sent, so Morse can't tell whether it happened, "
                 + "and stopped rather than send it again."
@@ -153,6 +155,7 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
         case .runaway: "The planner's reply ran too long"
         case .noApp(let name): "No app named \(name) is open"
         case .stopped: "Stopped"
+        case .sendUnknown: "Check whether the message sent"
         case .inputUnconfirmed: "Cua Driver stopped answering"
         case .plannerStopped: "The planner stopped replying"
         }
@@ -167,6 +170,7 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
         case .runaway: "runaway"
         case .noApp: "noApp"
         case .stopped: "stopped"
+        case .sendUnknown: "sendUnknown"
         case .inputUnconfirmed: "inputUnconfirmed"
         case .plannerStopped: "plannerStopped"
         }

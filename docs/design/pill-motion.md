@@ -170,7 +170,11 @@ words underneath. Endings keep the check, warning or stop mark. The countdown
 keeps its own controls. Moving between them
 changes shape like any active state. A new step in the same line swaps its words in place.
 
-The action button names the target and its app when known. It fills from left to right
+A verified send appears in the chat as a draft with **Keep Draft** and **Send**.
+There is no animated fill. The Send button ignores the first 350 ms of clicks and
+the review expires unsent. The draft remains editable in its destination.
+
+For other timed actions, the button names the target and its app when known. It fills from left to right
 over 3 seconds, with light spreading through its glass under white text. With Reduce Motion
 on, it stays lit and shows the seconds left. In Background mode, click it to act
 early. If the pill's action appears under the pointer, it ignores clicks for the first

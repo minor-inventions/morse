@@ -52,10 +52,11 @@ command not on its verb list, and replies such as “yeah” had no way back to 
 The text model now has a third fixed reply: the user wants something done. We first tried more word
 patterns in the router, and removed them: each covered one phrasing, in one language. The model
 decides what was meant. What limits it doesn’t depend on vocabulary: the task is always the user’s own
-words, a message over 400 characters or with line breaks waits for a click because it may be pasted,
-and steps that could send, delete or pay still wait on the countdown (`SafetyGate`). A short pasted
-sentence on one line isn’t caught by that check. The local classifier stays as a shortcut for
-requests it is sure of, so a request it isn’t sure of costs one extra model call.
+words. A message over 400 characters or with line breaks waits for a click because it may be pasted.
+A short pasted sentence on one line isn’t caught by that check. Before sending, `SafetyGate` requires
+explicit approval of the current draft and its recipients. Deletions and payments still wait on a
+countdown. The local classifier stays as a shortcut for requests it is sure of, so a request it
+isn’t sure of costs one extra model call.
 
 On 2026-12-23, 135 requests ran three times each through gpt-6.2-astra on a made-up Mac
 (`scripts/score_requests.py`): 54 real ones, kept out of the repo, and 81 of those in

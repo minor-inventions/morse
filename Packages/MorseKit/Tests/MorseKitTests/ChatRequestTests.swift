@@ -131,9 +131,8 @@ import Testing
         #expect(desk.request?.unsaved == nil)
 
         var request = Chat.Request(.task, "Open Notes", id: 1, generation: 1)
-        request.step("Opening Notes", progress: nil, during: .acting("Opening Notes"))
-        let delete = AgentSession.Countdown(target: "Delete", remaining: 1, app: "Mail")
-        request.step(StepWords.goingAhead("Delete"), progress: nil, during: .confirming(delete))
+        request.step("Opening Notes", progress: nil)
+        request.step(StepWords.goingAhead("Delete"), progress: nil)
         let saved = request.follow(.failed("Failed"), detail: "Morse couldn't finish it.", cardOpen: true)
         #expect(saved?.recovery == nil)
         #expect(saved?.reply == "Morse couldn't finish it.")

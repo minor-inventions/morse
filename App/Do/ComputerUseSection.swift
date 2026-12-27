@@ -21,6 +21,6 @@ struct ComputerUseSection: View {
             : " Morse works in the background, without moving your pointer."
         return model.assistantKeyHint + how
             + " While it works, the planner you picked for the assistant gets a picture of your screen."
-            + " Sending, deleting or paying waits on a 3-second countdown."
+            + " Sending needs your approval. Deleting or paying waits on a 3-second countdown."
     }
 }

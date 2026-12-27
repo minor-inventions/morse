@@ -194,27 +194,19 @@ import Testing
         #expect(planner.asked.withLock { $0.isEmpty } && observer.looks.withLock { $0 } == 1)
     }
 
-    @Test("Send still waits on the countdown, and stopping it presses nothing")
+    @Test("Naming Send without a verifiable draft never presses the button")
     func gated() async throws {
-        for goes in [true, false] {
-            let hands = Hands()
-            let asked = Mutex<[String]>([])
-            let gate = SafetyGate(decisions: Decisions(model: nil), targets: Nothing())
-            let executor = GatedExecutor(hands, gate: gate) { confirmation in
-                asked.withLock { $0.append(confirmation.target) }
-                return goes
-            }
-            let run = AgentRun(
-                task: "click send", planner: ScriptedPlanner(pieces: ["done\n"]), observer: FixedObserver(Self.mail),
-                executor: executor)
-            if goes {
-                #expect(try await run.run { _ in } == .done("Pressed “Send”."))
-            } else {
-                await #expect(throws: AgentError.stopped) { try await run.run { _ in } }
-            }
-            #expect(asked.withLock { $0 } == ["Send"])
-            #expect(hands.ran.withLock { $0.count } == (goes ? 1 : 0))
+        let hands = Hands()
+        let gate = SafetyGate(decisions: Decisions(model: nil), targets: Nothing())
+        let executor = GatedExecutor(hands, gate: gate) { _ in
+            Issue.record("Unexpected confirmation")
+            return true
         }
+        let run = AgentRun(
+            task: "click send", planner: ScriptedPlanner(pieces: ["done\n"]),
+            observer: FixedObserver(Self.mail), executor: executor)
+        #expect(try await run.run { _ in } == .done(SendResult.manual.summary))
+        #expect(hands.ran.withLock { $0.isEmpty })
     }
 
     @Test("A dialog that comes up over it during the countdown stops the press")
@@ -227,9 +219,9 @@ import Testing
         }
         let planner = ScriptedPlanner(pieces: ["done \"Asked\"\n"])
         let run = AgentRun(
-            task: "click send", planner: planner, observer: FixedObserver(Self.mail), executor: executor)
+            task: "click delete", planner: planner, observer: FixedObserver(Self.mail), executor: executor)
         #expect(try await run.run { _ in } == .done("Asked"))
-        #expect(!hands.ran.withLock { $0.contains(.pressControl(4)) })
+        #expect(!hands.ran.withLock { $0.contains(.pressControl(3)) })
         #expect(planner.asked.withLock { $0.count } == 1)
     }
 

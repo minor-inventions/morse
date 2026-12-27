@@ -6,8 +6,8 @@ import MorseModels
 // `just do`: the computer-use agent on this Mac, from the command line. It looks at the
 // screen, asks the planner, and prints each command as it streams in: with the input it
 // would cause (`--dry-run`), or carried out (`--live`, Background mode through Cua Driver;
-// `--drive`, the real pointer and keyboard). Live, a step that could send, delete or pay
-// waits on a 3 s countdown first: Ctrl-C stops it.
+// `--drive`, the real pointer and keyboard). Sending needs a verified draft and an
+// interactive answer. Other consequential steps count down as before.
 //
 //   morse-do --dry-run --text "open gmail"                   OpenAI, key: OPENAI_API_KEY
 //   morse-do --dry-run --text "…" --provider anthropic       key: ANTHROPIC_API_KEY

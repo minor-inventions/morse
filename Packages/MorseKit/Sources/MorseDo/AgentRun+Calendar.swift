@@ -115,13 +115,22 @@ extension GatedExecutor {
     public var gmail: GmailUse? { inner.gmail }
 
     /// The gate's verdict. A calendar change that tells other people waits on the countdown,
-    /// like a send; any other calendar step goes ahead. A question's own rules come first.
+    /// any other calendar step goes ahead. A question can never authorize a send.
     func verdict(_ command: AgentCommand, on observation: Sight) async -> (GateVerdict, CalendarDesk.CheckedMove?) {
         if answersOnly {
             let verdict = await gate.question(command, on: observation)
+            if case .refuse = verdict { return (verdict, nil) }
+            if case .confirm = verdict, let reach = await gate.reach(command, on: observation),
+                SafetyGate.delivery(command, reach: reach, on: observation)
+            {
+                return (SafetyGate.refusal, nil)
+            }
             if verdict != .go { return (verdict, nil) }
         }
-        guard case .calendar(let step) = command else { return (await gate.check(command, on: observation), nil) }
+        guard case .calendar(let step) = command else {
+            let verdict = await gate.check(command, on: observation)
+            return (answersOnly && verdict == .review ? SafetyGate.refusal : verdict, nil)
+        }
         return await inner.calendar?.check(step) ?? (.go, nil)
     }
 }

@@ -1,9 +1,9 @@
-/// Runs each command only once the gate lets it: a risky one waits on `confirm`, the countdown.
+/// Runs each command only once the gate lets it. Delivery uses a separate one-shot path.
 /// Esc stops the whole run. A correction instead drops the step before it posts input.
 public struct GatedExecutor: CommandExecutor {
     public let inner: any CommandExecutor
     public let gate: SafetyGate
-    /// True when the countdown ran out, false when the user stopped it.
+    /// A review requires an explicit answer. Other steps retain the interruptible countdown.
     public let confirm: @Sendable (Confirmation) async -> Bool
     /// It runs a question, which changes nothing (`SafetyGate.question`).
     public var answersOnly = false
@@ -44,8 +44,9 @@ public struct GatedExecutor: CommandExecutor {
         GateClock.current?.checked(clock.now - checking)
         switch verdict {
         case .go: break
-        case .confirm(let confirmation):
-            try await countdown(confirmation)
+        case .review:
+            if isLive { try await send(command, on: observation) }
+        case .confirm(let confirmation): try await countdown(confirmation)
         case .refuse(let why): throw StepRefusal(why)
         }
         // The gate can take seconds, and nobody else saw the screen for this press.
