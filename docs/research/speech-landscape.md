@@ -486,7 +486,8 @@ bad key or a retired model costs a few cents at most. Errors are printed with an
 For contributors: `cd Tools/speech-bench/CloudBench && swift test` runs every adapter against a
 fake server on 127.0.0.1 (request shape, streaming, errors, and that no key is ever printed).
 `SPEECH_BENCH_LOCAL_PORT=<port>` points the whole `--cloud` run at a local server instead of the
-providers, for a rehearsal with fake keys; it was rehearsed that way against a fake OpenAI
+providers, for a rehearsal with fake keys. An empty or invalid port (outside 1–65535 or
+not an integer) stops the run before key lookup. It was rehearsed against a fake OpenAI
 route and a fake Fish route that speaks with `say`.
 
 ### What to check on the first run
