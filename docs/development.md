@@ -23,9 +23,11 @@ runs on (MLX).
 just run
 ```
 
-The checks run on GitHub, on every pull request: formatting and the guards, the unit tests
-and an unsigned app build, as three jobs at once; a pull request that changes docs alone
-skips the tests and the build, and one that changes only the app, its packages and docs skips
+GitHub runs the portable repository checks on Linux and requests two Macs for code changes.
+One runs unit tests. The other runs formatting, the Mac guards and applicable script tests
+while restoring the unsigned app build cache, then builds the app. A docs-only pull request
+still runs both sets of static checks but skips unit tests and app compilation.
+A pull request that changes only the app, its packages and docs skips
 the scripts' own tests (`scripts/checks-scope.sh`). For same-repository PRs to main, opening, reopening,
 marking ready or pushing enables auto-merge (`.github/workflows/auto-merge.yml`). Keep unfinished
 work in draft. Forks and Dependabot need a maintainer to enable auto-merge. Required checks
