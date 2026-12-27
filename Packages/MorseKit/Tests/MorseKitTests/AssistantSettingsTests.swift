@@ -15,6 +15,17 @@ import Testing
         #expect(throws: AssistantError.self) { try settings.makePlanner() }
     }
 
+    @Test("Mac commands are an explicit choice and stay paused after a restart")
+    func macCommands() {
+        test.defaults.set("macCommands", forKey: "assistantBrain")
+        let enabled = test.reopen().assistant
+        #expect(enabled.isOn)
+        #expect(enabled.selection == nil && enabled.connection == nil)
+        #expect(throws: AssistantError.self) { try enabled.makePlanner() }
+        enabled.pause()
+        #expect(!enabled.isOn && !test.reopen().assistant.isOn)
+    }
+
     @Test("Turning off the assistant stops Do it, preserves the last model and leaves cleanup alone")
     func pauseAndResume() throws {
         let providers = test.providers
