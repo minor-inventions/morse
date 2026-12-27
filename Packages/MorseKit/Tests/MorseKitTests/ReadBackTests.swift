@@ -81,10 +81,11 @@ private func run(_ commands: [AgentCommand], in field: Field, live: Bool = true)
         #expect(field.reads.withLock { $0 } == 2)
     }
 
-    @Test("Keys typed into an empty field by number are checked too; a wait or a say keeps the check")
+    @Test("Keys typed into an empty field by number are checked too; a wait, a say or a sound change keeps the check")
     func byNumber() async {
-        let (steps, refused) = await run([.typeInto(4, "hello"), .wait(100), .say("ok"), tab], in: Field([""]))
-        #expect(refused == [3] && steps.ran.withLock { $0 } == ["type", "wait", "say"])
+        let steps: [AgentCommand] = [.typeInto(4, "hello"), .wait(100), .volume(.mute(true)), .say("ok"), tab]
+        let (ran, refused) = await run(steps, in: Field([""]))
+        #expect(refused == [4] && ran.ran.withLock { $0 } == ["type", "wait", "volume", "say"])
     }
 
     @Test("A field still catching up gets a second read")
