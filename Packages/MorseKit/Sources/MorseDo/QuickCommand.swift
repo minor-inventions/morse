@@ -32,17 +32,70 @@ public enum QuickCommand: Sendable {
         }
     }
 
-    public static func parse(_ request: String) -> QuickCommand? {
+    private static func normalized(_ request: String) -> String {
         var text = request.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
         while let last = text.last, ".!?,".contains(last) { text.removeLast() }
         for polite in ["please ", "can you ", "could you "] where text.hasPrefix(polite) {
             text.removeFirst(polite.count)
         }
         if text.hasSuffix(" please") { text.removeLast(" please".count) }
-        if let query = search(text) { return .direct(query) }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines.union(.init(charactersIn: ",")))
+    }
+
+    /// A reference needs the conversation. It must also stay out of the app
+    /// shortcut when the agent parses the request again without history.
+    public enum Reference: Sendable { case item, drawing, qualified }
+
+    private static var drawingName: Regex<Substring> {
+        /\b(?:the|that|this|my|your|earlier|previous|last) (?:[\w-]+ ){0,3}(?:drawing|diagram|illustration|animation|chart|graph|visual|flowchart)\b/
+    }
+
+    public static func namesDrawing(_ text: String) -> Bool {
+        text.contains(drawingName) || text.contains(/\byou (?:just )?drew\b/)
+    }
+
+    private static func openTarget(_ text: String) -> String? {
         guard let verb = openers.first(where: { text.hasPrefix($0 + " ") }) else { return nil }
-        var name = String(text.dropFirst(verb.count + 1)).trimmingCharacters(in: .whitespaces)
+        return text.dropFirst(verb.count + 1).trimmingCharacters(in: .whitespaces)
+    }
+
+    public static func reference(_ request: String) -> Reference? {
+        openTarget(normalized(request)).flatMap(referenceTo)
+    }
+
+    private static func appName(_ target: String) -> String {
+        var name = target
         for article in ["the ", "my "] where name.hasPrefix(article) { name.removeFirst(article.count) }
+        return name
+    }
+
+    private static func referenceTo(_ target: String) -> Reference? {
+        if target.contains(/^(?:it|this|that|this one|that one)(?: now| again| up)?$/) { return .item }
+        if let name = target.prefixMatch(of: drawingName),
+            !AppSearch.isDescription(appName(String(name.output)))
+        {
+            let tail = target[name.range.upperBound...]
+            if tail.isEmpty || tail.contains(/^ (?:now|again|you (?:just )?drew)$/) {
+                let words = name.output.split(separator: " ")
+                return words.count == 2 && ["my", "your", "the", "this", "that"].contains(words[0])
+                    ? .drawing : .qualified
+            }
+            if tail.contains(/^ (?:in|on|with|using|and|then|of)\b/) { return .qualified }
+        }
+        if target.contains(/^(?:what|the one) you (?:just )?drew$/) { return .drawing }
+        if target.contains(
+            /^(?:it (?:in|on|with|using) |(?:this|that|these|those|them)(?: (?:one|app|result|link|in|on|with|using)\b|$)|(?:the )?(?:first|second|third|last|other|previous|next)(?: (?:one|result|link|file|app)\b|$)|the (?:result|link|one|app)$)/
+        ) {
+            return .qualified
+        }
+        return nil
+    }
+
+    public static func parse(_ request: String) -> QuickCommand? {
+        let text = normalized(request)
+        if let query = search(text) { return .direct(query) }
+        guard let target = openTarget(text), referenceTo(target) == nil else { return nil }
+        var name = appName(target)
         guard !name.isEmpty, !name.contains(" and "), !name.contains(" then ") else { return nil }
         let browser = [" in the browser", " in my browser", " in browser", " on the web", " website"]
             .first(where: { name.hasSuffix($0) })
