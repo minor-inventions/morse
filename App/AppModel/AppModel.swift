@@ -1,6 +1,7 @@
 import AVFoundation
 import AppKit
 import Carbon
+import MorseAgentWaiting
 import MorseAudio
 import MorseContext
 import MorseCore
@@ -182,6 +183,10 @@ final class AppModel {
         var liveTestAlone = false
     #endif
     let log = Log.make("app")
+    /// Coding-agent sessions that told Morse they're done or need you. Memory only.
+    var agentsWaiting = Waiting()
+    @ObservationIgnored var agentListener: SignalListener?
+    @ObservationIgnored var agentExpiry: Task<Void, Never>?
 
     init() {
         let testing = AppDefaults.snapshotting || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"
@@ -240,6 +245,7 @@ final class AppModel {
             if !enabled { self?.fileWindow.close() }
         }
         if active { localFiles.startWatching() }
+        if active { listenForAgents() }
         localFiles.refreshIfIdle()
         Task { await library.refresh() }
         keyMonitor.onControl = { [weak self] down in self?.doing.key(down: down) }

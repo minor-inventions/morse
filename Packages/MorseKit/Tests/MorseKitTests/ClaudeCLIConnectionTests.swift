@@ -34,6 +34,7 @@ struct ClaudeFixture {
             dir="$(dirname "$0")"
             test "$CLAUDE_CODE_SAFE_MODE" = 1
             test "$CLAUDE_CODE_DISABLE_AGENT_VIEW" = 1
+            test "$MORSE_AGENT_RUN" = 1
             test "$CLAUDE_CODE_DISABLE_BACKGROUND_TASKS" = 1
             test "$CLAUDE_CODE_SKIP_PROMPT_HISTORY" = 1
             test "$CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC" = 1

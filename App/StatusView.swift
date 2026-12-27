@@ -1,3 +1,4 @@
+import MorseAgentWaiting
 import MorseDictation
 import MorseShell
 import SwiftUI
@@ -72,6 +73,12 @@ struct StatusView: View {
                     MenuItem("Capture Visuals for Replay…") {
                         model.confirmCapture()
                     }
+                }
+                // Agents waiting, until the idle face shows them: each row clears its session.
+                ForEach(model.agentsWaiting.items) { item in
+                    MenuItem(
+                        "\(item.state == .needsYou ? "Needs you" : "Done"): \(item.tool) · \(item.folderName ?? "no folder")"
+                    ) { model.clearAgent(item.key) }
                 }
             #endif
             MenuItem("Settings…", shortcut: "⌘,") { MainWindow.openSettings(with: openWindow) }

@@ -166,6 +166,9 @@ final class ClaudeCLI: Sendable {
             "CLAUDE_CODE_DISABLE_AGENT_VIEW": "1", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
             "CLAUDE_CODE_DISABLE_ATTACHMENTS": "1", "CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK": "1",
             "CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK": "1", "CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK": "1",
+            // Marks Morse's own run, so a hook that still fires here isn't shown as a session
+            // waiting for you (`AgentSignal.ownRunVariable`; hooks are off below anyway).
+            "MORSE_AGENT_RUN": "1",
         ]) { _, fixed in fixed }
         return process
     }
