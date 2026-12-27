@@ -12,6 +12,11 @@ Two to four plain sentences about what someone using Morse will notice. No class
 
 The docs this PR updated, or "No docs affected".
 
+<!-- Check README.md for features added or removed, examples, screenshots, installation,
+shortcuts, permissions and privacy. If still accurate, explain on a line of its own, e.g.
+README unchanged because this only improves recovery after a failed download.
+-->
+
 ## Risk
 
 **Easy to undo** or **Hard to undo** (it migrates or deletes user data, changes the bundle
