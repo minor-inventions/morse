@@ -56,6 +56,7 @@ public struct PushToTalk: Equatable, Sendable {
 
     public mutating func keyUp(at now: ContinuousClock.Instant) -> Step? {
         guard case .held(let pressed) = state else { return nil }
+        guard now - pressed <= .seconds(Self.longest) else { return tooLong() }
         state = .transcribing(released: now)
         return .finish(held: now - pressed)
     }
@@ -83,6 +84,7 @@ public struct PushToTalk: Equatable, Sendable {
             return .run(text, released: released)
         case (.held, .failure(let error)), (.transcribing, .failure(let error)):
             state = .idle
+            if error is SpokenTask.TooLong { return .fail(.tooLong) }
             if let problem = error as? SpokenTask.Problem { return .fail(.recording(problem)) }
             return .fail(.recognition)
         default:

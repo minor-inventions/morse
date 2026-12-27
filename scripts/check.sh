@@ -110,9 +110,26 @@ no_audio() {
     return 1
 }
 
+# Only CI's static job overlaps independent checks. A subshell has its own
+# failed array, so return its result explicitly and collect it before the summary.
+static_pids=()
+static_names=()
+independent() {
+    if [[ $ci != true ]]; then
+        run "$@"
+        return
+    fi
+    (failed=(); run "$@"; ((${#failed[@]} == 0))) &
+    static_pids+=("$!")
+    static_names+=("$1")
+}
+
 if wants static; then
-    run lint ok 'warning|error' \
+    independent lint ok 'warning|error' \
         swift format lint --strict --recursive App Packages/MorseKit/Sources Packages/MorseKit/Tests Packages/MorseShared/Sources
+    if ((script_tests)); then
+        independent boundaries-tests ok "" python3 scripts/test-boundaries.py
+    fi
     run no-audio ok "" no_audio
     run readme ok "" python3 scripts/check_readme.py
     run network-guard ok "" scripts/network-guard.sh
@@ -121,7 +138,6 @@ if wants static; then
     run boundaries ok "" scripts/boundaries.py
     run package-resolved ok "" scripts/resolved-guard.sh
     if ((script_tests)); then
-        run boundaries-tests ok "" python3 scripts/test-boundaries.py
         run readme-tests ok "" python3 scripts/test_check_readme.py
         run diagnostics-tests ok "" python3 scripts/test_diagnostics.py
         run quality-tests ok "" python3 scripts/test_quality.py
@@ -136,10 +152,13 @@ if wants static; then
     else
         echo "script tests skipped: boundaries-tests, readme-tests, diagnostics-tests, quality-tests, hunt-tests, guardrails, checks-scope, ci-mtimes, ci-rebuild, dev-launch, beta, beta-symbols"
     fi
+    for ((i = 0; i < ${#static_pids[@]}; i++)); do
+        wait "${static_pids[i]}" || failed+=("${static_names[i]}")
+    done
 fi
 # A fresh worktree borrows the package downloads another checkout already has (no network).
-if wants tests || wants build; then scripts/seed-packages.sh >/dev/null; fi
 if wants tests; then
+    scripts/seed-packages.sh tests >/dev/null
     # CI builds from a cache and never reads the index, so it writes none.
     index=""
     [[ $ci == true ]] && index=--disable-index-store

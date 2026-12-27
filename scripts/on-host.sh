@@ -23,8 +23,8 @@ main() {
         if [[ $arg == --here ]]; then here=1; else args+=("$arg"); fi
     done
 
-    root=$(git rev-parse --show-toplevel)
-    cd "$root"
+    root=$(git rev-parse --show-toplevel) || exit 1
+    cd "$root" || exit 1
     # shellcheck source=scripts/host-lib.sh
     source scripts/host-lib.sh
 
@@ -42,7 +42,10 @@ main() {
         fi
         run_here
     fi
-    commit=$(host_snapshot)
+    commit=$(host_snapshot) || {
+        echo "$recipe: couldn't snapshot the working tree. Nothing sent to $host." >&2
+        exit 1
+    }
     if ! host_send "$commit"; then
         echo "$recipe: couldn't send the working tree to $host, so running on this Mac"
         run_here

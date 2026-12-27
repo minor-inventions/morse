@@ -137,7 +137,32 @@ public struct AssemblyAIBatch: Transcriber {
         if !terms.isEmpty { job["keyterms_prompt"] = terms }
         let submitted = try await call("POST", "v2/transcript", body: try JSONSerialization.data(withJSONObject: job))
         guard let id = submitted["id"] as? String else { throw CloudFailure("AssemblyAI: no transcript id") }
-        defer { Task { _ = try? await call("DELETE", "v2/transcript/\(id)") } }
+        let result: Result<HeardRun, any Error>
+        do {
+            result = .success(try await waitForTranscript(id, started: started))
+        } catch {
+            result = .failure(error)
+        }
+
+        // A cancelled poll must still clean up. Wait for the independent task so the
+        // command cannot exit before the provider replies.
+        let deletion = await Task {
+            _ = try await call("DELETE", "v2/transcript/\(id)")
+        }.result
+        if case .failure(let error) = deletion {
+            let warning = Redaction.scrub("AssemblyAI transcript deletion failed: \(error)")
+            switch result {
+            case .success(var run):
+                run.note = warning
+                return run
+            case .failure(let primary):
+                throw CloudFailure("\(primary) (\(warning))")
+            }
+        }
+        return try result.get()
+    }
+
+    private func waitForTranscript(_ id: String, started: ContinuousClock.Instant) async throws -> HeardRun {
         while true {
             let state = try await call("GET", "v2/transcript/\(id)")
             switch state["status"] as? String {

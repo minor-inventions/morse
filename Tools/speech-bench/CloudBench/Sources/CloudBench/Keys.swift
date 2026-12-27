@@ -83,6 +83,13 @@ public enum Redaction {
 /// A provider's error, already scrubbed of keys. Server bodies are cut to 300 characters.
 public struct CloudFailure: Error, CustomStringConvertible, Sendable {
     public let description: String
+    static let retentionRefusal = "zero_retention_not_allowed"
+    private(set) var refusedZeroRetention = false
+
+    init(_ description: String, providerCode: String?) {
+        self.init(description)
+        refusedZeroRetention = providerCode == Self.retentionRefusal
+    }
 
     public init(_ description: String) {
         self.description = Redaction.scrub(description)
@@ -100,5 +107,10 @@ public struct CloudFailure: Error, CustomStringConvertible, Sendable {
             default: ""
             }
         self.init("\(provider): HTTP \(status)\(hint): \(String(text.prefix(300)))")
+        if status == 403, let reply = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+            let detail = reply["detail"] as? [String: Any]
+        {
+            refusedZeroRetention = detail["status"] as? String == Self.retentionRefusal
+        }
     }
 }

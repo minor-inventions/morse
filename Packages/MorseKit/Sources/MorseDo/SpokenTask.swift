@@ -3,6 +3,10 @@ import MorseCore
 
 /// What the user asked for, from the take they held the key for.
 public enum SpokenTask {
+    struct TooLong: Error {}
+
+    public static let maximumSamples = Int(Double(Audio.sampleRate) * PushToTalk.longest)
+
     public enum Problem: Error, Equatable, Sendable {
         /// The mic stopped mid-take.
         case interrupted
@@ -18,6 +22,7 @@ public enum SpokenTask {
     ) async throws -> String {
         try Task.checkCancellation()
         guard !interrupted else { throw Problem.interrupted }
+        guard samples.count <= maximumSamples else { throw TooLong() }
         guard samples.count >= Audio.shortest else { throw Problem.tooShort }
         guard Audio.loudness(samples) >= Audio.silence else { throw Problem.quiet }
         let heard = try await transcribe(samples).trimmingCharacters(in: .whitespacesAndNewlines)

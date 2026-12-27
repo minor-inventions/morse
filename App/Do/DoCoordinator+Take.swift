@@ -66,6 +66,7 @@ extension DoCoordinator {
     /// Turns the mic on for a new take, or says why it can't (nil and no mic: dictation or
     /// the assistant has it).
     private func listen() -> Refusal? {
+        guard case .held(let pressed) = take.state else { return nil }
         guard let model, model.phase != .listening, model.phase != .working else { return nil }
         answeringReview = session.pendingReview?.id
         if answeringReview == nil {
@@ -94,7 +95,8 @@ extension DoCoordinator {
         #endif
         session.listening("")
         let apps = knownApps.refresh()
-        mic.start(queue: model.audio, engine: engine, source: source, apps: { await apps.value }) { [weak self] event in
+        mic.start(pressed: pressed, queue: model.audio, engine: engine, source: source, apps: { await apps.value }) {
+            [weak self] event in
             guard let self else { return }
             switch event {
             case .partial(let text): if case .held = take.state { session.listening(text) }

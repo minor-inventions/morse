@@ -55,7 +55,7 @@ public enum Inserter {
         (AXIsProcessTrusted(), CGPreflightPostEventAccess())
     }
 
-    /// After a password paste: the clipboard from before, and the task that puts it back.
+    /// The clipboard contents to restore and the generation they may replace.
     struct PrivatePaste {
         let changeCount: Int
         let saved: [[NSPasteboard.PasteboardType: Data]]
@@ -83,22 +83,26 @@ public enum Inserter {
         }
 
         let board = NSPasteboard.general
-        let saved = concealed ? snapshot(board, replacing: pending?.paste) : []
-        if concealed {
-            // A slow snapshot mustn't put a password on the board after a switch.
-            let now = check(target, allowed: true)
-            guard case .paste = now else { return now }
-        }
-        pending?.restore.cancel()
-        pending = nil
         guard concealed else {
+            pending?.restore.cancel()
+            pending = nil
             guard put(text, on: board, concealed: false) else { return .copyFailed }
             return pressCommandV(for: target)
         }
 
+        let before = board.changeCount
+        let saved = snapshot(board, replacing: pending?.paste)
+        // A slow snapshot mustn't put a password on the board after a switch.
+        let now = check(target, allowed: true)
+        guard case .paste = now else { return now }
+
         let promise = PromisedText(text)
-        offer(promise, on: board, concealed: true)
-        let ours = board.changeCount
+        guard let ours = offer(promise, on: board, replacing: PrivatePaste(changeCount: before, saved: saved)) else {
+            return .discard(.copyFailed)
+        }
+        // Setup can fail without touching a previous password. Keep its restore until we take over.
+        pending?.restore.cancel()
+        pending = nil
 
         let result = pressCommandV(for: target)
         let pasted = ContinuousClock.now
@@ -154,12 +158,26 @@ public enum Inserter {
 
     /// Like `put`, but the text is handed over only when an app asks for it, so
     /// `promise` knows when the paste was read. For passwords only.
-    static func offer(_ promise: PromisedText, on board: NSPasteboard, concealed: Bool) {
+    static func offer(
+        _ promise: PromisedText, on board: NSPasteboard, replacing previous: PrivatePaste,
+        register: (NSPasteboardItem, PromisedText) -> Bool = { $0.setDataProvider($1, forTypes: [.string]) },
+        mark: (NSPasteboardItem, NSPasteboard.PasteboardType) -> Bool = { $0.setData(Data(), forType: $1) },
+        write: (NSPasteboard, NSPasteboardItem) -> Bool = { $0.writeObjects([$1]) }
+    ) -> Int? {
         let item = NSPasteboardItem()
-        item.setDataProvider(promise, forTypes: [.string])
-        for marker in markers(concealed: concealed) { item.setData(Data(), forType: marker) }
-        board.prepareForNewContents(with: contentsOptions)
-        board.writeObjects([item])
+        guard register(item, promise) else { return nil }
+        for marker in markers(concealed: true) {
+            guard mark(item, marker) else { return nil }
+        }
+        guard board.changeCount == previous.changeCount else { return nil }
+        // A count sampled after writing could belong to someone else's copy.
+        let ours = board.prepareForNewContents(with: contentsOptions)
+        guard board.changeCount == ours else { return nil }
+        guard write(board, item) else {
+            restore(ClipboardRestore.isConcealed(previous.saved) ? [] : previous.saved, to: board, ifUnchanged: ours)
+            return nil
+        }
+        return board.changeCount == ours ? ours : nil
     }
 
     private static let log = Log.make("paste")

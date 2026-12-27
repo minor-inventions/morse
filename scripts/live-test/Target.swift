@@ -30,7 +30,7 @@ final class Target {
     let page: URL
     private(set) var area: AXUIElement!
     private(set) var isSecure = false
-    private var before = ""
+    private var before: String?
 
     init(name: String, open: String?, page: URL) {
         self.name = name
@@ -138,19 +138,16 @@ final class Target {
     }
 
     /// What's in the field. A password field hides its value, so its length stands in.
-    func text() -> String {
-        if isSecure { return String(repeating: "•", count: attribute(area, kAXNumberOfCharactersAttribute) as? Int ?? 0) }
-        return attribute(area, kAXValueAttribute) as? String ?? ""
+    private func text() -> String? {
+        fieldReading(
+            secure: isSecure,
+            length: attribute(area, kAXNumberOfCharactersAttribute) as? Int,
+            value: attribute(area, kAXValueAttribute) as? String
+        )
     }
 
-    /// What this run added to the field: all of it once it's been emptied, else what's new.
     func landed() -> String {
-        let now = text()
-        if now == before { return "" }
-        if !before.isEmpty, let range = now.range(of: before) {
-            return String(now[..<range.lowerBound]) + String(now[range.upperBound...])
-        }
-        return now
+        verifiedAddition(before: before, now: text()) ?? ""
     }
 
     /// Empties the field if the app lets us, and brings the target forward. If macOS won't
@@ -164,6 +161,10 @@ final class Target {
             problem = frontProblem()
             if problem == nil {
                 before = text()
+                guard before == "" else {
+                    print("Couldn't verify an empty test field. Stopping before dictation.")
+                    exit(1)
+                }
                 return
             }
         }
