@@ -666,7 +666,7 @@ the instructions in the field. Cancel or submit the revision to restore your pre
 These controls apply to the latest request for up to ten minutes, within the same session
 and model selection.
 
-If a task stops or fails after you approve sending in Apple Mail, **Check Sent**
+If a task stops or fails after Morse tries to send in Apple Mail, **Check Sent**
 opens Mail for you to verify delivery. Morse uses Accessibility to look for a unique
 All Sent or Sent mailbox in the English sidebar. If it cannot identify one, select the
 mailbox yourself. Morse does not read the messages, infer delivery or resend anything.
