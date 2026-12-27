@@ -186,9 +186,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let model, model.setupOpen, !AppDefaults.snapshotting {
             model.setupAccess.saveOnQuit(in: AppDefaults.shared)
         }
-        guard let doing = model?.doing else { return .terminateNow }
+        guard let model else { return .terminateNow }
         Task {
-            await doing.stop()
+            await model.doing.stop()
+            while !(await model.historyWriter.flush()) {
+                let alert = NSAlert()
+                alert.messageText = "Morse couldn’t confirm that history was saved."
+                alert.informativeText = "If you quit now, your latest changes may be lost."
+                alert.addButton(withTitle: "Retry")
+                alert.addButton(withTitle: "Quit Anyway")
+                if alert.runModal() == .alertSecondButtonReturn { break }
+                model.saveHistory()
+            }
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater

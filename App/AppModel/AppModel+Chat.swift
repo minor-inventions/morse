@@ -79,7 +79,7 @@ extension AppModel {
         diagnostics.clear()
         recent.removeAssistant()
         memoryNote = nil
-        if keepHistory { saveHistory() }
+        if keepHistory && !recent.isPrivate { syncHistoryFiles() }
         showPill()
     }
 

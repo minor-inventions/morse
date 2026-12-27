@@ -45,14 +45,15 @@ extension AppModel {
         syncHistoryFiles()
     }
 
-    /// Writes the list as it is now. A few milliseconds, after the paste.
+    /// Capture the current value after paste. Pruning, encoding and I/O run off the UI thread.
     func saveHistory() {
-        do {
+        guard keepHistory, recent.recovery != .unreadable else { return }
+        historyWriter.schedule { [history, recent] in
             try history.save(recent)
-        } catch {
+        } onFailure: { [weak self] in
             // Even an append can evict the oldest entry from the file.
-            historyUpdateFailures += 1
-            log.error("couldn't save history: \(error.localizedDescription, privacy: .public)")
+            self?.historyUpdateFailures += 1
+            self?.log.error("couldn't save history")
         }
     }
 
@@ -82,25 +83,38 @@ extension AppModel {
     }
 
     func syncHistoryFiles() {
-        do {
-            // A retry may come after another dictation. Keep new entries on disk.
-            if keepHistory && !recent.saved.isEmpty {
-                try history.save(recent)
-            } else {
+        historyWriter.invalidate()
+        // A failure deleting one file mustn't leave all the others on disk.
+        var failed = false
+        func update(_ action: () throws -> Void) {
+            do { try action() } catch { failed = true }
+        }
+        update {
+            if !keepHistory {
                 try history.clear()
+                recent.didDeleteFile()
+            } else if recent.recovery != .unreadable {
+                // A retry may come after another dictation. Keep new entries on disk.
+                try history.save(recent)
             }
+        }
+        update {
             if keepHistory && !totals.days.isEmpty {
                 try totalsFile.save(totals)
             } else {
                 try totalsFile.clear()
             }
+        }
+        update {
             if keepHistory { try aboutYouFile.save(aboutYou) } else { try aboutYouFile.clear() }
-            try history.clearOldTimings()
+        }
+        update { try history.clearOldTimings() }
+        if failed {
+            historyUpdateFailures += 1
+            log.error("couldn't update history")
+        } else {
             historyUpdateFailures = 0
             log.info("history files updated")
-        } catch {
-            historyUpdateFailures += 1
-            log.error("couldn't update history: \(error.localizedDescription, privacy: .public)")
         }
     }
 

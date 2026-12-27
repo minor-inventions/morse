@@ -297,6 +297,11 @@ slash key” stay literal. The speech filter keeps brackets and parentheses in `
 
 ## History
 
+**If history is damaged.** Morse recovers the entries it can read and tells you if it had to skip
+any. If it can’t read any entries, it leaves the file untouched. New entries then last until you
+quit. To start fresh, choose **Clear all Morse history…** in History options. That choice is
+available even when a private chat hides your saved chats.
+
 **Polish with Claude (Beta, Development and standalone Morse Dev).** With Claude Code selected
 for Assistant and Claude.ai reported as the sign-in, hover over a dictation and
 click the wand or right-click **Polish with Claude…**. Review the original and
