@@ -540,7 +540,8 @@ you to choose a model; continue with ChatGPT again or pick another account.
 
 By default, hold **⌃⇧Space**, say what you want done, and let go. If Morse captures less than
 a quarter second of audio, it reminds you to hold the shortcut and skips transcription. "Open
-gmail" opens Gmail in your browser; "reply on my way to this message" clicks, types and sends.
+gmail" opens Gmail in your browser; "reply on my way to this message" clicks and types, and leaves
+the reply for you to send. Say "and send it", or "send it" after, and Morse sends it.
 The pill shows what Morse heard, then each step and the reply. Click the reply to
 open it in chat. Morse answers with text and visuals. Releasing the shortcut stops
 the microphone. Morse drops requests longer than 30 seconds to avoid acting on a
