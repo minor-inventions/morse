@@ -1,0 +1,95 @@
+import Foundation
+import MorseContext
+
+/// A local, transient review. The token belongs to this presentation, even if two messages are identical.
+public struct SendReview: Equatable, Sendable {
+    public let id = UUID()
+    public let draft: Draft
+    public static let lifetime: Duration = .seconds(60)
+
+    public struct Draft: Equatable, Sendable {
+        public var app: String
+        public var account: String
+        public var recipients: String
+        public var subject: String?
+        public var body: String
+        public var attachments: String
+        let window: CuaWindowRef
+        let button: AppControl
+
+        public var summary: String {
+            var lines = ["From  " + account, "To  " + recipients]
+            if let subject { lines.append("Subject  " + subject) }
+            lines.append("Attachments  " + attachments)
+            return lines.joined(separator: "\n") + "\n\n" + body
+        }
+    }
+
+    public static func approves(_ words: String) -> Bool {
+        let answer = words.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return ["send it", "send this message"].contains(
+            answer.last == "." || answer.last == "!" ? String(answer.dropLast()) : answer)
+    }
+
+    #if DEBUG
+        public static let example = SendReview(
+            draft: Draft(
+                app: "Mail", account: "alex@example.com", recipients: "priya@example.com",
+                subject: "Lunch", body: "I’ll be there at 1.", attachments: "None",
+                window: .init(pid: 1, id: 1, bounds: .zero),
+                button: .init(number: 1, role: "button", label: "Send", value: nil, frame: .zero)))
+    #endif
+}
+
+/// The only delivery primitive. Never post a key or a coordinate after waiting for a person.
+protocol DraftDestination: Sendable {
+    func draft(for command: AgentCommand, on sight: Sight) async -> SendReview.Draft?
+    func submit(_ draft: SendReview.Draft, on sight: Sight) throws -> SendResult
+}
+
+enum SendResult: Error, Equatable {
+    case manual, changed, sent, unknown
+
+    var summary: String {
+        switch self {
+        case .manual: "I couldn’t verify the draft. Review and send it yourself."
+        case .changed: "The draft or destination changed. Review and send it yourself."
+        case .sent: "Message sent."
+        case .unknown: "I couldn’t verify whether it sent. Check before sending again."
+        }
+    }
+}
+
+extension GatedExecutor {
+    func send(_ command: AgentCommand, on sight: Sight) async throws -> Never {
+        try Self.stillWanted()
+        guard let destination = inner as? any DraftDestination,
+            let draft = await destination.draft(for: command, on: sight)
+        else { throw SendResult.manual }
+        try Self.stillWanted()
+        let review = SendReview(draft: draft)
+        var question = Confirmation(target: "Send", source: "rules", place: draft.button.frame, app: draft.app)
+        question.review = review
+        let deadline = ContinuousClock.now + SendReview.lifetime
+        LiveTrace.current?.delivery("review")
+        try await countdown(question)
+        LiveTrace.current?.delivery("approved")
+        guard await destination.draft(for: command, on: sight) == draft,
+            ContinuousClock.now < deadline
+        else { throw SendResult.changed }
+        try Self.stillWanted()
+        guard RunReplies.current?.finishIfEmpty() != false else { throw StepRefusal("the user changed the request") }
+        // No StepRefusal from the delivery can reach the planner, including a lost acknowledgment.
+        do {
+            try Task.checkCancellation()
+            LiveTrace.current?.delivery("attempt")
+            throw try destination.submit(draft, on: sight)
+        } catch let result as SendResult {
+            throw result
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw SendResult.unknown
+        }
+    }
+}

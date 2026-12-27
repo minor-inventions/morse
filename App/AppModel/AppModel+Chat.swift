@@ -93,7 +93,13 @@ extension AppModel {
         }
         switch pill.draft.destination {
         case .reply(let id):
-            guard doing.reply(text, to: id) else { return pill.tooLate() }
+            switch doing.session.answerReview(text, to: id) {
+            case .handled: break
+            case .correction:
+                guard let run = doing.session.runningID, doing.reply(text, to: run) else { return pill.tooLate() }
+            case .stale:
+                guard doing.reply(text, to: id) else { return pill.tooLate() }
+            }
             pill.clearDraft()
         case .newRequest:
             guard !doing.session.phase.isRunning else { return pill.tooLate() }

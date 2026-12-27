@@ -157,16 +157,17 @@ import Testing
     @Test("A button that isn't a pop-up is never pressed for a menu")
     func notMenu() async throws {
         let send = Popup(["Newest first"], on: ("button", "Send"))
-        await #expect(throws: StepRefusal("#1 isn't a pop-up button")) {
+        await #expect(throws: SendResult.manual) {
             try await send.run(#"choose #1 "Newest first""#)
         }
         #expect(send.state.withLock { $0.posted.isEmpty })
     }
 
-    @Test("A page's Send that opens a menu waits on the countdown, whatever the option")
+    @Test("An unverifiable Send menu is left to the user")
     func opener() async throws {
         let send = Popup(["Newest first"], on: ("pop-up button", "Send"))
-        #expect(try await send.run(#"choose #1 "Newest first""#).waited == "Send: Newest first")
+        await #expect(throws: SendResult.manual) { try await send.run(#"choose #1 "Newest first""#) }
+        #expect(send.state.withLock { $0.posted.isEmpty })
     }
 
     @Test("A pop-up that became something else while the browser described it isn't pressed")

@@ -64,11 +64,12 @@ private func gate(
     let bold = AppControl(
         number: 4, role: "button", label: "Bold", value: nil, frame: CGRect(x: 80, y: 10, width: 20, height: 20))
 
-    @Test("Pressing a Send button waits on the countdown, flagged by the rules, without asking the model")
+    @Test("Pressing a Send button requires a draft, flagged by the rules, without asking the model")
     func sendByRules() async {
         let model = RiskModel([1, 0, 0, 0, 0])
         let verdict = await gate(model).check(.pressControl(3), on: observation([send]))
-        #expect(verdict == .confirm(Confirmation(target: "Send", source: "rules")))
+        guard case .confirm(let step) = verdict else { Issue.record("Missing review"); return }
+        #expect(step.needsDraft && step.target == "Send")
         #expect(model.calls.withLock { $0 } == 0)
     }
 
@@ -147,9 +148,8 @@ private func gate(
             number: 5, role: "text field", label: "Message", value: nil, frame: CGRect(x: 0, y: 0, width: 9, height: 9))
         #expect(
             await gate(model).check(.typeInto(5, "on my way\n"), on: observation([note]))
-                == .confirm(Confirmation(target: "Message", source: "model", action: .typeInto(.returnKey))))
-        let context = try #require(model.seen.withLock { $0.first })
-        #expect(context.text.contains("type text ending in return into the textfield \"Message\""))
+                == .confirm(Confirmation(target: "Message", source: "rules", action: .typeInto(.returnKey))))
+        #expect(model.calls.withLock { $0 } == 0)
         #expect(
             await gate().check(.typeInto(5, "hi\t\n"), on: observation([note]))
                 == .confirm(Confirmation(target: "Message", source: "rules", action: .typeInto(.tabReturn))))
@@ -170,10 +170,9 @@ private func gate(
         #expect(await gate(model).check(.typeInto(5, "see you Friday"), on: observation([draft])) == .go)
         let context = try #require(model.seen.withLock { $0.first })
         #expect(context.text.contains("replace the text in the textarea \"Message\""))
-        // A return typed over the draft is still named to the model: the fallback types real keys.
-        _ = await gate(model).check(.typeInto(5, "thanks\n"), on: observation([draft]))
-        let both = try #require(model.seen.withLock { $0.last })
-        #expect(both.text.contains("replace the text, typing text ending in return, in the textarea"))
+        // A return typed over a message can submit it even if the model would allow it.
+        #expect(await gate(model).check(.typeInto(5, "thanks\n"), on: observation([draft])) != .go)
+        #expect(model.calls.withLock { $0 } == 1)
         let empty = AppControl(
             number: 5, role: "text area", label: "Message", value: nil, frame: CGRect(x: 0, y: 0, width: 9, height: 9))
         #expect(await gate().check(.typeInto(5, "see you Friday"), on: observation([empty])) == .go)
@@ -196,7 +195,7 @@ private func gate(
     func rulesOnly() async {
         let body = ScreenReader.Hit(role: "AXTextArea", label: "Message Body", window: "Compose", pid: 42)
         func rules(_ target: String, _ action: MorseDo.Confirmation.Action) -> MorseDo.Confirmation {
-            .init(target: target, source: "rules, with no decision model to ask", action: action)
+            .init(target: target, source: "rules", action: action)
         }
         #expect(
             await gate(focused: body).check(.press(KeyChord([.command], "return")), on: observation())
@@ -265,12 +264,12 @@ private func gate(
         #expect(
             await gate(hit: page).check(click, on: observation())
                 == .confirm(
-                    Confirmation(target: "this click", source: "rules, with no decision model to ask", action: .click)))
+                    Confirmation(target: "this click", source: "rules", action: .click)))
         let group = ScreenReader.Hit(role: "AXGroup", label: "Send", window: "Mail", pid: 42, own: false)
         #expect(
             await gate(hit: group).check(click, on: observation())
                 == .confirm(Confirmation(target: "this click", source: "rules", action: .click)))
-        #expect(await gate(RiskModel([1, 0, 0, 0, 0]), hit: page).check(click, on: observation()) == .go)
+        #expect(await gate(RiskModel([1, 0, 0, 0, 0]), hit: page).check(click, on: observation()) != .go)
     }
 
     @Test("A tab and then a space, or a plain letter outside a text field, can press or fire a shortcut")
@@ -332,26 +331,22 @@ private func gate(
         let body = ScreenReader.Hit(role: "AXTextArea", label: "Message Body", window: "Compose", pid: 42)
         let gate = gate(model, focused: body)
         let verdict = await gate.check(.press(KeyChord([.command], "return")), on: observation())
-        #expect(verdict == .confirm(Confirmation(target: "cmd+return in Compose", source: "model", action: .press)))
+        #expect(verdict == .confirm(Confirmation(target: "cmd+return in Compose", source: "rules", action: .press)))
         #expect(await gate.check(.type("on my way\n"), on: observation()) != .go)
         #expect(SafetyGate.commits(KeyChord([], "return")) && SafetyGate.commits(KeyChord([.command], "delete")))
         #expect(!SafetyGate.commits(KeyChord([], "down")) && !SafetyGate.commits(KeyChord([.command], "c")))
-        let context = try #require(model.seen.withLock { $0.first })
-        #expect(context.text.contains("press cmd+return with the textarea \"Message Body\" focused"))
+        #expect(model.calls.withLock { $0 } == 0)
     }
 
-    @Test("A stopped countdown stops the run, and the command never runs")
+    @Test("A generic confirmation never authorizes a send without a draft")
     func stopped() async throws {
         let inner = CountingExecutor()
-        let gated = GatedExecutor(inner, gate: gate(), confirm: { _ in false })
-        await #expect(throws: AgentError.stopped) {
-            _ = try await gated.perform(.pressControl(3), on: observation([send]))
+        let gated = GatedExecutor(inner, gate: gate(), confirm: { _ in true })
+        await #expect(throws: SendResult.manual) {
+            try await gated.perform(.pressControl(3), on: observation([send]))
         }
-        #expect(inner.ran.withLock { $0 } == 0)
-        let allowed = GatedExecutor(inner, gate: gate(), confirm: { _ in true })
-        _ = try await allowed.perform(.pressControl(3), on: observation([send]))
-        _ = try await allowed.perform(.pressControl(4), on: observation([bold]))
-        #expect(inner.ran.withLock { $0 } == 2)
+        _ = try await gated.perform(.pressControl(4), on: observation([bold]))
+        #expect(inner.ran.withLock { $0 } == 1)
     }
 
     @Test("A run stopped while the gate waited never runs the command")

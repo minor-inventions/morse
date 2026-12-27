@@ -59,6 +59,38 @@ public final class AgentSession {
     /// The countdown's current second, and whether the action button cut it short.
     private var tick: Task<Void, any Error>?
     private var hurried = false
+    private var expires: ContinuousClock.Instant?
+    private var approved: UUID?
+
+    public var pendingReview: SendReview? {
+        guard case .confirming(let step) = phase else { return nil }
+        return step.review
+    }
+
+    /// Bind the first keystroke or the start of recognition to this question, not just its run.
+    public var replyID: UUID? { pendingReview?.id ?? runningID }
+
+    @discardableResult
+    public func approve(_ id: UUID) -> Bool {
+        guard pendingReview?.id == id, let expires, clock.now < expires, approved == nil else { return false }
+        approved = id
+        tick?.cancel()
+        return true
+    }
+
+    public enum Answer: Equatable { case handled, correction, stale }
+
+    public func answerReview(_ text: String, to id: UUID) -> Answer {
+        guard pendingReview?.id == id else { return .stale }
+        if SendReview.approves(text) { return approve(id) ? .handled : .stale }
+        let answer = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        if ["stop", "cancel", "no", "don't send", "don’t send", "keep draft", "never mind"].contains(answer) {
+            escape()
+            return .handled
+        }
+        if ["yes", "yeah", "ok", "okay", "sure"].contains(answer) { return .handled }
+        return .correction
+    }
     private var escaped: ContinuousClock.Instant?
     /// Each run's id, so a late event from a stopped run changes nothing.
     private var current = UUID()
@@ -296,6 +328,8 @@ public final class AgentSession {
         work = nil
         tick?.cancel()
         tick = nil
+        expires = nil
+        approved = nil
         disarm?.cancel()
         escaped = nil
         escapeArmed = false
@@ -314,7 +348,7 @@ public final class AgentSession {
 
     /// Clicking the action button runs the step at once.
     public func goNow() {
-        guard case .confirming = phase else { return }
+        guard case .confirming = phase, pendingReview == nil else { return }
         hurried = true
         tick?.cancel()
     }
@@ -322,6 +356,35 @@ public final class AgentSession {
     /// The countdown: `countdown` seconds, one tick a second, unless the user acts sooner.
     /// False when stopped meanwhile.
     private func confirm(_ confirmation: Confirmation, run: UUID) async -> Bool {
+        if let review = confirmation.review {
+            guard current == run, phase.isRunning, replies?.pending != true else { return false }
+            var step = Countdown(target: "Send", remaining: 0, place: confirmation.place, app: confirmation.app)
+            step.review = review
+            let deadline = clock.now + SendReview.lifetime
+            expires = deadline
+            approved = nil
+            let wait = Task { [clock] in try await clock.sleep(for: deadline - clock.now) }
+            tick = wait
+            phase = .confirming(step)
+            await withTaskCancellationHandler {
+                _ = await wait.result
+            } onCancel: {
+                wait.cancel()
+            }
+            guard current == run else { return false }
+            tick = nil
+            expires = nil
+            defer { approved = nil }
+            guard pendingReview?.id == review.id, replies?.pending != true, !Task.isCancelled else { return false }
+            guard approved == review.id, clock.now < deadline else {
+                stop("Draft left unsent")
+                return false
+            }
+            let words = StepWords.goingAhead("Send")
+            onStep?(words, .step(words))
+            phase = .acting("Checking draft…")
+            return true
+        }
         hurried = false
         for remaining in stride(from: Self.countdown, to: 0, by: -1) {
             guard current == run, phase.isRunning, replies?.pending != true else { return false }

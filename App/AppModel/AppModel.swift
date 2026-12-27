@@ -293,6 +293,12 @@ final class AppModel {
         pill.onDismiss = { [weak self] in self?.dismissProblem() }
         pill.model.stopTask = { [weak self] id in self?.doing.stopFromChat(id) }
         pill.onCancel = { [weak self] in self?.doing.cancelCountdown() }
+        pill.model.decideSend = { [weak self] id, sending in
+            guard let self, doing.session.pendingReview?.id == id else { return }
+            if !sending { return doing.session.escape() }
+            guard doing.takesRequests, pill.draft.text.isEmpty else { return }
+            doing.session.approve(id)
+        }
         pill.onNow = { [weak self] in self?.doing.goNow() }
         if AppDefaults.launch.acceptsInput { watchSecureInput() }
         watchDownload()

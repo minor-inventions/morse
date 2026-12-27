@@ -56,6 +56,7 @@ extension Chat {
         }
 
         public static func mailSend(_ countdown: AgentSession.Countdown) -> Bool {
+            if let review = countdown.review { return review.draft.app == "Mail" }
             guard countdown.app == "Mail" else { return false }
             return ["send", "send message"].contains(countdown.target.lowercased())
         }

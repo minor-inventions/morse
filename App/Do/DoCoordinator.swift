@@ -33,6 +33,7 @@ final class DoCoordinator {
     @ObservationIgnored let mic = DoMicrophone()
     @ObservationIgnored let knownApps = KnownApps()
     @ObservationIgnored var take = PushToTalk()
+    @ObservationIgnored var answeringReview: UUID?
     @ObservationIgnored let calendar = CalendarDesk()  // Asks for access only when a request first needs it.
     /// Background mode's driver, kept across requests (and stopped at quit) once made.
     @ObservationIgnored private var cua: CuaInput?
@@ -147,7 +148,11 @@ final class DoCoordinator {
     func escape() {
         refinement?.cancel()
         guide.clear()
-        if let drop = take.drop() { return follow(drop) }
+        if let drop = take.drop() {
+            follow(drop)
+            if session.pendingReview != nil { session.escape() }
+            return
+        }
         if session.phase.isRunning { return session.escape() }
         canvas.stopTour()
         session.dismiss()
@@ -298,6 +303,13 @@ final class DoCoordinator {
         case .finished, .failed, .stopped: ends = true
         case .idle: ends = request?.isRunning == true
         case .listening, .thinking, .acting, .confirming: ends = false
+        }
+        if session.pendingReview != nil {
+            model?.chatFollowsRun = true
+            if !drive { model?.openChat() }
+        } else if answeringReview != nil {
+            follow(take.drop())
+            answeringReview = nil
         }
         followSession()
         if ends, case .drawing = request?.kind {

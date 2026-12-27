@@ -90,7 +90,8 @@ struct ChatBubbles: View {
         }
         .coordinateSpace(name: "chatViewport")
         .onPreferenceChange(TypingAreas.self) { areas in model.typingAreas = areas }
-        .scrollDisabled(locked)
+        .onChange(of: model.sendReview?.id) { position.scrollTo(edge: .bottom) }
+        .scrollDisabled(locked && model.sendReview == nil)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Conversation with Morse")
     }
@@ -284,7 +285,9 @@ struct MessageRow: View {
 
     var body: some View {
         Group {
-            if case .countdown(let remaining) = message.state {
+            if case .countdown = message.state, let review = model.sendReview {
+                DraftReviewRow(review: review, model: model).id(review.id)
+            } else if case .countdown(let remaining) = message.state {
                 Countdown(text: message.text, remaining: remaining, model: model, inChat: true)
             } else if let index = message.typingIndex {
                 ChatTypingStep(id: .init(turn: turn.id, index: index), full: message.text, live: true, model: model) {

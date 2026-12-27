@@ -115,6 +115,7 @@
                     ("chat-working", .assistant(.working("Typing “see you at 1”")), true),
                     ("chat-midrun", SharedPill.shown(dictation: .idle, session: midrun), true),
                     // An unchanged turn must follow both a tick and a new action at the same second.
+                    ("chat-review", .assistant(.confirming(label: "Send in Mail", remaining: 0)), true),
                     ("chat-countdown", SharedPill.shown(dictation: .idle, session: DoCoordinator.sendCountdown), true),
                     ("chat-countdown-tick", .assistant(.confirming(label: "Send in Gmail", remaining: 1)), true),
                     (
@@ -150,7 +151,7 @@
                     if composerOnly
                         && ![
                             "chat-thinking", "chat-thinking-reduced", "chat-checking", "chat-waiting",
-                            "chat", "chat-dictating", "chat-working", "chat-countdown",
+                            "chat", "chat-dictating", "chat-working", "chat-countdown", "chat-review",
                             "chat-stopped", "chat-failed", "chat-finished", "chat-typing-long",
                             "chat-typing-long-expanded",
                             "chat-typing-chip-expanded",
@@ -158,6 +159,7 @@
                     {
                         continue
                     }
+                    pill.model.sendReview = name == "chat-review" ? .example : nil
                     var history = recent
                     var request = name.hasPrefix("chat-two-lines") ? pair : live
                     let motion = name.hasPrefix("chat-thinking") || name == "chat-checking" || name == "chat-waiting"
@@ -247,7 +249,7 @@
                         }
                         pill.clearDraft()
                     }
-                    if case .assistant(let action) = shown, case .confirming = action,
+                    if name != "chat-review", case .assistant(let action) = shown, case .confirming = action,
                         Countdown.snapshotAction != action
                     {
                         // Report only the fixture name. Finish the remaining captures so both modes are checked.

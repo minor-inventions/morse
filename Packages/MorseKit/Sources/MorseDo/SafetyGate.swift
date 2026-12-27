@@ -36,6 +36,8 @@ public struct Confirmation: Sendable, Equatable {
 
     /// The app the gate found at the target, for display only.
     public var app: String
+    var needsDraft = false
+    public internal(set) var review: SendReview?
 
     public init(target: String, source: String, place: CGRect? = nil, action: Action = .named, app: String = "") {
         self.target = target
@@ -126,6 +128,13 @@ public struct SafetyGate: Sendable {
                 Confirmation(
                     target: reach.name, source: source, place: reach.place, action: reach.action,
                     app: reach.unknownPoint ? "" : reach.facts.app))
+        }
+        if Self.delivery(command, reach: reach, on: observation) {
+            var send = Confirmation(
+                target: reach.name, source: "rules", place: reach.place,
+                action: reach.action, app: reach.unknownPoint ? "" : reach.facts.app)
+            send.needsDraft = true
+            return .confirm(send)
         }
         if reach.always { return confirm("rules") }
         let context = DecisionContext(

@@ -23,7 +23,18 @@ private let send = AppControl(
 private let seen = Sight(
     app: "Mail", picture: Sight.Picture(jpeg: Data(), geometry: AgentFixtures.geometry), controls: [send])
 
-private final class Ran: CommandExecutor, Sendable {
+private final class Ran: CommandExecutor, DraftDestination, Sendable {
+    func draft(for command: AgentCommand, on sight: Sight) async -> SendReview.Draft? {
+        .init(
+            app: "Mail", account: "me@example.com", recipients: "ana@example.com", subject: "Lunch",
+            body: "See you Friday", attachments: "None", window: .init(pid: 42, id: 1, bounds: .zero), button: send)
+    }
+
+    func submit(_ draft: SendReview.Draft, on sight: Sight) throws -> SendResult {
+        lines.withLock { $0.append("submit") }
+        return .sent
+    }
+
     let lines = Mutex<[String]>([])
     var isLive: Bool { true }
 
@@ -201,49 +212,61 @@ private struct NoPosting: InputDriver {
         #expect(phases == [.acting("Typing “draft”"), .idle, .failed("Nothing heard")])
     }
 
-    @Test("A send waits out the countdown a second at a time, then runs")
+    @Test("An initial send request, silence, a bare yes and a late approval never send")
     func countdown() async throws {
         let clock = ManualClock()
         let session = AgentSession(clock: clock)
         let ran = Ran()
-        session.start("send it", released: clock.now) { run(["press #3\n", "done\n"], executor: ran, hooks: $0) }
-        for remaining in [3, 2, 1] {
-            try await until(
-                { session.phase == .confirming(.init(target: "Send", remaining: remaining, app: "Mail")) },
-                "\(remaining)")
-            #expect(ran.lines.withLock { $0 }.isEmpty)
-            try await clock.waitForTimers()
-            clock.advance(by: .seconds(1))
-        }
-        try await until({ session.phase == .finished(nil) }, "finished")
-        #expect(ran.lines.withLock { $0 } == ["press", "done"])
-    }
-
-    @Test("The action button during the countdown runs the step at once, and the countdown says where it is")
-    func now() async throws {
-        let clock = ManualClock()
-        let session = AgentSession(clock: clock)
-        let ran = Ran()
-        session.start("send it", released: clock.now) { run(["press #3\n", "done\n"], executor: ran, hooks: $0) }
-        try await until({ session.phase == .confirming(.init(target: "Send", remaining: 3, app: "Mail")) }, "countdown")
-        if case .confirming(let countdown) = session.phase { #expect(countdown.place == send.frame) }
-        try await clock.waitForTimers()
+        session.start("send it") { run(["press #3\ndone\n"], executor: ran, hooks: $0) }
+        try await until { session.pendingReview != nil }
+        let review = try #require(session.pendingReview)
+        #expect(review.draft.body == "See you Friday")
         session.goNow()
-        try await until({ session.phase == .finished(nil) }, "finished without the clock moving")
-        #expect(ran.lines.withLock { $0 } == ["press", "done"])
+        #expect(session.answerReview("Yes!", to: review.id) == .handled)
+        try await clock.waitForTimers()
+        clock.advance(by: .seconds(3600))
+        #expect(!session.approve(review.id))
+        try await until { !session.phase.isRunning }
+        #expect(ran.lines.withLock { $0.isEmpty })
     }
 
-    @Test("A reply drops the old Send and gates the replacement from three again", arguments: [true, false])
+    @Test(
+        "One deliberate answer sends only the reviewed draft and ends the planner stream",
+        arguments: ["button", "Send it.", "send this message"])
+    func now(answer: String) async throws {
+        let session = AgentSession(clock: ManualClock())
+        let ran = Ran()
+        session.start("send it") { run(["press #3\npress #3\ndone\n"], executor: ran, hooks: $0) }
+        try await until { session.pendingReview != nil }
+        let id = try #require(session.replyID)
+        #expect(session.runningID != id)
+        let runID = try #require(session.runningID)
+        #expect(session.answerReview("send it", to: runID) == .stale)
+        if answer == "button" {
+            #expect(session.approve(id))
+        } else {
+            #expect(session.answerReview(answer, to: id) == .handled)
+        }
+        #expect(!session.approve(id))
+        try await until { session.phase == .finished("Message sent.") }
+        #expect(ran.lines.withLock { $0 } == ["submit"])
+    }
+
+    @Test("A correction drops the old question even within the same run", arguments: [true, false])
     func replyDuringCountdown(onPresentation: Bool) async throws {
-        let clock = ManualClock()
-        let session = AgentSession(clock: clock)
+        let session = AgentSession(clock: ManualClock())
         let ran = Ran()
         let planner = ScriptedPlanner(pieces: ["press #3\ndone\n"])
+        var first: UUID?
+        let correct = {
+            first = session.replyID
+            #expect(session.reply("send it from Outlook", to: session.runningID ?? UUID()))
+        }
         if onPresentation {
-            session.onChange = { [weak session] phase in
-                guard case .confirming = phase, let session, let id = session.runningID else { return }
+            session.onChange = { phase in
+                guard case .confirming = phase else { return }
                 session.onChange = nil
-                #expect(session.reply("send it from Outlook", to: id))
+                correct()
             }
         }
         session.start("send it") { hooks in
@@ -253,40 +276,36 @@ private struct NoPosting: InputDriver {
                 executor: GatedExecutor(ran, gate: gate, confirm: hooks.confirm))
         }
         if !onPresentation {
-            try await clock.waitForTimers()
-            clock.advance(by: .seconds(1))
-            try await until { session.phase == .confirming(.init(target: "Send", remaining: 2, app: "Mail")) }
-            let id = try #require(session.runningID)
-            #expect(session.reply("send it from Outlook", to: id))
+            try await until { session.pendingReview != nil }
+            correct()
         }
-        try await until {
-            planner.asked.withLock { $0.count } == 2
-                && session.phase == .confirming(.init(target: "Send", remaining: 3, app: "Mail"))
-        }
+        try await until { planner.asked.withLock { $0.count } == 2 && session.pendingReview != nil }
         #expect(planner.asked.withLock { $0.last?.corrections } == ["send it from Outlook"])
-        #expect(ran.lines.withLock { $0.isEmpty })
+        let old = try #require(first)
+        #expect(!session.approve(old))
         session.escape()
         #expect(session.phase == .stopped("Stopped before Send"))
         #expect(ran.lines.withLock { $0.isEmpty })
     }
 
-    @Test("Esc during the countdown stops it: the send never runs")
-    func escapeCountdown() async throws {
-        try await cancelCountdown("Stopped before Send") { $0.escape() }
-    }
-    func cancelCountdown(_ reason: String, with cancel: (AgentSession) throws -> Void) async throws {
-        let clock = ManualClock()
-        let session = AgentSession(clock: clock)
+    @Test("Cancel, takeover and restarting invalidate every answer", arguments: ["esc", "takeover", "restart", "stop"])
+    func cancelReview(how: String) async throws {
+        let session = AgentSession(clock: ManualClock())
         let ran = Ran()
-        session.start("send it", released: clock.now) { run(["press #3\n", "done\n"], executor: ran, hooks: $0) }
-        try await until({ session.phase == .confirming(.init(target: "Send", remaining: 3, app: "Mail")) }, "countdown")
-        try cancel(session)
-        #expect(session.phase == .stopped(reason))
-        clock.advance(by: .seconds(5))
-        // timing-ok: an absence check; nothing may run after the stop.
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(ran.lines.withLock { $0 }.isEmpty)
-        #expect(session.phase == .stopped(reason) || session.phase == .idle)
+        session.start("send it") { run(["press #3\n"], executor: ran, hooks: $0) }
+        try await until { session.pendingReview != nil }
+        let old = try #require(session.pendingReview?.id)
+        switch how {
+        case "esc": session.escape()
+        case "takeover": session.takeOver()
+        case "stop": #expect(session.answerReview("Stop.", to: old) == .handled)
+        default: session.dismiss()
+        }
+        session.start("send another") { run(["press #3\n"], executor: ran, hooks: $0) }
+        try await until { session.pendingReview != nil }
+        #expect(session.answerReview("Send it", to: old) == .stale)
+        session.escape()
+        #expect(ran.lines.withLock { $0.isEmpty })
     }
 
     @Test("Outside a countdown it takes two Esc within the window to stop; the user's own input stops at once")

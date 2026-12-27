@@ -124,7 +124,11 @@ struct ActivityLabel: View {
             case nil: if targets.isEmpty { Label("Activity", systemImage: "list.bullet") }
             }
             ForEach(targets.indices, id: \.self) { i in
-                Label("\(targets[i]) after countdown", systemImage: targets[i] == "Send" ? "paperplane" : "timer")
+                if targets[i] == "Send" {
+                    Label("Send", systemImage: "paperplane")
+                } else {
+                    Label("\(targets[i]) after countdown", systemImage: "timer")
+                }
             }
         }
         .font(Look.detailLabel)

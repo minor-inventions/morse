@@ -75,7 +75,13 @@ public struct AgentRun: Sendable {
         // An early look the run never took (a quick command, a stop) stops reading.
         defer { (observer as? LookAhead)?.cancel() }
         let result: Result<Ending, any Error>
-        do { result = .success(try await run(&state)) } catch { result = .failure(error) }
+        do {
+            result = .success(try await LiveTrace.$current.withValue(trace) { try await run(&state) })
+        } catch let delivery as SendResult {
+            result = delivery == .unknown ? .failure(AgentError.sendUnknown) : .success(.done(delivery.summary))
+        } catch {
+            result = .failure(error)
+        }
         RunReplies.current?.close()
         await state.session?.close()
         state.mark(.ended)

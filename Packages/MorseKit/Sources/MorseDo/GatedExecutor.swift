@@ -45,6 +45,7 @@ public struct GatedExecutor: CommandExecutor {
         switch verdict {
         case .go: break
         case .confirm(let confirmation):
+            if confirmation.needsDraft && isLive { try await send(command, on: observation) }
             try await countdown(confirmation)
         case .refuse(let why): throw StepRefusal(why)
         }

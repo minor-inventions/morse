@@ -7,6 +7,9 @@ import Foundation
 /// the planner's words once it has read the calendar or opened Gmail: they can name the user's
 /// events and mail.
 public struct LiveTrace: Sendable {
+    @TaskLocal static var current: LiveTrace?
+    func delivery(_ event: String) { append(Line(step: event, at: 0)) }
+
     public let url: URL
 
     public init(url: URL) {

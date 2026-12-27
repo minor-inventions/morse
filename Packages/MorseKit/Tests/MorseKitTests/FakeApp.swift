@@ -39,7 +39,7 @@ final class SlowClock: Sleeper {
     }
 }
 
-/// An app with a Send button (#1), a Subject field holding "Hi" (#2), an empty To field (#3) and
+/// An app with a Delete button (#1), a Subject field holding "Hi" (#2), an empty To field (#3) and
 /// a password field (#4). It stands in for macOS only: the gate, the executor and
 /// `AccessibilityControls` are real.
 final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
@@ -150,7 +150,7 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
     }
 
     static let controls = [
-        AppControl(number: 1, role: "button", label: "Send", value: nil, frame: frame(1)),
+        AppControl(number: 1, role: "button", label: "Delete", value: nil, frame: frame(1)),
         AppControl(number: 2, role: "text field", label: "Subject", value: "Hi", frame: frame(2)),
         AppControl(number: 3, role: "text field", label: "To", value: nil, frame: frame(3)),
         AppControl(number: 4, role: "secure text field", label: nil, value: nil, frame: frame(4), secure: true),

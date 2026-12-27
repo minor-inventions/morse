@@ -56,7 +56,8 @@ extension AgentSession {
     public struct Countdown: Equatable, Sendable {
         /// What the step acts on: "Send".
         public var target: String
-        /// Whole seconds left.
+        public var review: SendReview?
+        /// Whole seconds left for a timed step. Zero for a draft review.
         public var remaining: Int
         /// Where the target is on screen (global points, top left), when known: the
         /// countdown shows there as well as in the pill.
@@ -79,6 +80,7 @@ extension AgentSession {
         /// The same countdown at the same second. Where it shows is only for drawing.
         public static func == (a: Self, b: Self) -> Bool {
             a.target == b.target && a.remaining == b.remaining && a.action == b.action && a.app == b.app
+                && a.review == b.review
         }
     }
 }
