@@ -92,9 +92,9 @@ while IFS= read -r part; do
 
   # rm -rf (any flag order) aimed at the repo root or the main checkout, or a folder holding one.
   if [[ $part =~ (^|[[:space:]])rm[[:space:]] ]] && [[ $part =~ [[:space:]]-[a-zA-Z]*[rR] || $part =~ --recursive ]]; then
-    for t in $part; do
+    read_words "$part"
+    for t in "${words[@]}"; do
       case "$t" in rm|-*) continue ;; esac
-      t=${t%\"}; t=${t#\"}; t=${t%\'}; t=${t#\'}
       case "$t" in
         .|./|..|../|/|'~'|'~/'|'*'|'$CLAUDE_PROJECT_DIR'|'${CLAUDE_PROJECT_DIR}'|'$CLAUDE_PROJECT_DIR/')
           block "rm -rf of the repo root is not allowed" ;;
