@@ -12,8 +12,10 @@ final class FontCache: Sendable {
         let figures: MorseTypeface.Figures
     }
 
-    /// A font never changes once made, and AppKit allows using one from any thread.
-    private struct Made: @unchecked Sendable { let font: NSFont }
+    private struct Made: @unchecked Sendable {
+        // @unchecked: a font never changes once made, and AppKit allows using one from any thread.
+        let font: NSFont
+    }
 
     private let limit: Int
     private let fonts = Mutex<[Key: Made]>([:])
