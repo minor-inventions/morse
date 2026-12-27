@@ -1,6 +1,6 @@
 import Foundation
 import MorseContext
-import MorseSearch
+import MorseModels
 import MorseShell
 
 extension DoCoordinator {
@@ -8,34 +8,51 @@ extension DoCoordinator {
         _ text: String, to id: UUID, allowed: @escaping @MainActor () -> Bool = VisualSession.maySend
     ) -> Bool {
         guard !drive, session.runningID == id else { return false }
+        return routeInput(text, fromChat: true, replyingTo: id, allowed: allowed)
+    }
+
+    /// Bind references before stopping a task can add a new history entry.
+    func routeInput(
+        _ text: String, fromChat: Bool, released: ContinuousClock.Instant = .now, replyingTo id: UUID? = nil,
+        allowed: @escaping @MainActor () -> Bool = VisualSession.maySend
+    ) -> Bool {
         guard let model, model.assistant.isOn else { return false }
-        var incoming = AssistantRequest(
-            text, entry: .chat, history: model.recent.entries, planner: planner, conversation: conversation,
-            choices: choices, replying: true)
-        if incoming.destination != .correction {
-            canvas.stopTour()
-            if planner == nil, model.assistant.brain == .cloud, incoming.needsPlanner {
-                if let refused = ready(model) {
-                    session.stop("Stopped for a new request")
-                    _ = begin(.text, text, model: model)
-                    refuse(refused)
-                    return true
-                }
-                if incoming.needsContextPolicy {
-                    incoming = AssistantRequest(
-                        text, entry: .chat, history: model.recent.entries, planner: planner,
-                        conversation: conversation, choices: choices, replying: true)
-                }
-            }
-            // Stopping saves an interrupted turn. Keep references bound to what preceded it.
-            session.stop("Stopped for a new request")
-            return startVisual(
-                text, fromChat: true, model: model, planner: planner, incoming: incoming, allowed: allowed)
+        let history = model.recent.entries
+        let previous = request
+        let offered = choices
+        let context = conversation
+        let entry: IntentPrior.Entry = fromChat ? .chat : .shortcut
+        func bind(_ planner: (any Planner)?) -> AssistantRequest {
+            AssistantRequest(
+                text, entry: entry, history: history, planner: planner, conversation: context,
+                choices: offered, replying: id != nil, previousRequest: previous)
         }
-        guard session.reply(text, to: id) else { return false }
-        canvas.stopTour()
-        request?.correct(text)
-        return true
+        var incoming = bind(nil)
+        if let id, incoming.destination == .correction {
+            guard session.reply(text, to: id) else { return false }
+            canvas.stopTour()
+            request?.correct(text)
+            return true
+        }
+        if id != nil {
+            canvas.stopTour()
+            session.stop("Stopped for a new request")
+        }
+        planner = nil
+        drive = AppDefaults.shared.bool(forKey: Self.driveKey)
+        if incoming.needsPlanner, model.assistant.brain == .cloud {
+            if let refused = ready(model) {
+                _ = begin(
+                    .init(AssistantIntent.direct(text, context: incoming.context, entry: entry)),
+                    text, model: model, front: FrontApp.current())
+                refuse(refused)
+                return true
+            }
+            if incoming.needsContextPolicy { incoming = bind(planner) }
+        }
+        return startVisual(
+            text, fromChat: fromChat, model: model, planner: planner,
+            released: released, incoming: incoming, allowed: allowed)
     }
 
     /// Keep the field open for Background. Drive needs the keyboard back.

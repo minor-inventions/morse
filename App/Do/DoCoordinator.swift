@@ -245,28 +245,13 @@ final class DoCoordinator {
         guard let model, model.assistant.isOn else { return }
         guide.end()
         if resolved == nil {
-            planner = nil
-            drive = AppDefaults.shared.bool(forKey: Self.driveKey)
-            let incoming =
-                answering
-                ? nil
-                : AssistantRequest(
-                    task, entry: fromChat ? .chat : .shortcut, history: model.recent.entries, planner: nil,
-                    conversation: conversation, choices: choices, previousRequest: request)
-            if (incoming?.needsPlanner ?? true), model.assistant.brain == .cloud, let refused = ready(model) {
-                let context = AssistantIntent.Context(history: model.recent.entries, request: task)
-                _ = begin(
-                    answering
-                        ? .task
-                        : .init(AssistantIntent.direct(task, context: context, entry: fromChat ? .chat : .shortcut)),
-                    task, model: model, front: FrontApp.current())
-                return refuse(refused)
-            }
-            if let incoming {
-                _ = startVisual(
-                    task, fromChat: fromChat, model: model, planner: planner, released: released,
-                    incoming: incoming.needsContextPolicy && planner != nil ? nil : incoming)
+            guard answering else {
+                _ = routeInput(task, fromChat: fromChat, released: released)
                 return
+            }
+            if let refused = ready(model) {
+                _ = begin(.task, task, model: model, front: FrontApp.current())
+                return refuse(refused)
             }
         }
         let decision = resolved

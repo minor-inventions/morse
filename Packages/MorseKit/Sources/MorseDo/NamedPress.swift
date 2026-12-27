@@ -7,12 +7,16 @@ import MorseContext
 /// A local request ends with a question if the match cannot be verified.
 package enum NamedPress {
     /// While one is pressed: nobody saw the screen for it but Morse, so it must still show once the gate is done.
-    @TaskLocal static var pressing = false
-    struct Local: Sendable {
-        let text: String
-        let observer: any Observer
+    enum Verification: Sendable {
+        case planned
+        case local(String, any Observer)
     }
-    @TaskLocal static var localRequest: Local?
+    @TaskLocal static var pressing: Verification?
+
+    static var local: Bool {
+        if case .local = pressing { return true }
+        return false
+    }
 
     static let verbs: Set<String> = ["click", "press", "tap", "hit"]
     /// A field takes focus or text, not a press, and a pop-up button's options are the planner's to read.
@@ -163,10 +167,7 @@ extension AgentRun.State {
         try Task.checkCancellation()
         let took = Self.ms(clock.now - looking)
         record(.observe, took: took) { .observed(sight, turn: 1, at: $0, took: took) }
-        let result = try await NamedPress.$localRequest.withValue(.init(text: run.task, observer: run.observer)) {
-            try await pressNamed(run.task, on: sight)
-        }
-        switch result {
+        switch try await pressNamed(run.task, on: sight) {
         case .done(let ending): return ending
         case .lookAgain(let tally) where tally.changed:
             return .done("I couldn’t verify the press. Check the app before trying again.")
@@ -186,6 +187,13 @@ extension AgentRun.State {
 
     /// Presses the control `request` names, behind the same gate as a planner's step.
     mutating func pressNamed(_ request: String, on sight: Sight) async throws -> Pressed {
+        let verification: NamedPress.Verification = run.planner == nil ? .local(request, run.observer) : .planned
+        return try await NamedPress.$pressing.withValue(verification) {
+            try await verifiedPress(request, on: sight)
+        }
+    }
+
+    private mutating func verifiedPress(_ request: String, on sight: Sight) async throws -> Pressed {
         let replies = RunReplies.current
         guard replies?.pending != true, let control = NamedPress.control(request, on: sight) else { return .plan }
         do {
@@ -197,9 +205,7 @@ extension AgentRun.State {
         noteAsked(on: sight)
         var tally = ReplyTally()
         let line = PlannedLine.command(.pressControl(control.number), line: "press #\(control.number)")
-        let outcome = try await NamedPress.$pressing.withValue(true) {
-            try await handle(line, on: sight, tally: &tally)
-        }
+        let outcome = try await handle(line, on: sight, tally: &tally)
         guard outcome == .next, replies?.finishIfEmpty() != false else {
             return .lookAgain(tally)
         }

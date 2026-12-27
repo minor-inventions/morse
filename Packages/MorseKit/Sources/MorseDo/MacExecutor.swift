@@ -75,31 +75,24 @@ public struct MacExecutor: CommandExecutor {
     public func shows(_ number: Int, on observation: Sight) async throws -> Bool {
         guard let control = observation.control(number) else { return false }
         let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
-        if let request = NamedPress.localRequest {
-            try await request.observer.check()
-            guard let pid = observation.pid, await front() == pid,
-                let window = windows.topmost(at: middle), window.pid == pid, !window.isPrivate,
-                window.bounds == observation.windowFrame,
-                let original = observation.handles?.element(number)
-            else { return false }
-            let fresh = try await request.observer.observeControls()
-            // A new composer or Send control can change the gate's decision about the same button.
-            guard fresh.pid == pid, fresh.windowFrame == observation.windowFrame,
-                fresh.app == observation.app, fresh.window == observation.window,
-                fresh.controls == observation.controls,
-                let match = NamedPress.control(request.text, on: fresh), match == control,
-                let current = fresh.handles?.element(match.number), CFEqual(original, current)
-            else { return false }
-        }
         guard let window = window(at: middle), window.pid == observation.pid, !window.isPrivate else { return false }
-        guard try await controls.isOnTop(number, in: observation) else { return false }
-        if let request = NamedPress.localRequest {
-            try await request.observer.check()
-            guard await front() == observation.pid,
-                windows.topmost(at: middle) == window
-            else { return false }
+        guard case .local(let request, let observer) = NamedPress.pressing else {
+            return try await controls.isOnTop(number, in: observation)
         }
-        return true
+        try await observer.check()
+        guard await front() == window.pid, windows.topmost(at: middle) == window,
+            window.bounds == observation.windowFrame, let original = observation.handles?.element(number)
+        else { return false }
+        // A new composer or Send control can change the gate's decision about the same button.
+        let fresh = try await observer.observeControls()
+        guard fresh.pid == window.pid, fresh.windowFrame == observation.windowFrame,
+            fresh.app == observation.app, fresh.window == observation.window,
+            fresh.controls == observation.controls, NamedPress.control(request, on: fresh) == control,
+            let current = fresh.handles?.element(number), CFEqual(original, current),
+            try await controls.isOnTop(number, in: observation)
+        else { return false }
+        try await observer.check()
+        return await front() == window.pid && windows.topmost(at: middle) == window
     }
 
     public func prepare(_ observation: Sight) async {
@@ -150,7 +143,7 @@ public struct MacExecutor: CommandExecutor {
                 }
                 return "pressed #\(number)"
             }
-            guard NamedPress.localRequest == nil else { throw StepRefusal("That control doesn’t support a press") }
+            guard !NamedPress.local else { throw StepRefusal("That control doesn’t support a press") }
             // Some controls (many web links) don't take AXPress: click their middle instead,
             // when that's where the app's own window is, not one covering it.
             // The gate judged this control, so the click may land on no other.
