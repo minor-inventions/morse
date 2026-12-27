@@ -187,6 +187,10 @@ final class AppModel {
     var agentsWaiting = Waiting()
     @ObservationIgnored var agentListener: SignalListener?
     @ObservationIgnored var agentExpiry: Task<Void, Never>?
+    /// Notices an agent's app coming forward on its own, to clear what it shows.
+    @ObservationIgnored var agentActivation: NSObjectProtocol?
+    /// The front app's focused-window changes, while a session waits in it.
+    @ObservationIgnored var agentWindowWatch: FocusedWindowWatch?
 
     init() {
         let testing = AppDefaults.snapshotting || ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] == "1"

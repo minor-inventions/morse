@@ -17,6 +17,9 @@ public struct AgentSignal: Equatable, Sendable {
         /// The session closed. A prompt in it can't be answered any more, so "needs you" goes;
         /// "done" stays: `claude -p` ends its session the moment it stops.
         case ended
+        /// A tool the agent asked you about ran, so the question was answered: "needs you"
+        /// goes, "done" stays. Claude Code's PostToolUse, which fires after every tool call.
+        case answered
     }
 
     /// Lowercase name of the tool: `claude`, `codex`, or any other tool's own short name.
@@ -36,7 +39,7 @@ public struct AgentSignal: Equatable, Sendable {
         self.destination = destination
     }
 
-    /// Where the session can be found again. Ticket 3 maps each to an action Morse already
+    /// Where the session can be found again. `GoingBack` maps it to an action Morse already
     /// knows how to take; nothing here is a URL or a command.
     public struct Destination: Equatable, Sendable {
         public let app: KnownApp?
