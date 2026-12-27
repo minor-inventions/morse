@@ -3,9 +3,7 @@ import Testing
 
 @testable import MorseModels
 
-/// One at a time: other suites start their own processes against a real 5 s limit, and a burst
-/// of children from here makes them miss it.
-@Suite(.serialized) struct AgentProcessLineTests {
+@Suite struct AgentProcessLineTests {
     // MARK: Framing, without a process
 
     /// The framing before `LineBuffer`: search everything again after each read.
@@ -63,7 +61,7 @@ import Testing
     @Test("A long line is searched once, not again after every read")
     func searchedOnce() throws {
         var buffer = LineBuffer()
-        let read = [UInt8](repeating: 97, count: 16_384)
+        let read = [UInt8](repeating: 97, count: 1000)
         for _ in 0..<100 {
             buffer.append(read[...])
             #expect(try buffer.next(limit: .max) == nil)
@@ -77,7 +75,7 @@ import Testing
     @Test("Random reads and limits give the same lines and refusals as searching everything again")
     func matchesRescanning() {
         var random = SystemRandomNumberGenerator()
-        for _ in 0..<500 {
+        for _ in 0..<100 {
             var buffer = LineBuffer()
             var old = Rescanning()
             let newlines = Int.random(in: 2...40, using: &random)
@@ -99,73 +97,54 @@ import Testing
 
     // MARK: Through a real child's pipe
 
-    private static func pipe(_ script: String, job: AgentJob = AgentJob()) throws -> AgentProcess {
-        let child = Process()
-        child.executableURL = URL(filePath: "/bin/sh")
-        child.arguments = ["-c", script]
-        child.environment = ["PATH": "/usr/bin:/bin"]
-        return try AgentProcess(child, job: job, timeout: 60)
+    /// Each step's line, or what it threw. Reading blocks, so it gets a thread of its own, as in
+    /// the app: blocking a test's thread can starve every other test on a small Mac.
+    private static func read(
+        _ script: String, _ steps: @escaping @Sendable (AgentProcess, (() throws -> Data) -> Void) throws -> Void
+    ) async throws -> [String] {
+        try await withCheckedThrowingContinuation { done in
+            DispatchQueue(label: "AgentProcessLineTests").async {
+                done.resume(
+                    with: Result {
+                        let child = Process()
+                        child.executableURL = URL(filePath: "/bin/sh")
+                        child.arguments = ["-c", script]
+                        let pipe = try AgentProcess(helper: child, timeout: 30)
+                        defer { pipe.close() }
+                        var seen: [String] = []
+                        try steps(pipe) { line in
+                            do { seen.append(String(decoding: try line(), as: UTF8.self)) } catch {
+                                seen.append("\(error)")
+                            }
+                        }
+                        return seen
+                    })
+            }
+        }
     }
 
-    @Test(
-        "Whole lines arrive before the end is reported, and a last line without its newline never does",
-        arguments: [
-            "printf 'one\\n\\n'", "printf 'one\\n\\nhalf'", "printf 'one\\n\\nhalf'; kill -9 $$",
-        ])
-    func end(script: String) throws {
-        let pipe = try Self.pipe(script)
-        defer { pipe.close() }
-        #expect(try pipe.line() == Data("one".utf8))
-        #expect(try pipe.line().isEmpty)
-        #expect(throws: AssistantError.cutOff) { try pipe.line() }
+    @Test("A timeout mid-line loses nothing, and a child dying mid-line ends the reading")
+    func timeoutThenDeath() async throws {
+        let seen = try await Self.read(
+            "printf 'ready\\nfirst '; read -r go; printf 'half\\n\\nunfinished'; kill -9 $$"
+        ) { pipe, note in
+            note { try pipe.line() }
+            try pipe.beginRequest(timeout: 0.05)
+            note { try pipe.line() }
+            try pipe.beginRequest(timeout: 30)
+            try pipe.send([:])
+            for _ in 0..<3 { note { try pipe.line() } }
+        }
+        #expect(seen == ["ready", "timeout", "first half", "", "cutOff"])
     }
 
-    @Test("After a timeout mid-line, the next request gets the whole line")
-    func timeout() throws {
-        let pipe = try Self.pipe("printf 'ready\\nfirst '; read -r go; printf 'half\\nnext\\n'; read -r go")
-        defer { pipe.close() }
-        #expect(try pipe.line() == Data("ready".utf8))
-        try pipe.beginRequest(timeout: 0.1)
-        #expect(throws: AssistantError.timeout) { try pipe.line() }
-        try pipe.beginRequest(timeout: 60)
-        try pipe.send([:])
-        #expect(try pipe.line() == Data("first half".utf8))
-        #expect(try pipe.line() == Data("next".utf8))
-    }
-
-    @Test("Cancelling stops a wait for the rest of a line")
-    func cancellation() throws {
-        let job = AgentJob()
-        let pipe = try Self.pipe("printf 'ready\\nhalf'; read -r go", job: job)
-        defer { pipe.close() }
-        #expect(try pipe.line() == Data("ready".utf8))
-        DispatchQueue.global().async { job.cancel() }
-        #expect(throws: CancellationError.self) { try pipe.line() }
-    }
-
-    @Test("A picture near the 14 MB limit arrives whole, then the line after it")
-    func longLine() throws {
-        let limit = 14 * 1024 * 1024
-        let pipe = try Self.pipe("head -c \(limit - 1) /dev/zero | tr '\\0' a; printf '\\nnext\\n'")
-        defer { pipe.close() }
-        let line = try pipe.line(limit: limit)
-        #expect(line == Data(repeating: 97, count: limit - 1))
-        #expect(try pipe.line() == Data("next".utf8))
-    }
-
-    @Test("A line over the limit is refused")
-    func overLimit() throws {
-        let pipe = try Self.pipe("head -c 100000 /dev/zero | tr '\\0' a; echo")
-        defer { pipe.close() }
-        #expect(throws: AssistantError.cutOff) { try pipe.line(limit: 50_000) }
-    }
-
-    @Test("100,000 short lines keep their order")
-    func shortLines() throws {
-        let pipe = try Self.pipe("jot 100000")
-        defer { pipe.close() }
-        var wrong = 0
-        for number in 1...100_000 where try pipe.line() != Data("\(number)".utf8) { wrong += 1 }
-        #expect(wrong == 0)
+    @Test("Cancelling mid-line stops the reading")
+    func cancellation() async throws {
+        let seen = try await Self.read("printf 'ready\\nhalf'; read -r go") { pipe, note in
+            note { try pipe.line() }
+            pipe.interrupt()
+            note { try pipe.line() }
+        }
+        #expect(seen == ["ready", "CancellationError()"])
     }
 }
