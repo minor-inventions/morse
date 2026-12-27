@@ -22,6 +22,26 @@ root=$(git rev-parse --show-toplevel 2>/dev/null || printf '%s' "${CLAUDE_PROJEC
 common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
 [[ $common == */.git ]] && main=${common%/.git} || main=""
 
+# Read literal arguments without running substitutions or expanding globs.
+# The existing separator pass can leave unmatched quotes in a fragment.
+read_words() {
+  words=()
+  local word
+  while IFS= read -r -d '' word; do
+    words+=("$word")
+  done < <(printf '%s' "$1" | python3 -c '
+import shlex, sys
+text = sys.stdin.read()
+try:
+    words = shlex.split(text)
+except ValueError:
+    words = text.split()
+for word in words:
+    sys.stdout.write(word + "\0")
+' 2>/dev/null)
+  (( ${#words[@]} )) || block "cannot read command arguments"
+}
+
 # Check each sub-command separately (split on ; && || | and newlines).
 while IFS= read -r part; do
   part=$(printf '%s' "$part" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
@@ -46,9 +66,9 @@ while IFS= read -r part; do
 
   # rm -rf (any flag order) aimed at the repo root or the main checkout, or a folder holding one.
   if [[ $part =~ (^|[[:space:]])rm[[:space:]] ]] && [[ $part =~ [[:space:]]-[a-zA-Z]*[rR] || $part =~ --recursive ]]; then
-    for t in $part; do
+    read_words "$part"
+    for t in "${words[@]}"; do
       case "$t" in rm|-*) continue ;; esac
-      t=${t%\"}; t=${t#\"}; t=${t%\'}; t=${t#\'}
       case "$t" in
         .|./|..|../|/|'~'|'~/'|'*'|'$CLAUDE_PROJECT_DIR'|'${CLAUDE_PROJECT_DIR}'|'$CLAUDE_PROJECT_DIR/')
           block "rm -rf of the repo root is not allowed" ;;
