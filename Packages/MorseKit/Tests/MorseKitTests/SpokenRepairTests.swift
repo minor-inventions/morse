@@ -7,6 +7,8 @@ import Testing
 @Suite struct SpokenRepairTests {
     @Test(arguments: [
         ("Email Alex and text John, no, Jane.", "Email Alex and text Jane."),
+        ("Message John, no, Jane after lunch.", "Message Jane after lunch."),
+        ("Text John. No, Jane.", "Text Jane."),
         ("Book the flight for Monday. Scratch that, Tuesday.", "Book the flight for Tuesday."),
         ("Book the flight for Monday. Scratch that, book it for Tuesday.", "Book the flight for Tuesday."),
         ("Book the room for Monday, I meant Thursday morning.", "Book the room for Thursday morning."),
@@ -104,6 +106,23 @@ import Testing
         #expect(result.outcome == .paste(words))
     }
 
+    @Test(
+        "A new clause is not a replacement recipient",
+        arguments: [
+            ("Text John. No, Jane and I will call him instead.", "Text Jane and I will call him instead."),
+            ("Message John, no, Jane and Sam will call instead.", "Message Jane and Sam will call instead."),
+            ("Text John. No, Jane at work will handle it.", "Text Jane at work will handle it."),
+            ("Send a message to John. No, Jane and I can go.", "Send a message to Jane and I can go."),
+            ("Text May. No, June and I will call instead.", "Text June and I will call instead."),
+            ("Call John, no, Jane and I are going instead.", "Call Jane and I are going instead."),
+        ])
+    func separateClause(_ words: String, _ badEdit: String) async throws {
+        #expect(SpokenRepair.apply(words) == nil)
+        #expect(MeaningGuard.change(from: words, to: badEdit) == .negation)
+        #expect(!CleanupGate.keepsLocalContent(from: words, to: badEdit))
+        try await checkUnchanged(words, badEdit)
+    }
+
     @Test(arguments: [
         ("I said no to working on Monday, no, Tuesday, either.", "I said no to working on Tuesday, either."),
         ("I said no to working Saturday and Monday, no, Tuesday.", "I said no to working Saturday and Tuesday."),
@@ -115,6 +134,10 @@ import Testing
         ("Set it to one. No two people should share a key.", "Set it to two people should share a key."),
     ])
     func negativeClauses(_ words: String, _ badEdit: String) async throws {
+        try await checkUnchanged(words, badEdit)
+    }
+
+    private func checkUnchanged(_ words: String, _ badEdit: String) async throws {
         for mode in [Mode.dictate, .clean] {
             let pipeline = Pipeline(
                 speech: FixedSpeech(text: words), cleanup: FakeCleanup(.success(badEdit)), skipsCleanText: false)

@@ -99,9 +99,8 @@ extension MeaningGuard {
         in said: String, at cue: Range<String.Index>, old: ArraySlice<String>, new: ArraySlice<String>
     ) -> Bool {
         guard let prior = said[..<cue.lowerBound].firstMatch(of: #/\b(\p{Lu}\p{Ll}+(?:\s+\p{Lu}\p{Ll}+){0,3}),\s*$/#),
-            let next = said[cue.upperBound...].prefixMatch(
-                of: #/,?\s*(\p{Lu}\p{Ll}+)(?=[,.!?]|$|\s+(?:at|on|in|for|before|after|and|please)\b)/#),
-            next.1.lowercased() == new.first
+            let next = said[cue.upperBound...].prefixMatch(of: #/,?\s*(\p{Lu}\p{Ll}+)\b/#),
+            next.1.lowercased() == new.first, SpokenRepair.endsName(said[next.range.upperBound...])
         else { return false }
         let name = prior.1.split(whereSeparator: \.isWhitespace).suffix(old.count)
         return name.map { $0.lowercased() }.elementsEqual(old)

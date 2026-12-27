@@ -42,6 +42,14 @@ enum SpokenRepair {
         return rules.map { try! NSRegularExpression(pattern: $0, options: .caseInsensitive) }
     }()
 
+    /// A single corrected recipient can end the sentence or have a short
+    /// modifier. "Jane and I will call" starts a clause of its own.
+    static func endsName(_ suffix: Substring) -> Bool {
+        suffix.prefixMatch(
+            of: #/(?i)(?:,?\s+please|\s+(?:at|on|by|before|after)\s+[\w:]+)?(?:[.!?](?=\s|$)|$)/#
+        ) != nil
+    }
+
     static func apply(_ input: String) -> Edit? {
         guard input.utf16.count <= 2000, !input.contains(where: \.isNewline),
             !input.contains("“"), !input.contains("\""), !input.contains("‘")
@@ -61,9 +69,8 @@ enum SpokenRepair {
             let gap = input[old.upperBound..<new.lowerBound]
             let original = String(input[old])
             let prefix = String(input[..<old.lowerBound])
-            if let no = gap.firstMatch(of: #/(?i)\bno\b/#), !MeaningGuard.correctionNo(in: input, at: no.range) {
-                continue
-            }
+            let no = gap.firstMatch(of: #/(?i)\bno\b/#)
+            if let no, !MeaningGuard.correctionNo(in: input, at: no.range) { continue }
             var replacement = String(input[new])
             if old.lowerBound == input.startIndex, original.first?.isUppercase == true {
                 replacement = replacement.prefix(1).uppercased() + replacement.dropFirst()
@@ -80,6 +87,12 @@ enum SpokenRepair {
                 }
                 for unit in ["$", "€", "£", "thousand", "million", "billion"]
                 where original.lowercased().contains(unit) && !replacement.lowercased().contains(unit) { return nil }
+            }
+            // Check the verb even if another rule matched the name ("Text May").
+            if !original.contains(" "), let lead = prefix.split(whereSeparator: { !$0.isLetter }).last?.lowercased() {
+                let direct = ["text", "message", "email", "call", "ask", "tell", "copy", "invite"].contains(lead)
+                let indirect = no != nil && original.first?.isUppercase == true && (lead == "to" || lead == "with")
+                if (direct || indirect) && !endsName(input[new.upperBound...]) { return nil }
             }
             let suffix = String(input[new.upperBound...])
             if suffix.range(of: #"^, (?:no|actually|sorry|i mean)\b"#, options: [.regularExpression, .caseInsensitive])
