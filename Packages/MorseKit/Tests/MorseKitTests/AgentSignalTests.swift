@@ -76,6 +76,7 @@ struct HookInputTests {
         #expect(event("Notification", "idle_prompt") == nil)
         #expect(event("Notification", "auth_success") == nil)
         #expect(event("PreToolUse") == nil)
+        #expect(event("PostToolUse") == .answered)
         // Without a payload, only an explicit state sends anything.
         #expect(signal(["--tool", "cursor"], nil) == nil)
         #expect(signal(["--tool", "cursor", "--state", "done"], nil)?.destination.folder == "/Users/someone/elsewhere")

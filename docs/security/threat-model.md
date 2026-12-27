@@ -743,8 +743,21 @@ messages could be a way in if Morse acted on them, so it doesn't: a destination 
 a fixed list, a T3 Code thread id checked against T3's pattern, or a folder, and Morse never
 opens a URL or runs a command it's sent (`AgentSignal(wire:)` refuses any other field). A
 flood is capped at 16 sessions, and a caller that connects and never writes is cut off after
-200 ms. The hook's JSON holds the agent's last reply and the transcript's path; the helper
-reads four fields and copies none of the rest (`HookInputTests`).
+200 ms. The hook's JSON holds the agent's last reply, a tool's input and output (PostToolUse)
+and the transcript's path; the helper reads four fields, plus whether `agent_id` is there, and
+copies none of the rest (`HookInputTests`, `PostToolUseTests`).
+
+**Going back** (added 2026-12-26). A click acts on a destination, so a faked message decides
+where the click goes, within limits: `GoingBack` builds T3 Code's link from T3 Code's own
+environment id (`~/.t3/userdata/environment-id`, which must be a UUID) and a thread id that
+passes a stricter check than the wire's (`%` only in a `%XX` escape, no leading dot, no `/`,
+`\`, `?` or `#` once decoded), escapes it as one path segment, and opens it only with T3 Code's
+app, so another app that claims `t3code://` never gets it. Any other destination brings forward
+an app from `AgentSignal.KnownApp` by bundle id, raising its window through Accessibility; a
+folder only chooses among that app's windows. The worst a fake can do is open a T3 Code thread
+or bring a listed app forward when the user clicks (`GoingBackTests`). Choosing the window and
+clearing on focus read other apps' window titles and `AXDocument`; they're compared and dropped,
+never kept or logged.
 
 **Likelihood** low (a program already running as the user has easier targets); **impact** low
 (a wrong dot). Open: none.

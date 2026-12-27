@@ -352,8 +352,7 @@ then stillness. The rules are `MorseShell/IdleMorse+Waiting.swift` (tested), the
   ("Claude Code needs you") with the project folder's last part on the right, an orange mark on
   each that needs you, and "N more" below. Newest "needs you" first, then newest finished. The notch
   widens to 320 pt and grows 20 pt a line; the bottom pill's hover card holds the same list. A
-  click on Morse at rest goes to the first line (`AppModel.openAgent`, ticket 3; until it lands the
-  click does nothing while something waits).
+  click on Morse at rest goes to the first line and clears it (`AppModel.openTopWaitingAgent`).
 - Without a notch the bottom pill's sleeping face opens its eyes over 180 ms onto the dot, pops
   once if it needs you, and holds; it closes them over 1.2 s when everything clears. The face and
   dot sit 2.5 pt right of centre while it waits, so the dot fits the 46 pt capsule.

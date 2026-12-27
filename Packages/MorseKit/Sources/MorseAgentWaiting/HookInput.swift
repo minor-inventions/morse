@@ -7,15 +7,16 @@ import Foundation
 /// The hook's JSON carries far more than Morse may see: Claude Code's and Codex's Stop
 /// payloads hold the last reply (`last_assistant_message`) and the transcript's path, a
 /// notification's `message`, a permission request's `tool_input`. Only `hook_event_name`,
-/// `notification_type`, `session_id` and `cwd` are read; nothing else is copied anywhere,
-/// and the transcript is never opened.
+/// `notification_type`, `session_id` and `cwd` are read, plus whether `agent_id` is there (a
+/// subagent's call); nothing else is copied anywhere, and the transcript is never opened. A
+/// PostToolUse payload holds the tool's whole input and output: none of it is read either.
 public enum HookInput {
     /// Largest stdin read. A bigger payload (a very long last reply) isn't parsed: the
     /// arguments alone decide.
     public static let maxStdin = 4 * 1024 * 1024
 
     /// `arguments` without the program's name. Flags: `--tool <name>` (required),
-    /// `--state done|needsYou|clear|ended` (overrides the event), `--session <id>`, `--folder <path>`.
+    /// `--state done|needsYou|clear|ended|answered` (overrides the event), `--session <id>`, `--folder <path>`.
     public static func signal(
         arguments: [String], stdin: Data?, environment: [String: String], workingFolder: String?
     ) -> AgentSignal? {
@@ -30,7 +31,9 @@ public enum HookInput {
             state = named
         } else {
             guard let event = payload?["hook_event_name"] as? String,
-                let named = Self.state(event: event, notification: payload?["notification_type"] as? String)
+                let named = Self.state(
+                    event: event, notification: payload?["notification_type"] as? String,
+                    subagent: payload?["agent_id"] != nil)
             else { return nil }
             state = named
         }
@@ -47,8 +50,11 @@ public enum HookInput {
 
     /// Hook events, named alike by Claude Code and Codex. Anything unlisted (SubagentStop
     /// included: a subagent finishing inside a session isn't the session waiting) sends nothing.
-    static func state(event: String, notification: String?) -> AgentSignal.State? {
+    static func state(event: String, notification: String?, subagent: Bool = false) -> AgentSignal.State? {
         switch event {
+        // A tool ran, so a prompt about it was answered. Not a subagent's tool: a subagent
+        // working in the background mustn't clear a question the main agent is still asking.
+        case "PostToolUse": subagent ? nil : .answered
         case "Stop": .done
         case "PermissionRequest": .needsYou
         case "Notification":

@@ -117,6 +117,32 @@ struct WaitingRowsTests {
         #expect(list.spoken == "Claude Code needs you in nomu. Claude Code finished in morse. Codex finished in savi-portfolio.")
     }
 
+    @Test("Answered, cleared or clicked away: the list empties and the dot goes")
+    func emptiesTheFace() {
+        var list = Waiting()
+        var agents = IdleMorse.Agents()
+        func show() {
+            let arrival = list.takeArrival().map { $0.item.state == .needsYou ? IdleMorse.Arrival.needsYou : .done }
+            agents.update(waiting: !list.isEmpty, arrived: arrival)
+        }
+        list.receive(signal("claude", "a", .needsYou, folder: "/Users/me/nomu"), at: start)
+        show()
+        list.receive(signal("codex", "b", .done, folder: "/Users/me/site"), at: start + 1)
+        show()
+        #expect(agents.waiting && agents.pops)
+        // PostToolUse: the question was answered. "Needs you" goes; "done" stays, the dot too.
+        list.receive(signal("claude", "a", .answered, folder: "/Users/me/nomu"), at: start + 2)
+        show()
+        #expect(list.rows.map(\.title) == ["Codex finished"])
+        #expect(agents.waiting)
+        // "Answered" doesn't clear a finished session; going to it does.
+        list.receive(signal("codex", "b", .answered, folder: "/Users/me/site"), at: start + 3)
+        #expect(list.items.count == 1)
+        list.clear(list.top!.key)
+        show()
+        #expect(list.isEmpty && list.rows.isEmpty && !agents.waiting && !agents.pops)
+    }
+
     @Test("Past three, the rest are counted")
     func more() {
         var list = Waiting()
