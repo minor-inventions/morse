@@ -70,7 +70,8 @@ actor FileIndex {
         let includePhotos = scope.photos == true && photos?.authorized == true
         var effectiveScope = scope
         effectiveScope.photos = includePhotos
-        let roots = try photosOnly ? [] : Self.changedRoots(events, scope: scope, db: db)
+        let targets = try photosOnly ? [] : Self.changedRoots(events, scope: scope, db: db)
+        let roots = targets.map(\.folder)
         var previous: [String: (FileItem, Bool)] = [:]
         let partial = photosOnly || !events.isEmpty
         let untouched: Int
@@ -112,8 +113,10 @@ actor FileIndex {
         var media: [FileItem] = []
         var changes: [(FileItem, String)] = []
         var projects: [String: Double] = [:]
+        // Projects that contain a scanned folder, but weren't scanned themselves.
+        var outer: Set<URL> = []
         var unavailable = false
-        for root in roots {
+        for (root, project) in targets {
             try Task.checkCancellation()
             guard scope.onSelectedVolume(root) else {
                 // Keep offline entries for the approved drive. Search revalidates the volume before display.
@@ -121,6 +124,7 @@ actor FileIndex {
                 unavailable = true
                 continue
             }
+            if let project { outer.insert(project) }
             guard scope.valid(root), FileTree.attributes(root)?.isDirectory == true,
                 let files = FileManager.default.enumerator(
                     at: root, includingPropertiesForKeys: Array(FileTree.keys),
@@ -129,16 +133,9 @@ actor FileIndex {
                         unavailable = true; return true
                     })
             else { unavailable = true; continue }
-            var next: URL? = root
-            while let url = next {
-                try Task.checkCancellation()
-                defer { next = (files.nextObject() as? URL)?.standardizedFileURL }
-                guard scope.allows(url), let values = FileTree.attributes(url), url == root || values.isVolume != true
-                else {
-                    if url != root && url.hasDirectoryPath { files.skipDescendants() }
-                    continue
-                }
-                let item = FileTree.item(url, values)
+            var walk = FileWalk(root, files, scope)
+            while let item = try walk.next() {
+                let url = item.url
                 guard scanned.insert(url.path).inserted else { continue }
                 if item.kind == "project" { projects[item.id] = item.used }
                 if !item.isFolder && !projects.isEmpty {
@@ -214,6 +211,10 @@ actor FileIndex {
         try db.transaction {
             for (path, date) in projects { try db.updateUsage(path, date) }
             for path in previous.keys { try db.remove(path) }
+            for project in outer {
+                let latest = try db.latestDate(in: project) ?? 0
+                try db.updateUsage(project.path, max(FileTree.used(project), latest))
+            }
         }
         let total = scanned.count + untouched
         let work = pending.count + pictures.count
@@ -287,26 +288,33 @@ actor FileIndex {
         await report(unavailable ? .incomplete(total) : .ready(total))
     }
 
-    /// Only enter directories an earlier scan actually visited. A project is a unit because
-    /// its activity date depends on all its descendants. Missing directories need their parent.
-    private static func changedRoots(_ events: Set<URL>, scope: FileScope, db: FileDatabase) throws -> [URL] {
-        if events.isEmpty { return scope.folders }
-        var roots: [URL] = []
+    /// The folders to scan, each with the project that contains it. That project's activity date
+    /// depends on the folder, but its other files don't need a scan. Only enter directories an
+    /// earlier scan actually visited. Missing directories need their parent.
+    private static func changedRoots(_ events: Set<URL>, scope: FileScope, db: FileDatabase) throws
+        -> [(folder: URL, project: URL?)]
+    {
+        if events.isEmpty { return scope.folders.map { ($0, nil) } }
+        var roots: [(folder: URL, project: URL?)] = []
         for event in events {
             guard let root = scope.folders.first(where: { FileScope.contains($0, event) }) else { continue }
             var target = root
+            var project: URL?
             let components = event.pathComponents.dropFirst(root.pathComponents.count)
             for part in components {
                 let child = target.appending(path: part, directoryHint: .isDirectory)
+                let isProject = FileTree.isProject(target)
                 guard let kind = try db.kind(at: child), kind == "folder" || kind == "project", scope.valid(child),
-                    FileTree.attributes(child)?.isDirectory == true, !FileTree.isProject(target),
-                    try db.kind(at: target) != "project"
+                    FileTree.attributes(child)?.isDirectory == true,
+                    // A folder that became a project, or stopped being one, changes who owns its files.
+                    try isProject == (db.kind(at: target) == "project")
                 else { break }
+                if isProject { project = target }
                 target = child
             }
-            if roots.contains(where: { FileScope.contains($0, target) }) { continue }
-            roots.removeAll { FileScope.contains(target, $0) }
-            roots.append(target)
+            if roots.contains(where: { FileScope.contains($0.folder, target) }) { continue }
+            roots.removeAll { FileScope.contains(target, $0.folder) }
+            roots.append((target, project))
         }
         return roots
     }

@@ -166,6 +166,37 @@ final class FileDatabase {
         return kind
     }
 
+    /// The newest date of a project's own files, leaving out projects nested inside it.
+    func latestDate(in project: URL) throws -> Double? {
+        // Binary ordering again: "/" to "0" covers exactly one folder's descendants.
+        var nested: [String] = []
+        try run(
+            "SELECT path FROM files WHERE path>=? AND path<? AND kind='project' ORDER BY path||'/'",
+            [project.path + "/", project.path + "0"]
+        ) { nested.append(String(cString: sqlite3_column_text($0, 0))) }
+        var latest: Double?
+        func include(_ start: String, _ end: String) throws {
+            try run(
+                """
+                SELECT max(max(modified,used)) FROM files
+                WHERE path>=? AND path<? AND kind NOT IN ('folder','project')
+                """, [start, end]
+            ) {
+                guard sqlite3_column_type($0, 0) != SQLITE_NULL else { return }
+                latest = max(latest ?? -.infinity, sqlite3_column_double($0, 0))
+            }
+        }
+        var start = project.path + "/"
+        for path in nested {
+            // Already skipped along with the project around it.
+            if (path + "/").utf8.lexicographicallyPrecedes(start.utf8) { continue }
+            try include(start, path + "/")
+            start = path + "0"
+        }
+        try include(start, project.path + "0")
+        return latest
+    }
+
     enum Selection {
         case all, tree(URL), photos
     }
