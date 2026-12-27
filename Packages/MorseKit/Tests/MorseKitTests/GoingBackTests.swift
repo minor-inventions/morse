@@ -16,7 +16,10 @@ struct GoingBackTests {
         #expect(
             route
                 == .t3Thread(
-                    URL(string: "t3code://threads/012388bc-f163-42f2-885b-8d0a28053c58/6b0f3c2e-9a4d-4f1e-8c2b-7d5e1a3f9b10")!
+                    URL(
+                        string:
+                            "t3code://threads/012388bc-f163-42f2-885b-8d0a28053c58/6b0f3c2e-9a4d-4f1e-8c2b-7d5e1a3f9b10"
+                    )!
                 ))
         // A delegated thread's id holds `:` and `%XX`: escaped as one path segment.
         let delegated = GoingBack.t3Link(environment: environment, thread: "thread:task:command%3Amcp%3A2b54")
@@ -83,7 +86,9 @@ struct GoingBackTests {
             GoingBack.route(.init(app: .terminal, folder: "/Users/someone/atlas"), t3Environment: environment)
                 == .app(.terminal, folder: "/Users/someone/atlas"))
         // Codex in T3 Code has no thread id: T3 Code comes forward.
-        #expect(GoingBack.route(.init(app: .t3Code, folder: "/p"), t3Environment: environment) == .app(.t3Code, folder: "/p"))
+        #expect(
+            GoingBack.route(.init(app: .t3Code, folder: "/p"), t3Environment: environment)
+                == .app(.t3Code, folder: "/p"))
     }
 
     @Test("T3 Code's environment id is read from its own file and checked")
@@ -117,7 +122,9 @@ struct GoingBackTests {
         #expect(AgentWindow(title: "~/atlas (zsh)", document: nil).shows(folder: folder))
         #expect(!AgentWindow(title: "atlas2 — zsh", document: nil).shows(folder: folder))
         #expect(!AgentWindow(title: "my-atlas", document: nil).shows(folder: folder))
-        #expect(!AgentWindow(title: nil, document: URL(string: "https://example.com/Users/someone/atlas")).shows(folder: folder))
+        #expect(
+            !AgentWindow(title: nil, document: URL(string: "https://example.com/Users/someone/atlas")).shows(
+                folder: folder))
     }
 }
 
@@ -130,10 +137,14 @@ struct ClearingTests {
         _ session: String, _ state: AgentSignal.State, app: AgentSignal.KnownApp? = .terminal,
         thread: String? = nil, folder: String? = "/Users/someone/atlas"
     ) -> AgentSignal {
-        AgentSignal(tool: "claude", session: session, state: state, destination: .init(app: app, t3Thread: thread, folder: folder))!
+        AgentSignal(
+            tool: "claude", session: session, state: state,
+            destination: .init(app: app, t3Thread: thread, folder: folder))!
     }
 
-    @Test("Bringing the session's window forward clears a finished session; a different window, app or a needs-you doesn't")
+    @Test(
+        "Bringing the session's window forward clears a finished session; a different window, app or a needs-you doesn't"
+    )
     func cameForward() {
         var list = Waiting()
         list.receive(signal("a", .done), at: start)
@@ -147,7 +158,9 @@ struct ClearingTests {
         #expect(!changed1)
         let changed2 = list.cameForward(app: terminal, window: nil)
         #expect(!changed2)
-        let changed3 = list.cameForward(app: terminal, window: AgentWindow(title: "✳ Claude", document: URL(fileURLWithPath: "/Users/someone/atlas")))
+        let changed3 = list.cameForward(
+            app: terminal,
+            window: AgentWindow(title: "✳ Claude", document: URL(fileURLWithPath: "/Users/someone/atlas")))
         #expect(changed3)
         #expect(Set(list.items.map(\.key.session)) == ["id:b", "id:c", "id:d"])
         let changed4 = list.cameForward(app: terminal, window: other)
@@ -202,7 +215,9 @@ struct PostToolUseTests {
             "effort": ["level": "high"], "model": "claude", "context_window": ["used": 1],
             "hook_event_name": "PostToolUse", "tool_name": "Bash",
             "tool_input": ["command": "cat \(secret)", "description": secret],
-            "tool_response": ["stdout": secret + String(repeating: "x", count: output), "stderr": "", "interrupted": false],
+            "tool_response": [
+                "stdout": secret + String(repeating: "x", count: output), "stderr": "", "interrupted": false,
+            ],
             "tool_use_id": "toolu_01", "duration_ms": 12,
         ]
         if subagent {
@@ -223,7 +238,8 @@ struct PostToolUseTests {
         let sent = try #require(signal(Self.payload()))
         #expect(sent.state == .answered && sent.session == "6cb4739b-5cfe-4c1c-899c-1f0a34321fd8")
         let wire = String(decoding: sent.encoded(), as: UTF8.self)
-        #expect(!wire.contains("SECRET") && !wire.contains("Bash") && !wire.contains("toolu") && !wire.contains(".jsonl"))
+        #expect(
+            !wire.contains("SECRET") && !wire.contains("Bash") && !wire.contains("toolu") && !wire.contains(".jsonl"))
         #expect(AgentSignal(wire: sent.encoded()) == sent)
     }
 

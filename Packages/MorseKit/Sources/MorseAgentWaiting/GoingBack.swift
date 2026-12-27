@@ -151,7 +151,9 @@ extension Waiting {
     /// Whether any finished session could clear when `bundleID` comes forward, so the app
     /// reads windows only then.
     public func waits(in bundleID: String) -> Bool {
-        items.contains { $0.state == .done && $0.destination.t3Thread == nil && $0.destination.app?.rawValue == bundleID }
+        items.contains {
+            $0.state == .done && $0.destination.t3Thread == nil && $0.destination.app?.rawValue == bundleID
+        }
     }
 
     static func isShown(_ item: Item, app bundleID: String, window: AgentWindow?) -> Bool {

@@ -85,7 +85,9 @@ public final class FocusedWindowWatch {
     nonisolated(unsafe) private var observer: AXObserver?
     nonisolated(unsafe) private let app: AXUIElement
     private let changed: @MainActor () -> Void
-    nonisolated private static let notifications = [kAXFocusedWindowChangedNotification, kAXMainWindowChangedNotification]
+    nonisolated private static let notifications = [
+        kAXFocusedWindowChangedNotification, kAXMainWindowChangedNotification,
+    ]
 
     public init?(pid: pid_t, changed: @escaping @MainActor () -> Void) {
         self.pid = pid

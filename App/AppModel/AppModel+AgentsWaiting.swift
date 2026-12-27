@@ -73,14 +73,20 @@ extension AppModel {
         switch GoingBack.route(destination, t3Environment: GoingBack.t3Environment()) {
         case .t3Thread(let link):
             // Only T3 Code itself gets the link, even if another app claims `t3code://`.
-            guard let t3 = NSWorkspace.shared.urlForApplication(withBundleIdentifier: AgentSignal.KnownApp.t3Code.rawValue)
+            guard
+                let t3 = NSWorkspace.shared.urlForApplication(
+                    withBundleIdentifier: AgentSignal.KnownApp.t3Code.rawValue)
             else {
                 log.info("agents waiting: T3 Code isn't installed")
                 return
             }
             NSWorkspace.shared.open([link], withApplicationAt: t3, configuration: NSWorkspace.OpenConfiguration()) {
                 [log] _, error in
-                if let error { log.error("agents waiting: T3 Code didn't open the thread (\(error.localizedDescription, privacy: .public))") }
+                if let error {
+                    log.error(
+                        "agents waiting: T3 Code didn't open the thread (\(error.localizedDescription, privacy: .public))"
+                    )
+                }
             }
         case .app(let app, let folder):
             guard let running = NSRunningApplication.runningApplications(withBundleIdentifier: app.rawValue).first
@@ -89,7 +95,8 @@ extension AppModel {
                 return
             }
             let windows = AppWindows.windows(of: running.processIdentifier)
-            let pick = AgentWindow.pick(windows.map { AgentWindow(title: $0.title, document: $0.document) }, folder: folder)
+            let pick = AgentWindow.pick(
+                windows.map { AgentWindow(title: $0.title, document: $0.document) }, folder: folder)
             let came = AppWindows.raise(pick.map { windows[$0] }, of: running)
             log.info("agents waiting: brought an app forward (window matched: \(pick != nil), came forward: \(came))")
         case nil:
@@ -131,7 +138,9 @@ extension AppModel {
         guard agentWindowWatch?.pid != pid else { return }
         // Looks the app up again on each change: the one in hand now isn't kept alive.
         agentWindowWatch = FocusedWindowWatch(pid: pid) { [weak self] in
-            guard let self, let app = NSWorkspace.shared.frontmostApplication, app.processIdentifier == pid else { return }
+            guard let self, let app = NSWorkspace.shared.frontmostApplication, app.processIdentifier == pid else {
+                return
+            }
             self.checkFrontAgentWindow(app)
         }
         #if DEBUG
