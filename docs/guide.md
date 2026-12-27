@@ -1566,8 +1566,12 @@ Morse goes online for these purposes:
   your selected provider. Changing the level itself sends nothing. A
   follow-up within 10 minutes carries up to three earlier requests, your corrections
   and Morse’s replies as text, without questions about drawings. When a text reply starts the task, those
-  can be from any time in the conversation it saw. Claude Code receives only the current task. Steps and screens stay out of
-  follow-ups. For a single spoken request, the first look waits for transcription
+  can be from any time in the conversation it saw. Claude Code receives only the current task.
+  Follow-ups leave out steps and screen images from earlier requests. If you ask Morse to compare
+  the current drawing with a design in an app you name, it may send up to 400 characters of the
+  drawing’s summary along with the current screen image and app details described above. Morse sends
+  the summary only to the provider and model that made the drawing, and only if the planner accepts
+  conversation context. For a single spoken request, the first look waits for transcription
   and the choice of a computer task. Typed requests wait for Send. It never looks between requests. It sends nothing
   while a password field is focused, secure typing is on or a password manager is in front.
 - When Do it presses a control you named without the planner, it sends the planner no request or
