@@ -267,10 +267,10 @@ public final class LocalFiles {
             guard !Task.isCancelled else { return }
             if stopping { self?.work = nil; return }
             do {
-                try await store.scan(scope, encoder: encoder, events: events, photosOnly: photosOnly) {
-                    [weak self] update in
-                    await self?.report(update)
-                }
+                try await store.scan(
+                    scope, encoder: encoder, events: events, photosOnly: photosOnly,
+                    changes: { [weak self] in await self?.takePending() ?? [] },
+                    report: { [weak self] in await self?.report($0) })
             } catch {
                 self?.report(.failed)
             }
@@ -284,6 +284,13 @@ public final class LocalFiles {
                 await self.scheduleRecheck()
             }
         }
+    }
+
+    /// A cancelled scan must leave new changes for the one replacing it.
+    private func takePending() -> Set<URL> {
+        guard !Task.isCancelled else { return [] }
+        defer { pending.removeAll() }
+        return pending
     }
 
     private func scheduleRecheck() async {

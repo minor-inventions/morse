@@ -66,7 +66,7 @@
         }
     }
 
-    enum MediaError: Error { case unreadable }
+    enum MediaError: Error { case unreadable, outdated }
 
     /// Keep one small RGB signature of the last indexed frame. Static shots cost one embedding.
     private struct ShotFilter {
@@ -93,7 +93,7 @@
     extension FileIndex {
         func indexMedia(
             _ item: FileItem, scope: FileScope, db: FileDatabase, encoder: FileEncoder,
-            progress: @Sendable (Int) async -> Void
+            progress: (Int) async throws -> Void
         ) async throws {
             guard let media = await LocalMedia.load(item, scope: scope, photos: photos) else { return }
             let asset = media.asset
@@ -105,7 +105,6 @@
             let audio = !tracks.isEmpty && encoder.audio != nil
             guard frames || audio else { return }
             let portions = frames && audio ? 2.0 : 1.0
-            var prior = -1
             if frames, let encode = encoder.image {
                 let generator = AVAssetImageGenerator(asset: asset)
                 generator.appliesPreferredTrackTransform = true
@@ -119,7 +118,7 @@
                 for second in stride(from: start, to: Int(ceil(duration)), by: step) {
                     try Task.checkCancellation()
                     let percent = Int(100 * Double(second) / duration / portions)
-                    if percent != prior { await progress(percent); prior = percent }
+                    try await progress(percent)
                     let time = CMTime(value: Int64(second), timescale: 1)
                     guard let frame = try? await generator.image(at: time).image else {
                         missing += 1
@@ -140,7 +139,7 @@
                     try Task.checkCancellation()
                     if second > 0 && second - step + MediaMoment.audioWindow >= Int(ceil(duration)) { break }
                     let percent = Int(100 * ((frames ? 1.0 : 0.0) + Double(second) / duration) / portions)
-                    if percent != prior { await progress(percent); prior = percent }
+                    try await progress(percent)
                     let samples = try await media.samples(at: second, tracks: tracks)
                     guard samples.count >= 320, samples.contains(where: { abs($0) > 0.00001 }) else { continue }
                     let vector = try await encode(samples)
