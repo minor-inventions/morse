@@ -55,6 +55,12 @@ import Testing
             // A correction: the number or "no" taken back goes.
             ("let's meet at 3, no, at 4", "Let's meet at 4."),
             ("Tuesday, no, Wednesday", "Wednesday."),
+            ("Meet Monday, no, Tuesday. No calls on Friday.", "Meet Tuesday. No calls on Friday."),
+            ("Meet Monday no Tuesday.", "Meet Tuesday."),
+            (
+                "We can start now. No calls on Friday. Meet Monday, no, no, Tuesday.",
+                "We can start now. No calls on Friday. Meet Tuesday."
+            ),
             ("Let's meet on Tuesday. No, Wednesday at ten.", "Let's meet on Wednesday at ten."),
             ("Say no to spam. Meet on Monday, no, Tuesday.", "Say no to spam. Meet on Tuesday."),
             ("Say no to the upgrade, scratch that, approve the upgrade.", "Approve the upgrade."),
@@ -101,6 +107,30 @@ private struct Replies: Cleanup {
 }
 
 @Suite struct MeaningGuardPipelineTests {
+    @Test(
+        "A correction cannot authorize rewriting a different refusal",
+        arguments: [
+            (
+                "We can start now. No calls on Friday. Meet Monday, no, no, Tuesday.",
+                "We can start now. Calls on Friday. Meet Tuesday."
+            ),
+            (
+                "We can start now. No overtime. Accept no substitutions.",
+                "We can start now. No overtime. Accept substitutions."
+            ),
+            ("Say no to spam. Email John, no, James.", "Don't call Sam. Email James."),
+            ("Meet Monday, no, Tuesday. No calls on Friday.", "Meet Tuesday. Calls on Friday."),
+            ("The answer is no, and meet Monday, actually Tuesday.", "The answer is yes, and meet Tuesday."),
+        ])
+    func unrelatedRefusals(said: String, cleaned: String) async throws {
+        #expect(MeaningGuard.change(from: said, to: cleaned) == .negation)
+        let result = try await Pipeline(
+            speech: FixedSpeech(text: said), cleanup: Replies(reply: cleaned), skipsCleanText: false
+        ).run(testTone, context: Context(), mode: .clean)
+        #expect(result.outcome == .paste(said))
+        #expect(result.cleanup == .failed(.changedMeaning) || result.cleanup == .failed(.unusable))
+    }
+
     @Test("A cleanup that drops a \"don't\" is thrown away, and what was heard is pasted")
     func droppedNegation() async throws {
         let said = "um don't deploy it to production"

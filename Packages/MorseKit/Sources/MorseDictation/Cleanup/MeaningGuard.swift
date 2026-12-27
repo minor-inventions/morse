@@ -161,32 +161,68 @@ public enum MeaningGuard {
         let before = text[..<range.lowerBound].reversed().drop(while: \.isWhitespace)
         let after = text[range.upperBound...].drop(while: \.isWhitespace)
         guard let prior = before.first, let next = after.first else { return false }
-        if next == "," { return true }
-        if ".!?".contains(prior) || after.prefix(while: \.isLetter).lowercased() == "to" { return false }
+        if next != ",", ".!?".contains(prior) || after.prefix(while: \.isLetter).lowercased() == "to" { return false }
         let clause = before.drop(while: { $0 == "," }).prefix(while: { !",.!?".contains($0) }).reversed()
-        if String(clause).contains(#/(?i)\b(?:yes|no)\s+to\b/#) { return false }
-        if ",—–-".contains(prior) { return true }
-        // Use the gate's everyday exceptions ("have no", "there's no") for unpunctuated speech.
-        let word = before.prefix(while: { $0.isLetter || $0.isNumber || $0 == "'" || $0 == "’" }).reversed()
-        return CleanupGate.signals(in: String(word) + " no").contains(.correction)
+        return !String(clause).contains(#/(?i)\b(?:yes|no)\s+to\b/#)
     }
 
+    /// Verify one replacement. Everything before the old words and from the new
+    /// words onward must survive, including refusals in either direction.
     private static func keptNegations(from said: String, to cleaned: String, dropped: Int) -> Bool {
-        // A whole-clause retraction may remove a refusal, but has to preserve the earlier clauses.
         if said.contains(#/(?i)\b(?:scratch that|never mind)\b/#),
-            CleanupGate.keepsLocalContent(from: said, to: cleaned)
+            CleanupGate.verifiesRetraction(from: said, to: cleaned)
         {
             return true
         }
-        func cues(_ text: String) -> Int {
-            text.matches(of: #/(?i)\bno\b/#).count { correctionNo(in: text, at: $0.range) }
+        let cues = said.matches(of: #/(?i)\b(?:no(?:[,\s]+no)*|i mean(?:t)?|sorry|actually|or rather|make that)\b/#)
+        let reply = CleanupGate.content(in: cleaned)
+        // A refusal can follow the actual correction. Bound the number of
+        // candidates so validation stays linear on a long dictation.
+        return cues.suffix(4).contains { cue in
+            verifiesReplacement(in: said, at: cue.range, reply: reply, dropped: dropped)
         }
-        // keptWithout separately checks the order and the explicit "without" → "with" substitution.
-        func without(_ text: String) -> Int {
-            let words = tokens(text)
-            return words.indices.count { words[$0] == "without" && ($0 == 0 || words[$0 - 1] != "without") }
+    }
+
+    private static func verifiesReplacement(
+        in said: String, at cue: Range<String.Index>, reply: [String], dropped: Int
+    ) -> Bool {
+        let no = said[cue].lowercased().hasPrefix("no")
+        if no, !correctionNo(in: said, at: cue) { return false }
+        let before = CleanupGate.content(in: String(said[..<cue.lowerBound]))
+        var after = CleanupGate.content(in: String(said[cue.upperBound...]))[...]
+        if after.first == "it's" { after = after.dropFirst() }
+        if after.starts(with: ["make", "it"]) { after = after.dropFirst(2) }
+        guard !after.isEmpty, !before.isEmpty, reply.suffix(after.count).elementsEqual(after) else { return false }
+        let retained = reply.dropLast(after.count)
+        for length in 1...min(4, before.count, after.count) {
+            let prefix = before.dropLast(length)
+            // Allow joining words like "read me" → "README" away from a refusal.
+            guard
+                prefix.elementsEqual(retained)
+                    || (prefix.joined() == retained.joined() && negations(in: prefix.joined(separator: " ")) == 0)
+            else { continue }
+            let old = before.suffix(length)
+            let new = after.prefix(length)
+            guard !old.elementsEqual(new) else { return false }
+            if old.first == "without", new.first == "with", old.dropFirst().elementsEqual(new.dropFirst()) {
+                return dropped == (no ? 2 : 1)
+            }
+            guard no, dropped == 1, negations(in: old.joined(separator: " ")) == 0 else { return false }
+            // Without a pause, require matched alternatives, e.g. two amounts
+            // or "the second paragraph no the third paragraph".
+            let paused =
+                said[..<cue.lowerBound].last(where: { !$0.isWhitespace }) == ","
+                && said[cue.upperBound...].first(where: { !$0.isWhitespace }) == ","
+            if paused || (length > 1 && old.last == new.last)
+                || (!numbers(in: old.joined(separator: " ")).isEmpty
+                    && !numbers(in: new.joined(separator: " ")).isEmpty)
+            {
+                return true
+            }
+            guard let edit = SpokenRepair.apply(said) else { return false }
+            return CleanupGate.content(in: edit.text) == reply
         }
-        return dropped <= cues(said) - cues(cleaned) + max(0, without(said) - without(cleaned))
+        return false
     }
 
     /// How many negations `text` has, a run of the same one counted once.

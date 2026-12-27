@@ -61,6 +61,20 @@ public enum CleanupGate {
         return keeps(words, correctedAt: pivot, as: proposed)
     }
 
+    static func content(in text: String) -> [String] {
+        content(Word.split(text))
+    }
+
+    /// Only the actual take-back can retract a negative clause.
+    static func verifiesRetraction(from said: String, to reply: String) -> Bool {
+        let words = Word.split(said)
+        guard
+            let pivot = words.indices.last(where: { At.wholeClause.contains(where: At(words: words, index: $0).starts) }
+            )
+        else { return false }
+        return keeps(words, correctedAt: pivot, as: content(in: reply))
+    }
+
     private static func keeps(_ words: [Word], correctedAt pivot: Int, as proposed: [String]) -> Bool {
         let marker = At(words: words, index: pivot)
         let phrase = (At.takeBacks + ["i mean"]).first(where: marker.starts)
