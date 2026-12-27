@@ -22,6 +22,26 @@ root=$(git rev-parse --show-toplevel 2>/dev/null || printf '%s' "${CLAUDE_PROJEC
 common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
 [[ $common == */.git ]] && main=${common%/.git} || main=""
 
+# Read literal arguments without running substitutions or expanding globs.
+# The existing separator pass can leave unmatched quotes in a fragment.
+read_words() {
+  words=()
+  local word
+  while IFS= read -r -d '' word; do
+    words+=("$word")
+  done < <(printf '%s' "$1" | python3 -c '
+import shlex, sys
+text = sys.stdin.read()
+try:
+    words = shlex.split(text)
+except ValueError:
+    words = text.split()
+for word in words:
+    sys.stdout.write(word + "\0")
+' 2>/dev/null)
+  (( ${#words[@]} )) || block "cannot read command arguments"
+}
+
 # Check each sub-command separately (split on ; && || | and newlines).
 while IFS= read -r part; do
   part=$(printf '%s' "$part" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
@@ -36,7 +56,27 @@ while IFS= read -r part; do
   fi
   [[ $g =~ (^|[[:space:]])git[[:space:]]+reset([[:space:]].*)?[[:space:]]--hard([[:space:]]|$) ]] && block "git reset --hard discards work"
   [[ $g =~ (^|[[:space:]])git[[:space:]]+clean([[:space:]].*)?[[:space:]](-[a-zA-Z]*f[a-zA-Z]*|--force)([[:space:]]|$) ]] && block "git clean -f deletes untracked files"
-  [[ $g =~ (^|[[:space:]])git[[:space:]]+branch([[:space:]].*)?[[:space:]](-D|-[a-zA-Z]*D[a-zA-Z]*|--delete[[:space:]].*--force|--force[[:space:]].*--delete)([[:space:]]|$) ]] && block "git branch -D force-deletes a branch"
+  if [[ $g =~ (^|[[:space:]])git[[:space:]]+branch([[:space:]]|$) ]]; then
+    read_words "$g"
+    branch_seen=false delete=false force=false
+    for word in "${words[@]}"; do
+      if ! $branch_seen; then
+        [[ $word == branch ]] && branch_seen=true
+        continue
+      fi
+      case "$word" in
+        --) break ;;
+        --delete) delete=true ;;
+        --no-delete) delete=false ;;
+        --force) force=true ;;
+        --no-force) force=false ;;
+        -[a-zA-Z]*)
+          [[ $word == *[dD]* ]] && delete=true
+          [[ $word == *[fD]* ]] && force=true ;;
+      esac
+    done
+    if $delete && $force; then block "git branch -D force-deletes a branch"; fi
+  fi
 
   # Keychains hold people's own keys: agents never unlock, export or read them.
   # Only as the command itself (maybe by path or after sudo/env), not words in a message.
