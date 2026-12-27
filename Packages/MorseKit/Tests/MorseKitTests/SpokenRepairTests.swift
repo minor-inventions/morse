@@ -76,4 +76,23 @@ import Testing
             #expect(LocalRevision.validate(bad, draft: draft, request: "Make that shorter.", place: .prose) == nil)
         }
     }
+
+    @Test(arguments: [
+        ("I said yes to coffee, no to tea.", "I said yes to tea."),
+        ("Say no to spam, no to scams.", "Say no to scams."),
+        ("I can work Monday. No Tuesday for me.", "I can work Tuesday for me."),
+        ("Send it to Alice. No Bob please.", "Send it to Bob please."),
+        ("Set it to one. No two people should share a key.", "Set it to two people should share a key."),
+    ])
+    func negativeClauses(_ words: String, _ badEdit: String) async throws {
+        for mode in [Mode.dictate, .clean] {
+            let pipeline = Pipeline(
+                speech: FixedSpeech(text: words), cleanup: FakeCleanup(.success(badEdit)), skipsCleanText: false)
+            let result = try await pipeline.run(
+                [Float](repeating: 0.1, count: Audio.shortest), prepared: PreparedContext(Context(place: .prose)),
+                mode: mode, allowInlineEdit: true)
+            #expect(result.outcome == .paste(words))
+            #expect(result.beforeCorrection == nil)
+        }
+    }
 }

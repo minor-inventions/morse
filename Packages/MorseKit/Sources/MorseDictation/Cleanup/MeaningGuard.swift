@@ -36,7 +36,8 @@ public enum MeaningGuard {
         if !corrected, cleanedNumbers != saidNumbers { return .numbers }
         let saidNots = negations(in: said)
         let cleanedNots = negations(in: cleaned)
-        if cleanedNots > saidNots || (!corrected && cleanedNots < saidNots) { return .negation }
+        if cleanedNots > saidNots { return .negation }
+        if cleanedNots < saidNots, !corrected || hasNegativeClause(said) { return .negation }
         if saidNots > 0, !keptWithout(from: said, to: cleaned, corrected: corrected) { return .negation }
         if Place.code.contains(place), !keptCode(from: said, to: cleaned, corrected: corrected) { return .code }
         return nil
@@ -148,6 +149,15 @@ public enum MeaningGuard {
         }
         if let value = spoken.finish() { found.append(value) }
         return found
+    }
+
+    // "No" can start a new sentence or contrast two choices. Keep both clauses even if
+    // a different word in the same utterance looks like a correction.
+    private static let negativeClause = try! NSRegularExpression(
+        pattern: #"(?i)(?:[.!?]\s*no\b|\bno\s+to\b|\b(?:yes|no)\s+to\b[^.!?]*?\bno\b)"#)
+
+    static func hasNegativeClause(_ text: String) -> Bool {
+        negativeClause.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
     /// How many negations `text` has, a run of the same one counted once.
