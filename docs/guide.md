@@ -409,6 +409,11 @@ A checkmark shows the current model. Pick the mode under **Parakeet Ultra** here
 when it starts transcribing, so switching while you’re still speaking can affect that dictation.
 If another model is in use, Morse saves the mode for the next time you use Ultra.
 
+If your connection drops while Cohere Nano, Gemma 4 E2B or EmbeddingGemma 2 downloads, Morse
+picks the file up where it stopped, up to five times. After that, or if you quit Morse,
+**Retry** or **Download** continues from what arrived. That part waits in macOS’s temporary
+folder, which macOS clears after about three days. **Cancel** deletes it.
+
 Open the **•••** menu to delete a download or open its source on Hugging Face in your browser.
 Switch away from a model first.
 Apple Intelligence is part of macOS and has no download to remove.
@@ -1472,7 +1477,8 @@ Morse goes online for these purposes:
   policies](https://code.claude.com/docs/en/data-usage) and your provider’s settings.
 - Downloading models: the speech models, Gemma 4 E2B (by itself if cleanup
   still uses Qwen3, which it replaces) and EmbeddingGemma 2 (on request), each from a fixed version on
-  Hugging Face, checked against hashes built into Morse.
+  Hugging Face, checked against hashes built into Morse. After a dropped connection, Morse asks
+  for the rest of the file by position.
 - Cleanup sends text only to the provider you picked. Local cleanup stays on your Mac.
 - For a text answer or a diagram, Morse checks for secure input, a password manager and the kind of
   focused field, and sends nothing if it finds a password. An app too busy to name its field doesn’t

@@ -272,7 +272,10 @@ from `huggingface.co/FluidInference/...` on first use
 only on request) is downloaded by Morse itself (`ModelDownload` in MorseModels),
 five files from `huggingface.co/mlx-community/cohere-transcribe-2.0-nano-8bit` at a pinned
 commit, into `~/Library/Application Support/Morse/Models`. It sends no token and
-no cookies, and follows redirects only to Hugging Face's own hosts (`*.hf.co`). FluidAudio 0.18.4 lists the
+no cookies, and follows redirects only to Hugging Face's own hosts (`*.hf.co`). After a dropped connection it asks
+huggingface.co again for the rest of the file, at most five times a file. The part that arrived is
+kept in the user's temporary folder, never in the model's folder, and isn't trusted: the finished
+file gets the same hash check, and one that fails is deleted whole. FluidAudio 0.18.4 lists the
 repo's files through the Hugging Face API and checks each downloaded file against the
 SHA-256 (LFS) or Git blob hash that listing gives (`ModelCache.hasMatchingContent` in
 FluidAudio). Morse also pins each repo to one commit and checks every file
@@ -360,7 +363,8 @@ still sent to Hugging Face if set.
   reopened in the same launch, that no file's change time moved, which writing to it or
   resetting its dates always does), but that app could as well change Morse itself.
 
-**What it sends.** One https request per file to Hugging Face, with the user's IP address.
+**What it sends.** One https request per file to Hugging Face, with the user's IP address, and
+another with a byte position each time a dropped file is continued.
 No dictation, no settings.
 
 ## 6. Sparkle, the feed and `morse-releases`
