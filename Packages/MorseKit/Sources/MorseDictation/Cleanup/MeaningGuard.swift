@@ -16,6 +16,9 @@ import MorseSpeech
 ///   one with fewer only after a correction ("don't, scratch that, do deploy"),
 ///   where the "no" or "don't" taken back is meant to go. "No no no" counts once,
 ///   so a repeat can be cut.
+/// - **Requests.** An unrelated "no" does not authorize dropping or
+///   rewriting an instruction. Check the whole reply against the spoken
+///   words or the independently verified correction.
 /// - **Code.** In code places, keep the same tokens in order, including
 ///   repeats, even when the speech model spelled them right on its own.
 ///   A direct self-correction can replace a token with the next one.
@@ -24,6 +27,7 @@ public enum MeaningGuard {
     public enum Change: String, Sendable, Equatable {
         case numbers
         case negation
+        case request
         case code
     }
 
@@ -41,6 +45,8 @@ public enum MeaningGuard {
             guard corrected, keptNegations(from: said, to: cleaned, dropped: saidNots - cleanedNots) else {
                 return .negation
             }
+        } else if !SpokenRepair.keepsDirectRequest(from: said, to: cleaned) {
+            return .request
         }
         if saidNots > 0, !keptWithout(from: said, to: cleaned, corrected: corrected) { return .negation }
         if Place.code.contains(place), !keptCode(from: said, to: cleaned, corrected: corrected) { return .code }

@@ -10,6 +10,7 @@ import Testing
         ("Send it to Sarah, I mean Priya, she owns that page.", "Send it to Priya, she owns that page."),
         ("meet monday no Tuesday at ten sorry Jane can you help", "meet Tuesday at ten sorry Jane can you help"),
         ("meet monday no Tuesday sorry Jane can you help", "meet Tuesday sorry Jane can you help"),
+        ("Meet Monday, no, Tuesday. Can you come?", "Meet Tuesday. Can you come?"),
         ("Text John. Sorry, Jane.", "Text Jane."),
         ("Reply to Alex, sorry, to Alexis, and copy the team.", "Reply to Alexis, and copy the team."),
         ("Message John, no, Jane after lunch.", "Message Jane after lunch."),
@@ -228,6 +229,73 @@ import Testing
     func separateRequest(_ words: String, _ badEdit: String) async throws {
         #expect(SpokenRepair.apply(words) == nil)
         try await checkUnchanged(words, badEdit)
+    }
+
+    @Test("A leading refusal needs no model call beside a direct request")
+    func leadingRefusal() async throws {
+        let words = "No calls on Friday. Text John, sorry, Jane. Can you call him instead?"
+        let result = try await Pipeline(
+            speech: FixedSpeech(text: words), cleanup: FakeCleanup(.success(words)), skipsCleanText: false
+        ).run(testTone, prepared: PreparedContext(Context(place: .prose)), mode: .clean, allowInlineEdit: true)
+        #expect(result.outcome == .paste(words))
+        #expect(result.cleanup == nil)
+    }
+
+    @Test(
+        "An unrelated refusal cannot authorize edits to a direct request",
+        arguments: [
+            (
+                "Um, no calls on Friday. Text John. Sorry, Jane, can you call him instead?",
+                "No calls on Friday. John, sorry, Jane. Can you call him instead?"
+            ),
+            (
+                "no calls on Friday. Text John, sorry, Jane. Can you call him instead?",
+                "no calls on Friday. Text Jane. Can you call him instead?"
+            ),
+            (
+                "Um, text John. Sorry, Jane, can you call him instead? No calls on Friday.",
+                "Text Jane, can you call him instead? No calls on Friday."
+            ),
+            (
+                "Um no calls on Friday text John sorry Jane can you call him instead",
+                "No calls on Friday. Text John. Sorry, Jane, can you email him instead?"
+            ),
+            (
+                "Um, no calls. Text John. Sorry, Jane, can you help? Send it to New York, no, Paris.",
+                "No calls. John. Sorry, Jane, can you help? Send it to Paris."
+            ),
+        ])
+    func protectedRequest(_ words: String, _ badEdit: String) async throws {
+        for inline in [true, false] {
+            let result = try await Pipeline(speech: FixedSpeech(text: words), cleanup: FakeCleanup(.success(badEdit)))
+                .run(testTone, prepared: PreparedContext(Context(place: .prose)), mode: .clean, allowInlineEdit: inline)
+            #expect(result.outcome == .paste(words))
+            #expect(result.beforeCorrection == nil)
+        }
+    }
+
+    @Test(
+        "Cleanup can remove a filler or verify a separate substitution beside a request",
+        arguments: [
+            (
+                "Um, no calls on Friday. Text John. Sorry, Jane, can you call him instead?",
+                "No calls on Friday. Text John. Sorry, Jane, can you call him instead?"
+            ),
+            (
+                "Um, no calls. Text John. Sorry, Jane, can you help? Send it to New York, no, Paris.",
+                "No calls. Text John. Sorry, Jane, can you help? Send it to Paris."
+            ),
+            (
+                "Email Alice, sorry, Alex. Text John. Sorry, Jane, can you help?",
+                "Email Alex. Text John. Sorry, Jane, can you help?"
+            ),
+        ])
+    func preservedRequest(_ words: String, _ cleaned: String) async throws {
+        for inline in [true, false] {
+            let result = try await Pipeline(speech: FixedSpeech(text: words), cleanup: FakeCleanup(.success(cleaned)))
+                .run(testTone, prepared: PreparedContext(Context(place: .prose)), mode: .clean, allowInlineEdit: inline)
+            #expect(result.outcome == .paste(cleaned))
+        }
     }
 
     @Test(arguments: [

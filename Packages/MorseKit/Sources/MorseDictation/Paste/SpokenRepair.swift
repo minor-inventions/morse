@@ -11,11 +11,29 @@ enum SpokenRepair {
 
     private static let cue =
         #"[, .]+(?:no|sorry|actually|i mean(?:t)?|or rather|scratch that|(?:wait[, ]+)?make (?:that|it))[, .]+"#
-    // Speech can omit both stops and capitals in "Text John. Sorry, Jane,
-    // can you call him?" Protect the request before looking for a shorter edit.
-    private static let directRequest = try! NSRegularExpression(
-        pattern: cue + #"(?:to )?[\p{L}’'-]+(?: and [\p{L}’'-]+)?,? (?:can|could|would|will|do|did|are|have) you\b"#,
-        options: .caseInsensitive)
+    // Speech can split "Sorry, Jane, can you help?" after Jane. A stop
+    // after an explicit correction ("no, Tuesday. Can you come?") is fine.
+    private static let directRequest: NSRegularExpression = {
+        let name = #"(?:to )?[\p{L}’'-]+(?: and [\p{L}’'-]+)?"#
+        let address = cue + name + ",?"
+        let apology = #"[, .]+sorry[, .]+"# + name + #"\."#
+        let question = #" (?:can|could|would|will|do|did|are|have) you\b"#
+        return try! NSRegularExpression(
+            pattern: #"(?<![, .])(?:"# + address + "|" + apology + ")" + question, options: .caseInsensitive)
+    }()
+
+    /// Cleanup can remove fillers and change punctuation. Any further edit
+    /// beside a request must match a repair outside the protected words.
+    static func keepsDirectRequest(from said: String, to cleaned: String) -> Bool {
+        guard said.localizedCaseInsensitiveContains("you"),
+            directRequest.firstMatch(in: said, range: NSRange(said.startIndex..., in: said)) != nil
+        else { return true }
+        let proposed = CleanupGate.content(in: cleaned)
+        if CleanupGate.content(in: said) == proposed { return true }
+        guard let repair = apply(said) else { return false }
+        return CleanupGate.content(in: repair.text) == proposed
+    }
+
     private static let day = #"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today)"#
     private static let number =
         "(?:"
@@ -219,10 +237,14 @@ enum SpokenRepair {
             }
             return .repaired(Edit(draft: prefix + original + suffix, text: prefix + replacement + suffix))
         }
-        // Independent cleanup can still verify a "no" outside the request,
-        // for example when replacing a multi-word name.
-        if spans.count > 1, !spans.contains(where: { input[$0].contains(#/(?i)\bno\b/#) }) {
-            return .separateClause
+        // Only try model cleanup beside a request if an outside "no" could
+        // be a correction. A leading "No calls" has nothing to take back.
+        // MeaningGuard verifies the reply even if no negation was removed.
+        if spans.count > 1 {
+            let possibleCorrection = spans.contains { span in
+                input[span].ranges(of: #/(?i)\bno\b/#).contains { MeaningGuard.correctionNo(in: input, at: $0) }
+            }
+            if !possibleCorrection { return .separateClause }
         }
         return .unmatched
     }
