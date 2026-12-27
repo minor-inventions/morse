@@ -20,7 +20,7 @@ final class ReadBack: Sendable {
             // `MacExecutor` types into an empty field by number as keys, after focusing it.
             case .typeInto(_, let text) where Self.plainly(text) && effect.hasPrefix("typed "):
                 typed = pid.map { ($0, text) }
-            case .wait, .say, .show, .ask: break
+            case .wait, .say, .show, .ask, .volume: break
             default: typed = nil
             }
         }

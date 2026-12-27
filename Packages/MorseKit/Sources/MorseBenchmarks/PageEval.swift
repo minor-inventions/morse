@@ -136,7 +136,7 @@
             var executor = GatedExecutor(
                 MacExecutor(
                     input: mac, opener: Opener(workspace: mac), controls: mac, windows: mac, targets: mac,
-                    front: { HiddenPage.pid }, say: { _ in }),
+                    front: { HiddenPage.pid }, prompted: { false }, say: { _ in }, sound: NoSound()),
                 gate: SafetyGate(decisions: Decisions(model: nil), targets: mac), confirm: { _ in true })
             executor.answersOnly = looking
             let run = AgentRun(
