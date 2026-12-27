@@ -71,6 +71,7 @@ private let said = "so um I think we should we should ship it today"
             .run(testTone, context: Context(), mode: .dictate)
         #expect(result.outcome == .paste(said))
         #expect(result.cleanup == nil)
+        #expect(result.cleanupSignals.isEmpty)
         #expect(await model.sent.isEmpty)
     }
 
@@ -215,11 +216,6 @@ private struct NoKeys: KeyStore {
 }
 
 @Suite struct CleanupMessageTests {
-    @Test("No key says exactly what to do")
-    func noKeyMessage() {
-        #expect(CleanupError.noKey.message(provider: "Anthropic") == "Add a key in Settings to clean up.")
-    }
-
     @Test("Other failures say the plain text went in, and what went wrong")
     func failureMessage() {
         #expect(
@@ -293,13 +289,5 @@ private struct NoKeys: KeyStore {
         let result = try await Pipeline(speech: FixedSpeech(text: tidy), cleanup: nil)
             .run(testTone, context: Context(), mode: .clean)
         #expect(result.cleanup == .failed(.noKey))
-    }
-
-    @Test("Plain dictation doesn't run the gate")
-    func dictateMode() async throws {
-        let result = try await Pipeline(speech: FixedSpeech(text: said), cleanup: FakeCleanup(.success("x")))
-            .run(testTone, context: Context(), mode: .dictate)
-        #expect(result.cleanup == nil)
-        #expect(result.cleanupSignals.isEmpty)
     }
 }

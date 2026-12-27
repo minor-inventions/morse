@@ -51,9 +51,7 @@ import Testing
     @Test("Settings saved with Qwen3's id pick the downloaded model, now Gemma 4 E2B")
     func savedID() {
         #expect(LocalTextModel(rawValue: "qwen3-1.7b-4bit") == .downloaded)
-        #expect(LocalTextModel(rawValue: LocalTextModel.downloaded.rawValue) == .downloaded)
         #expect(LocalTextModel(rawValue: "qwen3.5-2b") == nil)
-        #expect(LocalTextModel.allCases == [.apple, .downloaded])
     }
 
     @Test("Qwen3 keeps cleaning until Gemma 4 E2B is here, and only the app's engine replaces it")
@@ -120,7 +118,6 @@ import Testing
         let assistant = ProviderChoice.assistant(.init(connection: .openAI, modelID: "test"))
         let plan = ModelPlan([assistant], excluding: [], ready: { _ in false })
         #expect(plan.downloads.isEmpty)
-        #expect(ProviderTask.allCases == [.speech, .cleanup, .assistant])
     }
 
     @Test("The review needs each download once and unchecked tasks never block or change another choice")

@@ -5,7 +5,7 @@ import Testing
 
 @testable import MorseModels
 
-@Suite @MainActor struct ClaudeCLIChannelTests {
+@Suite(.serialized) @MainActor struct ClaudeCLIChannelTests {
     @Test("The same download can offer Claude Code on Beta and remove it on Stable")
     func channels() {
         let stable = "https://example.invalid/stable.xml"

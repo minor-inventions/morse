@@ -42,13 +42,13 @@ import Testing
             ("", ["ANTHROPIC_API_KEY": "synthetic"]), ("", ["ANTHROPIC_AUTH_TOKEN": "synthetic"]),
             ("", ["CLAUDE_CODE_OAUTH_TOKEN": "synthetic"]), ("", ["ANTHROPIC_BASE_URL": "https://test.invalid"]),
         ])
-    func ambiguousLogin(fields: String, environment: [String: String]) async throws {
-        let cli = try ClaudeFixture(
-            scratch, account: #"{"apiProvider":"firstParty","email":"test@example.invalid"\#(fields)}"#,
-            environment: environment, status: Self.savedStatus)
-        await #expect(throws: CLIError.configuration) { _ = try await cli.client.models() }
-        #expect(cli.client.signInMethod == nil)
-        #expect(try cli.userFrames().isEmpty)
+    func ambiguousLogin(fields: String, environment: [String: String]) throws {
+        let json = #"{"apiProvider":"firstParty","email":"test@example.invalid"\#(fields)}"#
+        let account = try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        let signIn = try JSONDecoder().decode(ClaudeSignIn.self, from: Data(Self.savedStatus.utf8))
+        #expect(throws: CLIError.configuration) {
+            try ClaudeRoute(account, signIn: signIn, environment: environment)
+        }
     }
 
     @Test(

@@ -68,6 +68,9 @@ with every file's time set by its git history so unchanged code isn't rebuilt
 `Morse*` or `morse-*`; a change to the third-party packages or the products we use of them
 (`scripts/package-pins.sh`) builds everything again, keeping only the package downloads.
 
+The test and build jobs install Metal while restoring the cache. If the download fails,
+CI tries it once more before compiling. A failed retry stops the job.
+
 The test and build job summaries report which object files survived the build. **Warm** means
 CI reused both package and Morse objects. **Our code only** means only package objects
 survived. **Everything** means no package objects survived. An unexpected full rebuild

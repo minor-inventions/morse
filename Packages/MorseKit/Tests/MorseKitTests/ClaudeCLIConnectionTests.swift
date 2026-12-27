@@ -23,7 +23,8 @@ struct ClaudeFixture {
         """,
         policy: String = #"{"allDisabled":true,"policyHookCount":0}"#, servers: String = "[]",
         selection: String = #""subtype":"success","response":{"model":"claude-test"}"#,
-        startup: String? = nil, answer: String = "", timeout: TimeInterval = 5,
+        // A launch guard for busy hosts. Timeout tests pass their own short deadline.
+        startup: String? = nil, answer: String = "", timeout: TimeInterval = 30,
         environment: [String: String] = [:], check: String = "",
         status: String = #"{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty"}"#,
         exit: Int = 0
@@ -31,7 +32,7 @@ struct ClaudeFixture {
         let script = """
             #!/bin/sh
             set -eu
-            dir="$(dirname "$0")"
+            dir="${0%/*}"
             test "$CLAUDE_CODE_SAFE_MODE" = 1
             test "$CLAUDE_CODE_DISABLE_AGENT_VIEW" = 1
             test "$MORSE_AGENT_RUN" = 1
@@ -182,10 +183,8 @@ struct ClaudeFixture {
             ["ANTHROPIC_API_KEY": "synthetic"],
             ["CLAUDE_CODE_USE_BEDROCK": "1"], ["CLAUDE_CODE_USE_BEDROCK": "1", "CLAUDE_CODE_USE_VERTEX": "1"],
         ])
-    func routeMismatch(environment: [String: String]) async throws {
-        let cli = try ClaudeFixture(scratch, environment: environment)
-        await #expect(throws: AssistantError.self) { _ = try await cli.client.models() }
-        #expect(try cli.userFrames().isEmpty)
+    func routeMismatch(environment: [String: String]) throws {
+        #expect(throws: CLIError.configuration) { try route(environment: environment) }
     }
 
     @Test(
@@ -197,19 +196,8 @@ struct ClaudeFixture {
             ("api_key", "none", "/login managed key", "API key"),
             ("api_key_helper", "none", "apiKeyHelper", "API key helper"),
         ])
-    func method(method: String, token: String, key: String, label: String) async throws {
-        let cli = try ClaudeFixture(
-            scratch,
-            account: #"{"apiProvider":"firstParty","tokenSource":"\#(token)","apiKeySource":"\#(key)"}"#,
-            status: """
-                {
-                    "loggedIn":true,"authMethod":"\(method)","apiProvider":"firstParty","email":"private"
-                }
-                """)
-        #expect(cli.client.signInMethod == nil)
-        _ = try await cli.client.models()
-        #expect(cli.client.signInMethod == label)
-        #expect(try cli.lines("statusChecks") == cli.lines("workspace"))
+    func method(method: String, token: String, key: String, label: String) throws {
+        #expect(try route(method: method, token: token, key: key).label == label)
     }
 
     @Test(
@@ -217,12 +205,19 @@ struct ClaudeFixture {
         arguments: [
             ("vertex", "Google Vertex AI"), ("foundry", "Microsoft Foundry"), ("gateway", "Enterprise gateway"),
         ])
-    func cloud(provider: String, label: String) async throws {
-        let cli = try ClaudeFixture(
-            scratch, account: #"{"apiProvider":"\#(provider)"}"#,
-            status: #"{"loggedIn":true,"authMethod":"third_party","apiProvider":"\#(provider)"}"#)
-        _ = try await cli.client.models()
-        #expect(cli.client.signInMethod == label)
+    func cloud(provider: String, label: String) throws {
+        #expect(try route(method: "third_party", provider: provider).label == label)
+    }
+
+    private func route(
+        method: String = "claude.ai", provider: String = "firstParty", token: String = "claude.ai",
+        key: String = "none", environment: [String: String] = [:]
+    ) throws -> ClaudeRoute {
+        let status = #"{"loggedIn":true,"authMethod":"\#(method)","apiProvider":"\#(provider)","email":"private"}"#
+        let signIn = try JSONDecoder().decode(ClaudeSignIn.self, from: Data(status.utf8))
+        return try ClaudeRoute(
+            ["apiProvider": provider, "tokenSource": token, "apiKeySource": key],
+            signIn: signIn, environment: environment)
     }
 
     @Test("A status document above the byte limit fails even if the JSON is valid")

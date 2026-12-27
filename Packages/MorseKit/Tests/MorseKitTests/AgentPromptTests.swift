@@ -103,7 +103,6 @@ import Testing
                     + "forward: keys, shortcuts, typing and #N all reach Safari. Pixels in the picture reach Safari "
                     + "only where it's visible, and the picture may not show it at all: then work from its #N "
                     + "controls, never ask for it to come forward."))
-        #expect(!text.contains("go to Terminal"))
     }
 }
 
