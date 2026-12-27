@@ -355,6 +355,13 @@
             }
         }
 
+        func changed(after seen: Sight, within cap: Duration) async -> Bool {
+            guard let original = local.withLock({ $0 }) else { return false }
+            var target = seen
+            target.picture = original
+            return await mac.changed(after: target, within: cap)
+        }
+
         private func picture() async throws -> Sight.Picture {
             let target = executor.target
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)

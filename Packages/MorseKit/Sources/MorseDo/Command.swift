@@ -26,6 +26,8 @@ public enum AgentCommand: Sendable, Equatable {
     /// open question). Like `done`, it ends the run: the answer comes as the next request.
     case ask(String, choices: [String])
     case done(String?)
+    /// The Mac's calendars, through EventKit rather than the screen.
+    case calendar(CalendarStep)
 
     /// The longest `wait` a line may ask for.
     public static let longestWait = 10_000
@@ -39,7 +41,26 @@ public enum AgentCommand: Sendable, Equatable {
     public var acts: Bool {
         switch self {
         case .move, .click, .double, .drag, .scroll, .type, .press, .pressControl, .typeInto, .focus: true
-        case .open, .wait, .say, .show, .ask, .done: false
+        case .open, .wait, .say, .show, .ask, .done, .calendar: false
+        }
+    }
+
+    /// What a press or click lands on, to tell when a reply does the same one twice.
+    enum Pressed: Hashable {
+        case control(Int), point(Int, Int)
+    }
+
+    var pressed: Pressed? {
+        switch self {
+        case .pressControl(let number): .control(number)
+        case .click(let point, _, _), .double(let point):
+            // A model can write any number; one past every picture is no point at all.
+            if let x = Int(exactly: point.x.rounded()), let y = Int(exactly: point.y.rounded()) {
+                .point(x, y)
+            } else {
+                nil
+            }
+        default: nil
         }
     }
 
@@ -61,12 +82,14 @@ public enum AgentCommand: Sendable, Equatable {
         case .type, .typeInto: "type"
         case .press, .pressControl: "press"
         case .focus: "focus"
+        case .open(.gmail): "gmail"
         case .open: "open"
         case .wait: "wait"
         case .say: "say"
         case .show: "show"
         case .ask: "ask"
         case .done: "done"
+        case .calendar: "calendar"
         }
     }
 }
@@ -125,4 +148,30 @@ public enum OpenTarget: Sendable, Equatable {
     case web(URL)
     /// A mail draft: `mailto:` with at most `subject` and `body`.
     case mail(URL)
+    /// Gmail in the browser, by an address Morse builds: a search or a new draft.
+    case gmail(GmailLink)
+}
+
+/// A `calendar` line. Days and times stay as written until the step runs, read then by
+/// `CalendarDates` against the Mac's clock; `parse` only checks they can be read.
+public enum CalendarStep: Sendable, Equatable {
+    /// Events from the first day to the last: `calendar find tomorrow`, `calendar find
+    /// 2026-12-24 2026-12-26 where`. Locations and notes only when asked for.
+    case find(String, details: CalendarDetails = [])
+    /// A new event with no invitees: `calendar add "Design review" "thursday 15:00" 1h`. With no
+    /// length, an hour, or all day when the start names only a day.
+    case add(title: String, start: String, length: String?)
+    /// A listed event moved: `calendar move E2 "friday 15:00" [1h]`. One with invitees waits on
+    /// the countdown, since they're told.
+    case move(event: Int, start: String, length: String?)
+    /// A listed event opened in Calendar, for what Morse leaves to the user: deleting, inviting.
+    case show(event: Int)
+}
+
+/// What a `calendar find` reads besides each event's title, time and calendar.
+public struct CalendarDetails: OptionSet, Sendable, Hashable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+    public static let location = CalendarDetails(rawValue: 1)
+    public static let notes = CalendarDetails(rawValue: 2)
 }

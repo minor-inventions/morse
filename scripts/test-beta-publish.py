@@ -32,10 +32,11 @@ class Publication(unittest.TestCase):
         self.calls = []
         self.queue_runs = b'["success"]'
 
-    def run_beta(self, previous=None, stable="61", fail_upload=False, concurrent=None, released="0.3.6"):
+    def run_beta(self, previous=None, stable="61", fail_upload=False, concurrent=None, released="0.3.6",
+                 landed=None, unreadable=0):
         changed = False
         def github(*args, payload=None, token=None):
-            nonlocal changed
+            nonlocal changed, unreadable
             self.calls.append(args)
             if "/actions/workflows/checks.yml/runs" in args[1]:
                 self.queue_query = (args, token)
@@ -58,10 +59,13 @@ class Publication(unittest.TestCase):
                 self.assertEqual(payload.get("sha"), "other" if changed else ("old" if previous else None))
                 return b"{}"
             if "/git/trees/" in args[1]:
+                if changed and unreadable:
+                    unreadable -= 1
+                    raise subprocess.CalledProcessError(1, "gh")
                 if changed and concurrent != previous:
                     return b'{"tree":[{"path":"beta/appcast.xml","sha":"other"}]}'
                 return b'{"tree":[{"path":"beta/appcast.xml","sha":"old"}]}' if previous else b'{"tree":[]}'
-            return feed(concurrent if changed else previous)
+            return (landed or feed(concurrent)) if changed else feed(previous)
 
         with patch.dict(os.environ, self.env, clear=True):
             beta.publish(self.folder, "0.4.0-beta.221", "221.1", github)
@@ -207,6 +211,26 @@ class Publication(unittest.TestCase):
         self.calls.clear()
         self.run_beta()
         self.assertFalse(any("delete" in call for call in self.calls))
+
+    def test_a_feed_update_that_landed_but_reported_an_error_keeps_the_release(self):
+        for previous in [None, "219.1"]:
+            self.calls.clear()
+            self.run_beta(previous=previous, concurrent="221.1")
+            self.assertEqual(sum("PUT" in call for call in self.calls), 1)
+            self.assertFalse(any("delete" in call for call in self.calls))
+
+    def test_a_release_testers_may_be_offered_is_never_taken_down(self):
+        # The update landed, but GitHub fails the first read after it, or every one.
+        for unreadable in [1, 9]:
+            self.calls.clear()
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.run_beta(previous="219.1", concurrent="221.1", unreadable=unreadable)
+            self.assertFalse(any("delete" in call for call in self.calls))
+
+    def test_the_same_build_from_another_run_is_not_this_ones_success(self):
+        other = feed("221.1").replace(b'edSignature="test"', b'edSignature="other"')
+        with self.assertRaises(ValueError):
+            self.run_beta(previous="219.1", concurrent="221.1", landed=other)
 
     def test_next_beta_moves_past_the_stable_feed_without_its_tag(self):
         with tempfile.TemporaryDirectory() as root:

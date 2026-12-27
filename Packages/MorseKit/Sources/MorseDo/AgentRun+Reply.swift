@@ -23,4 +23,10 @@ extension AgentRun {
         default: return false
         }
     }
+
+    struct Reply {
+        var outcome: Outcome
+        var tally: ReplyTally
+        var cut: (any Error)?
+    }
 }

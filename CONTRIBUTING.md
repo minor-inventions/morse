@@ -23,8 +23,8 @@ fork and Dependabot PRs. Resolve every review thread after addressing it, includ
 findings. The merge queue tests the combined changes before merging. Unless you have write
 access, each run waits until a maintainer approves it. `just test` runs the unit tests
 locally in seconds; `just check --unsigned` runs everything CI runs.
-The project signs with the maintainer's Apple Development team, so set `DEVELOPMENT_TEAM` in
-`project.yml` to your own to run the app.
+The project signs with the maintainer's Apple Development team, so to run the app put
+`DEVELOPMENT_TEAM = YOUR_TEAM_ID` in `~/.config/morse/signing.xcconfig`.
 [docs/development.md](docs/development.md) has the rest of the setup and every recipe.
 
 Commit with your GitHub `noreply` address so your personal email stays out of the public

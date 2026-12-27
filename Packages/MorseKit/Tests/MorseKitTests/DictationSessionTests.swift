@@ -104,6 +104,40 @@ import Testing
         #expect(mic.stops.withLock { $0 } == 1)
     }
 
+    // The app ends a task on screen when the session asks where the audio comes from.
+    @Test("A press while an earlier take is still going, or without the microphone, never reaches the audio")
+    func refusedPress() {
+        let host = DraftHost()
+        host.phase = .idle
+        let busy = session()
+        busy.host = host
+        host.allowed = true
+        _ = busy.takes.begin()
+        #expect(!busy.listen(front: nil))
+
+        let denied = session()
+        denied.host = host
+        host.allowed = false
+        #expect(!denied.listen(front: nil))
+        #expect(!denied.busy)
+        #expect(host.startedIn.isEmpty && host.phase == .idle)
+    }
+
+    @Test("A press that starts asks for the audio once, already listening, so the pill times the new take")
+    func startedPress() {
+        let host = DraftHost()
+        host.phase = .idle
+        host.allowed = true
+        host.source = SilentSource()
+        let session = session()
+        session.host = host
+        #expect(session.listen(front: nil))
+        #expect(host.startedIn == [.listening])
+        session.cancel()
+        session.audio.sync {}
+        #expect(!session.busy)
+    }
+
     enum StopEvent: CaseIterable {
         case phaseChange, keyRelease, handsFreeWatch
     }
@@ -286,9 +320,15 @@ private final class DraftHost: DictationHost {
     }
     let howTo = ""
     let keepHistory = true
-    func micAllowed() -> Bool { false }
+    var allowed = false
+    func micAllowed() -> Bool { allowed }
     func beginDictation() -> Chat.Draft.Recording? { nil }
-    func dictationSource() -> (any AudioSource)? { nil }
+    var source: (any AudioSource)?
+    var startedIn: [Pill.Phase] = []
+    func dictationSource() -> (any AudioSource)? {
+        startedIn.append(phase)
+        return source
+    }
     var keyResets = 0
     func resetDictationKeys() { keyResets += 1 }
     func showPill() {}

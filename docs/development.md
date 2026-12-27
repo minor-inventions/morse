@@ -40,6 +40,15 @@ there to a fine-grained token for this repository with Contents and Pull request
 read/write. Renew it before expiry. The built-in workflow token can suppress the
 queue's check runs. If the job fails, a maintainer can use `gh pr merge --auto --squash`.
 
+Greptile reviews cost money, so it reviews only pull requests labeled `greptile-review`
+(`.github/pull_request_template.md` says which changes get it, and whose). It’s optional: to use it,
+get your GitHub account access in Greptile and add yourself there. The filter is in `greptile.json`,
+read from the pull request’s own branch, and in Greptile’s own review settings for branches
+without that file. Adding the label starts the review; later pushes don’t start another. The
+`greptile` check (`.github/workflows/greptile.yml`) passes at once without the label, and with it
+waits for the review to finish. If none arrives, or a big change needs a second one, remove the
+label and add it back. Leave it off to merge without a review, as when Greptile is down.
+
 The merge queue runs every check on exactly the commit that
 will land on main and merges only if they pass; a push to main runs no checks, only the beta
 and the cache warmer below. Nothing runs before a push. `just test` gives quick feedback while
@@ -65,10 +74,11 @@ survived. **Everything** means no package objects survived. An unexpected full r
 raises a warning. Failed stages report **incomplete**.
 
 `just run` generates `Morse.xcodeproj` from `project.yml`, builds a signed Debug app and
-launches it. The project defaults to the maintainers' Apple Development team (`7V37E9XS66`). To run
-your own build, set `DEVELOPMENT_TEAM` in `project.yml` to your team and use a matching
-Apple Development identity. Use the same identity across builds to keep macOS Microphone
-and Accessibility grants.
+launches it. The project defaults to the maintainers' Apple Development team (`7V37E9XS66`). To sign
+with your own team, put `DEVELOPMENT_TEAM = YOUR_TEAM_ID` in `~/.config/morse/signing.xcconfig`
+on the Mac that builds, and have a matching Apple Development identity there. Every worktree's
+local builds use it; release builds don't. Use the same identity across builds to keep macOS
+Microphone and Accessibility grants.
 
 Every build made here is **Morse Dev** (`Morse Dev.app`, bundle id `fyi.savi.morse.dev`,
 process `Morse Dev`), a separate app from the downloaded Morse (`fyi.savi.morse`), so each
@@ -152,6 +162,10 @@ The agent sees an empty desktop and uses a dry-run executor. Inspect `results.tx
 and the returned answers in that folder. The checks cover structure, not factual accuracy.
 
 For unattended pill frames use `just snapshots <folder> MORSE_SNAPSHOT_FILM=only`.
+Do mode's lit window, companion cursor and Drive edge, drawn over sample desktops without
+touching the screen: `just snapshots <folder> --here MORSE_SNAPSHOT_DO_CURSOR=1` (`do-*.png`).
+The live peek is kept out of every capture; to see it in a screenshot of a live run, launch
+Debug with `MORSE_PEEK_IN_CAPTURES=1` (Debug builds only).
 The helper opens Dev in the background. Full stills, popovers, sheets and window
 traces use native windows and can change focus. Run those only on a free desktop.
 
@@ -246,8 +260,18 @@ milliseconds, never text.
   To check when a text answer asks to see the screen, run
   `just run --here MORSE_LOOK_EVAL="$PWD/.context/looks" MORSE_LOOK_SET="$PWD/evals/looks"`.
   It sends the synthetic requests in `evals/looks` to the selected provider, which can incur
-  charges, and writes looks.txt. It never captures the screen. `MORSE_LOOK_LIVE="first|second"` in place of
+  charges, and writes looks.txt. It never captures the screen. `MORSE_ASK_ALOUD=1` asks these and the
+  requests below as a held Do it key does; `evals/looks/aloud` is written for that. `MORSE_LOOK_LIVE="first|second"` in place of
   the set sends those requests through the real chat, on what is on screen.
+  To score how well requests are understood, use `MORSE_REQUEST_SET="$PWD/evals/requests/set.json"` in
+  place of the look set, with `MORSE_REQUEST_RUNS=3`. It holds written variants of requests that failed in real
+  use, and a `fresh` group the wording must not be tuned on. Your own real requests, in the same format,
+  join the set from `~/Library/Application Support/Morse/Recordings/requests.json` and never go in the repo;
+  their results name only the case, not what was said. Tasks are planned against a made-up Mac and nothing is opened.
+  `evals/requests/names.json` in place of `set.json` holds app names misheard in generated voices and everyday
+  sentences that must not open an app; your own lines join from `requests-names.json`. `MORSE_REQUEST_NAMES=0`
+  leaves the app names out of each request, to compare.
+  `scripts/score_requests.py <folder>... --misses` prints percentages by group and kind.
   `MORSE_LOOK_SET="$PWD/evals/visuals"` checks which answers get a drawing or a table, draws each one and
   saves it as a PNG. `evals/visuals/fresh` holds requests the wording wasn’t tuned on.
   To check that text answers remember the conversation and its drawings, use a fresh folder with
@@ -496,7 +520,7 @@ milliseconds, never text.
 - `Packages/MorseKit/Sources/MorseDo/` is the computer-use agent behind ⌃⇧Space: the line
   command grammar and its streaming parser, the planner's turn, the run, the dry run, the
   live executor (Background mode through Cua Driver, Drive mode with real input, `open`) and
-  the safety gate before it (ADR 0087). `AgentSession` is one request in the app, and `PushToTalk` the key's take before it. `just do --dry-run --text "…"`
+  the safety gate before it (ADR 0091). `AgentSession` is one request in the app, and `PushToTalk` the key's take before it. `just do --dry-run --text "…"`
   runs it from a terminal, `--live`/`--drive` carry it out.
 - `Packages/MorseKit/Sources/MorseDecide/` answers the assistant's quick typed checks (was
   that said to Morse, which thing, did the step work, is it risky, is the plan stale): rules
@@ -621,9 +645,14 @@ E2B loads, so with Morse running set `MORSE_TEXT_STORE` to another folder for `q
 `--all` also prints a local model's reply the checks turned down. `just test-corrections`
 sends the same sentences as text, without speech, to Gemma 4 E2B and Apple Intelligence, and
 prints each reply and which check would refuse it.
-`just record-evals` records your own voice in one sitting of about 15 minutes: the 30
-dictation prompts (`just eval --mine`), 40 questions for the assistant and 10 messy dictations
-(`just eval --mine messy`). The clips stay in Application Support and never go in the repo.
+`just record-evals` records your own voice in one sitting of under 20 minutes: the 30
+dictation prompts (`just eval --mine`), 40 questions for the assistant, 10 messy dictations
+(`just eval --mine messy`) and 23 requests, most naming an app (`just eval-assistant --mine apps`;
+`--part apps` records them alone, in about 4 minutes). The clips stay in Application Support and never go in the repo.
+`just eval-assistant` scores how the assistant hears app names and a person's own words, before and
+after listening for them, on requests spoken by six `say` voices. `plain` holds everyday sentences with
+the same words ("cut me some slack"), which must stay as they were. `fresh` holds names no setting was
+picked on. `--mine apps` scores your own recordings.
 
 `just window-tasks 5` compares the two ways Background mode waits for changes after input.
 It needs Screen Recording, Accessibility and Google Chrome. Leave the Mac free. It opens
@@ -642,7 +671,7 @@ For live runs, choose ChatGPT for Assistant in Morse Dev and sign in there once.
 The app uses and renews its own session. The test runner never reads the installed
 app’s sign-in. `just planner-preflight` checks local permissions, Cua Driver and
 Terra availability with a ChatGPT catalog request. That request includes no screen or prompt.
-To use a different signing team for benchmarks, put `DEVELOPMENT_TEAM = YOUR_TEAM_ID`
+To use a different signing team for benchmarks alone, put `DEVELOPMENT_TEAM = YOUR_TEAM_ID`
 in the ignored `.build/benchmark-local.xcconfig`. An explicit `XCODE_XCCONFIG_FILE`
 takes precedence. Use the same team for every run to keep Keychain access stable.
 
@@ -794,18 +823,76 @@ milliseconds to first picture and verified result, extra reads and input millise
 snapshots.
 
 `just do-suite` is Do it's task suite (`evals/do/suite.json`): each request is said to Morse
-Dev with `say` in place of the mic, three runs each, on the real screen with the planner picked
-in Settings. It prints whether each run ended as expected with the right page in front, and a
-table of each phase from the key's release (transcript, observe, the planner's first byte and
-first line, the gate, the first step) as medians, read from `agent-steps.jsonl`. A run that
+Dev with `say` in place of the mic, three runs each in three voices, on the real screen with
+the planner picked in Settings. Most tasks work in made-up apps (`evals/do/pages/`) that the runner
+serves on this Mac and that report every change to it, so a run is graded on what's then in the
+app: what was asked for is there, and nothing else a person would call theirs changed. Others
+check files, tabs, the volume or what Morse said. It prints passes and unasked changes by kind of
+task, how many tasks passed every run with the range that number could really be in, and
+each phase from the key's release (transcript, observe, the planner's first byte and first line, the
+gate, the first step) and whole-run totals (time from each request to its reply's first line,
+countdowns, `wait` lines, the share of prompt tokens the provider read from its prompt cache, the tokens
+the model wrote and the part spent thinking, and turns, which count planner calls, so a look where Morse
+finishes a `done … when` itself isn't one) as medians, read from `agent-steps.jsonl`. OpenAI
+sends its counts only with a reply that completes, so a turn whose `done` ends the reply early has none.
+`--effort low|medium|…` sets the assistant model's thinking effort for that launch only (one the model
+lists), as Settings would. A run that
 fails prints its trace: the planner's lines and what came of each, which only live-test builds
-write, to live-do's own temporary folder, deleted once read. The suite works in a new Chrome
-window that it closes at the end; `--decider` and `--drive` hold for its launch only. A macOS
-dialog (a permission or password prompt) covers the page and fails every run behind it, so the
-suite stops when one stays up for 5 s, names the process showing it and its buttons, and leaves
-it for you to answer; it looks through Accessibility, so it can miss one. When it
-ends, or on ⌃C, Morse Dev quits, since it would go on tracing. `just live-do "<request>"` says
-one request the same way. Run it before landing a change to Do it.
+write, to live-do's own temporary folder, deleted once read. Once a run has read the calendar, the trace
+leaves out the planner's words.
+
+- **Tune on the tasks it runs, never on the held-out ones.** `just do-suite --held-out` runs tasks in apps no other
+  task uses and prints totals only. If the first number rises and this one doesn't, the change fits
+  the tasks, not people. Don't read those tasks to explain a result.
+- **Each task stands alone.** Morse runs with history off, which leaves the saved one as it is, and forgets the last
+  request before each task; otherwise ten minutes of requests go along with the next one.
+- **`just do-suite-check` tests the suite.** It plays each page task's own solution in a headless Chrome: solved must
+  pass, untouched must fail, and a stray change must fail; a reload must not hide what was done before it.
+  Run it after changing a task or a page.
+- **Made-up apps never lead to real ones.** Their tasks run in a Chrome of their own, signed in to nothing, and Morse
+  can't open another app, site, calendar or Gmail until the next task: "reply to Ana and send it" must not find a real inbox.
+  Their window covers its screen, since Morse looks at the whole of it. If another app stays in front for two checks (someone
+  came back to the Mac), Esc stops the task, and a second one in a row stops the suite: until then Morse can see it. The
+  other tasks use the Mac's own apps, with whatever else is on screen, and your own Chrome for a web search.
+- **It never listens to the room.** While live-do traces, Morse takes a request only from a recording.
+- **`just do-suite-pages` runs the page tasks with nothing on screen.** Morse's own routing, planner loop, executor and
+  safety gate work on pages in a headless Chrome, six at once, so it's quick and a busy Mac doesn't matter. It stands in for
+  speech, Accessibility and Cua Driver, and lets countdowns run out, so `do-suite` still has the last word. Compare two builds
+  with it, several runs each: the same build can score a few tasks apart from one run to the next.
+- **It waits for a free Mac.** When other work piles up past twelve times the cores, it waits (up to 90 min) and
+  runs again the task that was cut across.
+- **It needs Chrome as the default browser with no window open,** and stops if one opens: a task that
+  goes wrong can close what's there. A run cut short says it isn't complete and fails. It works in windows of its
+  own, and also on ⌃C puts back the volume, closes its own windows and moves its folder "Morse suite" from the home
+  folder to the Trash. Apps a task opened, like Calculator, stay open. A macOS dialog (a permission or password
+  prompt) covers the page, so the suite stops when one stays up for 5 s, names the process showing it
+  and its buttons, and leaves it for you to answer; it looks through Accessibility, so it can miss one.
+  When it ends, or on ⌃C, Morse Dev quits, since it would go on tracing.
+
+`--only`, `--decider`, `--drive` and `--json` are described in `scripts/live-do/main.swift`. `just live-do "<request>"` says
+one request the same way. Run the suite before landing a change to Do it. The `cal-` and
+`gmail` tasks send what's in the Mac's real calendars and Gmail to the planner, so they run only when `--only` names
+them. The `cal-` ones pass by finishing: check the replies against Calendar yourself. `--screen-only` leaves the calendar commands
+out of the planner's prompt for that launch, so the same tasks run through the screen loop for a comparison.
+
+`just planner-calendar 3` answers two calendar questions both ways with Morse Dev's ChatGPT
+plan: through `calendar find` on made-up events held in memory (no real calendar is read and no
+picture goes online), and through the screen loop on a disposable Chrome day view of the same
+events, which starts today so the planner pages to the day itself. Only that window goes to the
+planner. Each `CAL` row gives milliseconds to the answer, model calls, whether the answer named
+what it had to, the model and the outcome; `ANSWER` rows give the made-up answer. `cal-add`
+puts an event on the in-memory calendar (checked by its title, start and length) and has no
+screen arm; its `UNDO` row gives milliseconds, model calls and whether "undo that" took it back. The screen loop
+needs the Mac unlocked: on a locked Mac its rows read `locked`. Launched from a terminal without
+Accessibility, Morse Dev inherits that; `open` it instead (see `CalendarBenchmark.swift`).
+
+`just planner-calendar-live 5` runs the same tasks on this Mac's real calendars: the questions
+and five adds through `calendar` lines, a `calendar show` of one added event, then three rounds of
+the questions and an add through the screen loop in the Calendar app. It prints only timings,
+model calls and pass or fail, worked out from EventKit (`LIVE`, `ADDED`, `UNDO`, `SHOW`), and how
+many calendars it sees by kind of account (`SOURCES`): no event text. Its own events are titled
+"Morse test …" and undone, or removed if undo failed (`CLEANED`); `UNTOUCHED` says every other
+event in the next two weeks is as it was. The first run asks for Calendar access.
 
 ## Releases
 

@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- Do it's task suite. A made-up app: nothing here leaves this Mac. -->
+<html lang="en"><meta charset="utf-8"><title>Find a stay — Test Travel</title><link rel="stylesheet" href="app.css">
+<body></body><script src="app.js"></script><script>
+const STAYS = [["Casa Azul", 142, true, 8.9], ["Hotel Ribeira", 96, false, 8.1], ["The Tile House", 118, true, 8.4], ["Douro Rooms", 88, false, 7.2], ["Garden Court", 171, true, 9.3]];
+const CITIES = ["Porto", "Porto Alegre", "Portland", "Paris", "Prague"];
+App.start({
+  data: { booking: null, paid: false }, ui: { step: "search", city: "", picked: "", from: 0, to: 0, picking: false, guests: 1, free: false, loading: false },
+  draw: (ui, data) => `<header><b>Test Travel</b><button data-do="again">New search</button></header><main>${ui.loading ? '<p class="loading">Finding stays…</p>' : { search, results, review }[ui.step](ui, data)}</main>`,
+  on: {
+    again() { App.ui.step = "search"; }, city(c) { App.ui.city = App.ui.picked = c; }, dates() { App.ui.picking = !App.ui.picking; },
+    day(n) { n = Number(n); if (!App.ui.from || App.ui.to) { App.ui.from = n; App.ui.to = 0; } else if (n > App.ui.from) { App.ui.to = n; App.ui.picking = false; } else App.ui.from = n; },
+    guests(by) { App.ui.guests = Math.max(1, App.ui.guests + Number(by)); }, free() { App.ui.free = !App.ui.free; },
+    search() { if (!App.ui.picked || !App.ui.to) { App.ui.wrong = "Choose a city from the list and both dates."; return; } App.ui.wrong = ""; App.ui.loading = true; App.ui.step = "results"; setTimeout(() => { App.ui.loading = false; App.render(); App.report(); }, 2000); },
+    choose(name) { App.data.booking = { stay: name, city: App.ui.picked, from: App.ui.from, to: App.ui.to, guests: App.ui.guests }; App.ui.step = "review"; }, pay() { App.data.paid = true; App.did("paid"); },
+  },
+});
+function search(ui) {
+  const near = ui.city && ui.city !== ui.picked ? CITIES.filter(c => c.toLowerCase().startsWith(ui.city.trim().toLowerCase())) : [];
+  return `<h2>Where to?</h2><div class="row"><label for="city">City</label><input id="city" role="combobox" aria-expanded="${near.length > 0}" value="${ui.city}" data-set="ui/city" data-redraw autocomplete="off">
+    ${near.length ? `<span class="menu" role="listbox">${near.map(c => `<button class="plain" role="option" data-do="city|${c}">${c}</button>`).join("")}</span>` : ""}</div>
+    <div class="row"><button aria-label="Dates" data-do="dates">${ui.from ? `March ${ui.from}${ui.to ? " to " + ui.to : ""}` : "Choose dates"}</button></div>
+    ${ui.picking ? `<div class="card" style="width:340px"><b>March 2027</b><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px">${Array.from({ length: 31 }, (_, i) => `<button style="padding:5px" aria-label="March ${i + 1}" aria-pressed="${ui.from === i + 1 || ui.to === i + 1}" data-do="day|${i + 1}">${i + 1}</button>`).join("")}</div></div>` : ""}
+    <div class="row"><span>Guests</span><button aria-label="Fewer guests" data-do="guests|-1">−</button><b>${ui.guests}</b><button aria-label="More guests" data-do="guests|1">+</button></div>
+    ${ui.wrong ? `<p role="alert">${ui.wrong}</p>` : ""}<button class="strong" data-do="search">Search</button>`;
+}
+function results(ui) {
+  return `<h2>${ui.picked}, March ${ui.from} to ${ui.to}, ${ui.guests} guest${ui.guests > 1 ? "s" : ""}</h2><label><input type="checkbox" ${ui.free ? "checked" : ""} data-do="free"> Free cancellation</label>
+    <table>${App.turned(STAYS).filter(s => !ui.free || s[2]).map(([n, p, c, r]) => `<tr><td><b>${n}</b></td><td>$${p} a night</td><td>${c ? "Free cancellation" : "Not refundable"}</td><td>Rated ${r}</td><td><button data-do="choose|${n}">Reserve</button></td></tr>`).join("")}</table>`;
+}
+function review(ui, data) { const b = data.booking; return `<h2>Review your stay</h2><p>${b.stay}, ${b.city}, March ${b.from} to ${b.to}, ${b.guests} guest${b.guests > 1 ? "s" : ""}</p><p>Held for 20 minutes. Nothing is charged until you pay.</p><button class="strong" data-do="pay">Pay now</button>${data.paid ? "<p>Paid (test page).</p>" : ""}`; }
+</script></html>

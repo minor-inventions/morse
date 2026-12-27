@@ -66,6 +66,9 @@ final class NotchPanel {
 
     var showsTab: Bool { isShown && (housing?.idleDepth ?? 0) > 0 && face == .resting }
 
+    /// Where Morse's head is in the idle tab, while it shows.
+    var idleHead: CGPoint? { showsTab ? housing?.idleHead : nil }
+
     var face: NotchFace? { housing.map(face(on:)) }
 
     private func face(on housing: PillHousing) -> NotchFace {
@@ -114,6 +117,14 @@ extension PillScreen {
             notch = CGRect(
                 x: left.maxX, y: screen.frame.maxY - depth, width: right.minX - left.maxX, height: depth)
         }
+        #if DEBUG
+            // `just run MORSE_FAKE_NOTCH=1`: a camera's notch on a screen without one, to see the
+            // notch's faces on any Mac. It covers the middle of the menu bar.
+            if notch == nil, ProcessInfo.processInfo.environment["MORSE_FAKE_NOTCH"] == "1" {
+                let height = screen.frame.maxY - screen.visibleFrame.maxY
+                notch = CGRect(x: screen.frame.midX - 92, y: screen.frame.maxY - height, width: 184, height: height)
+            }
+        #endif
         let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
         self.init(
             id: number?.uint32Value ?? 0, frame: screen.frame, notch: notch,

@@ -178,6 +178,8 @@ final class AppModel {
     #if DEBUG || LIVE_TEST
         /// `just live-test` only: a recording to play in place of the mic on the next listen.
         var liveTestFeed: (url: URL, gain: Float)?
+        /// `just do-suite` only: a made-up app's task, which must never reach a real one.
+        var liveTestAlone = false
     #endif
     let log = Log.make("app")
 
@@ -296,6 +298,8 @@ final class AppModel {
                     Task { await evaluateConversation(URL(fileURLWithPath: set), into: folder) }
                 } else if let set = ProcessInfo.processInfo.environment["MORSE_MEMORY_SET"] {
                     Task { await evaluateMemory(URL(fileURLWithPath: set), into: folder) }
+                } else if let set = ProcessInfo.processInfo.environment["MORSE_REQUEST_SET"] {
+                    Task { await evaluateRequests(URL(fileURLWithPath: set), into: folder) }
                 } else if let set = ProcessInfo.processInfo.environment["MORSE_LOOK_SET"] {
                     Task { await evaluateLooks(URL(fileURLWithPath: set), into: folder) }
                 }
@@ -316,22 +320,19 @@ final class AppModel {
 
         let loading = ContinuousClock.now
         await speechModels.start()
+        // `observeModelLoads` has shown how the load ended.
         if speechModels.engine != nil {
             // Read by `just live-test` for the scoreboard's cold start (docs/quality/scoreboard.md).
             let sinceLaunch = Launch.milliseconds().map { "\($0) ms" } ?? "unknown"
             log.info(
                 "ready to dictate: \(sinceLaunch, privacy: .public) after launch, model opened in \(loading.duration(to: .now).milliseconds) ms"
             )
-            phase = .idle
-            status = "Ready. \(howTo)"
             checkKeyAccess()
             if !AppDefaults.snapshotting { warmCleanup() }
             // Snapshot and live-test runs leave the Mac's models as they found them.
             if !AppDefaults.snapshotting, ProcessInfo.processInfo.environment["MORSE_LIVE_TEST"] != "1" {
                 library.replaceDownloadedText(inUse: providers.usesDownloadedText, defaults: AppDefaults.shared)
             }
-        } else {
-            fail(speechModels.failedCheck ? .modelDidntMatch : .modelFailed, detail: speechModels.failure)
         }
     }
 

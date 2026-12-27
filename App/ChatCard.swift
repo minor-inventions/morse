@@ -68,13 +68,15 @@ struct ChatBubbles: View {
             fadeTop = clipped
         }
         .mask {
-            if fadeTop && !fits {
-                VStack(spacing: 0) {
-                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 50)
-                    Color.black
-                }
-            } else {
+            // The conversation fades into the black at its edges instead of being cut off by a line.
+            VStack(spacing: 0) {
+                LinearGradient(
+                    colors: [fadeTop && !fits ? .clear : .black, .black], startPoint: .top, endPoint: .bottom
+                )
+                .frame(height: 50)
                 Color.black
+                LinearGradient(colors: [.black, fits ? .black : .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 28)
             }
         }
         .frame(width: ChatCardGlass.width, height: fits ? min(tall, viewport) : viewport)
@@ -322,11 +324,17 @@ struct MessageRow: View {
             .hidden()
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: message.state == .saying ? .bottomLeading : .topLeading) {
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: !shimmer)) {
-                    context in
+                if shimmer {
+                    // The words cut out of a light that Core Animation moves along: drawn once, not every frame.
                     Text(text)
                         .fixedSize(horizontal: false, vertical: true)
-                        .foregroundStyle(ink(at: context.date))
+                        .hidden()
+                        .overlay { WordSweep(ink: CardVoices.morseInk) }
+                        .mask { Text(text).fixedSize(horizontal: false, vertical: true) }
+                } else {
+                    Text(text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(CardVoices.morseInk)
                 }
             }
             .font(Look.reading)
@@ -334,20 +342,6 @@ struct MessageRow: View {
             .contentShape(Rectangle())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(working ? "Morse is working: \(message.text)" : message.text)
-    }
-
-    private func ink(at date: Date) -> AnyShapeStyle {
-        let primary = CardVoices.morseInk
-        guard shimmer else { return AnyShapeStyle(primary) }
-        let secondary = primary.opacity(0.7)
-        // The highlight starts and ends beyond the text so the repeat is invisible.
-        let phase = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4
-        let center = phase * 1.8 - 0.4
-        return AnyShapeStyle(
-            LinearGradient(
-                colors: [secondary, primary, secondary],
-                startPoint: UnitPoint(x: center - 0.35, y: 0.5),
-                endPoint: UnitPoint(x: center + 0.35, y: 0.5)))
     }
 }
 

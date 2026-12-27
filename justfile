@@ -7,7 +7,11 @@ app_name := "Morse Dev"
 app := derived + "/Build/Products/Debug/" + app_name + ".app"
 # Use the committed Package.resolved as is. Without this, xcodebuild rewrites its
 # originHash and every branch carries a Package.resolved change.
-xcflags := "-onlyUsePackageVersionsFromResolvedFile -quiet"
+xcflags := "-onlyUsePackageVersionsFromResolvedFile -quiet" + signing
+# Sign with this Mac's own team instead of project.yml's (docs/development.md).
+# scripts/release.sh doesn't use it, and an explicit XCODE_XCCONFIG_FILE wins.
+signing_file := home_directory() / ".config/morse/signing.xcconfig"
+signing := if env("XCODE_XCCONFIG_FILE", "") != "" { "" } else if path_exists(signing_file) == "true" { " -xcconfig " + quote(signing_file) } else { "" }
 # The same for SwiftPM. Package.resolved also pins the app's packages (Sparkle,
 # KeyboardShortcuts), which `swift` alone would drop.
 spm := "--force-resolved-versions"
@@ -48,8 +52,10 @@ gen:
 resolve: gen
     xcodebuild -project Morse.xcodeproj -scheme Morse -resolvePackageDependencies -quiet
 
-# Build the app (Debug, signed with the Apple Development identity)
+# Build the app (Debug, signed with the Apple Development identity). A prepared Cua Driver
+# that isn't the pinned one is prepared again first.
 build: gen
+    scripts/cua.sh refresh
     {{debug_build}} -derivedDataPath {{derived}} {{xcflags}} build
 
 # The unsigned check has its own build products and reuses the seeded package cache. Nothing
@@ -111,11 +117,24 @@ live-do request *flags: build _live-do
 # Do it's task suite (evals/do/suite.json), live like live-do: each task `--runs N` times (3),
 # then a table of passes and each phase from key release (transcript, observe, first planner
 # byte, first line, gate, the step) as medians. `--only gmail,reply`, `--decider off|openAI`,
-# `--json <file>`. Opens pages in the default browser; uses the planner picked in Settings.
+# `--json <file>`. `--held-out` runs the tasks nobody tunes on, totals only. Works in Chrome windows of
+# its own; uses the planner picked in Settings.
 do-suite *flags: build _live-do
     scripts/app-lock.sh .build/live-do "{{app}}" --suite evals/do/suite.json {{flags}}
 
+# The suite's page tasks by Morse's own agent on hidden pages, six at once: nothing on screen, nobody
+# speaking, on a Mac in use. Skips speech, Accessibility and Cua Driver, which `do-suite` covers. Takes
+# `--runs N`, `--only`, `--held-out` and `--json` too.
+do-suite-pages *flags: build _live-do
+    scripts/app-lock.sh .build/live-do "{{app}}" --suite evals/do/suite.json --pages 6 {{flags}}
+
+# Is the suite itself right? Plays each page task's own solution in a headless Chrome and grades it:
+# solved passes, untouched fails, a stray change fails. No Morse, no model, nothing on screen.
+do-suite-check: _live-do
+    .build/live-do --suite evals/do/suite.json --check
+
 _live-do:
+    mkdir -p .build
     swiftc -o .build/live-do scripts/live-test/AppUnderTest.swift scripts/live-do/*.swift
 
 # The live test against an optimized build, like the one `just install` puts in
@@ -179,6 +198,23 @@ window-tasks runs="5":
 # Local signing overrides apply to the Dev benchmark build only.
 _planner mode runs:
     if [[ -f .build/benchmark-local.xcconfig && -z "${XCODE_XCCONFIG_FILE:-}" ]]; then export XCODE_XCCONFIG_FILE="$PWD/.build/benchmark-local.xcconfig"; fi; just live-test --here --planner-benchmark {{quote(mode)}} {{quote(runs)}}
+
+# The calendar questions through `calendar find` and through the screen loop on a test page,
+# with Morse Dev's ChatGPT plan: time, model calls and right answers per task (CalendarBenchmark).
+planner-calendar runs="3":
+    just _planner calendar {{quote(runs)}}
+
+# The same tasks on this Mac's real calendars and in the Calendar app: timings, model calls and
+# pass or fail only, no event text. Its own "Morse test" events are undone (CalendarLiveBenchmark).
+# Opened through Launch Services, so macOS asks Morse Dev, not the terminal, for Calendar access.
+planner-calendar-live runs="5": build
+    #!/usr/bin/env bash
+    set -uo pipefail
+    out=$(mktemp -t calendar-live)
+    scripts/app-lock.sh open -W -n --env MORSE_LIVE_TEST=1 --env NSUnbufferedIO=YES --stdout "$out" --stderr "$out" \
+        "$PWD/{{app}}" --args --planner-benchmark calendarLive {{quote(runs)}}
+    cat "$out"
+    grep -q "^Failed trials 0" "$out"
 
 # Compare Background paths with real local transcription and Morse Dev's ChatGPT plan.
 planner-tasks runs="6":
@@ -280,6 +316,12 @@ check *args:
 eval *args:
     cd Packages/MorseKit && MORSE_CALLER_DIR="{{invocation_directory()}}" swift run {{spm}} -c release morse-eval --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
 
+# Score how well the assistant hears app names and your own words: how many it gets right plainly and
+# then listening for them, and whether everyday sentences stay as they were. `--all` prints each change,
+# `--assistant mac` uses the apps on this Mac, `--mine apps` your own recordings.
+eval-assistant *args:
+    cd Packages/MorseKit && MORSE_CALLER_DIR="{{justfile_directory()}}" swift run {{spm}} -c release morse-eval --set "{{justfile_directory()}}/evals/assistant-names.json" --words evals/assistant-words.txt --assistant evals/assistant-apps.txt {{args}}
+
 # The decision model's judgment set (evals/decisions/set.json): right answers per question and
 # time per call (p50, p95) for the rules alone, and with OPENAI_API_KEY in the environment also
 # OpenAI Decisions and rules+OpenAI, billed per input token. `--backend rules|openai|combined`,
@@ -306,8 +348,9 @@ speech-bench *args:
 scoreboard *args:
     scripts/scoreboard.sh {{args}}
 
-# Record your own voice in one sitting of about 15 minutes: the 30 dictation prompts (for
-# `just eval --mine`), 40 questions for the assistant and 10 messy dictations (`just eval --mine messy`). Clips stay in
+# Record your own voice in one sitting of under 20 minutes: the 30 dictation prompts (for
+# `just eval --mine`), 40 questions for the assistant, 10 messy dictations (`just eval --mine messy`)
+# and 23 requests, most naming an app (`just eval-assistant --mine apps`, `--part apps` records them alone). Clips stay in
 # ~/Library/Application Support/Morse/Recordings, never the repo. Resume any time;
 # `--redo <id>` records one again, `--part questions` does one part.
 record-evals *args:

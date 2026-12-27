@@ -1,0 +1,45 @@
+# The apps on a made-up Mac, for `just eval-assistant`: one name per line. Apple's own are left
+# out, as in the app (`InstalledApp.spokenName`).
+1Password
+Anki
+Arc
+Audacity
+Bear
+Blender
+Claude
+Craft
+Cursor
+Discord
+Docker
+Evernote
+Fantastical
+Figma
+Firefox
+Framer
+Ghostty
+GitHub Desktop
+Google Chrome
+Linear
+Loom
+Microsoft Excel
+Microsoft Word
+Miro
+Notion
+Obsidian
+Postman
+Raycast
+Signal
+Sketch
+Slack
+Spotify
+Superhuman
+TablePlus
+Telegram
+Things
+Todoist
+Tuple
+VLC
+Warp
+WhatsApp
+Zed
+Zoom

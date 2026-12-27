@@ -6,7 +6,7 @@
     "earlier": [["Read the last three messages in my social chat and summarize them", "Open the Social chat in Messages, then ask again."]]},
   {"request": "What did Priya say in Slack?", "expect": ["look"]},
   {"request": "Any new emails from the landlord?", "expect": ["look"]},
-  {"request": "What time is my first meeting tomorrow?", "expect": ["look"]},
+  {"request": "What time is my first meeting tomorrow?", "expect": ["act"]},
   {"request": "Give me the gist of the article I'm reading", "expect": ["look"]},
   {"request": "What's the error in my terminal saying?", "expect": ["look"]},
   {"request": "Which cell in my spreadsheet has the highest number?", "expect": ["look"]},

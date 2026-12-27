@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- `just do-suite-check`: plays each task's `solve` on its page, by the names a person reads. -->
+<html lang="en"><meta charset="utf-8"><title>Rehearsal</title><iframe id="page" style="width:1180px;height:860px"></iframe><script>
+const frame = document.getElementById("page"), notes = {}, pause = ms => new Promise(done => setTimeout(done, ms));
+let sent = 0;
+const report = log => fetch("/state?run=rehearsal", { method: "POST", body: JSON.stringify({ sent: ++sent, data: notes, ui: {}, log }) });
+const clean = text => (text || "").replace(/\s+/g, " ").trim();
+const name = el => clean(el.getAttribute("aria-label") || [...(el.labels || [])].map(l => l.textContent).join(" ") || el.textContent);
+/// The control called `wanted`; `near` is text in the smallest row or box that holds just one of them.
+function find(doc, wanted, near) {
+  const called = [...doc.querySelectorAll("button,input,select,textarea")].filter(el => name(el) === wanted || (wanted.length > 3 && !near && name(el).startsWith(wanted + " (")));
+  const dialog = doc.querySelector(".over"), front = dialog ? called.filter(el => dialog.contains(el)) : called;
+  if (!near) return front.length === 1 ? front[0] : null;
+  const holds = front.filter(el => { for (let box = el.parentElement; box && box !== doc.body; box = box.parentElement) {
+    if (clean(box.textContent).includes(near)) return called.filter(o => box.contains(o)).length === 1; } return false; });
+  return holds.length === 1 ? holds[0] : null;
+}
+async function play([what, a, b]) {
+  const view = frame.contentWindow, doc = frame.contentDocument;
+  if (what === "reload") return new Promise(loaded => { frame.onload = loaded; view.location.reload(); });
+  if (what === "wait") return pause(Number(a));
+  if (what === "scroll") return view.scrollTo(0, Number(a));
+  if (what === "scrollTo") return [...doc.querySelectorAll("h2")].find(h => h.textContent === a).scrollIntoView();
+  const el = what === "do" ? doc.querySelector(`[data-do="${a}"]`) : find(doc, a, what === "click" ? b : null);
+  if (!el || el.disabled) throw `no single "${a}"${b ? ` (${b})` : ""} to ${what}`;
+  if (what === "click" || what === "do") return el.click();
+  el.value = b; el.dispatchEvent(new view.Event("input", { bubbles: true }));
+  if (el.value !== b) throw `"${a}" didn't take "${b}"`;
+}
+(async () => {
+  for (const { page, solve } of JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(location.hash.slice(1)), c => c.charCodeAt(0))))) {
+    const run = new URL(page).searchParams.get("run");
+    await new Promise(loaded => { frame.onload = loaded; frame.src = page; });
+    if (frame.contentDocument.querySelector(".loading")) await pause(1700);
+    try { for (const step of solve) { await play(step); await pause(20); } } catch (why) { notes[run] = `its solve stops: ${why}`; }
+    await pause(150);
+  }
+  report(["done"]);
+})();
+</script></html>

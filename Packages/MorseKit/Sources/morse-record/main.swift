@@ -4,16 +4,16 @@ import MorseAudio
 import MorseCore
 import MorseEval
 
-// `just record-evals`: one sitting of about 15 minutes. Shows a line, you say it, it saves
+// `just record-evals`: one sitting of under 20 minutes. Shows a line, you say it, it saves
 // the clip and what it should say to Morse's Application Support folder (never the repo).
-// Three parts (`Sitting`): the dictation prompts, questions for the assistant, and messy
-// dictations. Stop any time; running it again picks up at the first line without a clip.
+// Four parts (`Sitting`): the dictation prompts, questions for the assistant, messy
+// dictations, and requests that name apps. Stop any time; running it again picks up at the first line without a clip.
 //
 //   morse-record --evals <evals folder> [--part <name>] [--redo <id>]
 //   morse-record --set <file.json> [--count <n>]
 //
-// --evals  the repo's evals folder, where the sitting's three sets are.
-// --part   only one part: synthetic, questions or messy.
+// --evals  the repo's evals folder, where the sitting's four sets are.
+// --part   only one part: synthetic, questions, messy or apps.
 // --redo   record one line again, by id, even if it already has a clip.
 // --set    record any one set instead, into the dictation folder (--count: the first n).
 
@@ -240,6 +240,7 @@ func main() async throws {
     print("\nSaved \(saved) this time. \(total - remaining) of \(total) recorded.")
     if remaining > 0 { print("Run `just record-evals` again to do the other \(remaining).") }
     print("Then: `just eval --mine` scores your dictation and `just eval --mine messy` the messy lines.")
+    print("`just eval-assistant --mine apps --all` scores the lines that name apps.")
 }
 
 do {

@@ -24,8 +24,23 @@ extension Chat {
             self.kind = kind
         }
 
+        /// The entry the card shows this on, while it still can. A failed edit belongs to its drawing, even
+        /// when questions about the drawing came after it. The others go once something newer is saved.
+        public func target(
+            in history: [RecentDictations.Entry], generation: Int, now: Date = .now
+        ) -> RecentDictations.Entry? {
+            let item: RecentDictations.Entry?
+            if case .edit = kind {
+                item = Chat.drawing(in: history, now: now)?.entry
+            } else {
+                item = history.first(where: \.isAssistant)
+            }
+            return item.flatMap { matches($0, generation: generation, now: now) ? $0 : nil }
+        }
+
+        /// Check Sent only opens Mail. The others send words to the model, so they stay with the one they were for.
         public func matches(_ item: RecentDictations.Entry, generation: Int, now: Date = .now) -> Bool {
-            guard entry == item.id, self.generation == generation else { return false }
+            guard entry == item.id, kind == .sent || self.generation == generation else { return false }
             if case .edit(let revision, _) = kind {
                 return item.visual?.flow.revision == revision
                     && now.timeIntervalSince(failed) <= Chat.followUpWindow

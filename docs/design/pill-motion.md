@@ -16,19 +16,47 @@ The pill, the chat and the notch are one material (`App/Lit.swift`): black that 
 glass, with no rim, and a soft light around it. `PillBackdrop` in `App/ChatReveal.swift` draws the pill's.
 The glass is Liquid Glass on macOS 26 and later and a tinted material on earlier systems.
 
-- The light is made of small square pixels. It's white. A finished task turns it green and a problem amber,
-  together with the mark and Morse, over 900 ms, and it keeps its color while the glass closes. Pasted text
-  stays white.
+- The light is a soft glow with small square pixels in it, 3 pt apart, that rests in the clear glass at the
+  bottom and falls away outside it. The pixels are only outside the glass and fade in over its first 10 pt, so
+  the glass itself holds a clean, smooth light, no row of dots draws a border, and they wrap the corners evenly.
+  On tall glass they gather low instead of climbing the sides. A soft shadow just below the glass lifts it off
+  light apps, where white light can't show. Each pixel is like an LED in a panel, with a faint dark housing
+  around its light: over dark apps the light wins and the pixels read bright, over light apps the housing wins
+  and they read grey, so the pattern and the meter show the same way over both. They sit on the screen's own pixels and
+  hold still: they never breathe, pop or bend at the corners. It's white. A finished task turns it green and a problem amber, together with the
+  mark and Morse, and it keeps its color while the glass closes. Pasted text stays white.
 - It surrounds the pill. The taller the glass, the less reaches the top, so a full chat has none there.
   The sleeping pill has no light and thinner black.
-- It swells with a voice, by the phrase rather than the syllable. It stops moving three seconds after
-  Morse has nothing to do. `MorseShell/PillLight.swift` holds its color and timing, `App/Lit.metal` draws it.
+- The pixels are a level meter: as you speak, rings of them light outward from the glass, by the phrase rather
+  than the syllable, and settle back a few rings out when you stop. While Morse works they hold still. No drift,
+  no sway, no wave. A change of state crosses over in 300 ms (`Look.Motion.settle`). Nothing redraws it unless
+  the voice or what Morse is doing changes. `MorseShell/PillLight.swift` follows the voice and holds the color,
+  `App/LitGlow.swift` crosses over and `App/Lit.metal` draws it. A still dither on the glow's color and edge keeps
+  it from banding on black. The small glass pieces and Morse stay smooth.
 - Buttons, marks, your messages and dates are the same glass in small, brighter the more there is to press.
-  The message field isn't glass.
-- Reduce Motion keeps the light still. Reduce Transparency or Increase Contrast takes the glass and light away:
-  solid black with a white outline, and plain controls. The small lock stays light (`App/PillSurface.swift`).
+  In the chat you write in a capsule of the same glass: a faint lift with a hairline catching the light along
+  its top, its corners concentric with the glass around it, not a grey slab. In Light Mode a chat keeps less clear
+  glass at the bottom, and darker, so a bright window behind doesn't wash out the composer. Send stays
+  quiet glass, so the light around it is the brightest thing. The conversation fades at its edges.
+- Reduce Motion keeps the light and its pixels still and changes its color at once. Reduce Transparency or Increase Contrast
+  takes the glass and light away: solid black with a white outline, and plain controls. The small lock stays light (`App/PillSurface.swift`).
+
+Why a level meter: on 2026-12-24 Savi picked a smooth light without pixels (#449), and on 2026-12-26 changed his
+mind: it lost the character he liked. The pixels came back, with what made them look broken removed. They used to
+breathe each at their own pace, pop in and out at the edge, bend at the corners and redraw about 25 times a
+second, which read as texture crawling on the glass. Now they stand still, and the only thing that moves them is
+your voice, so they mean something: how loud Morse hears you. Of four pixel designs (still pixels, halftone, a
+level meter and pixels only at the edge) he picked the meter.
 
 The voice levels move inside the capsule without resizing its glass.
+
+What moves on its own is Core Animation layers, not SwiftUI redrawing the pill: the voice bars
+(`App/LitTraceBars.swift`, eased on a display link that stops once they've caught up with the voice),
+the highlight crossing the action words (`App/WordSweep.swift`, a gradient cut out by the words) and the
+notch's working dots (`App/DotPulse.swift`), and the idle face's eyes in the notch (`App/IdleEyes.swift`,
+fed the pointer straight from `PillPanel`, past SwiftUI). SwiftUI hands over each new voice level and nothing else, so a
+task running or a held pill costs next to no CPU. Only the glass and the bars read the levels, not the
+whole pill or notch.
 
 Recovery keeps the face on the left and grows upward. A clipboard fallback needs
 only the ⌘V hint. A failed transcription shows the configured shortcut. Permission
@@ -247,8 +275,40 @@ Morse is only ever in one place. A take that began in the notch stays there unti
 - The row beside the camera is Morse: a dot–dash–dot signal, level bars or a result mark on the left, the
   face on the right. The bars open from the middle, where the newest sound is. Words and buttons come down below.
 - At rest the face sits in a black tab the width of the camera, 18 pt deep with Finder active
-  and 16 pt in other apps. It can blink unless Reduce Motion is on. Full-screen presentation
-  hides the idle tab. A click on the tab works immediately.
+  and 16 pt in other apps. Full-screen presentation hides the idle tab. A click on the tab works immediately.
+- The face in the tab notices you only up close (`MorseShell/IdleMorse.swift` holds the numbers, tested).
+  - With the pointer within 320 pt of the head, the eyes look toward it, up to 1.5 pt as drawn (less up
+    and down), and grow up to 1 pt taller the closer it comes. They ease toward it with a 70 ms time
+    constant, at most once a display frame and only for moves over 0.05 pt, and keep at least 0.75 pt of head around them.
+  - While the pointer is that close, Morse blinks: once 0.9 to 2.1 s after it arrives, then every 3 to 7 s.
+    A blink takes 150 ms.
+  - After 3 minutes without any input, or when the screen locks, the eyes close to lines over 1.2 s,
+    the head sinks 0.6 pt and dims a fifth. The next input opens them over 180 ms with one small pop.
+  - Nothing else moves it. Farther than 320 pt the eyes ease back to the middle and then nothing animates:
+    no timers, no frames. The eyes are Core Animation layers over the face, so the pointer redraws no
+    SwiftUI view. Morse reads only where the pointer is, how long since any input and whether the
+    screen is locked, never what's on screen, what you type, the clipboard or sound.
+  - Any other face (the key pressed, hover, a take) drops all of this on its first frame, and the move to
+    that face is the same as ever. Reduce Motion keeps the eyes in the middle with no blink or widening,
+    and sleep is only the dimming.
+  - The bottom pill's mark keeps its sleeping face and doesn't follow the pointer.
+- On January 1, all day by the Mac's clock, Morse wears a small party hat (`App/PartyHat.swift`):
+  an orange cone with one pale band and a pom, tipped 45° and sitting low on the right of his head
+  so it stays under the camera in the idle tab. It's on the face in the tab (awake and asleep) and
+  beside the camera in every state, and on the bottom pill's idle mark. It's left off the copied
+  card and the bottom pill's active faces, where words or the check sit right beside him. It hangs
+  outside the face's frame, so no size, click area or transition changes, and nothing animates.
+  The day comes from `MorseShell/SpecialDay.swift` (tested), looked at on launch and when macOS
+  says the day, clock or time zone changed. `MORSE_SPECIAL_DAY=newYear` forces it in Debug, and
+  `just snapshots .build/hat --here MORSE_SNAPSHOT_HAT=1` captures it.
+- From 23:00 to 05:00 by the Mac's clock, the awake face in the idle tab has heavy lids: open eyes
+  at 60% of their height, with the widening still on top, settling 1.4× slower (98 ms) and blinking
+  1.3× less often (the first blink as soon as ever). Nothing else moves. When the hour passes the
+  lids change over one 1.2 s ease; with Reduce Motion they're just heavy, eyes centred. Asleep still
+  closes to the same lines, and the hat wears fine with it. The hours come from
+  `MorseShell/LateHours.swift` (tested); `SpecialDays` sets one timer for the next 23:00 or 05:00
+  and sets it again on wake and on day, clock or time-zone changes. `MORSE_LATE_NIGHT=1` (or `0`)
+  forces it in Debug, and `just snapshots .build/late --here MORSE_SNAPSHOT_LATE=1` captures it.
 - A pointer that stops on the notch for 140 ms opens it (one passing
   over it doesn't), and a click does what clicking the pill does. Without a notch, only the top
   2 pt of the screen count, so the menu bar still works, and the lock shows only on hover.
@@ -280,6 +340,9 @@ are filmed again four times slower. The second stitches them into an MP4 and a G
 to see the card open from rest, after hover and during hover, then reverse mid-spring.
 The same scene closes onto a running task and reopens. Use `chat-reduced` for the hover crossfade.
 The stitching script rejects either chat film if an entire frame is transparent.
+
+On a Mac without a notch, `just run --here MORSE_FAKE_NOTCH=1` draws one in the middle of the menu bar
+(Debug only), and `MORSE_IDLE_SLEEP=8` puts the idle face to sleep after 8 seconds instead of 3 minutes.
 
 `just run MORSE_PILL_STAGE=1` holds the states named in
 `App/Do/DoSnapshots.swift` on the real screen, in the notch when it has one.

@@ -11,14 +11,28 @@ public enum Clip {
     }
 
     /// Has macOS `say` speak the prompt into a 16 kHz mono WAV, at `rate` words a minute if set.
+    /// Now and then `say` hangs for good without using the CPU, so a slow one is stopped and tried again.
     public static func synthesize(_ text: String, voice: String, rate: Int? = nil, to url: URL) throws {
+        for _ in 0..<3 where try speak(text, voice: voice, rate: rate, to: url) { return }
+        throw Unreadable(description: "say hung three times for voice \(voice)")
+    }
+
+    /// False if `say` hung and was stopped.
+    private static func speak(_ text: String, voice: String, rate: Int?, to url: URL) throws -> Bool {
         let say = Process()
         say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
         let speed = rate.map { ["-r", String($0)] } ?? []
         say.arguments = ["-v", voice] + speed + ["--data-format=LEF32@16000", "-o", url.path, text]
+        let done = DispatchSemaphore(value: 0)
+        say.terminationHandler = { _ in done.signal() }
         try say.run()
-        say.waitUntilExit()
+        guard done.wait(timeout: .now() + 20) == .success else {
+            kill(say.processIdentifier, SIGKILL)
+            say.waitUntilExit()
+            return false
+        }
         guard say.terminationStatus == 0 else { throw Unreadable(description: "say failed for voice \(voice)") }
+        return true
     }
 
     public static func read(_ url: URL) throws -> [Float] {

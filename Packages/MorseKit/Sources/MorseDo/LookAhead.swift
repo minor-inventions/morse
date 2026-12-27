@@ -58,6 +58,10 @@ public final class LookAhead: Observer {
         await observer.settle(after: seen)
     }
 
+    public func changed(after seen: Sight, within cap: Duration) async -> Bool {
+        await observer.changed(after: seen, within: cap)
+    }
+
     public func check() async throws {
         try await observer.check()
     }

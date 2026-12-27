@@ -7,22 +7,35 @@ public protocol CommandExecutor: Sendable {
     var isLive: Bool { get }
     /// Whether keys and typing reach the app being worked in even when another is in front.
     var reachesBehind: Bool { get }
-    /// Whether it only answers and points, refusing every input.
-    var readOnly: Bool { get }
+    /// Whether it runs a question: it may get about to find the answer, and change nothing.
+    var answersOnly: Bool { get }
     /// What the command did (or would do), for the person watching. Throws a `StepRefusal`
     /// for one that can't run against `observation`.
     func perform(_ command: AgentCommand, on observation: Sight) async throws -> String
     /// True only if a successful perform checks the resulting state locally.
     func verifies(_ command: AgentCommand, on observation: Sight) -> Bool
+    /// Whether the user can see control `number`: nothing is over it. False when that can't be told.
+    func shows(_ number: Int, on observation: Sight) async throws -> Bool
     /// Called after each look, while the planner writes; it never delays the run.
     func prepare(_ observation: Sight) async
+    /// The Mac's calendars, when `calendar` lines reach them.
+    var calendar: CalendarDesk? { get }
+    /// Whether `gmail` lines open Gmail in the browser, and when the planner should use them.
+    var gmail: GmailUse? { get }
+    /// Returns once the countdown for `confirmation` ran out; throws when the user stopped it.
+    func countdown(_ confirmation: Confirmation) async throws
 }
 
 extension CommandExecutor {
     public var reachesBehind: Bool { false }
-    public var readOnly: Bool { false }
+    public var answersOnly: Bool { false }
     public func verifies(_ command: AgentCommand, on observation: Sight) -> Bool { false }
+    public func shows(_ number: Int, on observation: Sight) async throws -> Bool { false }
     public func prepare(_ observation: Sight) async {}
+    public var calendar: CalendarDesk? { nil }
+    public var gmail: GmailUse? { nil }
+    /// With no countdown to show, what needs one doesn't happen.
+    public func countdown(_ confirmation: Confirmation) async throws { throw AgentError.stopped }
 }
 
 /// Why a step could not be completed. Some input may have landed before verification failed.
@@ -30,14 +43,17 @@ public struct StepRefusal: Error, Sendable, Equatable, CustomStringConvertible {
     public let reason: String
 
     package let inputPosted: Bool
+    /// What was posted only moved the focus or selection: no text can have landed.
+    package let selectionOnly: Bool
 
     public init(_ reason: String) {
         self.init(reason, inputPosted: false)
     }
 
-    package init(_ reason: String, inputPosted: Bool) {
+    package init(_ reason: String, inputPosted: Bool, selectionOnly: Bool = false) {
         self.reason = reason
         self.inputPosted = inputPosted
+        self.selectionOnly = selectionOnly
     }
 
     public var description: String { reason }
@@ -83,6 +99,8 @@ public struct DryRunExecutor: CommandExecutor {
             return "would open \(url.absoluteString) in the default browser"
         case .open(.mail(let url)):
             return "would start a draft in the default mail app (\(url.scheme ?? "mailto"):…)"
+        case .open(.gmail(let link)):
+            return "would open \(link.url.absoluteString) in the default browser"
         case .wait(let ms):
             return "would wait \(ms) ms"
         case .say(let text):
@@ -95,6 +113,14 @@ public struct DryRunExecutor: CommandExecutor {
             return "would ask: \(question)" + (choices.isEmpty ? "" : " (choices: \(choices.joined(separator: ", ")))")
         case .done(let summary):
             return summary.map { "finished: \($0)" } ?? "finished"
+        case .calendar(.find(let range, _)):
+            return "would read the Mac's calendars for \(range)"
+        case .calendar(.add(_, let start, let length)):
+            return "would add an event at \(start)" + (length.map { " for \($0)" } ?? "")
+        case .calendar(.move(let event, let start, _)):
+            return "would move E\(event) to \(start)"
+        case .calendar(.show(let event)):
+            return "would open E\(event) in Calendar"
         }
     }
 

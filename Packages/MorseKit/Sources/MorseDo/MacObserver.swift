@@ -31,6 +31,10 @@ public struct MacObserver: Observer {
                 return app.lowercased() == "claude code" ? Opener.claudeID : app
             case .web(let url), .mail(let url):
                 return NSWorkspace.shared.urlForApplication(toOpen: url).flatMap { Bundle(url: $0)?.bundleIdentifier }
+            case .gmail(let link):
+                return NSWorkspace.shared.urlForApplication(toOpen: link.url).flatMap {
+                    Bundle(url: $0)?.bundleIdentifier
+                }
             }
         }
         if let app { self.opened.app.withLock { $0 = app } }
@@ -53,7 +57,7 @@ public struct MacObserver: Observer {
         }
         if let target, app == nil { throw AgentError.noApp(target) }
         var gaps: [String] = []
-        var controls: [AppControl] = []
+        var look = AppControls.Look()
         var windowFrame: CGRect?
         var window: String?
         let handles = AppControls.Handles()
@@ -61,7 +65,7 @@ public struct MacObserver: Observer {
             // Its windows hold what the user said; the capture leaves them out too.
             gaps.append("Morse's own windows are never read")
         } else if let pid = app?.pid, AXIsProcessTrusted() {
-            controls = AppControls.read(pid: pid, into: handles)
+            look = AppControls.look(pid: pid, into: handles)
             // A dropped take's early look stops here: nothing more is read or captured.
             try Task.checkCancellation()
             windowFrame = ScreenReader.windowFrame(pid: pid)
@@ -87,8 +91,8 @@ public struct MacObserver: Observer {
             picture: frame.map {
                 Sight.Picture(jpeg: $0.jpeg, geometry: FrameGeometry(pixels: $0.pixels, display: $0.display))
             },
-            controls: controls, gaps: gaps, handles: controls.isEmpty ? nil : handles)
-        sight.readEveryControl = handles.isComplete
+            controls: look.controls, words: look.words, partial: look.partial, gaps: gaps,
+            handles: look.controls.isEmpty ? nil : handles)
         if let candidate, !candidate.isPrivate, candidate.bounds == windowFrame,
             candidate.pid == front?.pid, frame?.display.contains(candidate.bounds) == true
         {
@@ -111,7 +115,10 @@ public struct MacObserver: Observer {
         let (front, app) = await MainActor.run { (FrontApp.current(), Self.app(target)) }
         // The target is checked apart only when it isn't the app in front.
         let apart = app != nil && (app?.pid == nil || app?.pid != front?.pid)
-        if Self.isPrivate(front) || (apart && Self.isPrivate(app)) { throw AgentError.privateScreen }
+        if Self.isPrivate(front) || (apart && Self.isPrivate(app)) {
+            // macOS's own password prompt: say to answer it.
+            throw SystemPrompt.isShowing() ? AgentError.systemPrompt : .privateScreen
+        }
         return (front, app)
     }
 

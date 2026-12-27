@@ -59,7 +59,7 @@ public struct DoOptions: Equatable, Sendable {
     public static let mostTurns = 20
     static let switches: Set<String> = ["--dry-run", "--live", "--drive", "--no-log"]
     static let valued: Set<String> = ["--text", "--provider", "--app", "--turns", "--log", "--cua"]
-    public static let liveTurns = 10
+    public static let liveTurns = 20
 
     public init(task: String) { self.task = task }
 

@@ -25,7 +25,7 @@ struct NotchView: View {
         let mark = NotchMark.Shape(face, progress: model.progress)
         let motion = motion(face), scene = Lit.Scene(mood: PillMood(face), light: light)
         ZStack(alignment: .top) {
-            NotchGlass(form: form, scene: scene, sound: model.levels.last ?? 0, motion: motion)
+            Heard(model: model) { NotchGlass(form: form, scene: scene, sound: $0, motion: motion) }
             NotchWords(face: face, model: model, camera: camera, width: form.width)
                 .frame(width: form.width, height: form.height - form.apron)
                 .frame(height: form.height, alignment: .top)
@@ -34,12 +34,14 @@ struct NotchView: View {
                         bottomLeadingRadius: form.corner, bottomTrailingRadius: form.corner, style: .continuous)
                 )
                 .animation(motion, value: form)
-            NotchMark(shape: mark, levels: model.levels)
+            NotchMark(shape: mark, model: model)
                 .offset(x: beside(face) ? -camera.width / 2 - (form.width < strip ? 14 : 22.5) : -40, y: middle)
                 .opacity(beside(face) ? 1 : 0)
                 .animation(motion, value: beside(face))
-            NotchCompanion(face: face, progress: model.progress, camera: camera, middle: middle, depth: depth)
-                .animation(motion, value: form)
+            NotchCompanion(
+                face: face, progress: model.progress, camera: camera, middle: middle, depth: depth, model: model
+            )
+            .animation(motion, value: form)
             if face == .handsFree(finish: true) {
                 Image(systemName: "stop.fill").font(Look.caption).litInk(.ready, else: .black)
                     .frame(width: 20, height: 20).litGlass(10, .ready) { Circle().fill(.white) }
@@ -51,6 +53,7 @@ struct NotchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
+        .readsLightMode()
         .environment(\.lit, solid ? nil : scene)
         .contentShape(Rectangle())
         .onTapGesture { if clicks(face) { model.click() } }
@@ -129,8 +132,13 @@ private struct NotchCompanion: View {
     let camera: CGSize
     let middle: CGFloat
     let depth: CGFloat
+    /// Read only here, and only whether Morse is asleep: the idle eyes take the pointer from it
+    /// past SwiftUI (`IdleEyes`).
+    let model: PillPanel.Model
     /// As tall as the voice bars at full volume.
     private static let height: CGFloat = 16
+
+    private typealias Tuning = IdleMorse.Tuning
 
     var body: some View {
         let card: Bool = if case .copied = face { true } else { false }
@@ -141,12 +149,34 @@ private struct NotchCompanion: View {
             : face == .resting
                 ? CGPoint(x: 0, y: camera.height + (depth - height) / 2)
                 : CGPoint(x: camera.width / 2 + 24, y: middle + (20 - height) / 2)
+        // Only the idle tab reacts to the pointer and to sleep; every other face draws as before.
+        let resting = face == .resting && depth > 0
+        let sleep = resting ? model.idleSleep : IdleSleep()
+        let tab = (depth - 4.5) / height
+        // The eyes move on their own layers there; the face draws none of its own.
+        let ownEyes = resting && !sleep.reduceMotion
         var pose = CompanionPose()
         pose.smiling = happy
-        return MorseFace(height: height, expression: expression, pose: pose, blinks: face == .resting && depth > 0)
+        if ownEyes { pose.openness = 0 } else if resting { pose.openness = sleep.lids }
+        let drop = sleep.asleep && !sleep.reduceMotion ? Tuning.drop : 0
+        return MorseFace(height: height, expression: expression, pose: pose)
             .modifier(LitMorse(height: height))
+            // Beside the camera he has black all round; in the copied card the words are close.
+            .dressed(!card)
+            .offset(y: drop / tab)
+            .opacity(sleep.asleep ? 1 - Tuning.dim : 1)
+            // Leaving the tab (the key pressed) drops whatever it was doing on the first frame;
+            // the move to the next face is the same as ever.
+            .animation(nil, value: resting)
+            .animation(.easeInOut(duration: sleep.asleep ? Tuning.closing : Tuning.opening), value: sleep.asleep)
             // Two and a half points of black above and below him in the idle tab.
-            .scaleEffect(face == .resting && depth > 0 ? (depth - 4.5) / height : 1)
+            .scaleEffect(resting ? tab : 1)
+            // Over the dimming, so the eyes stay as black as the holes they stand for.
+            .overlay {
+                IdleEyes(feed: model.idleEyes, head: ownEyes ? IdleMorse.Head.tab(depth: depth) : nil)
+                    .frame(width: 64, height: 48)
+                    .allowsHitTesting(false)
+            }
             .offset(x: at.x, y: at.y)
             .opacity(hidden ? 0 : 1)
             .accessibilityHidden(true)
@@ -219,8 +249,11 @@ private struct NotchMark: View {
     }
 
     let shape: Shape
-    let levels: [Double]
+    /// Its levels are read here, so that the bars, not the whole notch, follow a voice.
+    let model: PillPanel.Model
+    private var levels: [Double] { model.levels }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.lit) private var lit
 
     private var badge: PillBadge.Kind? {
         if case .badge(let badge) = shape { badge } else { nil }
@@ -239,13 +272,18 @@ private struct NotchMark: View {
     }
 
     private var dots: some View {
-        TimelineView(.animation(paused: shape != .dots || reduceMotion)) { tick in
-            let time = tick.date.timeIntervalSinceReferenceDate
+        Group {
             if shape == .signal || shape == .dots {
                 HStack(spacing: Look.Space.x4) {
                     ForEach(0..<3) { index in
-                        Capsule().frame(width: index == 1 ? 12 : 4, height: 4)
-                            .opacity(shape == .dots && !reduceMotion ? 0.72 + 0.28 * sin(time * 5 - Double(index)) : 1)
+                        if shape == .dots && !reduceMotion {
+                            // Core Animation breathes them, so a task doesn't redraw the notch every frame.
+                            DotPulse(ink: lit == nil ? Look.capsuleInk : .white, lag: Double(index))
+                                .frame(width: index == 1 ? 12 : 4, height: 4)
+                                .mask(Capsule())
+                        } else {
+                            Capsule().frame(width: index == 1 ? 12 : 4, height: 4)
+                        }
                     }
                 }
             } else {

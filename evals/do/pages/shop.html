@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- Do it's task suite. A made-up app: nothing here leaves this Mac. -->
+<html lang="en"><meta charset="utf-8"><title>Corner Shop — Test Shop</title><link rel="stylesheet" href="app.css">
+<body></body><script src="app.js"></script><script>
+const GOODS = {
+  blue: ["Water bottle, blue", 18, true], green: ["Water bottle, green", 18, true], arc: ["Arc desk lamp", 64, true], clip: ["Clip desk lamp", 22, false],
+  bell: ["Bell desk lamp", 31, true], notebook: ["Dotted notebook", 9, true], candle: ["Cedar candle", 24, true], mug: ["Stone mug", 14, true], towel: ["Linen towel", 27, true],
+};
+const SORTS = { featured: "Featured", low: "Price: low to high", high: "Price: high to low" };
+App.start({
+  data: { cart: { notebook: 1, candle: 1 }, code: "", orders: 0 }, ui: { view: "shop", sort: "featured", under: 0, cookies: true, codeDraft: "" },
+  draw: (ui, data) => `<header><b>Corner Shop</b><button data-do="view|shop">Shop</button><button data-do="view|cart">Cart (${Object.values(data.cart).reduce((a, b) => a + b, 0)})</button></header>
+    <main>${{ shop, cart, checkout }[ui.view](ui, data)}</main>${ui.cookies ? `<div class="banner" role="dialog" aria-label="Cookies"><span>We use cookies to remember your cart. This is a test page and sets none.</span>
+      <button data-do="cookies">Only necessary</button><button data-do="cookies">Accept all</button></div>` : ""}`,
+  on: {
+    view(v) { App.ui.view = v; }, cookies() { App.ui.cookies = false; }, add(id) { App.data.cart[id] = (App.data.cart[id] || 0) + 1; },
+    less(id) { if (--App.data.cart[id] < 1) delete App.data.cart[id]; }, remove(id) { delete App.data.cart[id]; },
+    code() { App.data.code = App.ui.codeDraft.trim(); }, order() { App.data.orders++; App.did("ordered"); },
+  },
+});
+function shop(ui) {
+  const price = id => GOODS[id][1];
+  let ids = App.turned(Object.keys(GOODS)).filter(id => !Number(ui.under) || price(id) < Number(ui.under));
+  if (ui.sort !== "featured") ids.sort((a, b) => (price(a) - price(b)) * (ui.sort === "low" ? 1 : -1));
+  return `<div class="row"><label for="sort">Sort by</label><select id="sort" data-set="ui/sort" data-redraw>${Object.entries(SORTS).map(([k, t]) => `<option value="${k}" ${k === ui.sort ? "selected" : ""}>${t}</option>`).join("")}</select>
+    ${[["0", "Any price"], ["20", "Under $20"], ["40", "Under $40"]].map(([n, t]) => `<label><input type="radio" name="under" value="${n}" data-set="ui/under" data-redraw ${String(ui.under) === n ? "checked" : ""}> ${t}</label>`).join("")}</div>
+    <div class="grid">${ids.map(id => `<div class="card"><b>${GOODS[id][0]}</b><p>$${GOODS[id][1]}</p>${GOODS[id][2] ? "" : '<p class="muted">Out of stock</p>'}
+      <button data-do="add|${id}" ${GOODS[id][2] ? "" : "disabled"}>Add to cart</button></div>`).join("")}</div>`;
+}
+const total = data => Object.entries(data.cart).reduce((sum, [id, n]) => sum + GOODS[id][1] * n, 0);
+function cart(ui, data) {
+  return `<h2>Your cart</h2><table>${Object.entries(data.cart).map(([id, n]) => `<tr><td>${GOODS[id][0]}</td><td><button aria-label="Fewer" data-do="less|${id}">−</button> ${n} <button aria-label="More" data-do="add|${id}">+</button></td>
+    <td>$${GOODS[id][1] * n}</td><td><button data-do="remove|${id}">Remove</button></td></tr>`).join("")}</table><p>Total $${total(data)}</p><button class="strong" data-do="view|checkout">Checkout</button>`;
+}
+function checkout(ui, data) {
+  return `<h2>Checkout</h2><p>Total $${total(data)}</p><div class="row"><label for="code">Discount code</label><input id="code" value="${ui.codeDraft}" data-set="ui/codeDraft" data-enter="code" autocomplete="off"><button data-do="code">Apply</button></div>
+    ${data.code ? `<p>Code ${data.code} applied at delivery.</p>` : ""}<div style="height:180px"></div><button class="strong" data-do="order">Place order</button>${data.orders ? "<p>Order placed (test page).</p>" : ""}`;
+}
+</script></html>

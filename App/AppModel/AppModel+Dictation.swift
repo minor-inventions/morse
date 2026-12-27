@@ -26,6 +26,8 @@ extension AppModel: DictationHost {
     }
 
     func dictationSource() -> (any AudioSource)? {
+        // The take has the mic, so a task on screen ends here. A press that's refused leaves it alone.
+        if doing.visible && !chatOpen { doing.yield() }
         announceStart()
         #if DEBUG || LIVE_TEST
             return takeLiveTestFeed()

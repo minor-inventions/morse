@@ -20,8 +20,10 @@ public struct Sight: Sendable {
     /// Only for local settling. Never used to target input or sent to the planner.
     var settleWindow: CuaWindowRef?
     public var controls: [AppControl]
-    /// Whether `controls` is all of the window's, not what fit the limit or the time.
-    public var readEveryControl = false
+    /// The window's own text, in view: compared between looks and to tell controls apart, never sent whole.
+    public var words: [AppControls.Word]
+    /// The window held more than was read.
+    public var partial: Bool
     /// Why something is missing, for the person running it: "no Screen Recording".
     public var gaps: [String]
     /// The controls' Accessibility handles, for acting on `#N`. Nil without controls.
@@ -40,7 +42,8 @@ public struct Sight: Sendable {
 
     public init(
         app: String?, pid: Int32? = nil, window: String? = nil, windowFrame: CGRect? = nil, front: String? = nil,
-        picture: Picture? = nil, controls: [AppControl] = [], gaps: [String] = [], handles: AppControls.Handles? = nil
+        picture: Picture? = nil, controls: [AppControl] = [], words: [AppControls.Word] = [], partial: Bool = false,
+        gaps: [String] = [], handles: AppControls.Handles? = nil
     ) {
         self.windowFrame = windowFrame
         self.app = app
@@ -50,6 +53,8 @@ public struct Sight: Sendable {
         self.front = front
         self.picture = picture
         self.controls = controls
+        self.words = words
+        self.partial = partial
         self.gaps = gaps
     }
 
@@ -68,6 +73,9 @@ public protocol Observer: Sendable {
     func follow(_ target: OpenTarget) async
     /// After steps ran on what `seen` showed: waits for the screen to settle before the next look.
     func settle(after seen: Sight) async
+    /// For `wait`: true once the screen differs from what `seen` showed and has held still,
+    /// within `cap`. False when it can't tell: the wait's own pause runs out then.
+    func changed(after seen: Sight, within cap: Duration) async -> Bool
     /// Throws `AgentError.privateScreen` when a password shows now. Reads nothing else.
     func check() async throws
 }
@@ -75,12 +83,26 @@ public protocol Observer: Sendable {
 extension Observer {
     public func follow(_ target: OpenTarget) async {}
     public func settle(after seen: Sight) async {}
+    public func changed(after seen: Sight, within cap: Duration) async -> Bool { false }
     public func check() async throws {}
+}
+
+extension AgentRun {
+    public enum Ending: Sendable, Equatable {
+        /// The planner wrote `done`.
+        case done(String?)
+        /// The planner wrote `ask`: a question for the user, with any choices to offer.
+        case asked(String, choices: [String])
+        /// Every turn was used without a `done`.
+        case outOfTurns
+    }
 }
 
 public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
     /// A password field or password manager is in front: nothing is looked at or sent.
     case privateScreen
+    /// macOS is showing a password or permission prompt of its own: the user answers it.
+    case systemPrompt
     /// The planner wrote nothing the agent could run.
     case nothingPlanned
     /// One reply ran past `AgentRun.mostLines` or `AgentRun.mostText`.
@@ -99,6 +121,9 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
         case .privateScreen:
             "A password is in front, or secure typing is on (as with Terminal's Secure Keyboard Entry), "
                 + "so Morse didn't look at the screen or send anything."
+        case .systemPrompt:
+            "macOS is showing a prompt, such as one for a password or a permission. Morse leaves those to you, "
+                + "so it stopped. Answer it, then ask again."
         case .nothingPlanned: "The planner wrote no command Morse could run."
         case .runaway: "The planner's reply ran past what one turn may hold, so Morse stopped it."
         case .noApp(let name): "No running app is named \(name), so Morse didn't look or send anything."
@@ -114,6 +139,7 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
     public var line: String {
         switch self {
         case .privateScreen: "Can't look while a password is in front"
+        case .systemPrompt: "Answer the macOS prompt, then ask again"
         case .nothingPlanned: "The planner sent nothing to do"
         case .runaway: "The planner's reply ran too long"
         case .noApp(let name): "No app named \(name) is open"
@@ -127,6 +153,7 @@ public enum AgentError: Error, Sendable, Equatable, CustomStringConvertible {
     public var name: String {
         switch self {
         case .privateScreen: "privateScreen"
+        case .systemPrompt: "systemPrompt"
         case .nothingPlanned: "nothingPlanned"
         case .runaway: "runaway"
         case .noApp: "noApp"

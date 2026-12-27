@@ -10,19 +10,17 @@ public struct AppControl: Sendable, Equatable {
     /// Its title, description or placeholder. Nil for a secure field, which is never read.
     public let label: String?
     /// Its title alone, when `label` has more.
-    public let title: String?
+    public package(set) var title: String?
     /// A field's text, a checkbox's state. Nil for a secure field.
     public let value: String?
     /// Global points.
     public let frame: CGRect
     /// A password field: listed so the planner knows it's there, nothing in it read.
     public let secure: Bool
+    /// The text next to it, when its label alone doesn't say which it is (`AppControls.telling`).
+    public internal(set) var beside: [String] = []
 
-    public init(
-        number: Int, role: String, label: String?, title: String? = nil, value: String?, frame: CGRect,
-        secure: Bool = false
-    ) {
-        self.title = title
+    public init(number: Int, role: String, label: String?, value: String?, frame: CGRect, secure: Bool = false) {
         self.number = number
         self.role = role
         self.label = label
@@ -47,11 +45,8 @@ public enum AppControls {
     static let subroles: [String: String] = [
         "AXSearchField": "search field", "AXTabButton": "tab", "AXSwitch": "switch",
     ]
-    /// Whether an Accessibility role is one a user acts on, not text or a group.
-    static func isControl(_ role: String) -> Bool { roles[role] != nil }
-
     /// Longest label or value passed on, in characters.
-    static let longest = 80
+    package static let longest = 80
 
     /// The Accessibility role behind a plain role name, for rules that read roles: a subrole's
     /// name gives its subrole ("tab" is AXTabButton).
@@ -65,20 +60,43 @@ public enum AppControls {
     public static func read(
         pid: Int32, into handles: Handles? = nil, limit: Int = 120, deadline: Duration = .milliseconds(400)
     ) -> [AppControl] {
-        guard pid != getpid(), let window = ScreenReader.focusedWindow(pid: pid) else { return [] }
+        look(pid: pid, into: handles, limit: limit, deadline: deadline).controls
+    }
+
+    /// One read of a window.
+    public struct Look: Sendable {
+        /// Controls that share a name come with the text beside them.
+        public var controls: [AppControl]
+        /// The window's plain text in view, each piece clipped like a label.
+        public var words: [Word]
+        /// It stopped at the limit or the deadline, or part of the window didn't answer: what's missing may
+        /// well be there.
+        public var partial: Bool
+
+        public init(controls: [AppControl] = [], words: [Word] = [], partial: Bool = false) {
+            (self.controls, self.words, self.partial) = (controls, words, partial)
+        }
+    }
+
+    /// `read`, with the window's plain text in view, at most `limit` pieces.
+    public static func look(
+        pid: Int32, into handles: Handles? = nil, limit: Int = 120, deadline: Duration = .milliseconds(400)
+    ) -> Look {
+        guard pid != getpid() else { return Look() }
+        ScreenReader.wake(pid: pid)
+        guard let window = ScreenReader.focusedWindow(pid: pid) else { return Look() }
+        let view = ScreenReader.frame(of: window)
         let ends = ContinuousClock.now.advanced(by: deadline)
-        var controls: [AppControl] = []
+        var controls: [AppControl] = [], words: [Word] = []
         var queue = [window]
-        var visited = 0
-        // An app that stops answering part-way leaves controls out without saying so.
-        var whole = true
+        var visited = 0, missed = false
         while !queue.isEmpty, controls.count < limit, ContinuousClock.now < ends, visited < 4000 {
-            guard !Task.isCancelled else { return [] }
+            guard !Task.isCancelled else { return Look() }
             let element = queue.removeFirst()
             visited += 1
             // Check before reading any content. Never visit a secure field's children.
             guard let (role, secure) = ScreenReader.kind(of: element) else {
-                whole = false
+                missed = true
                 continue
             }
             if secure {
@@ -91,39 +109,53 @@ public enum AppControls {
                 }
                 continue
             }
-            // Subroles only refine roles in this list, so anything else is never read: most of a
-            // window is groups and text.
-            if roles[role] == nil {
-                if visited > 1 { handles?.keep(other: element) }
-            } else if let control = control(element, role: role, number: controls.count + 1) {
-                handles?.keep(element, as: control.number, pid: pid)
-                controls.append(control)
-            } else if ScreenReader.frame(of: element).map({ $0.width > 0 && $0.height > 0 }) != false {
-                // One with no size can't be seen; any other was lost to a failed read.
-                whole = false
+            if role == kAXStaticTextRole, words.count < limit {
+                if let read = ScreenReader.Attributes(element, textKeys) {
+                    if let text = text(read, in: view) { words.append(text) }
+                } else {
+                    missed = true
+                }
             }
-            guard let children = ScreenReader.readChildren(of: element) else {
-                whole = false
-                continue
+            // Subroles only refine roles in this list, so nothing is read of the groups most of a
+            // window is.
+            if roles[role] != nil {
+                let read = ScreenReader.Attributes(element, controlKeys)
+                if let read, let control = control(read, role: role, number: controls.count + 1) {
+                    handles?.keep(element, as: control.number, pid: pid)
+                    controls.append(control)
+                } else if read?.frame == nil {
+                    missed = true
+                }
             }
-            queue += children
+            if let children = ScreenReader.childrenRead(of: element) { queue += children } else { missed = true }
         }
-        if whole, queue.isEmpty { handles?.finish() }
-        return controls
+        return Look(
+            controls: telling(controls, by: words), words: words,
+            partial: missed || !queue.isEmpty || words.count >= limit)
     }
 
     /// `element`'s label now, as a read would give it: nil for a secure field or none.
     public static func label(of element: AXUIElement) -> String? {
-        guard let (role, secure) = ScreenReader.kind(of: element), !secure else { return nil }
-        return control(element, role: role, number: 0)?.label
+        guard let (role, secure) = ScreenReader.kind(of: element), !secure,
+            let read = ScreenReader.Attributes(element, controlKeys)
+        else { return nil }
+        return control(read, role: role, number: 0)?.label
     }
 
-    private static func control(_ element: AXUIElement, role: String, number: Int) -> AppControl? {
-        let keys = [
-            kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute,
-            kAXValueAttribute, kAXPositionAttribute, kAXSizeAttribute,
-        ]
-        guard let attributes = ScreenReader.Attributes(element, keys) else { return nil }
+    private static let textKeys = [kAXValueAttribute, kAXPositionAttribute, kAXSizeAttribute]
+    private static let controlKeys = [
+        kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute,
+        kAXValueAttribute, kAXPositionAttribute, kAXSizeAttribute,
+    ]
+
+    private static func text(_ attributes: ScreenReader.Attributes, in view: CGRect?) -> Word? {
+        guard let text = attributes.string(kAXValueAttribute), let frame = attributes.frame,
+            view.map(frame.intersects) ?? true
+        else { return nil }
+        return Word(clipped(text), frame: frame)
+    }
+
+    private static func control(_ attributes: ScreenReader.Attributes, role: String, number: Int) -> AppControl? {
         let subrole = attributes.string(kAXSubroleAttribute)
         guard let name = subrole.flatMap({ subroles[$0] }) ?? roles[role], let frame = attributes.frame,
             frame.width > 0, frame.height > 0
@@ -133,13 +165,14 @@ public enum AppControls {
         var label: [String] = []
         for part in parts where !label.contains(part) { label.append(part) }
         let value = attributes.string(kAXValueAttribute) ?? attributes.number.map(String.init)
-        return AppControl(
+        var control = AppControl(
             number: number, role: name, label: label.isEmpty ? nil : clipped(label.joined(separator: " — ")),
-            title: label.count > 1 ? attributes.string(kAXTitleAttribute).map(clipped) : nil, value: value.map(clipped),
-            frame: frame)
+            value: value.map(clipped), frame: frame)
+        if label.count > 1 { control.title = attributes.string(kAXTitleAttribute).map(clipped) }
+        return control
     }
 
-    static func clipped(_ text: String) -> String {
+    package static func clipped(_ text: String) -> String {
         let line = text.replacingOccurrences(of: "\n", with: " ")
         return line.count <= longest ? line : String(line.prefix(longest - 1)) + "…"
     }
@@ -154,56 +187,22 @@ extension AppControls {
         private let lock = NSLock()
         private var elements: [Int: AXUIElement] = [:]
         private var owner: Int32?
-        private var complete = false
-        /// Text, rows and groups: kept unread, for `isNamed`.
-        private var others: [AXUIElement] = []
 
         /// The app whose controls these are.
         public var pid: Int32? { lock.withLock { owner } }
 
-        /// The read reached the end of the window, within its limit and time.
-        public var isComplete: Bool { lock.withLock { complete } }
-
         public init() {}
-
-        func keep(other element: AXUIElement) { lock.withLock { others.append(element) } }
-
-        /// Whether anything in the window besides the controls has a name that `matches`: a sidebar
-        /// row "Archive" next to the button. What's inside `control` is the control's own text.
-        /// True as well when it can't be told in time.
-        public func isNamed(
-            outside control: CGRect, within time: Duration = .milliseconds(300), _ matches: (String) -> Bool
-        ) -> Bool {
-            let ends = ContinuousClock.now.advanced(by: time)
-            let names = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute]
-            for element in lock.withLock({ others }) {
-                guard ContinuousClock.now < ends,
-                    let read = ScreenReader.Attributes(element, names + [kAXPositionAttribute, kAXSizeAttribute])
-                else { return true }
-                guard names.contains(where: { read.string($0).map(matches) == true }) else { continue }
-                if let frame = read.frame, control.insetBy(dx: -1, dy: -1).contains(frame) { continue }
-                return true
-            }
-            return false
-        }
-
-        func finish() { lock.withLock { complete = true } }
-
-        /// False when the app says the control can't be used now; nil when it doesn't say.
-        public func isEnabled(_ number: Int) -> Bool? {
-            guard let element = element(number) else { return nil }
-            var value: CFTypeRef?
-            guard AXUIElementCopyAttributeValue(element, kAXEnabledAttribute as CFString, &value) == .success else {
-                return nil
-            }
-            return (value as? NSNumber)?.boolValue
-        }
 
         func keep(_ element: AXUIElement, as number: Int, pid: Int32) {
             lock.withLock {
                 elements[number] = element
                 owner = pid
             }
+        }
+
+        /// False when the app says the control can't be used now; nil when it doesn't say.
+        package func isEnabled(_ number: Int) -> Bool? {
+            element(number).flatMap { ScreenReader.isEnabled($0) }
         }
 
         package func element(_ number: Int) -> AXUIElement? {

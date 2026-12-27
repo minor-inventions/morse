@@ -22,6 +22,9 @@ extension AppModel {
     /// A Background step mustn't send the next keystrokes to the app it opens.
     /// A direct "open" still brings the app forward unless a reply has begun.
     func opener() -> Opener {
+        #if DEBUG || LIVE_TEST
+            if liveTestAlone { return Opener(workspace: NothingElse()) }
+        #endif
         let workspace = MacWorkspace { [weak self] direct in
             guard let self, chatOpen, !doing.drive else { return true }
             return direct && pill.draft.text.isEmpty && phase != .listening && phase != .working
@@ -41,10 +44,12 @@ extension AppModel {
 
     func openChat() {
         guard canOpenChat else { return }
-        if doing.showsEnding { doing.dismissEnding() }
         chatFollowsRun = doing.session.phase.isRunning
         pruneHistory()
+        // Before the ending leaves the pill, so the card is there to keep it.
         chatOpen = true
+        if doing.showsEnding { doing.dismissEnding() }
+        doing.knownApps.refresh()
         showPill()
     }
 
@@ -52,6 +57,7 @@ extension AppModel {
     func closeChat() {
         guard chatOpen else { return }
         doing.canvas.emphasis = nil
+        doing.request?.closeCard()
         chatOpen = false
         chatFollowsRun = false
         // Never leave an invisible mic recording behind the running assistant.

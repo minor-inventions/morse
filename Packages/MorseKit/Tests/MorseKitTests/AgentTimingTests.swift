@@ -1,5 +1,6 @@
 import Foundation
 import MorseDecide
+import MorseModels
 import Synchronization
 import Testing
 
@@ -32,6 +33,35 @@ import Testing
         }
         let mode = try FileManager.default.attributesOfItem(atPath: log.url.path)[.posixPermissions] as? Int
         #expect(mode == 0o600)
+    }
+
+    @Test("A turn whose provider sent token counts keeps them, as numbers alone, merged from each event")
+    func cacheCounts() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("morse-do-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let log = StepLog(url: folder.appendingPathComponent("steps.jsonl"))
+        let run = AgentRun(
+            task: "summarize the news", planner: CountingPlanner(), observer: FixedObserver(),
+            executor: DryRunExecutor(),
+            log: log)
+        _ = try await run.run { _ in }
+        let counts = log.load().filter { $0.step == .tokens }
+        #expect(counts.count == 1)
+        #expect(counts.first?.prompt == 4000 && counts.first?.cached == 2304)
+        #expect(counts.first?.output == 90 && counts.first?.thinking == 64)
+        #expect(!(try String(contentsOf: log.url, encoding: .utf8)).contains("news"))
+    }
+
+    private struct CountingPlanner: Planner {
+        let provider = "Fake", model = "fake"
+        func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error> {
+            .init {
+                turn.cache?(TokenCounts(prompt: 4000, cached: 2304))
+                turn.cache?(TokenCounts(prompt: 0, cached: 0, output: 90, thinking: 64))
+                $0.yield("done\n")
+                $0.finish()
+            }
+        }
     }
 
     @Test("From a key's release, timings count from it: the transcript first, then the gate and countdown apart")
@@ -110,5 +140,10 @@ import Testing
         #expect(lines[3].line == "click #2" && lines[4].line == "hello there")
         let mode = try FileManager.default.attributesOfItem(atPath: trace.url.path)[.posixPermissions] as? Int
         #expect(mode == 0o600)
+        trace.heard("go")
+        trace.answered("It's noon.")
+        trace.offered("Want me to do that?")
+        #expect(trace.load().suffix(3).map(\.step) == ["heard", "answer", "offer"])
+        #expect(trace.load().suffix(3).map(\.line) == ["go", "It's noon.", "Want me to do that?"])
     }
 }

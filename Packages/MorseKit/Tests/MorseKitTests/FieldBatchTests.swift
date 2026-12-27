@@ -38,8 +38,9 @@ private final class Form: InputDriver, ControlActing, TargetReader {
     }
 
     func press(_ number: Int, in observation: Sight) async throws -> Bool { throw StepRefusal("press") }
-    func reaches(_ number: Int, at point: CGPoint, in observation: Sight) async throws -> Bool { false }
-    func set(_ number: Int, to text: String, in observation: Sight) async throws -> Bool { throw StepRefusal("set") }
+    func set(_ number: Int, to text: String, in observation: Sight) async throws -> SetOutcome {
+        throw StepRefusal("set")
+    }
     func selectAll(_ number: Int, in observation: Sight) async throws -> Bool { throw StepRefusal("select") }
     func move(to point: CGPoint) async throws { throw StepRefusal("move") }
     func click(at point: CGPoint, button: MouseButton, count: Int) async throws { throw StepRefusal("click") }
@@ -62,20 +63,24 @@ private final class Form: InputDriver, ControlActing, TargetReader {
         }
         let observer = FixedObserver(Sight(app: "Test", pid: 42, controls: fields))
         let planner = ScriptedPlanner(pieces: ["type #1 \"Albany\"\n", "type #2 \"NY\"\ndone\n"])
-        let mac = MacExecutor(input: form, controls: form, targets: form, say: { _ in })
+        let mac = MacExecutor(input: form, controls: form, targets: form, prompted: { false }, say: { _ in })
         let gate = SafetyGate(decisions: Decisions(model: nil), targets: form)
         let executor = GatedExecutor(mac, gate: gate, confirm: { _ in false })
         let run = AgentRun(task: "Fill Albany NY", planner: planner, observer: observer, executor: executor)
         let result = try await run.run { _ in }
         #expect(observer.looks.withLock { $0 } == 1)
-        #expect(planner.asked.withLock { $0.map(\.instructions) } == [PlannerPrompt.backgroundInstructions])
+        // Its executor reaches no calendar, so the calendar lines are left out.
+        #expect(
+            planner.asked.withLock { $0.map(\.instructions) } == [
+                PlannerPrompt.calendar(PlannerPrompt.backgroundInstructions, nil)
+            ])
         return result
     }
 
     @Test("A verified edit cannot clear an unverified selection in the same reply")
     func mixed() {
         let form = Form()
-        let mac = MacExecutor(input: form, controls: form, targets: form, say: { _ in })
+        let mac = MacExecutor(input: form, controls: form, targets: form, prompted: { false }, say: { _ in })
         let fields = [AppControl(number: 1, role: "text field", label: "City", value: nil, frame: .zero)]
         let sight = Sight(app: "Test", pid: 42, controls: fields)
         var tally = ReplyTally()
@@ -121,7 +126,7 @@ private final class Form: InputDriver, ControlActing, TargetReader {
                 output.finish()
             }
         }
-        let mac = MacExecutor(input: form, controls: form, targets: form, say: { _ in })
+        let mac = MacExecutor(input: form, controls: form, targets: form, prompted: { false }, say: { _ in })
         let run = AgentRun(task: "Fill city", planner: planner, observer: observer, executor: mac, turns: 2)
         _ = try await run.run { _ in }
         #expect(form.writes.withLock { $0 } == [1])
@@ -133,7 +138,7 @@ private final class Form: InputDriver, ControlActing, TargetReader {
         let form = Form()
         let speech = Mutex<[String]>([])
         let mac = MacExecutor(
-            input: form, controls: form, targets: form,
+            input: form, controls: form, targets: form, prompted: { false },
             say: { text in
                 speech.withLock { $0.append(text) }
             })

@@ -386,6 +386,7 @@ public final class AgentSession {
         clearWait()
         chatProgress = nil
         phase = last
+        ending?.cancel()
         ending = Task { [weak self, clock] in
             try? await clock.sleep(for: Self.linger)
             guard !Task.isCancelled, let self, !phase.isRunning else { return }

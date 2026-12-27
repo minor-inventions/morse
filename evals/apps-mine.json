@@ -1,0 +1,30 @@
+{
+  "name": "apps-mine",
+  "voices": ["Samantha"],
+  "place": "prose",
+  "prompts": [
+    {"id": "app-slack", "say": "Can you open up Slack for me?", "expected": "Can you open up Slack for me?", "codeWords": ["Slack"]},
+    {"id": "app-slack-close", "say": "Close Slack.", "expected": "Close Slack.", "codeWords": ["Slack"]},
+    {"id": "app-figma", "say": "Open Figma and find the pricing page.", "expected": "Open Figma and find the pricing page.", "codeWords": ["Figma"]},
+    {"id": "app-notion", "say": "Open Notion and make a new page.", "expected": "Open Notion and make a new page.", "codeWords": ["Notion"]},
+    {"id": "app-discord", "say": "Quit Discord.", "expected": "Quit Discord.", "codeWords": ["Discord"]},
+    {"id": "app-zoom", "say": "Bring up Zoom.", "expected": "Bring up Zoom.", "codeWords": ["Zoom"]},
+    {"id": "app-whatsapp", "say": "Open WhatsApp and message Sam.", "expected": "Open WhatsApp and message Sam.", "codeWords": ["WhatsApp"]},
+    {"id": "app-telegram", "say": "Switch to Telegram.", "expected": "Switch to Telegram.", "codeWords": ["Telegram"]},
+    {"id": "app-spotify", "say": "Play some jazz on Spotify.", "expected": "Play some jazz on Spotify.", "codeWords": ["Spotify"]},
+    {"id": "app-linear", "say": "Open Linear and show my issues.", "expected": "Open Linear and show my issues.", "codeWords": ["Linear"]},
+    {"id": "app-obsidian", "say": "Find my reading list in Obsidian.", "expected": "Find my reading list in Obsidian.", "codeWords": ["Obsidian"]},
+    {"id": "app-raycast", "say": "Open Raycast.", "expected": "Open Raycast.", "codeWords": ["Raycast"]},
+    {"id": "app-anki", "say": "Open Anki and start today's cards.", "expected": "Open Anki and start today's cards.", "codeWords": ["Anki"]},
+    {"id": "app-loom", "say": "Close Loom.", "expected": "Close Loom.", "codeWords": ["Loom"]},
+    {"id": "app-claude", "say": "Open Claude and paste this in.", "expected": "Open Claude and paste this in.", "codeWords": ["Claude"]},
+    {"id": "app-cursor", "say": "Switch to Cursor.", "expected": "Switch to Cursor.", "codeWords": ["Cursor"]},
+    {"id": "app-miro", "say": "Open Miro.", "expected": "Open Miro.", "codeWords": ["Miro"]},
+    {"id": "app-two", "say": "Quit Spotify and Slack.", "expected": "Quit Spotify and Slack.", "codeWords": ["Spotify", "Slack"]},
+    {"id": "plain-lock", "say": "Lock the screen.", "expected": "Lock the screen.", "codeWords": []},
+    {"id": "plain-slack", "say": "Can you cut me some slack on the deadline?", "expected": "Can you cut me some slack on the deadline?", "codeWords": []},
+    {"id": "plain-zoom", "say": "Zoom in on this picture.", "expected": "Zoom in on this picture.", "codeWords": []},
+    {"id": "plain-notion", "say": "What's a good notion to start the essay with?", "expected": "What's a good notion to start the essay with?", "codeWords": []},
+    {"id": "plain-message", "say": "Write a short message to say thanks.", "expected": "Write a short message to say thanks.", "codeWords": []}
+  ]
+}

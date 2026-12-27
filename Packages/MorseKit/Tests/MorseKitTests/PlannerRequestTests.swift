@@ -172,6 +172,50 @@ import Testing
         #expect((json["thinking"] as? [String: String]) == ["type": "disabled"])
     }
 
+    @Test("OpenAI: requests with the same instructions share a cache key made from them alone")
+    func cacheKey() throws {
+        let http = ProviderTestHTTP { _ in throw URLError(.cancelled) }
+        let planner = ResponsesPlanner(model: "test", access: .key("k"), http: http)
+        var other = turn
+        other.text = "Task: something else"
+        let keys = try [turn, other].map { try body(planner.request($0, token: "k"))["prompt_cache_key"] as? String }
+        #expect(keys[0] != nil && keys[0] == keys[1] && keys[0]?.hasPrefix("morse-") == true)
+        other.instructions = "Other commands."
+        #expect(try body(planner.request(other, token: "k"))["prompt_cache_key"] as? String != keys[0])
+    }
+
+    @Test("Each provider's token counts reach the turn: prompt, cached, written and thinking")
+    func cacheCounts() async throws {
+        let replies = [
+            """
+            data: {"type":"response.output_text.delta","delta":"done"}
+            data: {"type":"response.completed","response":{"usage":{"input_tokens":3000,"input_tokens_details":{"cached_tokens":2048},"output_tokens":120,"output_tokens_details":{"reasoning_tokens":80}}}}
+            """,
+            """
+            data: {"type":"message_start","message":{"usage":{"input_tokens":200,"cache_read_input_tokens":2500,"cache_creation_input_tokens":300}}}
+            data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"done"}}
+            data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":7}}
+            data: {"type":"message_stop"}
+            """,
+        ]
+        let expected = [
+            [TokenCounts(prompt: 3000, cached: 2048, output: 120, thinking: 80)],
+            [TokenCounts(prompt: 3000, cached: 2500), TokenCounts(prompt: 0, cached: 0, output: 7)],
+        ]
+        for (reply, want) in zip(replies, expected) {
+            let http = ProviderTestHTTP { _ in (200, reply) }
+            let planner: any Planner =
+                reply.contains("response.")
+                ? Planners.openAI(model: "gpt-6-luna", key: "k", http: http)
+                : Planners.anthropic(model: "claude-haiku-5-5", key: "k", http: http)
+            let got = Mutex<[TokenCounts]>([])
+            var counted = turn
+            counted.cache = { counts in got.withLock { $0.append(counts) } }
+            for try await _ in planner.plan(counted) {}
+            #expect(got.withLock { $0 } == want)
+        }
+    }
+
     @Test("Anthropic: a reply stopped by the token limit is cut off, so its last line never runs")
     func tokenLimit() async throws {
         let http = ProviderTestHTTP { _ in

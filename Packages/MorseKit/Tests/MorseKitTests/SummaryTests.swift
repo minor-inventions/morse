@@ -86,6 +86,7 @@ struct WordSplitTests {
         #expect(Score.miss("useEffect", in: "refactor the useEffect hook") == nil)
         #expect(Score.miss("AppModel.swift", in: "open app model.swift and read") == .writtenWrong)
         #expect(Score.miss("Audio.loudness", in: "check audio dot loudness before") == .writtenWrong)
+        #expect(Score.miss("Slack", in: "Clothes lack.") == .misheard)
         #expect(Score.miss("ParakeetSpeech", in: "the parapet speech actor") == .misheard)
         #expect(Score.miss("git diff", in: "run git status and then Git div.") == .misheard)
     }

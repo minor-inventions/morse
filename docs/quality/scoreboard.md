@@ -115,7 +115,7 @@ Keychain, never in a file, so it would change a promise in `docs/guide.md` first
 of the mic while a script holds Left ⌥, lets go 20 ms after the last word, and times key
 release to the text appearing in TextEdit. 20 runs per path. The skip path is plain
 sentences the cleanup gate passes through untouched; the cleanup path is five sentences
-with a repeat or a correction in them, which go to the model picked in Settings. The trace
+with a false start or a filler in them, which go to the model picked in Settings. The trace
 has the same span from inside the app. p95 of 20 runs is the 19th fastest.
 
 **Cold start** is from the process starting to Morse logging "ready to dictate", with the

@@ -18,7 +18,8 @@ On the check host (once):
 2. The same Xcode as this Mac, opened once, its Metal toolchain
    (`xcodebuild -downloadComponent MetalToolchain`), and `brew install just xcodegen`.
 3. An Apple Development certificate for team `7V37E9XS66`: Xcode → Settings → Accounts →
-   the team → Manage Certificates.
+   the team → Manage Certificates. To sign with your own team, put the same
+   `~/.config/morse/signing.xcconfig` on both Macs ([development.md](development.md)).
 
 On the Mac you work at (once):
 

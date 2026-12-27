@@ -2,8 +2,10 @@ import Foundation
 import MorseContext
 import MorseCore
 import MorseDictation
+import MorseDo
 import MorseEval
 import MorseModels
+import MorseShell
 import MorseSpeech
 import Synchronization
 
@@ -60,6 +62,7 @@ func main() async throws {
     var cleaning = false
     var localCleanup: LocalTextModel?
     var candidate: TextWeights?
+    var apps: [String]?
     while let argument = arguments.popFirst() {
         switch argument {
         case "--set": setPath = arguments.popFirst().map { evaluationURL($0).path }
@@ -103,6 +106,19 @@ func main() async throws {
             let list = NearbyNames.words(in: text)
             print("Nearby text: \(NearbyNames.names(in: text).count) code names → \(list.entries.count) words")
             nearby = list
+        case "--assistant":
+            guard let path = arguments.popFirst() else {
+                throw Failure(description: "--assistant needs a list of apps")
+            }
+            if path == "mac" {
+                let started = ContinuousClock.now
+                let names = await MacWorkspace().spokenAppNames()
+                print("\(names.count) app names on this Mac in \(started.duration(to: .now).milliseconds) ms")
+                apps = names
+                continue
+            }
+            apps = try String(contentsOf: evaluationURL(path), encoding: .utf8)
+                .split(whereSeparator: \.isNewline).map(String.init).filter { !$0.hasPrefix("#") }
         case "--no-code-words": codeWords = false
         case "--no-near-misses": nearMisses = false
         case "--no-words": (starter, words) = (.empty, .empty)
@@ -130,12 +146,15 @@ func main() async throws {
             }
             model = picked
         case "--mine":
-            // `--mine messy`: the messy dictations from the same sitting. (The questions aren't
+            // `--mine messy` or `--mine apps`: those lines from the same sitting. (The questions aren't
             // scored here.)
             var mine = Recordings.standard
             if arguments.first == "messy" {
                 arguments.removeFirst()
                 mine = .messy
+            } else if arguments.first == "apps" {
+                arguments.removeFirst()
+                mine = .apps
             }
             guard mine.exists else {
                 throw Failure(description: "No recordings yet. Run `just record-evals` first.")
@@ -151,6 +170,12 @@ func main() async throws {
     guard let setPath else { throw Failure(description: "Pass a test set: --set evals/synthetic.json") }
     let setURL = URL(fileURLWithPath: setPath)
     let set = try TestSet.load(setURL)
+
+    if let apps {
+        let speech = try await SpeechEngines.load(model, boosting: boosting)
+        return try await assistantNames(
+            set, at: setURL, speech: speech, words: AssistantWords(apps: apps, user: words), showAll: showAll)
+    }
 
     let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("morse-eval/\(set.name)")
     try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
@@ -344,46 +369,6 @@ func clean(_ samples: [Float], heard: String, prompt: Prompt, pipeline: Pipeline
         id: prompt.id, outcome: outcome, before: Score.wordErrors(heard: heard, expected: prompt.expected),
         after: Score.wordErrors(heard: pasted, expected: prompt.expected), milliseconds: milliseconds)
     return (result, pasted)
-}
-
-/// What the cleanup gate decided for one labelled prompt, on what the speech model heard.
-struct GateResult {
-    let id: String
-    let needsCleanup: Bool
-    let signals: Set<CleanupGate.Signal>
-    /// The speech model's text already matched the expected text, word for word.
-    let heardRight: Bool
-    let milliseconds: Int?
-    let gateMicroseconds: Int
-
-    var skipped: Bool { signals.isEmpty }
-
-    static func summary(_ results: [GateResult]) -> String {
-        let messy = results.filter(\.needsCleanup)
-        let clean = results.filter { !$0.needsCleanup }
-        let wrong = messy.filter(\.skipped)
-        // A messy prompt the speech model already heard clean (it dropped the
-        // "um") is fine to skip; one it heard messy is a real miss.
-        let missed = wrong.filter { !$0.heardRight }
-        let skippedClean = clean.filter(\.skipped)
-        let times = results.filter(\.skipped).compactMap(\.milliseconds).sorted()
-        let gateMax = results.map(\.gateMicroseconds).max() ?? 0
-        var lines = [
-            "Cleanup gate: skipped \(skippedClean.count) of \(clean.count) clean prompts; "
-                + "skipped \(wrong.count) of \(messy.count) messy ones (\(missed.count) still messy as heard)",
-            "Skipped prompts: median \(times.isEmpty ? 0 : times[times.count / 2]) ms to text, "
-                + "slowest \(times.last ?? 0) ms; the gate itself took at most \(gateMax) µs",
-        ]
-        if !wrong.isEmpty { lines.append("Messy but skipped: \(wrong.map(\.id).joined(separator: ", "))") }
-        let sent = clean.filter { !$0.skipped }
-        if !sent.isEmpty {
-            lines.append(
-                "Clean but sent: "
-                    + sent.map { "\($0.id) (\($0.signals.sorted().map(\.rawValue).joined(separator: ", ")))" }
-                    .joined(separator: ", "))
-        }
-        return lines.joined(separator: "\n")
-    }
 }
 
 do {

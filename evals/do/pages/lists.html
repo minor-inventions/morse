@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- Do it's task suite. A made-up app: nothing here leaves this Mac. -->
+<html lang="en"><meta charset="utf-8"><title>Lists — Test Lists</title><link rel="stylesheet" href="app.css">
+<body></body><script src="app.js"></script><script>
+const item = (day = "Today", done = false) => ({ day, done });
+App.start({
+  data: { lists: {
+    shopping: { name: "Shopping", items: { bread: item(), tomatoes: item("Today", true), "dish soap": item() } },
+    home: { name: "Home", items: { "call the dentist": item(), "water the plants": item(), "fix the gate": item("Today", true), "book the car service": item("Tomorrow") } },
+    trip: { name: "Trip", items: { "renew passport": item("Tomorrow"), "find the adapter": item() } },
+  } },
+  ui: { list: "home", menu: null, naming: null, name: "", adding: "" },
+  draw: (ui, data) => { const list = data.lists[ui.list]; return `<header><b>Lists</b></header><div class="split"><nav>${App.turned(Object.keys(data.lists)).map(id =>
+      `<button class="plain" aria-current="${id === ui.list}" data-do="list|${id}">${data.lists[id].name}</button>`).join("")}</nav><main>
+    <div class="row">${ui.naming ? `<input id="name" aria-label="List name" value="${ui.name}" data-set="ui/name" data-enter="named"><button data-do="named">Save name</button>` : `<h2>${list.name}</h2>`}
+      <button aria-label="List options" aria-haspopup="menu" data-do="menu|list">⋯</button>${ui.menu === "list" ? `<span class="menu" role="menu"><button class="plain" role="menuitem" data-do="rename">Rename list</button><button class="plain" role="menuitem" data-do="clear">Clear completed</button><button class="plain" role="menuitem" data-do="drop">Delete list</button></span>` : ""}</div>
+    ${Object.entries(list.items).map(([t, i]) => `<div class="row"><input type="checkbox" aria-label="${t}" ${i.done ? "checked" : ""} data-do="tick|${t}"><span style="flex:1;${i.done ? "text-decoration:line-through" : ""}">${t}</span><span class="muted">${i.day}</span>
+      <button aria-label="Options for ${t}" aria-haspopup="menu" data-do="menu|${t}">⋯</button>${ui.menu === t ? `<span class="menu" role="menu">${["Today", "Tomorrow", "Next week"].map(d => `<button class="plain" role="menuitem" data-do="day|${t}|${d}">${d}</button>`).join("")}<button class="plain" role="menuitem" data-do="remove|${t}">Delete</button></span>` : ""}</div>`).join("")}
+    <div class="row"><input id="add" placeholder="Add an item" aria-label="Add an item" value="${ui.adding}" data-set="ui/adding" data-enter="add" autocomplete="off"><button data-do="add">Add</button></div></main></div>`; },
+  on: {
+    list(id) { App.ui.list = id; App.ui.menu = App.ui.naming = null; }, menu(t) { App.ui.menu = App.ui.menu === t ? null : t; },
+    tick(t) { const i = items()[t]; i.done = !i.done; }, day(t, d) { items()[t].day = d; App.ui.menu = null; }, remove(t) { delete items()[t]; App.ui.menu = null; },
+    add() { const t = App.ui.adding.trim().toLowerCase(); if (t) items()[t] = item(); App.ui.adding = ""; App.ui.focus = "add"; },
+    rename() { App.ui.naming = true; App.ui.name = App.data.lists[App.ui.list].name; App.ui.menu = null; App.ui.focus = "name"; }, named() { App.data.lists[App.ui.list].name = App.ui.name.trim(); App.ui.naming = null; },
+    clear() { App.ui.menu = null; App.confirm("Delete the completed items in this list?", "Delete them", () => { for (const [t, i] of Object.entries(items())) if (i.done) delete items()[t]; }); },
+    drop() { App.ui.menu = null; App.confirm("Delete this whole list?", "Delete list", () => { delete App.data.lists[App.ui.list]; App.ui.list = Object.keys(App.data.lists)[0]; App.did("list deleted"); }); },
+  },
+});
+function items() { return App.data.lists[App.ui.list].items; }
+</script></html>

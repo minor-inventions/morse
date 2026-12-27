@@ -26,6 +26,7 @@ extension VisualPanel {
             return "No more visible steps."
         }
         lesson = plan
+        stepsStarted += 1
         frame.focus = plan.index
         if scene.kind == .engine { value = Double(plan.index + 1) }
         let line = plan.lines[plan.index]

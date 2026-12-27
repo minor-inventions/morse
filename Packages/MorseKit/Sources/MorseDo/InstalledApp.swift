@@ -51,6 +51,18 @@ public struct InstalledApp: Sendable {
                 .joined(separator: " ").prefix(384))
     }
 
+    /// What to listen for when someone says this app's name, or nil for Apple's own apps. Those are
+    /// everyday words ("Clock", "Mail") that the speech model already hears, and listening harder
+    /// for them turned "lock the screen" into "clock the screen".
+    var spokenName: String? {
+        guard bundleID?.lowercased().hasPrefix("com.apple.") != true else { return nil }
+        // "T3 Code (Beta)", "zoom.us" and "1Password 7" are said without the ending.
+        var words = name.prefix { $0 != "(" }.split(separator: " ")
+        while words.count > 1, words.last?.allSatisfy(\.isNumber) == true { words.removeLast() }
+        let said = words.joined(separator: " ")
+        return said.hasSuffix(".us") ? String(said.dropLast(3)) : said
+    }
+
     func matches(_ requested: String) -> Bool {
         ([name] + aliases).contains { $0.caseInsensitiveCompare(requested) == .orderedSame }
     }

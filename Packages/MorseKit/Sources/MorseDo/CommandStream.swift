@@ -95,7 +95,7 @@ struct ReplyTally {
 
     /// Why `command` must wait for a new look, or nil when it can run now.
     func held(_ command: AgentCommand) -> String? {
-        if command.looks { return stale }
+        if command.looks { return stale ?? (command.pressed.map(pressed.contains) == true ? Self.again : nil) }
         if case .done = command { return doubt ?? unverified }
         if case .say = command { return unverified }
         if case .ask = command { return doubt }
@@ -113,7 +113,17 @@ struct ReplyTally {
         unverified = "check the result on the new screen before claiming success"
     }
 
-    private var needsSettle = false
+    /// What this reply has already pressed. A second press of the same thing waits for a look: most
+    /// are the model saying its step twice, and the ones that aren't cost one more look.
+    private var pressed: Set<AgentCommand.Pressed> = []
+    private static let again = "you already pressed that in this reply"
+    /// The reply told the user something and did nothing else.
+    var onlySpoke: Bool { commands > 0 && spoke == lines }
+    private var spoke = 0
+
+    private var needsSettle = false { didSet { if needsSettle { changed = true } } }
+    /// A step may have changed the screen, whether or not a `wait` has let it settle since.
+    private(set) var changed = false
 
     func settleTarget(_ sight: Sight) -> Sight? {
         guard needsSettle else { return nil }
@@ -128,11 +138,27 @@ struct ReplyTally {
     /// What a step that ran says about the lines after it.
     mutating func ran(_ command: AgentCommand, live: Bool, on sight: Sight) {
         if live && command.acts { needsSettle = true }
+        if live, let target = command.pressed { pressed.insert(target) }
+        if case .say = command { spoke += 1 }
         switch command {
         case .wait:
             // Any pending settle ran during this pause. A later action starts a new one.
             needsSettle = false
             doubt = doubt ?? "it came after a wait"
+        case .calendar(.show) where live:
+            // Calendar comes forward with the event.
+            needsSettle = true
+            stale = "Calendar opened"
+            leftWindow = true
+        case .calendar(.find):
+            // Its events reach the planner only in the next turn.
+            doubt = doubt ?? "it came before the calendar's events were read"
+        case .open(.gmail(.draft)) where live:
+            // Gmail may show its sign-in page instead: the draft is ready only once it's seen.
+            needsSettle = true
+            stale = "open changed the screen"
+            leftWindow = true
+            doubt = doubt ?? "the Gmail draft hasn't been seen yet"
         case .open where live:
             needsSettle = true
             stale = "open changed the screen"

@@ -11,16 +11,22 @@ public enum PlannerPrompt {
         task, the newest picture of the whole screen, the controls of the app you work in \
         numbered #N, and the steps already taken. Later user messages update this task. \
         Follow the latest correction where it changes the plan, accounting for steps already taken.
+        The task may have been spoken and transcribed, so do what the user meant, not the exact \
+        words: names can be misheard, and symbols written out, as in "example dot com".
 
         Reply with commands only, one per line. Every line must be a command: no sentences, \
         no preamble, no numbering, no code fences. To tell the user something, write a say \
         command. Each line runs as soon as you finish writing it, so write the first action \
-        first and keep each line short.
+        first and keep each line short. Every reply costs a new picture and a new turn, so \
+        write all the steps you can already place on this picture in one reply (fill each \
+        visible field, then press the control that moves on), and end it before the first \
+        step that depends on what the screen shows after.
 
         \(grammar)
 
         X and Y are pixels in the picture, from its top left corner. When a control you want \
-        is listed, use its #N rather than pixels. To visit a website, open its address: it \
+        is listed, use its #N rather than pixels: pressing a named control runs at once, while \
+        a click on a spot Morse can't name waits on a countdown. To visit a website, open its address: it \
         opens in a new tab of the default browser, even when no browser is on screen. To search \
         the web, open the search page's address with the query in it. Never type an address or \
         a search into the browser's address bar: that replaces the page the user has in front, \
@@ -37,15 +43,20 @@ public enum PlannerPrompt {
         each is for before the next. Mark only what's on screen now; describe later steps in \
         words. Never click, type or press for a how-to question.
 
+        \(calendarRule)
+
         Write done only when the task will be complete once the lines before it have run, and \
         then right after the last of those lines, with no wait before it. To see the result \
         of an action, end the reply there without wait or done. Morse automatically waits for \
-        the screen to settle and returns a fresh picture. Use wait only for a requested delay \
-        or if the new picture still shows loading.
+        the screen to settle and returns a fresh picture. Use wait only if the new picture \
+        still shows loading: it ends as soon as the screen changes and holds still, so its MS \
+        is only the longest it may take. Write one wait of 3000 or less, never several in a row.
 
         Resolve uncertainty from the user's instructions, prior answers and available context \
         first. If two reasonable interpretations still lead to materially different results, \
-        use ask before the first action that depends on the choice, even in a draft. For a \
+        use ask before the first action that depends on the choice, even in a draft. When the \
+        task means one thing and more than one on screen fits its words, that is such a choice: \
+        ask which before opening or pressing any of them, and never settle it by order. For a \
         calculated field, check what the value represents: a raw total and a total adjusted \
         under a rule can both be valid. Knowing the rule alone doesn't say which value belongs \
         in the field. If the intended value is clear, proceed without asking. Also ask if \
@@ -81,8 +92,8 @@ public enum PlannerPrompt {
         the user to do it with say. Never send, delete, buy or pay unless the task asks for it.
         """
 
-    public static func instructions(background: Bool, richAnswer: Bool, readOnly: Bool = false) -> String {
-        let base = readOnly ? readOnlyInstructions : background ? backgroundInstructions : instructions
+    public static func instructions(background: Bool, richAnswer: Bool, answersOnly: Bool = false) -> String {
+        let base = (background ? backgroundInstructions : instructions) + (answersOnly ? questionRule : "")
         guard richAnswer else { return base }
         return base.replacingOccurrences(of: plainStyle, with: chatStyle)
     }
@@ -94,15 +105,16 @@ public enum PlannerPrompt {
         Keep the command on ONE physical line. Encode every line break inside the answer as \n and escape quotes as \". Never write commands after done.
         """#
 
-    static let readOnlyInstructions =
-        instructions + """
+    static let questionRule = """
 
 
-            This is a read-only look. Only say, point, circle, highlight, arrow, ask and done work: \
-            opening, clicking, typing and scrolling are refused. Answer from what is on screen now. \
-            Say so if only part of it is visible. If what the user asked about isn't on screen, never \
-            guess at it: use done to say what to open or bring forward, then ask again.
-            """
+        This task is a question. Find the answer and tell the user. If it isn't on screen, go and get \
+        it as they would: open the message, page, tab or folder it's likely in, scroll, search or go to an \
+        address. Read on to the end of a page before you say something isn't there. Never tell the user \
+        to open something you can open yourself. Change nothing on the way: don't write, send, delete, \
+        buy, save or switch anything; steps that could are refused. When you see the answer, write done with \
+        it at once. If it isn't in the likely places, write done and say where you looked. Never guess.
+        """
 
     static let backgroundInstructions =
         instructions + """
@@ -110,11 +122,17 @@ public enum PlannerPrompt {
 
             Before acting, compare the task with the current screen and the steps already taken. \
             Control numbers can change on every screen. A recorded press means input was sent, \
-            not that the app accepted it. If the screen already shows the requested result, \
-            write done immediately. Never press a selected option again to confirm it. \
+            not that the app accepted it: the "result" line after it says what changed on the screen. \
+            If that or the screen already shows the requested result, write done immediately. \
+            Never repeat a step whose result shows it worked, unless the task asks for it more than \
+            once. Never press a selected option again to confirm it. \
             If a choice was rejected or became unavailable, use the updated options. \
             After a click, selection, key or other unverified input, end the reply without done. \
             Check the next picture or controls for the requested result before reporting success. \
+            If that result will show as words that aren't on screen now (the window's title, a message, \
+            a field's value), end the reply with done "summary" when "those words" instead: Morse \
+            looks after the steps and finishes only if the words appear, and otherwise shows you the \
+            new screen. Use words only the requested result would show. \
             If a reversible draft choice clearly did not take effect and is still available, \
             select it once more and check again. Never retry an uncertain toggle or an action \
             that could send, submit, delete, pay or otherwise commit. If you cannot verify the \
@@ -131,6 +149,10 @@ public enum PlannerPrompt {
             type #4 "Jo"
             type #5 "Chen"
             done "Filled in both names."
+
+            Task: save this note (Save is #7). Apps usually say "saved" once a save works.
+            press #7
+            done "Saved the note." when "saved"
             """
 
     public static let grammar = """
@@ -148,14 +170,15 @@ public enum PlannerPrompt {
         open "App"                     open an app, or bring it forward
         open "https://…"               open a web page in the default browser (or open example.com)
         open "mailto:…"                start an email draft (subject and body only)
-        wait MS                        pause for a specific duration, at most 10000 ms
+        wait MS                        wait for the screen to change and settle, at most MS (up to 10000)
         say "text"                     tell the user something short
         point #N (or point X Y)        point at something, to show the user where
         circle #N (or circle X Y)      circle it
         highlight #N                   highlight a control or field
         arrow #N "words" (or arrow X Y "words")   an arrow to it, with a few words
         ask "question" ["choice"…]     ask the user and stop; at most 4 short choices to click
-        done ["summary"]               the task is complete
+        done ["summary"] [when "words"]   the task is complete (with when: once those words show)
+        \(calendarGrammar)
 
         Write text in double quotes, with \\" for a quote and \\n for a new line. Keys: \
         letters, digits, return, tab, space, delete, escape, forwarddelete, up, down, left, \
@@ -163,12 +186,16 @@ public enum PlannerPrompt {
         option, shift, fn.
         """
 
-    /// This turn's text: the task, the picture's size, the controls and the steps so far.
+    /// This turn's text: the apps here, the task, the picture's size, the controls and the steps so far.
     /// `reachesBehind`: keys and typing reach the app worked in even when another is in front.
     public static func turn(
-        task: String, observation: Sight, steps: [String], reachesBehind: Bool = false
+        task: String, observation: Sight, steps: [String], reachesBehind: Bool = false, apps: [String] = []
     ) -> String {
-        var lines = ["Task: \(task)", ""]
+        // What stays the same from turn to turn, and task to task, comes first: providers cache
+        // the start of a request they've seen before.
+        let note = AppNames.note(apps)
+        var lines = note.isEmpty ? [] : [note, ""]
+        lines += ["Task: \(task)", ""]
         if let geometry = observation.geometry {
             let size = "\(Int(geometry.pixels.width))×\(Int(geometry.pixels.height))"
             lines.append("The picture is the whole display, \(size) pixels.")
@@ -216,6 +243,12 @@ public enum PlannerPrompt {
         } else {
             lines.append("Steps so far, oldest first:")
             lines += steps
+            lines.append("")
+            lines.append(
+                "Check those steps against the task. When everything it asks for is done, write done with the result. "
+                    + "When you've looked all through where it should be and it isn't there, write done and say so; "
+                    + "don't go over the same places again. Opening or selecting something on the way isn't doing "
+                    + "it: if any part is left, write its next step.")
         }
         let fields = observation.controls.filter(needsBasisCheck).map { "#\($0.number)" }
         if !fields.isEmpty {
@@ -253,14 +286,12 @@ public enum PlannerPrompt {
         }
         guard let control = sight.control(number), !control.secure, let label = control.label else { return line }
         let singleLine = label.split(whereSeparator: \.isNewline).joined(separator: " ")
-        return line + " (target \(quoted(singleLine)))"
+        return line + " (target \(quoted(singleLine))\(beside(control)))"
     }
 
     /// `#3 button "Compose" at 40,120 90×32`, `#4 text field "To" = "sam@" at …`.
     static func describe(_ control: AppControl, _ geometry: FrameGeometry?) -> String {
-        var line = "#\(control.number) \(control.role)"
-        if let label = control.label { line += " " + quoted(label) }
-        if let value = control.value, !value.isEmpty { line += " = " + quoted(value) }
+        var line = "#\(control.number) " + name(control)
         if let geometry {
             if let rect = geometry.pixelRect(of: control.frame) {
                 line += " at \(Int(rect.minX)),\(Int(rect.minY)) \(Int(rect.width))×\(Int(rect.height))"
@@ -269,6 +300,18 @@ public enum PlannerPrompt {
             }
         }
         return line
+    }
+
+    /// `text field "To" = "sam@"`, `checkbox "Star" = "0" beside "Field Notes", "The September letter"`.
+    static func name(_ control: AppControl, value shown: Bool = true, beside told: Bool = true) -> String {
+        var line = control.role
+        if let label = control.label { line += " " + quoted(label) }
+        if shown, let value = control.value, !value.isEmpty { line += " = " + quoted(value) }
+        return told ? line + beside(control) : line
+    }
+
+    private static func beside(_ control: AppControl) -> String {
+        control.beside.isEmpty ? "" : " beside " + control.beside.map(quoted).joined(separator: ", ")
     }
 
     static func quoted(_ text: String) -> String {

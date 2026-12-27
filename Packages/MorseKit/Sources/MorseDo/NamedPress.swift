@@ -6,21 +6,19 @@ import MorseContext
 /// Anything else (two that fit, a description, a second step) is left to the planner.
 enum NamedPress {
     static let verbs: Set<String> = ["click", "press", "tap", "hit"]
-    /// A field takes focus or text, not a press.
+    /// A field takes focus or text, not a press, and a pop-up button's options are the planner's to read.
     static let pressable: Set<String> = [
-        "button", "link", "tab", "checkbox", "radio button", "switch", "pop-up button", "menu button", "menu item",
-        "disclosure triangle",
+        "button", "link", "tab", "checkbox", "radio button", "switch", "menu item", "disclosure triangle",
     ]
     /// What people call a control after its name: "the Reply button".
     static let kinds: [String: Set<String>] = [
-        "button": ["button", "pop-up button", "menu button", "radio button"], "link": ["link"],
+        "button": ["button", "radio button"], "link": ["link"],
         "tab": ["tab", "radio button"], "checkbox": ["checkbox"], "switch": ["switch", "checkbox"],
-        "menu": ["pop-up button", "menu button"],
     ]
 
     static func control(_ request: String, on sight: Sight) -> AppControl? {
         // One that wasn't read could have the same name; one behind another app isn't what the user sees.
-        guard sight.readEveryControl, sight.front == nil, let readings = readings(request) else { return nil }
+        guard !sight.partial, sight.front == nil, let readings = readings(request) else { return nil }
         // Every reading counts against the others: "click on hold" is "On Hold" or "Hold".
         let found = sight.controls.filter { control in
             readings.contains { isNamed(control, $0.name) || control.value.map(words) == $0.name }
@@ -31,12 +29,13 @@ enum NamedPress {
             readings.contains(where: { isNamed(control, $0.name) && $0.roles.contains(control.role) }),
             !control.secure, sight.shows(control)
         else { return nil }
-        if let handles = sight.handles {
-            guard handles.isEnabled(control.number) != false,
-                !handles.isNamed(outside: control.frame, { text in readings.contains { $0.name == words(text) } })
-            else { return nil }
+        if let handles = sight.handles, handles.isEnabled(control.number) != true { return nil }
+        // A sidebar row "Archive" next to the button could be the one meant. Text inside the control is its own.
+        let elsewhere = sight.words.contains { word in
+            !control.frame.insetBy(dx: -1, dy: -1).contains(word.frame)
+                && readings.contains { $0.name == words(word.text) }
         }
-        return control
+        return elsewhere ? nil : control
     }
 
     private struct Reading {
@@ -67,7 +66,10 @@ enum NamedPress {
     }
 
     private static func isNamed(_ control: AppControl, _ name: [String]) -> Bool {
-        control.label.map(words) == name || control.title.map(words) == name
+        // One that was cut short may go on differently: "Q3 report, draft…".
+        [control.label, control.title].contains { text in
+            text.map { $0.count < AppControls.longest && words($0) == name } ?? false
+        }
     }
 
     private static func isKey(_ word: String) -> Bool {
@@ -101,13 +103,13 @@ enum NamedPress {
 }
 
 extension Sight {
-    /// Whether the user can see `control`: its middle is on the display, and in the window when known.
+    /// Whether `control` is in view: its middle is on the display and in the window, as far as each is known.
     /// A browser can leave one scrolled out of view as a sliver at the window's edge.
     fileprivate func shows(_ control: AppControl) -> Bool {
         guard control.frame.width > 2, control.frame.height > 2 else { return false }
         let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
-        if let windowFrame, !windowFrame.contains(middle) { return false }
-        return geometry?.display.contains(middle) != false
+        let within = [windowFrame, geometry?.display].compactMap { $0 }
+        return !within.isEmpty && within.allSatisfy { $0.contains(middle) }
     }
 }
 
@@ -116,7 +118,7 @@ extension AgentRun.State {
         /// Pressed, and nothing more was asked.
         case done(AgentRun.Ending)
         /// Refused, or the user added something: the planner carries on from a new look.
-        case lookAgain(Sight?)
+        case lookAgain(ReplyTally)
         /// Not a control asked for by name.
         case plan
     }
@@ -124,12 +126,15 @@ extension AgentRun.State {
     /// Presses the control `request` names, behind the same gate as a planner's step.
     mutating func pressNamed(_ request: String, on sight: Sight) async throws -> Pressed {
         let replies = RunReplies.current
-        guard replies?.pending != true, let control = NamedPress.control(request, on: sight) else { return .plan }
+        guard replies?.pending != true, let control = NamedPress.control(request, on: sight),
+            try await run.executor.shows(control.number, on: sight)
+        else { return .plan }
+        noteAsked(on: sight)
         var tally = ReplyTally()
         let line = PlannedLine.command(.pressControl(control.number), line: "press #\(control.number)")
         let outcome = try await handle(line, on: sight, tally: &tally)
         guard outcome == .next, replies?.finishIfEmpty() != false else {
-            return .lookAgain(tally.settleTarget(sight))
+            return .lookAgain(tally)
         }
         return .done(.done("Pressed “\(control.label ?? request)”."))
     }

@@ -50,7 +50,8 @@ import Testing
             task: "check my gmail", planner: planner, observer: FixedObserver(), executor: DryRunExecutor())
         _ = try await run.run { _ in }
         let turn = try #require(planner.asked.withLock { $0 }.first)
-        #expect(turn.instructions == PlannerPrompt.instructions)
+        // The dry run reaches no calendar, so its lines are left out.
+        #expect(turn.instructions == PlannerPrompt.calendar(PlannerPrompt.instructions, nil))
         #expect(turn.frame == Data([1, 2, 3]))
         let lines = turn.text.split(separator: "\n").map(String.init)
         #expect(lines.first == "Task: check my gmail")

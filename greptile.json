@@ -1,0 +1,5 @@
+{
+  "labels": ["greptile-review"],
+  "autoReview": ["open"],
+  "triggerOnDrafts": false
+}

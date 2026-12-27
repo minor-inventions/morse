@@ -3,7 +3,8 @@ import MorseModels
 import MorseVisuals
 
 /// What a text answer knows about the conversation: the exchanges so far, and what each drawing
-/// shows. Only text turns get it. Control of the Mac keeps the shorter `Chat.task`.
+/// shows. Only text turns get it. Control of the Mac keeps the shorter `Chat.task`,
+/// which reaches as far back when a text turn hands it the task.
 extension Chat {
     /// A pause this long ends a conversation: it survives lunch, not the night.
     static let threadGap: TimeInterval = 12 * 60 * 60
@@ -23,6 +24,11 @@ extension Chat {
             after = entry.date
         }
         return result
+    }
+
+    /// Whether a text reply sees anything said before.
+    public static func goesOn(_ history: [RecentDictations.Entry], now: Date = .now) -> Bool {
+        !thread(history, now: now).isEmpty
     }
 
     /// The conversation's newest drawing, even when text replies followed it.

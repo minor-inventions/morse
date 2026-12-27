@@ -12,11 +12,16 @@ public enum SharedPill {
         public var said: String?
         /// One Esc came: the next stops.
         public var escapeArmed: Bool
+        /// Drive mode: Morse has the real pointer, and the pill says how to take it back.
+        public var driving: Bool
 
-        public init(_ phase: AgentSession.Phase, said: String? = nil, escapeArmed: Bool = false) {
+        public init(
+            _ phase: AgentSession.Phase, said: String? = nil, escapeArmed: Bool = false, driving: Bool = false
+        ) {
             self.phase = phase
             self.said = said
             self.escapeArmed = escapeArmed
+            self.driving = driving
         }
     }
 
@@ -50,6 +55,9 @@ public enum SharedPill {
         return (Double(total - remaining) + min(1, max(0, elapsed))) / Double(total)
     }
 
+    /// What the pill says while Drive mode has the pointer, in place of each step.
+    public static let driving = "Morse has the pointer · move the mouse to take over"
+
     /// Nil while the session is idle.
     public static func assist(_ session: Session) -> Pill.Assist? {
         let stopping = "Esc again to stop"
@@ -59,13 +67,14 @@ public enum SharedPill {
         case .listening(let heard):
             return .listening(heard)
         case .thinking:
-            let working = "Working on it…"
+            let working = session.driving ? driving : "Working on it…"
             if session.escapeArmed { return .working(stopping) }
             // Words said before any step: they show while Morse still works.
             guard let said = session.said, !said.isEmpty else { return .working(working) }
             return .saying(step: working, words: said)
-        case .acting(let step):
+        case .acting(var step):
             if session.escapeArmed { return .working(stopping) }
+            if session.driving { step = driving }
             guard let said = session.said, !said.isEmpty else { return .working(step) }
             return .saying(step: step, words: said)
         case .confirming(let countdown):

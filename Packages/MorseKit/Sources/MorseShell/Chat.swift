@@ -7,9 +7,9 @@ import MorseDo
 public enum Chat {
     /// One exchange: what the user asked, the steps Morse took, and its reply.
     public struct Turn: Equatable, Sendable, Identifiable {
-        public let id: String
+        public fileprivate(set) var id: String
         /// The day's label ("Today"), on the first turn of each day shown.
-        public let day: String?
+        public fileprivate(set) var day: String?
         public let request: String
         public let corrections: [RecentDictations.Correction]
         public let steps: [String]
@@ -186,7 +186,7 @@ public enum Chat {
         public var entry: Int
         public var answers: [String]
         let readOnly: Bool
-        /// The question a look at the screen would answer, when that is the button. The click
+        /// The question a look at the screen would answer, or the task to do, when that is the button. The click
         /// carries the question itself, so it works even where chat history isn't sent.
         public let look: Look?
         public var buttons: [String] { readOnly ? [] : answers }
@@ -195,16 +195,19 @@ public enum Chat {
             public let question: String
             /// The route that led to the offer, for exports.
             public let before: AssistantIntent
+            /// The button does the task instead of only looking.
+            public let acts: Bool
 
-            public init(question: String, before: AssistantIntent) {
+            public init(question: String, before: AssistantIntent, acts: Bool = false) {
                 self.question = question
                 self.before = before
+                self.acts = acts
             }
         }
 
         public init(entry: Int, offering look: Look) {
             self.entry = entry
-            answers = [AssistantReply.offerButton]
+            answers = [look.acts ? AssistantReply.actButton : AssistantReply.offerButton]
             readOnly = false
             self.look = look
         }
@@ -223,9 +226,12 @@ public enum Chat {
     }
 
     /// Oldest first: the newest `shown` exchanges in `history` (newest first, as kept), then
-    /// the one under way. `choices` go on their entry's turn when it's the newest and nothing runs.
+    /// the one under way, or the last one's ending when history won't hold it (`Request.unsaved`).
+    /// `choices` go on their entry's turn when it's the newest and nothing runs. `keeping` is an older
+    /// entry the card can't lose: the drawing of a failed edit.
     public static func turns(
-        history: [RecentDictations.Entry], live: Live? = nil, choices: Choices? = nil, now: Date = .now,
+        history: [RecentDictations.Entry], live: Live? = nil, unsaved: Turn? = nil, choices: Choices? = nil,
+        keeping: Int? = nil, now: Date = .now,
         calendar: Calendar = .current
     ) -> [Turn] {
         var turns: [Turn] = []
@@ -237,15 +243,21 @@ public enum Chat {
             return Self.label(start, now: now, calendar: calendar)
         }
         let said = history.filter(\.isAssistant)
-        let room = live == nil ? shown : shown - 1
+        let room = live == nil && unsaved == nil ? shown : shown - 1
         var kept = Array(said.prefix(room))
         // A long discussion of a drawing doesn't push the drawing itself out of the card.
-        if kept.last?.aboutDrawing == true, let drawing = said.dropFirst(room).first(where: { $0.visual != nil }) {
-            kept[room - 1] = drawing
+        let discussed = kept.last?.aboutDrawing == true
+        let older = said.dropFirst(room)
+        if let entry = older.first(where: { $0.id == keeping })
+            ?? older.first(where: { discussed && $0.visual != nil })
+        {
+            kept[room - 1] = entry
         }
         let newest = history.first(where: \.isAssistant)?.id
         for entry in kept.reversed() {
-            let current = live == nil && entry.id == newest && entry.id == choices?.entry && answerable(entry, now: now)
+            let current =
+                live == nil && unsaved == nil && entry.id == newest && entry.id == choices?.entry
+                && answerable(entry, now: now)
             let offered = current ? choices : nil
             var reply = entry.answer.flatMap { $0.isEmpty ? nil : $0 }
             if let offered, offered.readOnly, !offered.answers.isEmpty {
@@ -265,6 +277,11 @@ public enum Chat {
                     live: true, progress: live.progress, fullTyping: live.fullTyping, driving: live.driving,
                     corrections: live.corrections)
             )
+        } else if var unsaved {
+            unsaved.day = label(for: now)
+            // It has the next entry's id, like the live turn it was. An answer saved since took that.
+            if turns.contains(where: { $0.id == unsaved.id }) { unsaved.id += "-unsaved" }
+            turns.append(unsaved)
         }
         var visible = Array(turns.suffix(shown))
         if let index = visible.lastIndex(where: { $0.visual != nil }), let visual = visible[index].visual {
@@ -307,14 +324,18 @@ public enum Chat {
 
     /// What the planner gets for `request`: the request alone, or after the earlier requests
     /// Morse carried out in this conversation and its replies, as text. A conversation is
-    /// requests each within `followUpWindow` of the next. Never steps or anything on screen.
-    public static func task(_ request: String, history: [RecentDictations.Entry], now: Date = .now) -> String {
+    /// requests each within `followUpWindow` of the next, or within `threadGap` when `fromReply`:
+    /// a text reply that saw the longer conversation chose to act on it, so a new subject doesn't cut it either. Never steps or anything on screen.
+    public static func task(
+        _ request: String, history: [RecentDictations.Entry], fromReply: Bool = false, now: Date = .now
+    ) -> String {
+        let window = fromReply ? threadGap : followUpWindow
         var earlier: [RecentDictations.Entry] = []
         var after = now
         for entry in history where entry.steps != nil && entry.aboutDrawing != true {
-            guard after.timeIntervalSince(entry.date) <= followUpWindow, earlier.count < followUpMost else { break }
+            guard after.timeIntervalSince(entry.date) <= window, earlier.count < followUpMost else { break }
             earlier.append(entry)
-            if entry.startsTask == true { break }
+            if entry.startsTask == true, !fromReply { break }
             after = entry.date
         }
         guard !earlier.isEmpty else { return request }

@@ -287,7 +287,3 @@ refuses, so the two go together. `just eval` pastes as many replies as before wi
 accuracy: 11 of 14 and 81.1% on `cleanup.json`, 9 of 12 and 82.4% on `corrections.json`. The
 96 routing requests in `AssistantIntentTests` go where they did. Keeping the instructions takes about
 40 MB while the model is open and about 0.2 s when it opens.
-
-`just live-test --cleanup` no longer times Gemma: its messy sentences are now corrected by
-`SpokenRepair` before the gate, or arrive from Parakeet with nothing to clean. Use `--say`
-with a sentence like the ones above.

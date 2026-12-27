@@ -71,18 +71,21 @@ public enum Score {
 
     /// How a code word went wrong, or nil if it's spelled exactly. Written wrong: every letter
     /// was heard, but spaces, dots or capitals are off ("app model.swift", "audio dot
-    /// loudness"); the word list or rules can fix that. Misheard: the letters differ.
+    /// loudness"); the word list or rules can fix that. Misheard: the letters differ, or start inside
+    /// another word ("clothes lack" for "close Slack").
     public static func miss(_ codeWord: String, in heard: String) -> CodeWordMiss? {
         if containsWholeWord(heard, codeWord) { return nil }
-        return letters(heard).contains(letters(codeWord)) ? .writtenWrong : .misheard
+        let (parts, wanted) = (spoken(heard), letters(codeWord))
+        return parts.indices.contains { parts[$0...].joined().hasPrefix(wanted) } ? .writtenWrong : .misheard
     }
 
     /// Lowercase letters and digits only, with spoken "dot", "dash" and "underscore" dropped.
-    private static func letters(_ text: String) -> String {
-        let spoken: Set<String> = ["dot", "dash", "underscore"]
-        let kept = text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber })
-            .filter { !spoken.contains(String($0)) }
-        return kept.joined()
+    private static func letters(_ text: String) -> String { spoken(text).joined() }
+
+    private static func spoken(_ text: String) -> [Substring] {
+        let marks: Set<Substring> = ["dot", "dash", "underscore"]
+        return text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            .filter { !marks.contains($0) }
     }
 
     private static func words(_ text: String) -> [String] {

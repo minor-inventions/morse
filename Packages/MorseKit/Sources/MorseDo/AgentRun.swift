@@ -8,7 +8,7 @@ import MorseSearch
 public struct AgentRun: Sendable {
     public let task: String
     /// The user's own words, when `task` carries more (earlier requests).
-    private let said: String
+    let said: String
     public let planner: any Planner
     public let observer: any Observer
     public let executor: any CommandExecutor
@@ -19,25 +19,29 @@ public struct AgentRun: Sendable {
     public let released: ContinuousClock.Instant?
     /// `just live-do`'s record of each step in words; nil everywhere else.
     public let trace: LiveTrace?
-    /// A request `QuickCommand` reads ("open gmail") is opened at once, with no look or planner,
-    /// and one that names a control ("click Reply") is pressed after the look (`NamedPress`).
+    /// A request `QuickCommand` reads ("open gmail") is opened at once, with no look or planner, and one that
+    /// names a control ("click Reply") is pressed after the look (`NamedPress`).
     public let quick: Bool
-    private let richAnswer: Bool
+    let richAnswer: Bool
+    /// Read when a model is asked, not when the run starts: the list may still be on its way.
+    public typealias Apps = @Sendable () async -> [String]
+    let apps: Apps
     private let appSearch: AppSearch?
     public typealias ShowFiles = @MainActor @Sendable (FileRequest) -> Void
     private let showFiles: ShowFiles?
-    static let remembered = 20
     /// Lines one reply may hold before the run stops it: a turn is a handful of commands,
     /// and a reply that repeats itself would otherwise go on costing (and, live, typing).
     public static let mostLines = 40
     public static let mostText = 16_000
 
     public init(
-        task: String, said: String? = nil, planner: any Planner, observer: any Observer,
-        executor: any CommandExecutor, turns: Int = 1, log: StepLog? = nil, released: ContinuousClock.Instant? = nil,
-        trace: LiveTrace? = nil, quick: Bool = true,
-        appSearch: AppSearch? = nil, richAnswer: Bool = false, showFiles: ShowFiles? = nil
+        task: String, said: String? = nil, planner: any Planner, observer: any Observer, executor: any CommandExecutor,
+        turns: Int = 1,
+        log: StepLog? = nil, released: ContinuousClock.Instant? = nil, trace: LiveTrace? = nil, quick: Bool = true,
+        appSearch: AppSearch? = nil, richAnswer: Bool = false, apps: @escaping Apps = { [] },
+        showFiles: ShowFiles? = nil
     ) {
+        self.apps = apps
         self.richAnswer = richAnswer
         self.task = task
         self.said = said ?? task
@@ -65,17 +69,9 @@ public struct AgentRun: Sendable {
         case replyEnded(turn: Int, at: Int)
     }
 
-    public enum Ending: Sendable, Equatable {
-        /// The planner wrote `done`.
-        case done(String?)
-        /// The planner wrote `ask`: a question for the user, with any choices to offer.
-        case asked(String, choices: [String])
-        /// Every turn was used without a `done`.
-        case outOfTurns
-    }
-
     public func run(_ report: @escaping @Sendable (Event) -> Void) async throws -> Ending {
         var state = State(run: self, report: report)
+        await executor.calendar?.begin()
         // An early look the run never took (a quick command, a stop) stops reading.
         defer { (observer as? LookAhead)?.cancel() }
         let result: Result<Ending, any Error>
@@ -108,18 +104,22 @@ public struct AgentRun: Sendable {
             await showFiles(request)
             return .done(nil)
         }
+        if quick, let undone = try await calendarUndo() { return .done(undone) }
         if quick, let command = QuickCommand.parse(task),
             let ending = try await state.open(command, using: appSearch)
         {
             return ending
         }
-        // Retry an unusable reply once without charging a turn.
+        // Retry an unusable reply once, until a step runs again, without charging a turn.
         var reasked = false
         var turn = 0
         var corrections: [String] = []
         // What the last look saw, when steps ran on it since: the next look waits for the screen.
         var acted: Sight?
-        var tryName = quick && !executor.readOnly
+        // The same, a `wait` after them or not: what the next look is compared with.
+        var before: Sight?
+        var lookedUp = quick ? calendarLookup() : nil  // A calendar question is looked up before the first call.
+        var byName = quick && !executor.answersOnly
         // If a reply races the last turn, either take it or tell the composer it was too late.
         while turn < turns || replies?.finishIfEmpty() == false {
             try Task.checkCancellation()
@@ -136,33 +136,32 @@ public struct AgentRun: Sendable {
             let observation = try await observer.observe()
             try Task.checkCancellation()
             let took = State.ms(state.clock.now - looking)
+            if let before { state.compare(before, observation) }
             state.record(.observe, took: took) { [turn] in .observed(observation, turn: turn, at: $0, took: took) }
             let executor = self.executor
             Task { await executor.prepare(observation) }
-            if tryName {
-                tryName = false
+            if byName {
+                byName = false
                 switch try await state.pressNamed(said, on: observation) {
                 case .done(let ending): return ending
                 case .plan: break
-                case .lookAgain(let seen):
-                    acted = seen
+                case .lookAgain(let tally):
+                    acted = tally.settleTarget(observation)
+                    before = tally.changed ? observation : nil
                     turn -= 1
                     continue
                 }
             }
+            if case .some(let summary) = try await state.finishExpected(on: observation) { return .done(summary) }
             if let changes = replies?.take(), !changes.isEmpty {
                 corrections += changes
                 // An earlier step alone cannot satisfy a later request.
-                state.performed = 0
+                (state.performed, state.memo.talked) = (0, false)
             }
-            let request = PlannerTurn(
-                instructions: PlannerPrompt.instructions(
-                    background: executor.reachesBehind, richAnswer: richAnswer, readOnly: executor.readOnly),
-                text: PlannerPrompt.turn(
-                    task: task, observation: observation, steps: state.steps, reachesBehind: executor.reachesBehind),
-                frame: observation.frame, corrections: corrections)
+            let request = try await state.request(observation, corrections: corrections, lookingUp: &lookedUp)
             let reply = try await read(request, on: observation, state: &state)
             acted = reply.tally.settleTarget(observation)
+            before = reply.tally.changed ? observation : nil
             if case .finished(let summary) = reply.outcome { return .done(summary) }
             if case .asked(let question, let choices) = reply.outcome { return .asked(question, choices: choices) }
             // A correction or refusal abandons the stream. Never reuse its tail on a fresh look.
@@ -197,6 +196,8 @@ public struct AgentRun: Sendable {
                 guard !reasked else { throw AgentError.nothingPlanned }
                 state.remember("(your reply had no command Morse could run: write commands, one per line)")
             } else {
+                if state.onlyTalks(tally), replies?.finishIfEmpty() != false { return .done(nil) }
+                if tally.performed > 0 { reasked = false }
                 continue
             }
             if tally.performed == 0 {
@@ -216,6 +217,9 @@ public struct AgentRun: Sendable {
         var lined = false
         var tally = ReplyTally()
         var outcome = Outcome.next
+        // The provider's counts arrive with the reply (OpenAI's only once it completes).
+        let (request, counts) = CacheCounts.attach(to: request)
+        defer { counts.get().map(state.markTokens) }
         // Only the reply's own errors can be a cut-off: a step's error always ends the run.
         let source = state.session?.plan(request) ?? planner.plan(request)
         let replies = RunReplies.current
@@ -259,12 +263,6 @@ public struct AgentRun: Sendable {
         return Reply(outcome: outcome, tally: tally, cut: nil)
     }
 
-    private struct Reply {
-        var outcome: Outcome
-        var tally: ReplyTally
-        var cut: (any Error)?
-    }
-
     /// The run's clock, steps and log as it goes.
     struct State {
         let run: AgentRun
@@ -278,6 +276,10 @@ public struct AgentRun: Sendable {
         var steps: [String] = []
         /// Commands that ran since the latest user message.
         var performed = 0
+        var memo = Memo()
+        var expecting: Expectation?  // A held `done … when "words"` (`AgentRun+Expect`).
+        /// The planner read calendar events or opened Gmail: the trace leaves its words out.
+        var mailOrCalendarRead = false
 
         init(run: AgentRun, report: @escaping @Sendable (Event) -> Void) {
             self.run = run
@@ -299,7 +301,7 @@ public struct AgentRun: Sendable {
             let at = at ?? self.at
             let happened = event(at)
             report(happened)
-            run.trace?.add(happened)
+            run.trace?.add(happened, mailOrCalendarRead: mailOrCalendarRead)
             mark(step, verb: verb, took: took, at: at)
         }
 
@@ -339,6 +341,7 @@ public struct AgentRun: Sendable {
             case .command(let command, let text):
                 tally.commands += 1
                 if let reason = tally.held(command) {
+                    expect(command, line: text, on: observation)
                     let refusal = StepRefusal("held back: \(reason), so Morse looks again first")
                     record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
                     remember(text + " (held back: \(reason); look at the new picture first)")
@@ -351,20 +354,21 @@ public struct AgentRun: Sendable {
                     if RunReplies.current?.finishIfEmpty() == false { return .lookAgain }
                 default: break
                 }
+                // Its words and the next picture's mail stay out of the trace.
+                if case .open(.gmail) = command { mailOrCalendarRead = true }
                 let starting = clock.now
                 // The gate, when there is one, says how long it and its countdown held the step.
                 let gate = GateClock()
                 do {
-                    let effect = try await GateClock.$current.withValue(gate) {
-                        try await run.perform(command, on: observation, tally: tally)
-                    }
+                    let (effect, readout) = try await run.reading(command, on: observation, tally: tally, gate: gate)
+                    if !readout.isEmpty { mailOrCalendarRead = true }
                     // Measured before any timing is written, so a slow disk doesn't count.
                     let (took, finished) = (Self.ms(clock.now - starting - gate.held), at)
                     marks(gate, verb: command.verb, at: finished)
                     record(.command, verb: command.verb, took: took, at: finished) {
                         .ran(command, line: text, effect: effect, at: $0)
                     }
-                    remember(PlannerPrompt.step(text, command, observation, run.executor))
+                    remember(PlannerPrompt.step(text, command, observation, run.executor) + readout)
                     if run.executor.isLive, case .open(let target) = command { await run.observer.follow(target) }
                 } catch let refusal as StepRefusal {
                     marks(gate, verb: command.verb)
@@ -386,9 +390,6 @@ public struct AgentRun: Sendable {
             }
         }
 
-        mutating func remember(_ step: String) {
-            steps.append("turn \(turn): " + step)
-            if steps.count > AgentRun.remembered { steps.removeFirst(steps.count - AgentRun.remembered) }
-        }
+        mutating func remember(_ step: String) { keep("turn \(turn): " + step) }
     }
 }

@@ -31,6 +31,14 @@ check_bundle() {
     verify "$resources/Cua-NOTICES.md" f40bbff2a1aad4076ae9c6900fb4f2f6c5d049ba218ef448b44c7907279dd334
 }
 case "$1" in
+refresh)
+    # A worktree kept across pin changes (the check host's) still holds the old driver,
+    # which the build phase would refuse. Prepare it again, verified, before building.
+    if [[ -e "$prepared/cua-driver" ]] && ! (check_bundle "$prepared") >/dev/null 2>&1; then
+        echo "The prepared Cua Driver isn't the pinned $version; preparing it again."
+        exec scripts/cua.sh prepare
+    fi
+    ;;
 ensure)
     if [[ ! -e "$prepared/cua-driver" ]]; then exec scripts/cua.sh prepare; fi
     check_bundle "$prepared"

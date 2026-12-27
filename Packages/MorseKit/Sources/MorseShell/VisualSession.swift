@@ -18,15 +18,21 @@ import MorseVisuals
     private let inspect: @MainActor (Scene) -> String?
     public init(inspect: @escaping @MainActor (Scene) -> String? = { _ in nil }) { self.inspect = inspect }
 
+    /// Why nothing was sent, in words that say what to do.
+    public static let withheld =
+        "A password field or private app is in front, so I didn’t send that. Click somewhere else and try again."
+
     /// Read only the focused field kind. Unknown includes missing Accessibility trust.
     public static func maySend() -> Bool {
         guard let front = FrontApp.current(), front.pid != nil,
             ScreenPrivacy.verdict(front: front, secureInput: SecureInput.isSecret(front: front), passwordField: false)
                 == .look
         else { return false }
+        // Only the user's own words go, never the screen. A busy app that doesn't say what's focused
+        // in time is no reason to drop them: secure input, checked above, still marks a password.
         switch FocusedField.focusKind() {
-        case .unknown, .password: return false
-        case .role, .missing: return FrontApp.current()?.pid == front.pid
+        case .password: return false
+        case .unknown, .role, .missing: return FrontApp.current()?.pid == front.pid
         }
     }
 
@@ -53,7 +59,7 @@ import MorseVisuals
         guard route == .draw || route == .edit else { return .route(route) }
         guard !Task.isCancelled else { return .stopped }
         guard allowed() else {
-            trace?.event(.privacy, .blocked); return .fallback("Check the focused field before asking again.")
+            trace?.event(.privacy, .blocked); return .fallback(Self.withheld)
         }
         var base: Flow?
         // "Draw that" can lean on anything said so far. An edit already carries its own drawing.

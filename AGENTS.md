@@ -19,7 +19,7 @@ including "no". Explain results to Savi in plain language with proof (screenshot
 - Push a branch and open a PR using `.github/pull_request_template.md`.
   Ready internal PRs default to auto-merge. Address and resolve review threads before merging.
   The queue retests it.
-- Keep `App/` thin. Mac logic lives in `Packages/MorseKit/Sources/`. Swift Testing can test each target alone.
+- Keep `App/` thin. Mac logic lives in `Packages/MorseKit/Sources/`. Its tests are all in `Tests/MorseKitTests`.
 - `iPhone/README.md` covers the local iPhone experiment. `Packages/MorseShared/` also ships on Mac.
 - Each target is a shared service or part of one feature (dictation, the assistant), listed at the
   top of `Packages/MorseKit/Package.swift`. Features share only services, never each other;

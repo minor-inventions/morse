@@ -115,8 +115,8 @@ question is what stops Morse, or code inside Morse, from being one.
   returning to the starting process cannot authorize a paste. A blocked private
   paste is discarded. If the switch happened while offering the
   concealed item, Morse takes it back unless the clipboard has already changed.
-- Hardened runtime is on (`project.yml`), with only audio input and Photos library entitlements
-  (`App/Morse.entitlements`). `scripts/release.sh` refuses to finish with any other entitlement
+- Hardened runtime is on (`project.yml`), with only audio input, Calendars and Photos library
+  entitlements (`App/Morse.entitlements`). `scripts/release.sh` refuses to finish with any other entitlement
   (`ENTITLEMENTS_ALLOWED`), so no `disable-library-validation` or
   `allow-dyld-environment-variables` can slip in and let another process inject code.
 - macOS ties the grants to the signing team and bundle id, so a different app can't
@@ -616,12 +616,25 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   look (`MacObserver.swift`) captures the whole display (password managers and Morse's own
   windows left out; Morse's capsule has `sharingType = .none`) and reads the controls of the
   app it works in (the front app, or the app its last `open` opened), never a secure field's
-  name or value, and sends both with the request and steps to the assistant's model. Nothing
+  name or value, and sends both with the request and steps to the assistant's model. With them go the title of the
+  window the user asked from, the text beside controls that share a name, or lack one like others of their kind, and the names of controls and
+  text that appeared or went after each step; the rest of the window's text is read and compared only on this Mac. The names of up to 60
+  installed apps go too, without Apple's own (`AppNames.swift`), here and with a text answer. They tell the provider what
+  the user has installed. An app chooses its own name, so names over 40 characters are left out. Nothing
   is captured between requests or while a password is in front. The first look waits for local routing after transcription.
   A text-only answer has no observer either. Its model can ask for a look, which
-  Morse runs with the same privacy checks and an executor that refuses all input
-  (`AssistantReply.swift`, `ReviewExecutor.swift`). Text in the conversation could provoke an
-  unneeded look, never an action. Diagram generation has no observer or executor. It checks the front app, secure input
+  Morse runs with the same privacy checks and an executor that may open, scroll, search and press to
+  find the answer. It refuses what would change something: a button named for a change, a switch or slider, a drag,
+  cut and paste, typing anywhere but a search or empty one-line field, calendar changes and new email drafts. A checkbox,
+  and what else the gate would flag, such as a link about an order or a click on a spot with no name, waits on the countdown
+  (`AssistantReply.swift`, `SafetyGate+Question.swift`). Buttons are judged by name, so one
+  with a harmless name that changes something still goes through. Text on a page can lead a question astray, as it can
+  a task: to another page, or to an address made up of words from the screen, which `open` loads without a countdown.
+  The model can also
+  reply that the user wants something done, which starts a task. Text in the conversation, such as a
+  page Morse read aloud earlier, could provoke that wrongly. It can't choose the task: that is
+  always the user's latest message, and steps that could send, delete or pay still wait on the
+  countdown. A message that may be pasted (over 400 characters, or with a line break) waits for a click. A short pasted line doesn't. Diagram generation has no observer or executor. It checks the front app, secure input
   and focused role before sending text to the chosen provider. Edits require the current
   in-memory revision and provider selection. Selection or credential changes invalidate
   that revision. The bounded JSON decoder accepts graph records and native scene data.
@@ -630,11 +643,7 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   name before an exclusive write. Clipboard and Desktop copies are outside retention.
   Key down also sends public catalog requests for OpenRouter or one `HEAD` to the planner's provider root, for a ChatGPT plan as for a key,
   with no key, request, screen or cookie. A numbered control whose name changed since the look
-  is refused, since the gate judged it by the name it was read with. One that doesn't take a
-  press is clicked in its middle, once the app says that point is the control's own and not
-  another control's or something over it (`ScreenReader.reaches`). This is best effort: Chrome can
-  guess wrong about things drawn outside their own box or while busy, and the page can move
-  between the check and the click. After input, the next
+  is refused, since the gate judged it by the name it was read with. After input, the next
   look waits for the screen to settle (`Settle.swift`). In Background mode, `WindowWatch.swift`
   can watch the same foreground window briefly. The fallback checks the display. Both compare
   small grayscale samples locally, check for private screens and keep the samples in memory
@@ -642,16 +651,40 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   The next observation checks privacy again. A requested pause and this check can run together.
   Background mode includes the original nonsecure control label with each successful
   numbered action in the planner's in-memory history. Labels are untrusted screen content.
+  `calendar find` reads every calendar on the Mac through EventKit (`CalendarDesk.swift`,
+  ADR 0092) after a one-time macOS prompt, asked for only when a step needs it. At most 10
+  events reach the planner, in its next turn's steps only, marked as data. Event text, like
+  screen text, is untrusted: an invite's notes can carry instructions. Notes and locations go
+  only when the line asks for them; the step's recorded effect and its timing keep counts.
+  `calendar add` creates an event with no invitees; `calendar move` on an event with
+  invitees waits on the countdown, since they're told. No line deletes an event or invites
+  anyone: `calendar show` opens the event in Calendar for the user. "Undo that" takes back
+  only Morse's own last change, within 15 minutes, with no model asked; when the event has
+  invitees it waits on the same countdown. An E-number names only an event the same request
+  found, and a request stopped at the permission prompt changes nothing.
   The planner's lines are
   untrusted: a hostile page can inject instructions. The grammar (`Grammar.swift`) is strict
   and refuses anything it can't read exactly; `open` takes only an installed app's name, an
   http(s) address or a `mailto:` draft, never a path or another scheme from the planner.
+  `gmail search` and `gmail draft` never take an address from the planner: Morse builds a
+  `https://mail.google.com/mail/u/0/` address from the words (`GmailLink.swift`), with every
+  character but letters, digits and `-._~` percent-encoded, so nothing the planner writes adds
+  a parameter or leaves Gmail. A draft's recipients must be plain email addresses, at most 10,
+  its subject one line and its body at most 2,000 characters; longer is refused, never cut. No
+  line sends: the draft opens for the user to send, and a `done` after it waits for a new look,
+  so a Gmail sign-in page is never reported as a draft. The step's effect, its timing and the
+  live-test trace keep no words.
   For the app name Claude Code, Morse itself passes the fixed link `claude://code/new`
   to Claude Desktop by bundle ID, without any arguments (`Opener.swift`). A
   reply is cut at 40 lines or 16 KB; a refused step, or one planned before an `open` changed
   the screen, ends the reply and the run looks again. Nothing is read from, captured in or
   sent to a password manager's or Morse's window, and typing into a password field is
-  refused (checked on the focus right before typing). A single reply may fill multiple
+  refused (checked on the focus right before typing). While a system process has a password,
+  permission or Gatekeeper prompt on screen (`SystemPrompt.swift`, by the window's owner), a
+  pointer, key or control step is held; if the prompt stays about 5 seconds the run ends (at once when
+  a look finds a password prompt). This is
+  checked right before each step, so one that comes up as input is being sent can miss it. `open`
+  and calendar steps still run, and a prompt an app draws itself isn't recognized. A single reply may fill multiple
   fields. In Background mode, for plain text targeting an empty numbered field, Morse
   checks the original Accessibility handle for focus and emptiness, then checks its
   value after typing. A failed check discards the rest of that reply. In Background
@@ -659,12 +692,13 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   receives a new observation. The planner judges the outcome and can be wrong.
   A request that is only a press and one control's whole name skips the planner
   (`NamedPress.swift`): the words are the user's, but the name is matched against untrusted
-  labels, so a page can name its own control to match. Anything else in the window with that name,
-  or an incomplete read, sends the request to the planner. The press goes through the same gate,
+  labels, so a page can name its own control to match. The same words elsewhere in the window,
+  an incomplete read, or something else showing where the control is, send the request to the planner. The press goes through the same gate,
   and the run ends without a second observation.
   Each command still goes through the gate. Before every step that could commit (a
-  click or press on anything, Return, Space, Delete, a shortcut outside the everyday ones,
-  typing outside a text field or ending in a return), the safety gate (`SafetyGate.swift`)
+  click or press on anything but a click into a text field, Return outside a search field,
+  Space, Delete, a shortcut outside the everyday ones, typing outside a text field or ending
+  in a return outside a search field), the safety gate (`SafetyGate.swift`)
   reads what's under the point in the window that gets it, or focused, through Accessibility
   and asks the risk rules, then the decision model; a step either flags waits on a 3 s
   countdown in the pill or, with the card open, the last chat row. Clicking × cancels the action
@@ -674,7 +708,7 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   stops the request. In Drive mode, the user's input other than Esc (distinguished by
   `morseInputTag`) takes over. Drive's keys go only to the app worked in while it's in front, posted to its process so
   Morse's own hotkeys (Esc, its keys) never take one as the user's. Background mode posts
-  through the pinned, verified Cua Driver (ADR 0087); a lost answer after input ends the run
+  through the pinned, verified Cua Driver (ADR 0091); a lost answer after input ends the run
   and the input is never resent. Logs keep step names and milliseconds only.
 - *OpenRouter routing.* The account can allow Safety Retention even with `provider.zdr`.
   Morse intersects the model catalog with `/endpoints/zdr`, allowing only tags with

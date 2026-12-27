@@ -109,15 +109,7 @@ import Testing
         #expect(VisualRoute.context(history: [], request: "Explain the diagram", now: now) == .fresh)
     }
 
-    @Test func questionsAreAnsweredInsteadOfAskedBack() {
-        #expect(!AssistantIntent.clarify.asksFirst("Why is that one bigger?", context: .drawing))
-        #expect(!AssistantIntent.clarify.asksFirst("What was the point of it?", context: .expired))
-        for request in ["Go back to the diagram. Which one was down?", "Add up all four"] {
-            #expect(!AssistantIntent.clarify.asksFirst(request, context: .drawing))
-        }
-        for request in ["Move it", "Can you fix it?", "Add another one"] {
-            #expect(AssistantIntent.clarify.asksFirst(request, context: .expired))
-        }
+    @Test func anUnclearFollowUpToAnExpiredPictureStaysOne() {
         #expect(
             AssistantIntent.resolve(.followUp, text: "Say that again", context: .expired, prior: .clarify) == .followUp)
     }

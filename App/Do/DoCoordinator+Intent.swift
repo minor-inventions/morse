@@ -1,9 +1,41 @@
 import Foundation
+import MorseContext
+import MorseDo
 import MorseModels
+import MorseSearch
 import MorseShell
 import MorseVisuals
 
 extension DoCoordinator {
+    static func singleRequest(
+        _ task: String, answering: Bool, fromReply: Bool = false, planner: any Planner,
+        history: @autoclosure () -> [RecentDictations.Entry]
+    ) -> (text: String, local: Bool) {
+        if !answering {
+            if FileRequest.parse(task) != nil { return (task, true) }
+            if QuickCommand.parse(task) != nil { return (task, false) }
+        }
+        return (planner.task(task, withHistory: Chat.task(task, history: history(), fromReply: fromReply)), false)
+    }
+
+    /// The calendar for a request: none with `just do-suite --screen-only`, which measures the
+    /// same tasks on screen, for that launch only.
+    var appCalendar: CalendarDesk? {
+        #if DEBUG || LIVE_TEST
+            if model?.liveTestAlone == true { return nil }
+        #endif
+        // A launch argument arrives as the text "NO", which only `bool(forKey:)` reads.
+        let settings = AppDefaults.shared
+        return settings.object(forKey: "doAppControls") == nil || settings.bool(forKey: "doAppControls")
+            ? calendar : nil
+    }
+
+    /// Gmail in the browser for a request, unless app controls are off for this launch. The Mail
+    /// app open means it holds the user's mail: Gmail then only when the request names it.
+    var appGmail: GmailUse? {
+        appCalendar == nil ? nil : GmailUse.current()
+    }
+
     /// The active canvas already had a chance to consume a control command.
     func routeRequest(
         _ text: String, fromChat: Bool, model: AppModel, planner: any Planner,
@@ -44,11 +76,7 @@ extension DoCoordinator {
         }
         let requestedDrive = drive
         drive = false
-        choices = nil
-        lastSaid = nil
-        drawing = true
-        drawingRoute = nil
-        record = (Chat.Live(id: history.nextID, request: text, steps: []), nil)
+        guard let run = begin(.text, text, model: model) else { return false }
         let generation = model.assistant.selectionRevision
         session.answer(text) { [weak self, weak model] in
             guard let self, let model else { return "Stopped" }
@@ -65,92 +93,105 @@ extension DoCoordinator {
             }
             guard !Task.isCancelled, model.assistant.selectionRevision == generation,
                 model.recent.entries.first(where: \.isAssistant)?.id == history.entries.first(where: \.isAssistant)?.id
-            else { return "Stopped" }
+            else { return Self.unanswered }
             let decision = RequestRoute(intent, context: state, fromChat: fromChat)
-            record?.turn.requestRoute = decision
+            request?.note(route: decision, run: run)
             switch intent {
             case .local, .review, .act, .continueAction:
-                guard allowed() else { return "Check the focused field before asking again." }
-                drawing = false
+                guard allowed() else { return VisualSession.withheld }
                 drive = requestedDrive
-                start(text, released: released, fromChat: fromChat, resolved: decision)
+                start(text, released: released, fromChat: fromChat, resolved: decision, handing: run)
                 return "Stopped"
-            case .clarify where intent.asksFirst(text, context: state):
-                drawing = false
-                record?.turn.startsTask = true
-                return AssistantIntent.startsContentTurn(text)
-                    ? "Should I make this here in chat or in a specific app? Please include the request and destination."
-                    : "Do you mean the drawing or something on your Mac? Please name the target."
             case .answer, .followUp, .clarify:
                 if intent == .followUp && original == .explain && inline != nil {
                     return handoff(.explain, decision)
                 }
-                guard allowed() else { return "Check the focused field before asking again." }
+                // This can take a moment, so it comes before the last check on whether to send.
+                let apps = await knownApps.names()
+                guard !Task.isCancelled, request?.run == run, model.assistant.selectionRevision == generation else {
+                    return Self.unanswered
+                }
+                guard allowed() else { return VisualSession.withheld }
                 let exchange: AssistantReply.Exchange
                 do {
                     exchange = try await AssistantReply.converse(
                         text, planner: planner, history: history.entries, memory: model.memory(spoken: !fromChat),
-                        mayDraw: fromChat)
-                } catch { return "I couldn’t finish that answer. Please try again." }
+                        apps: apps, mayDraw: fromChat, spoken: !fromChat)
+                } catch { return Self.unanswered }
                 guard !Task.isCancelled, model.assistant.selectionRevision == generation, allowed() else {
-                    return "Stopped"
+                    return Self.unanswered
                 }
-                drawing = false
                 // A standalone question stays one when it turns into a look.
                 let followsUp = intent != .answer && state == .conversation
-                offered = Offers()
+                var offers = Offers()
                 if !exchange.change.isEmpty || exchange.recalled > 0 {
-                    offered.memory = (exchange.change, exchange.recalled)
+                    offers.memory = (exchange.change, exchange.recalled)
                 }
+                let words: String
+                let startsTask: Bool
                 switch exchange.reply {
-                case .text(let answer):
-                    record?.turn.startsTask = intent == .answer
-                    return answer
+                case .text(let answer): (words, startsTask) = (answer, intent == .answer)
                 case .illustrated(let answer, let drawing):
-                    record?.turn.startsTask = intent == .answer
-                    offered.drawing = (drawing, planner, allowed)
-                    return answer
+                    (words, startsTask) = (answer, intent == .answer)
+                    offers.drawing = drawing
                 case .offerLook:
-                    record?.turn.startsTask = !followsUp
-                    offeredLook = .init(question: text, before: intent)
-                    return AssistantReply.offer
+                    (words, startsTask) = (AssistantReply.offer, !followsUp)
+                    offers.look = .init(question: text, before: intent)
+                case .offerAct:
+                    // The click needs what came before: "the second one" says nothing by itself.
+                    (words, startsTask) = (AssistantReply.actOffer, !Chat.goesOn(history.entries))
+                    offers.look = .init(question: text, before: intent, acts: true)
+                case .act:
+                    drive = requestedDrive
+                    // The task goes with the conversation the reply saw: "yes" says nothing by itself.
+                    start(
+                        text, released: released, fromChat: fromChat,
+                        resolved: RequestRoute(
+                            Chat.goesOn(history.entries) ? .continueAction : .act, context: state,
+                            fromChat: fromChat, before: intent), fromReply: true, handing: run)
+                    return "Stopped"
                 case .look:
                     drive = requestedDrive
                     start(
                         text, released: released, fromChat: fromChat,
                         resolved: RequestRoute(.review, context: state, fromChat: fromChat, before: intent),
-                        followsUp: followsUp)
+                        followsUp: followsUp, handing: run)
                     return "Stopped"
                 }
+                if offers.look == nil { liveTrace()?.answered(words) } else { liveTrace()?.offered(words) }
+                request?.note(startsTask: startsTask, run: run)
+                return answered(words, wants: offers, run: run, planner: planner, allowed: allowed)
             case .draw, .edit:
                 return handoff(intent == .draw ? .draw : .edit, decision)
             }
             @MainActor func handoff(_ route: VisualRoute, _ choice: RequestRoute) -> String {
                 _ = self.renderVisual(
                     text, fromChat: fromChat, model: model, planner: planner,
-                    route: route, decision: choice, allowed: allowed)
+                    route: route, decision: choice, handing: run, allowed: allowed)
                 return "Stopped"
             }
         }
         return true
     }
 
-    /// The offered button: the same read-only look, now that the user has chosen it. It follows
+    /// The offered button: the same look or task, now that the user has chosen it. It follows
     /// the offer, whose own entry says whether anything before it belongs.
     func look(_ offer: Chat.Choices.Look) {
         guard AppDefaults.launch.acceptsInput, let model, takesRequests, !session.phase.isRunning,
             session.stoppingID == nil
         else { return }
         canvas.stopTour()
-        choices = nil
+        let button = offer.acts ? AssistantReply.actButton : AssistantReply.offerButton
         if let refused = ready(model, computer: false) {
-            session.couldNotStart(refused.line, detail: refused.detail)
+            _ = begin(.task, button, model: model, front: FrontApp.current())
+            refuse(refused)
             return refresh()
         }
         model.chatFollowsRun = true
         start(
-            AssistantReply.offerButton, released: .now, fromChat: true,
-            resolved: RequestRoute(.review, context: .conversation, fromChat: true, before: offer.before),
-            question: offer.question, followsUp: true)
+            button, released: .now, fromChat: true,
+            resolved: RequestRoute(
+                offer.acts ? .continueAction : .review, context: .conversation, fromChat: true, before: offer.before),
+            question: offer.question, followsUp: true, fromReply: offer.acts)
     }
 }

@@ -11,18 +11,17 @@ import Testing
 /// "Click Reply" with exactly one Reply on screen is pressed without asking the planner.
 @Suite struct NamedPressTests {
     private static func sight(_ controls: [(String, String?)], frames: [Int: CGRect] = [:]) -> Sight {
-        var sight = Sight(
+        Sight(
             app: "Mail", pid: 7, window: "Inbox", windowFrame: CGRect(x: 0, y: 0, width: 1000, height: 800),
             picture: .init(jpeg: Data([1]), geometry: AgentFixtures.geometry),
             controls: controls.enumerated().map { index, control in
-                AppControl(
-                    number: index + 1, role: control.0, label: control.1,
-                    title: control.1 == "Archive — Move to the archive" ? "Archive" : nil, value: nil,
+                var control = AppControl(
+                    number: index + 1, role: control.0, label: control.1, value: nil,
                     frame: frames[index + 1] ?? CGRect(x: 10, y: 20 * index + 10, width: 80, height: 18),
                     secure: control.0 == "secure text field")
+                if control.label == "Archive — Move to the archive" { control.title = "Archive" }
+                return control
             })
-        sight.readEveryControl = true
-        return sight
     }
 
     static let mail = sight([
@@ -54,7 +53,7 @@ import Testing
             "click remove", "click search", "click print", "click repl", "click new", "press delete", "press 5",
             "press return", "click reply and say thanks", "reply", "how do I click reply", "don't click reply",
             "click", "click the", "click a", "press option", "click on hold", "click the sign up button", "click notes",
-            "click the reply link", "open pricing", "click it", "", "click reply twice",
+            "click the reply link", "click sort by", "open pricing", "click it", "", "click reply twice",
         ])
     func leaves(request: String) {
         #expect(NamedPress.control(request, on: Self.mail) == nil, "\(request)")
@@ -68,7 +67,7 @@ import Testing
         let sliver = Self.sight([("button", "OK")], frames: [1: CGRect(x: 10, y: 799, width: 80, height: 1)])
         #expect(NamedPress.control("click ok", on: sliver) == nil)
         var partial = Self.sight([("button", "OK")])
-        partial.readEveryControl = false
+        partial.partial = true
         #expect(NamedPress.control("click ok", on: partial) == nil)
         var behind = Self.sight([("button", "OK")])
         behind.front = "Finder"
@@ -84,6 +83,45 @@ import Testing
         #expect(NamedPress.control("click ok", on: Self.sight([("button", "OK"), ("link", "OK")])) == nil)
     }
 
+    @Test("A name too long to be read whole is the planner's")
+    func clipped() {
+        let long = "Quarterly report " + String(repeating: "x", count: 62) + "…"
+        #expect(NamedPress.control("click " + long, on: Self.sight([("button", long)])) == nil)
+        let fits = String(long.dropFirst().dropLast())
+        #expect(NamedPress.control("click " + fits, on: Self.sight([("button", fits)])) != nil)
+    }
+
+    @Test("A press that may have landed leaves the planner where the user was, and what changed")
+    func unsure() async throws {
+        struct Unsure: CommandExecutor {
+            var isLive: Bool { true }
+            var reachesBehind: Bool { true }
+            func shows(_ number: Int, on observation: Sight) async throws -> Bool { true }
+            func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
+                if case .pressControl = command { throw StepRefusal("may have been pressed", inputPosted: true) }
+                return "ran"
+            }
+        }
+        final class Closing: Observer {
+            let looks = Mutex(0)
+            func observe() async throws -> Sight {
+                let first = looks.withLock { looks in
+                    defer { looks += 1 }
+                    return looks == 0
+                }
+                var sight = NamedPressTests.sight([("button", first ? "Close" : "Lists")])
+                sight.window = first ? "Shop" : "Home"
+                return sight
+            }
+        }
+        let planner = ScriptedPlanner(pieces: ["done\n"])
+        _ = try await AgentRun(task: "click close", planner: planner, observer: Closing(), executor: Unsure()).run {
+            _ in
+        }
+        let told = planner.asked.withLock { $0.first?.text } ?? ""
+        #expect(told.contains(#"asked in Mail, window "Shop""#) && told.contains(#"appeared: button "Lists""#))
+    }
+
     @Test("A name that is also another control's value is two")
     func shownElsewhere() {
         var sight = Self.sight([("button", "Name")])
@@ -94,11 +132,25 @@ import Testing
         #expect(NamedPress.control("click name", on: sight) == nil)
     }
 
+    @Test("The same words elsewhere in the window are two; the button's own text isn't")
+    func written() {
+        var sight = Self.sight([("button", "Archive")])
+        sight.words = [.init("Archive", frame: CGRect(x: 30, y: 12, width: 40, height: 14))]
+        #expect(NamedPress.control("click archive", on: sight)?.number == 1)
+        sight.words.append(.init("Archive", frame: CGRect(x: 300, y: 12, width: 40, height: 14)))
+        #expect(NamedPress.control("click archive", on: sight) == nil)
+    }
+
     private final class Hands: CommandExecutor {
         let ran = Mutex<[AgentCommand]>([])
-        let refuses: Bool
+        let refuses: Bool, answersOnly: Bool, covered: Bool
         var isLive: Bool { true }
-        init(refuses: Bool = false) { self.refuses = refuses }
+        var reachesBehind: Bool { true }
+        init(refuses: Bool = false, answersOnly: Bool = false, covered: Bool = false) {
+            (self.refuses, self.answersOnly, self.covered) = (refuses, answersOnly, covered)
+        }
+
+        func shows(_ number: Int, on observation: Sight) async throws -> Bool { !covered }
 
         func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
             if refuses, case .pressControl = command { throw StepRefusal("#1 changed since the picture: look again") }
@@ -158,13 +210,15 @@ import Testing
         #expect(planner.asked.withLock { $0.map { $0.text.contains("press #1 (refused") } } == [true])
     }
 
-    @Test("Runs without shortcuts, and read-only looks, always ask the planner")
+    @Test("Runs without shortcuts, questions, and a control under something else always ask the planner")
     func off() async throws {
-        for (quick, readOnly) in [(false, false), (true, true)] {
-            let (hands, planner) = (Hands(), ScriptedPlanner(pieces: ["done\n"]))
+        let runs = [(false, false, false), (true, true, false), (true, false, true)]
+        for (quick, answersOnly, covered) in runs {
+            let hands = Hands(answersOnly: answersOnly, covered: covered)
+            let planner = ScriptedPlanner(pieces: ["done\n"])
             let run = AgentRun(
                 task: "click reply", planner: planner, observer: FixedObserver(Self.mail),
-                executor: readOnly ? ReviewExecutor(hands) : hands, quick: quick)
+                executor: hands, quick: quick)
             _ = try await run.run { _ in }
             #expect(planner.asked.withLock { $0.count } == 1)
             #expect(!hands.ran.withLock { $0.contains(.pressControl(1)) })

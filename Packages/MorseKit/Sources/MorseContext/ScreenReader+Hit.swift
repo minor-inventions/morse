@@ -36,48 +36,19 @@ extension ScreenReader {
         AXUIElementSetMessagingTimeout(app, 0.05)
         var found: AXUIElement?
         guard AXUIElementCopyElementAtPosition(app, Float(point.x), Float(point.y), &found) == .success,
-            let found = found.map({ quick($0) }), let (role, secure) = kind(of: found)
+            let found = found.map({ quick($0) }), let (role, secure) = pressed(found)
         else { return nil }
         let window = title(of: found)
         guard !secure else { return Hit(role: kAXSecureTextFieldSubrole, label: "", window: window, pid: pid) }
         var naming = Naming(role: role, name: name(of: found, role: role), window: window, pid: pid)
         var node = element(found, kAXParentAttribute).map({ quick($0) })
         for _ in 0..<3 where !naming.done {
-            guard let current = node, let (role, secure) = kind(of: current) else { break }
+            guard let current = node, let (role, secure) = pressed(current) else { break }
             if secure { return Hit(role: kAXSecureTextFieldSubrole, label: "", window: window, pid: pid) }
             naming.parent(role: role, name: name(of: current, role: role))
             node = element(current, kAXParentAttribute).map({ quick($0) })
         }
         return naming.hit
-    }
-
-    /// Whether a click at `point` reaches `target`: it, or something inside it that isn't a control
-    /// of its own, is what the app finds there. A banner over it, a Delete button in a card, or an
-    /// answer about what's around it, is a no.
-    ///
-    /// Chrome answers the first question about a point with a guess, which said yes for a button
-    /// under a fixed header, and starts the real test (done 5–22 ms later, measured), so the
-    /// second answer counts. That one is still a guess when what's on top draws outside its own box.
-    package static func reaches(_ target: AXUIElement, at point: CGPoint, pid: Int32) async throws -> Bool {
-        _ = finds(target, at: point, pid: pid)
-        try await Task.sleep(for: .milliseconds(100))
-        return finds(target, at: point, pid: pid)
-    }
-
-    private static func finds(_ target: AXUIElement, at point: CGPoint, pid: Int32) -> Bool {
-        var found: AXUIElement?
-        guard
-            AXUIElementCopyElementAtPosition(
-                quick(AXUIElementCreateApplication(pid), within: 0.25), Float(point.x), Float(point.y), &found)
-                == .success
-        else { return false }
-        for _ in 0..<8 {
-            guard let current = found else { return false }
-            if CFEqual(current, target) { return true }
-            guard let (role, _) = kind(of: quick(current)), !AppControls.isControl(role) else { return false }
-            found = element(quick(current), kAXParentAttribute)
-        }
-        return false
     }
 
     /// Names a hit from the element under the point up through its parents. An icon or text
@@ -116,7 +87,16 @@ extension ScreenReader {
     ])
 
     /// Roles a click presses, whatever inside them it lands on.
-    static let pressable: Set<String> = ["AXButton", "AXLink", "AXMenuItem", "AXMenuButton", "AXPopUpButton"]
+    static let pressable: Set<String> = [
+        "AXButton", "AXLink", "AXMenuItem", "AXMenuButton", "AXPopUpButton", "AXCheckBox", "AXRadioButton", "AXSwitch",
+    ]
+
+    /// `kind`, with a switch told from a checkbox: macOS and Chrome give one the checkbox's role.
+    private static func pressed(_ element: AXUIElement) -> (role: String, secure: Bool)? {
+        guard let found = kind(of: element) else { return nil }
+        let isSwitch = found.role == "AXCheckBox" && string(element, kAXSubroleAttribute) == "AXSwitch"
+        return isSwitch ? ("AXSwitch", found.secure) : found
+    }
 
     /// An element's name: its title or description, or for static text its value.
     private static func name(of element: AXUIElement, role: String) -> String? {
@@ -140,7 +120,7 @@ extension ScreenReader {
         guard AXIsProcessTrusted(), pid != getpid() else { return nil }
         let app = quick(AXUIElementCreateApplication(pid), within: 0.25)
         guard let focused = element(app, kAXFocusedUIElementAttribute).map({ quick($0, within: 0.25) }),
-            let (role, secure) = kind(of: focused)
+            let (role, secure) = pressed(focused)
         else { return nil }
         let window = title(of: focused)
         let label =
@@ -181,5 +161,43 @@ extension ScreenReader {
             AXValueGetValue(selected as! AXValue, .cfRange, &range)  // Checked by type ID above.
         else { return false }
         return range.location == 0 && range.length >= length
+    }
+    /// Where the caret is in the focused field of the app with `pid`, for the companion
+    /// cursor to park beside: global points, top-left origin. Reads the selection's place
+    /// only, never the text. `secure` is true for a password field, whose caret isn't read.
+    public static func caret(pid: Int32) -> (secure: Bool, caret: CGRect?) {
+        guard AXIsProcessTrusted(), pid != getpid() else { return (false, nil) }
+        let app = quick(AXUIElementCreateApplication(pid), within: 0.1)
+        guard let focused = element(app, kAXFocusedUIElementAttribute).map({ quick($0, within: 0.1) }),
+            let (_, secure) = kind(of: focused)
+        else { return (false, nil) }
+        if secure { return (true, nil) }
+        var selected: CFTypeRef?
+        var range = CFRange()
+        guard AXUIElementCopyAttributeValue(focused, kAXSelectedTextRangeAttribute as CFString, &selected) == .success,
+            let selected, CFGetTypeID(selected) == AXValueGetTypeID(),
+            AXValueGetValue(selected as! AXValue, .cfRange, &range)  // Checked by type ID above.
+        else { return (false, nil) }
+        // An empty range has no bounds in many apps: measure the character before it.
+        let tries =
+            [CFRange(location: range.location + range.length, length: 0)]
+            + (range.location + range.length > 0
+                ? [CFRange(location: range.location + range.length - 1, length: 1)] : [])
+        for var place in tries {
+            guard let value = AXValueCreate(.cfRange, &place) else { continue }
+            var bounds: CFTypeRef?
+            guard
+                AXUIElementCopyParameterizedAttributeValue(
+                    focused, kAXBoundsForRangeParameterizedAttribute as CFString, value, &bounds) == .success,
+                let bounds, CFGetTypeID(bounds) == AXValueGetTypeID()
+            else { continue }
+            var rect = CGRect.zero
+            // Checked by type ID above.
+            guard AXValueGetValue(bounds as! AXValue, .cgRect, &rect), rect.height > 0 else { continue }
+            // The character before the caret: the caret is at its trailing edge.
+            if place.length == 1 { rect = CGRect(x: rect.maxX, y: rect.minY, width: 1, height: rect.height) }
+            return (false, rect)
+        }
+        return (false, nil)
     }
 }

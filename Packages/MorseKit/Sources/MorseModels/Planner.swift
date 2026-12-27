@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import MorseChatGPT
 import MorseModelCore
@@ -12,12 +13,19 @@ public struct PlannerTurn: Sendable {
     public var frame: Data?
     /// Later user messages in this task, oldest first. Separate from screen content and steps.
     public var corrections: [String]
+    /// Told the request's size and how much of it the provider read from its prompt cache,
+    /// when the provider says. Counts only.
+    public var cache: (@Sendable (TokenCounts) -> Void)?
 
-    public init(instructions: String, text: String, frame: Data?, corrections: [String] = []) {
+    public init(
+        instructions: String, text: String, frame: Data?, corrections: [String] = [],
+        cache: (@Sendable (TokenCounts) -> Void)? = nil
+    ) {
         self.instructions = instructions
         self.text = text
         self.frame = frame
         self.corrections = corrections
+        self.cache = cache
     }
 
     func messages(_ content: [[String: Any]], textType: String) -> [[String: Any]] {
@@ -26,6 +34,25 @@ public struct PlannerTurn: Sendable {
             messages.append(["role": "user", "content": [["type": textType, "text": text]]])
         }
         return messages
+    }
+}
+
+/// One request's size in tokens, as the provider counted it.
+public struct TokenCounts: Sendable, Equatable {
+    /// The whole prompt: instructions, text and picture.
+    public var prompt: Int
+    /// The part of the prompt read from the cache.
+    public var cached: Int
+    /// What the model wrote, thinking included, when the provider says.
+    public var output: Int?
+    /// The part of `output` spent thinking, when the provider says.
+    public var thinking: Int?
+
+    public init(prompt: Int, cached: Int, output: Int? = nil, thinking: Int? = nil) {
+        self.prompt = prompt
+        self.cached = cached
+        self.output = output
+        self.thinking = thinking
     }
 }
 
@@ -177,13 +204,15 @@ struct ResponsesPlanner: Planner {
                     switch access {
                     case .key(let key):
                         let request = try request(turn, token: key)
-                        try await http.planResponse(request, reject: Self.rejectKeyed, separateParts: true) {
-                            output.yield($0)
-                        }
+                        try await http.planResponse(
+                            request, reject: Self.rejectKeyed, separateParts: true, usage: Self.usage(turn)
+                        ) { output.yield($0) }
                     case .plan(let id, let accounts, let renew):
                         try await accounts.withAccess(to: id, renew: renew) { token in
                             let request = try request(turn, token: token)
-                            try await http.planResponse(request, separateParts: true) { output.yield($0) }
+                            try await http.planResponse(request, separateParts: true, usage: Self.usage(turn)) {
+                                output.yield($0)
+                            }
                         }
                     }
                     output.finish()
@@ -202,6 +231,26 @@ struct ResponsesPlanner: Planner {
         }
     }
 
+    /// Requests that start the same way share a key, so OpenAI sends them to a server that
+    /// already holds that start in its prompt cache. Made from the fixed instructions alone:
+    /// nothing the user said or has on screen.
+    static func cacheKey(_ instructions: String) -> String {
+        let digest = SHA256.hash(data: Data(instructions.utf8))
+        return "morse-" + digest.prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func usage(_ turn: PlannerTurn) -> ([String: Any]) -> Void {
+        { counts in
+            guard let prompt = counts["input_tokens"] as? Int else { return }
+            let input = counts["input_tokens_details"] as? [String: Any]
+            let output = counts["output_tokens_details"] as? [String: Any]
+            turn.cache?(
+                TokenCounts(
+                    prompt: prompt, cached: input?["cached_tokens"] as? Int ?? 0,
+                    output: counts["output_tokens"] as? Int, thinking: output?["reasoning_tokens"] as? Int))
+        }
+    }
+
     /// ChatGPT effort is resolved when the planner is created. API keys also
     /// use the model catalog's low-latency defaults.
     func request(_ turn: PlannerTurn, token: String) throws -> URLRequest {
@@ -214,6 +263,7 @@ struct ResponsesPlanner: Planner {
         var body: [String: Any] = [
             "model": model, "instructions": turn.instructions,
             "input": turn.messages(content, textType: "input_text"), "store": false, "stream": true,
+            "prompt_cache_key": Self.cacheKey(turn.instructions),
         ]
         if let effort {
             body["reasoning"] = ["effort": effort.rawValue]
@@ -256,7 +306,8 @@ struct AnthropicPlanner: Planner {
     func plan(_ turn: PlannerTurn) -> AsyncThrowingStream<String, any Error> {
         http.streamText(
             AnthropicCleanup.endpoint, headers: ["x-api-key": key, "anthropic-version": "2026-10-21"],
-            body: body(turn), timeout: Planners.timeout(for: effort), event: Self.event, whole: Self.whole)
+            body: body(turn), timeout: Planners.timeout(for: effort), cache: turn.cache, event: Self.event,
+            whole: Self.whole)
     }
 
     /// Each streamed event's text. A reply stopped by the token limit is cut off (its last
@@ -266,6 +317,12 @@ struct AnthropicPlanner: Planner {
     @Sendable static func event(_ json: [String: Any]) throws -> StreamEvent? {
         let delta = json["delta"] as? [String: Any]
         switch json["type"] as? String {
+        case "message_start":
+            // The prompt's size is the uncached rest plus what was read from and written to the cache.
+            guard let usage = (json["message"] as? [String: Any])?["usage"] as? [String: Any] else { return nil }
+            let read = usage["cache_read_input_tokens"] as? Int ?? 0
+            let rest = (usage["input_tokens"] as? Int ?? 0) + (usage["cache_creation_input_tokens"] as? Int ?? 0)
+            return StreamEvent(cache: TokenCounts(prompt: rest + read, cached: read))
         case "content_block_start":
             let text = (json["content_block"] as? [String: Any])?["type"] as? String == "text"
             return text && (json["index"] as? Int ?? 0) > 0 ? StreamEvent(text: "\n") : nil
@@ -273,10 +330,11 @@ struct AnthropicPlanner: Planner {
             guard delta?["type"] as? String == "text_delta" else { return nil }
             return StreamEvent(text: delta?["text"] as? String ?? "")
         case "message_delta":
+            let output = (json["usage"] as? [String: Any])?["output_tokens"] as? Int
             switch delta?["stop_reason"] as? String {
             case "max_tokens": throw AssistantError.cutOff
             case "refusal": throw AssistantError.refused
-            default: return nil
+            default: return output.map { StreamEvent(cache: TokenCounts(prompt: 0, cached: 0, output: $0)) }
             }
         case "message_stop":
             return StreamEvent(ended: true)

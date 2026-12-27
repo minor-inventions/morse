@@ -233,4 +233,16 @@ import Testing
         }
         #expect(Chat.task("open maps", history: entries, now: now) == "open maps")
     }
+
+    @Test("A task a text reply chose keeps the conversation that reply saw")
+    func fromReply() {
+        let entries = history { recent in
+            recent.add("open gmail", app: "", at: now - 14 * 3600, answer: "Opened Gmail.", steps: [])
+            recent.add("what's Priya's number", app: "", at: now - 4000, answer: "555 0100", steps: [])
+            recent.add("is it raining", app: "", at: now - 3000, answer: "No.", steps: [], startsTask: true)
+        }
+        let task = Chat.task("text her that", history: entries, fromReply: true, now: now)
+        #expect(task.contains("555 0100") && !task.contains("gmail"))
+        #expect(Chat.goesOn(entries, now: now) && !Chat.goesOn(entries, now: now + 13 * 3600))
+    }
 }

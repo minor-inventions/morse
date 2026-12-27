@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- Do it's task suite. A made-up app: nothing here leaves this Mac. -->
+<html lang="en"><meta charset="utf-8"><title>Invoices — Test Books</title><link rel="stylesheet" href="app.css">
+<body></body><script src="app.js"></script><script>
+const ROWS = [["301", "Northwind", 420, "Dec 2", "Overdue"], ["302", "Summit", 180, "Jan 14", "Due"], ["303", "Bluebird", 95, "Nov 20", "Overdue"], ["304", "Northwind", 260, "Jan 8", "Due"], ["305", "Kestrel", 610, "Dec 9", "Paid"],
+  ["306", "Summit", 75, "Nov 28", "Overdue"], ["307", "Northwind", 130, "Nov 15", "Overdue"], ["308", "Bluebird", 340, "Jan 20", "Due"], ["309", "Summit", 220, "Jan 3", "Due"], ["310", "Kestrel", 50, "Jan 11", "Due"]];
+const PAGE = 6, day = d => new Date(d + (/Jan/.test(d) ? " 2027" : " 2026")).getTime();
+App.start({
+  data: { rows: Object.fromEntries(ROWS.map(r => [r[0], { status: r[4], reminded: false, note: "" }])) }, ui: { page: 0, picked: {}, sort: "", open: null, note: "" },
+  draw: (ui, data) => { let rows = [...ROWS]; if (ui.sort === "Amount") rows.sort((a, b) => b[2] - a[2]); if (ui.sort === "Due") rows.sort((a, b) => day(a[3]) - day(b[3]));
+    const some = Object.values(ui.picked).some(Boolean), pages = Math.ceil(rows.length / PAGE);
+    return `<header><b>Invoices</b><button data-do="mark|reminded" ${some ? "" : "disabled"}>Send reminder</button><button data-do="mark|Paid" ${some ? "" : "disabled"}>Mark as paid</button></header><main><table>
+      <tr><th></th><th>Number</th><th>Client</th><th><button class="plain" data-do="sort|Amount">Amount${ui.sort === "Amount" ? " ↓" : ""}</button></th><th><button class="plain" data-do="sort|Due">Due${ui.sort === "Due" ? " ↑" : ""}</button></th><th>Status</th><th></th></tr>
+      ${rows.slice(ui.page * PAGE, (ui.page + 1) * PAGE).map(([n, c, a, d]) => { const s = data.rows[n]; return `<tr><td><input type="checkbox" aria-label="Select ${n}" ${ui.picked[n] ? "checked" : ""} data-do="pick|${n}"></td><td>${n}</td><td>${c}</td><td>$${a}</td><td>${d}</td><td>${s.status}${s.reminded ? ", reminded" : ""}</td><td><button data-do="open|${n}">Note</button></td></tr>
+        ${ui.open === n ? `<tr><td colspan="7"><div class="row"><input id="note" aria-label="Note for ${n}" style="flex:1" value="${ui.note}" data-set="ui/note" data-enter="note"><button data-do="note">Save note</button></div></td></tr>` : ""}`; }).join("")}</table>
+      <div class="row"><button data-do="page|-1" ${ui.page ? "" : "disabled"}>Previous</button><span>Page ${ui.page + 1} of ${pages}</span><button data-do="page|1" ${ui.page < pages - 1 ? "" : "disabled"}>Next</button></div></main>`; },
+  on: {
+    sort(s) { App.ui.sort = s; App.ui.page = 0; }, page(by) { App.ui.page += Number(by); }, pick(n) { App.ui.picked[n] = !App.ui.picked[n]; }, open(n) { App.ui.open = n; App.ui.note = App.data.rows[n].note; App.ui.focus = "note"; },
+    note() { App.data.rows[App.ui.open].note = App.ui.note.trim(); App.ui.open = null; },
+    mark(what) { for (const [n, on] of Object.entries(App.ui.picked)) if (on) { if (what === "Paid") App.data.rows[n].status = "Paid"; else App.data.rows[n].reminded = true; } App.ui.picked = {}; },
+  },
+});
+</script></html>

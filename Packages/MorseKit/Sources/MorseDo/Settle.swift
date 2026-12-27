@@ -70,9 +70,45 @@ public enum Settle {
     }
 }
 
+extension Settle {
+    /// `wait MS`: true once the screen differs from `before` (the picture the planner planned
+    /// from) and has held still between two glances, before `cap`. False when it never changed,
+    /// or without glances (no Screen Recording, or a password in front): the timed pause decides.
+    /// A loading page that shows no change waits out its cap, as the planner asked.
+    public static func change(
+        from before: Glance?, clock: any Sleeper, cap: Duration, glance: () async -> Glance?
+    ) async -> Bool {
+        guard let before else { return false }
+        let start = clock.now
+        var last: Glance?
+        while clock.now - start < cap, !Task.isCancelled {
+            guard let next = await glance() else { return false }
+            if next.differs(from: before) {
+                if let last, !next.differs(from: last) { return true }
+                last = next
+            } else {
+                last = nil
+            }
+            let left = cap - (clock.now - start)
+            guard left > .zero else { return false }
+            do { try await clock.sleep(for: min(gap, left)) } catch { return false }
+        }
+        return false
+    }
+}
+
 extension MacObserver {
     public func settle(after seen: Sight) async {
         _ = await waitForChanges(after: seen)
+    }
+
+    public func changed(after seen: Sight, within cap: Duration) async -> Bool {
+        let point = seen.geometry.map { CGPoint(x: $0.display.midX, y: $0.display.midY) }
+        let before = seen.frame.flatMap(Glance.init(jpeg:))
+        return await Settle.change(from: before, clock: RealSleeper(), cap: cap) {
+            // Nothing is captured while a password shows, not even a glance.
+            (try? await check()) == nil ? nil : await Glance.take(showing: point)
+        }
     }
 
     /// Whether the window stream supplied the glances, for the live comparison.
@@ -100,16 +136,59 @@ extension MacObserver {
 }
 
 extension AgentRun {
-    /// A timed pause and the check for a stable screen can share the same time.
+    /// `wait MS` ends once the screen has changed from the picture and held still, or after MS,
+    /// whichever comes first; never before a settle that steps earlier in the reply still need.
     /// Only the pause runs through the executor. Never overlap two input commands.
     func perform(_ command: AgentCommand, on sight: Sight, tally: ReplyTally) async throws -> String {
-        guard case .wait = command, let target = tally.settleTarget(sight) else {
+        guard case .wait(let ms) = command, executor.isLive else {
             return try await executor.perform(command, on: sight)
         }
-        async let stable: Void = observer.settle(after: target)
-        let effect = try await executor.perform(command, on: sight)
-        await stable
-        try Task.checkCancellation()
-        return effect
+        let (executor, observer, pending) = (self.executor, self.observer, tally.settleTarget(sight))
+        let clock = ContinuousClock()
+        let start = clock.now
+        let (events, output) = AsyncStream<Waiting>.makeStream()
+        // Unstructured, so a glance or capture stuck past the wait can't hold it up.
+        let tasks = [
+            Task {
+                do { output.yield(.paused(try await executor.perform(command, on: sight))) } catch {
+                    output.yield(.failed(error))
+                }
+            },
+            Task { if await observer.changed(after: sight, within: .milliseconds(ms)) { output.yield(.changed) } },
+            Task {
+                if let pending { await observer.settle(after: pending) }
+                output.yield(.settled)
+            },
+        ]
+        return try await withTaskCancellationHandler {
+            defer {
+                tasks.forEach { $0.cancel() }
+                output.finish()
+            }
+            var settled = false
+            var ended: String?
+            for await event in events {
+                switch event {
+                case .failed(let error): throw error
+                case .settled: settled = true
+                case .paused(let effect): ended = ended ?? effect
+                case .changed:
+                    let took = Int(((clock.now - start) / .milliseconds(1)).rounded())
+                    ended = ended ?? "waited \(took) of \(ms) ms: the screen changed and settled"
+                }
+                if settled, let ended {
+                    try Task.checkCancellation()
+                    return ended
+                }
+            }
+            try Task.checkCancellation()
+            throw CancellationError()
+        } onCancel: {
+            tasks.forEach { $0.cancel() }
+        }
+    }
+
+    private enum Waiting: Sendable {
+        case paused(String), changed, settled, failed(any Error)
     }
 }

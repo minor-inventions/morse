@@ -17,6 +17,7 @@
             ("listening-words", .init(.listening("open gmail and reply on my way to Sam"))),
             ("thinking", .init(.thinking("open gmail and reply on my way to Sam"))),
             ("acting", .init(.acting("Opening mail.google.com"))),
+            ("drive", .init(.acting("Clicking Send"), driving: true)),
             ("escape", .init(.acting("Typing “on my way”"), escapeArmed: true)),
             (
                 "saying",

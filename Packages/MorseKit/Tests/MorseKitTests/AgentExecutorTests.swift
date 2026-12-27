@@ -7,7 +7,7 @@ import Testing
 @testable import MorseDo
 
 /// Input that's written down instead of posted.
-private final class RecordedInput: InputDriver, Sendable {
+final class RecordedInput: InputDriver, Sendable {
     let calls = Mutex<[String]>([])
 
     private func note(_ call: String) { calls.withLock { $0.append(call) } }
@@ -24,23 +24,15 @@ private final class RecordedInput: InputDriver, Sendable {
     func press(_ chord: KeyChord, pid: Int32?) async throws { note("press \(chord.written) to \(pid ?? -1)") }
 }
 
-private final class RecordedControls: ControlActing, Sendable {
+final class RecordedControls: ControlActing, Sendable {
     let calls = Mutex<[String]>([])
     let presses: Bool
     let sets: Bool
     let selects: Bool
     let holds: Bool
-    let reached: Bool
-    /// The user changes the request while the click is checked.
-    let corrects: Bool
 
-    init(
-        presses: Bool = true, sets: Bool = true, selects: Bool = false, holds: Bool = false, reached: Bool = true,
-        corrects: Bool = false
-    ) {
-        self.corrects = corrects
+    init(presses: Bool = true, sets: Bool = true, selects: Bool = false, holds: Bool = false) {
         self.presses = presses
-        self.reached = reached
         self.sets = sets
         self.selects = selects
         self.holds = holds
@@ -51,18 +43,13 @@ private final class RecordedControls: ControlActing, Sendable {
         return presses
     }
 
-    func reaches(_ number: Int, at point: CGPoint, in observation: Sight) async throws -> Bool {
-        if corrects { _ = RunReplies.current?.submit("no, the other one") }
-        return reached
-    }
-
     func focus(_ number: Int, in observation: Sight) async throws {
         calls.withLock { $0.append("focus #\(number)") }
     }
 
-    func set(_ number: Int, to text: String, in observation: Sight) async throws -> Bool {
+    func set(_ number: Int, to text: String, in observation: Sight) async throws -> SetOutcome {
         calls.withLock { $0.append("set #\(number) \(text)") }
-        return sets
+        return sets ? .kept : .refused
     }
 
     func selectAll(_ number: Int, in observation: Sight) async throws -> Bool {
@@ -101,7 +88,7 @@ final class FakeWorkspace: Workspace, Sendable {
 }
 
 /// The window list: by default one window of the app worked in, filling the display.
-private struct FakeWindows: WindowFinder {
+struct FakeWindows: WindowFinder {
     var windows = [CuaWindowRef(pid: 42, id: 1, bounds: CGRect(x: 0, y: 0, width: 2000, height: 1000))]
     /// Above the ordinary windows: menus, the Dock, panels.
     var above: [CuaWindowRef] = []
@@ -114,7 +101,7 @@ private struct FakeWindows: WindowFinder {
 }
 
 /// What has focus where keys go.
-private struct FocusTargets: TargetReader {
+struct FocusTargets: TargetReader {
     var focused: ScreenReader.Hit?
 
     func hit(at point: CGPoint) async -> ScreenReader.Hit? { nil }
@@ -133,21 +120,23 @@ private let password = AppControl(
 private let link = AppControl(
     number: 7, role: "link", label: "Inbox", value: nil, frame: CGRect(x: 10, y: 200, width: 40, height: 10))
 
-private func observation() -> Sight {
+func observation() -> Sight {
     Sight(
         app: "Mail", pid: 42, picture: Sight.Picture(jpeg: Data(), geometry: geometry),
         controls: [field, filled, password, link])
 }
 
 @Suite struct AgentExecutorTests {
-    private func executor(
+    func executor(
         _ input: RecordedInput, controls: RecordedControls = RecordedControls(),
         workspace: FakeWorkspace = FakeWorkspace(), windows: FakeWindows = FakeWindows(),
-        focused: ScreenReader.Hit? = nil, front: Int32? = 42
+        focused: ScreenReader.Hit? = nil, front: Int32? = 42,
+        prompted: @escaping @Sendable () -> Bool = { false },
+        pause: @escaping @Sendable () async throws -> Void = {}
     ) -> MacExecutor {
         MacExecutor(
             input: input, opener: Opener(workspace: workspace), controls: controls, windows: windows,
-            targets: FocusTargets(focused: focused), front: { front }, say: { _ in })
+            targets: FocusTargets(focused: focused), front: { front }, prompted: prompted, pause: pause, say: { _ in })
     }
 
     @Test("Nothing lands on a private window, in a password field, or (in Drive mode) in an app behind")
@@ -168,6 +157,14 @@ private func observation() -> Sight {
             _ = try await executor(input, focused: secret).perform(.type("hunter2"), on: observation())
         }
         await #expect(throws: StepRefusal("in Drive mode keys go to the app in front, and Mail isn't")) {
+            _ = try await executor(input, front: 7).perform(.type("hi"), on: observation())
+        }
+        // Into a field by number, it took focus first.
+        await #expect(
+            throws: StepRefusal(
+                "in Drive mode keys go to the app in front, and Mail isn't "
+                    + "(the focus or selection already changed in #2)", inputPosted: true, selectionOnly: true)
+        ) {
             _ = try await executor(input, front: 7).perform(.typeInto(2, "hi"), on: observation())
         }
         // A control that won't take a press isn't clicked through another app's window.
@@ -177,20 +174,6 @@ private func observation() -> Sight {
         await #expect(throws: StepRefusal("#7 doesn't take a press, and another window covers it")) {
             _ = try await executor(input, controls: RecordedControls(presses: false), windows: covered)
                 .perform(.pressControl(7), on: observation())
-        }
-        // Nor through a banner of its own page.
-        await #expect(
-            throws: StepRefusal("#7 doesn't take a press, and something may cover it: click what you see")
-        ) {
-            _ = try await executor(input, controls: RecordedControls(presses: false, reached: false))
-                .perform(.pressControl(7), on: observation())
-        }
-        // Nor once the user has said something else.
-        await #expect(throws: StepRefusal("the user changed the request")) {
-            try await RunReplies.$current.withValue(RunReplies()) {
-                _ = try await executor(input, controls: RecordedControls(presses: false, corrects: true))
-                    .perform(.pressControl(7), on: observation())
-            }
         }
         await #expect(throws: StepRefusal("#7 isn't a text field: press it, or type into a field")) {
             _ = try await executor(input).perform(.typeInto(7, " "), on: observation())

@@ -22,7 +22,7 @@ extension DoCoordinator {
         return computer ? computerReady(model) : nil
     }
 
-    /// `input` is false for a read-only look, which never needs the driver that clicks and types.
+    /// `input` is false for a question, whose answer may be on screen: without the driver it still looks.
     func computerReady(_ model: AppModel, input: Bool = true) -> Refusal? {
         if input, !drive, !CuaHelper.bundledVerified {
             model.diagnostics.signal(.assistant, .control, .unavailable)

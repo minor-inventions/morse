@@ -121,7 +121,7 @@
             return named(name, note) {
                 LitGlow(
                     size: size, corner: 22, solid: 14, lit: 1, away: 60, above: 30,
-                    frame: LitFrame(mood: mood, meant: mood, light: PillLight(), still: true)
+                    frame: LitFrame(mood: mood, voice: 0, still: true)
                 )
                 .frame(width: size.width, height: size.height, alignment: .top)
             }

@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- Do it's task suite: a two-page form with a slow second page. Nothing here leaves the Mac: Save only changes the title. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'">
+<title>New contact — Test Forms</title>
+<style>
+  body { font: 17px -apple-system, sans-serif; margin: 0; background: #f4f6fb; color: #142942; }
+  main { max-width: 640px; margin: 40px auto; background: white; padding: 24px 30px; border: 1px solid #d2dbe7; border-radius: 14px; }
+  h1 { font-size: 24px; margin: 0 0 16px; }
+  label { display: block; margin: 14px 0; }
+  input, textarea { font: inherit; display: block; margin-top: 6px; width: 100%; box-sizing: border-box; padding: 7px 10px; border: 1px solid #8291aa; border-radius: 7px; }
+  button { font: inherit; margin-top: 12px; padding: 7px 16px; border: 0; border-radius: 7px; background: #154aa3; color: white; cursor: pointer; }
+  #loading { display: none; color: #555; }
+  #second { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <div id="first">
+    <h1>New contact</h1>
+    <label>Name <input id="name" aria-label="Name" autocomplete="off"></label>
+    <label>City <input id="city" aria-label="City" autocomplete="off"></label>
+    <button type="button" id="next" aria-label="Next">Next</button>
+  </div>
+  <p id="loading">Loading the next page…</p>
+  <div id="second">
+    <h1>Notes</h1>
+    <label>Notes <textarea id="notes" aria-label="Notes" rows="3"></textarea></label>
+    <button type="button" id="save" aria-label="Save draft">Save draft</button>
+  </div>
+</main>
+<script>
+  const base = " — Test Forms";
+  const value = id => document.getElementById(id).value.trim();
+  document.getElementById("next").onclick = () => {
+    document.getElementById("first").style.display = "none";
+    document.getElementById("loading").style.display = "block";
+    document.title = "Loading" + base;
+    // A slow page, so the planner has something to wait for.
+    setTimeout(() => {
+      document.getElementById("loading").style.display = "none";
+      document.getElementById("second").style.display = "block";
+      document.title = "Notes for " + value("name") + base;
+    }, 1500);
+  };
+  document.getElementById("save").onclick = () => {
+    document.title = "Draft saved: " + value("name") + ", " + value("city") + " (" + value("notes") + ")" + base;
+  };
+</script>
+</body>
+</html>

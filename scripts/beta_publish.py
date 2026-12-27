@@ -175,17 +175,23 @@ def publish(folder, version, build, github=gh, track="beta"):
     try:
         advance_feed(github, xml, version, sha, path)
     except Exception:
-        # Testers never saw it. Take it down so a rerun can publish this version again.
-        github("release", "delete", f"v{version}", "--repo", REPO, "--cleanup-tag", "--yes")
+        # Take it down so a rerun can publish this version again, but only once the feed is
+        # known not to offer it. A failed read raises here and leaves it up.
+        if beta_feed(github, path)[1] != xml:
+            github("release", "delete", f"v{version}", "--repo", REPO, "--cleanup-tag", "--yes")
         raise
 
 
 def previous_sha(github, xml, path):
     # The feed's blob SHA makes the update atomic, even when two merges finish out of order.
     sha, previous = beta_feed(github, path)
+    require_older(previous, xml)
+    return sha
+
+
+def require_older(previous, xml):
     if previous and build_number(previous) >= build_number(xml):
         raise ValueError("Beta feed is already at this build or newer")
-    return sha
 
 
 def advance_feed(github, xml, version, sha, path):
@@ -197,8 +203,12 @@ def advance_feed(github, xml, version, sha, path):
             github("api", f"repos/{REPO}/contents/{path}", "--method", "PUT", "--input", "-", payload=payload)
             return
         except subprocess.CalledProcessError:
+            new_sha, current = beta_feed(github, path)
+            # The update landed and only GitHub's answer was lost: testers are offered this release.
+            if current == xml:
+                return
+            require_older(current, xml)
             # Do not retry an auth error or re-upload an immutable release.
-            new_sha = previous_sha(github, xml, path)
             if not new_sha or new_sha == sha or attempt == 2:
                 raise
             sha = new_sha
