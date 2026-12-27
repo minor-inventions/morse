@@ -26,6 +26,9 @@ actor FileIndex {
     let directory: URL
     let photos: (any PhotoLibrary)?
     private var reconciledScope: FileScope?
+    /// Projects read only in part since their last whole scan. A change macOS never reported could
+    /// still be missing from them, so LocalFiles scans them whole later.
+    private(set) var unchecked: Set<URL> = []
 
     init(directory: URL, photos: (any PhotoLibrary)?) {
         self.directory = directory
@@ -34,6 +37,7 @@ actor FileIndex {
 
     func clear() throws {
         reconciledScope = nil
+        unchecked = []
         for name in ["Files.sqlite", "Files.sqlite-journal", "Files.sqlite-wal", "Files.sqlite-shm"] {
             let file = directory.appending(path: name)
             if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
@@ -72,6 +76,7 @@ actor FileIndex {
         effectiveScope.photos = includePhotos
         let targets = try photosOnly ? [] : Self.changedRoots(events, scope: scope, db: db)
         let roots = targets.map(\.folder)
+        unchecked.formUnion(targets.compactMap(\.outermost))
         var previous: [String: (FileItem, Bool)] = [:]
         let partial = photosOnly || !events.isEmpty
         let untouched: Int
@@ -116,7 +121,7 @@ actor FileIndex {
         // Projects that contain a scanned folder, but weren't scanned themselves.
         var outer: Set<URL> = []
         var unavailable = false
-        for (root, project) in targets {
+        for (root, project, _) in targets {
             try Task.checkCancellation()
             guard scope.onSelectedVolume(root) else {
                 // Keep offline entries for the approved drive. Search revalidates the volume before display.
@@ -133,9 +138,16 @@ actor FileIndex {
                         unavailable = true; return true
                     })
             else { unavailable = true; continue }
-            var walk = FileWalk(root, files, scope)
-            while let item = try walk.next() {
-                let url = item.url
+            var next: URL? = root
+            while let url = next {
+                try Task.checkCancellation()
+                defer { next = (files.nextObject() as? URL)?.standardizedFileURL }
+                guard scope.allows(url), let values = FileTree.attributes(url), url == root || values.isVolume != true
+                else {
+                    if url != root && url.hasDirectoryPath { files.skipDescendants() }
+                    continue
+                }
+                let item = FileTree.item(url, values)
                 guard scanned.insert(url.path).inserted else { continue }
                 if item.kind == "project" { projects[item.id] = item.used }
                 if !item.isFolder && !projects.isEmpty {
@@ -216,6 +228,11 @@ actor FileIndex {
                 try db.updateUsage(project.path, max(FileTree.used(project), latest))
             }
         }
+        if events.isEmpty && !photosOnly {
+            unchecked = []
+        } else {
+            unchecked = unchecked.filter { project in !roots.contains { FileScope.contains($0, project) } }
+        }
         let total = scanned.count + untouched
         let work = pending.count + pictures.count
         if let encoder, work > 0 {
@@ -288,18 +305,21 @@ actor FileIndex {
         await report(unavailable ? .incomplete(total) : .ready(total))
     }
 
-    /// The folders to scan, each with the project that contains it. That project's activity date
-    /// depends on the folder, but its other files don't need a scan. Only enter directories an
-    /// earlier scan actually visited. Missing directories need their parent.
+    /// The folders to scan, each with the nearest and outermost projects that contain it. The nearest
+    /// one's activity date depends on the folder, but its other files don't need a scan. Only enter
+    /// directories an earlier scan actually visited. Missing directories need their parent.
     private static func changedRoots(_ events: Set<URL>, scope: FileScope, db: FileDatabase) throws
-        -> [(folder: URL, project: URL?)]
+        -> [(folder: URL, project: URL?, outermost: URL?)]
     {
-        if events.isEmpty { return scope.folders.map { ($0, nil) } }
-        var roots: [(folder: URL, project: URL?)] = []
+        // A URL kept between scans also keeps its first dates, so make new ones.
+        let folders = scope.folders.map { URL(fileURLWithPath: $0.path, isDirectory: true) }
+        if events.isEmpty { return folders.map { ($0, nil, nil) } }
+        var roots: [(folder: URL, project: URL?, outermost: URL?)] = []
         for event in events {
-            guard let root = scope.folders.first(where: { FileScope.contains($0, event) }) else { continue }
+            guard let root = folders.first(where: { FileScope.contains($0, event) }) else { continue }
             var target = root
             var project: URL?
+            var outermost: URL?
             let components = event.pathComponents.dropFirst(root.pathComponents.count)
             for part in components {
                 let child = target.appending(path: part, directoryHint: .isDirectory)
@@ -309,12 +329,15 @@ actor FileIndex {
                     // A folder that became a project, or stopped being one, changes who owns its files.
                     try isProject == (db.kind(at: target) == "project")
                 else { break }
-                if isProject { project = target }
+                if isProject {
+                    project = target
+                    outermost = outermost ?? target
+                }
                 target = child
             }
             if roots.contains(where: { FileScope.contains($0.folder, target) }) { continue }
             roots.removeAll { FileScope.contains(target, $0.folder) }
-            roots.append((target, project))
+            roots.append((target, project, outermost))
         }
         return roots
     }

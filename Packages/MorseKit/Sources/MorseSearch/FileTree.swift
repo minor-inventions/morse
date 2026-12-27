@@ -145,48 +145,7 @@ enum FileTree {
         return 0
     }
 
-    /// One request to Spotlight for many files. Asking for each file alone dominates a scan.
-    static func used(_ urls: [URL]) -> [Double] {
-        #if os(macOS)
-            return autoreleasepool {
-                let items = urls.isEmpty ? nil : MDItemsCreateWithURLs(nil, urls as CFArray) as? [Any]
-                guard let items, items.count == urls.count else { return urls.map { used($0) } }
-                // A deleted file, or one on a drive without Spotlight, is null here. Passing
-                // that null on to MDItemsCopyAttributes crashes the app.
-                let known = urls.indices.filter { !(items[$0] is NSNull) }
-                let rows =
-                    known.isEmpty
-                    ? nil : MDItemsCopyAttributes(known.map { items[$0] } as CFArray, [kMDItemLastUsedDate] as CFArray)
-                let dates = used(known.map { urls[$0] }, rows: rows as? [Any])
-                let found = Dictionary(uniqueKeysWithValues: zip(known, dates))
-                return urls.indices.map { found[$0] ?? used(urls[$0]) }
-            }
-        #else
-            return urls.map { used($0) }
-        #endif
-    }
-
-    #if os(macOS)
-        /// The header promises an array per file; macOS 26 returns a dictionary, without the key when there
-        /// is no date. Anything else, such as null for a file Spotlight can't read, is asked for alone.
-        static func used(_ urls: [URL], rows: [Any]?, alone: (URL) -> Double = { used($0) }) -> [Double] {
-            guard let rows, rows.count == urls.count else { return urls.map(alone) }
-            return zip(urls, rows).map { url, row in
-                let value: Any?
-                if let row = row as? [String: Any] {
-                    value = row[kMDItemLastUsedDate as String]
-                } else if let row = row as? [Any], row.count == 1 {
-                    value = row[0]
-                } else {
-                    return alone(url)
-                }
-                if value == nil || value is NSNull { return 0 }
-                return (value as? Date)?.timeIntervalSince1970 ?? alone(url)
-            }
-        }
-    #endif
-
-    static func item(_ url: URL, _ values: URLResourceValues, used date: Double? = nil) -> FileItem {
+    static func item(_ url: URL, _ values: URLResourceValues) -> FileItem {
         let kind: String
         if values.isDirectory == true {
             kind = isProject(url) ? "project" : "folder"
@@ -204,7 +163,7 @@ enum FileTree {
         }
         return FileItem(
             url: url, kind: kind, modified: values.contentModificationDate?.timeIntervalSince1970 ?? 0,
-            size: values.fileSize ?? 0, used: date ?? used(url))
+            size: values.fileSize ?? 0, used: used(url))
     }
 
     /// Bounded text extraction. Don't run Quick Look, start other apps or follow links in documents.
@@ -235,43 +194,5 @@ enum FileTree {
             #endif
         }
         return String(decoding: data, as: UTF8.self)
-    }
-}
-
-/// The allowed items in one folder tree, parents first. Reads ahead in batches, so Spotlight
-/// answers for many files at once.
-struct FileWalk {
-    private let root: URL
-    private let files: FileManager.DirectoryEnumerator
-    private let scope: FileScope
-    private var upcoming: URL?
-    private var batch: ArraySlice<(url: URL, values: URLResourceValues, used: Double)> = []
-
-    init(_ root: URL, _ files: FileManager.DirectoryEnumerator, _ scope: FileScope) {
-        self.root = root
-        self.files = files
-        self.scope = scope
-        upcoming = root
-    }
-
-    mutating func next() throws -> FileItem? {
-        try Task.checkCancellation()
-        if batch.isEmpty { try fill() }
-        guard let file = batch.popFirst() else { return nil }
-        return FileTree.item(file.url, file.values, used: file.used)
-    }
-
-    private mutating func fill() throws {
-        var found: [(url: URL, values: URLResourceValues)] = []
-        while found.count < 64, let url = upcoming {
-            try Task.checkCancellation()
-            if scope.allows(url), let values = FileTree.attributes(url), url == root || values.isVolume != true {
-                found.append((url, values))
-            } else if url != root && url.hasDirectoryPath {
-                files.skipDescendants()
-            }
-            upcoming = (files.nextObject() as? URL)?.standardizedFileURL
-        }
-        batch = zip(found, FileTree.used(found.map(\.url))).map { ($0.url, $0.values, $1) }[...]
     }
 }

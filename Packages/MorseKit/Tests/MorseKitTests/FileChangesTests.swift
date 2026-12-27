@@ -1,5 +1,4 @@
 #if os(macOS)
-    import CoreServices
     import Foundation
     import SQLite3
     import Synchronization
@@ -122,7 +121,7 @@
                 try await index.scan(scope, encoder: Self.encoder, events: events, photosOnly: false) { _ in }
                 let fresh = store.url.appending(path: "Fresh\(round)")
                 try await FileIndex(directory: fresh, photos: nil)
-                    .scan(scope, encoder: Self.encoder, photosOnly: false) { _ in }
+                    .scan(self.scope(), encoder: Self.encoder, photosOnly: false) { _ in }
                 try #require(
                     try contents(live) == contents(fresh), "seed \(seed), round \(round): \(events.map(\.path))")
                 try files.removeItem(at: fresh)
@@ -177,29 +176,46 @@
             #expect(try await files.search("marigold").map(\.url.lastPathComponent) == ["Main.md"])
         }
 
-        @Test("A file deleted before Spotlight is asked doesn't crash the batch or shift its neighbors' dates")
-        func deletedInBatch() throws {
-            let there = try (0..<3).map { try store.write("Docs/\($0).md") }
-            let urls = there.flatMap { [$0, $0.appendingPathExtension("gone")] }
-            #expect(FileTree.used(urls) == urls.map { FileTree.used($0) })
-            #expect(FileTree.used([there[0].appendingPathExtension("gone")]) == [0])
-        }
-
-        @Test("Spotlight's batched dates are read in both row shapes, and asked for one by one otherwise")
-        func batchedDates() {
-            let urls = (0..<6).map { URL(fileURLWithPath: "/\($0)") }
-            let name = kMDItemLastUsedDate as String
-            let date = Date(timeIntervalSince1970: 5)
-            let rows: [Any] = [[name: date], [String: Any](), [date], [NSNull()], NSNull(), [name: "odd"]]
-            let alone = Mutex<[URL]>([])
-            func ask(_ url: URL) -> Double {
-                alone.withLock { $0.append(url) }
-                return 9
+        @Test("A change macOS never reported is found by a later scan of the whole project, at most once an hour")
+        @MainActor func missedEvent() async throws {
+            try store.write("Docs/App/Package.swift")
+            try store.write("Docs/App/Nested/go.mod")
+            try store.write("Docs/App/Nested/Sources/Main.md", "one")
+            try store.write("Docs/App/Notes/Plan.md", "before")
+            try store.write("Docs/Loose/List.md", "one")
+            let files = LocalFiles(directory: store.url.appending(path: "Index"), photos: nil)
+            files.recheckDelay = (quiet: .seconds(7200), apart: .seconds(3600))
+            files.add(docs)
+            await files.wait()
+            #expect(files.recheck == nil)
+            func save(_ folder: String, _ text: String) async throws {
+                try store.write("Docs/\(folder)/New.md", text)
+                files.changed([docs.appending(path: folder, directoryHint: .isDirectory)])
+                await files.wait()
             }
-            #expect(FileTree.used(urls, rows: rows, alone: ask) == [5, 0, 5, 0, 9, 9])
-            #expect(alone.withLock { $0 } == Array(urls.suffix(2)))
-            #expect(FileTree.used(urls, rows: nil, alone: ask) == Array(repeating: 9, count: 6))
-            #expect(FileTree.used(urls, rows: [], alone: ask) == Array(repeating: 9, count: 6))
+            try await save("Loose", "two")
+            #expect(files.recheck == nil)
+
+            // Nobody reports this one. It's in the outer project, and the saves are in the nested one.
+            try store.write("Docs/App/Notes/Plan.md", "marigold")
+            try await save("App/Nested/Sources", "two")
+            let due = try #require(files.recheck?.due)
+            try await save("App/Nested/Sources", "three")
+            #expect(files.recheck?.due == due, "steady saves must not postpone the check")
+            #expect(try await files.search("marigold").isEmpty)
+
+            files.recheckDelay.quiet = .zero
+            try await save("App/Nested/Sources", "four")
+            await files.recheck?.task.value
+            await files.wait()
+            #expect(try await files.search("marigold").map(\.url.lastPathComponent) == ["Plan.md"])
+            #expect(files.recheck == nil)
+
+            try await save("App/Nested/Sources", "five")
+            #expect(try #require(files.recheck?.due) > .now + .seconds(3500))
+            files.togglePause()
+            await files.wait()
+            #expect(files.recheck == nil)
         }
     }
 #endif

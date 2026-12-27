@@ -50,6 +50,14 @@ public final class LocalFiles {
     private var encoder: FileEncoder?
     private var work: Task<Void, Never>?
 
+    /// Saves inside a project scan only their folder. Once saves pause, and at most once per `apart`,
+    /// the whole project is scanned in case macOS missed an event. Steady saves can't postpone it
+    /// past `apart`. The clock runs during sleep, so an overdue check starts on wake.
+    @ObservationIgnored var recheckDelay = (quiet: Duration.seconds(120), apart: Duration.seconds(3600))
+    @ObservationIgnored private(set) var recheck: (task: Task<Void, Never>, due: ContinuousClock.Instant)?
+    @ObservationIgnored private var recheckNeeded: ContinuousClock.Instant?
+    @ObservationIgnored private var lastRecheck: ContinuousClock.Instant?
+
     public convenience init(directory: URL) {
         #if os(macOS)
             self.init(directory: directory, photos: SystemPhotos())
@@ -247,6 +255,8 @@ public final class LocalFiles {
     private func schedule(events: Set<URL>, photosOnly: Bool = false) {
         pendingPhotos = false
         pending.removeAll()
+        recheck?.task.cancel()
+        recheck = nil
         let prior = work
         prior?.cancel()
         // Keep the predecessor chain intact even during a rapid off/on or clear.
@@ -270,8 +280,29 @@ public final class LocalFiles {
                 self.schedule(events: [], photosOnly: self.pending.isEmpty)
             } else if !self.pending.isEmpty {
                 self.schedule(events: self.pending)
+            } else {
+                await self.scheduleRecheck()
             }
         }
+    }
+
+    private func scheduleRecheck() async {
+        let projects = await store.unchecked
+        guard !Task.isCancelled, work == nil, enabled, !paused else { return }
+        guard !projects.isEmpty else { recheckNeeded = nil; return }
+        let now = ContinuousClock.now
+        let needed = recheckNeeded ?? now
+        recheckNeeded = needed
+        var due = min(now + recheckDelay.quiet, needed + recheckDelay.apart)
+        if let lastRecheck { due = max(due, lastRecheck + recheckDelay.apart) }
+        let task = Task(priority: .utility) { [weak self] in
+            try? await Task.sleep(until: due, clock: .continuous)
+            guard !Task.isCancelled, let self, self.work == nil else { return }
+            self.lastRecheck = .now
+            self.recheckNeeded = nil
+            self.schedule(events: projects)
+        }
+        recheck = (task, due)
     }
 
     private func report(_ update: Status) {
