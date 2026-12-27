@@ -10,20 +10,6 @@ extension EnvironmentValues {
     }
 }
 
-/// Group neighboring controls into one sampling pass. Keep a gap between
-/// independent actions so their outlines stay distinct at rest.
-struct AssistantGlassGroup<Content: View>: View {
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        if #available(macOS 26, *) {
-            GlassEffectContainer(spacing: 6) { content }
-        } else {
-            content
-        }
-    }
-}
-
 extension View {
     func assistantGlass<S: InsettableShape>(in shape: S, tint: Color? = nil, interactive: Bool = false) -> some View {
         modifier(AssistantSurface(shape: shape, tint: tint, interactive: interactive))
