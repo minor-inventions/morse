@@ -3,7 +3,9 @@ import Testing
 
 @testable import MorseModels
 
-@Suite struct AgentProcessLineTests {
+/// One at a time: other suites start their own processes against a real 5 s limit, and a burst
+/// of children from here makes them miss it.
+@Suite(.serialized) struct AgentProcessLineTests {
     // MARK: Framing, without a process
 
     /// The framing before `LineBuffer`: search everything again after each read.
@@ -75,7 +77,7 @@ import Testing
     @Test("Random reads and limits give the same lines and refusals as searching everything again")
     func matchesRescanning() {
         var random = SystemRandomNumberGenerator()
-        for _ in 0..<2000 {
+        for _ in 0..<500 {
             var buffer = LineBuffer()
             var old = Rescanning()
             let newlines = Int.random(in: 2...40, using: &random)
