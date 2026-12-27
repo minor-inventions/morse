@@ -36,8 +36,8 @@ public enum MeaningGuard {
     /// What `cleaned` changed about the meaning of `said`, or nil if it kept it.
     public static func change(from said: String, to cleaned: String, in place: Place = .prose) -> Change? {
         let corrected = CleanupGate.signals(in: said).contains(.correction)
-        let saidNumbers = numbers(in: said)
-        let cleanedNumbers = numbers(in: cleaned)
+        guard let saidNumbers = checkedNumbers(in: said), let cleanedNumbers = checkedNumbers(in: cleaned)
+        else { return .numbers }
         if !cleanedNumbers.isSubset(of: saidNumbers) { return .numbers }
         if !corrected, cleanedNumbers != saidNumbers { return .numbers }
         let saidNots = negations(in: said)
@@ -157,23 +157,32 @@ public enum MeaningGuard {
         return (tokens, forbidden)
     }
 
-    /// Every number in `text`, by value: digits, ordinals and number words.
+    /// For number-word recognition only. Edit validation must reject overflow via checkedNumbers.
     static func numbers(in text: String) -> Set<Decimal> {
-        Set(orderedNumbers(in: text))
+        checkedNumbers(in: text) ?? []
     }
 
-    static func orderedNumbers(in text: String) -> [Decimal] {
+    static func checkedNumbers(in text: String) -> Set<Decimal>? {
+        orderedNumbers(in: text).map { Set($0) }
+    }
+
+    /// Nil means a spoken value overflowed, so even matching edits cannot be verified.
+    static func orderedNumbers(in text: String) -> [Decimal]? {
+        try? parseNumbers(in: text)
+    }
+
+    private static func parseNumbers(in text: String) throws -> [Decimal] {
         var found = [Decimal]()
         var spoken = SpokenNumber()
         for token in tokens(text) {
-            if let value = spoken.add(token) {
+            if let value = try spoken.add(token) {
                 if let finished = value { found.append(finished) }
                 continue
             }
-            if let value = spoken.finish() { found.append(value) }
+            if let value = try spoken.finish() { found.append(value) }
             found.append(contentsOf: written(token))
         }
-        if let value = spoken.finish() { found.append(value) }
+        if let value = try spoken.finish() { found.append(value) }
         return found
     }
 
@@ -262,19 +271,19 @@ private struct SpokenNumber {
 
     /// Nil if `word` isn't part of a spoken number. Otherwise `.some`, holding
     /// a number that `word` ended by starting the next one, if it did.
-    mutating func add(_ word: String) -> Decimal?? {
+    mutating func add(_ word: String) throws -> Decimal?? {
         if let unit = MeaningGuard.units[word] {
             // "five six" is two numbers; "twenty five" is one.
-            let ended = started && (lastWasUnit || (current % 100 != 0 && !lastWasTen)) ? finish() : nil
-            current += unit
+            let ended = started && (lastWasUnit || (current % 100 != 0 && !lastWasTen)) ? try finish() : nil
+            current = try checked(current.addingReportingOverflow(unit))
             started = true
             lastWasTen = false
             lastWasUnit = true
             return .some(ended)
         }
         if let ten = MeaningGuard.tens[word] {
-            let ended = started && (lastWasTen || lastWasUnit || current % 100 != 0) ? finish() : nil
-            current += ten
+            let ended = started && (lastWasTen || lastWasUnit || current % 100 != 0) ? try finish() : nil
+            current = try checked(current.addingReportingOverflow(ten))
             started = true
             lastWasTen = true
             lastWasUnit = false
@@ -282,10 +291,11 @@ private struct SpokenNumber {
         }
         if let scale = MeaningGuard.scales[word] {
             if !started { current = 1 }
+            let scaled = try checked(current.multipliedReportingOverflow(by: scale))
             if scale == 100 {
-                current *= scale
+                current = scaled
             } else {
-                total += current * scale
+                total = try checked(total.addingReportingOverflow(scaled))
                 current = 0
             }
             started = true
@@ -297,8 +307,16 @@ private struct SpokenNumber {
     }
 
     /// The number read so far, if any, and starts again.
-    mutating func finish() -> Decimal? {
+    mutating func finish() throws -> Decimal? {
         defer { self = SpokenNumber() }
-        return started ? Decimal(total + current) : nil
+        guard started else { return nil }
+        return Decimal(try checked(total.addingReportingOverflow(current)))
+    }
+
+    private struct Overflow: Error {}
+
+    private func checked(_ result: (partialValue: Int, overflow: Bool)) throws -> Int {
+        guard !result.overflow else { throw Overflow() }
+        return result.partialValue
     }
 }
