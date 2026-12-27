@@ -77,11 +77,17 @@ package enum NamedPress {
         if polite { words.removeLast() }
         guard let verb = words.first, verbs.contains(verb) else { return nil }
         words.removeFirst()
-        let instruction = request.lowercased().replacing(/["“][^"”]+["”]/, with: "label")
-        guard !instruction.contains(/\b(?:then|twice|three times)\b/),
-            !instruction.contains(
+        let instruction = request.lowercased().replacing(/\s(?:["“][^"”]+["”]|‘[^’]+’|'[^']+')/, with: " label")
+        // “Save and Close button” names one control. A second instruction outside the name still counts.
+        let compound = instruction.firstMatch(
+            of:
                 /\band\s+(?:click|press|tap|hit|type|send|say|write|open|paste|choose|select|scroll|enter|reply|tell|wait|close)\b/
-            )
+        )
+        guard !instruction.contains(/\b(?:then|twice|three times)\b/),
+            compound.map({ match in
+                let tail = Self.words(String(instruction[match.range.upperBound...]))
+                return tail.count == 1 && kinds[tail[0]] != nil
+            }) ?? true
         else { return nil }
         var names = [words]
         for filler in ["on", "the"] where words.count > 1 && words[0] == filler {
@@ -108,6 +114,10 @@ package enum NamedPress {
 
     private static func isKey(_ words: [String]) -> Bool {
         var parts = words[...]
+        if parts.last == "key" { parts = parts.dropLast() }
+        if parts.last == "arrow", let direction = parts.dropLast().last, KeyCodes.aliases["arrow" + direction] != nil {
+            parts = parts.dropLast()
+        }
         var modifiers: [String] = []
         while let first = parts.first, KeyCodes.modifiers[first] != nil {
             modifiers.append(parts.removeFirst())

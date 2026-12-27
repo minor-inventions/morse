@@ -176,7 +176,8 @@ import Testing
         }
         #expect(choices.isEmpty && workspace.opened.withLock { $0.isEmpty })
         var request = Chat.Request(.task, task, id: 1, generation: 1)
-        let save = try #require(request.follow(.finished(question), cardOpen: true))
+        let followed = request.follow(.finished(question), cardOpen: true)
+        let save = try #require(followed)
         var history = RecentDictations()
         _ = save.add(to: &history)
         let next = Chat.task("Tell me more", history: history.entries)

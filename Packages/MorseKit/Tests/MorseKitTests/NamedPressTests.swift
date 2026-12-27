@@ -181,6 +181,15 @@ import Testing
         func focus(pid: Int32) async -> ScreenReader.Hit? { nil }
     }
 
+    @Test("A named compound label must be unique")
+    func saveAndClose() {
+        let button = ("button", "Save and Close")
+        for request in ["Click ‘Save and Close’", "Click the Save and Close button"] {
+            #expect(NamedPress.control(request, on: Self.sight([button])) != nil)
+            #expect(NamedPress.control(request, on: Self.sight([button, button])) == nil)
+        }
+    }
+
     @Test("Local presses need positive evidence twice and never fall through to a planner or driver")
     func macCommands() async throws {
         final class Controls: Observer {

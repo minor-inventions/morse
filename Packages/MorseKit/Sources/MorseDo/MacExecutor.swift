@@ -81,15 +81,15 @@ public struct MacExecutor: CommandExecutor {
         }
         try await observer.check()
         guard await front() == window.pid, windows.topmost(at: middle) == window,
-            window.bounds == observation.windowFrame, let original = observation.handles?.element(number)
+            window.bounds == observation.windowFrame, let original = observation.handles?.element(number),
+            try await controls.isOnTop(number, in: observation)
         else { return false }
         // A new composer or Send control can change the gate's decision about the same button.
         let fresh = try await observer.observeControls()
         guard fresh.pid == window.pid, fresh.windowFrame == observation.windowFrame,
             fresh.app == observation.app, fresh.window == observation.window,
             fresh.controls == observation.controls, NamedPress.control(request, on: fresh) == control,
-            let current = fresh.handles?.element(number), CFEqual(original, current),
-            try await controls.isOnTop(number, in: observation)
+            let current = fresh.handles?.element(number), CFEqual(original, current)
         else { return false }
         try await observer.check()
         return await front() == window.pid && windows.topmost(at: middle) == window

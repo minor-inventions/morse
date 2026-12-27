@@ -38,10 +38,11 @@ extension DoCoordinator {
             canvas.stopTour()
             session.stop("Stopped for a new request")
         }
-        planner = nil
+        // A reply can reuse the running task’s planner. Settings changes already invalidate it.
+        if id == nil || !incoming.needsPlanner || model.assistant.brain != .cloud { planner = nil }
         drive = AppDefaults.shared.bool(forKey: Self.driveKey)
         if incoming.needsPlanner, model.assistant.brain == .cloud {
-            if let refused = ready(model) {
+            if planner == nil, let refused = ready(model) {
                 _ = begin(
                     .init(AssistantIntent.direct(text, context: incoming.context, entry: entry)),
                     text, model: model, front: FrontApp.current())
