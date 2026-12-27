@@ -552,8 +552,9 @@ hour long unless you say otherwise, with nobody invited, and says what it added.
 that" within 15 minutes and Morse takes it back without asking the model. Morse can also move
 an event ("move my standup to Friday at 11"); in a repeating event, only that day's moves.
 Moving one that other people are invited to, or taking the move back, tells them, so it waits
-on the same 3-second countdown as a send, which Esc stops. Morse
-doesn't delete events or invite people: it opens the event in Calendar for you to do that.
+on the same 3-second countdown as a send, which Esc stops. If the event or guest list changes
+while Morse is preparing a move, it leaves the event alone. Ask again to use the new details.
+To delete an event or invite people, Morse opens the event in Calendar for you.
 
 **Your Gmail.** If you read mail in Gmail in your browser, say "find the emails from Dana this
 week" and Morse opens that search in Gmail, in a new tab of your default browser, then reads the

@@ -110,10 +110,10 @@ struct CalendarChangeTests {
     @Test func movingAnEventOthersAreInvitedToWaitsOnTheCountdown() async throws {
         let desk = Self.desk(FakeCalendar(CalendarFixtures.thursday))
         _ = try await Self.perform(desk, .find("2026-12-24"))
-        #expect(await desk.confirmation(.move(event: 2, start: "friday 11:00", length: nil)) == nil)
-        let shared = try #require(await desk.confirmation(.move(event: 3, start: "friday 15:00", length: nil)))
-        #expect(shared.target == "Move “Design review” (3 people are told)")
-        #expect(await desk.confirmation(.add(title: "X", start: "friday", length: nil)) == nil)
+        #expect(await desk.verdict(.move(event: 2, start: "friday 11:00", length: nil)) == .go)
+        let shared = await desk.verdict(.move(event: 3, start: "friday 15:00", length: nil))
+        #expect(shared == .confirm(Confirmation(target: "Move “Design review” (3 people are told)", source: "rules")))
+        #expect(await desk.verdict(.add(title: "X", start: "friday", length: nil)) == .go)
     }
 
     @Test func theGatedExecutorCountsDownBeforeASharedMove() async throws {
@@ -254,7 +254,8 @@ struct CalendarChangeTests {
             await #expect(throws: AgentError.stopped) { _ = try await run.run { _ in } }
             #expect(store.state.withLock { $0.events[1].start } == CalendarFixtures.at("2026-12-25T15:00:00"))
             // Still there to undo.
-            #expect(await desk.undoConfirmation() != nil)
+            let made = try #require(await desk.recent)
+            #expect(await desk.prepareUndo(made)?.confirmation != nil)
         }
         #expect(asked.withLock { $0 } == ["Move “Design review” back (3 people are told)"])
         #expect(planner.asked.withLock { $0.isEmpty })
@@ -264,9 +265,10 @@ struct CalendarChangeTests {
         let store = FakeCalendar()
         let desk = Self.desk(store)
         _ = try await Self.perform(desk, .add(title: "Lunch", start: "2026-12-24T12:30", length: nil))
-        #expect(await desk.undoConfirmation() == nil)
+        let made = try #require(await desk.recent)
+        #expect(await desk.prepareUndo(made)?.confirmation == nil)
         store.state.withLock { $0.events[0].others = 1 }
-        #expect(await desk.undoConfirmation()?.target == "Remove “Lunch” (1 person is told)")
+        #expect(await desk.prepareUndo(made)?.confirmation?.target == "Remove “Lunch” (1 person is told)")
     }
 
     @Test func stoppingDuringThePermissionPromptAddsNothing() async throws {
@@ -349,5 +351,30 @@ struct CalendarChangeTests {
         #expect(CalendarQuestion.changes("schedule a call thursday or friday"))
         #expect(!CalendarQuestion.changes("add milk to the shopping list"))
         #expect(!CalendarQuestion.changes("move this window to the left"))
+    }
+}
+
+extension CalendarChangeTests {
+    @Test func auditInviteesAddedSinceFind() async throws {
+        let store = FakeCalendar(CalendarFixtures.thursday)
+        let desk = Self.desk(store)
+        _ = try await Self.perform(desk, .find("2026-12-24"))
+        store.state.withLock { $0.events[0].others = 1 }
+        let gated = GatedExecutor(
+            CalendarRunTests.CalendarExecutor(desk: desk), gate: SafetyGate(decisions: Decisions(model: nil)),
+            confirm: { _ in false })
+        await #expect(throws: StepRefusal.self) {
+            _ = try await gated.perform(
+                .calendar(.move(event: 2, start: "friday 11:00", length: nil)), on: AgentFixtures.observation)
+        }
+        #expect(store.state.withLock { $0.events[0].start } == CalendarFixtures.thursday[0].start)
+    }
+}
+
+extension CalendarDesk {
+    /// Direct test calls can undo only changes that need no countdown.
+    func undo() async -> String? {
+        guard let recent, let target = await prepareUndo(recent), target.confirmation == nil else { return nil }
+        return await undo(target)
     }
 }

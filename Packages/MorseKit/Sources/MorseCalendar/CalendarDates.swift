@@ -127,7 +127,7 @@ public struct CalendarDates: Sendable {
         let today = calendar.startOfDay(for: now)
         words.skip("on")
         guard let word = words.first else { return nil }
-        if let iso = Self.isoDay(word), let date = calendar.date(from: iso) {
+        if let iso = Self.isoDay(word), let date = exactDate(iso) {
             words.drop()
             return date
         }
@@ -208,6 +208,12 @@ public struct CalendarDates: Sendable {
         return calendar.date(byAdding: .day, value: ahead, to: day) ?? day
     }
 
+    /// Foundation rolls an impossible day or a skipped clock time forward by default.
+    private func exactDate(_ parts: DateComponents) -> Date? {
+        guard parts.isValidDate(in: calendar) else { return nil }
+        return calendar.date(from: parts)
+    }
+
     // MARK: Starts
 
     /// "thursday at 3", "tomorrow 9:30am", "2026-12-24T15:00", "2026-12-24 15:00", "at noon",
@@ -216,7 +222,7 @@ public struct CalendarDates: Sendable {
         var words = Words(text)
         if let first = words.first, let stamp = Self.isoStamp(first) {
             words.drop()
-            guard words.isEmpty, let date = calendar.date(from: stamp) else { return nil }
+            guard words.isEmpty, let date = exactDate(stamp) else { return nil }
             return Start(date: date, timed: true)
         }
         var found: Date?
@@ -240,6 +246,8 @@ public struct CalendarDates: Sendable {
         if found == nil, date <= now, let tomorrow = calendar.date(byAdding: .day, value: 1, to: date) {
             date = tomorrow
         }
+        guard calendar.component(.hour, from: date) == time.hour, calendar.component(.minute, from: date) == time.minute
+        else { return nil }
         return Start(date: date, timed: true)
     }
 
@@ -294,18 +302,23 @@ public struct CalendarDates: Sendable {
         if let match = written.wholeMatch(of: /(\d{1,2})(?:h|hr|hrs|hour|hours)(?:(\d{1,2})(?:m|min|mins|minutes?)?)?/),
             let hours = Int(match.1)
         {
-            let minutes = hours * 60 + (match.2.flatMap { Int($0) } ?? 0)
-            return (1...(24 * 60)).contains(minutes) ? .minutes(minutes) : nil
+            let minutes = match.2.flatMap { Int($0) } ?? 0
+            guard minutes < 60 else { return nil }
+            return duration(hours * 60 + minutes)
         }
         if let match = written.wholeMatch(of: /(\d{1,2})\.(\d)(?:h|hr|hrs|hour|hours)/), let hours = Int(match.1),
             let tenths = Int(match.2)
         {
-            return .minutes(hours * 60 + tenths * 6)
+            return duration(hours * 60 + tenths * 6)
         }
         if let match = written.wholeMatch(of: /(\d{1,4})(?:m|min|mins|minute|minutes)/), let minutes = Int(match.1) {
-            return (1...(24 * 60)).contains(minutes) ? .minutes(minutes) : nil
+            return duration(minutes)
         }
         return nil
+    }
+
+    private static func duration(_ minutes: Int) -> Length? {
+        (1...(24 * 60)).contains(minutes) ? .minutes(minutes) : nil
     }
 
     // MARK: Words
