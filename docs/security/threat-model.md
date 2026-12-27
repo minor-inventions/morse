@@ -50,6 +50,7 @@ Out of scope: someone with physical access to an unlocked Mac, and macOS itself.
 | 9 | Dependencies | Low | High | Release builds use exactly the committed pins |
 | 10 | The release keys | Medium | High | The keys live only in a GitHub environment only `main` can use, and `main` takes changes only through PRs; no Mac holds them |
 | 11 | The assistant: Do it sends the screen to a model and acts | Medium | Medium | Built with the limits in section 11 |
+| 12 | Coding agents' local messages | Low | Low | Built with the limits in section 12 |
 
 ## 1. Accessibility and input monitoring
 
@@ -728,6 +729,24 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   Computer control keeps three exchanges from the last 10 minutes. During the
   current run the planner can see its own earlier commands, including text it asked
   Morse to type.
+
+## 12. Coding agents' local messages
+
+Added 2026-12-26 (ADR 0093). Coding agents' hooks run `Morse.app/Contents/Helpers/morse-notify`,
+which tells the running app a session is done or needs you over a Unix domain socket.
+
+**What could go wrong.** Another program running as the user sends fake messages: the dot turns
+orange for a session that isn't waiting. A program running as another user can't connect: the
+folder is 0700, the socket 0600, and `SignalListener` checks the caller's user id. The
+messages could be a way in if Morse acted on them, so it doesn't: a destination is an app from
+a fixed list, a T3 Code thread id checked against T3's pattern, or a folder, and Morse never
+opens a URL or runs a command it's sent (`AgentSignal(wire:)` refuses any other field). A
+flood is capped at 16 sessions, and a caller that connects and never writes is cut off after
+200 ms. The hook's JSON holds the agent's last reply and the transcript's path; the helper
+reads four fields and copies none of the rest (`HookInputTests`).
+
+**Likelihood** low (a program already running as the user has easier targets); **impact** low
+(a wrong dot). Open: none.
 
 ## The privacy promise, checked against the code
 

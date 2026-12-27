@@ -1098,6 +1098,70 @@ click into a text field, typing into one without a return, and Return in a searc
 the browser's address bar).
 `just decide-eval` scores the rules and the model on a labelled set (`evals/decisions/`).
 
+## Agents waiting
+
+Claude Code, Codex and T3 Code can tell Morse when a session finishes or needs an answer. Each
+tool runs a hook, a command you add to its settings, which calls a small helper inside Morse:
+`/Applications/Morse.app/Contents/Helpers/morse-notify`. For Morse Dev, write
+`m="/Applications/Morse Dev.app/Contents/Helpers/morse-notify"` in the commands below, with the
+quotes. For now Morse only keeps the list, in memory; the face that shows it comes in a later
+release, and Settings will add these hooks for you. Until then you can add them by hand. Back up
+the file first.
+
+**Claude Code** (also Claude sessions in T3 Code): add this to `~/.claude/settings.json`. If
+the file already has a `"hooks"` section, add these four events to it.
+
+```json
+{
+  "hooks": {
+    "Stop": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool claude || true" }] }],
+    "Notification": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool claude || true" }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool claude || true" }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool claude || true" }] }]
+  }
+}
+```
+
+Stop means the session is done, a permission prompt or a question means it needs you, your
+next message takes it off the list, and closing the session takes away a question it was still
+asking. Claude Code picks up the change in sessions already running.
+
+**Codex** (the CLI and the app): create `~/.codex/hooks.json`.
+
+```json
+{
+  "hooks": {
+    "Stop": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool codex || true" }] }],
+    "PermissionRequest": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool codex || true" }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "timeout": 5,
+      "command": "m=/Applications/Morse.app/Contents/Helpers/morse-notify; [ -x \"$m\" ] && \"$m\" --tool codex || true" }] }]
+  }
+}
+```
+
+Codex runs a new or changed hook only after you trust it once: type `/hooks` in Codex, or open
+**Settings → Hooks** in the app, and trust these. Leave the `notify` line in
+`~/.codex/config.toml` alone; Codex Computer Use relies on it.
+
+**Any other tool** that can run a command when it stops can call the helper and say the state
+itself, from the project's folder:
+
+```sh
+/Applications/Morse.app/Contents/Helpers/morse-notify --tool cursor --state done
+```
+
+`--state` is `done`, `needsYou`, `clear` (working again) or `ended` (closed);
+`--session <id>` keeps two sessions in the same folder apart. The helper prints nothing,
+always succeeds, takes about 5 ms and does nothing when Morse isn't running, so a hook never
+gets in your agent's way. If you delete Morse, the `[ -x … ]` check makes the hooks above do
+nothing; remove them when you like.
+
 ## Privacy
 
 Morse transcribes dictation and single Assistant requests on your Mac. You choose whether to send text to
@@ -1197,6 +1261,16 @@ search words, or the draft's recipients, subject and text (at most 2,000 charact
 browser's history keeps it. Morse doesn't call Google itself. What the Gmail page then shows
 reaches the assistant model as any screen does. The search words and drafts never go into
 Morse's logs or step timings.
+
+**Coding agents.** With the [agents waiting](#agents-waiting) hooks added, Claude Code or Codex
+runs Morse's helper when a session stops, asks for permission, gets your next message or closes.
+The tool hands the helper what it knows about that moment, including its last reply and the
+path to the session's transcript. The helper keeps only the tool's name, the session's id,
+whether it's done or needs you, the session's folder, and which app or T3 Code thread it runs
+in. It drops the rest and never opens the transcript. It passes that to Morse through a
+connection only your Mac account can reach. Morse keeps the list in memory, never saves it, and
+logs only how many sessions are waiting. None of it leaves the Mac. Morse never opens a link or
+runs a command that arrives this way.
 
 **The provider's prompt cache.** A provider can keep the start of a recent request in a
 short-lived cache, so the next request that starts the same way gets an answer sooner. OpenAI
