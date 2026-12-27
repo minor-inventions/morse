@@ -157,8 +157,8 @@ if wants static; then
     done
 fi
 # A fresh worktree borrows the package downloads another checkout already has (no network).
-if wants tests || wants build; then scripts/seed-packages.sh >/dev/null; fi
 if wants tests; then
+    scripts/seed-packages.sh tests >/dev/null
     # CI builds from a cache and never reads the index, so it writes none.
     index=""
     [[ $ci == true ]] && index=--disable-index-store
