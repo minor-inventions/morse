@@ -70,15 +70,29 @@ public enum AssistantIntent: String, Equatable, Sendable {
     /// A request to produce content can start a new turn while a background
     /// task is running. Never pass it to the driver as free-form corrections.
     public static func startsContentTurn(_ text: String) -> Bool {
-        IntentPrior.creationDestination(text) != nil || direct(text, context: .fresh, entry: .chat) == .draw
+        startsContentTurn(text, prior: IntentPrior.choose(text, context: .fresh, entry: .chat))
+    }
+
+    static func startsContentTurn(_ text: String, prior: IntentPrior) -> Bool {
+        if IntentPrior.normalized(text).contains(/^make (?:it|that|this) (?:shorter|longer|more|less)\b/) {
+            return false
+        }
+        return IntentPrior.creationDestination(text) != nil || prior == .draw
     }
 
     /// Control events and explicitly local operations already have a destination.
     public static func direct(_ text: String, context: Context, entry: IntentPrior.Entry) -> Self? {
+        direct(text, context: context, prior: IntentPrior.choose(text, context: context.visual, entry: entry))
+    }
+
+    static func direct(_ text: String, context: Context, prior route: IntentPrior) -> Self? {
+        if QuickCommand.reference(IntentPrior.normalized(text)) != nil { return .clarify }
         if FileRequest.parse(text) != nil { return .local }
-        let route = IntentPrior.choose(text, context: context.visual, entry: entry)
         if case .candidate = IntentPrior.creationDestination(text) { return nil }
+        if VisualLesson.Command.parse(text, active: false) == .restart { return nil }
+        if route == .edit, canvasEdit(text, nodeIDs: []) { return .edit }
         if route == .draw {
+            if VisualRoute.lessonRequested(text) { return .draw }
             // Explanations may discuss visuals without asking for one.
             if text.lowercased().contains(/^(?:explain|compare|help|teach)\b/) { return nil }
             return .draw
@@ -118,8 +132,19 @@ public enum AssistantIntent: String, Equatable, Sendable {
         }
     ) async -> Self {
         guard !Task.isCancelled else { return .clarify }
-        if let known = direct(text, context: context, entry: entry) { return known }
         let prior = IntentPrior.choose(text, context: context.visual, entry: entry)
+        if let known = direct(text, context: context, prior: prior) { return known }
+        return await classify(
+            text, context: context, entry: entry, previous: previous, prior: prior, specialist: specialist,
+            engine: engine, applicationExists: applicationExists)
+    }
+
+    static func classify(
+        _ text: String, context: Context, entry: IntentPrior.Entry, previous: String?, prior: IntentPrior,
+        specialist: IntentClassifier?, engine: (any LocalTextEngine)?,
+        applicationExists: @escaping @Sendable (String) async -> Bool
+    ) async -> Self {
+        guard !Task.isCancelled else { return .clarify }
         let destination = IntentPrior.creationDestination(text)
         let result: Self? =
             text.utf8.count <= 4096

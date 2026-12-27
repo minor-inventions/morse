@@ -16,6 +16,19 @@ import Testing
         #expect(QuickCommand.target("open the Outlook app") == .app("Microsoft Outlook"))
     }
 
+    @Test func referencesAreNeverAppNames() {
+        for request in [
+            "Open it.", "Please open that one", "Open this", "Open the second one", "Open the other one",
+            "Launch that app", "Go to it", "Open it in Figma", "Open the drawing", "Open that result, please",
+        ] {
+            #expect(QuickCommand.parse(request) == nil, "\(request)")
+        }
+        #expect(QuickCommand.target("Open Things") == .app("Things"))
+        #expect(QuickCommand.target("Open Draw") == .app("Draw"))
+        #expect(QuickCommand.target("Open OneNote") == .app("Onenote"))
+        #expect(QuickCommand.target("Open It Takes Two") == .app("It Takes Two"))
+    }
+
     @Test("A web search said as one goes straight to the browser; a plain search goes to the planner")
     func searches() {
         let pizza = URL(string: "https://www.google.com/search?q=the%20best%20pizza%20in%20chicago")!

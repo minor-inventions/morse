@@ -2,13 +2,10 @@ import Foundation
 import MorseDo
 import MorseSearch
 
-/// Local policy for new requests only. The caller owns active tasks and Live.
-/// Both entry points use the same final words. No speculative observation.
-public enum IntentPrior: Sendable, Equatable {
-    case draw, edit, guide, act, local, clarify
-    public enum Context: Sendable { case fresh, drawing, ambiguous }
-    public enum Entry: Sendable { case chat, shortcut }
+/// The same rules supply the visual renderer and the classifier's local prior.
+public typealias IntentPrior = VisualRoute
 
+extension VisualRoute {
     /// Ignore leading hesitation and address only when checking intent.
     /// Keep the original request for the classifier, planner and input payload.
     static func normalized(_ request: String) -> String {
@@ -86,7 +83,10 @@ public enum IntentPrior: Sendable, Equatable {
             /\b(?:in|on) (?:safari|chrome|mail|notes|finder|calendar|pages|numbers|keynote|slack|xcode)\b/)
         let visible = command.contains(
             /\b(?:page|website|site|tab|window|app) (?:i have open|i['’]m viewing|in front of me)\b/)
-        guard screen || window || app || visible else { return nil }
+        let comparison =
+            command.contains(/^compare (?:this|that|it) (?:to|with) .+ (?:in|on)\s+/)
+            && workspaceAliases.contains { command.hasSuffix(" " + $0) }
+        guard screen || window || app || visible || comparison else { return nil }
 
         return command
     }
@@ -116,21 +116,18 @@ public enum IntentPrior: Sendable, Equatable {
             || text.contains(/["“”`]/)
     }
 
-    public static func context(history: [RecentDictations.Entry], now: Date = .now) -> Context {
-        guard let last = history.first(where: \.isAssistant), last.visual != nil else { return .fresh }
-        return Chat.answerable(last, now: now) ? .drawing : .ambiguous
-    }
-
     public static func choose(_ request: String, context: Context, entry: Entry) -> Self {
         let text = normalized(request)
+        if QuickCommand.reference(text) != nil { return .clarify }
         if FileRequest.parse(text) != nil { return .local }
         // Don't interpret quoted labels as a destination or a second command.
         let command = String(text.prefix { !"\"“".contains($0) })
         let words = command.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
         guard let verb = words.first else { return .clarify }
         let explanation =
-            ["help", "explain", "teach", "describe", "show"].contains(verb)
-            && ["and draw", "and sketch", "and illustrate", "with a diagram"].contains(where: command.contains)
+            lessonRequested(request) || questionWithDrawing(verb, command)
+            || ["help", "explain", "teach", "describe", "show"].contains(verb)
+                && ["and draw", "and sketch", "and illustrate", "with a diagram"].contains(where: command.contains)
         let creative =
             [
                 "make", "create", "generate", "show", "give", "teach", "explain", "build", "design", "animate",
@@ -153,7 +150,7 @@ public enum IntentPrior: Sendable, Equatable {
             ].contains(
                 where: command.contains)
         let drawing =
-            study || VisualRoute.questionWithDrawing(verb, command) || explanation || creative || verb == "animate"
+            study || explanation || creative || verb == "animate"
             || (verb == "simulate" && !command.hasPrefix("simulate a failure"))
             || command.hasPrefix("teach me to clap ")
             || ["draw", "diagram", "chart", "plot", "illustrate", "map", "sketch"].contains(verb)
@@ -175,6 +172,13 @@ public enum IntentPrior: Sendable, Equatable {
         if context == .ambiguous, !drawing, !["open", "click", "press", "type"].contains(verb) {
             return .clarify
         }
+        // The panel has first refusal. A static drawing can still be explained.
+        if VisualLesson.Command.parse(text, active: false) == .restart {
+            return context == .drawing ? .explain : .clarify
+        }
+        if context == .drawing, !explanation, isQuestion(words, drawing: drawing) {
+            return .explain
+        }
         if command.hasPrefix("draw attention") { return .guide }
         if context == .drawing
             && [
@@ -189,7 +193,9 @@ public enum IntentPrior: Sendable, Equatable {
             switch creationDestination(request) {
             case .application: return .act
             case .ambiguous: return .clarify
-            case .chat, .candidate, nil: break
+            case .chat:
+                if context == .drawing, AssistantIntent.canvasEdit(request, nodeIDs: []) { return .edit }
+            case .candidate, nil: break
             }
             return .draw
         }

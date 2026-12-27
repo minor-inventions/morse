@@ -85,22 +85,26 @@
             let said = Date.now - (item.ago ?? 0) * 60
             for turn in item.earlier ?? [] { history.add(turn[0], app: "", at: said, answer: turn[1], steps: []) }
             let start = ContinuousClock.now
-            let state = AssistantIntent.Context(history: history.entries, request: item.request)
             // MORSE_ASK_ALOUD=1 asks as a held Do it key does, not as typed in the chat.
             let aloud = ProcessInfo.processInfo.environment["MORSE_ASK_ALOUD"] == "1"
-            var route = await AssistantIntent.route(
-                item.request, context: state, entry: aloud ? .shortcut : .chat,
-                previous: history.entries.first?.text, engine: engine,
-                applicationExists: { ImaginaryMac.has($0) }
-            )
-            if !aloud { route = route.leavingDrawingToModel(item.request, planner: planner) }
-            var got = route.rawValue
+            let incoming = AssistantRequest(
+                item.request, entry: aloud ? .shortcut : .chat, history: history.entries, planner: planner)
+            let destination = await incoming.resolve(
+                planner: planner, engine: engine, applicationExists: { ImaginaryMac.has($0) })
+            let route: AssistantIntent
+            var got: String
+            switch destination {
+            case .ask: (route, got) = (.clarify, "ask")
+            case .visual(let visual): (route, got) = (visual == .draw ? .draw : .edit, "draw")
+            case .task(let intent), .text(let intent): (route, got) = (intent, intent.rawValue)
+            case .openDrawing, .correction, .classify: (route, got) = (.clarify, "failed")
+            }
             var words = ""
             var task: String?
             func follow(fromReply: Bool = false) -> String {
                 planner.task(
                     item.request,
-                    withHistory: Chat.task(item.request, history: history.entries, fromReply: fromReply))
+                    withHistory: AssistantRequest.task(item.request, history: history.entries, fromReply: fromReply))
             }
             switch route {
             case .review: got = "look"
@@ -108,6 +112,7 @@
             case .local, .act: (got, task) = ("act", item.request)
             case .continueAction: (got, task) = ("act", follow())
             case .answer, .followUp, .clarify:
+                guard case .text = destination else { break }
                 switch try? await AssistantReply.converse(
                     item.request, planner: planner, history: history.entries, memory: .init(.on),
                     apps: ImaginaryMac.sent, mayDraw: !aloud, spoken: aloud

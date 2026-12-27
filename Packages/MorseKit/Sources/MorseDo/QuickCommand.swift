@@ -32,15 +32,41 @@ public enum QuickCommand: Sendable {
         }
     }
 
-    public static func parse(_ request: String) -> QuickCommand? {
+    private static func normalized(_ request: String) -> String {
         var text = request.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
         while let last = text.last, ".!?,".contains(last) { text.removeLast() }
         for polite in ["please ", "can you ", "could you "] where text.hasPrefix(polite) {
             text.removeFirst(polite.count)
         }
         if text.hasSuffix(" please") { text.removeLast(" please".count) }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines.union(.init(charactersIn: ",")))
+    }
+
+    /// A reference needs the conversation. It must also stay out of the app
+    /// shortcut when the agent parses the request again without history.
+    public enum Reference: Sendable { case item, drawing, qualified }
+
+    public static func reference(_ request: String) -> Reference? {
+        let text = normalized(request)
+        guard let verb = openers.first(where: { text.hasPrefix($0 + " ") }) else { return nil }
+        let target = text.dropFirst(verb.count + 1).trimmingCharacters(in: .whitespaces)
+        if target.contains(/^(?:it|this|that|this one|that one)(?: now| again)?$/) { return .item }
+        if target.contains(/^(?:the|that|this|my|your) (?:drawing|diagram|illustration|animation|visual)$/) {
+            return .drawing
+        }
+        if target.contains(
+            /^(?:it (?:in|on|with|using) |(?:this|that|these|those|them)\b|(?:the )?(?:first|second|third|last|other|previous|next) (?:one|result|link|file|app)\b|the (?:result|link|one|app)$)/
+        ) {
+            return .qualified
+        }
+        return nil
+    }
+
+    public static func parse(_ request: String) -> QuickCommand? {
+        let text = normalized(request)
         if let query = search(text) { return .direct(query) }
         guard let verb = openers.first(where: { text.hasPrefix($0 + " ") }) else { return nil }
+        guard reference(text) == nil else { return nil }
         var name = String(text.dropFirst(verb.count + 1)).trimmingCharacters(in: .whitespaces)
         for article in ["the ", "my "] where name.hasPrefix(article) { name.removeFirst(article.count) }
         guard !name.isEmpty, !name.contains(" and "), !name.contains(" then ") else { return nil }

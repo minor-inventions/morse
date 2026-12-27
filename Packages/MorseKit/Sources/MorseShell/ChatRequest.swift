@@ -77,6 +77,7 @@ extension Chat {
         }
 
         public var isRunning: Bool { ending == nil }
+        public var isFileSearch: Bool { isLocal && kind == .task }
         public var takesReplies: Bool { isRunning && kind == .task }
         public var route: VisualRoute? {
             if isRunning, case .drawing(let route) = kind { route } else { nil }
