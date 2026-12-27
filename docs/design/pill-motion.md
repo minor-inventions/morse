@@ -291,7 +291,8 @@ Morse is only ever in one place. A take that began in the notch stays there unti
   - Any other face (the key pressed, hover, a take) drops all of this on its first frame, and the move to
     that face is the same as ever. Reduce Motion keeps the eyes in the middle with no blink or widening,
     and sleep is only the dimming.
-  - The bottom pill's mark keeps its sleeping face and doesn't follow the pointer.
+  - The bottom pill's mark keeps its sleeping face and doesn't follow the pointer. It opens its eyes
+    only while a coding agent waits (below).
 - On January 1, all day by the Mac's clock, Morse wears a small party hat (`App/PartyHat.swift`):
   an orange cone with one pale band and a pom, tipped 45° and sitting low on the right of his head
   so it stays under the camera in the idle tab. It's on the face in the tab (awake and asleep) and
@@ -321,6 +322,45 @@ Morse is only ever in one place. A take that began in the notch stays there unti
 - It opens on a spring of 460 ms (the chat 480 ms, with half the bounce) and closes in 340 ms.
   Reduce Motion changes its size at once.
 
+## Something's waiting
+
+A coding agent's hook tells Morse a session finished or needs you (`docs/guide.md`, "Agents
+waiting"; ADR 0093). The face shows it as Savi approved on 2026-12-26: one orange dot, one glance,
+then stillness. The rules are `MorseShell/IdleMorse+Waiting.swift` (tested), the list's lines
+`MorseAgentWaiting/Waiting+Rows.swift` (tested); `App/IdleEyes.swift` plays the glance,
+`App/NotchView.swift` and `App/VoiceFace.swift` draw the dot.
+
+- While anything waits, Morse has a dot on his left in `Look.waitingDot` (`#F05429`, the marks'
+  orange): in the idle tab, 0.45 of the head's height across, its centre 1.07 head-heights left of
+  the head's, as on the design sheet's 27 × 16 mark. It fades in over 200 ms. The head doesn't move,
+  so the pointer's aim and the hat stay where they were. With nothing waiting there's no dot: the
+  resting face is the one from #475. The face is already at full brightness awake; asleep the dot
+  sinks and dims with him.
+- When something arrives while nothing waited, the eyes look once at the dot (left and a little
+  down, kept inside the head) and rest there. The glance eases with a 120 ms time constant, slower
+  than following the pointer, so it lands in about half a second. A "needs you" adds the waking pop
+  once, 160 ms in, as the eyes arrive. Anything arriving after that changes only the hover list; the
+  next glance is owed only once everything has cleared.
+- The pointer within 320 pt still wins; when it leaves, the eyes go back to the dot. A blink, the
+  late-night lid (#482) and the New Year hat (#477) work as before on top.
+- Asleep, the dot turns orange and the eyes stay shut. The input that wakes him opens the eyes
+  straight onto the dot, with the usual waking pop and no second one.
+- A take never shows it: the dot and the glance belong to the idle tab, so the key's first frame
+  drops both, and a glance owed during the take plays when the tab comes back. A glance already
+  played just rests on the dot again. Full screen hides the tab, so it waits there too.
+- Hovering shows the list in place of the shortcut: up to three lines of tool and what happened
+  ("Claude Code needs you") with the project folder's last part on the right, an orange mark on
+  each that needs you, and "N more" below. Newest "needs you" first, then newest finished. The notch
+  widens to 320 pt and grows 20 pt a line; the bottom pill's hover card holds the same list. A
+  click on Morse at rest goes to the first line and clears it (`AppModel.openTopWaitingAgent`).
+- Without a notch the bottom pill's sleeping face opens its eyes over 180 ms onto the dot, pops
+  once if it needs you, and holds; it closes them over 1.2 s when everything clears. The face and
+  dot sit 2.5 pt right of centre while it waits, so the dot fits the 46 pt capsule.
+- Reduce Motion: a static orange dot. No glance, no pop; in the bottom pill the eyes stay shut.
+- Nothing keeps time. The eyes' display link runs only while the glance or pop moves and stops
+  when they settle, as for the pointer; the pill's eyes are one SwiftUI animation. No sound, no
+  notification, no badge count, no setting.
+
 ## Seeing it
 
 Run `just snapshots .build/notch --here MORSE_SNAPSHOT_NOTCH=1` to capture the native
@@ -344,6 +384,14 @@ are filmed again four times slower. The second stitches them into an MP4 and a G
 to see the card open from rest, after hover and during hover, then reverse mid-spring.
 The same scene closes onto a running task and reopens. Use `chat-reduced` for the hover crossfade.
 The stitching script rejects either chat film if an entire frame is transparent.
+
+`just snapshots .build/waiting --here MORSE_SNAPSHOT_WAITING=1` captures a coding agent waiting:
+the tab with one finished, one needing you and several, the hover list, during and after a take,
+asleep and woken, late at night, with the hat and with Reduce Motion, then the bottom pill, plus
+frames of the glance, the wake and the pill opening its eyes (`*-film-*`).
+`just run --here MORSE_FAKE_NOTCH=1 MORSE_AGENTS_WAITING=needsYou:claude:/Users/you/nomu,done:codex:/Users/you/site`
+sends made-up sessions 2 s after launch (Debug only); the bundled helper works too:
+`".build/xcode/Build/Products/Debug/Morse Dev.app/Contents/Helpers/morse-notify" --tool cursor --state done`.
 
 On a Mac without a notch, `just run --here MORSE_FAKE_NOTCH=1` draws one in the middle of the menu bar
 (Debug only), and `MORSE_IDLE_SLEEP=8` puts the idle face to sleep after 8 seconds instead of 3 minutes.

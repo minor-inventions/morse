@@ -309,6 +309,9 @@ final class PillPanel {
         pointerMoved()
     }
 
+    /// What's shown changed size without a new state: place it again.
+    func refit() { place() }
+
     /// macOS can name the old screen until the app's window has the keyboard: look again then.
     private func follow() {
         place()

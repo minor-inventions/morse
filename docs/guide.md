@@ -1108,9 +1108,17 @@ Claude Code, Codex and T3 Code can tell Morse when a session finishes or needs a
 tool runs a hook, a command you add to its settings, which calls a small helper inside Morse:
 `/Applications/Morse.app/Contents/Helpers/morse-notify`. For Morse Dev, write
 `m="/Applications/Morse Dev.app/Contents/Helpers/morse-notify"` in the commands below, with the
-quotes. For now Morse only keeps the list, in memory; the face that shows it comes in a later
-release, and Settings will add these hooks for you. Until then you can add them by hand. Back up
-the file first.
+quotes. Settings will add these hooks for you in a later release; until then you can add them
+by hand. Back up the file first.
+
+While anything waits, Morse's dot turns orange: beside his face under the notch, or in the
+bottom pill on a Mac without one. When something arrives while nothing waited, he looks at the
+dot once and his eyes rest there; something that needs you adds one small hop of his eyes.
+Anything else that arrives only joins the list. Asleep, the dot changes quietly and he looks
+at it when you're back. Hover over him to see the list: each tool, whether it finished or needs
+you, and the project folder's name. Nothing about it shows or moves while you dictate, and there's
+no sound, notification or count. Clicking Morse while something waits takes you to the first
+session on the list (see **Going back** below).
 
 **Claude Code** (also Claude sessions in T3 Code): add this to `~/.claude/settings.json`. If
 the file already has a `"hooks"` section, add these five events to it.
@@ -1172,9 +1180,10 @@ always succeeds, takes about 5 ms (under 8 ms with a megabyte of tool output aft
 PostToolUse) and does nothing when Morse isn't running, so a hook never gets in your agent's way. If you delete Morse, the `[ -x … ]` check makes the hooks above do
 nothing; remove them when you like.
 
-**Going back.** Clicking a waiting session (for now, its row in the menu bar popover of a Debug
-build; the idle face will take the click) takes you to it and takes it off the list. It doesn't
-start the mic: press ⌥Space to answer.
+**Going back.** Clicking Morse while something waits takes you to the first session on his list,
+the newest that needs you, else the newest that finished, and takes it off the list. When the
+list empties the orange dot goes. It doesn't start the mic: press ⌥Space to answer. (A Debug
+build's menu bar popover also lists each session to click.)
 
 - **T3 Code:** opens that exact thread. Codex sessions inside T3 Code don't say which thread
   they're in, so T3 Code just comes forward.

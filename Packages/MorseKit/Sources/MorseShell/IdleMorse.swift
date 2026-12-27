@@ -90,6 +90,8 @@ public struct IdleMorse: Equatable, Sendable {
     public private(set) var locked = false
     /// In the `LateHours`: a lid over each eye, slower eyes and fewer blinks. Asleep still wins.
     public var lateNight = false
+    /// Coding agents waiting for you: the orange dot, and the glance owed (`IdleMorse+Waiting`).
+    public var agents = Agents()
     /// When Morse fell asleep, on the caller's clock.
     private var sleptAt: TimeInterval = 0
 
@@ -202,6 +204,8 @@ public struct IdleMorse: Equatable, Sendable {
         public var dim = 0.0
         /// 1 in the `LateHours`, else 0: how far the lid is down.
         public var late: CGFloat = 0
+        /// A coding agent waits: the dot is orange, and once the glance has played the eyes rest on it.
+        public var waiting = false
 
         /// How much of each open eye the lid covers: `IdleMorse.lid`.
         public var lid: CGFloat { IdleMorse.lid(late: late, widen: widen) }
@@ -209,20 +213,8 @@ public struct IdleMorse: Equatable, Sendable {
         public init() {}
     }
 
-    public var look: Look {
-        var look = Look()
-        // Also with Reduce Motion, where nothing widens: the lid stays down and still.
-        look.late = lateNight ? 1 : 0
-        if asleep {
-            look.closed = !reduceMotion
-            look.drop = reduceMotion ? 0 : Tuning.drop
-            look.dim = Tuning.dim
-        } else if !reduceMotion {
-            look.gaze = gazeTarget
-            look.widen = attention * Tuning.widen
-        }
-        return look
-    }
+    /// What to draw now. While an agent waits and the pointer is away, the eyes look at the dot.
+    public var look: Look { look(glancing: true) }
 
     /// The eyes' height at `t` seconds into a blink, as a share of their open height.
     public static func blink(at t: TimeInterval) -> CGFloat {

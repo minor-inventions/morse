@@ -10,10 +10,16 @@ extension Look {
     static let visualLine = Color(red: 0.84, green: 0.9, blue: 1)
     static let visualOffline = Color(red: 1, green: 0.702, blue: 0.545)
 
-    /// The New Year party hat on Morse's head (`PartyHat`), the same in every appearance: Morse's
-    /// warm red-orange, the Do marks' ink (`MarkStyle.morse`, docs/design/marks.md), and a pale band.
+    /// Morse's warm red-orange, `#F05429`, the same in every appearance: the Do marks' ink
+    /// (`MarkStyle.morse`, docs/design/marks.md), "Morse is showing you this".
+    static let morseOrange = Color(red: 0xF0 / 255, green: 0x54 / 255, blue: 0x29 / 255)
+    /// The idle face's dot while a coding agent waits for you (docs/design/pill-motion.md,
+    /// "Something's waiting").
+    static let waitingDot = morseOrange
+
+    /// The New Year party hat on Morse's head (`PartyHat`): Morse's orange and a pale band.
     enum Hat {
-        static let cone = Color(red: 0xF0 / 255, green: 0x54 / 255, blue: 0x29 / 255)
+        static let cone = morseOrange
         static let band = Color(red: 1, green: 0.93, blue: 0.85)
     }
 

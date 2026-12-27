@@ -132,12 +132,12 @@ private struct PillFace: View {
 
     var body: some View {
         switch face {
-        case .mark:
-            DesktopCompanion(state: bright ? .inserted : .asleep, reduced: model.reduceOverride)
+        case .mark: DesktopCompanion.mark(model, bright: bright)
         case .voice:
             DictationControls(model: model, listening: true)
                 .padding(Look.Space.x6)
                 .frame(width: Look.Voice.listening.width, height: Look.Voice.listening.height)
+        case .key where model.waiting: AgentsList.Button(model: model)
         case .key:
             Button(action: model.click) {
                 HStack(spacing: Look.Space.x8) {

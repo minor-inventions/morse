@@ -23,11 +23,15 @@ nonisolated struct NotchForm: Equatable, Sendable {
     static let cardWidth: CGFloat = 414
     /// Between the camera and what's written below it.
     static let gap: CGFloat = 2
+    /// The hover list of waiting agents: its width and each line's height.
+    static let agentsWidth: CGFloat = 320
+    static let agentLine: CGFloat = 20
     /// The most any form needs below the housing, with the light around it.
     static let room = CGSize(width: 720, height: 640)
 
-    /// `card`: how tall the conversation and its field are.
-    init(_ face: NotchFace, _ housing: PillHousing, card: CGFloat = 0) {
+    /// `card`: how tall the conversation and its field are. `agents`: lines in the hover list
+    /// while a coding agent waits, in place of the one line saying what a click does.
+    init(_ face: NotchFace, _ housing: PillHousing, card: CGFloat = 0, agents: Int = 0) {
         let top = housing.rect.height, strip = housing.rect.width + 2 * Self.side
         /// A line or two under the camera, on black, with glass below them.
         func words(_ width: CGFloat, _ height: CGFloat) -> NotchForm {
@@ -49,6 +53,7 @@ nonisolated struct NotchForm: Equatable, Sendable {
             self.init(
                 width: strip, height: top + 30, corner: 27, solid: top - 1, floor: LitLens.floor, bend: LitLens.bend,
                 shoulder: 9)
+        case .offer where agents > 0: self = words(max(strip, Self.agentsWidth), CGFloat(agents) * Self.agentLine)
         case .offer, .working, .cleaning: self = words(strip, 20)
         case .hint, .download, .assistant(.listening), .assistant(.working), .assistant(.ended):
             self = words(max(strip, 360), 20)
