@@ -11,7 +11,7 @@ import Testing
 /// Synthetic transcripts, classifier labels, planner streams and destinations. No screen or input driver.
 @MainActor @Suite struct ConversationEvaluationTests {
     typealias Entry = IntentPrior.Entry
-    private enum Missing: Error { case transcript, review, visual(VisualSession.Result) }
+    private enum Missing: Error { case transcript, review, task, visual(VisualSession.Result) }
 
     private struct Input {
         let entry: Entry
@@ -64,23 +64,46 @@ import Testing
         }
     }
 
-    private func task(
-        _ desk: RequestDesk, input: Input, payload: String, on sight: Sight, reply: String,
+    @discardableResult private func task(
+        _ desk: RequestDesk, input: Input, destination: AssistantRequest.Destination, on sight: Sight, reply: String,
         step: String = "", expected: [AgentCommand] = []
-    ) async throws {
+    ) async throws -> String {
+        guard case .task(let intent, let question) = destination else { throw Missing.task }
+        let payload = question ?? input.text
+        let reviewing = intent == .review
         let planner = ScriptedPlanner(pieces: [step + "done \"\(reply)\"\n"])
         let commands = Mutex<[AgentCommand]>([])
-        let executor = WatchedExecutor { command in commands.withLock { $0.append(command) } }
+        let watched = WatchedExecutor { command in commands.withLock { $0.append(command) } }
+        let executor: any CommandExecutor
+        if reviewing {
+            let gate = SafetyGate(decisions: Decisions(model: nil), targets: FakeTargets(hits: { _ in nil }))
+            var gated = GatedExecutor(watched, gate: gate) { _ in
+                Issue.record("Unexpected confirmation during review")
+                return false
+            }
+            gated.answersOnly = true
+            executor = gated
+            do {
+                _ = try await executor.perform(.type("Overwrite design"), on: sight)
+                Issue.record("A review allowed typing")
+            } catch is StepRefusal {}
+        } else {
+            executor = watched
+        }
         desk.begin(.task, input.text)
         desk.session.start(input.text) { _ in
             AgentRun(
-                task: payload, said: input.text, planner: planner, observer: FixedObserver(sight), executor: executor
-            )
+                task: payload, said: input.text, planner: planner, observer: FixedObserver(sight), executor: executor,
+                quick: !reviewing)
         }
         try await awaitSession { !desk.session.phase.isRunning }
         #expect(desk.session.phase == .finished(reply))
         #expect(commands.withLock { $0 } == expected + [.done(reply)])
-        #expect(planner.asked.withLock { $0.count == 1 && $0[0].text.contains(payload) })
+        let turns = planner.asked.withLock { $0 }
+        try #require(turns.count == 1)
+        #expect(turns[0].text.contains(payload))
+        #expect(turns[0].instructions.contains(PlannerPrompt.questionRule) == reviewing)
+        return turns[0].text
     }
 
     @Test(arguments: [Entry.chat, .shortcut])
@@ -92,7 +115,7 @@ import Testing
             let desk = RequestDesk()
             let route = try await find.replay(.act, for: find.request(desk))
             try #require(route == .task(.act))
-            try await task(desk, input: find, payload: find.text, on: Sight(app: "Finder"), reply: answer)
+            try await task(desk, input: find, destination: route, on: Sight(app: "Finder"), reply: answer)
             let saved = try #require(desk.history.entries.first)
             #expect(saved.answer == answer)
             desk.history.add("private dictation", app: "Notes")
@@ -112,9 +135,12 @@ import Testing
                         AppControl(number: 1, role: "link", label: "Other.pdf", value: nil, frame: .zero),
                         AppControl(number: 2, role: "link", label: "Launch Brief.pdf", value: nil, frame: .zero),
                     ])
-                try await task(
-                    desk, input: open, payload: payload, on: finder, reply: "Opened Launch Brief.pdf.",
-                    step: "press #2\n", expected: [.pressControl(2)])
+                let target = try #require(finder.control(2))
+                #expect(target.label == "Launch Brief.pdf")
+                let prompt = try await task(
+                    desk, input: open, destination: request.destination, on: finder, reply: "Opened Launch Brief.pdf.",
+                    step: "press #2\n", expected: [.pressControl(target.number)])
+                #expect(prompt.contains("#\(target.number) link \"Launch Brief.pdf\""))
             } else {
                 guard case .ask = request.destination else { Issue.record("Guessed between two files"); return }
             }
@@ -192,7 +218,8 @@ import Testing
         #expect(payload.contains("Separated parts.") && payload.contains(compare.text))
         #expect(!payload.contains(original.flow.summary))
         try await task(
-            desk, input: compare, payload: payload, on: Sight(app: "Figma"), reply: "The design has a longer rod.")
+            desk, input: compare, destination: destination, on: Sight(app: "Figma"),
+            reply: "The design has a longer rod.")
         print("Lesson | \(first) | crank step 2, half speed, edited revision, Figma review")
     }
 
