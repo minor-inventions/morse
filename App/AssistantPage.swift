@@ -98,8 +98,9 @@ struct AssistantPage: View {
             Text("Ask Morse to do something on your Mac or show you how.").font(Look.reading)
             if let problem = model.providers.problem(for: .assistant) {
                 Text(problem).settingsNote()
-                Button("Review Assistant Settings…", action: settings).morseButton(primary: true)
-            } else if model.assistant.isOn {
+                Button("Review Assistant Settings…", action: settings).morseButton(primary: !model.assistant.isOn)
+            }
+            if model.assistant.isOn {
                 HStack(spacing: Look.Space.x12) {
                     Button("Open Chat") { model.openChat() }
                         .morseButton(primary: true)
@@ -112,7 +113,7 @@ struct AssistantPage: View {
                     .disabled(!model.canOpenChat || model.doing.session.phase.isRunning)
                     .help("Nothing said in a private chat is saved or remembered")
                 }
-            } else if model.assistant.pausedSelection == nil {
+            } else if model.assistant.pausedSelection == nil, model.providers.problem(for: .assistant) == nil {
                 Text("Choose Mac commands to get started without an account.").settingsNote()
                 Button("Set Up Assistant…", action: settings).morseButton(primary: true)
             }

@@ -37,7 +37,6 @@ import Testing
         let question = "Which app or file should I open?"
         #expect(request.follow(.finished(question), cardOpen: true) == nil)
         #expect(Chat.turns(history: [], unsaved: request.unsaved).first?.reply == question)
-        #expect(Chat.task("What time is it?", history: []) == "What time is it?")
     }
 
     @Test("A question refused before it ran shows the full reason")

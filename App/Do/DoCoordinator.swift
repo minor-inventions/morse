@@ -356,7 +356,11 @@ final class DoCoordinator {
         switch phase {
         case .idle: canvas.editing = nil
         case .finished:
-            if let offered = session.choices, !offered.isEmpty, let model, let newest = model.recent.entries.first {
+            if session.choices?.isEmpty == true, let model, model.chatFollowsRun {
+                model.chatOpen = true
+            } else if let offered = session.choices, !offered.isEmpty, let model,
+                let newest = model.recent.entries.first
+            {
                 // An answer button alone would send an instruction without its question.
                 offer(
                     Chat.Choices(

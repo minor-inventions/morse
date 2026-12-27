@@ -1,5 +1,6 @@
 import Foundation
 import MorseModels
+import MorseShell
 import Synchronization
 import Testing
 
@@ -175,9 +176,13 @@ import Testing
         }
         try await executor.clock.waitForTimers()
         let id = try #require(session.runningID)
-        #expect(!session.reply("Use Calendar", to: id))
+        var draft = Chat.Draft()
+        draft.edit("Use Calendar", during: id)
+        guard !session.reply(draft.text, to: id) else { Issue.record("Correction consumed"); return }
+        draft.tooLate()
+        #expect(draft.text == "Use Calendar" && draft.late && draft.destination == .newRequest)
         #expect(session.runningID == nil)
-        executor.clock.advance(by: .seconds(1))
+        #expect(executor.clock.waiting == 0)
         #expect(executor.ran.withLock { $0.isEmpty })
     }
 

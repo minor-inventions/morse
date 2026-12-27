@@ -19,11 +19,14 @@ import Testing
         #expect(request("Please tap the Reply button").macCommand == .press)
         #expect(request("Press Return").macCommand == nil)
         for planner in [nil, ScriptedPlanner(pieces: [])] {
-            for text in ["Press Command S", "Press cmd+s", "Press Command Shift T", "click reply and say thanks"] {
+            for text in [
+                "Press Command S", "Press cmd+s", "Press Command Shift T", "Press Command Plus", "Press cmd++",
+                "Press Page Down", "click reply and say thanks",
+            ] {
                 let incoming = AssistantRequest(text, entry: entry, history: [], planner: planner)
                 #expect(incoming.macCommand == nil)
             }
-            for text in ["Press the Delete button", "Click Terms and Conditions"] {
+            for text in ["Press the Delete button", "Click Terms and Conditions", "Click the “Save and Close” button"] {
                 let incoming = AssistantRequest(text, entry: entry, history: [], planner: planner)
                 #expect(incoming.macCommand == .press)
             }

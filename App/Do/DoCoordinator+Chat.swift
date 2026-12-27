@@ -9,20 +9,26 @@ extension DoCoordinator {
     ) -> Bool {
         guard !drive, session.runningID == id else { return false }
         guard let model, model.assistant.isOn else { return false }
-        let incoming = AssistantRequest(
+        var incoming = AssistantRequest(
             text, entry: .chat, history: model.recent.entries, planner: planner, conversation: conversation,
             choices: choices, replying: true)
         if incoming.destination != .correction {
             canvas.stopTour()
-            session.stop("Stopped for a new request")
             if planner == nil, model.assistant.brain == .cloud, incoming.needsPlanner {
                 if let refused = ready(model) {
+                    session.stop("Stopped for a new request")
                     _ = begin(.text, text, model: model)
                     refuse(refused)
                     return true
                 }
-                return startVisual(text, fromChat: true, model: model, planner: planner, allowed: allowed)
+                if incoming.needsContextPolicy {
+                    incoming = AssistantRequest(
+                        text, entry: .chat, history: model.recent.entries, planner: planner,
+                        conversation: conversation, choices: choices, replying: true)
+                }
             }
+            // Stopping saves an interrupted turn. Keep references bound to what preceded it.
+            session.stop("Stopped for a new request")
             return startVisual(
                 text, fromChat: true, model: model, planner: planner, incoming: incoming, allowed: allowed)
         }

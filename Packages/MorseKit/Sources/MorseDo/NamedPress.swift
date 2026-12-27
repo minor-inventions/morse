@@ -73,9 +73,9 @@ package enum NamedPress {
         if polite { words.removeLast() }
         guard let verb = words.first, verbs.contains(verb) else { return nil }
         words.removeFirst()
-        guard !words.contains("then"), !words.contains("twice"),
-            !words.suffix(2).elementsEqual(["three", "times"]),
-            !request.lowercased().contains(
+        let instruction = request.lowercased().replacing(/["“][^"”]+["”]/, with: "label")
+        guard !instruction.contains(/\b(?:then|twice|three times)\b/),
+            !instruction.contains(
                 /\band\s+(?:click|press|tap|hit|type|send|say|write|open|paste|choose|select|scroll|enter|reply|tell|wait|close)\b/
             )
         else { return nil }
@@ -85,11 +85,7 @@ package enum NamedPress {
             names.append(words)
         }
         // "Press delete" is the key; "press the delete button" isn't.
-        guard !words.isEmpty, verb == "click" || words.count > 1 || !isKey(words[0]) else { return nil }
-        if verb != "click", let first = words.first, KeyCodes.modifiers[first] != nil {
-            let chord = words.filter { $0 != "+" && $0 != "plus" }.joined(separator: "+")
-            if KeyCodes.chord(chord) != nil { return nil }
-        }
+        guard !words.isEmpty, verb == "click" || !isKey(words) else { return nil }
         // "Click yes please" is "Yes" said politely, or "Yes please".
         if polite { names += names.map { $0 + ["please"] } }
         return names.map { Reading(name: $0) }
@@ -106,8 +102,16 @@ package enum NamedPress {
         }
     }
 
-    private static func isKey(_ word: String) -> Bool {
-        KeyCodes.codes[word] != nil || KeyCodes.aliases[word] != nil || KeyCodes.modifiers[word] != nil
+    private static func isKey(_ words: [String]) -> Bool {
+        var parts = words[...]
+        var modifiers: [String] = []
+        while let first = parts.first, KeyCodes.modifiers[first] != nil {
+            modifiers.append(parts.removeFirst())
+            if parts.count > 1, parts.first == "+" || parts.first == "plus" { parts.removeFirst() }
+        }
+        if parts.isEmpty { return !modifiers.isEmpty }
+        // Page Down, Command Plus and cmd++ use the same key table as the executor.
+        return KeyCodes.chord((modifiers + [parts.joined()]).joined(separator: "+")) != nil
     }
 
     /// Lowercased words. Punctuation that isn't said is dropped; any other symbol counts as a

@@ -10,7 +10,8 @@ import Testing
 /// Only the system calls are synthetic. The real matcher, gate, window checks and AX executor run.
 @Suite struct LocalPressTests {
     enum Change: CaseIterable, Sendable {
-        case none, covered, replaced, disabled, unknown, duplicate, hidden, noAction, unknownAction, privateApp
+        case none, covered, replaced, disabled, unknown, duplicate, hidden, noAction, unknownAction, privateApp,
+            compose, newSend
     }
 
     private static let window = CGRect(x: 0, y: 0, width: 500, height: 300)
@@ -37,12 +38,17 @@ import Testing
             }
             let change = late ? self.change : .none
             let handles = AppControls.Handles { _ in change == .unknown ? nil : change != .disabled }
-            let controls = (1...(change == .duplicate ? 2 : 1)).map { number in
+            var controls = (1...(change == .duplicate ? 2 : 1)).map { number in
                 let id = change == .replaced ? 99 : number
                 handles.keep(AXUIElementCreateApplication(Int32(1_000_000 + id)), as: number, pid: 42)
                 return AppControl(number: number, role: "button", label: "Reply", value: nil, frame: frame)
             }
-            return Sight(app: "Test", pid: 42, windowFrame: window, controls: controls, handles: handles)
+            if change == .newSend {
+                controls.append(AppControl(number: 2, role: "button", label: "Send", value: nil, frame: frame))
+            }
+            return Sight(
+                app: "Test", pid: 42, window: change == .compose ? "Compose" : nil,
+                windowFrame: window, controls: controls, handles: handles)
         }
     }
 

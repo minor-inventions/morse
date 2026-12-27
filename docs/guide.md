@@ -559,7 +559,8 @@ Click **Send**, type “send it” in reply or hold the assistant shortcut and s
 “send it” while that question is open. Morse listens only during your hold.
 “yes” alone leaves the question open. **Keep Draft**, Esc, or one minute without
 approval leaves the draft unsent. If you change it, Morse checks again and leaves
-sending to you. A correction starts a fresh review before any send.
+sending to you. A correction cancels the pending approval. Any new send needs
+a fresh review.
 
 Send it yourself in Drive mode, Gmail in a browser, or whenever Morse can’t
 verify a field, the destination or the Send button. This includes attachments
@@ -695,7 +696,9 @@ A direct command like “Open Gmail” still brings the app forward. Click the w
 Morse keeps working in the pill. Click it to reopen the card. During a countdown
 the pill shows the action button and **×**. Press Esc or click **×** to stop
 the pending action if the card is closed. With the card open, type or dictate a
-correction like “Use the 2 pm one” and press Return. Morse finishes the action already
+correction like “Use the 2 pm one” and press Return. For a direct Mac command,
+Morse stops and keeps your typed correction in the field. Press Return again
+to send it as a new request. For a planned task, Morse finishes the action already
 under way, skips the rest of that plan and looks again with your correction. Sending a
 reply during a countdown cancels the pending action. A replacement action gets the
 usual safety checks. Sending a message always requires fresh approval. Esc twice still stops the task, or once during a
@@ -1017,8 +1020,8 @@ from other locations. An app kept elsewhere may need to be running for Morse to 
 
 Morse matches names first. For descriptions it uses what each app tells macOS about
 itself, such as its category and supported file types, plus extra descriptions for
-some common apps. If several apps fit, Morse asks which one you mean. Running apps
-and those macOS says you used recently appear first among close matches.
+some common apps. If several apps fit, Morse asks for the full name. Try
+“Open” followed by the exact name shown in Applications.
 
 **Find files.** Ask Morse to find a file, or go to **Settings → Assistant → Mac access**
 and turn on **Search this Mac**. Morse preselects Desktop, Documents, Downloads,

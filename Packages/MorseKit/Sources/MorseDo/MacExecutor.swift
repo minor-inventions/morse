@@ -83,7 +83,10 @@ public struct MacExecutor: CommandExecutor {
                 let original = observation.handles?.element(number)
             else { return false }
             let fresh = try await request.observer.observeControls()
+            // A new composer or Send control can change the gate's decision about the same button.
             guard fresh.pid == pid, fresh.windowFrame == observation.windowFrame,
+                fresh.app == observation.app, fresh.window == observation.window,
+                fresh.controls == observation.controls,
                 let match = NamedPress.control(request.text, on: fresh), match == control,
                 let current = fresh.handles?.element(match.number), CFEqual(original, current)
             else { return false }

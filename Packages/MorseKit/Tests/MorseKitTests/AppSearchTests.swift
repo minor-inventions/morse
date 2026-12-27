@@ -1,5 +1,6 @@
 import Foundation
 import MorseSearch
+import MorseShell
 import Synchronization
 import Testing
 
@@ -155,6 +156,32 @@ import Testing
             "open the app for slides then send it", "open claude://code/new",
         ] {
             #expect(QuickCommand.parse(task) == nil, "\(task)")
+        }
+    }
+
+    @Test("Candidate names from a local tie stay out of the next conversation")
+    @MainActor func localTie() async throws {
+        let apps = ["PrivateSlides", "SecretDeck"]
+        let workspace = FakeWorkspace(
+            apps: Dictionary(
+                uniqueKeysWithValues: apps.map {
+                    ($0.lowercased(), URL(fileURLWithPath: "/Applications/" + $0 + ".app"))
+                }))
+        let task = "open the app for making slide decks"
+        let run = AgentRun(
+            task: task, planner: nil, observer: FixedObserver(), executor: Executor(workspace: workspace),
+            appSearch: AppSearch(workspace: workspace) { _, _ in [0.81, 0.81] })
+        guard case .asked(let question, let choices) = try await run.run({ _ in }) else {
+            Issue.record("Expected a local question"); return
+        }
+        #expect(choices.isEmpty && workspace.opened.withLock { $0.isEmpty })
+        var request = Chat.Request(.task, task, id: 1, generation: 1)
+        let save = try #require(request.follow(.finished(question), cardOpen: true))
+        var history = RecentDictations()
+        _ = save.add(to: &history)
+        let next = Chat.task("Tell me more", history: history.entries)
+        for name in apps {
+            #expect(!save.reply.contains(name) && !next.contains(name))
         }
     }
 
