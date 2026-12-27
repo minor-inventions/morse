@@ -1148,7 +1148,9 @@ else in the file changes) or `~/.codex/hooks.json`, with the path of the Morse y
 Before it first changes an existing file, it keeps a copy next to it, such as
 `settings.json.morse-backup-20261226-210525`. It never touches the `notify` line in
 `~/.codex/config.toml`, which Codex Computer Use relies on. Remove takes out only Morse's hooks,
-so a file Connect changed comes back byte for byte, and a `hooks.json` left empty is deleted.
+including the sections it created. Existing empty hook lists stay in place. If you leave the
+settings alone between Connect and Remove, an existing JSON object comes back byte for byte.
+A Codex `hooks.json` left with no keys is deleted.
 **Other tools** copies the helper's command for a tool that isn't listed.
 
 **By hand.** You can also add the hooks yourself. Back up the file first. For Morse Dev, write

@@ -365,3 +365,21 @@ struct LiveAgentHooksTests {
         }
     }
 }
+
+extension AgentHooksTests {
+    @Test(arguments: [
+        #"{"hooks":{"Stop":[]},"theme":"dark"}"#,
+        #"{"hooks":{"Stop":[  ], "UserPromptSubmit":[]}, "theme":"dark"}"#,
+        "{\n  \"hooks\": {\n  },\n  \"theme\":\"dark\"\n}",
+        #"{"hooks":{},"theme":"dark"}"#,
+    ])
+    func retainEmptySections(_ original: String) throws {
+        for tool in [claude, codex] {
+            let connected = try tool.connect(data(original))
+            #expect(try tool.remove(connected) == .write(data(original)))
+            let edited = String(decoding: connected, as: UTF8.self).replacingOccurrences(of: "dark", with: "light")
+            let expected = original.replacingOccurrences(of: "dark", with: "light")
+            #expect(try tool.remove(data(edited)) == .write(data(expected)))
+        }
+    }
+}
