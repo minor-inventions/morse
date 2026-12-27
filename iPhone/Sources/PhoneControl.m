@@ -652,7 +652,6 @@ static NSString *Described(NSArray<PhoneItem *> *items, NSString *host) {
     NSString *_beside;
     // The app showing iOS's search, once its box is ready.
     NSString *_searcher;
-    NSString *_lastSearchNote;
     // The latest touch's screen, and when it began.
     long long _touchedScreen;
     NSTimeInterval _touchedAt;
@@ -918,11 +917,12 @@ static NSString *Described(NSArray<PhoneItem *> *items, NSString *host) {
     _searcher = nil;
     NSArray<NSString *> *showing = self.front;
     BOOL searching = [showing containsObject:Search];
-    // "Search or Ask" may still be open in another of Apple's apps. Don't tap the Home Screen through it.
+    // Search may still be open, unlisted or in another of Apple's apps. Don't tap the Home Screen through it.
     if (!searching) {
-        NSMutableArray<NSString *> *others = [showing mutableCopy];
+        NSMutableOrderedSet<NSString *> *others = [NSMutableOrderedSet orderedSetWithArray:showing];
         [others removeObject:HomeScreen];
-        PhoneResult probe = others.count ? [self probeSearch:others seen:nil] : PhoneResultMissing;
+        [others addObject:Search];
+        PhoneResult probe = [self probeSearch:others.array seen:nil];
         if (probe == PhoneResultMissing) probe = [self act:^PhoneResult { return [self use:HomeScreen]; }];
         else searching = probe == PhoneResultDone;
         if (probe != PhoneResultDone) return probe;
@@ -1003,19 +1003,23 @@ static NSString *Described(NSArray<PhoneItem *> *items, NSString *host) {
 // iOS may not list it in front, so Spotlight is always asked. Typing before its box has the keyboard can hang XCTest.
 - (PhoneResult)waitForSearch:(NSTimeInterval)seconds {
     NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:seconds];
+    NSString *lastNote = nil;
     for (;;) {
-        NSArray<NSString *> *showing = self.front;
+        // What iOS itself lists, without the app Morse last asked about.
+        __block NSArray<NSString *> *showing = @[];
+        PhoneResult listed = [self act:^PhoneResult { showing = InFront(); return PhoneResultDone; }];
+        if (listed != PhoneResultDone) return listed;
         NSMutableOrderedSet<NSString *> *hosts = [NSMutableOrderedSet orderedSetWithArray:showing];
         [hosts removeObject:HomeScreen];
         [hosts addObject:Search];
-        NSMutableArray<NSString *> *listed = [NSMutableArray new];
-        for (NSString *app in showing) [listed addObject:Readable(app) ? app : @"another app"];
+        NSMutableArray<NSString *> *names = [NSMutableArray new];
+        for (NSString *app in showing) [names addObject:Readable(app) ? app : @"another app"];
         NSMutableArray<NSString *> *seen = [NSMutableArray arrayWithObject:[NSString stringWithFormat:@"iOS lists in front: %@",
-            listed.count ? [listed componentsJoinedByString:@", "] : @"nothing"]];
+            names.count ? [names componentsJoinedByString:@", "] : @"nothing"]];
         PhoneResult result = [self probeSearch:hosts.array seen:seen];
         NSString *note = [seen componentsJoinedByString:@"; "];
-        if (![note isEqualToString:_lastSearchNote]) NoteSearch(note);
-        _lastSearchNote = note;
+        if (![note isEqualToString:lastNote]) NoteSearch(note);
+        lastNote = note;
         if (result == PhoneResultDone) NoteSearch([@"typing in " stringByAppendingString:_searcher]);
         if (result != PhoneResultMissing) return result;
         if (limit.timeIntervalSinceNow < 0) {
@@ -1364,6 +1368,7 @@ static BOOL EmptyField(PhoneItem *field) {
         if (self.cancelled || self.clear != PhoneResultDone) return PhoneResultUncertain;
         PhoneItem *cursor = Editing(item, [self read]);
         if (![cursor.value isEqualToString:field.value]) return PhoneResultUncertain;
+        [self willTouch];
         [self->_app typeText:[@"" stringByPaddingToLength:field.value.length withString:@"\b" startingAtIndex:0]];
         if (self.cancelled || self.clear != PhoneResultDone) return PhoneResultUncertain;
         PhoneItem *cleared = Editing(item, [self read]);

@@ -448,13 +448,13 @@ static void CheckSearch(void) {
                   && touches.count == 3 && [touches[1] isEqual:@"Pebble"] && [lit.lastObject isEqual:@3], @"rotated: swipe on the right");
     }
     // A box on the Home Screen itself isn't iOS's search.
-    orientation = 2;
+    orientation = 1;
     inner.frame = other.frame = CGRectMake(0, 0, 669, 951);
     gone = Search;
     apps = @[HomeScreen];
     searchField.value = @"";
     searchField.hasKeyboardFocus = YES;
-    inner.children = @[searchField, icon, button];
+    inner.children = @[searchField, button];
     void (^searching)(void) = onTap;
     onTap = nil;
     [touches removeAllObjects];
@@ -795,6 +795,8 @@ static void CheckDriver(void) {
     NSCAssert([driver find:@"Bumbl"] == PhoneResultMissing, @"never the closest name");
     [touches removeAllObjects];
     searchField.hasKeyboardFocus = NO;
+    focusAfterReads = 0;
+    apps = @[@"com.apple.Spotlight", @"com.apple.springboard"];
     NSCAssert([driver find:@"Bumbl"] == PhoneResultLaunchFailed && !touches.count
               && [driver.stage containsString:@"ready"], @"no typing until Spotlight has focus");
     searchField.hasKeyboardFocus = YES;
@@ -838,8 +840,10 @@ static void CheckDriver(void) {
                   && [touches isEqual:(@[@"\b\b\b\b\b\b\b\b", @"Bumble", @"30,140"])]
                   && [typedIn isEqual:(@[@"com.apple.ask", @"com.apple.ask"])], @"already open in another of Apple's apps");
 
-    // Spotlight's own box needs no name.
+    // Spotlight's own box needs no name, and takes a moment to get the keyboard.
     gone = nil;
+    focusAfterReads = 3;
+    searchField.hasKeyboardFocus = NO;
     searchHost = Search;
     searchField.identifier = @"";
     searchField.value = @"";
@@ -854,14 +858,25 @@ static void CheckDriver(void) {
     NSCAssert([driver find:@"Bumble"] == PhoneResultDone && [driver.bundleID isEqual:@"com.bumble.app"]
                   && [touches isEqual:(@[@"320 to 560", @"Bumble", @"30,140"])]
                   && [typedIn isEqual:@[Search]], @"search iOS doesn't list in front");
+    for (NSString *note in searchNotes) NSCAssert(![note containsString:@"lists in front: com.apple.springboard, com"], @"only what iOS lists");
+
+    // Still open, unlisted, with an old query.
+    searchField.value = @"Nonesuch";
+    apps = @[HomeScreen];
+    [touches removeAllObjects];
+    [typedIn removeAllObjects];
+    onTap = ^{ apps = @[@"com.bumble.app"]; };
+    NSCAssert([driver find:@"Bumble"] == PhoneResultDone && [driver.bundleID isEqual:@"com.bumble.app"]
+                  && [touches isEqual:(@[@"\b\b\b\b\b\b\b\b", @"Bumble", @"30,140"])]
+                  && [typedIn isEqual:(@[Search, Search])], @"already open, unlisted");
 
     // Another app's focused field is never taken for search, even one that says Search or carries Spotlight's name.
     // Nor is another app's screen read, and nothing about either goes into the reply.
     gone = Search;
     icon.frame = CGRectZero;
     searchField.value = @"Kate's secret";
-    for (NSString *host in @[@"com.example.notes", @"com.apple.mobilenotes"]) {
-        BOOL apple = [host hasPrefix:@"com.apple."];
+    for (NSString *host in @[@"com.example.notes", @"com.apple.Passwords", @"com.apple.mobilenotes"]) {
+        BOOL apple = [host isEqual:@"com.apple.mobilenotes"];
         searchHost = host;
         searchField.identifier = apple ? @"" : @"SpotlightSearchField";
         searchField.placeholderValue = apple ? @"Search" : @"Title";
