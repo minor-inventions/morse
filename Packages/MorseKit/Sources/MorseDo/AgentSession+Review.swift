@@ -39,8 +39,6 @@ extension AgentSession {
             stop("Draft left unsent")
             return false
         }
-        let words = StepWords.goingAhead("Send")
-        onStep?(words, .step(words))
         phase = .acting("Checking draft…")
         return true
     }

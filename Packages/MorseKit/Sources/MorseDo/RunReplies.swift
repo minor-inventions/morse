@@ -8,9 +8,13 @@ final class RunReplies: Sendable {
     private struct State {
         var pending: [String] = []
         var closed = false
+        var attempted: String?
         var reading: Task<Void, Never>?
     }
     private let state = Mutex(State())
+
+    var attempted: String? { state.withLock { $0.attempted } }
+    func recordAttempt(app: String) { state.withLock { $0.attempted = app } }
 
     var pending: Bool { state.withLock { !$0.pending.isEmpty } }
 

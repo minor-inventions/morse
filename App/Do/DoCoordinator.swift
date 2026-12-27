@@ -104,6 +104,7 @@ final class DoCoordinator {
             assistantTrace?.event(.control, .step)
             request?.step(step, progress: progress, during: session.phase)
         }
+        session.onDeliveryAttempt = { [weak self] app in self?.request?.attemptedSend(in: app) }
         session.onShow = { [weak self] pointing in self?.guide.show(pointing) }
         watch()
     }

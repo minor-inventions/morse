@@ -11,6 +11,8 @@ public struct SendReview: Equatable, Sendable {
         public var app: String
         public var account: String
         public var recipients: String
+        public var cc = ""
+        public var bcc = ""
         public var subject: String?
         public var body: String
         public var attachments: String
@@ -19,6 +21,8 @@ public struct SendReview: Equatable, Sendable {
 
         public var summary: String {
             var lines = ["From  " + account, "To  " + recipients]
+            if !cc.isEmpty { lines.append("Cc  " + cc) }
+            if !bcc.isEmpty { lines.append("Bcc  " + bcc) }
             if let subject { lines.append("Subject  " + subject) }
             lines.append("Attachments  " + attachments)
             return lines.joined(separator: "\n") + "\n\n" + body

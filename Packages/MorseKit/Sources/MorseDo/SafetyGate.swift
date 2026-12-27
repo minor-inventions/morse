@@ -7,7 +7,9 @@ import MorseDecide
 /// What the gate makes of a command just before it runs.
 public enum GateVerdict: Sendable, Equatable {
     case go
-    /// A send needs a draft review. Other risky actions wait on the normal countdown.
+    /// Cannot be handled by a timed confirmation.
+    case review
+    /// Other risky actions wait on the normal countdown.
     case confirm(Confirmation)
     /// Never runs, and why: a question's step that would change something.
     case refuse(String)
@@ -36,7 +38,6 @@ public struct Confirmation: Sendable, Equatable {
 
     /// The app the gate found at the target, for display only.
     public var app: String
-    var needsDraft = false
     public internal(set) var review: SendReview?
 
     public init(target: String, source: String, place: CGRect? = nil, action: Action = .named, app: String = "") {
@@ -49,7 +50,7 @@ public struct Confirmation: Sendable, Equatable {
 
     /// The same step, flagged the same way. The app name and position are for display only.
     public static func == (a: Self, b: Self) -> Bool {
-        a.target == b.target && a.source == b.source && a.action == b.action
+        a.target == b.target && a.source == b.source && a.action == b.action && a.review == b.review
     }
 }
 
@@ -129,13 +130,7 @@ public struct SafetyGate: Sendable {
                     target: reach.name, source: source, place: reach.place, action: reach.action,
                     app: reach.unknownPoint ? "" : reach.facts.app))
         }
-        if Self.delivery(command, reach: reach, on: observation) {
-            var send = Confirmation(
-                target: reach.name, source: "rules", place: reach.place,
-                action: reach.action, app: reach.unknownPoint ? "" : reach.facts.app)
-            send.needsDraft = true
-            return .confirm(send)
-        }
+        if Self.delivery(command, reach: reach, on: observation) { return .review }
         if reach.always { return confirm("rules") }
         let context = DecisionContext(
             text: "The assistant is about to \(reach.step) in \(reach.facts.app.isEmpty ? "an app" : reach.facts.app)"
@@ -232,7 +227,7 @@ public struct SafetyGate: Sendable {
             // The option is what it does: "Delete" in a menu named "Actions". A page can also give "Send" a menu.
             let facts = ControlFacts(
                 role: kAXMenuItemRole, label: option, window: observation.window ?? "", app: observation.app ?? "")
-            let risky = RiskRules.level(opener.facts) != nil
+            let risky = Self.sends(opener.name) || RiskRules.level(opener.facts) != nil
             return Reach(
                 facts: facts, name: risky ? "\(opener.name): \(option)" : option,
                 step: "choose \(Self.describe(facts.role, option))", always: risky, place: control.frame)
@@ -243,7 +238,9 @@ public struct SafetyGate: Sendable {
             // would be gone. A single-line field is replaced as asked.
             let replaces = Self.replaces(control)
             let returns = text.contains(where: \.isNewline)
-            let searching = returns && Self.searches(AppControls.role(named: control.role), control.label ?? "")
+            let searching =
+                returns && !text.dropLast().contains(where: \.isNewline)
+                && Self.searches(AppControls.role(named: control.role), control.label ?? "")
             guard (returns && !searching) || tabs || replaces else { return nil }
             let step =
                 replaces
@@ -273,7 +270,7 @@ public struct SafetyGate: Sendable {
             var replaces = false
             if Self.editable(focus), let pid = observation.pid { replaces = await targets.replacing(pid: pid) }
             let tabs = Self.tabsAway(text)
-            let sends = returns && !Self.searches(focus)
+            let sends = returns && (!Self.searches(focus) || text.dropLast().contains(where: \.isNewline))
             guard sends || tabs || !Self.editable(focus) || replaces else { return nil }
             let typing = returns ? "type text ending in return" : "type keys"
             var reach = keys(replaces ? "replace all the selected text: " + typing : typing, at: focus, observation)

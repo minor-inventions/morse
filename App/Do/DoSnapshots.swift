@@ -198,8 +198,9 @@
                     let step = Chat.StepID(turn: String(request.id), index: request.steps.count - 1)
                     pill.expandForSnapshot(name.hasSuffix("-expanded") ? step : nil)
                     pill.reduceOverride = name.hasSuffix("-reduced")
-                    let panel = snapshotPill(motion ? .chat(.ready) : shown, level: 0.6)
-                    if motion { pill.show(.chat(.ready), progress: shown) }
+                    let composing = motion || name == "chat-review"
+                    let panel = snapshotPill(composing ? .chat(.ready) : shown, level: 0.6)
+                    if composing { pill.show(.chat(.ready), progress: shown, replyTo: pill.model.sendReview?.id) }
                     try? await Task.sleep(for: .milliseconds(name == "chat" ? 950 : 500))
                     save(panel, "pill-\(name)\(look)")
                     if motion {

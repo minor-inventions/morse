@@ -38,6 +38,7 @@ public final class AgentSession {
     /// What the last failure means in full, when `.failed`'s one line for the pill leaves
     /// some out: for the chat.
     public private(set) var failureDetail: String?
+    public var onDeliveryAttempt: ((String) -> Void)?
     public var onChange: ((Phase) -> Void)?
     /// Completed steps for the chat, even when a countdown owns the visible phase.
     public var onStep: ((String, ChatProgress) -> Void)?
@@ -275,6 +276,7 @@ public final class AgentSession {
     private func stopRun() {
         stoppingID = nil
         current = UUID()
+        if let app = replies?.attempted { onDeliveryAttempt?(app) }
         replies = nil
         clearWait()
         chatProgress = nil
@@ -348,6 +350,7 @@ public final class AgentSession {
     private func finish(_ result: Result<AgentRun.Ending, any Error>, run: UUID) {
         guard current == run else { return }
         work = nil
+        if let app = replies?.attempted { onDeliveryAttempt?(app) }
         replies = nil
         if case .failure(let error) = result { failure = Self.kind(error) }
         // The pill gets one short line; the chat, the whole of it.

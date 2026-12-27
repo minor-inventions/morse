@@ -68,8 +68,7 @@ private func gate(
     func sendByRules() async {
         let model = RiskModel([1, 0, 0, 0, 0])
         let verdict = await gate(model).check(.pressControl(3), on: observation([send]))
-        guard case .confirm(let step) = verdict else { Issue.record("Missing review"); return }
-        #expect(step.needsDraft && step.target == "Send")
+        #expect(verdict == .review)
         #expect(model.calls.withLock { $0 } == 0)
     }
 
@@ -87,16 +86,16 @@ private func gate(
 
     @Test("The countdown names the target app, never another front app or an unreadable point")
     func appForCountdown() async {
-        var sight = observation([send])
+        let button = AppControl(number: 3, role: "button", label: "Delete", value: nil, frame: .zero)
+        var sight = observation([button])
+        sight.app = "Finder"
+        sight.window = "Documents"
         sight.front = "Calendar"
         let click = AgentCommand.click(PixelPoint(100, 100), button: .left, count: 1)
-        guard case .confirm(let button) = await gate().check(.pressControl(3), on: sight),
+        guard case .confirm(let deletion) = await gate().check(.pressControl(3), on: sight),
             case .confirm(let unknown) = await gate().check(click, on: sight)
-        else {
-            Issue.record("Missing countdown")
-            return
-        }
-        #expect(button.app == "Mail")
+        else { Issue.record("Missing countdown"); return }
+        #expect(deletion.app == "Finder")
         #expect(unknown.app.isEmpty)
     }
 
@@ -148,11 +147,11 @@ private func gate(
             number: 5, role: "text field", label: "Message", value: nil, frame: CGRect(x: 0, y: 0, width: 9, height: 9))
         #expect(
             await gate(model).check(.typeInto(5, "on my way\n"), on: observation([note]))
-                == .confirm(Confirmation(target: "Message", source: "rules", action: .typeInto(.returnKey))))
+                == .review)
         #expect(model.calls.withLock { $0 } == 0)
         #expect(
             await gate().check(.typeInto(5, "hi\t\n"), on: observation([note]))
-                == .confirm(Confirmation(target: "Message", source: "rules", action: .typeInto(.tabReturn))))
+                == .review)
         #expect(await gate().check(.type("hi\t\n"), on: observation()) != .go)
         let field = ScreenReader.Hit(role: "AXTextField", label: "To", window: "Compose", pid: 42)
         #expect(await gate(focused: field).check(.type("a\tb"), on: observation()) == .go)
@@ -191,38 +190,35 @@ private func gate(
         #expect(await gate(focused: body).check(.type("thanks"), on: observation()) == .go)
     }
 
-    @Test("With no decision model, keys, typed returns and points it can't read count down; read controls don't")
+    @Test("Without a model, unreadable targets in mail still require review")
     func rulesOnly() async {
         let body = ScreenReader.Hit(role: "AXTextArea", label: "Message Body", window: "Compose", pid: 42)
-        func rules(_ target: String, _ action: MorseDo.Confirmation.Action) -> MorseDo.Confirmation {
-            .init(target: target, source: "rules", action: action)
-        }
         #expect(
             await gate(focused: body).check(.press(KeyChord([.command], "return")), on: observation())
-                == .confirm(rules("cmd+return in Compose", .press)))
+                == .review)
         #expect(
             await gate(focused: body).check(.type("on my way\n"), on: observation())
-                == .confirm(rules("typing in Compose", .type(.returnKey))))
+                == .review)
         #expect(
             await gate().check(.click(PixelPoint(10, 10), button: .left, count: 1), on: observation())
-                == .confirm(rules("this click", .click)))
+                == .review)
         let plain = ScreenReader.Hit(role: "AXButton", label: "Bold", window: "Inbox", pid: 42)
         #expect(
             await gate(hit: plain).check(.click(PixelPoint(10, 10), button: .left, count: 1), on: observation()) == .go)
         #expect(await gate().check(.pressControl(4), on: observation([bold])) == .go)
-        // A typed return, and anything without a name to read, needs the model too.
+        // A permissive or absent model cannot clear unidentified mail actions.
         let note = AppControl(
             number: 5, role: "text field", label: "Message", value: nil, frame: CGRect(x: 0, y: 0, width: 9, height: 9))
         #expect(
             await gate().check(.typeInto(5, "on my way\n"), on: observation([note]))
-                == .confirm(rules("Message", .typeInto(.returnKey))))
+                == .review)
         let unnamed = ScreenReader.Hit(role: "AXButton", label: "", window: "Inbox", pid: 42)
         #expect(
             await gate(hit: unnamed).check(.click(PixelPoint(10, 10), button: .left, count: 1), on: observation())
-                == .confirm(rules("this click", .click)))
+                == .review)
         let icon = AppControl(
             number: 6, role: "button", label: nil, value: nil, frame: CGRect(x: 0, y: 0, width: 9, height: 9))
-        #expect(await gate().check(.pressControl(6), on: observation([icon])) == .confirm(rules("#6", .press)))
+        #expect(await gate().check(.pressControl(6), on: observation([icon])) == .review)
     }
 
     @Test("Clicking into a text field and Return in a search field commit nothing, so they never count down")
@@ -263,12 +259,11 @@ private func gate(
         let page = ScreenReader.Hit(role: "AXWebArea", label: "Draft: thanks", window: "Mail", pid: 42, own: false)
         #expect(
             await gate(hit: page).check(click, on: observation())
-                == .confirm(
-                    Confirmation(target: "this click", source: "rules", action: .click)))
+                == .review)
         let group = ScreenReader.Hit(role: "AXGroup", label: "Send", window: "Mail", pid: 42, own: false)
         #expect(
             await gate(hit: group).check(click, on: observation())
-                == .confirm(Confirmation(target: "this click", source: "rules", action: .click)))
+                == .review)
         #expect(await gate(RiskModel([1, 0, 0, 0, 0]), hit: page).check(click, on: observation()) != .go)
     }
 
@@ -278,7 +273,7 @@ private func gate(
             number: 5, role: "text field", label: "Message", value: nil, frame: CGRect(x: 0, y: 0, width: 9, height: 9))
         #expect(
             await gate().check(.typeInto(5, "ok\t "), on: observation([note]))
-                == .confirm(Confirmation(target: "Message", source: "rules", action: .typeInto(.tabSpace))))
+                == .review)
         let field = ScreenReader.Hit(role: "AXTextField", label: "To", window: "Compose", pid: 42)
         #expect(await gate(focused: field).check(.type("ok\t "), on: observation()) != .go)
         #expect(await gate(focused: field).check(.press(KeyChord([], "e")), on: observation()) == .go)
@@ -331,7 +326,7 @@ private func gate(
         let body = ScreenReader.Hit(role: "AXTextArea", label: "Message Body", window: "Compose", pid: 42)
         let gate = gate(model, focused: body)
         let verdict = await gate.check(.press(KeyChord([.command], "return")), on: observation())
-        #expect(verdict == .confirm(Confirmation(target: "cmd+return in Compose", source: "rules", action: .press)))
+        #expect(verdict == .review)
         #expect(await gate.check(.type("on my way\n"), on: observation()) != .go)
         #expect(SafetyGate.commits(KeyChord([], "return")) && SafetyGate.commits(KeyChord([.command], "delete")))
         #expect(!SafetyGate.commits(KeyChord([], "down")) && !SafetyGate.commits(KeyChord([.command], "c")))

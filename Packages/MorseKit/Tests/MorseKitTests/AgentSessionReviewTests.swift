@@ -101,3 +101,32 @@ extension AgentSessionTests {
     }
 
 }
+
+extension AgentSessionTests {
+    @Test("An unrelated Delete still counts down, hurries and cancels", arguments: ["wait", "now", "escape"])
+    func ordinaryCountdown(action: String) async throws {
+        let clock = ManualClock()
+        let session = AgentSession(clock: clock)
+        let ran = SessionHands()
+        var seen = sessionSight
+        seen.controls = [.init(number: 3, role: "button", label: "Delete", value: nil, frame: .zero)]
+        session.start("delete") { hooks in
+            let gate = SafetyGate(decisions: Decisions(model: nil))
+            return AgentRun(
+                task: "delete", planner: ScriptedPlanner(pieces: ["press #3\ndone\n"]),
+                observer: FixedObserver(seen), executor: GatedExecutor(ran, gate: gate, confirm: hooks.confirm))
+        }
+        for remaining in [3, 2, 1] {
+            try await awaitSession {
+                session.phase == .confirming(.init(target: "Delete", remaining: remaining, app: "Mail"))
+            }
+            #expect(ran.lines.withLock { $0.isEmpty })
+            try await clock.waitForTimers()
+            if action == "now" { session.goNow(); break }
+            if action == "escape" { session.escape(); break }
+            clock.advance(by: .seconds(1))
+        }
+        try await awaitSession { !session.phase.isRunning }
+        #expect(ran.lines.withLock { $0 } == (action == "escape" ? [] : ["press", "done"]))
+    }
+}

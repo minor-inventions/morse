@@ -160,7 +160,7 @@ final class FakeMouse: TargetReader, WindowFinder {
 
     /// Two pixels a point, on a display that doesn't start at zero.
     static let sight = Sight(
-        app: "Mail", pid: 42,
+        app: "Notes", pid: 42,
         picture: Sight.Picture(
             jpeg: Data(),
             geometry: FrameGeometry(

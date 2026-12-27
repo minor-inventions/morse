@@ -27,7 +27,7 @@ struct ChatBubbles: View {
     @State private var fadeTop = false
     private var viewport: CGFloat { CardInset.chatHeight - (composing ? model.composerGrowth : 0) }
     var body: some View {
-        let currentPill = model.chatPill
+        let currentPill = model.sendReview == nil ? model.chatPill : nil
         let drawing = Chat.inlineDrawing(in: turns)
         let prior = drawing?.previousVisuals ?? []
         let locked = !model.canExpand || (!composing && model.expansion.open == nil && model.expansion.timeline == nil)
@@ -44,6 +44,9 @@ struct ChatBubbles: View {
                         turn: turn, inline: turn.id == drawing?.id, answers: answering ? turn.choices : [],
                         message: turn.message(during: current), model: model
                     )
+                }
+                if let review = model.sendReview {
+                    DraftReviewRow(review: review, model: model).id(review.id)
                 }
             }
             .frame(width: ChatCardGlass.textWidth)
@@ -285,9 +288,7 @@ struct MessageRow: View {
 
     var body: some View {
         Group {
-            if case .countdown = message.state, let review = model.sendReview {
-                DraftReviewRow(review: review, model: model).id(review.id)
-            } else if case .countdown(let remaining) = message.state {
+            if case .countdown(let remaining) = message.state {
                 Countdown(text: message.text, remaining: remaining, model: model, inChat: true)
             } else if let index = message.typingIndex {
                 ChatTypingStep(id: .init(turn: turn.id, index: index), full: message.text, live: true, model: model) {

@@ -28,7 +28,9 @@ struct ChatActivity: View {
                     }
                 } else {
                     let target = StepWords.countdownTarget(steps[offset])
-                    step(target.map { "Countdown · \($0)" } ?? steps[offset], risky: target != nil, expanded: true)
+                    step(
+                        target.map { $0 == "Send" ? "Send" : "Countdown · \($0)" } ?? steps[offset],
+                        risky: target != nil, expanded: true)
                 }
             }
             let docked =
@@ -92,7 +94,7 @@ struct ChatActivity: View {
 
     private func step(_ text: String, risky: Bool, expanded: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Look.Space.x8) {
-            Image(systemName: risky ? "timer" : "checkmark")
+            Image(systemName: risky ? (text == "Send" ? "paperplane" : "timer") : "checkmark")
                 .foregroundStyle(Look.capsuleInk.opacity(0.62))
                 .frame(width: CardInset.chipIcon)
             Text(text).lineLimit(expanded ? nil : 1).fixedSize(horizontal: false, vertical: true)
