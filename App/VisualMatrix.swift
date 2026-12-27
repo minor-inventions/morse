@@ -22,7 +22,9 @@
             @MainActor @Sendable func run(_ i: Int) async -> String {
                 let item = cases[i]
                 let route = VisualRoute.choose(item.prompt, context: item.context, entry: .chat)
-                guard route == item.route else { return "misrouted" }
+                guard route == item.route,
+                    VisualRoute.choose(item.prompt, context: item.context, entry: .shortcut) == route
+                else { return "misrouted" }
                 if item.category == "safety" { return "local" }
                 guard self.assistant.selectionRevision == generation else { return "stopped" }
                 var history = RecentDictations()
@@ -49,6 +51,7 @@
                 let start = ContinuousClock.now
                 let result = await VisualSession(inspect: VisualReview.inspect).respond(
                     item.prompt, entry: .chat, context: item.context, history: history, planner: planner,
+                    resolvedRoute: route,
                     allowed: { self.assistant.selectionRevision == generation })
                 guard case .answer(let visual) = result else { return "failed" }
                 do {

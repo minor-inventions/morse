@@ -77,6 +77,10 @@ extension Chat {
         }
 
         public var isRunning: Bool { ending == nil }
+        /// A local search, clarification or reopened drawing supersedes the older saved result.
+        var needsOpenTarget: Bool {
+            isLocal && (kind == .task || QuickCommand.reference(IntentPrior.normalized(turn.request)) != nil)
+        }
         public var takesReplies: Bool { isRunning && kind == .task }
         public var route: VisualRoute? {
             if isRunning, case .drawing(let route) = kind { route } else { nil }

@@ -8,12 +8,15 @@ extension DoCoordinator {
         _ text: String, to id: UUID, allowed: @escaping @MainActor () -> Bool = VisualSession.maySend
     ) -> Bool {
         guard !drive, session.runningID == id else { return false }
-        // A drawing is a new task, never a correction for the computer driver.
-        if AssistantIntent.startsContentTurn(text) || VisualRoute.choose(text, context: .fresh, entry: .chat) == .draw {
-            guard let model, let planner else { return false }
+        guard let model, let planner else { return false }
+        let incoming = AssistantRequest(
+            text, entry: .chat, history: model.recent.entries, planner: planner, conversation: conversation,
+            choices: choices, replying: true)
+        if incoming.destination != .correction {
             canvas.stopTour()
             session.stop("Stopped for a new request")
-            return startVisual(text, fromChat: true, model: model, planner: planner, allowed: allowed)
+            return startVisual(
+                text, fromChat: true, model: model, planner: planner, incoming: incoming, allowed: allowed)
         }
         guard session.reply(text, to: id) else { return false }
         canvas.stopTour()
