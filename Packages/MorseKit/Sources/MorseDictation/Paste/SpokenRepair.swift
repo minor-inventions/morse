@@ -33,7 +33,8 @@ enum SpokenRepair {
             #"\b("# + day + ")" + cue + #"(?:on |for )?("# + day + ")" + end,
             #"(?<![\w$£€.,:])("# + amount + ")" + cue + #"(?:at |to |the )?("# + amount + ")" + end,
             #"(?<![\w$£€.,:])("# + amount + #" (seconds|minutes|hours|dollars))"# + cue + "(" + amount + #" \2)"# + end,
-            #"\b(?:to|invite|ask|call|email|with|copy|tell) ("# + name + ")" + cue + "(?:to )?(" + name + ")" + end,
+            #"\b(?:to|invite|ask|call|email|text|message|with|copy|tell) ("# + name + ")" + cue + "(?:to )?(" + name
+                + ")" + end,
             #"\b((the |a |an )?[a-z]+ (folder|file|button|page))"# + cue + #"((?:the |a |an )?[a-z]+ \3)"# + end,
             #"\b((book (?:the )?(?:flight|room) for |meet on )"# + day + #")[.,] scratch that[, .]+(\2"# + day + ")"
                 + end,
@@ -60,11 +61,8 @@ enum SpokenRepair {
             let gap = input[old.upperBound..<new.lowerBound]
             let original = String(input[old])
             let prefix = String(input[..<old.lowerBound])
-            if let no = gap.firstMatch(of: #/(?i)\bno\b/#) {
-                guard MeaningGuard.correctionNo(in: input, at: no.range),
-                    !MeaningGuard.contrastsAnswer(
-                        prefix: CleanupGate.content(in: prefix)[...], old: original.lowercased())
-                else { continue }
+            if let no = gap.firstMatch(of: #/(?i)\bno\b/#), !MeaningGuard.correctionNo(in: input, at: no.range) {
+                continue
             }
             var replacement = String(input[new])
             if old.lowerBound == input.startIndex, original.first?.isUppercase == true {

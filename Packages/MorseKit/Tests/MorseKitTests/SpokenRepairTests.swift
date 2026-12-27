@@ -6,6 +6,7 @@ import Testing
 
 @Suite struct SpokenRepairTests {
     @Test(arguments: [
+        ("Email Alex and text John, no, Jane.", "Email Alex and text Jane."),
         ("Book the flight for Monday. Scratch that, Tuesday.", "Book the flight for Tuesday."),
         ("Book the flight for Monday. Scratch that, book it for Tuesday.", "Book the flight for Tuesday."),
         ("Book the room for Monday, I meant Thursday morning.", "Book the room for Thursday morning."),
@@ -81,7 +82,31 @@ import Testing
         }
     }
 
+    @Test(
+        "A correction must keep the original instructions and refusals",
+        arguments: [
+            ("I said no to working on Monday, no, Tuesday, either.", "I said no to working on Tuesday, either."),
+            ("I said no to working on Monday, no, Tuesday.", "I said no to working on Tuesday."),
+            ("I said no to working Saturday and Monday, no, Tuesday.", "I said no to working Saturday and Tuesday."),
+            ("Email Alex and text John, no, Jane.", "Email Alex and Jane."),
+            ("Email Alex and text John, no, Jane after lunch.", "Email Alex and Jane after lunch."),
+            ("As for a refund, no, I mean we can offer store credit.", "We can offer store credit."),
+            ("Refund, no, I mean We can offer store credit.", "We can offer store credit."),
+            ("Refund, no, I mean we can offer store credit.", "We can offer store credit."),
+            ("The answer is no, I mean we can wait.", "The answer we can wait."),
+        ])
+    func unsafeSubstitution(_ words: String, _ badEdit: String) async throws {
+        #expect(!CleanupGate.keepsLocalContent(from: words, to: badEdit))
+        #expect(MeaningGuard.change(from: words, to: badEdit) == .negation)
+        let result = try await Pipeline(
+            speech: FixedSpeech(text: words), cleanup: FakeCleanup(.success(badEdit)), skipsCleanText: false
+        ).run(testTone, context: Context(), mode: .clean)
+        #expect(result.outcome == .paste(words))
+    }
+
     @Test(arguments: [
+        ("I said no to working on Monday, no, Tuesday, either.", "I said no to working on Tuesday, either."),
+        ("I said no to working Saturday and Monday, no, Tuesday.", "I said no to working Saturday and Tuesday."),
         ("I said yes to coffee, no, to tea.", "I said yes to tea."),
         ("I said yes to coffee, no to tea.", "I said yes to tea."),
         ("Say no to spam, no to scams.", "Say no to scams."),

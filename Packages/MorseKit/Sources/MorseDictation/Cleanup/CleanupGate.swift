@@ -65,7 +65,11 @@ public enum CleanupGate {
         let combined =
             marker.word(-1) == "no" && marker.word.before != .stop
             && (marker.starts("i mean") || marker.starts("i meant"))
-        return keeps(words, correctedAt: combined ? pivot - 1 : pivot, as: proposed)
+        let start = combined ? pivot - 1 : pivot
+        guard keeps(words, correctedAt: start, as: proposed) else { return false }
+        guard words[start].text == "no" else { return true }
+        let dropped = MeaningGuard.negations(in: said) - MeaningGuard.negations(in: reply)
+        return MeaningGuard.verifiesSubstitution(from: said, reply: proposed, dropped: dropped)
     }
 
     static func content(in text: String) -> [String] {

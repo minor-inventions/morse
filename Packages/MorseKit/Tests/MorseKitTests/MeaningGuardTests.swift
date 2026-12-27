@@ -114,6 +114,11 @@ private struct Replies: Cleanup {
             ("Stop. New York, no, Paris.", "Stop. Paris."),
             ("I said yes to coffee and booked Monday, no, Tuesday.", "I said yes to coffee and booked Tuesday."),
             ("Meet Monday, no, I mean Tuesday.", "Meet Tuesday."),
+            ("Email Alex and text John, no, Jane.", "Email Alex and text Jane."),
+            (
+                "I said no to working on Monday. Meet Tuesday, no, Wednesday.",
+                "I said no to working on Monday. Meet Wednesday."
+            ),
             (
                 "Don’t scratch that. Leave it alone. Meet Monday, no, Tuesday.",
                 "Don’t scratch that. Leave it alone. Meet Tuesday."
