@@ -53,6 +53,7 @@ struct NotchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
+        .readsLightMode()
         .environment(\.lit, solid ? nil : scene)
         .contentShape(Rectangle())
         .onTapGesture { if clicks(face) { model.click() } }
@@ -156,10 +157,12 @@ private struct NotchCompanion: View {
         let ownEyes = resting && !sleep.reduceMotion
         var pose = CompanionPose()
         pose.smiling = happy
-        if ownEyes { pose.openness = 0 }
+        if ownEyes { pose.openness = 0 } else if resting { pose.lid = sleep.lid }
         let drop = sleep.asleep && !sleep.reduceMotion ? Tuning.drop : 0
         return MorseFace(height: height, expression: expression, pose: pose)
             .modifier(LitMorse(height: height))
+            // Beside the camera he has black all round; in the copied card the words are close.
+            .dressed(!card)
             .offset(y: drop / tab)
             .opacity(sleep.asleep ? 1 - Tuning.dim : 1)
             // Leaving the tab (the key pressed) drops whatever it was doing on the first frame;

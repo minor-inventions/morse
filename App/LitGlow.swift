@@ -1,7 +1,8 @@
 import MorseShell
 import SwiftUI
 
-/// The light behind the notch or the pill, from the top of the glass down. White, until a finished task turns it
+/// The light behind the notch or the pill, from the top of the glass down, with pixels that light outward as you
+/// speak. White, until a finished task turns it
 /// green or a problem amber, like the mark and Morse.
 struct LitGlow: View {
     let size: CGSize
@@ -17,6 +18,7 @@ struct LitGlow: View {
     /// And over it, for glass that floats.
     var above: CGFloat = 0
     let frame: LitFrame
+    @Environment(\.displayScale) private var scale
 
     var body: some View {
         let mood = frame.mood
@@ -26,7 +28,7 @@ struct LitGlow: View {
                 ShaderLibrary.lit_glow(
                     .float2(room), .float(above), .float2(size), .float(rise), .float(corner), .float(solid),
                     .float(frame.voice), .float4(mood.listening, mood.working, mood.finished, mood.trouble),
-                    .float(lit))
+                    .float(lit), .float(scale))
             )
             .frame(width: room.width, height: room.height)
             .offset(y: -above)
@@ -37,6 +39,11 @@ struct LitGlow: View {
 struct LitLens: View {
     /// How much black is left at the bottom of the glass: enough to see where it is.
     nonisolated static let floor: CGFloat = 0.5
+    /// How much darker the bottom of a chat stays in Light Mode, where a bright window behind would wash out the
+    /// composer.
+    nonisolated static let lightChat: CGFloat = 0.3
+    /// How much lower the clear glass, and the light resting in it, starts in a Light Mode chat.
+    nonisolated static let lightDrop: CGFloat = 24
     /// How far in the glass bends what's behind it.
     nonisolated static let bend: CGFloat = 12
 

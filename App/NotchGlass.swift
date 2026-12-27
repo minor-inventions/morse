@@ -110,6 +110,7 @@ private struct NotchPane: View, Animatable {
     let frame: LitFrame
     /// Reduce Transparency or Increase Contrast: black throughout, with a plain outline.
     let plain: Bool
+    @Environment(\.lightMode) private var lightMode
 
     typealias Two = AnimatablePair<CGFloat, CGFloat>
     nonisolated var animatableData: AnimatablePair<AnimatablePair<Two, CGFloat>, AnimatablePair<Two, Two>> {
@@ -132,6 +133,12 @@ private struct NotchPane: View, Animatable {
     /// The shape continues this far above the screen, so only its lower corners show.
     private let over: CGFloat = 60
 
+    /// In Light Mode a chat keeps less clear glass, and darker, at the bottom, so a bright window behind doesn't
+    /// wash out the composer.
+    private var light: CGFloat { lightMode ? min(1, max(0, (form.height - 160) / 120)) : 0 }
+    private var floor: CGFloat { min(1, form.floor + LitLens.lightChat * light) }
+    private var solid: CGFloat { min(form.height, form.solid + LitLens.lightDrop * light) }
+
     var body: some View {
         let shell = RoundedRectangle(cornerRadius: form.corner, style: .continuous)
         ZStack(alignment: .top) {
@@ -142,7 +149,7 @@ private struct NotchPane: View, Animatable {
                 shell.fill(
                     plain
                         ? AnyShapeStyle(.black)
-                        : AnyShapeStyle(LitLens.smoke(from: form.solid + over, in: form.height + over, to: form.floor)))
+                        : AnyShapeStyle(LitLens.smoke(from: solid + over, in: form.height + over, to: floor)))
                 if plain { shell.strokeBorder(.white.opacity(0.65 * min(1, 2 * (1 - form.floor))), lineWidth: 1) }
             }
             .frame(width: form.width, height: form.height + over)
@@ -151,7 +158,7 @@ private struct NotchPane: View, Animatable {
             if !plain {
                 LitGlow(
                     size: CGSize(width: form.width, height: form.height), rise: over, corner: form.corner,
-                    solid: form.solid, lit: form.floor < 0.99 ? frame.mood.awake : 0, away: 150, frame: frame)
+                    solid: solid, lit: form.floor < 0.99 ? frame.mood.awake : 0, away: 150, frame: frame)
             }
         }
         .frame(width: form.width, height: form.height, alignment: .top)

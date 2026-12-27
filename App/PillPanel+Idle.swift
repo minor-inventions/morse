@@ -13,6 +13,7 @@ extension PillPanel {
             }
         #endif
         watchSleep()
+        watchLateHours()
         // The idle Morse sleeps while the screen is locked. Names only: nothing else is read.
         let locks = DistributedNotificationCenter.default()
         return [("com.apple.screenIsLocked", true), ("com.apple.screenIsUnlocked", false)].map { name, on in
@@ -42,10 +43,24 @@ extension PillPanel {
     /// Changes the idle Morse, and only tells the view when what it draws changed.
     func changeIdle(_ change: (inout IdleMorse) -> Bool) {
         var idle = model.idle
-        let reduced = reduceMotion
-        let changed = change(&idle) || idle.reduceMotion != reduced
+        let reduced = reduceMotion, late = SpecialDays.shared.lateNight
+        let changed = change(&idle) || idle.reduceMotion != reduced || idle.lateNight != late
         idle.reduceMotion = reduced
+        idle.lateNight = late
         if changed { model.idle = idle }
+    }
+
+    /// The sleepy lid from 23:00 to 05:00: `SpecialDays` says when the hour passes, twice a day.
+    private func watchLateHours() {
+        withObservationTracking {
+            _ = SpecialDays.shared.lateNight
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.changeIdle { _ in false }
+                self?.watchLateHours()
+            }
+        }
+        changeIdle { _ in false }
     }
 
     private func screenLocked(_ on: Bool) {

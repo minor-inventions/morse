@@ -200,7 +200,8 @@ don't load them on their own. An instruction ablation on 2026-12-15 found agents
 tickets never opened the other project skills, and a short root `AGENTS.md` did as well as
 the 26 KB one.
 
-Guardrails: a Claude Code hook blocks force-push and other destructive git commands,
+Guardrails: a Claude Code hook blocks force-push and other destructive git commands, another
+blocks a push whose changed Swift fails CI's `swift format lint`,
 GitHub refuses pushes to `main`, and GitHub runs `just check` on every pull request.
 
 ## License: MIT (needs Savi)
