@@ -50,7 +50,7 @@ runs:
             path=(.build/xcode-check-unsigned .build/xcode/SourcePackages) ;;
           *) echo "check-stage: unknown stage $STAGE" >&2; exit 2 ;;
         esac
-        scripts/ci-setup.sh "${tools[@]}"
+        scripts/ci-setup.sh --no-metal "${tools[@]}"
         # The Xcode it picked; later steps get it through GITHUB_ENV.
         xcode=$(DEVELOPER_DIR=$(xcode-select -p) xcodebuild -version | shasum | cut -c1-12)
         pins=$(scripts/package-pins.sh | cut -c1-16)
@@ -83,6 +83,21 @@ runs:
         else
           echo run=true >>"$GITHUB_OUTPUT"
         fi
+    # The cache key needs Xcode, but only compilation needs Metal. Start the
+    # download alongside cache restore. Keep the worker's streams off the
+    # runner pipes and its environment writes out of this step's command file.
+    - id: metal
+      if: steps.go.outputs.run == 'true'
+      shell: bash
+      run: |
+        dir=$(mktemp -d "$RUNNER_TEMP/metal.XXXXXXXX")
+        echo "dir=$dir" >>"$GITHUB_OUTPUT"
+        (
+          status=0
+          GITHUB_ENV=/dev/null scripts/ci-setup.sh || status=$?
+          echo "$status" >"$dir/result"
+          mv "$dir/result" "$dir/done"
+        ) </dev/null >"$dir/log" 2>&1 &
     # Unchanged files keep the time they had when main's build was saved, so they don't recompile.
     - if: steps.go.outputs.run == 'true'
       shell: bash
@@ -110,8 +125,16 @@ runs:
         MATCHED: ${{ steps.restore.outputs.cache-matched-key }}
         SAME: ${{ steps.stage.outputs.same }}
         PINS: ${{ steps.stage.outputs.pins }}
+        STAGE: ${{ inputs.stage }}
         OURS_TOO: ${{ inputs.rebuild-ours }}
       run: |
+        # Exercise the reduced stores before saving them on main. A cold
+        # build gets trimmed the next time the warmer restores it.
+        if [[ $MATCHED == "$PINS"* ]]; then
+          scripts/ci-trim-packages.sh "$STAGE" trim
+        elif [[ -n $MATCHED ]]; then
+          scripts/ci-trim-packages.sh "$STAGE" reset
+        fi
         [[ -d $BUILT ]] || exit 0
         downloads=(-name checkouts -o -name repositories -o -name artifacts -o -name workspace-state.json)
         if [[ $MATCHED != "$PINS"* ]]; then
@@ -126,6 +149,20 @@ runs:
     - if: steps.go.outputs.run == 'true' && inputs.stage == 'tests'
       shell: bash
       run: find Packages/MorseKit/.build -name '*.xcbuilddata' -prune -exec rm -rf {} + || true
+    # A background child belongs to the earlier shell. Wait for its atomic
+    # result, failing closed if it exited without writing one.
+    - if: steps.go.outputs.run == 'true'
+      shell: bash
+      env:
+        METAL_DIR: ${{ steps.metal.outputs.dir }}
+      run: |
+        while [[ ! -f "$METAL_DIR/done" && $SECONDS -lt 300 ]]; do sleep 1; done
+        cat "$METAL_DIR/log"
+        if [[ ! -f "$METAL_DIR/done" ]]; then
+          echo "::error::Timed out waiting for Metal setup"
+          exit 1
+        fi
+        exit "$(cat "$METAL_DIR/done")"
     - id: check
       if: steps.go.outputs.run == 'true'
       shell: bash

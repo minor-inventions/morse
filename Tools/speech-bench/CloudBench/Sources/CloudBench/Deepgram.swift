@@ -24,6 +24,18 @@ public struct Deepgram: Transcriber {
         public var isFlux: Bool { self == .fluxTurn || self == .fluxClose }
     }
 
+    /// Standalone benchmark only. The cloud command asks for confirmation separately.
+    public static func benchmarkKey(
+        hasRecordings: Bool, allowRecordedUpload: Bool, lookup: () -> String?
+    ) throws -> String? {
+        guard !hasRecordings || allowRecordedUpload else {
+            throw CloudFailure(
+                "This run would send recorded audio to Deepgram. Use --allow-recorded-upload to agree "
+                    + "or --providers parakeet to run locally.")
+        }
+        return lookup()
+    }
+
     public struct Run: Sendable {
         public var transcript: String
         /// Handshake: TCP, TLS and the websocket upgrade. In the app this happens

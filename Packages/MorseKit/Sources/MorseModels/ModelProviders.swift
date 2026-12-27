@@ -64,6 +64,7 @@ final class ProviderCredentials: KeyStore {
 
     init(_ store: any KeyStore) { self.store = store }
 
+    var isSharedAcrossProcesses: Bool { store.isSharedAcrossProcesses }
     func contains(_ account: String) -> Bool { store.contains(account) }
     func key(for account: String) -> String? { isRejected(account) ? nil : store.key(for: account) }
     func isRejected(_ account: String) -> Bool { accounts.withLock { $0[account]?.rejected == true } }

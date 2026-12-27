@@ -57,6 +57,7 @@ final class RecordedControls: ControlActing, Sendable {
         return selects
     }
 
+    func canType(_ number: Int, in observation: Sight, requireSelection: Bool) throws -> Bool { true }
     func readyForTyping(_ number: Int, in observation: Sight) async throws -> Bool {
         Issue.record("Drive mode should not use the Background field check")
         return false

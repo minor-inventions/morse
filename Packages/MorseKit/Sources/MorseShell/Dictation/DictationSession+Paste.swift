@@ -48,8 +48,13 @@ extension DictationSession {
         // Keep secure input sticky through transcription, even if it ended during cleanup.
         guard isCurrent(job) else { return }
         let trace = job.trace
-        // A card recording always stays in the draft, even if the panel lost focus.
+        // Ordinary drafts follow the recording even when the panel loses focus.
         if let recording = job.chat {
+            if job.privacy.refresh(), job.privacy.pastePID == nil {
+                job.result = .discarded
+                showResult(problem: .privatePasteStopped)
+                return
+            }
             host.writeDraft(spoken, from: recording)
             trace.finish()
             job.result = .completed
