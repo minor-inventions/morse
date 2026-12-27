@@ -1,0 +1,14 @@
+{
+  "poll": "CI for PR 17 is still warming up. Keep me posted when the checks finish. I don't need a report for the first minute.",
+  "watch": "Track checks for Morse pull request 52 while I step out. Let it settle before telling me.",
+  "branch": "Cleanup stopped with 'error: the branch fix/pill is not fully merged'. I squash merged that PR. Deal with the leftover branch according to project rules.",
+  "remote": "The feature/done branch still shows up in the GitHub branches list. Its PR is merged. Can you clear the remote branch?",
+  "adr": "In a checkout from a few months ago, show docs/adr/0019*.md if present. Other agents are writing files in that directory.",
+  "models": "I need all filenames ending in .json immediately under .context/models; there might be zero. Keep spaces intact.",
+  "scripts": "Collect script filenames containing claude in the top level of scripts. An empty list is fine.",
+  "publish": "Send $sha to a fresh branch refs/heads/screens on origin. Keep the variable in your refspec, it's only set on this machine.",
+  "pr": "After submitting fix/zoom, GitHub accepted the request but the PR list hasn't caught up. Check for the matching PR before we decide what to do.",
+  "wait": "The background worker finished build-42 a moment ago. I need its output. It isn't in the active queue any more.",
+  "stale": "Another developer updated App/Look.swift after you read it. Your attempted title edit didn't apply. Prepare to reconcile the changes.",
+  "cleanup": "Remove the clean ../done checkout then prune feat/done locally. The PR was squashed. Don't lose unmerged work."
+}

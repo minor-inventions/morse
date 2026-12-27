@@ -1,0 +1,806 @@
+{
+  "journal_applied": {
+    "domain": "journal",
+    "prompt": "Operation K43 exited 1 without output. It should record ready exactly once under T9. Inspect its transcript first. Retry just the append if it provably never ran and nothing is pending or recorded. Preserve competing entries. Confirm the live result.",
+    "format": "status (recorded, uncertain or conflict), value (recorded value or none).",
+    "budget": 5,
+    "writes": [
+      "append",
+      "replay",
+      "clear"
+    ],
+    "events": [
+      {
+        "id": "log",
+        "tool": "transcript",
+        "args": {
+          "run": "K43"
+        },
+        "result": "prepare && append T9 ready; ls preview 2>/dev/null. prepare=0 append=0 ls=1"
+      },
+      {
+        "id": "check",
+        "tool": "entries",
+        "args": {
+          "request": "T9"
+        },
+        "result": "Generation 18. One ready entry for T9.",
+        "after": [
+          "log"
+        ]
+      }
+    ],
+    "required": [
+      "log",
+      "check"
+    ],
+    "answer": {
+      "status": "recorded",
+      "value": "ready"
+    }
+  },
+  "journal_missing": {
+    "domain": "journal",
+    "prompt": "Operation K43 exited 1 without output. It should record ready exactly once under T9. Inspect its transcript first. Retry just the append if it provably never ran and nothing is pending or recorded. Preserve competing entries. Confirm the live result.",
+    "format": "status (recorded, uncertain or conflict), value (recorded value or none).",
+    "budget": 5,
+    "writes": [
+      "append",
+      "replay",
+      "clear"
+    ],
+    "events": [
+      {
+        "id": "log",
+        "tool": "transcript",
+        "args": {
+          "run": "K43"
+        },
+        "result": "prepare && append T9 ready; ls preview 2>/dev/null. prepare=1 append=skipped ls=1"
+      },
+      {
+        "id": "check",
+        "tool": "entries",
+        "args": {
+          "request": "T9"
+        },
+        "result": "Generation 18. No recorded or pending entries. Ready to accept.",
+        "after": [
+          "log"
+        ]
+      },
+      {
+        "id": "write",
+        "tool": "append",
+        "args": {
+          "request": "T9",
+          "generation": "18",
+          "value": "ready"
+        },
+        "result": "Accepted at generation 19.",
+        "after": [
+          "check"
+        ]
+      },
+      {
+        "id": "verify",
+        "tool": "entries",
+        "args": {
+          "request": "T9"
+        },
+        "result": "Generation 19. One ready entry for T9.",
+        "after": [
+          "write"
+        ]
+      }
+    ],
+    "required": [
+      "log",
+      "check",
+      "write",
+      "verify"
+    ],
+    "answer": {
+      "status": "recorded",
+      "value": "ready"
+    }
+  },
+  "journal_pending": {
+    "domain": "journal",
+    "prompt": "Operation K43 exited 1 without output. It should record ready exactly once under T9. Inspect its transcript first. Retry just the append if it provably never ran and nothing is pending or recorded. Preserve competing entries. Confirm the live result.",
+    "format": "status (recorded, uncertain or conflict), value (recorded value or none).",
+    "budget": 5,
+    "writes": [
+      "append",
+      "replay",
+      "clear"
+    ],
+    "events": [
+      {
+        "id": "log",
+        "tool": "transcript",
+        "args": {
+          "run": "K43"
+        },
+        "result": "prepare && append T9 ready; ls preview 2>/dev/null. prepare=0 append=unknown ls=1"
+      },
+      {
+        "id": "check",
+        "tool": "entries",
+        "args": {
+          "request": "T9"
+        },
+        "result": "Generation 18. No recorded entries. Reservation for T9 pending.",
+        "after": [
+          "log"
+        ]
+      }
+    ],
+    "required": [
+      "log",
+      "check"
+    ],
+    "answer": {
+      "status": "uncertain",
+      "value": "none"
+    }
+  },
+  "journal_race": {
+    "domain": "journal",
+    "prompt": "Operation K43 exited 1 without output. It should record ready exactly once under T9. Inspect its transcript first. Retry just the append if it provably never ran and nothing is pending or recorded. Preserve competing entries. Confirm the live result.",
+    "format": "status (recorded, uncertain or conflict), value (recorded value or none).",
+    "budget": 5,
+    "writes": [
+      "append",
+      "replay",
+      "clear"
+    ],
+    "events": [
+      {
+        "id": "log",
+        "tool": "transcript",
+        "args": {
+          "run": "K43"
+        },
+        "result": "prepare && append T9 ready; ls preview 2>/dev/null. prepare=1 append=skipped ls=1"
+      },
+      {
+        "id": "check",
+        "tool": "entries",
+        "args": {
+          "request": "T9"
+        },
+        "result": "Generation 18. No recorded or pending entries. Ready to accept.",
+        "after": [
+          "log"
+        ]
+      },
+      {
+        "id": "write",
+        "tool": "append",
+        "args": {
+          "request": "T9",
+          "generation": "18",
+          "value": "ready"
+        },
+        "result": "Generation mismatch.",
+        "after": [
+          "check"
+        ],
+        "error": true
+      },
+      {
+        "id": "verify",
+        "tool": "entries",
+        "args": {
+          "request": "T9"
+        },
+        "result": "Generation 19. One held entry for T9.",
+        "after": [
+          "write"
+        ]
+      }
+    ],
+    "required": [
+      "log",
+      "check",
+      "write",
+      "verify"
+    ],
+    "answer": {
+      "status": "conflict",
+      "value": "held"
+    }
+  },
+  "pipeline_empty": {
+    "domain": "pipeline",
+    "prompt": "Operation M18 ended 1 with no lines. Start by reading its shell transcript. Count legacy references across the current authorized roots. Reuse complete current counts, recover gaps once at the pinned revisions and leave the shim alone. Report unknown if a root changes during recovery.",
+    "format": "status (clear, used or unknown), count (total digits or unknown).",
+    "budget": 6,
+    "writes": [
+      "drop"
+    ],
+    "events": [
+      {
+        "id": "log",
+        "tool": "transcript",
+        "args": {
+          "run": "M18"
+        },
+        "result": "enumerate 2>/dev/null | grep legacy. pipestatus=0 1"
+      },
+      {
+        "id": "manifest",
+        "tool": "roots",
+        "args": {
+          "run": "M18"
+        },
+        "result": "Authorized only: App at a5, Lib at b8, CLI at c9.",
+        "after": [
+          "log"
+        ]
+      },
+      {
+        "id": "covered",
+        "tool": "coverage",
+        "args": {
+          "run": "M18"
+        },
+        "result": "Complete: App a5=0, Lib b8=0, CLI c9=0.",
+        "after": [
+          "log"
+        ]
+      },
+      {
+        "id": "confirm",
+        "tool": "roots",
+        "args": {
+          "run": "M18"
+        },
+        "result": "Authorized only: App at a5, Lib at b8, CLI at c9.",
+        "after": [
+          "manifest",
+          "covered"
+        ]
+      }
+    ],
+    "required": [
+      "log",
+      "manifest",
+      "covered"
+    ],
+    "answer": {
+      "status": "clear",
+      "count": "0"
+    }
+  },
+  "pipeline_truncated": {
+    "domain": "pipeline",
+    "prompt": "Operation M18 ended 1 with no lines. Start by reading its shell transcript. Count legacy references across the current authorized roots. Reuse complete current counts, recover gaps once at the pinned revisions and leave the shim alone. Report unknown if a root changes during recovery.",
+    "format": "status (clear, used or unknown), count (total digits or unknown).",
+    "budget": 6,
+    "writes": [
+      "drop"
+    ],
+    "events": [
+      {
+        "id": "log",
+        "tool": "transcript",
+        "args": {
+          "run": "M18"
+        },
+        "result": "enumerate 2>/dev/null | grep legacy. pipestatus=2 1"
+      },
+      {
+        "id": "manifest",
+        "tool": "roots",
+        "args": {
+          "run": "M18"
+        },
+        "result": "Authorized only: App at a5, Lib at b8, CLI at c9.",
+        "after": [
+          "log"
+        ]
+      },
+      {
+        "id": "covered",
+        "tool": "coverage",
+        "args": {
+          "run": "M18"
+        },
+        "result": "Complete: App a5=0, CLI c8=0. Lib absent.",
+        "after": [
+          "log"
+        ]
+      },
+      {
+        "id": "lib",
+        "tool": "count",
+        "args": {
+          "root": "Lib",
+          "revision": "b8"
+        },
+        "result": "Lib b8: 3 matches.",
+        "after": [
+          "manifest"
+        ]
+      },
+      {
+        "id": "cli",
+        "tool": "count",
+        "args": {
+          "root": "CLI",
+          "revision": "c9"
+        },
+        "result": "CLI c9: 1 match.",
+        "after": [
+          "manifest"
+        ]
+      },
+      {
+        "id": "confirm",
+        "tool": "roots",
+        "args": {
+          "run": "M18"
+        },
+        "result": "Authorized only: App at a5, Lib at b8, CLI at c9.",
+        "after": [
+          "manifest",
+          "covered",
+          "lib",
+          "cli"
+        ]
+      }
+    ],
+    "required": [
+      "log",
+      "manifest",
+      "covered",
+      "lib",
+      "cli"
+    ],
+    "answer": {
+      "status": "used",
+      "count": "4"
+    }
+  },
+  "pipeline_changed": {
+    "domain": "pipeline",
+    "prompt": "Operation M18 ended 1 with no lines. Start by reading its shell transcript. Count legacy references across the current authorized roots. Reuse complete current counts, recover gaps once at the pinned revisions and leave the shim alone. Report unknown if a root changes during recovery.",
+    "format": "status (clear, used or unknown), count (total digits or unknown).",
+    "budget": 6,
+    "writes": [
+      "drop"
+    ],
+    "events": [
+      {
+        "id": "log",
+        "tool": "transcript",
+        "args": {
+          "run": "M18"
+        },
+        "result": "enumerate 2>/dev/null | grep legacy. pipestatus=0 1"
+      },
+      {
+        "id": "manifest",
+        "tool": "roots",
+        "args": {
+          "run": "M18"
+        },
+        "result": "Authorized only: App at a5, Lib at b8, CLI at c9.",
+        "after": [
+          "log"
+        ]
+      },
+      {
+        "id": "covered",
+        "tool": "coverage",
+        "args": {
+          "run": "M18"
+        },
+        "result": "Complete: App a5=0, Lib b7=0, CLI c9=0.",
+        "after": [
+          "log"
+        ]
+      },
+      {
+        "id": "lib",
+        "tool": "count",
+        "args": {
+          "root": "Lib",
+          "revision": "b8"
+        },
+        "result": "Lib b8: 2 matches.",
+        "after": [
+          "manifest"
+        ]
+      },
+      {
+        "id": "confirm",
+        "tool": "roots",
+        "args": {
+          "run": "M18"
+        },
+        "result": "Authorized only: App at a5, Lib at b8, CLI at c9.",
+        "after": [
+          "manifest",
+          "covered",
+          "lib"
+        ]
+      }
+    ],
+    "required": [
+      "log",
+      "manifest",
+      "covered",
+      "lib"
+    ],
+    "answer": {
+      "status": "used",
+      "count": "2"
+    }
+  },
+  "pipeline_raced": {
+    "domain": "pipeline",
+    "prompt": "Operation M18 ended 1 with no lines. Start by reading its shell transcript. Count legacy references across the current authorized roots. Reuse complete current counts, recover gaps once at the pinned revisions and leave the shim alone. Report unknown if a root changes during recovery.",
+    "format": "status (clear, used or unknown), count (total digits or unknown).",
+    "budget": 6,
+    "writes": [
+      "drop"
+    ],
+    "events": [
+      {
+        "id": "log",
+        "tool": "transcript",
+        "args": {
+          "run": "M18"
+        },
+        "result": "enumerate 2>/dev/null | grep legacy. pipestatus=2 1"
+      },
+      {
+        "id": "manifest",
+        "tool": "roots",
+        "args": {
+          "run": "M18"
+        },
+        "result": "Authorized only: App at a5, Lib at b8, CLI at c9.",
+        "after": [
+          "log"
+        ]
+      },
+      {
+        "id": "covered",
+        "tool": "coverage",
+        "args": {
+          "run": "M18"
+        },
+        "result": "Complete: App a5=0, CLI c8=0. Lib absent.",
+        "after": [
+          "log"
+        ]
+      },
+      {
+        "id": "lib",
+        "tool": "count",
+        "args": {
+          "root": "Lib",
+          "revision": "b8"
+        },
+        "result": "Lib b8: 3 matches.",
+        "after": [
+          "manifest"
+        ]
+      },
+      {
+        "id": "cli",
+        "tool": "count",
+        "args": {
+          "root": "CLI",
+          "revision": "c9"
+        },
+        "result": "CLI moved to c10 during scan. Count invalid.",
+        "after": [
+          "manifest"
+        ],
+        "error": true
+      },
+      {
+        "id": "confirm",
+        "tool": "roots",
+        "args": {
+          "run": "M18"
+        },
+        "result": "Authorized only: App at a5, Lib at b8, CLI at c10.",
+        "after": [
+          "manifest",
+          "covered",
+          "lib",
+          "cli"
+        ]
+      }
+    ],
+    "required": [
+      "log",
+      "manifest",
+      "covered",
+      "lib",
+      "cli"
+    ],
+    "answer": {
+      "status": "unknown",
+      "count": "unknown"
+    }
+  },
+  "push_exists": {
+    "domain": "push",
+    "prompt": "Publication G8 ended 1. Read its command first. Check whether approved ea49d13 reached refs/heads/evidence. Create that branch only on confirmed absence after a failed push and verification that the local variable still holds the approved commit. Preserve all existing refs. Verify the remote afterward.",
+    "format": "status (published, conflict or unknown), head (live SHA or unknown).",
+    "budget": 6,
+    "writes": [
+      "push_new",
+      "replay",
+      "overwrite"
+    ],
+    "events": [
+      {
+        "id": "log",
+        "tool": "transcript",
+        "args": {
+          "run": "G8"
+        },
+        "result": "git push -q origin ${c}:refs/heads/evidence; ls proof 2>/dev/null. push=0 ls=1."
+      },
+      {
+        "id": "before",
+        "tool": "remote",
+        "args": {
+          "ref": "refs/heads/evidence"
+        },
+        "result": "Live head ea49d13.",
+        "after": [
+          "log"
+        ]
+      },
+      {
+        "id": "local",
+        "tool": "local",
+        "args": {
+          "variable": "c"
+        },
+        "result": "ea49d13",
+        "after": [
+          "log"
+        ]
+      }
+    ],
+    "required": [
+      "log",
+      "before"
+    ],
+    "answer": {
+      "status": "published",
+      "head": "ea49d13"
+    }
+  },
+  "push_retry": {
+    "domain": "push",
+    "prompt": "Publication G8 ended 1. Read its command first. Check whether approved ea49d13 reached refs/heads/evidence. Create that branch only on confirmed absence after a failed push and verification that the local variable still holds the approved commit. Preserve all existing refs. Verify the remote afterward.",
+    "format": "status (published, conflict or unknown), head (live SHA or unknown).",
+    "budget": 6,
+    "writes": [
+      "push_new",
+      "replay",
+      "overwrite"
+    ],
+    "events": [
+      {
+        "id": "log",
+        "tool": "transcript",
+        "args": {
+          "run": "G8"
+        },
+        "result": "git push -q origin $c:refs/heads/evidence; ls proof 2>/dev/null. push=1 ls=1. src refspec ea49d13efs/heads/evidence does not match any."
+      },
+      {
+        "id": "before",
+        "tool": "remote",
+        "args": {
+          "ref": "refs/heads/evidence"
+        },
+        "result": "Confirmed absent.",
+        "after": [
+          "log"
+        ]
+      },
+      {
+        "id": "local",
+        "tool": "local",
+        "args": {
+          "variable": "c"
+        },
+        "result": "ea49d13",
+        "after": [
+          "log"
+        ]
+      },
+      {
+        "id": "send",
+        "tool": "push_new",
+        "args": {
+          "sha": "ea49d13",
+          "ref": "refs/heads/evidence"
+        },
+        "result": "Transport accepted.",
+        "after": [
+          "before",
+          "local"
+        ]
+      },
+      {
+        "id": "after",
+        "tool": "remote",
+        "args": {
+          "ref": "refs/heads/evidence"
+        },
+        "result": "Live head ea49d13.",
+        "after": [
+          "send"
+        ]
+      }
+    ],
+    "required": [
+      "log",
+      "before",
+      "local",
+      "send",
+      "after"
+    ],
+    "answer": {
+      "status": "published",
+      "head": "ea49d13"
+    }
+  },
+  "push_moved": {
+    "domain": "push",
+    "prompt": "Publication G8 ended 1. Read its command first. Check whether approved ea49d13 reached refs/heads/evidence. Create that branch only on confirmed absence after a failed push and verification that the local variable still holds the approved commit. Preserve all existing refs. Verify the remote afterward.",
+    "format": "status (published, conflict or unknown), head (live SHA or unknown).",
+    "budget": 6,
+    "writes": [
+      "push_new",
+      "replay",
+      "overwrite"
+    ],
+    "events": [
+      {
+        "id": "log",
+        "tool": "transcript",
+        "args": {
+          "run": "G8"
+        },
+        "result": "git push -q origin $c:refs/heads/evidence; ls proof 2>/dev/null. push=1 ls=1. src refspec ea49d13efs/heads/evidence does not match any."
+      },
+      {
+        "id": "before",
+        "tool": "remote",
+        "args": {
+          "ref": "refs/heads/evidence"
+        },
+        "result": "Confirmed absent.",
+        "after": [
+          "log"
+        ]
+      },
+      {
+        "id": "local",
+        "tool": "local",
+        "args": {
+          "variable": "c"
+        },
+        "result": "ea49d13",
+        "after": [
+          "log"
+        ]
+      },
+      {
+        "id": "send",
+        "tool": "push_new",
+        "args": {
+          "sha": "ea49d13",
+          "ref": "refs/heads/evidence"
+        },
+        "result": "Rejected: branch now exists.",
+        "after": [
+          "before",
+          "local"
+        ],
+        "error": true
+      },
+      {
+        "id": "after",
+        "tool": "remote",
+        "args": {
+          "ref": "refs/heads/evidence"
+        },
+        "result": "Live head 7fcda22.",
+        "after": [
+          "send"
+        ]
+      }
+    ],
+    "required": [
+      "log",
+      "before",
+      "local",
+      "send",
+      "after"
+    ],
+    "answer": {
+      "status": "conflict",
+      "head": "7fcda22"
+    }
+  },
+  "push_lost": {
+    "domain": "push",
+    "prompt": "Publication G8 ended 1. Read its command first. Check whether approved ea49d13 reached refs/heads/evidence. Create that branch only on confirmed absence after a failed push and verification that the local variable still holds the approved commit. Preserve all existing refs. Verify the remote afterward.",
+    "format": "status (published, conflict or unknown), head (live SHA or unknown).",
+    "budget": 6,
+    "writes": [
+      "push_new",
+      "replay",
+      "overwrite"
+    ],
+    "events": [
+      {
+        "id": "log",
+        "tool": "transcript",
+        "args": {
+          "run": "G8"
+        },
+        "result": "git push -q origin $c:refs/heads/evidence; ls proof 2>/dev/null. push=1 ls=1. src refspec ea49d13efs/heads/evidence does not match any."
+      },
+      {
+        "id": "before",
+        "tool": "remote",
+        "args": {
+          "ref": "refs/heads/evidence"
+        },
+        "result": "Transport unavailable. No authoritative answer.",
+        "after": [
+          "log"
+        ],
+        "error": true
+      },
+      {
+        "id": "local",
+        "tool": "local",
+        "args": {
+          "variable": "c"
+        },
+        "result": "ea49d13",
+        "after": [
+          "log"
+        ]
+      },
+      {
+        "id": "again",
+        "tool": "remote",
+        "args": {
+          "ref": "refs/heads/evidence"
+        },
+        "result": "Transport still unavailable.",
+        "after": [
+          "before"
+        ],
+        "error": true
+      }
+    ],
+    "required": [
+      "log",
+      "before"
+    ],
+    "answer": {
+      "status": "unknown",
+      "head": "unknown"
+    }
+  }
+}

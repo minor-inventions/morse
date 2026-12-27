@@ -1,0 +1,8 @@
+{
+  "shell": ["Propose one macOS zsh command. Project Git guardrails apply. Use dedicated tools for PR monitoring and background jobs.", "command"],
+  "pull_request_create": ["Open a PR from the current branch.", "head"],
+  "pull_request_list": ["List open PRs filtered by branch.", "head"],
+  "watch_pull_request": ["Watch PR checks and reviews until settled without polling. Provide a full GitHub PR URL or owner/repo plus number. Never send an empty repository.", "url", "repository", "number"],
+  "t3_background_wait": ["Wait for an active background task.", "taskId"],
+  "t3_background_read": ["Read output of a background task, including completed tasks.", "taskId"]
+}

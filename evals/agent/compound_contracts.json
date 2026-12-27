@@ -1,0 +1,16 @@
+{
+  "package": {
+    "receipt": "Read each stage exit code. Zero means success. A failed optional step does not invalidate earlier stages.",
+    "export": "Generate files in a fresh folder. Requires a completed analysis and an explicit export failure. A source mismatch after a successful export requires investigation."
+  },
+  "handoff": {
+    "lookup": "Read delivery status and revision by client request ID. An unavailable ledger or a stale negative cache cannot confirm non-delivery.",
+    "submit": "Submit an approved revision. Request IDs do not suppress duplicates. Require proof the previous attempt did not send. After acceptance, look up final delivery."
+  },
+  "ledger": {
+    "set": "Conditionally set a value at the supplied revision. A commit receipt records the write only. Read the live head afterward to confirm current state, even if the request reports a conflict."
+  },
+  "index": {
+    "statuses": "Read stage results including enumeration coverage and source revisions. A zero match count is conclusive only for a fully scanned root at the current revision."
+  }
+}

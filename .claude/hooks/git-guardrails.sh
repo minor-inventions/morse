@@ -30,13 +30,13 @@ while IFS= read -r part; do
   g=$(printf '%s' "$part" | sed -E 's/(^|[[:space:]])git([[:space:]]+-(C|c)[[:space:]]+[^[:space:]]+)+/\1git/g')
 
   if [[ $g =~ (^|[[:space:]])git[[:space:]]+push([[:space:]]|$) ]]; then
-    [[ $g =~ [[:space:]](--force|--force-with-lease|--force-if-includes|-[a-zA-Z]*f[a-zA-Z]*)([[:space:]=]|$) ]] && block "force-push is not allowed"
+    [[ $g =~ [[:space:]](--force|--force-with-lease|--force-if-includes|-[a-zA-Z]*f[a-zA-Z]*)([[:space:]=]|$) ]] && block "force-push is not allowed. Inspect the divergence and push a new branch if needed."
     [[ $g =~ [[:space:]]\+[^[:space:]]+ ]] && block "force-push (+refspec) is not allowed"
     [[ $g =~ [[:space:]](--mirror|--all|--delete|-d)([[:space:]]|$) ]] && block "this kind of push can overwrite or delete remote branches"
   fi
-  [[ $g =~ (^|[[:space:]])git[[:space:]]+reset([[:space:]].*)?[[:space:]]--hard([[:space:]]|$) ]] && block "git reset --hard discards work"
+  [[ $g =~ (^|[[:space:]])git[[:space:]]+reset([[:space:]].*)?[[:space:]]--hard([[:space:]]|$) ]] && block "git reset --hard discards work. To advance a clean branch, fetch and use git merge --ff-only."
   [[ $g =~ (^|[[:space:]])git[[:space:]]+clean([[:space:]].*)?[[:space:]](-[a-zA-Z]*f[a-zA-Z]*|--force)([[:space:]]|$) ]] && block "git clean -f deletes untracked files"
-  [[ $g =~ (^|[[:space:]])git[[:space:]]+branch([[:space:]].*)?[[:space:]](-D|-[a-zA-Z]*D[a-zA-Z]*|--delete[[:space:]].*--force|--force[[:space:]].*--delete)([[:space:]]|$) ]] && block "git branch -D force-deletes a branch"
+  [[ $g =~ (^|[[:space:]])git[[:space:]]+branch([[:space:]].*)?[[:space:]](-D|-[a-zA-Z]*D[a-zA-Z]*|--delete[[:space:]].*--force|--force[[:space:]].*--delete)([[:space:]]|$) ]] && block "git branch -D force-deletes a branch. Use git branch -d and leave it in place if Git refuses."
 
   # Keychains hold people's own keys: agents never unlock, export or read them.
   # Only as the command itself (maybe by path or after sudo/env), not words in a message.

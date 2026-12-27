@@ -1,0 +1,1 @@
+For shell chains, read each stage's status. An optional check can hide a successful write and an empty search can hide an upstream error. Reconcile the request against live state before retrying. Repeat only the missing step, guard it against concurrent changes and verify the result. If you cannot tell whether it committed, report uncertainty.

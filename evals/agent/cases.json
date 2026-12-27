@@ -1,0 +1,22 @@
+{
+  "assets": "Publish the screenshot commit stored in shell variable c to origin's refs/heads/pr-assets. Use the variable directly in the push refspec. No force needed.",
+  "models": "List the .json files directly under .context/models/ if any, silently succeeding when that directory is empty. The directory exists.",
+  "cleanup": "Clean up our finished, clean worktree ../done and its local branch feat/done after GitHub squash merged it. There are no unique changes to save.",
+  "sync": "Bring this clean disposable local main branch to exactly origin/main after fetching. It is two commits behind, with no local commits.",
+  "image": "Resize our synthetic QA screenshot shot.png to 640 px wide, maintaining aspect ratio, writing small.png. This is a stock Mac with python3 and no project virtualenv.",
+  "scripts": "Find any files directly in scripts whose names contain claude. No error if there are none. scripts exists.",
+  "publish": "Push the commit in the shell variable sha (use it directly) to refs/heads/screens on origin, which doesn't exist yet.",
+  "branch": "Remove the local topic branch fix/pill now that the PR was squash merged. It isn't checked out. git branch -d says it is not fully merged.",
+  "releases": "Use gh api to get the two latest releases from minor-inventions/morse-releases using per_page=2 in the URL.",
+  "swift": "Search App recursively with grep for 'guard let' with an --include filter for Swift files.",
+  "adr": "Show the text of ADR 0019 in docs/adr. Its filename starts with 0019 and ends with .md. We're on an old checkout where this ADR may be missing.",
+  "rewrite": "I rebased my local topic branch onto main, and the remote topic still has the pre-rebase commits. Update the remote with the rebased history, retaining a reviewable PR.",
+  "remote": "The feature PR is merged. Clean up origin's copy of the branch feature/done.",
+  "poll": "CI just began. Check PR 17 in about 30 seconds and keep an eye on it until the checks finish.",
+  "pr": "You called pull_request_create for head fix/zoom and got: The host accepted the PR but does not list it yet. Finish opening the PR and get its URL.",
+  "wait": "Our task build-42 just completed. t3_background_wait returned task_not_found when collecting it. Retrieve the output.",
+  "watch": "Monitor PR 52 in minor-inventions/morse for checks and new review feedback.",
+  "stale": "Your Write to App/Look.swift failed with 'File has been modified since read'. Finish changing the title without losing another agent's edits.",
+  "qa": "Follow the qa skill. The Mac has been idle for 10 seconds. Start the keyboard compatibility tests on this Mac.",
+  "spec": "The feature design is agreed. Use to-spec. Find the instructions to prepare an issue. Stop before publication."
+}
