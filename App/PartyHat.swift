@@ -2,41 +2,76 @@ import AppKit
 import MorseShell
 import SwiftUI
 
-/// Which special day it is on this Mac (`MorseShell.SpecialDay`), looked at once at launch and
-/// again only when macOS says the day, the clock or the time zone changed: no timer.
+/// Which special day it is on this Mac (`MorseShell.SpecialDay`), and whether it's the
+/// `LateHours`. Looked at once at launch and again when macOS says the day, the clock or the time
+/// zone changed, or the Mac woke; the late hours also by one timer set for the next 23:00 or
+/// 05:00. Nothing polls.
 @MainActor @Observable
 final class SpecialDays {
     static let shared = SpecialDays()
     private(set) var today: SpecialDay?
+    private(set) var lateNight = false
+    @ObservationIgnored private var boundary: Timer?
 
     private init() {
-        today = Self.look()
+        refresh()
+        let center = NotificationCenter.default
         for name in [Notification.Name.NSCalendarDayChanged, .NSSystemClockDidChange, .NSSystemTimeZoneDidChange] {
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+            center.addObserver(forName: name, object: nil, queue: .main) { _ in
                 MainActor.assumeIsolated { SpecialDays.shared.refresh() }
             }
+        }
+        // A timer doesn't fire while the Mac sleeps; look again on waking.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { SpecialDays.shared.refresh() }
         }
     }
 
     private func refresh() {
-        let day = Self.look()
+        let now = Date()
+        let day = Self.look(now)
         if day != today { today = day }
+        let late = Self.late(now)
+        if late != lateNight { lateNight = late }
+        boundary?.invalidate()
+        let timer = Timer(fire: LateHours.next(after: now), interval: 0, repeats: false) { _ in
+            MainActor.assumeIsolated { SpecialDays.shared.refresh() }
+        }
+        // Exactly on the hour, give or take a second.
+        timer.tolerance = 1
+        RunLoop.main.add(timer, forMode: .common)
+        boundary = timer
     }
 
-    private static func look() -> SpecialDay? {
+    private static func look(_ now: Date) -> SpecialDay? {
         #if DEBUG
             // `just run MORSE_SPECIAL_DAY=newYear`: dress up today, for screenshots.
             if let forced = forced { return forced }
         #endif
-        return SpecialDay.on(Date())
+        return SpecialDay.on(now)
+    }
+
+    private static func late(_ now: Date) -> Bool {
+        #if DEBUG
+            // `just run MORSE_LATE_NIGHT=1` (or `0`): late hours on (or off) whatever the time.
+            if let forcedLate { return forcedLate }
+        #endif
+        return LateHours.covers(now)
     }
 
     #if DEBUG
-        /// Snapshots set this; it wins over the env var and the real date while it's set.
+        /// Snapshots set these; they win over the env vars and the real date while they're set.
         static var forced: SpecialDay? = ProcessInfo.processInfo.environment["MORSE_SPECIAL_DAY"]
             .flatMap(SpecialDay.init(rawValue:))
+        static var forcedLate: Bool? = ProcessInfo.processInfo.environment["MORSE_LATE_NIGHT"].map { $0 == "1" }
         func force(_ day: SpecialDay?) {
             Self.forced = day
+            refresh()
+        }
+        func forceLate(_ late: Bool?) {
+            Self.forcedLate = late
             refresh()
         }
     #endif

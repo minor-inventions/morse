@@ -39,9 +39,11 @@ struct IdleEyes: NSViewRepresentable {
         private var head: IdleMorse.Head?
         /// As drawn, and where `gaze` and `widen` are headed.
         private var drawn = IdleMorse.Eyes(), target = IdleMorse.Eyes()
-        private var asleep = false, blinks = false
+        private var asleep = false, blinks = false, late = false
         /// Closing or opening: from how shut, since when, and for how long.
         private var shutting: (from: CGFloat, to: CGFloat, start: CFTimeInterval, length: TimeInterval)?
+        /// The lids going heavy or lifting as 23:00 or 05:00 passes, from and to how open.
+        private var lidding: (from: CGFloat, to: CGFloat, start: CFTimeInterval)?
         private var blinkStart: CFTimeInterval?, popStart: CFTimeInterval?
         private var blinking: Task<Void, Never>?
         private var link: CADisplayLink?
@@ -78,8 +80,9 @@ struct IdleEyes: NSViewRepresentable {
             guard head != self.head else { return follow(idle) }
             self.head = head
             stop()
-            (shutting, blinkStart, popStart) = (nil, nil, nil)
+            (shutting, lidding, blinkStart, popStart) = (nil, nil, nil, nil)
             asleep = idle.asleep
+            late = idle.lateNight
             if let head {
                 target = IdleMorse.Eyes(idle.look, in: head)
                 drawn = target
@@ -101,9 +104,14 @@ struct IdleEyes: NSViewRepresentable {
                 if !asleep { popStart = now }
                 moves = true
             }
+            late = idle.lateNight
             blink(idle.blinks)
             let next = IdleMorse.Eyes(idle.look, in: head)
-            if !next.near(target) {
+            if next.lids != target.lids {
+                lidding = (drawn.lids, next.lids, now)
+                moves = true
+            }
+            if !next.near(target) || next.lids != target.lids {
                 target = next
                 moves = true
             }
@@ -120,7 +128,8 @@ struct IdleEyes: NSViewRepresentable {
             blinking = Task { [weak self] in
                 var first = true
                 while !Task.isCancelled {
-                    let wait = IdleMorse.blinkDelay(first: first, random: .random(in: 0...1))
+                    let late = self?.late ?? false
+                    let wait = IdleMorse.blinkDelay(first: first, random: .random(in: 0...1), lateNight: late)
                     first = false
                     do { try await Task.sleep(for: .seconds(wait)) } catch { return }
                     guard let self else { return }
@@ -152,8 +161,14 @@ struct IdleEyes: NSViewRepresentable {
 
         @objc private func step(_ link: CADisplayLink) {
             let now = link.targetTimestamp
-            let moving = drawn.settle(toward: target, over: min(0.1, now - last))
+            let moving = drawn.settle(
+                toward: target, over: min(0.1, now - last), constant: IdleMorse.settle(lateNight: late))
             last = now
+            if let lid = lidding {
+                let progress = (now - lid.start) / IdleMorse.Tuning.Late.easing
+                drawn.lids = lid.from + (lid.to - lid.from) * CGFloat(IdleMorse.easeInOut(progress))
+                if progress >= 1 { lidding = nil }
+            }
             if let shut = shutting {
                 let progress = (now - shut.start) / shut.length
                 drawn.shut = shut.from + (shut.to - shut.from) * CGFloat(IdleMorse.easeInOut(progress))
@@ -168,7 +183,7 @@ struct IdleEyes: NSViewRepresentable {
                 if now - start >= IdleMorse.Tuning.popTime { popStart = nil }
             }
             draw()
-            if !moving && shutting == nil && blinkStart == nil && popStart == nil {
+            if !moving && shutting == nil && lidding == nil && blinkStart == nil && popStart == nil {
                 link.invalidate()
                 self.link = nil
             }

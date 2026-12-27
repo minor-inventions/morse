@@ -290,6 +290,14 @@ Morse is only ever in one place. A take that began in the notch stays there unti
   The day comes from `MorseShell/SpecialDay.swift` (tested), looked at on launch and when macOS
   says the day, clock or time zone changed. `MORSE_SPECIAL_DAY=newYear` forces it in Debug, and
   `just snapshots .build/hat --here MORSE_SNAPSHOT_HAT=1` captures it.
+- From 23:00 to 05:00 by the Mac's clock, the awake face in the idle tab has heavy lids: open eyes
+  at 60% of their height, with the widening still on top, settling 1.4× slower (98 ms) and blinking
+  1.3× less often (the first blink as soon as ever). Nothing else moves. When the hour passes the
+  lids change over one 1.2 s ease; with Reduce Motion they're just heavy, eyes centred. Asleep still
+  closes to the same lines, and the hat wears fine with it. The hours come from
+  `MorseShell/LateHours.swift` (tested); `SpecialDays` sets one timer for the next 23:00 or 05:00
+  and sets it again on wake and on day, clock or time-zone changes. `MORSE_LATE_NIGHT=1` (or `0`)
+  forces it in Debug, and `just snapshots .build/late --here MORSE_SNAPSHOT_LATE=1` captures it.
 - A pointer that stops on the notch for 140 ms opens it (one passing
   over it doesn't), and a click does what clicking the pill does. Without a notch, only the top
   2 pt of the screen count, so the menu bar still works, and the lock shows only on hover.

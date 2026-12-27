@@ -156,7 +156,7 @@ private struct NotchCompanion: View {
         let ownEyes = resting && !sleep.reduceMotion
         var pose = CompanionPose()
         pose.smiling = happy
-        if ownEyes { pose.openness = 0 }
+        if ownEyes { pose.openness = 0 } else if resting { pose.openness = sleep.lids }
         let drop = sleep.asleep && !sleep.reduceMotion ? Tuning.drop : 0
         return MorseFace(height: height, expression: expression, pose: pose)
             .modifier(LitMorse(height: height))

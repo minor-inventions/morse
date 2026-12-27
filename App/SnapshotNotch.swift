@@ -78,6 +78,32 @@
             _ = model.stage.show(.idle, landed: false)
             SpecialDays.shared.force(nil)
             if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_HAT"] == "1" { return }
+            // Late at night: heavy lids, looking about, asleep, with the hat, and with Reduce Motion.
+            func late(_ name: String, settle: Bool = false) async {
+                if settle { try? await Task.sleep(for: .seconds(IdleMorse.Tuning.Late.easing)) }
+                await capture(name, on: tab)
+            }
+            let head = tab.idleHead
+            model.idle.lateNight = true
+            await late("late", settle: true)
+            model.idle.look(at: CGPoint(x: head.x - 160, y: head.y - 40), head: head)
+            await late("late-left")
+            model.idle.look(at: CGPoint(x: head.x + 160, y: head.y - 40), head: head)
+            await late("late-right")
+            model.idle.look(at: CGPoint(x: head.x + 12, y: head.y - 4), head: head)
+            await late("late-near")
+            model.idle.lookAway()
+            model.idle.lock(true, at: 0)
+            await late("late-asleep", settle: true)
+            model.idle.wake()
+            SpecialDays.shared.force(.newYear)
+            await late("late-hat", settle: true)
+            SpecialDays.shared.force(nil)
+            model.idle.reduceMotion = true
+            await late("late-reduced")
+            (model.idle.reduceMotion, model.idle.lateNight) = (false, false)
+            await late("awake", settle: true)
+            if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_LATE"] == "1" { return }
             _ = model.stage.hover(true)
             await capture("hover", on: tab)
             _ = model.stage.hover(false)
