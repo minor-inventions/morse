@@ -447,7 +447,7 @@ static void CheckSearch(void) {
         NSCAssert([driver find:@"Pebble"] == PhoneResultDone && swipeX == inner.frame.size.width * 0.75
                   && touches.count == 3 && [touches[1] isEqual:@"Pebble"] && [lit.lastObject isEqual:@3], @"rotated: swipe on the right");
     }
-    // A box on a rotated Duo's Home Screen: taps there can miss, so never type in it.
+    // A box on the Home Screen itself isn't iOS's search.
     orientation = 2;
     inner.frame = other.frame = CGRectMake(0, 0, 669, 951);
     gone = Search;
@@ -459,7 +459,7 @@ static void CheckSearch(void) {
     onTap = nil;
     [touches removeAllObjects];
     NSCAssert([driver find:@"Pebble"] == PhoneResultLaunchFailed && ![touches containsObject:@"Pebble"],
-              @"rotated: never type on the Home Screen");
+              @"never type on the Home Screen");
     gone = nil;
     onTap = searching;
 

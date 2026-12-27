@@ -626,7 +626,8 @@ static NSString *Described(NSArray<PhoneItem *> *items, NSString *host) {
         if (item.focused && (!focused || item.type == ElementSearchField || item.type == ElementTextField)) focused = item;
     }
     if (!focused) return [host stringByAppendingString:@" in front, nothing focused"];
-    BOOL search = [host isEqualToString:Search] || [focused.identifier isEqualToString:SearchBoxName];
+    BOOL search = [host isEqualToString:Search] || focused.type == ElementSearchField
+        || [focused.identifier isEqualToString:SearchBoxName];
     return [NSString stringWithFormat:@"%@ in front, focused: type %lu named “%@”%@", host, (unsigned long)focused.type,
             focused.identifier, search ? [NSString stringWithFormat:@", showing “%@”", focused.hint] : @""];
 }
@@ -986,8 +987,7 @@ static NSString *Described(NSArray<PhoneItem *> *items, NSString *host) {
             NSArray<PhoneItem *> *items = [self read];
             if (!items) return PhoneResultUnreadable;
             [seen addObject:Described(items, host)];
-            // Taps on a rotated Duo's Home Screen can miss, so never type there.
-            ready = SearchBox(items, host) && ![self rotatedHome:items[0]];
+            ready = SearchBox(items, host) != nil;
             return PhoneResultDone;
         }];
         if (result != PhoneResultDone && result != PhoneResultUnreadable) return result;
@@ -999,16 +999,15 @@ static NSString *Described(NSArray<PhoneItem *> *items, NSString *host) {
     return PhoneResultMissing;
 }
 
-// Spotlight, or on some iPhones another of Apple's apps ("Search or Ask"). iOS may not list it in front, so Spotlight
-// is always asked. Typing before its box has the keyboard can hang XCTest.
+// Spotlight, or on some iPhones another of Apple's apps ("Search or Ask"), never the Home Screen itself.
+// iOS may not list it in front, so Spotlight is always asked. Typing before its box has the keyboard can hang XCTest.
 - (PhoneResult)waitForSearch:(NSTimeInterval)seconds {
     NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:seconds];
     for (;;) {
         NSArray<NSString *> *showing = self.front;
         NSMutableOrderedSet<NSString *> *hosts = [NSMutableOrderedSet orderedSetWithArray:showing];
         [hosts removeObject:HomeScreen];
-        // The Home Screen is slow to read, so it's last.
-        [hosts addObjectsFromArray:@[Search, HomeScreen]];
+        [hosts addObject:Search];
         NSMutableArray<NSString *> *listed = [NSMutableArray new];
         for (NSString *app in showing) [listed addObject:Readable(app) ? app : @"another app"];
         NSMutableArray<NSString *> *seen = [NSMutableArray arrayWithObject:[NSString stringWithFormat:@"iOS lists in front: %@",
