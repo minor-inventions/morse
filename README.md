@@ -136,7 +136,7 @@ a video or audio recording at the matching scene or sound segment.
 Try “Draw three servers behind a load balancer”. Click the drawing in
 chat to expand it, drag its title to float it, or use **•••** to copy or save a PNG.
 
-For a task like “reply on my way to this message”, Morse looks at the screen,
+For a task like “reply on my way to this message and send it”, Morse looks at the screen,
 asks your assistant's model for the steps and carries each out as it
 arrives, in the background through the bundled
 [Cua Driver](https://cua.ai/docs/cua-driver) or, in Drive mode, with your pointer and
