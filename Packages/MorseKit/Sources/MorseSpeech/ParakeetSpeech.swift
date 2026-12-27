@@ -19,7 +19,7 @@ public actor ParakeetSpeech: SpeechToText {
     /// The word checker's model. Nil if boosting is off or it failed to load.
     private let ctcModels: CtcModels?
     /// Built for the last word list seen, and rebuilt only when the list changes.
-    private var boosting: (terms: [String], session: VocabularyBoostingSession?)?
+    private var boosting: (terms: [String], check: WordCheck?)?
     private static let log = Log.make("speech")
 
     private init(name: String, style: TextRules, manager: AsrManager, decoderLayers: Int, ctcModels: CtcModels?) {
@@ -202,9 +202,9 @@ public actor ParakeetSpeech: SpeechToText {
 
         // The preflight is a text check: the word checker only runs when
         // something Parakeet wrote looks like a listed word.
-        if let session = await session(for: words), let timings = result.tokenTimings, !timings.isEmpty,
-            session.hasCTCRescoringCandidates(text: text, tokenTimings: timings),
-            let rescored = await session.rescore(text: text, tokenTimings: timings, audioSamples: audio),
+        if let check = await check(for: words), let timings = result.tokenTimings, !timings.isEmpty,
+            check.hasCandidates(text: text, tokenTimings: timings),
+            let rescored = await check.session.rescore(text: text, tokenTimings: timings, audioSamples: audio),
             rescored.wasModified, Self.keepsMatches(from: text, in: rescored.text, words: words)
         {
             text = rescored.text
@@ -215,26 +215,27 @@ public actor ParakeetSpeech: SpeechToText {
     /// Builds the word checker for a new list ahead of time: a few hundred
     /// terms take 100–200 ms, better spent while the user talks.
     public func prepare(words: WordList) async {
-        _ = await session(for: words)
+        _ = await check(for: words)
     }
 
-    private func session(for words: WordList) async -> VocabularyBoostingSession? {
+    private func check(for words: WordList) async -> WordCheck? {
         guard let ctcModels else { return nil }
         let terms = Self.boostTerms(for: words)
-        if let boosting, boosting.terms == terms { return boosting.session }
-        var session: VocabularyBoostingSession?
+        if let boosting, boosting.terms == terms { return boosting.check }
+        var check: WordCheck?
         if !terms.isEmpty {
             do {
-                session = try await VocabularyBoostingSession(
+                let session = try await VocabularyBoostingSession(
                     vocabulary: CustomVocabularyContext(terms: terms.map { CustomVocabularyTerm(text: $0) }),
                     ctcModels: ctcModels,
                     thresholds: Self.thresholds)
+                check = WordCheck(session: session, similarity: Self.similarity)
             } catch {
                 Self.log.error("word checker failed to start: \(error.localizedDescription, privacy: .public)")
             }
         }
-        boosting = (terms, session)
-        return session
+        boosting = (terms, check)
+        return check
     }
 
     /// A whole-word correction can drop a number ("local host3000") or trade
@@ -285,7 +286,8 @@ public actor ParakeetSpeech: SpeechToText {
     /// FluidAudio's defaults favour finding every listed word; in dictation a
     /// correctly heard word swapped for a listed one costs more than a miss.
     /// These are FluidAudio's suggested settings for dictation (its issue #967).
-    static let thresholds = VocabularyBoostingSession.Thresholds(cbw: 0, minSimilarity: 0.7)
+    static let thresholds = VocabularyBoostingSession.Thresholds(cbw: 0, minSimilarity: similarity)
+    static let similarity: Float = 0.7
 
     /// What the word checker listens for: entries said as plain words, like
     /// "parakeet speech". Entries with spelled letters ("g h p r create"),
