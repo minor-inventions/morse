@@ -1,21 +1,6 @@
 import MorseDesign
 import SwiftUI
 
-/// Shared parts built only from `Look`'s tokens.
-struct PageTitle: View {
-    let title: String
-
-    var body: some View {
-        Text(title)
-            .font(Look.pageTitle)
-            .lineLimit(1)
-            .truncationMode(.middle)
-            .foregroundStyle(Look.ink)
-            .frame(minHeight: Look.headerHeight)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
 /// A single inset sidebar above the material shared by every page.
 struct SidebarLayout<Sidebar: View, Page: View>: View {
     let selection: MainView.Page
