@@ -358,8 +358,10 @@ Mail destination. They check the handoffs and count submission attempts.
 
 The intent replay prints the recorded label and milliseconds alongside the
 current route. A direct rule skips the label. Otherwise a recording at or
-above 3,000 ms falls back to the rules. A timeout can still yield the right
-route. The treehouse example checks that a late drawing becomes a clarification.
+above 3,000 ms uses the ordinary classifier timeout policy. The recordings
+have no verification-stage marker. Run `just test --filter VerificationFallbackTests`
+for timeouts while verifying a Mac operation. A timeout can still yield the
+right route. The treehouse example checks that a late drawing becomes a clarification.
 `MORSE_INTENT_EVAL=1 just test --filter IntentEvaluationTests/replay` instead
 times the current local routing pipeline, which can bypass inference.
 

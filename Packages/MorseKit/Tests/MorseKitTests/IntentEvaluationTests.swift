@@ -36,9 +36,10 @@ import Testing
         var falseReviews = 0
         var timeouts = 0
         for (request, recorded, milliseconds, expected) in cases {
-            let direct = AssistantIntent.direct(request, context: .drawing, entry: .chat)
             let prior = IntentPrior.choose(request, context: .drawing, entry: .chat)
-            let fallback = direct ?? AssistantIntent.resolve(nil, text: request, context: .drawing, prior: prior)
+            let direct = AssistantIntent.direct(request, context: .drawing, prior: prior)
+            let fallback =
+                direct ?? AssistantIntent.fallback(request, context: .drawing, prior: prior, verifying: false)
             if fallback == expected { baseline += 1 }
             let route: AssistantIntent
             let source: String
@@ -49,10 +50,11 @@ import Testing
             } else {
                 let late = direct == nil && milliseconds >= 3000
                 if late { timeouts += 1 }
-                route =
-                    direct
-                    ?? AssistantIntent.resolve(
-                        late ? nil : recorded, text: request, context: .drawing, prior: prior)
+                if direct != nil || late {
+                    route = fallback
+                } else {
+                    route = AssistantIntent.resolve(recorded, text: request, context: .drawing, prior: prior)
+                }
                 source =
                     "recorded \(recorded) \(milliseconds)ms " + (direct != nil ? "direct" : late ? "timeout" : "used")
                 if request == Self.treehouse {
