@@ -83,9 +83,9 @@ extension AgentHooks {
                 let list = groups.items[g].member("hooks")!
                 if list.items.count > 1 {
                     delete(h, in: list)
-                } else if groups.items.count > 1 {
+                } else if groups.items.count > 1 || groups.startsInline {
                     delete(g, in: groups)
-                } else if hooks.members.count > 1 {
+                } else if hooks.members.count > 1 || hooks.startsInline {
                     delete(e, in: hooks)
                 } else {
                     delete(index, in: root)
@@ -178,7 +178,7 @@ extension AgentHooks {
             let spans = container.spans
             let range: Range<Int> =
                 if spans.count == 1 {
-                    (container.start + 1)..<(container.end - 1)
+                    container.startsInline ? spans[index] : (container.start + 1)..<(container.end - 1)
                 } else if index == spans.count - 1 {
                     spans[index - 1].upperBound..<spans[index].upperBound
                 } else {
@@ -192,10 +192,11 @@ extension AgentHooks {
         private mutating func append(to container: Node, unit: String, _ text: (String) -> String) {
             let spans = container.spans
             guard let last = spans.last else {
-                let outer = indent(at: container.start)
-                let inner = outer + unit
-                let body = "\n" + inner + text(inner) + "\n" + outer
-                bytes.replaceSubrange((container.start + 1)..<(container.end - 1), with: Array(body.utf8))
+                // Insert immediately after an existing opening bracket, leaving every original
+                // byte in place. Containers created by eventMember/hooksMember always start
+                // on a new line. Remove can therefore keep the pre-existing empty sections.
+                let inner = indent(at: container.start) + unit
+                bytes.insert(contentsOf: text(inner).utf8, at: container.start + 1)
                 return
             }
             let multiline = bytes[container.start..<spans[0].lowerBound].contains(Parser.newline)
@@ -240,6 +241,8 @@ extension AgentHooks {
         var items: [Node] = []
 
         func member(_ key: String) -> Node? { members.last(where: { $0.key == key })?.value }
+
+        var startsInline: Bool { spans.first?.lowerBound == start + 1 }
 
         /// Each item from its first byte to its last: a member from its key to its value's end.
         var spans: [Range<Int>] {
