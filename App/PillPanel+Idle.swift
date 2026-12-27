@@ -28,10 +28,11 @@ extension PillPanel {
     /// anything else that looks again only aims the eyes.
     func aimEyes(_ mouse: CGPoint, head: CGPoint?, moved: Bool) {
         guard moved || !model.idle.asleep else { return }
-        changeIdle { idle in
-            guard let head else { return idle.look(at: nil, head: .zero) }
-            return idle.look(at: mouse, head: head)
+        // Motion preferences and late hours have their own notifications.
+        let next = model.idle.updating { idle in
+            idle.look(at: head == nil ? nil : mouse, head: head ?? .zero)
         }
+        if let next { model.idle = next }
     }
 
     /// The coding agents waiting changed (docs/design/pill-motion.md, "Something's waiting"):
@@ -56,14 +57,13 @@ extension PillPanel {
         return NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 
-    /// Changes the idle Morse, and only tells the view when what it draws changed.
-    func changeIdle(_ change: (inout IdleMorse) -> Bool) {
-        var idle = model.idle
-        let reduced = reduceMotion, late = SpecialDays.shared.lateNight
-        let changed = change(&idle) || idle.reduceMotion != reduced || idle.lateNight != late
-        idle.reduceMotion = reduced
-        idle.lateNight = late
-        if changed { model.idle = idle }
+    func changeIdle(_ change: (inout IdleMorse) -> Void) {
+        let next = model.idle.updating { idle in
+            change(&idle)
+            idle.reduceMotion = reduceMotion
+            idle.lateNight = SpecialDays.shared.lateNight
+        }
+        if let next { model.idle = next }
     }
 
     /// The sleepy lid from 23:00 to 05:00: `SpecialDays` says when the hour passes, twice a day.
@@ -72,11 +72,11 @@ extension PillPanel {
             _ = SpecialDays.shared.lateNight
         } onChange: { [weak self] in
             Task { @MainActor in
-                self?.changeIdle { _ in false }
+                self?.changeIdle { _ in }
                 self?.watchLateHours()
             }
         }
-        changeIdle { _ in false }
+        changeIdle { _ in }
     }
 
     private func screenLocked(_ on: Bool) {

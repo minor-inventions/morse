@@ -42,8 +42,11 @@ extension PillPanel {
                 // Only `PillPanel` changes it, on the main thread.
                 let (feed, idle) = (idleEyes, idle)
                 MainActor.assumeIsolated { feed.show(idle) }
+                // Only Reduce Motion draws the lid in SwiftUI. Publishing the animated lid
+                // would redraw the whole notch on every pointer movement after 11 pm.
                 let sleep = IdleSleep(
-                    asleep: idle.asleep, reduceMotion: idle.reduceMotion, lid: idle.look.lid, agents: idle.agents)
+                    asleep: idle.asleep, reduceMotion: idle.reduceMotion, lid: idle.reduceMotion ? idle.look.lid : 0,
+                    agents: idle.agents)
                 if sleep != idleSleep { idleSleep = sleep }
             }
         }
