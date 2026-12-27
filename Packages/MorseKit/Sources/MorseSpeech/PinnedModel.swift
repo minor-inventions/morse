@@ -126,10 +126,20 @@ public struct PinnedModel: Sendable, Equatable {
     static func sha256(of url: URL) -> String? {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
+        return sha256 { try handle.read(upToCount: 4 << 20) }
+    }
+
+    /// The digest of the pieces `next` hands over, until nil, an empty piece or a read error.
+    /// Foundation autoreleases each piece, so each gets its own pool. Without one, the whole
+    /// file, 3.5 GB for Gemma, stays in memory until the caller's pool drains.
+    static func sha256(pieces next: () throws -> Data?) -> String {
         var hasher = SHA256()
-        while let piece = try? handle.read(upToCount: 4 << 20), !piece.isEmpty {
+        func addPiece() -> Bool {
+            guard let piece = try? next(), !piece.isEmpty else { return false }
             hasher.update(data: piece)
+            return true
         }
+        while autoreleasepool(invoking: addPiece) {}
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 }
