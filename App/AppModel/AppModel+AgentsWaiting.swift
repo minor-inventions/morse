@@ -7,7 +7,13 @@ import MorseCore
 /// (later). Nothing here opens a link or runs a command it's sent.
 extension AppModel {
     func listenForAgents() {
-        let url = SignalSocket.url(appName: AppIdentity.current.name)
+        guard let url = SignalSocket.url(appName: AppIdentity.current.name) else {
+            log.error("agents waiting: not listening (no socket path fits a socket address)")
+            return
+        }
+        #if DEBUG
+            log.info("agents waiting: listening at \(url.path, privacy: .public)")
+        #endif
         do {
             agentListener = try SignalListener(url: url) { [weak self] signal in self?.agentSignaled(signal) }
         } catch {

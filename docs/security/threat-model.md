@@ -737,7 +737,8 @@ which tells the running app a session is done or needs you over a Unix domain so
 
 **What could go wrong.** Another program running as the user sends fake messages: the dot turns
 orange for a session that isn't waiting. A program running as another user can't connect: the
-folder is 0700, the socket 0600, and `SignalListener` checks the caller's user id. The
+socket sits in the user's own Darwin folder (`/var/folders/…/0/<Morse or Morse Dev>/`), that
+folder is 0700 and checked to be the user's and not a link, the socket 0600, and `SignalListener` checks the caller's user id. The
 messages could be a way in if Morse acted on them, so it doesn't: a destination is an app from
 a fixed list, a T3 Code thread id checked against T3's pattern, or a folder, and Morse never
 opens a URL or runs a command it's sent (`AgentSignal(wire:)` refuses any other field). A

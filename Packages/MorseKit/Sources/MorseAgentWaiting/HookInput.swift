@@ -54,7 +54,8 @@ public enum HookInput {
         case "Notification":
             switch notification {
             // Older Claude Codes sent no type; those notifications were all prompts.
-            case nil, "permission_prompt", "elicitation_dialog", "elicitation_url_dialog", "agent_needs_input": .needsYou
+            case nil, "permission_prompt", "elicitation_dialog", "elicitation_url_dialog", "agent_needs_input":
+                .needsYou
             // idle_prompt repeats a Stop a minute later; the rest aren't about waiting.
             default: nil
             }
@@ -106,6 +107,7 @@ extension HookInput {
             } else if count == 0 {
                 return tooLong ? nil : data
             } else if errno == EAGAIN || errno == EINTR {
+                // Wakes on hangup too: the next read then returns 0 and what came is kept.
                 guard SignalSocket.wait(fd, for: Int16(POLLIN), until: deadline) else { return nil }
             } else {
                 return nil

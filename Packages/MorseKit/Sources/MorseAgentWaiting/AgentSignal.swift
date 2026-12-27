@@ -92,7 +92,9 @@ public struct AgentSignal: Equatable, Sendable {
 
     static func isToken(_ text: String, max: Int, extra: String) -> Bool {
         !text.isEmpty && text.utf8.count <= max
-            && text.unicodeScalars.allSatisfy { $0.isASCII && (CharacterSet.alphanumerics.contains($0) || extra.unicodeScalars.contains($0)) }
+            && text.unicodeScalars.allSatisfy {
+                $0.isASCII && (CharacterSet.alphanumerics.contains($0) || extra.unicodeScalars.contains($0))
+            }
     }
 }
 
@@ -113,7 +115,9 @@ extension AgentSignal {
         if let app = destination.app { object["app"] = app.rawValue }
         if let thread = destination.t3Thread { object["t3"] = thread }
         if let folder = destination.folder { object["folder"] = folder }
-        var data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data()
+        var data =
+            (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes]))
+            ?? Data()
         data.append(0x0A)
         return data
     }
@@ -129,7 +133,8 @@ extension AgentSignal {
         guard !body.contains(0x0A),
             let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
             Set(object.keys).isSubset(of: Self.wireKeys),
-            let v = object["v"] as? NSNumber, CFGetTypeID(v) != CFBooleanGetTypeID(), v.doubleValue == Double(Self.version),
+            let v = object["v"] as? NSNumber, CFGetTypeID(v) != CFBooleanGetTypeID(),
+            v.doubleValue == Double(Self.version),
             let tool = object["tool"] as? String,
             let state = (object["state"] as? String).flatMap(State.init(rawValue:))
         else { return nil }

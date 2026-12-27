@@ -67,7 +67,8 @@ struct SignalSocketTests {
     func permissions() throws {
         let (listener, _) = try listen()
         defer { listener.stop() }
-        let folderMode = try FileManager.default.attributesOfItem(atPath: folder.socket.deletingLastPathComponent().path)
+        let folderMode = try FileManager.default.attributesOfItem(
+            atPath: folder.socket.deletingLastPathComponent().path)
         let socketMode = try FileManager.default.attributesOfItem(atPath: folder.socket.path)
         #expect((folderMode[.posixPermissions] as? Int) == 0o700)
         #expect((socketMode[.posixPermissions] as? Int) == 0o600)
@@ -97,13 +98,17 @@ struct SignalSocketTests {
     func hostileCallers() async throws {
         let (listener, inbox) = try listen()
         defer { listener.stop() }
-        #expect(SignalSocket.send(Data("{\"v\":1,\"tool\":\"x\",\"state\":\"done\",\"app\":\"com.evil\"}\n".utf8), to: folder.socket))
+        #expect(
+            SignalSocket.send(
+                Data("{\"v\":1,\"tool\":\"x\",\"state\":\"done\",\"app\":\"com.evil\"}\n".utf8), to: folder.socket))
         #expect(!SignalSocket.send(Data(repeating: 0x41, count: 5000), to: folder.socket))
         // A caller that connects and never writes is cut off after the read timeout.
         let idle = socket(AF_UNIX, SOCK_STREAM, 0)
         defer { close(idle) }
         _ = withUnsafePointer(to: socketAddress(folder.socket.path)) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(idle, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                connect(idle, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+            }
         }
         let (status, output, _) = try run(["--tool", "codex"], stdin: HookPayload.codexPermission)
         #expect(status == 0 && output.isEmpty)

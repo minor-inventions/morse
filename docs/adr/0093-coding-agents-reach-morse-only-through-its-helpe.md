@@ -17,7 +17,12 @@ output is read as an instruction to keep going. It skips runs that carry `MORSE_
 which Morse sets on the agents it starts itself.
 
 It sends one line of versioned JSON (at most 2 KiB) over a Unix domain socket at
-`~/Library/Application Support/<Morse or Morse Dev>/Agents/waiting.sock`. The folder is 0700,
+`<DARWIN_USER_DIR>/<Morse or Morse Dev>/waiting.sock`, Darwin's per-user folder
+(`/var/folders/xx/<hash>/0/`). A socket's path must fit in 104 bytes, and one under the home
+folder doesn't for long or non-Latin user names; this folder is the same 49 bytes for everyone,
+owned by the user, and a hook's environment can't move it. The app and the helper get it from
+one function (`SignalSocket.url(appName:)`), which gives no path rather than one that can't fit,
+and the app logs that. The path isn't a promise; only the helper's is. The folder is 0700,
 the socket 0600, and the app also checks each caller's user id. The app refuses a whole message
 if any field is unknown, the wrong type or fails its check. It never opens a URL or runs a command
 it was sent: it looks the destination up in what it already knows. A spoofed message can at most

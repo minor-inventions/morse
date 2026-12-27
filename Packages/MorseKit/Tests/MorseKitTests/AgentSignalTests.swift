@@ -39,7 +39,9 @@ struct HookInputTests {
         HookInput.signal(arguments: args, stdin: stdin, environment: env, workingFolder: "/Users/someone/elsewhere")
     }
 
-    @Test("Only the tool, session, state and destination leave the hook: never the reply, message, tool input or transcript path")
+    @Test(
+        "Only the tool, session, state and destination leave the hook: never the reply, message, tool input or transcript path"
+    )
     func dropsPrivateFields() throws {
         for (payload, state) in [
             (HookPayload.claudeStop, AgentSignal.State.done), (HookPayload.claudePermission, .needsYou),
@@ -101,11 +103,13 @@ struct HookInputTests {
     @Test("Destinations: an app on the list, a well-formed T3 thread, a clean absolute folder; anything else dropped")
     func destinations() {
         func destination(_ env: [String: String], cwd: String = "/Users/someone/atlas") -> AgentSignal.Destination? {
-            signal(["--tool", "claude"], HookPayload.json(["hook_event_name": "Stop", "cwd": cwd]), env: env)?.destination
+            signal(["--tool", "claude"], HookPayload.json(["hook_event_name": "Stop", "cwd": cwd]), env: env)?
+                .destination
         }
         let thread = "thread:delegated-task:command%3Amcp%3A192f-1ad2"
-        #expect(destination(["__CFBundleIdentifier": "com.t3tools.t3code", "T3CODE_THREAD_ID": thread]) ==
-            .init(app: .t3Code, t3Thread: thread, folder: "/Users/someone/atlas"))
+        #expect(
+            destination(["__CFBundleIdentifier": "com.t3tools.t3code", "T3CODE_THREAD_ID": thread])
+                == .init(app: .t3Code, t3Thread: thread, folder: "/Users/someone/atlas"))
         #expect(destination(["__CFBundleIdentifier": "com.evil.app"])?.app == nil)
         #expect(destination(["TERM_PROGRAM": "iTerm.app"])?.app == .iTerm)
         #expect(destination(["T3CODE_THREAD_ID": "t3code://threads/x/y"])?.t3Thread == nil)
@@ -124,6 +128,59 @@ struct HookInputTests {
         // A session id that fails its check is dropped and the folder keys the session.
         let odd = HookPayload.json(["hook_event_name": "Stop", "session_id": String(repeating: "x", count: 500)])
         #expect(signal(["--tool", "claude"], odd)?.session == nil)
+    }
+
+    /// Runs `HookInput.read` on a pipe whose writer sends `payload`, waits `pause`, then
+    /// closes. The read starts first, so it drains the pipe and sees EAGAIN before the close.
+    func readPipe(_ payload: Data, pause: Duration) async throws -> Data? {
+        var ends: [Int32] = [0, 0]
+        try #require(pipe(&ends) == 0)
+        let (reader, writer) = (ends[0], ends[1])
+        defer { close(reader) }
+        let read = Task.detached { HookInput.read(reader, timeout: .seconds(2)) }
+        payload.withUnsafeBytes { _ = write(writer, $0.baseAddress!, payload.count) }
+        // timing-ok: the pause is the case under test (a writer that closes after the reader caught up).
+        if pause > .zero { try await Task.sleep(for: pause) }
+        close(writer)
+        return await read.value
+    }
+
+    @Test("Stdin closed after a pause keeps the payload: hangup ends the read, not the data")
+    func stdinClosedLate() async throws {
+        let payload = HookPayload.json(["hook_event_name": "Stop", "session_id": "abc", "cwd": "/Users/someone/atlas"])
+        let start = ContinuousClock.now
+        let data = try await readPipe(payload, pause: .milliseconds(150))
+        #expect(data == payload)
+        #expect(start.duration(to: .now) < .seconds(1))
+        #expect(signal(["--tool", "claude"], data)?.state == .done)
+    }
+
+    @Test("Stdin closed right after writing keeps the payload")
+    func stdinClosedAtOnce() async throws {
+        let payload = HookPayload.json(["hook_event_name": "PermissionRequest", "cwd": "/Users/someone/atlas"])
+        let data = try await readPipe(payload, pause: .zero)
+        #expect(data == payload)
+        #expect(signal(["--tool", "claude"], data)?.state == .needsYou)
+    }
+
+    @Test("A hangup or error without POLLIN still wakes the wait; a bad descriptor doesn't")
+    func hangupWakes() {
+        #expect(SignalSocket.ready(Int16(POLLHUP), for: Int16(POLLIN)))
+        #expect(SignalSocket.ready(Int16(POLLERR), for: Int16(POLLIN)))
+        #expect(SignalSocket.ready(Int16(POLLIN), for: Int16(POLLIN)))
+        #expect(SignalSocket.ready(Int16(POLLHUP), for: Int16(POLLOUT)))
+        #expect(!SignalSocket.ready(Int16(POLLNVAL), for: Int16(POLLIN)))
+        #expect(!SignalSocket.ready(0, for: Int16(POLLIN)))
+    }
+
+    @Test("Stdin left open still gives up at the deadline")
+    func stdinLeftOpen() throws {
+        var ends: [Int32] = [0, 0]
+        try #require(pipe(&ends) == 0)
+        defer { close(ends[0]); close(ends[1]) }
+        let start = ContinuousClock.now
+        #expect(HookInput.read(ends[0], timeout: .milliseconds(100)) == nil)
+        #expect(start.duration(to: .now) < .seconds(1))
     }
 }
 
@@ -167,18 +224,44 @@ struct AgentSignalWireTests {
         #expect(SignalSocket.appName(bundleID: AppIdentity.release.bundleID) == AppIdentity.release.name)
         #expect(SignalSocket.appName(bundleID: AppIdentity.dev.bundleID) == AppIdentity.dev.name)
         #expect(SignalSocket.appName(bundleID: "com.evil.app") == nil)
-        let url = SignalSocket.url(appName: "Morse")
-        #expect(url.path.hasSuffix("/Library/Application Support/Morse/Agents/waiting.sock"))
+        let url = try #require(SignalSocket.url(appName: "Morse Dev"))
+        #expect(url.path.hasPrefix("/var/folders/") && url.path.hasSuffix("/0/Morse Dev/waiting.sock"))
+        #expect(SignalSocket.fits(url.path))
+        // The home folder doesn't move it: it's the same for every Morse and helper of this user.
+        #expect(!url.path.hasPrefix(NSHomeDirectory()))
         // Inside a Morse bundle the environment can't redirect it.
         let folder = TestFolder()
         try folder.write("Fake/Contents/Info.plist", plist("fyi.savi.morse.dev"))
         let helper = try folder.executable("Fake/Contents/Helpers/morse-notify", "")
-        #expect(SignalSocket.url(helper: helper, override: "/tmp/elsewhere.sock") == SignalSocket.url(appName: "Morse Dev"))
+        #expect(
+            SignalSocket.url(helper: helper, override: "/tmp/elsewhere.sock") == SignalSocket.url(appName: "Morse Dev"))
         try folder.write("Other/Contents/Info.plist", plist("com.other"))
         let other = try folder.executable("Other/Contents/Helpers/morse-notify", "")
         #expect(SignalSocket.url(helper: other, override: "/tmp/elsewhere.sock") == nil)
         let loose = try folder.executable("bin/morse-notify", "")
         #expect(SignalSocket.url(helper: loose, override: "/tmp/x.sock")?.path == "/tmp/x.sock")
+    }
+
+    @Test("A socket path longer than a socket address holds is refused, counting UTF-8 bytes")
+    func socketPathLength() {
+        // sun_path is 104 bytes with its terminator: 103 fit, 104 don't.
+        #expect(SignalSocket.fits("/" + String(repeating: "a", count: 102)))
+        #expect(!SignalSocket.fits("/" + String(repeating: "a", count: 103)))
+        #expect(!SignalSocket.fits(""))
+        // A long base (a relocated home, say) gives no path rather than one that can't be bound.
+        let suffix = "/Morse Dev/waiting.sock".utf8.count
+        let fitting = "/" + String(repeating: "h", count: 102 - suffix)
+        #expect(SignalSocket.url(appName: "Morse Dev", in: fitting)?.path.utf8.count == 103)
+        #expect(SignalSocket.url(appName: "Morse Dev", in: fitting + "h") == nil)
+        #expect(SignalSocket.url(appName: "Morse Dev", in: "/Users/" + String(repeating: "x", count: 80)) == nil)
+        // Multibyte names: 35 characters, 103 bytes. Counted in characters they would fit; in bytes they fill it.
+        let multibyte = "/" + String(repeating: "日", count: 34)
+        #expect(multibyte.count < 50 && multibyte.utf8.count == 103)
+        #expect(!SignalSocket.fits(multibyte + "/x"))
+        #expect(SignalSocket.url(appName: "Morse", in: "/" + String(repeating: "日", count: 28)) == nil)
+        #expect(SignalSocket.url(appName: "Morse", in: "/" + String(repeating: "日", count: 27)) != nil)
+        // Darwin's per-user folder is a fixed 49 bytes, leaving room for either app.
+        #expect(SignalSocket.url(appName: "Morse Dev", in: "/var/folders/4r/lxt_3t7d0sg0kpsqy9k2wcgh0000gn/0/") != nil)
     }
 
     func plist(_ id: String) -> String {

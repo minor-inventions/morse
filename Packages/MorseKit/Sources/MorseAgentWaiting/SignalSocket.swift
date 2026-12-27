@@ -5,11 +5,36 @@ import Foundation
 /// a folder only this user can open (0700), is itself 0600, and the app also checks each
 /// caller's user id. Each connection carries one message and is closed.
 public enum SignalSocket {
-    /// `~/Library/Application Support/<Morse or Morse Dev>/Agents/waiting.sock`. The home folder
-    /// comes from the user database, not `HOME`, so a hook's environment can't move it.
-    public static func url(appName: String) -> URL {
-        URL(fileURLWithPath: home(), isDirectory: true)
-            .appending(path: "Library/Application Support/\(appName)/Agents/waiting.sock")
+    /// `<per-user folder>/<Morse or Morse Dev>/waiting.sock`, where the per-user folder is
+    /// Darwin's `DARWIN_USER_DIR` (`/var/folders/xx/<hash>/0/`): owned by this user, the same
+    /// length for every user, and out of reach of a hook's environment (unlike `HOME` or
+    /// `TMPDIR`). The app and the helper both call this. Nil, never a path that can't be bound,
+    /// when the folder can't be found or the path wouldn't fit a socket address.
+    public static func url(appName: String) -> URL? {
+        userFolder().flatMap { url(appName: appName, in: $0) }
+    }
+
+    /// The socket for `appName` under `base`, or nil when its path is longer than a socket
+    /// address holds (`fits`).
+    public static func url(appName: String, in base: String) -> URL? {
+        let url = URL(fileURLWithPath: base, isDirectory: true).appending(path: "\(appName)/waiting.sock")
+        return fits(url.path) ? url : nil
+    }
+
+    /// Whether `path` fits `sun_path` (104 bytes on Darwin) with its terminator. Counts UTF-8
+    /// bytes, so a folder name in another script counts what it really takes.
+    public static func fits(_ path: String) -> Bool {
+        let count = path.utf8.count
+        return count > 0 && count < MemoryLayout.size(ofValue: sockaddr_un().sun_path)
+    }
+
+    static func userFolder() -> String? {
+        let size = confstr(_CS_DARWIN_USER_DIR, nil, 0)
+        guard size > 0 else { return nil }
+        var buffer = [CChar](repeating: 0, count: size)
+        guard confstr(_CS_DARWIN_USER_DIR, &buffer, size) == size else { return nil }
+        let path = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        return path.hasPrefix("/") ? path : nil
     }
 
     /// The folder name of the Morse with this bundle id (MorseCore's `AppIdentity`, which this
@@ -32,12 +57,7 @@ public enum SignalSocket {
             return override.map { URL(fileURLWithPath: $0) }
         }
         let bundleID = NSDictionary(contentsOf: info)?["CFBundleIdentifier"] as? String
-        return appName(bundleID: bundleID).map { url(appName: $0) }
-    }
-
-    static func home() -> String {
-        if let entry = getpwuid(getuid()), let dir = entry.pointee.pw_dir { return String(cString: dir) }
-        return NSHomeDirectory()
+        return appName(bundleID: bundleID).flatMap { url(appName: $0) }
     }
 
     /// Sends one message and returns at once if nothing is listening. Never waits longer
@@ -85,15 +105,23 @@ public enum SignalSocket {
         guard left > .zero else { return false }
         var poller = pollfd(fd: fd, events: events, revents: 0)
         let ms = Int32(max(1, left.components.seconds * 1000 + left.components.attoseconds / 1_000_000_000_000_000))
-        return poll(&poller, 1, ms) == 1 && poller.revents & events != 0
+        // Hangup and error count as ready too: poll reports them whatever was asked for, and
+        // the caller's next read or write tells which (a read at a closed pipe's end returns 0,
+        // keeping what came before). Only a bad descriptor or the deadline is a failure.
+        return poll(&poller, 1, ms) == 1 && ready(poller.revents, for: events)
+    }
+
+    /// POSIX lets a hangup come without POLLIN (this Mac's pipes and sockets happen to set
+    /// both), so the wait can't rely on it.
+    public static func ready(_ revents: Int16, for events: Int16) -> Bool {
+        revents & (events | Int16(POLLHUP) | Int16(POLLERR)) != 0
     }
 
     static func address(_ path: String) -> sockaddr_un? {
         var address = sockaddr_un()
         address.sun_family = sa_family_t(AF_UNIX)
+        guard fits(path) else { return nil }
         let bytes = Array(path.utf8)
-        let capacity = MemoryLayout.size(ofValue: address.sun_path)
-        guard !bytes.isEmpty, bytes.count < capacity else { return nil }
         withUnsafeMutableBytes(of: &address.sun_path) { raw in
             raw.copyBytes(from: bytes)
             raw[bytes.count] = 0
@@ -137,7 +165,9 @@ public final class SignalListener: @unchecked Sendable {
         // The socket is born 0600: no moment where another user could connect.
         let mask = umask(0o177)
         let bound = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+            }
         }
         umask(mask)
         guard bound == 0, chmod(url.path, 0o600) == 0, listen(fd, 16) == 0, fcntl(fd, F_SETFL, O_NONBLOCK) == 0 else {
@@ -208,11 +238,13 @@ public final class SignalListener: @unchecked Sendable {
         let probe = socket(AF_UNIX, SOCK_STREAM, 0)  // network-ok: a Unix domain socket on this Mac
         defer { close(probe) }
         if var address = SignalSocket.address(url.path),
-            withUnsafePointer(to: &address, {
-                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                    connect(probe, $0, socklen_t(MemoryLayout<sockaddr_un>.size))  // network-ok: a local socket
-                }
-            }) == 0
+            withUnsafePointer(
+                to: &address,
+                {
+                    $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                        connect(probe, $0, socklen_t(MemoryLayout<sockaddr_un>.size))  // network-ok: a local socket
+                    }
+                }) == 0
         {
             throw .inUse
         }

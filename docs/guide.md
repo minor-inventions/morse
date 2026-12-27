@@ -1268,7 +1268,8 @@ The tool hands the helper what it knows about that moment, including its last re
 path to the session's transcript. The helper keeps only the tool's name, the session's id,
 whether it's done or needs you, the session's folder, and which app or T3 Code thread it runs
 in. It drops the rest and never opens the transcript. It passes that to Morse through a
-connection only your Mac account can reach. Morse keeps the list in memory, never saves it, and
+connection only your Mac account can reach (a socket in your account's private system folder,
+`/var/folders/…/0/Morse/waiting.sock`). Morse keeps the list in memory, never saves it, and
 logs only how many sessions are waiting. None of it leaves the Mac. Morse never opens a link or
 runs a command that arrives this way.
 
