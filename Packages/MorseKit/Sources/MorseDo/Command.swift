@@ -16,6 +16,8 @@ public enum AgentCommand: Sendable, Equatable {
     /// Put text into text field #N.
     case typeInto(Int, String)
     case focus(Int)
+    /// Pick an option, by name, from the menu of pop-up button #N.
+    case choose(Int, String)
     case open(OpenTarget)
     /// Milliseconds, at most `AgentCommand.longestWait`.
     case wait(Int)
@@ -42,19 +44,28 @@ public enum AgentCommand: Sendable, Equatable {
     /// picture, it means nothing once the screen has changed.
     public var acts: Bool {
         switch self {
-        case .move, .click, .double, .drag, .scroll, .type, .press, .pressControl, .typeInto, .focus: true
+        case .move, .click, .double, .drag, .scroll, .type, .press, .pressControl, .typeInto, .focus, .choose: true
         case .open, .wait, .say, .show, .ask, .done, .calendar, .volume: false
         }
     }
 
-    /// What a press or click lands on, to tell when a reply does the same one twice.
+    /// Whether it changes something, on screen or not: a second one would change it again.
+    var does: Bool {
+        switch self {
+        case .calendar(.add), .calendar(.move), .volume, .open(.gmail(.draft)), .open(.mail): true
+        case .open(.web(let url)): GmailLink.drafts(url)
+        default: acts
+        }
+    }
+
+    /// What a press or click lands on, or the shortcut pressed, to tell when a reply does the same one twice.
     enum Pressed: Hashable {
-        case control(Int), point(Int, Int)
+        case control(Int), point(Int, Int), shortcut(String)
     }
 
     var pressed: Pressed? {
         switch self {
-        case .pressControl(let number): .control(number)
+        case .pressControl(let number), .choose(let number, _): .control(number)
         case .click(let point, _, _), .double(let point):
             // A model can write any number; one past every picture is no point at all.
             if let x = Int(exactly: point.x.rounded()), let y = Int(exactly: point.y.rounded()) {
@@ -62,6 +73,7 @@ public enum AgentCommand: Sendable, Equatable {
             } else {
                 nil
             }
+        case .press(let chord) where SafetyGate.makes(chord): .shortcut(chord.written)
         default: nil
         }
     }
@@ -84,6 +96,7 @@ public enum AgentCommand: Sendable, Equatable {
         case .type, .typeInto: "type"
         case .press, .pressControl: "press"
         case .focus: "focus"
+        case .choose: "choose"
         case .open(.gmail): "gmail"
         case .open: "open"
         case .wait: "wait"

@@ -332,6 +332,7 @@ public struct AgentRun: Sendable {
                 record(.unreadable) { .unreadable(line: text, error, at: $0) }
                 remember("(skipped an unreadable line: \(error.reason))")
                 tally.doubt = tally.doubt ?? "a line before it couldn't be read"
+                tally.strayed = true
                 if AgentCommand.meant(text) { tally.stale = tally.stale ?? "a step before it couldn't be read" }
                 return .next
             case .command(let command, let text):

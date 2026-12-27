@@ -187,7 +187,7 @@ import Testing
 extension ScreenChangeTests {
     @Test(
         "The same press twice in one reply waits for a look", .timeLimit(.minutes(1)),
-        arguments: ["press #1", "click 5 5"])
+        arguments: ["press #1", "click 5 5", "press cmd+shift+n", "press cmd+w"])
     func pressedTwice(_ line: String) async throws {
         let planner = ScriptedPlanner { turn in
             AsyncThrowingStream { output in
@@ -202,6 +202,58 @@ extension ScreenChangeTests {
         }
         #expect(ending == .done(nil))
         #expect(ran.withLock { $0 } == 1)
+    }
+
+    @Test(
+        "A step repeated after a line that's no command waits for a look, and so does one repeated over and over",
+        .timeLimit(.minutes(1)),
+        arguments: [("scroll 5 5 0 7\nTHOOK\nscroll 5 5 0 7\n", 1), (String(repeating: "press down\n", count: 28), 10)])
+    func strayed(_ reply: String, _ times: Int) async throws {
+        let planner = ScriptedPlanner { turn in
+            AsyncThrowingStream { output in
+                output.yield(turn.text.contains("already did that") ? "done\n" : reply)
+                output.finish()
+            }
+        }
+        let ran = Mutex(0)
+        let run = AgentRun(task: "Look", planner: planner, observer: Cart(), executor: Background(), turns: 3)
+        _ = try await run.run { event in
+            if case .ran(let command, _, _, _) = event, command.acts { ran.withLock { $0 += 1 } }
+        }
+        #expect(ran.withLock { $0 } == times)
+    }
+
+    @Test(
+        "A draft is never opened twice after a line that's no command",
+        arguments: [
+            #"open "mailto:ana@example.com""#,
+            #"open "https://mail.google.com/mail/u/0/?view=cm&fs=1&to=ana%40example.com""#,
+        ])
+    func draftsOnce(_ line: String) throws {
+        var tally = ReplyTally()
+        let (draft, page) = (try AgentCommand.parse(line), try AgentCommand.parse(#"open "https://example.com""#))
+        for command in [draft, page] { tally.ran(command, live: true, on: Sight(app: "Web")) }
+        tally.strayed = true
+        #expect(tally.held(draft) != nil && tally.held(page) == nil)
+    }
+
+    @Test("An event is never added twice after a line that's no command, nor the sound turned up forever")
+    func offScreen() throws {
+        let sight = Sight(app: "Web"), louder = try AgentCommand.parse("volume up")
+        let add = try AgentCommand.parse(#"calendar add "Trip" "today 15:00""#)
+        var tally = ReplyTally()
+        tally.ran(add, live: true, on: sight)
+        #expect(tally.held(add) == nil)
+        tally.strayed = true
+        #expect(tally.held(add) != nil && tally.held(louder) == nil)
+        tally.strayed = false
+        for _ in 0..<ReplyTally.mostRepeats { tally.ran(louder, live: true, on: sight) }
+        #expect(tally.held(louder) != nil)
+    }
+
+    @Test("Keys and shortcuts pressed several times on purpose don't wait", arguments: ["down", "cmd+z", "cmd+="])
+    func repeats(_ keys: String) throws {
+        #expect(try AgentCommand.parse("press \(keys)").pressed == nil)
     }
 
     @Test("A click further off than any screen is no crash")

@@ -95,7 +95,8 @@ struct ReplyTally {
 
     /// Why `command` must wait for a new look, or nil when it can run now.
     func held(_ command: AgentCommand) -> String? {
-        if command.looks { return stale ?? (command.pressed.map(pressed.contains) == true ? Self.again : nil) }
+        if command.looks { return stale ?? repeats(command) }
+        if command.does, let again = repeats(command) { return again }
         if case .done = command { return doubt ?? unverified }
         if case .say = command { return unverified }
         if case .ask = command { return doubt }
@@ -116,7 +117,19 @@ struct ReplyTally {
     /// What this reply has already pressed. A second press of the same thing waits for a look: most
     /// are the model saying its step twice, and the ones that aren't cost one more look.
     private var pressed: Set<AgentCommand.Pressed> = []
-    private static let again = "you already pressed that in this reply"
+    /// Steps this reply ran, how often each. After a line that's no command, the model is often off its
+    /// track and writes its steps over again, even the ones that may be meant several times: a scroll.
+    private var steps: [(command: AgentCommand, times: Int)] = []
+    var strayed = false
+    /// The most times one reply runs the same step without a look.
+    static let mostRepeats = 10
+
+    private func repeats(_ command: AgentCommand) -> String? {
+        if command.pressed.map(pressed.contains) == true { return "you already pressed that in this reply" }
+        let times = steps.first { $0.command == command }?.times ?? 0
+        return times >= (strayed ? 1 : Self.mostRepeats) ? "you already did that in this reply" : nil
+    }
+
     /// The reply told the user something and did nothing else.
     var onlySpoke: Bool { commands > 0 && spoke == lines }
     private var spoke = 0
@@ -139,6 +152,13 @@ struct ReplyTally {
     mutating func ran(_ command: AgentCommand, live: Bool, on sight: Sight) {
         if live && command.acts { needsSettle = true }
         if live, let target = command.pressed { pressed.insert(target) }
+        if live, command.does {
+            if let index = steps.firstIndex(where: { $0.command == command }) {
+                steps[index].times += 1
+            } else {
+                steps.append((command, 1))
+            }
+        }
         if case .say = command { spoke += 1 }
         switch command {
         case .wait:

@@ -1,4 +1,7 @@
+import ApplicationServices
 import Foundation
+import MorseContext
+import Synchronization
 import Testing
 
 @testable import MorseDo
@@ -23,6 +26,8 @@ import Testing
         case heldCall
         /// Waits for `release(_:)` before it answers its first scroll.
         case heldScroll
+        /// Refuses keys and text that don't name their window. Its calls list the ones that do as `tool 7`.
+        case unsure
     }
 
     /// The stand-in driver in a fresh folder, and the file it creates once it's running. It
@@ -57,8 +62,11 @@ import Testing
                     result = {"serverInfo": {"name": "cua-driver", "version": version}}
                 else:
                     name = message["params"]["name"]
+                    window = message["params"]["arguments"].get("window_id") if mode == "unsure" else None
                     with open("\(folder.appending(path: "calls").path)", "a") as calls:
-                        calls.write(name + "\\n")
+                        calls.write(name + (f" {window}" if window else "") + "\\n")
+                    if mode == "unsure" and not window:
+                        result = {"isError": True, "structuredContent": {"code": "ambiguous_window_target"}}
                     if mode == "lost" and name == "press_key":
                         sys.exit(0)
                     if mode == "partly" and name == "scroll" and message["params"]["arguments"]["direction"] == "right":
@@ -109,10 +117,11 @@ import Testing
     ) async throws -> (thrown: (any Error)?, calls: [String]) {
         let (helper, started, folder) = try driver(mode)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let input = CuaInput(helper: helper, startTimeout: 60, windows: OneWindow())
+        let input = CuaInput(
+            helper: helper, startTimeout: 60, windows: OneWindow(), calls: .init(caret: { _, _ in .notText }))
         let replies = RunReplies()
         let acting = Task { try await RunReplies.$current.withValue(replies) { try await act(input) } }
-        // The driver's four-second input deadline keeps running even when other tests
+        // The driver's ten-second input deadline keeps running even when other tests
         // occupy every Swift task thread. Submit the reply and release it on one thread of our own.
         let deadline = ContinuousClock.now + .seconds(30)
         @Sendable func answer() throws -> Bool? {
@@ -188,6 +197,133 @@ import Testing
         }
         await input.stop()
         #expect(Self.calls(in: folder) == ["get_window_state", "scroll", "scroll"])
+    }
+
+    /// Takes keys as the app in front does.
+    private final class Keys: InputDriver {
+        let sent = Mutex<[String]>([])
+        func move(to point: CGPoint) async throws {}
+        func click(at point: CGPoint, button: MouseButton, count: Int) async throws {}
+        func drag(from start: CGPoint, to end: CGPoint) async throws {}
+        func scroll(at point: CGPoint, dx: Int, dy: Int) async throws {}
+        func type(_ text: String, pid: Int32?) async throws { sent.withLock { $0.append(text) } }
+        func press(_ chord: KeyChord, pid: Int32?) async throws { sent.withLock { $0.append(chord.written) } }
+    }
+
+    @Test(
+        "When the driver can't tell which window takes keys, the app in front gets them as they are, and one behind in its front window",
+        arguments: [true, false])
+    func unsure(_ inFront: Bool) async throws {
+        let (helper, _, folder) = try Self.driver(.unsure)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let keys = Keys()
+        let field = ScreenReader.Focus(
+            AXUIElementCreateApplication(1_000_042), secure: false, window: CGRect(x: 0, y: 0, width: 1000, height: 500)
+        )
+        let input = CuaInput(
+            helper: helper, startTimeout: 60, windows: OneWindow(),
+            calls: .init(front: { inFront ? 42 : 1 }, keys: keys, focus: { _ in field }, prompted: { false }))
+        try await input.type("receipts\n", pid: 42)
+        try await input.press(KeyChord([.command], "s"), pid: 42)
+        await input.stop()
+        let refused = ["type_text", "press_key", "hotkey"]
+        #expect(keys.sent.withLock { $0 } == (inFront ? ["receipts", "return", "cmd+s"] : []))
+        #expect(Self.calls(in: folder) == (inFront ? refused : refused.flatMap { [$0, $0 + " 7"] }))
+    }
+
+    @Test("A click in native text puts the cursor there without the driver, but only a single left click")
+    func caret() async throws {
+        let (helper, _, folder) = try Self.driver(.fine)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let input = CuaInput(
+            helper: helper, startTimeout: 60, windows: OneWindow(),
+            calls: .init(caret: { _, pid in pid == 42 ? .placed : .notText }))
+        try await input.click(at: CGPoint(x: 10, y: 10), button: .left, count: 1)
+        #expect(Self.calls(in: folder).isEmpty)
+        try await input.click(at: CGPoint(x: 10, y: 10), button: .left, count: 2)
+        try await input.click(at: CGPoint(x: 10, y: 10), button: .right, count: 1)
+        await input.stop()
+        #expect(Self.calls(in: folder) == ["get_window_state", "click", "click"])
+    }
+
+    @Test("Keys the driver refused go nowhere once focus moved, is a password's or can't be read, or a prompt is up")
+    func unsureElsewhere() async throws {
+        let one = AXUIElementCreateApplication(1_000_042), other = AXUIElementCreateApplication(1_000_043)
+        let cases: [([ScreenReader.Focus?], Bool)] = [
+            ([.init(one, secure: false), .init(other, secure: false)], false),
+            ([.init(one, secure: false), .init(one, secure: true)], false),
+            ([.init(one, secure: true), .init(one, secure: true)], false), ([nil, nil], false),
+            ([.init(one, secure: false), .init(one, secure: false)], true),
+        ]
+        for (focuses, prompted) in cases {
+            let (helper, _, folder) = try Self.driver(.unsure)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let keys = Keys(), looked = Mutex(0)
+            let input = CuaInput(
+                helper: helper, startTimeout: 60, windows: OneWindow(),
+                calls: .init(
+                    front: { 42 }, keys: keys,
+                    focus: { _ in
+                        looked.withLock { looked in
+                            defer { looked += 1 }
+                            return focuses[looked]
+                        }
+                    }, prompted: { prompted }))
+            await #expect(throws: StepRefusal("Cua Driver refused it (ambiguous_window_target): look again")) {
+                try await input.type("receipts", pid: 42)
+            }
+            await input.stop()
+            #expect(keys.sent.withLock { $0.isEmpty } && Self.calls(in: folder) == ["type_text"])
+        }
+    }
+
+    @Test("Text sent without the driver stops once focus moves, and says part of it went in")
+    func unsureMidway() async throws {
+        let (helper, _, folder) = try Self.driver(.unsure)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let field = ScreenReader.Focus(AXUIElementCreateApplication(1_000_042), secure: false)
+        let password = ScreenReader.Focus(AXUIElementCreateApplication(1_000_043), secure: true)
+        let keys = Keys()
+        let input = CuaInput(
+            helper: helper, startTimeout: 60, windows: OneWindow(),
+            calls: .init(
+                front: { 42 }, keys: keys, focus: { _ in keys.sent.withLock { $0.isEmpty } ? field : password },
+                prompted: { false }))
+        await #expect {
+            try await input.type(String(repeating: "a", count: 50), pid: 42)
+        } throws: { error in
+            (error as? StepRefusal)?.inputPosted == true
+        }
+        await input.stop()
+        #expect(keys.sent.withLock { $0 } == [String(repeating: "a", count: 20)])
+    }
+
+    @Test("Behind other apps, keys for a panel never go to the document under it")
+    func unsurePanel() async throws {
+        let (helper, _, folder) = try Self.driver(.unsure)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let panel = ScreenReader.Focus(
+            AXUIElementCreateApplication(1_000_042), secure: false, window: CGRect(x: 40, y: 40, width: 200, height: 90)
+        )
+        let input = CuaInput(
+            helper: helper, startTimeout: 60, windows: OneWindow(),
+            calls: .init(front: { 1 }, focus: { _ in panel }, prompted: { false }))
+        await #expect(throws: StepRefusal.self) { try await input.type("receipts", pid: 42) }
+        await input.stop()
+        #expect(Self.calls(in: folder) == ["type_text"])
+    }
+
+    @Test("A cursor that may not be where it was wanted is never followed by a click")
+    func unsureCaret() async throws {
+        let (helper, _, folder) = try Self.driver(.fine)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let input = CuaInput(
+            helper: helper, startTimeout: 60, windows: OneWindow(), calls: .init(caret: { _, _ in .unsure }))
+        await #expect(throws: StepRefusal.self) {
+            try await input.click(at: CGPoint(x: 10, y: 10), button: .left, count: 1)
+        }
+        await input.stop()
+        #expect(Self.calls(in: folder).isEmpty)
     }
 
     @Test("A driver that answers well takes keys and text")

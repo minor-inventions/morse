@@ -19,9 +19,17 @@ public protocol ControlActing: Sendable {
     func readyForTyping(_ number: Int, in observation: Sight) async throws -> Bool
     /// Whether the field reads as `text` now.
     func holds(_ number: Int, _ text: String, in observation: Sight) async throws -> Bool
+    /// The options of the menu it just opened, closed again; nil when a press opened none.
+    func options(_ number: Int, in observation: Sight) async throws -> [String]?
+    /// Picks from the menu it opens; refuses, naming what's there, when that isn't an option.
+    func choose(_ number: Int, _ option: String, in observation: Sight) async throws
 }
 
 extension ControlActing {
+    public func options(_ number: Int, in observation: Sight) async throws -> [String]? { nil }
+    public func choose(_ number: Int, _ option: String, in observation: Sight) async throws {
+        throw StepRefusal("#\(number) has no menu to choose from here")
+    }
     public func covered(_ number: Int, in observation: Sight) async throws -> Bool { false }
 }
 
@@ -41,7 +49,7 @@ public enum SetOutcome: Sendable {
 /// Through Accessibility, on the handle read with the controls: never a control found again
 /// by number, which could be another one by now. One that moved since is refused.
 public struct AccessibilityControls: ControlActing {
-    private let calls: AccessibilityCalls
+    let calls: AccessibilityCalls
 
     public init() { self.init(calls: AccessibilityCalls()) }
     init(calls: AccessibilityCalls) { self.calls = calls }
@@ -50,7 +58,15 @@ public struct AccessibilityControls: ControlActing {
         let element = try handle(number, observation)
         // Chrome that has only just begun to describe a page lists its buttons without a press, and still
         // answers that one worked: nothing happens.
-        if calls.offers(element, kAXPressAction) == false { return false }
+        if calls.offers(element, kAXPressAction) == false {
+            // A click does for a button, but the driver won't open a page's pop-up with one.
+            guard try await describedMenu(element) else { return false }
+            // That took a while: it must still be the pop-up the gate judged.
+            _ = try handle(number, observation)
+            guard let kind = calls.kind(element), !kind.secure, Self.menuRoles.contains(kind.role) else {
+                throw StepRefusal("#\(number) changed since the picture: look again")
+            }
+        }
         try GatedExecutor.stillWanted()
         let answer = calls.perform(element, kAXPressAction)
         switch Delivery(answer) {
@@ -59,6 +75,10 @@ public struct AccessibilityControls: ControlActing {
             if answer == .actionUnsupported { return false }
             throw StepRefusal("#\(number) didn't respond")
         case .uncertain:
+            // It may have opened its menu all the same.
+            if observation.control(number).map(Self.opensMenu) == true, try await opened(element) != nil {
+                close(element)
+            }
             throw StepRefusal(
                 "#\(number) never confirmed the press, so it may have happened: look before pressing it again",
                 inputPosted: true)
@@ -204,7 +224,7 @@ public struct AccessibilityControls: ControlActing {
         }
     }
 
-    private func handle(_ number: Int, _ observation: Sight) throws -> AXUIElement {
+    func handle(_ number: Int, _ observation: Sight) throws -> AXUIElement {
         guard let control = observation.control(number), let handles = observation.handles,
             handles.pid == observation.pid, let element = handles.element(number)
         else {

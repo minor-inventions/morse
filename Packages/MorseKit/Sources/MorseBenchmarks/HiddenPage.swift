@@ -231,7 +231,9 @@
                     bar.addEventListener("input", seek); bar.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Escape") bar.remove(); });
                     document.documentElement.append(bar); }
                   bar.focus(); bar.select(); return true; },
-                press(n) { const el = at(n); if (!el) return false; if (el.tagName === "SELECT") menu(el); else el.click(); return true; },
+                press(n) { const el = at(n); if (!el) return false; if (el.tagName !== "SELECT") el.click(); return true; },
+                options(n) { const el = at(n); return el?.tagName === "SELECT" ? [...el.options].filter(o => !o.disabled).map(o => clean(o.textContent)) : null; },
+                choose(n, i) { const el = at(n); if (!el) return false; const o = [...el.options].filter(o => !o.disabled)[i]; if (!o) return false; if (o.selected) return true; o.selected = true; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); return true; },
                 focus(n) { const el = at(n); if (!el) return false; el.focus(); return document.activeElement === el; },
                 set(n, text) { const el = at(n); if (!el) return false; el.focus(); el.value = text; el.dispatchEvent(new Event("input", { bubbles: true })); return el.value === text; },
                 all(n) { const el = at(n); if (!el || !el.select) return false; el.select(); return true; },

@@ -168,6 +168,8 @@ public enum PlannerPrompt {
         press #N (or click #N)         press control N
         type #N "text"                 put text into field N
         focus #N                       focus control N
+        choose #N "option"             pick an option in the menu of pop-up button N, without opening it; if
+                                       no option has that name, Morse answers with the ones there are
         open "App"                     open an app, or bring it forward
         open "https://…"               open a web page in the default browser (or open example.com)
         open "mailto:…"                start an email draft (subject and body only)
@@ -289,7 +291,7 @@ public enum PlannerPrompt {
         guard executor.reachesBehind else { return line }
         let number: Int
         switch command {
-        case .pressControl(let n), .typeInto(let n, _), .focus(let n): number = n
+        case .pressControl(let n), .typeInto(let n, _), .focus(let n), .choose(let n, _): number = n
         default: return line
         }
         guard let control = sight.control(number), !control.secure, let label = control.label else { return line }

@@ -152,6 +152,19 @@
             try await ask("press(\(number))", number)
             return true
         }
+        /// As Morse finds a menu: opened out of the planner's sight, read, and closed.
+        func options(_ number: Int, in observation: Sight) async throws -> [String]? {
+            try await page.value("__morse.options(\(number))", as: [String]?.self)
+        }
+        func choose(_ number: Int, _ option: String, in observation: Sight) async throws {
+            guard let options = try await options(number, in: observation) else {
+                throw StepRefusal("#\(number) opened no menu Morse can read: look again")
+            }
+            guard let index = AccessibilityControls.match(option, options) else {
+                throw StepRefusal("#\(number) has no such option. " + AccessibilityControls.offer(options))
+            }
+            try await ask("choose(\(number), \(index))", number)
+        }
         func focus(_ number: Int, in observation: Sight) async throws { try await ask("focus(\(number))", number) }
         func set(_ number: Int, to text: String, in observation: Sight) async throws -> SetOutcome {
             try await page.value("__morse.set(\(number), \(HiddenPage.quoted(text)))") ? .kept : .refused

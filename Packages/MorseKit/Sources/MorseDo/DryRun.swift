@@ -93,6 +93,8 @@ public struct DryRunExecutor: CommandExecutor {
             return "would set the value of \(target) to \(text.count) characters"
         case .focus(let number):
             return try "would focus \(control(number, observation))"
+        case .choose(let number, let option):
+            return try "would choose \(PlannerPrompt.quoted(option)) in \(control(number, observation))"
         case .open(.app(let name)):
             return "would open the app named \(PlannerPrompt.quoted(name)), or bring it forward"
         case .open(.web(let url)):
