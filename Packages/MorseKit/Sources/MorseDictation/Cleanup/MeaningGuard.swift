@@ -57,6 +57,11 @@ public enum MeaningGuard {
         if corrected, !keepsQuotes(from: said, to: cleaned) { return .quotation }
         if saidNots > 0, !keptWithout(from: said, to: cleaned, corrected: corrected) { return .negation }
         if Place.code.contains(place), !keptCode(from: said, to: cleaned, corrected: corrected) { return .code }
+        // A cue like “I meant” can leave the negation count unchanged.
+        // Verify the retracted span before letting an earlier quantity disappear.
+        if saidNumbers != cleanedNumbers, !CleanupGate.keepsLocalContent(from: said, to: cleaned) {
+            return .numbers
+        }
         return nil
     }
 
