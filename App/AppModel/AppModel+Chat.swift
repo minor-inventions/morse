@@ -1,3 +1,4 @@
+import Foundation
 import MorseDo
 import MorseShell
 
@@ -81,6 +82,13 @@ extension AppModel {
         memoryNote = nil
         if keepHistory && !recent.isPrivate { syncHistoryFiles() }
         showPill()
+    }
+
+    func decideSend(_ id: UUID, sending: Bool) {
+        guard doing.session.pendingReview?.id == id else { return }
+        if !sending { return doing.session.escape() }
+        guard doing.takesRequests, pill.draft.text.isEmpty else { return }
+        doing.session.approve(id)
     }
 
     /// The draft remembers which task was running when the user started replying.

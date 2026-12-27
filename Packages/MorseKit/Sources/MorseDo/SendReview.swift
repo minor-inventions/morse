@@ -14,8 +14,8 @@ public struct SendReview: Equatable, Sendable {
         public var subject: String?
         public var body: String
         public var attachments: String
-        let window: CuaWindowRef
-        let button: AppControl
+        var window: CuaWindowRef
+        var button: AppControl
 
         public var summary: String {
             var lines = ["From  " + account, "To  " + recipients]
@@ -63,10 +63,10 @@ enum SendResult: Error, Equatable {
 extension GatedExecutor {
     func send(_ command: AgentCommand, on sight: Sight) async throws -> Never {
         try Self.stillWanted()
-        guard let destination = inner as? any DraftDestination,
-            let draft = await destination.draft(for: command, on: sight)
-        else { throw SendResult.manual }
+        guard let destination = inner as? any DraftDestination else { throw SendResult.manual }
+        let captured = await destination.draft(for: command, on: sight)
         try Self.stillWanted()
+        guard let draft = captured else { throw SendResult.manual }
         let review = SendReview(draft: draft)
         var question = Confirmation(target: "Send", source: "rules", place: draft.button.frame, app: draft.app)
         question.review = review
@@ -74,22 +74,18 @@ extension GatedExecutor {
         LiveTrace.current?.delivery("review")
         try await countdown(question)
         LiveTrace.current?.delivery("approved")
-        guard await destination.draft(for: command, on: sight) == draft,
-            ContinuousClock.now < deadline
-        else { throw SendResult.changed }
+        let current = await destination.draft(for: command, on: sight)
         try Self.stillWanted()
+        guard current == draft, ContinuousClock.now < deadline else { throw SendResult.changed }
         guard RunReplies.current?.finishIfEmpty() != false else { throw StepRefusal("the user changed the request") }
         // No StepRefusal from the delivery can reach the planner, including a lost acknowledgment.
+        try Task.checkCancellation()
+        let result: SendResult
         do {
-            try Task.checkCancellation()
-            LiveTrace.current?.delivery("attempt")
-            throw try destination.submit(draft, on: sight)
-        } catch let result as SendResult {
-            throw result
-        } catch is CancellationError {
-            throw CancellationError()
+            result = try destination.submit(draft, on: sight)
         } catch {
             throw SendResult.unknown
         }
+        throw result
     }
 }

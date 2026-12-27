@@ -79,9 +79,7 @@ public struct AgentRun: Sendable {
             result = .success(try await LiveTrace.$current.withValue(trace) { try await run(&state) })
         } catch let delivery as SendResult {
             result = delivery == .unknown ? .failure(AgentError.sendUnknown) : .success(.done(delivery.summary))
-        } catch {
-            result = .failure(error)
-        }
+        } catch { result = .failure(error) }
         RunReplies.current?.close()
         await state.session?.close()
         state.mark(.ended)

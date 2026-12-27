@@ -129,7 +129,7 @@ extension Chat {
             return true
         }
 
-        /// A step, and the phase it was carried out in: allowing a countdown is what may have sent mail.
+        /// A step, and the phase it was carried out in: an approved Mail send can require Check Sent.
         public mutating func step(
             _ words: String, progress: AgentSession.ChatProgress?, during phase: AgentSession.Phase
         ) {

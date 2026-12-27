@@ -1,0 +1,103 @@
+import Foundation
+import MorseDecide
+import MorseShell
+import Synchronization
+import Testing
+
+@testable import MorseDo
+
+extension AgentSessionTests {
+    @Test(
+        "One deliberate answer sends only the reviewed draft and ends the planner stream",
+        arguments: ["button", "Send it.", "send this message"])
+    func now(answer: String) async throws {
+        let session = AgentSession(clock: ManualClock())
+        let ran = SessionHands()
+        session.start("send it") { run(["press #3\npress #3\ndone\n"], executor: ran, hooks: $0) }
+        try await awaitSession { session.pendingReview != nil }
+        let id = try #require(session.replyID)
+        #expect(session.runningID != id)
+        let runID = try #require(session.runningID)
+        #expect(session.answerReview("send it", to: runID) == .stale)
+        switch answer {
+        case "button": #expect(session.approve(id))
+        case "Send it.":
+            var take = PushToTalk()
+            let start = ContinuousClock.now
+            #expect(take.keyDown(at: start) == .listen)
+            session.listening("")
+            let up = start + .seconds(1)
+            #expect(take.keyUp(at: up) == .finish(held: .seconds(1)))
+            guard case .run(let words, _) = take.heard(.success(answer)) else {
+                Issue.record("No voice reply")
+                return
+            }
+            #expect(session.answerReview(words, to: id) == .handled)
+        default:
+            var draft = Chat.Draft()
+            draft.edit(answer, during: session.replyID)
+            guard case .reply(let bound) = draft.destination else { Issue.record("No reply"); return }
+            #expect(session.answerReview(draft.text, to: bound) == .handled)
+        }
+        #expect(!session.approve(id))
+        try await awaitSession { session.phase == .finished("Message sent.") }
+        #expect(ran.lines.withLock { $0 } == ["submit"])
+    }
+
+    @Test("A correction drops the old question even within the same run", arguments: [true, false])
+    func replyDuringCountdown(onPresentation: Bool) async throws {
+        let session = AgentSession(clock: ManualClock())
+        let ran = SessionHands()
+        let planner = ScriptedPlanner(pieces: ["press #3\ndone\n"])
+        var first: UUID?
+        let correct = {
+            first = session.replyID
+            #expect(session.reply("send it from Outlook", to: session.runningID ?? UUID()))
+        }
+        if onPresentation {
+            session.onChange = { phase in
+                guard case .confirming = phase else { return }
+                session.onChange = nil
+                correct()
+            }
+        }
+        session.start("send it") { hooks in
+            let gate = SafetyGate(decisions: Decisions(model: nil), targets: MacTargets())
+            return AgentRun(
+                task: "send it", planner: planner, observer: FixedObserver(sessionSight),
+                executor: GatedExecutor(ran, gate: gate, confirm: hooks.confirm))
+        }
+        if !onPresentation {
+            try await awaitSession { session.pendingReview != nil }
+            correct()
+        }
+        try await awaitSession { planner.asked.withLock { $0.count } == 2 && session.pendingReview != nil }
+        #expect(planner.asked.withLock { $0.last?.corrections } == ["send it from Outlook"])
+        let old = try #require(first)
+        #expect(!session.approve(old))
+        session.escape()
+        #expect(session.phase == .stopped("Stopped before Send"))
+        #expect(ran.lines.withLock { $0.isEmpty })
+    }
+
+    @Test("Cancel, takeover and restarting invalidate every answer", arguments: ["esc", "takeover", "restart", "stop"])
+    func cancelReview(how: String) async throws {
+        let session = AgentSession(clock: ManualClock())
+        let ran = SessionHands()
+        session.start("send it") { run(["press #3\n"], executor: ran, hooks: $0) }
+        try await awaitSession { session.pendingReview != nil }
+        let old = try #require(session.pendingReview?.id)
+        switch how {
+        case "esc": session.escape()
+        case "takeover": session.takeOver()
+        case "stop": #expect(session.answerReview("Stop.", to: old) == .handled)
+        default: session.dismiss()
+        }
+        session.start("send another") { run(["press #3\n"], executor: ran, hooks: $0) }
+        try await awaitSession { session.pendingReview != nil }
+        #expect(session.answerReview("Send it", to: old) == .stale)
+        session.escape()
+        #expect(ran.lines.withLock { $0.isEmpty })
+    }
+
+}

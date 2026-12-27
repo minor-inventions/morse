@@ -123,13 +123,13 @@ func liveExecutor(_ options: DoOptions, decisionKey: String?) -> (
     return (executor, input)
 }
 
-/// Three seconds, out loud in the terminal; Ctrl-C stops the run.
+/// Only interactive input entered after the draft is shown can approve a send.
 func countdown(_ confirmation: Confirmation) async -> Bool {
     if let review = confirmation.review {
         guard isatty(STDIN_FILENO) == 1, isatty(STDOUT_FILENO) == 1 else { return false }
         for line in review.draft.summary.components(separatedBy: "\n") { show("  " + line) }
-        guard tcflush(STDIN_FILENO, TCIFLUSH) == 0 else { return false }
         show("Send this draft in \(review.draft.app)? Type ‘send it’ or press Return to keep the draft.")
+        guard tcflush(STDIN_FILENO, TCIFLUSH) == 0 else { return false }
         let deadline = ContinuousClock.now + SendReview.lifetime
         var input = pollfd(fd: STDIN_FILENO, events: Int16(POLLIN), revents: 0)
         while !Task.isCancelled && ContinuousClock.now < deadline {

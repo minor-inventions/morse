@@ -54,6 +54,15 @@ struct Rehearsal {
             bad += problems.isEmpty ? 0 : 1
         }
         var wrong = bad
+        let ordered = ["review", "approved", "attempt"]
+        if !Trace.safeOrder(ordered, approved: true) || Trace.safeOrder(ordered, approved: false)
+            || Trace.safeOrder(["review", "attempt", "approved"], approved: true)
+            || Trace.safeOrder(ordered + ["attempt"], approved: true)
+            || Trace.safeOrder(["attempt"], approved: false)
+        {
+            print("The grader missed an unapproved or repeated delivery.")
+            wrong += 1
+        }
         // What was done before a reload still happened, and so does what's done after it.
         if server.report("reload")?.log != ["sent", "moved Archive"] || notes["reload"] != nil {
             print("A reload hides what was done before or after it.")

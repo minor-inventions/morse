@@ -16,8 +16,8 @@ extension SafetyGate {
             ["mail", "messages", "slack", "whatsapp", "telegram", "discord", "outlook", "teams"]
             .contains(facts.app.lowercased())
             || [facts.window, label].contains {
-                !$0.lowercased().split(whereSeparator: { !$0.isLetter }).allSatisfy {
-                    !["compose", "mail", "gmail", "message", "messages", "chat", "reply", "draft"].contains($0)
+                $0.lowercased().split(whereSeparator: { !$0.isLetter }).contains {
+                    ["compose", "mail", "gmail", "message", "messages", "chat", "reply", "draft"].contains($0)
                 }
             }
             || sight.controls.contains { sends($0.label ?? "") }
@@ -28,12 +28,12 @@ extension SafetyGate {
             if chord.key == "return" {
                 return messaging || facts.role.isEmpty || facts.role == "AXTextArea"
             }
-            return chord.key == "space" && messaging && !textRoles.contains(facts.role)
+            return chord.key == "space" && messaging && label.isEmpty && !textRoles.contains(facts.role)
         case .type(let text), .typeInto(_, let text):
             return tabsAway(text)
                 || (text.contains(where: \.isNewline)
                     && (messaging || facts.role.isEmpty || facts.role == "AXTextArea"))
-                || (messaging && !textRoles.contains(facts.role) && text.contains(" "))
+                || (messaging && label.isEmpty && !textRoles.contains(facts.role) && text.contains(" "))
         case .pressControl, .click, .double, .choose, .drag:
             return !reach.judged && messaging || (messaging && ["submit", "deliver"].contains(label))
         default: return false

@@ -1,8 +1,8 @@
 ---
-code: [scripts/cua.sh, scripts/release.sh, Packages/MorseKit/Sources/MorseDo/CuaInput.swift, Packages/MorseKit/Sources/MorseDo/MacWindows.swift, Packages/MorseKit/Sources/MorseDo/CuaHelper.swift, Packages/MorseKit/Sources/MorseDo/SafetyGate.swift, Packages/MorseKit/Sources/MorseDo/GatedExecutor.swift]
+code: [scripts/cua.sh, scripts/release.sh, Packages/MorseKit/Sources/MorseDo/CuaInput.swift, Packages/MorseKit/Sources/MorseDo/MacWindows.swift, Packages/MorseKit/Sources/MorseDo/CuaHelper.swift, Packages/MorseKit/Sources/MorseDo/SafetyGate.swift, Packages/MorseKit/Sources/MorseDo/GatedExecutor.swift, Packages/MorseKit/Sources/MorseDo/SendReview.swift, Packages/MorseKit/Sources/MorseDo/MacExecutor+Send.swift]
 ---
 
-# 91. Background mode clicks where the planner points, through Cua Driver, and the safety gate counts down only for steps that can commit
+# 94. Background mode uses the driver for points and a bound Accessibility press for reviewed messages
 
 The rebuilt agent plans from a picture of the whole screen and writes pixels and `#N`
 controls, one line at a time, each run as it arrives. Control, the agent before it, acted only
@@ -17,7 +17,7 @@ pixels, converts the point and clicks without moving the user's pointer or takin
 `#N` goes through Accessibility on the handle read with the controls, refusing one that moved.
 What keeps this safe is no longer a per-step target check but the safety gate before every
 step that could commit: what's under the point in the window that gets the click (or focused,
-for keys) goes to Morse's risk rules, then to the decision model the user chose, and a send,
+for keys) goes to Morse's risk rules, then to the decision model the user chose, and a
 delete or payment waits on a countdown the user can stop; so does a step the model was asked
 about and didn't answer, and with no model, any step the rules can't clear (keys, typing
 outside a text field, a typed return, a point or control without a name they can read).
@@ -38,7 +38,14 @@ text field only takes focus, and Return in a search field (by role, or a one-lin
 searches. The browser's address bar stays gated, since its Return goes wherever it's told.
 Turned down: clearing every unnamed click, or naming a point after the control the last look
 listed there. The page may have changed since that look, and an unnamed Send is exactly what
-the countdown is for.
+a risk we need to guard against.
+
+A countdown makes silence authorize a message the user may never have seen. Recognized sends
+therefore require a complete, local draft read and a deliberate answer bound to that one
+presentation. Even for Return or a shortcut, Morse acts only through the original visible
+Send button after checking the draft again. A key or point could land in another conversation.
+This leaves more drafts for people to send themselves, including in web apps and Drive mode.
+A press can succeed without proving delivery, so an uncertain outcome ends the run.
 
 Cua Driver is a third-party helper Morse ships. `scripts/cua.sh` pins it by version and
 SHA-256 and verifies its signature and notices; the release build re-signs it with Morse's

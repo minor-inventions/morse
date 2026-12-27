@@ -4,18 +4,18 @@ import MorseModels
 import Observation
 
 /// One spoken request carried out on the Mac, as the app shows it: the run's steps, the
-/// countdown before a step that could send, delete or pay, and the ways to stop it (Esc
+/// draft review, countdown for other risky steps and the ways to stop it (Esc
 /// twice, Esc once during a countdown, or the user's own input). The app draws `phase`;
 /// anything else that shows the session (Guide mode, the chat) reads the same phases.
 @MainActor
 @Observable
 public final class AgentSession {
-    public private(set) var phase: Phase = .idle {
+    public internal(set) var phase: Phase = .idle {
         didSet { if phase != oldValue { onChange?(phase) } }
     }
     /// The planner's latest `say`, shown under the step.
     public private(set) var said: String?
-    public private(set) var chatProgress: ChatProgress?
+    public internal(set) var chatProgress: ChatProgress?
     @ObservationIgnored private var waitNotice: Task<Void, Never>?
     public private(set) var waitingForResponse = false
 
@@ -59,38 +59,7 @@ public final class AgentSession {
     /// The countdown's current second, and whether the action button cut it short.
     private var tick: Task<Void, any Error>?
     private var hurried = false
-    private var expires: ContinuousClock.Instant?
-    private var approved: UUID?
-
-    public var pendingReview: SendReview? {
-        guard case .confirming(let step) = phase else { return nil }
-        return step.review
-    }
-
-    /// Bind the first keystroke or the start of recognition to this question, not just its run.
-    public var replyID: UUID? { pendingReview?.id ?? runningID }
-
-    @discardableResult
-    public func approve(_ id: UUID) -> Bool {
-        guard pendingReview?.id == id, let expires, clock.now < expires, approved == nil else { return false }
-        approved = id
-        tick?.cancel()
-        return true
-    }
-
-    public enum Answer: Equatable { case handled, correction, stale }
-
-    public func answerReview(_ text: String, to id: UUID) -> Answer {
-        guard pendingReview?.id == id else { return .stale }
-        if SendReview.approves(text) { return approve(id) ? .handled : .stale }
-        let answer = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
-        if ["stop", "cancel", "no", "don't send", "don’t send", "keep draft", "never mind"].contains(answer) {
-            escape()
-            return .handled
-        }
-        if ["yes", "yeah", "ok", "okay", "sure"].contains(answer) { return .handled }
-        return .correction
-    }
+    @ObservationIgnored var reviewWait: ReviewWait?
     private var escaped: ContinuousClock.Instant?
     /// Each run's id, so a late event from a stopped run changes nothing.
     private var current = UUID()
@@ -125,6 +94,7 @@ public final class AgentSession {
         guard !text.isEmpty, runningID == id, let replies else { return false }
         guard replies.submit(text) else { return false }
         tick?.cancel()
+        reviewWait?.timer.cancel()
         clearWait()
         chatProgress = nil
         said = nil
@@ -240,22 +210,6 @@ public final class AgentSession {
         }
     }
 
-    /// An event can arrive after the next step has already asked to count down.
-    /// Record it once without replacing the countdown or waiting for another phase.
-    func completed(_ command: AgentCommand, on observation: Sight?) {
-        let preview = StepWords.describe(command, observation)
-        let full = StepWords.describe(command, observation, preview: false)
-        let progress: ChatProgress =
-            switch command {
-            case .type, .typeInto: .typing(full)
-            default: .step(full)
-            }
-        onStep?(preview, progress)
-        if case .confirming = phase { return }
-        chatProgress = progress
-        phase = .acting(preview)
-    }
-
     /// The take ended without a task to run (nothing heard, no planner set up): say why, in
     /// one short line, and in full when that leaves something out.
     public func couldNotStart(_ why: String, detail: String? = nil) {
@@ -328,8 +282,8 @@ public final class AgentSession {
         work = nil
         tick?.cancel()
         tick = nil
-        expires = nil
-        approved = nil
+        reviewWait?.timer.cancel()
+        reviewWait = nil
         disarm?.cancel()
         escaped = nil
         escapeArmed = false
@@ -358,32 +312,7 @@ public final class AgentSession {
     private func confirm(_ confirmation: Confirmation, run: UUID) async -> Bool {
         if let review = confirmation.review {
             guard current == run, phase.isRunning, replies?.pending != true else { return false }
-            var step = Countdown(target: "Send", remaining: 0, place: confirmation.place, app: confirmation.app)
-            step.review = review
-            let deadline = clock.now + SendReview.lifetime
-            expires = deadline
-            approved = nil
-            let wait = Task { [clock] in try await clock.sleep(for: deadline - clock.now) }
-            tick = wait
-            phase = .confirming(step)
-            await withTaskCancellationHandler {
-                _ = await wait.result
-            } onCancel: {
-                wait.cancel()
-            }
-            guard current == run else { return false }
-            tick = nil
-            expires = nil
-            defer { approved = nil }
-            guard pendingReview?.id == review.id, replies?.pending != true, !Task.isCancelled else { return false }
-            guard approved == review.id, clock.now < deadline else {
-                stop("Draft left unsent")
-                return false
-            }
-            let words = StepWords.goingAhead("Send")
-            onStep?(words, .step(words))
-            phase = .acting("Checking draft…")
-            return true
+            return await requestApproval(review, for: confirmation, clock: clock)
         }
         hurried = false
         for remaining in stride(from: Self.countdown, to: 0, by: -1) {

@@ -3,13 +3,15 @@
     import MorseShell
 
     extension DoCoordinator {
-        static let sendCountdown = SharedPill.Session(.confirming(.init(target: "Send", remaining: 2, app: "Gmail")))
+        static let archiveCountdown = SharedPill.Session(
+            .confirming(.init(target: "Archive", remaining: 2, app: "Gmail")))
         static let deleteCountdown = SharedPill.Session(
             .confirming(
                 .init(
                     target: "Delete all 214 conversations in the Archive folder permanently",
                     remaining: 1, app: "Mail")))
-        static let reducedCountdown = SharedPill.Session(.confirming(.init(target: "Send", remaining: 3, app: "Gmail")))
+        static let reducedCountdown = SharedPill.Session(
+            .confirming(.init(target: "Archive", remaining: 3, app: "Gmail")))
 
         /// Each state the assistant shows in the pill, for `just snapshots`, with no run behind it.
         static let snapshotSessions: [(String, SharedPill.Session)] = [
@@ -19,12 +21,8 @@
             ("acting", .init(.acting("Opening mail.google.com"))),
             ("drive", .init(.acting("Clicking Send"), driving: true)),
             ("escape", .init(.acting("Typing “on my way”"), escapeArmed: true)),
-            (
-                "saying",
-                .init(
-                    .acting("Typing “on my way”"), said: "I wrote “On my way!” to Sam. Sending in 3 seconds.")
-            ),
-            ("countdown", sendCountdown),
+            ("saying", .init(.acting("Typing “on my way”"), said: "I wrote a draft for Sam.")),
+            ("countdown", archiveCountdown),
             ("countdown-long", deleteCountdown),
             ("countdown-reduced", reducedCountdown),
             ("done", .init(.finished("Replied to Sam"))),
@@ -87,7 +85,7 @@
                 // Follow one request from its first step through a two-line message to the saved reply.
                 let midrun = SharedPill.Session(
                     .acting("Typing “see you at 1”"),
-                    said: "I'm writing to Priya that you'll be there at 1, then I'll send it from Gmail.")
+                    said: "I'm writing to Priya that you'll be there at 1, then you can review it in Gmail.")
                 let live = Chat.Live(
                     id: recent.nextID, request: "Tell Priya I'll be there at 1",
                     steps: ["Opening mail.google.com", "Clicking", "Typing “see you at 1”"])
@@ -116,8 +114,11 @@
                     ("chat-midrun", SharedPill.shown(dictation: .idle, session: midrun), true),
                     // An unchanged turn must follow both a tick and a new action at the same second.
                     ("chat-review", .assistant(.confirming(label: "Send in Mail", remaining: 0)), true),
-                    ("chat-countdown", SharedPill.shown(dictation: .idle, session: DoCoordinator.sendCountdown), true),
-                    ("chat-countdown-tick", .assistant(.confirming(label: "Send in Gmail", remaining: 1)), true),
+                    (
+                        "chat-countdown", SharedPill.shown(dictation: .idle, session: DoCoordinator.archiveCountdown),
+                        true
+                    ),
+                    ("chat-countdown-tick", .assistant(.confirming(label: "Archive in Gmail", remaining: 1)), true),
                     (
                         "chat-countdown-long",
                         SharedPill.shown(dictation: .idle, session: DoCoordinator.deleteCountdown), true
@@ -132,11 +133,11 @@
                         SharedPill.shown(dictation: .idle, session: DoCoordinator.reducedCountdown), true
                     ),
                     (
-                        "chat-countdown-tick-reduced", .assistant(.confirming(label: "Send in Gmail", remaining: 2)),
+                        "chat-countdown-tick-reduced", .assistant(.confirming(label: "Archive in Gmail", remaining: 2)),
                         true
                     ),
                     (
-                        "chat-countdown-next-reduced", .assistant(.confirming(label: "Archive in Mail", remaining: 2)),
+                        "chat-countdown-next-reduced", .assistant(.confirming(label: "Delete in Mail", remaining: 2)),
                         true
                     ),
                     ("chat-stopped", .assistant(.ended(.stopped, "Stopped before sending.")), false),

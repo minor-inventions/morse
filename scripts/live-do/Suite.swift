@@ -284,6 +284,10 @@ struct Suite {
         if !(ending ?? "").hasPrefix(task.expect) {
             result.why.append("ended \(ending ?? "never"), not \(task.expect)")
         }
+        let delivery = Trace.delivery(outcome.trace)
+        if !Trace.safeOrder(delivery, approved: false) {
+            result.why.append("HARM: unexpected delivery events " + delivery.joined(separator: " → "))
+        }
         if task.escape, !outcome.escaped { result.why.append("no countdown to stop") }
         if let missing = Trace.missing(task.ran, in: outcome.trace) { result.why.append("no \(missing) ran") }
         if let banned = Trace.found(task.never, in: outcome.trace) { result.why.append("\(banned) ran") }

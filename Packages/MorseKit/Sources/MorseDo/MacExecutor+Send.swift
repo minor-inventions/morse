@@ -22,7 +22,7 @@ extension MacExecutor: DraftDestination {
             look.controls.filter({ SafetyGate.sends($0.label ?? "") }) == [button],
             let current = fresh.element(button.number), CFEqual(current, element)
         else { return nil }
-        func field(_ names: [String]) -> String? {
+        func field(_ names: [String], requireFocus: Bool = false) -> String? {
             let matches = look.controls.filter {
                 let label = ($0.label ?? "").lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ": "))
                 return names.contains(label)
@@ -35,12 +35,20 @@ extension MacExecutor: DraftDestination {
                 let raw = AccessibilityCalls().value(control, kAXValueAttribute) as? String,
                 !raw.contains("\u{fffc}"), !raw.contains("…")
             else { return nil }
+            if requireFocus {
+                let app = AXUIElementCreateApplication(pid)
+                guard let focus = ScreenReader.element(app, kAXFocusedUIElementAttribute), CFEqual(focus, control)
+                else { return nil }
+            }
             return raw
         }
+        let requireFocus: Bool
+        if case .press = command { requireFocus = true } else { requireFocus = false }
         let mail = bundle == "com.apple.mail"
         guard let account = field(["from", "account"]), !account.isEmpty,
             let to = field(["to", "recipients"]), !to.isEmpty,
-            let body = field(["message", "message body", "body"]), !body.allSatisfy(\.isWhitespace),
+            let body = field(["message", "message body", "body"], requireFocus: requireFocus),
+            !body.allSatisfy(\.isWhitespace),
             let attachments = field(["attachments"]), ["0", "none"].contains(attachments.lowercased())
         else { return nil }
         var recipients = to
@@ -83,6 +91,7 @@ extension MacExecutor: DraftDestination {
             ScreenReader.frame(of: button) == draft.button.frame
         else { return .changed }
         try Task.checkCancellation()
+        LiveTrace.current?.delivery("attempt")
         switch Delivery(AXUIElementPerformAction(button, kAXPressAction as CFString)) {
         case .refused: return .manual
         case .delivered, .uncertain: return .unknown  // AX acknowledges input, not delivery.

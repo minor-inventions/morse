@@ -7,13 +7,13 @@ import MorseDecide
 /// What the gate makes of a command just before it runs.
 public enum GateVerdict: Sendable, Equatable {
     case go
-    /// Sends, deletes, pays or the like: runs only after a countdown the user can stop.
+    /// A send needs a draft review. Other risky actions wait on the normal countdown.
     case confirm(Confirmation)
     /// Never runs, and why: a question's step that would change something.
     case refuse(String)
 }
 
-/// A step that waits on the countdown, as the pill names it.
+/// A step that waits for the user.
 public struct Confirmation: Sendable, Equatable {
     /// What it acts on, as the user would name it: "Send", "⌘↩ in Compose".
     public var target: String
@@ -99,7 +99,7 @@ public struct MacTargets: TargetReader {
 }
 
 /// Stands before the executor: asks whether a step could send, delete or pay, and if so has it
-/// wait on a countdown. Morse's rules answer first; the decision model the user chose (if any)
+/// wait on a review or countdown. Morse's rules answer first; the decision model the user chose (if any)
 /// is asked only when they're unsure, so it can only add a countdown, never remove one, and
 /// when it's asked and gives no answer (a timeout, a refusal, an error) the step waits on the
 /// countdown too. With no decision model chosen, a click or press on a control the rules can
