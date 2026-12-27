@@ -67,6 +67,9 @@ with every file's time set by its git history so unchanged code isn't rebuilt
 `project.yml` builds all of our own code again, which `scripts/guards.sh` keeps named
 `Morse*` or `morse-*`; a change to the third-party packages or the products we use of them
 (`scripts/package-pins.sh`) builds everything again, keeping only the package downloads.
+To shrink transfers, the warmer keeps only the checked-out release of FluidAudio and
+mlx-audio-swift in their Git stores. A different package key fetches fresh copies of
+those two if their history was trimmed (`scripts/ci-trim-packages.sh`).
 
 The test and build job summaries report which object files survived the build. **Warm** means
 CI reused both package and Morse objects. **Our code only** means only package objects
