@@ -10,7 +10,6 @@ struct NotchView: View {
     let housing: PillHousing
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.solidAssistantControls) private var solid
-    @Environment(\.colorScheme) private var scheme
     @State private var light = PillLight()
 
     private var face: NotchFace {
@@ -54,7 +53,7 @@ struct NotchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
-        .environment(\.lightMode, scheme == .light)
+        .readsLightMode()
         .environment(\.lit, solid ? nil : scene)
         .contentShape(Rectangle())
         .onTapGesture { if clicks(face) { model.click() } }

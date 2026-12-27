@@ -10,6 +10,17 @@ extension EnvironmentValues {
     @Entry var lightMode = false
 }
 
+extension View {
+    /// Tells the glass inside whether the Mac is in Light Mode, before a forced dark look hides it.
+    func readsLightMode() -> some View { modifier(LightModeReader()) }
+}
+
+private struct LightModeReader: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View { content.environment(\.lightMode, scheme == .light) }
+}
+
 /// What the notch, the pill and their chat are made of.
 ///
 /// Glass is dark on top, clearing toward the bottom, where the light and its pixels rest.
