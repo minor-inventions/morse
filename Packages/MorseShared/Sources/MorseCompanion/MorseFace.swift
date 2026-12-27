@@ -69,12 +69,15 @@ public struct MorseFace: View {
         } else {
             let width = pose.closed ? 4.5 : 2.5
             let height = pose.closed || blinking || nod ? 1.6 : (inhale ? 7 : 5.75) * pose.openness
+            let lid = pose.closed || blinking || nod ? 0 : min(1, max(0, pose.lid))
             HStack(spacing: 0) {
                 Capsule().frame(width: width, height: height).frame(width: 7)
                 Capsule()
                     .frame(width: 4.5 + (width - 4.5) * beat.wink, height: 1.7 + (height - 1.7) * beat.wink)
                     .frame(width: 7)
             }
+            // The lid: the eyes' top cut off flat, their round bottoms kept.
+            .mask(alignment: .bottom) { Rectangle().frame(height: height * (1 - lid)) }
             .scaleEffect(x: pose.mirrored ? -1 : 1, y: 1)
             .offset(pose.gaze ?? (reduced ? .zero : gaze.gaze))
             .animation(

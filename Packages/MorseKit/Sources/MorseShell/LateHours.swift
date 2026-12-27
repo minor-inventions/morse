@@ -1,7 +1,7 @@
 import Foundation
 
 /// Late at night by the Mac's own clock and time zone, from 23:00 up to 05:00: the idle Morse in
-/// the notch's tab has heavy lids and moves a little slower (`IdleMorse.Tuning.late`). Like
+/// the notch's tab has a lid over the top of each eye and moves a little slower (`IdleMorse.Tuning.Late`). Like
 /// `SpecialDay`, only the face knows about it, and nothing extra moves.
 public enum LateHours {
     /// The hours start at `starts`:00 and end at `ends`:00, local time.

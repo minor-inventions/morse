@@ -78,7 +78,7 @@
             _ = model.stage.show(.idle, landed: false)
             SpecialDays.shared.force(nil)
             if ProcessInfo.processInfo.environment["MORSE_SNAPSHOT_HAT"] == "1" { return }
-            // Late at night: heavy lids, looking about, asleep, with the hat, and with Reduce Motion.
+            // Late at night: the lid down, looking about, perking up, asleep, with the hat, and with Reduce Motion.
             func late(_ name: String, settle: Bool = false) async {
                 if settle { try? await Task.sleep(for: .seconds(IdleMorse.Tuning.Late.easing)) }
                 await capture(name, on: tab)

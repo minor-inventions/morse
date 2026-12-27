@@ -80,23 +80,66 @@ struct LateHoursTests {
         #expect(LateHours.next(after: moment, calendar: london) == date("2026-12-26T23:00", in: london))
     }
 
-    @Test("Late at night the open eyes are 60% as tall, with widening on top")
-    func heavyLids() {
+    @Test("Late at night a flat lid covers the top 40% of each eye; width and round bottom stay")
+    func lidDown() {
         let head = IdleMorse.Head.tab(depth: 21.5)
         var morse = IdleMorse()
-        let pointer = CGPoint(x: 500, y: 1000)
-        morse.look(at: pointer, head: pointer)
-        let awake = IdleMorse.Eyes(morse.look, in: head)
+        let awake = head.cutouts(IdleMorse.Eyes(morse.look, in: head))
         morse.lateNight = true
-        #expect(morse.look.lids == Late.lids)
-        let late = IdleMorse.Eyes(morse.look, in: head)
-        #expect(late.widen == awake.widen && late.widen > 0)
-        let unit = head.size.height / 18.5
-        let normal = head.rects(awake)[0].height, heavy = head.rects(late)[0].height
-        #expect(abs(normal - (5.75 * unit + awake.widen)) < 0.0001)
-        #expect(abs(heavy - (5.75 * unit * 0.6 + awake.widen)) < 0.0001)
-        // Still looking the same way.
-        #expect(head.rects(late)[0].midX == head.rects(awake)[0].midX)
+        #expect(morse.look.lid == Late.lid && Late.lid == 0.4)
+        let late = head.cutouts(IdleMorse.Eyes(morse.look, in: head))
+        for (day, night) in zip(awake, late) {
+            // The same capsule, so the same width and rounded bottom, where it was.
+            #expect(night.eye == day.eye && day.open == day.eye)
+            #expect(night.open.width == day.eye.width && night.open.maxY == day.eye.maxY)
+            // Its top is cut off flat, 40% of the way down.
+            #expect(abs(night.open.minY - (day.eye.minY + 0.4 * day.eye.height)) < 0.0001)
+            #expect(abs(night.open.height - 0.6 * day.eye.height) < 0.0001)
+        }
+    }
+
+    @Test("Coming close lifts the lid halfway: he perks up as the eyes widen")
+    func perksUp() {
+        let head = IdleMorse.Head.tab(depth: 21.5)
+        var morse = IdleMorse()
+        morse.lateNight = true
+        let spot = CGPoint(x: 500, y: 1000)
+        morse.look(at: CGPoint(x: 500 + IdleMorse.Tuning.notice / 2, y: 1000), head: spot)
+        let halfway = morse.look.lid
+        morse.look(at: spot, head: spot)
+        #expect(morse.look.widen == IdleMorse.Tuning.widen)
+        #expect(abs(morse.look.lid - Late.lid * (1 - Late.perk)) < 0.0001)
+        #expect(halfway < Late.lid && halfway > morse.look.lid)
+        // Still widening on top, and still looking the same way.
+        let near = head.cutouts(IdleMorse.Eyes(morse.look, in: head))[0]
+        #expect(abs(near.eye.height - (head.size.height / 18.5 * 5.75 + IdleMorse.Tuning.widen)) < 0.0001)
+        morse.lateNight = false
+        #expect(head.cutouts(IdleMorse.Eyes(morse.look, in: head))[0].eye.midX == near.eye.midX)
+    }
+
+    @Test("A blink shuts what the lid leaves open and reopens to the lid")
+    func blinkUnderLid() {
+        let head = IdleMorse.Head.tab(depth: 21.5)
+        var eyes = IdleMorse.Eyes()
+        eyes.late = 1
+        let open = head.cutouts(eyes)[0].open
+        eyes.blink = IdleMorse.blink(at: IdleMorse.Tuning.blinkTime / 2)
+        let shut = head.cutouts(eyes)[0].open
+        #expect(abs(shut.height - open.height * IdleMorse.Tuning.blinkDepth) < 0.0001)
+        #expect(abs(shut.midY - open.midY) < 0.0001)
+        eyes.blink = IdleMorse.blink(at: IdleMorse.Tuning.blinkTime)
+        #expect(head.cutouts(eyes)[0].open == open)
+    }
+
+    @Test("The hour passing moves the lid line, not the size of the eye")
+    func hourPasses() {
+        let head = IdleMorse.Head.tab(depth: 21.5)
+        var eyes = IdleMorse.Eyes()
+        let day = head.cutouts(eyes)[0]
+        eyes.late = 0.5
+        let easing = head.cutouts(eyes)[0]
+        #expect(easing.eye == day.eye)
+        #expect(abs(easing.open.minY - (day.eye.minY + Late.lid / 2 * day.eye.height)) < 0.0001)
     }
 
     @Test("Asleep still wins: the same closed lines late at night")
@@ -109,12 +152,12 @@ struct LateHoursTests {
         #expect(head.rects(IdleMorse.Eyes(morse.look, in: head)) == asleep)
     }
 
-    @Test("With Reduce Motion the lids are heavy and the eyes stay centred")
+    @Test("With Reduce Motion the lid stays down, still, and the eyes stay centred")
     func reduceMotion() {
         var morse = IdleMorse(reduceMotion: true)
         morse.lateNight = true
         morse.look(at: CGPoint(x: 520, y: 990), head: CGPoint(x: 500, y: 1000))
-        #expect(morse.look.lids == Late.lids)
+        #expect(morse.look.lid == Late.lid)
         #expect(morse.look.gaze == .zero && morse.look.widen == 0)
         #expect(!morse.blinks)
     }
