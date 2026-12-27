@@ -128,6 +128,9 @@ static NSInteger prompts, activations;
 static BOOL skipsInterruptions, tapThrows, unreadable;
 static void (^onTap)(void), (^onPrompted)(void), (^onType)(void);
 static NSMutableArray<NSString *> *touches;
+// When set, only this app shows the screen; the rest are empty. Which apps were read, and which typed into.
+static NSString *searchHost;
+static NSMutableArray<NSString *> *readFrom, *typedIn;
 
 // What iOS says is at a point. Stands in for XCTest's own device class, which isn't loaded here.
 static id underPoint;
@@ -226,6 +229,8 @@ static NSMutableArray<NSNumber *> *lit;
     if (searchField && [self.name isEqual:Search] && focusAfterReads > 0 && !--focusAfterReads) {
         searchField.hasKeyboardFocus = YES;
     }
+    [readFrom addObject:self.name];
+    if (searchHost && ![searchHost isEqual:self.name]) return Make(2, @"", shown.frame, nil);
     return shown;
 }
 - (id)coordinateWithNormalizedOffset:(CGVector)offset {
@@ -249,6 +254,7 @@ static NSMutableArray<NSNumber *> *lit;
         }
     }
     [touches addObject:text];
+    [typedIn addObject:self.name];
     if (onType) onType();
 }
 @end
@@ -338,6 +344,7 @@ static void CheckScreens(void) {
     NSCAssert([screenNotes.firstObject isEqual:@"automation on"]
               && [aims() isEqual:@[@"aimed at screen 2 by the most full-screen windows; "
                                     "full-screen windows on each screen: 1 (1398×2034): 0, 2 (2007×2853): 1"]]
+              && [screenNotes[screenNotes.count - 2] isEqual:@"touching screen 2 in an app"]
               && [screenNotes.lastObject hasPrefix:@"touched screen 2 in an app in "], @"note the screen, not the app");
     shown.frame = window.frame = CGRectMake(0, 0, 951, 669);
     NSCAssert([driver tap:item] == PhoneResultDone && [lit.lastObject isEqual:@2], @"on its side");
@@ -369,7 +376,8 @@ static void CheckScreens(void) {
     [driver open:@"test"];
     NSCAssert([driver tap:[driver look:&result][2]] == PhoneResultDone && !aimed && driver.picture && !driver.facing, @"one screen: XCTest's own choice");
     NSCAssert([screenNotes.lastObject hasPrefix:@"pictured XCTest's screen"]
-              && [screenNotes[screenNotes.count - 2] hasPrefix:@"touched XCTest's screen in an app"], @"one screen: nothing to aim");
+              && [screenNotes[screenNotes.count - 2] isEqual:@"picturing XCTest's screen"]
+              && [screenNotes[screenNotes.count - 3] hasPrefix:@"touched XCTest's screen in an app"], @"one screen: nothing to aim");
     [driver stop];
     screens = nil;
     screenNotes = nil;
@@ -439,6 +447,21 @@ static void CheckSearch(void) {
         NSCAssert([driver find:@"Pebble"] == PhoneResultDone && swipeX == inner.frame.size.width * 0.75
                   && touches.count == 3 && [touches[1] isEqual:@"Pebble"] && [lit.lastObject isEqual:@3], @"rotated: swipe on the right");
     }
+    // A box on a rotated Duo's Home Screen: taps there can miss, so never type in it.
+    orientation = 2;
+    inner.frame = other.frame = CGRectMake(0, 0, 669, 951);
+    gone = Search;
+    apps = @[HomeScreen];
+    searchField.value = @"";
+    searchField.hasKeyboardFocus = YES;
+    inner.children = @[searchField, icon, button];
+    void (^searching)(void) = onTap;
+    onTap = nil;
+    [touches removeAllObjects];
+    NSCAssert([driver find:@"Pebble"] == PhoneResultLaunchFailed && ![touches containsObject:@"Pebble"],
+              @"rotated: never type on the Home Screen");
+    gone = nil;
+    onTap = searching;
 
     orientation = 1;
     cover.frame = leftover.frame = shown.frame;
@@ -784,7 +807,11 @@ static void CheckDriver(void) {
     searchField.identifier = @"SpotlightSearchField";
     searchField.placeholderValue = @"Search or Ask";
     searchField.value = @"";
+    searchNotes = [NSMutableArray new];
+    readFrom = [NSMutableArray new];
+    typedIn = [NSMutableArray new];
     gone = Search;
+    searchHost = @"com.apple.ask";
     icon.frame = CGRectZero;
     apps = @[HomeScreen];
     [touches removeAllObjects];
@@ -794,31 +821,73 @@ static void CheckDriver(void) {
         icon.frame = CGRectMake(0, 100, 60, 80);
     };
     NSCAssert([driver find:@"Bumble"] == PhoneResultDone && [driver.bundleID isEqual:@"com.bumble.app"]
-                  && [touches isEqual:(@[@"320 to 560", @"Bumble", @"30,140"])], @"search in another of Apple's apps");
+                  && [touches isEqual:(@[@"320 to 560", @"Bumble", @"30,140"])]
+                  && [typedIn isEqual:@[@"com.apple.ask"]], @"search in another of Apple's apps");
+    NSCAssert([searchNotes.lastObject isEqual:@"typing in com.apple.ask"]
+              && [searchNotes[searchNotes.count - 2] hasPrefix:@"iOS lists in front: com.apple.ask, com.apple.springboard; "
+                                                                "com.apple.ask in front, focused: type 49 named “SpotlightSearchField”, "
+                                                                "showing “Search or Ask”"], @"note where search was");
+
+    // Still open, with an old query, and the Home Screen's icon underneath. Don't tap through it.
+    searchField.value = @"Nonesuch";
+    apps = @[@"com.apple.ask", HomeScreen];
+    [touches removeAllObjects];
+    [typedIn removeAllObjects];
+    onTap = ^{ apps = @[@"com.bumble.app"]; };
+    NSCAssert([driver find:@"Bumble"] == PhoneResultDone && [driver.bundleID isEqual:@"com.bumble.app"]
+                  && [touches isEqual:(@[@"\b\b\b\b\b\b\b\b", @"Bumble", @"30,140"])]
+                  && [typedIn isEqual:(@[@"com.apple.ask", @"com.apple.ask"])], @"already open in another of Apple's apps");
+
+    // Spotlight's own box needs no name.
     gone = nil;
+    searchHost = Search;
+    searchField.identifier = @"";
     searchField.value = @"";
     icon.frame = CGRectZero;
     apps = @[HomeScreen];
     [touches removeAllObjects];
+    [typedIn removeAllObjects];
     onTap = ^{
         if (touches.count > 1) apps = @[@"com.bumble.app"];
         icon.frame = CGRectMake(0, 100, 60, 80);
     };
     NSCAssert([driver find:@"Bumble"] == PhoneResultDone && [driver.bundleID isEqual:@"com.bumble.app"]
-                  && [touches isEqual:(@[@"320 to 560", @"Bumble", @"30,140"])], @"search iOS doesn't list in front");
-    // Another app's focused field is never taken for search, even one that says Search.
+                  && [touches isEqual:(@[@"320 to 560", @"Bumble", @"30,140"])]
+                  && [typedIn isEqual:@[Search]], @"search iOS doesn't list in front");
+
+    // Another app's focused field is never taken for search, even one that says Search or carries Spotlight's name.
+    // Nor is another app's screen read, and nothing about either goes into the reply.
     gone = Search;
-    searchField.identifier = @"";
     icon.frame = CGRectZero;
+    searchField.value = @"Kate's secret";
     for (NSString *host in @[@"com.example.notes", @"com.apple.mobilenotes"]) {
-        searchField.placeholderValue = [host hasPrefix:@"com.apple."] ? @"Search" : @"Title";
+        BOOL apple = [host hasPrefix:@"com.apple."];
+        searchHost = host;
+        searchField.identifier = apple ? @"" : @"SpotlightSearchField";
+        searchField.placeholderValue = apple ? @"Search" : @"Title";
         apps = @[HomeScreen];
         [touches removeAllObjects];
+        [readFrom removeAllObjects];
+        [typedIn removeAllObjects];
+        [searchNotes removeAllObjects];
         onTap = ^{ apps = @[host, HomeScreen]; };
-        NSCAssert([driver find:@"Bumble"] == PhoneResultLaunchFailed && [touches isEqual:@[@"320 to 560"]]
-                      && [driver.stage containsString:[host stringByAppendingString:@": a focused field"]], @"an unrelated field");
+        NSString *notes = nil;
+        NSCAssert([driver find:@"Bumble"] == PhoneResultLaunchFailed && [touches isEqual:@[@"320 to 560"]] && !typedIn.count
+                      && [driver.stage isEqual:@"waiting for iOS’s search to be ready"], @"an unrelated field");
+        notes = [searchNotes componentsJoinedByString:@"\n"];
+        NSCAssert(![notes containsString:@"secret"] && ![notes containsString:@"Title"] && ![notes containsString:@"showing"],
+                  @"no field's contents, and no placeholder unless it's search");
+        NSCAssert([notes containsString:@"com.apple.Spotlight not in front"] && [searchNotes.lastObject hasPrefix:@"no search box after "],
+                  @"Spotlight only asked, not listed");
+        if (apple) {
+            NSCAssert([notes containsString:@"com.apple.mobilenotes in front, focused: type 49 named “”"], @"say what Apple's field was");
+        } else {
+            NSCAssert(![readFrom containsObject:host] && ![notes containsString:host]
+                      && [notes containsString:@"another app in front, not read"], @"never read another app");
+        }
     }
-    NSCAssert([driver.stage containsString:@"showing “Search”"], @"say what Apple's field was");
+    searchHost = nil;
+    searchNotes = readFrom = typedIn = nil;
     gone = nil;
     searchField = nil;
     onTap = nil;
