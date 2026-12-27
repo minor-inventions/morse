@@ -16,7 +16,7 @@ private final class Wire: HTTP {
     let hangs: Mutex<Bool>
     let cancelled = Mutex(0)
     let hung = AsyncStream<Void>.makeStream()
-    let resume = AsyncStream<Void>.makeStream()
+    private let held = Mutex<[AsyncStream<Void>.Continuation]>([])
 
     init(fails: Bool = false, hangs: Bool = false) {
         self.fails = Mutex(fails)
@@ -27,12 +27,17 @@ private final class Wire: HTTP {
         requests.withLock { $0.map { "\($0.httpMethod!) \($0.url!.host()!)\($0.url!.path())" }.sorted() }
     }
 
+    func resume() { held.withLock { $0.forEach { $0.finish() } } }
+
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         requests.withLock { $0.append(request) }
         if fails.withLock({ $0 }) { throw URLError(.networkConnectionLost) }
         if hangs.withLock({ $0 }) {
+            // One stream each: cancelling one request must not let the other go.
+            let wait = AsyncStream<Void>.makeStream()
+            held.withLock { $0.append(wait.continuation) }
             hung.continuation.yield()
-            for await _ in resume.stream {}
+            for await _ in wait.stream {}
             if Task.isCancelled {
                 cancelled.withLock { $0 += 1 }
                 throw URLError(.cancelled)
@@ -43,8 +48,9 @@ private final class Wire: HTTP {
     }
 }
 
+/// The limit covers the wait for the main actor too, which is most of a minute on a busy CI Mac.
 @MainActor
-@Suite struct ListsAheadTests {
+@Suite(.timeLimit(.minutes(5))) struct ListsAheadTests {
     private let fixture = ProviderFixture()
     private let folder = TestFolder()
     private let clock = ManualClock()
@@ -74,11 +80,20 @@ private final class Wire: HTTP {
         return take
     }
 
+    /// Waits for `task`, and stops it if the time limit stops the test. `task.value` alone would wait forever.
+    private func finish(_ task: Task<Void, Never>?) async {
+        await withTaskCancellationHandler {
+            await task?.value
+        } onCancel: {
+            task?.cancel()
+        }
+    }
+
     private func hold(_ session: DictationSession) async throws {
         let task = try #require(session.listsAhead)
         try await clock.waitForTimers()
         clock.advance(by: DictationSession.listsAfter)
-        await task.value
+        await finish(task)
     }
 
     @Test("After a second of talking only OpenRouter's two public lists are fetched, with no key or text")
@@ -90,7 +105,7 @@ private final class Wire: HTTP {
         clock.advance(by: .milliseconds(999))
         #expect(wire.sent.isEmpty)
         clock.advance(by: .milliseconds(1))
-        await session.listsAhead?.value
+        await finish(session.listsAhead)
         #expect(wire.sent == Self.lists)
         #expect(
             wire.requests.withLock { $0.allSatisfy { $0.httpBody == nil && $0.allHTTPHeaderFields?.isEmpty ?? true } })
@@ -104,17 +119,19 @@ private final class Wire: HTTP {
         let session = try session(wire)
         for _ in 0..<5 {
             let take = try press(session)
-            let task = session.listsAhead
+            // The clock may only move once the timer waits on it, or nothing ever wakes the timer.
+            try await clock.waitForTimers()
             session.takes.release(take)
             clock.advance(by: DictationSession.listsAfter)
-            await task?.value
+            await finish(session.listsAhead)
             session.takes.remove(take)
 
             _ = try press(session)
             let cancelled = session.listsAhead
+            try await clock.waitForTimers()
             session.cancel()
             clock.advance(by: DictationSession.listsAfter)
-            await cancelled?.value
+            await finish(cancelled)
         }
         #expect(wire.sent.isEmpty)
     }
@@ -206,7 +223,7 @@ private final class Wire: HTTP {
         _ = session.takes.next()
         let cleanup = try #require(session.cleanupForTake(job))
         _ = try await cleanup.preparedForCleanup(sleeper: ManualClock())
-        await task.value
+        await finish(task)
         #expect(wire.cancelled.withLock { $0 } == 2)
         #expect(wire.sent.count == 4)
     }
@@ -221,8 +238,8 @@ private final class Wire: HTTP {
         wire.fails.withLock { $0 = true }
         await #expect(throws: CleanupError.self) { try await router.models(refresh: true) }
         wire.fails.withLock { $0 = false }
-        wire.resume.continuation.finish()
-        await ahead.value
+        wire.resume()
+        await finish(ahead)
         await #expect(throws: CleanupError.timeout) { try await router.currentRoute("text", for: .cleanup) }
     }
 }
