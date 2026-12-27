@@ -318,6 +318,11 @@ static void CheckScreens(void) {
     session.allow = YES;
     touches = [NSMutableArray new];
     lit = [NSMutableArray new];
+    screenNotes = [NSMutableArray new];
+    NSArray<NSString *> *(^aims)(void) = ^{
+        NSPredicate *aim = [NSPredicate predicateWithFormat:@"SELF BEGINSWITH 'aimed' OR SELF BEGINSWITH 'left'"];
+        return [screenNotes filteredArrayUsingPredicate:aim];
+    };
     front = 4;
     // Sizes from an iPhone Duo.
     screens = @[MakeScreen(1, 1398, 2034), MakeScreen(2, 2007, 2853)];
@@ -330,6 +335,10 @@ static void CheckScreens(void) {
     [driver open:@"test"];
     PhoneItem *item = [driver look:&result][2];
     NSCAssert([driver tap:item] == PhoneResultDone && [lit isEqual:@[@2]], @"open: the inner screen");
+    NSCAssert([screenNotes.firstObject isEqual:@"automation on"]
+              && [aims() isEqual:@[@"aimed at screen 2 by the most full-screen windows; "
+                                    "full-screen windows on each screen: 1 (1398×2034): 0, 2 (2007×2853): 1"]]
+              && [screenNotes.lastObject hasPrefix:@"touched screen 2 in an app in "], @"note the screen, not the app");
     shown.frame = window.frame = CGRectMake(0, 0, 951, 669);
     NSCAssert([driver tap:item] == PhoneResultDone && [lit.lastObject isEqual:@2], @"on its side");
     // As iOS 27 lists it: the app upright, what's in it sideways.
@@ -339,21 +348,31 @@ static void CheckScreens(void) {
     NSCAssert([driver look:&result][0].frame.size.width == 951, @"as wide as its window");
     key.frame = CGRectMake(100, 200, 40, 20);
     NSCAssert(driver.picture && driver.facing == 4, @"a picture turned the app's way");
+    NSCAssert(aims().count == 1 && [screenNotes.lastObject hasPrefix:@"pictured screen 2 in "], @"turning keeps the screen");
     shown.frame = window.frame = CGRectMake(0, 0, 466, 678);
     NSCAssert([driver tap:item] == PhoneResultDone && [lit.lastObject isEqual:@1], @"folded: the cover");
+    NSCAssert([aims().lastObject hasPrefix:@"aimed at screen 1 by the most full-screen windows; "
+                                            "full-screen windows on each screen: 1 (1398×2034): 1, 2"]
+              && [screenNotes.lastObject hasPrefix:@"touched screen 1 "], @"folded: note the cover");
     // Half of a split screen fills neither. Its window knows.
     shown.frame = window.frame = CGRectMake(0, 0, 470, 669);
     window.displayID = 2;
     NSCAssert([driver tap:item] == PhoneResultDone && [lit.lastObject isEqual:@2], @"split: the window's screen");
+    NSCAssert([aims().lastObject hasPrefix:@"aimed at screen 2 by a window's own screen; "], @"split: why");
     NSCAssert([driver stop] == PhoneResultDone && shown.displayID == 0 && window.displayID == 2, @"left as it was");
+    NSCAssert([screenNotes.lastObject isEqual:@"automation off"], @"note the end");
+    for (NSString *line in screenNotes) NSCAssert(![line containsString:@"Calculator"], @"no app or text");
     screens = @[MakeScreen(1, 1206, 2622)];
     shown.frame = window.frame = CGRectMake(0, 0, 402, 874);
     driver = Drive(session, FakeApp.class);
     [driver start];
     [driver open:@"test"];
     NSCAssert([driver tap:[driver look:&result][2]] == PhoneResultDone && !aimed && driver.picture && !driver.facing, @"one screen: XCTest's own choice");
+    NSCAssert([screenNotes.lastObject hasPrefix:@"pictured XCTest's screen"]
+              && [screenNotes[screenNotes.count - 2] hasPrefix:@"touched XCTest's screen in an app"], @"one screen: nothing to aim");
     [driver stop];
     screens = nil;
+    screenNotes = nil;
 }
 
 // SpringBoard's root stays at cover size. Both displays list their own search button,
@@ -758,6 +777,49 @@ static void CheckDriver(void) {
     searchField.hasKeyboardFocus = YES;
     searchField.elementType = 50;
     NSCAssert([driver find:@"Bumbl"] == PhoneResultLaunchFailed && !touches.count, @"never type into a password field");
+
+    // iOS 27.3 on a Duo: "Search or Ask". It can belong to another of Apple's apps, or not be listed in front at all.
+    // Its box still carries Spotlight's name.
+    searchField.elementType = 49;
+    searchField.identifier = @"SpotlightSearchField";
+    searchField.placeholderValue = @"Search or Ask";
+    searchField.value = @"";
+    gone = Search;
+    icon.frame = CGRectZero;
+    apps = @[HomeScreen];
+    [touches removeAllObjects];
+    onTap = ^{
+        BOOL searching = [apps.firstObject isEqual:@"com.apple.ask"];
+        apps = searching ? @[@"com.bumble.app"] : @[@"com.apple.ask", HomeScreen];
+        icon.frame = CGRectMake(0, 100, 60, 80);
+    };
+    NSCAssert([driver find:@"Bumble"] == PhoneResultDone && [driver.bundleID isEqual:@"com.bumble.app"]
+                  && [touches isEqual:(@[@"320 to 560", @"Bumble", @"30,140"])], @"search in another of Apple's apps");
+    gone = nil;
+    searchField.value = @"";
+    icon.frame = CGRectZero;
+    apps = @[HomeScreen];
+    [touches removeAllObjects];
+    onTap = ^{
+        if (touches.count > 1) apps = @[@"com.bumble.app"];
+        icon.frame = CGRectMake(0, 100, 60, 80);
+    };
+    NSCAssert([driver find:@"Bumble"] == PhoneResultDone && [driver.bundleID isEqual:@"com.bumble.app"]
+                  && [touches isEqual:(@[@"320 to 560", @"Bumble", @"30,140"])], @"search iOS doesn't list in front");
+    // Another app's focused field is never taken for search, even one that says Search.
+    gone = Search;
+    searchField.identifier = @"";
+    icon.frame = CGRectZero;
+    for (NSString *host in @[@"com.example.notes", @"com.apple.mobilenotes"]) {
+        searchField.placeholderValue = [host hasPrefix:@"com.apple."] ? @"Search" : @"Title";
+        apps = @[HomeScreen];
+        [touches removeAllObjects];
+        onTap = ^{ apps = @[host, HomeScreen]; };
+        NSCAssert([driver find:@"Bumble"] == PhoneResultLaunchFailed && [touches isEqual:@[@"320 to 560"]]
+                      && [driver.stage containsString:[host stringByAppendingString:@": a focused field"]], @"an unrelated field");
+    }
+    NSCAssert([driver.stage containsString:@"showing “Search”"], @"say what Apple's field was");
+    gone = nil;
     searchField = nil;
     onTap = nil;
     apps = nil;

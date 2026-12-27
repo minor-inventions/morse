@@ -93,6 +93,9 @@ picker wheels and sliders.
 
 - The common apps in `Sources/PhoneApp.swift` open straight away. For the rest Morse tries the Home Screen icon
   or searches Spotlight for an exact match. It waits for keyboard focus and clears any previous query before typing.
+  It types only into iOS’s own search box: a focused field in Spotlight, or one named `SpotlightSearchField` in another
+  of Apple’s apps, which may be how iOS 27.3’s “Search or Ask” appears. It never types into another app’s field. If it
+  can’t find the box, Morse’s reply names the apps it checked and describes any focused Apple field it saw.
   On a rotated Duo it swipes down on the right to open Spotlight because Home Screen taps can miss.
   Wallet and Passwords are left to you.
 - If another app opens after a tap, Morse asks before reading its screen and continuing there.
@@ -141,7 +144,9 @@ each touch. Morse skips the first wait and shortens the second to a fifth of a s
 about two seconds if nothing has changed yet.
 XCTest calls a folding iPhone's cover its main screen even while the phone is open. The Home Screen can list
 both displays' icons and report the cover's dimensions. Morse checks which display most windows fill and
-ignores controls on the other display. If an unnamed field moves when the keyboard appears and Morse can’t identify it again, it leaves the text alone. Morse never repeats a tap that may have landed.
+ignores controls on the other display. It logs which screen it chose and why, and which screen each touch and picture
+went to and how long it took, under the subsystem `fyi.savi.morse.phone`, category `screens`. The log has no app names,
+text or places on screen, and stays in the phone’s system log unless you share a sysdiagnose. If an unnamed field moves when the keyboard appears and Morse can’t identify it again, it leaves the text alone. Morse never repeats a tap that may have landed.
 
 ## What’s been tested
 
@@ -153,7 +158,9 @@ load Apple’s tools or keep Morse running behind Settings for more than about 3
 On the iOS 27.1 Duo simulator, a separate test harness opened Spotlight, replaced a previous query
 and launched Safari with the phone folded and open. We also checked rotated search and the Dynamic
 Island layout with Morse alone and alongside another activity. A spoken command through ChatGPT
-and cross-app control on a physical Duo still need verification. On the phone, follow a link into
+and cross-app control on a physical Duo still need verification. So does search on a physical Duo: which app
+shows “Search or Ask”, and whether its box is named `SpotlightSearchField`. If a folded Duo goes dark during a task, take a sysdiagnose right away
+and check the `screens` log for the screen Morse was aiming at and any touch that took seconds. On the phone, follow a link into
 another app and check that Morse asks before reading the new screen. Choose Stop and verify that
 the automation indicator disappears.
 

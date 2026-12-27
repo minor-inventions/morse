@@ -1,6 +1,7 @@
 #import "PhoneControl.h"
 #import <dlfcn.h>
 #import <objc/runtime.h>
+#import <os/log.h>
 
 // Development device only. Use the automation session iOS authorizes for this
 // process. Never launch a test runner, change device settings or request a PIN.
@@ -439,6 +440,18 @@ static BOOL Same(PhoneItem *a, PhoneItem *b) {
 
 static long long aimed;
 static NSArray<id<Screen>> *screensHere;
+
+// Which screen Morse aimed at and touched, for the folded Duo going dark. Only screen numbers, sizes,
+// window counts and timings: never an app, text or place on screen.
+static NSMutableArray<NSString *> *screenNotes;  // Tests only.
+static NSString *lastAim;
+static void NoteScreens(NSString *line) {
+    static os_log_t log;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ log = os_log_create("fyi.savi.morse.phone", "screens"); });
+    os_log(log, "%{public}@", line);
+    [screenNotes addObject:line];
+}
 static long long (*written)(id, SEL);
 static long long ScreenNumber(id snapshot, SEL selector) { return aimed ?: written(snapshot, selector); }
 
@@ -467,6 +480,7 @@ static void Aim(NSArray<PhoneItem *> *items, NSArray *elements) {
     long long found = 0;
     NSUInteger most = 0;
     CGRect whole = items[0].frame;
+    NSMutableArray<NSString *> *seen = [NSMutableArray new];
     for (id<Screen> screen in screensHere) {
         NSUInteger count = 0;
         CGRect filled = CGRectZero;
@@ -476,6 +490,9 @@ static void Aim(NSArray<PhoneItem *> *items, NSArray *elements) {
             if (count == 0) filled = item.frame;
             count++;
         }
+        CGSize size = screen.bounds.size;
+        [seen addObject:[NSString stringWithFormat:@"%lld (%.0f×%.0f): %lu", screen.displayID, size.width, size.height,
+                                                   (unsigned long)count]];
         if (count > most) {
             most = count;
             found = screen.displayID;
@@ -484,17 +501,25 @@ static void Aim(NSArray<PhoneItem *> *items, NSArray *elements) {
             found = 0;
         }
     }
+    NSString *by = @"the most full-screen windows";
     if (!found) {
+        by = @"the app's size";
         whole = items[0].frame;
         for (id<Screen> screen in screensHere) {
             if (Fills(whole.size, screen.bounds.size)) found = screen.displayID;
         }
     }
     if (!found) {
+        by = @"a window's own screen";
         for (id<Screen> element in elements) {
             if ([element respondsToSelector:number] && (found = element.displayID)) break;
         }
     }
+    NSString *aim = [NSString stringWithFormat:@"%@; full-screen windows on each screen: %@",
+        found ? [NSString stringWithFormat:@"aimed at screen %lld by %@", found, by] : @"left the screen to XCTest",
+        [seen componentsJoinedByString:@", "]];
+    if (![aim isEqualToString:lastAim]) NoteScreens(aim);
+    lastAim = aim;
     if (!found) return;
     items[0].frame = whole;
 
@@ -561,6 +586,30 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
     return nil;
 }
 
+// iOS's own search box: a focused one in Spotlight, or one that carries Spotlight's name in another of Apple's apps.
+// Never just any focused field, which could be another app's.
+static NSString *const SearchBoxName = @"SpotlightSearchField";
+static PhoneItem *SearchBox(NSArray<PhoneItem *> *items, NSString *host) {
+    BOOL apple = [host hasPrefix:@"com.apple."];
+    for (PhoneItem *field in items) {
+        if (!field.focused || !field.enabled || CGRectIsEmpty(field.frame)
+            || (field.type != ElementSearchField && field.type != ElementTextField)) continue;
+        if ([host isEqualToString:Search] || (apple && [field.identifier isEqualToString:SearchBoxName])) return field;
+    }
+    return nil;
+}
+
+// What a focused field shows of itself, never what's typed in it. Only Apple's own fields are described.
+static NSString *Described(NSArray<PhoneItem *> *items, NSString *host) {
+    for (PhoneItem *field in items) {
+        if (!field.focused) continue;
+        if (![host hasPrefix:@"com.apple."]) return [NSString stringWithFormat:@"%@: a focused field", host];
+        return [NSString stringWithFormat:@"%@: a focused field of type %lu named “%@”, showing “%@”", host,
+                (unsigned long)field.type, field.identifier, field.hint];
+    }
+    return nil;
+}
+
 @interface PhoneDriver ()
 // Half seconds to wait for a prompt to go, and seconds for a slow app to open.
 @property (nonatomic) int patience;
@@ -579,6 +628,8 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
     NSDate *_lastTap;
     // Another app that stays in front with this one, like the other half of a split screen.
     NSString *_beside;
+    // The app showing iOS's search, once its box is ready.
+    NSString *_searcher;
 }
 
 - (instancetype)init {
@@ -627,6 +678,7 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
             return [self giveUp:PhoneResultDenied];
         }
         _staysAwake = StayAwake(_state.session);
+        NoteScreens(_staysAwake ? @"automation on, kept running in the background" : @"automation on");
         OnMain(^{ Hurry(self->_state.session); });
         return PhoneResultDone;
     } @catch (NSException *exception) {
@@ -645,12 +697,13 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
     BOOL (^shutdown)(void) = _shutdown;
     _shutdown = nil;
     _app = nil;
-    OnMain(^{ aimed = 0; screensHere = nil; });
+    OnMain(^{ aimed = 0; screensHere = nil; lastAim = nil; });
     BOOL stopped = !shutdown;
     @try {
         if (shutdown) stopped = shutdown();
     } @catch (NSException *exception) { [self note:exception.reason]; }
     if (!stopped) _state.cleanupFailed = YES;
+    if (shutdown) NoteScreens(stopped ? @"automation off" : @"automation still on: turning it off failed");
     return [self giveUp:stopped ? PhoneResultDone : PhoneResultCleanupFailed];
 }
 
@@ -662,15 +715,29 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
     __block PhoneResult result = PhoneResultUnreadable;
     _problem = nil;
     _touched = NO;
+    NSDate *began = NSDate.date;
     @try {
         OnMain(^{ @autoreleasepool { result = self.cancelled ? PhoneResultLeft : work(); } });
         if (_touched) _lastTap = nil;
     } @catch (NSException *exception) {
         [self note:exception.reason];
-        if (_touched) _lastTap = nil;
+        if (_touched) {
+            _lastTap = nil;
+            [self noteTouchSince:began failed:YES];
+        }
         return _touched ? PhoneResultUncertain : PhoneResultUnreadable;
     }
+    if (_touched) [self noteTouchSince:began failed:NO];
     return result;
+}
+
+- (void)noteTouchSince:(NSDate *)began failed:(BOOL)failed {
+    __block long long screen = 0;
+    OnMain(^{ screen = aimed; });
+    NSString *at = screen ? [NSString stringWithFormat:@"screen %lld", screen] : @"XCTest's screen";
+    NSString *where = [_bundleID isEqual:HomeScreen] ? @"on the Home Screen" : @"in an app";
+    NoteScreens([NSString stringWithFormat:@"%@ %@ %@ in %.0f ms", failed ? @"failed touching" : @"touched", at, where,
+                 -began.timeIntervalSinceNow * 1000]);
 }
 
 // A banner goes away by itself, and the user may answer a prompt. Give both a moment.
@@ -817,6 +884,7 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
     PhoneResult result = [self open:HomeScreen];
     if (result != PhoneResultDone) return result;
     // Activating SpringBoard doesn't always dismiss an existing search.
+    _searcher = nil;
     BOOL searching = [self.front containsObject:Search];
     if (!searching) result = [self tapIcon:name within:self.patience / 12.0];
     if (searching || result == PhoneResultMissing || result == PhoneResultHidden) {
@@ -829,7 +897,7 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
     while (limit.timeIntervalSinceNow > 0) {
         if (self.cancelled) return PhoneResultLeft;
         NSString *opened = self.front.firstObject;
-        if (opened && ![@[HomeScreen, Search] containsObject:opened]) {
+        if (opened && ![@[HomeScreen, Search, _searcher ?: Search] containsObject:opened]) {
             result = [self act:^PhoneResult { return [self use:opened]; }];
             return result != PhoneResultDone ? result : [self waitForFront:self.patience / 2.0] ? PhoneResultDone : PhoneResultLaunchFailed;
         }
@@ -858,13 +926,41 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
     }];
 }
 
+// Spotlight, or on some iPhones another of Apple's apps ("Search or Ask"). iOS may not list it in front, so Spotlight
+// is always asked. Typing before its box has the keyboard can hang XCTest.
 - (BOOL)waitForSearch {
-    NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:self.patience / 4.0];
-    while (![self.front containsObject:Search]) {
-        if (self.cancelled || limit.timeIntervalSinceNow < 0) return NO;
+    NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:self.patience / 2.0];
+    for (;;) {
+        NSMutableOrderedSet<NSString *> *hosts = [NSMutableOrderedSet orderedSetWithArray:self.front];
+        [hosts removeObject:HomeScreen];
+        // The Home Screen is slow to read, so it's last.
+        [hosts addObjectsFromArray:@[Search, HomeScreen]];
+        NSMutableArray<NSString *> *seen = [NSMutableArray new];
+        for (NSString *host in hosts) {
+            if (self.cancelled) return NO;
+            __block BOOL ready = NO;
+            [self act:^PhoneResult {
+                if ([self use:host] != PhoneResultDone || !self.inFront || self.prompted) return PhoneResultDone;
+                NSArray<PhoneItem *> *items = [self read];
+                ready = SearchBox(items, host) != nil;
+                NSString *focused = ready ? nil : Described(items, host);
+                if (focused) [seen addObject:focused];
+                return PhoneResultDone;
+            }];
+            if (ready) {
+                _searcher = host;
+                return YES;
+            }
+        }
+        if (self.cancelled || limit.timeIntervalSinceNow < 0) {
+            _stage = [NSString stringWithFormat:@"waiting for iOS’s search to be ready, with %@ in front%@",
+                      [hosts.array componentsJoinedByString:@", "],
+                      seen.count ? [@"; " stringByAppendingString:[seen componentsJoinedByString:@"; "]] : @""];
+            [self act:^PhoneResult { return [self use:HomeScreen]; }];
+            return NO;
+        }
         [NSThread sleepForTimeInterval:0.1];
     }
-    return YES;
 }
 
 // Spotlight appears before its field takes the keyboard. Typing then can hang XCTest.
@@ -878,9 +974,8 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
             if (clear != PhoneResultDone) return clear;
             NSArray<PhoneItem *> *items = [self read];
             if (!items) return PhoneResultUnreadable;
-            for (PhoneItem *field in items) {
-                if (!field.focused || !field.enabled || CGRectIsEmpty(field.frame)
-                    || (field.type != ElementSearchField && field.type != ElementTextField)) continue;
+            PhoneItem *field = SearchBox(items, self->_searcher);
+            if (field) {
                 if (!field.value.length || [field.value isEqual:field.hint]) {
                     self->_touched = YES;
                     [self->_app typeText:name];
@@ -892,7 +987,6 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
                     [self->_app typeText:[@"" stringByPaddingToLength:MIN(field.value.length, 2000)
                                                            withString:@"\b" startingAtIndex:0]];
                 }
-                break;
             }
             return PhoneResultMissing;
         }];
@@ -904,6 +998,8 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
 
 - (PhoneResult)search:(NSString *)name alreadyOpen:(BOOL)searching {
     _stage = @"opening iOS’s search";
+    // Already open: wait for its box rather than touch it again.
+    if (searching && ![self waitForSearch]) return PhoneResultLaunchFailed;
     if (!searching) {
         PhoneResult result = [self tapSearch];
         if (result == PhoneResultMissing || (result == PhoneResultDone && ![self waitForSearch])) {
@@ -913,8 +1009,7 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
         }
         if (result != PhoneResultDone) return result;
     }
-    _stage = @"waiting for iOS’s search to be ready";
-    PhoneResult result = [self act:^PhoneResult { return [self use:Search]; }];
+    PhoneResult result = [self act:^PhoneResult { return [self use:self->_searcher]; }];
     if (result == PhoneResultDone) result = [self enterSearch:name];
     if (result != PhoneResultDone) return result;
     _stage = @"looking through iOS’s search";
@@ -1001,7 +1096,10 @@ static PhoneItem *Keyboard(NSArray<PhoneItem *> *items) {
     PhoneResult result = [self act:^PhoneResult {
         PhoneResult clear = self.clear;
         if (clear != PhoneResultDone) return clear;
+        NSDate *began = NSDate.date;
         picture = [(id)self->_app respondsToSelector:@selector(screenshot)] ? [self->_app screenshot] : nil;
+        NSString *at = aimed ? [NSString stringWithFormat:@"screen %lld", aimed] : @"XCTest's screen";
+        NoteScreens([NSString stringWithFormat:@"pictured %@ in %.0f ms", at, -began.timeIntervalSinceNow * 1000]);
         BOOL turned = aimed && [(id)self->_app respondsToSelector:@selector(interfaceOrientation)];
         self->_facing = turned ? [self->_app interfaceOrientation] : 0;
         return PhoneResultDone;
