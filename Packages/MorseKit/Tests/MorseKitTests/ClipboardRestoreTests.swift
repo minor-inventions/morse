@@ -16,6 +16,12 @@ struct ClipboardRestoreTests {
         #expect(!Inserter.pasteMarkers(bundleID: nil, live: true).contains(marker))
     }
 
+    @MainActor private func offer(_ promise: PromisedText, on board: NSPasteboard) {
+        let previous = Inserter.PrivatePaste(changeCount: board.changeCount, saved: Inserter.snapshot(board))
+        let ours = Inserter.offer(promise, on: board, replacing: previous)
+        #expect(ours == board.changeCount)
+    }
+
     private func decide(
         at ms: Int, read: Int? = nil, concealed: Bool = false, changed: Bool = false
     ) -> ClipboardRestore.Decision {
@@ -70,7 +76,7 @@ struct ClipboardRestoreTests {
         defer { board.releaseGlobally() }
         #expect(Inserter.put("earlier", on: board, concealed: false))
         let saved = Inserter.snapshot(board)
-        Inserter.offer(PromisedText("private"), on: board, concealed: true)
+        offer(PromisedText("private"), on: board)
         Inserter.restore(saved, to: board, ifUnchanged: board.changeCount)
 
         #expect(Inserter.contentsOptions == .currentHostOnly)
@@ -86,14 +92,14 @@ struct ClipboardRestoreTests {
         #expect(Inserter.copy("original", to: board))
         let saved = Inserter.snapshot(board)
         let first = PromisedText("first")
-        Inserter.offer(first, on: board, concealed: true)
+        offer(first, on: board)
         let previous = Inserter.PrivatePaste(changeCount: board.changeCount, saved: saved)
         #expect(Inserter.snapshot(board, replacing: previous) == saved)
         #expect(first.firstRead == nil)
 
         #expect(Inserter.copy("newer", to: board))
         let updated = Inserter.snapshot(board, replacing: previous)
-        Inserter.offer(PromisedText("second"), on: board, concealed: true)
+        offer(PromisedText("second"), on: board)
         Inserter.restore(updated, to: board, ifUnchanged: board.changeCount)
         #expect(board.string(forType: .string) == "newer")
         #expect(board.types?.contains(Inserter.concealed) == false)
@@ -103,7 +109,7 @@ struct ClipboardRestoreTests {
     @MainActor func rollbackAfterCopy() {
         let board = NSPasteboard(name: NSPasteboard.Name("morse-test-\(UUID().uuidString)"))
         defer { board.releaseGlobally() }
-        Inserter.offer(PromisedText("private"), on: board, concealed: true)
+        offer(PromisedText("private"), on: board)
         let ours = board.changeCount
         Inserter.put("newer", on: board, concealed: false)
         Inserter.restore([], to: board, ifUnchanged: ours)
@@ -115,7 +121,7 @@ struct ClipboardRestoreTests {
         let board = NSPasteboard(name: NSPasteboard.Name("morse-test-\(UUID().uuidString)"))
         defer { board.releaseGlobally() }
         let promise = PromisedText("ship it")
-        Inserter.offer(promise, on: board, concealed: true)
+        offer(promise, on: board)
         #expect(promise.firstRead == nil)
         for marker in Inserter.markers(concealed: true) {
             #expect(board.types?.contains(marker) == true)
