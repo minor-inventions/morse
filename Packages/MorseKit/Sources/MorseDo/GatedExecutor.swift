@@ -40,7 +40,7 @@ public struct GatedExecutor: CommandExecutor {
                 throw error
             }
         }
-        let verdict = await verdict(command, on: observation)
+        let (verdict, move) = await verdict(command, on: observation)
         GateClock.current?.checked(clock.now - checking)
         switch verdict {
         case .go: break
@@ -56,7 +56,9 @@ public struct GatedExecutor: CommandExecutor {
         }
         // Stopped while the gate waited: nothing is posted.
         try Self.stillWanted()
-        let effect = try await inner.perform(command, on: observation)
+        let effect = try await CalendarDesk.CheckedMove.$current.withValue(move) {
+            try await inner.perform(command, on: observation)
+        }
         readBack.ran(command, pid: observation.pid, effect: effect)
         return effect
     }

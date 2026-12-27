@@ -153,3 +153,34 @@ struct CalendarDatesTests {
         #expect(CalendarDates.length("forever") == nil)
     }
 }
+
+extension CalendarDatesTests {
+    @Test func auditInvalidCalendarValues() {
+        let dates = Self.dates()
+        #expect(dates.start("2027-02-30T10:00") == nil)
+        #expect(dates.day("2027-02-29") == nil)
+        #expect(dates.day("2028-02-29") != nil)
+        #expect(CalendarDates.length("0.0h") == nil)
+        #expect(CalendarDates.length("25.5h") == nil)
+    }
+}
+
+extension CalendarDatesTests {
+    @Test func exactDaysAndClockTimes() {
+        let dates = Self.dates("America/Los_Angeles", now: "2026-03-07T10:00:00")
+        #expect(dates.range("2026-04-31") == nil)
+        #expect(dates.start("2026-03-08T02:30") == nil)
+        #expect(dates.start("tomorrow at 2:30am") == nil)
+        #expect(dates.start("2028-02-29T10:00")?.date == Self.date("2028-02-29T10:00:00", "America/Los_Angeles"))
+    }
+
+    @Test func durationLimitsApplyToEverySpelling() {
+        for invalid in ["0m", "0h", "0.0h", "1h60m", "24h1m", "24.1h", "1441m"] {
+            #expect(CalendarDates.length(invalid) == nil)
+        }
+        for valid in ["24h", "24.0h", "1440m"] {
+            #expect(CalendarDates.length(valid) == .minutes(1440))
+        }
+        #expect(CalendarDates.length("0.1h") == .minutes(6))
+    }
+}
