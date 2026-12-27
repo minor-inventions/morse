@@ -8,7 +8,9 @@ import SwiftUI
 /// something moves (the eyes catching up, a blink, the waking pop, closing or opening) and stops
 /// when it's done, so a still or far pointer costs nothing.
 ///
-/// The eyes are black where `MorseFace` cuts holes: the tab behind him is black too.
+/// The eyes are black where `MorseFace` cuts holes: the tab behind him is black too. Each is a
+/// black capsule inside a clipping layer framed on its open part, so late at night the clip's
+/// top edge is a flat lid, all with frames and no paths.
 struct IdleEyes: NSViewRepresentable {
     let feed: Feed
     /// The head in the tab, while the eyes are drawn here. nil: `MorseFace` draws its own.
@@ -35,14 +37,15 @@ struct IdleEyes: NSViewRepresentable {
     }
 
     final class Eyes: NSView {
-        private let eyes = [CALayer(), CALayer()]
+        /// Each eye: a clip on the part below the lid, and the black capsule inside it.
+        private let eyes = [CALayer(), CALayer()], capsules = [CALayer(), CALayer()]
         private var head: IdleMorse.Head?
         /// As drawn, and where `gaze` and `widen` are headed.
         private var drawn = IdleMorse.Eyes(), target = IdleMorse.Eyes()
         private var asleep = false, blinks = false, late = false
         /// Closing or opening: from how shut, since when, and for how long.
         private var shutting: (from: CGFloat, to: CGFloat, start: CFTimeInterval, length: TimeInterval)?
-        /// The lids going heavy or lifting as 23:00 or 05:00 passes, from and to how open.
+        /// The lid coming down or lifting as 23:00 or 05:00 passes, from and to how far down.
         private var lidding: (from: CGFloat, to: CGFloat, start: CFTimeInterval)?
         private var blinkStart: CFTimeInterval?, popStart: CFTimeInterval?
         private var blinking: Task<Void, Never>?
@@ -52,9 +55,11 @@ struct IdleEyes: NSViewRepresentable {
         override init(frame: NSRect) {
             super.init(frame: frame)
             wantsLayer = true
-            for eye in eyes {
-                eye.backgroundColor = .black
+            for (eye, capsule) in zip(eyes, capsules) {
+                eye.masksToBounds = true
                 eye.isHidden = true
+                capsule.backgroundColor = .black
+                eye.addSublayer(capsule)
                 layer?.addSublayer(eye)
             }
         }
@@ -107,11 +112,11 @@ struct IdleEyes: NSViewRepresentable {
             late = idle.lateNight
             blink(idle.blinks)
             let next = IdleMorse.Eyes(idle.look, in: head)
-            if next.lids != target.lids {
-                lidding = (drawn.lids, next.lids, now)
+            if next.late != target.late {
+                lidding = (drawn.late, next.late, now)
                 moves = true
             }
-            if !next.near(target) || next.lids != target.lids {
+            if !next.near(target) || next.late != target.late {
                 target = next
                 moves = true
             }
@@ -166,7 +171,7 @@ struct IdleEyes: NSViewRepresentable {
             last = now
             if let lid = lidding {
                 let progress = (now - lid.start) / IdleMorse.Tuning.Late.easing
-                drawn.lids = lid.from + (lid.to - lid.from) * CGFloat(IdleMorse.easeInOut(progress))
+                drawn.late = lid.from + (lid.to - lid.from) * CGFloat(IdleMorse.easeInOut(progress))
                 if progress >= 1 { lidding = nil }
             }
             if let shut = shutting {
@@ -198,10 +203,12 @@ struct IdleEyes: NSViewRepresentable {
                 return
             }
             let middle = CGPoint(x: bounds.midX, y: bounds.midY)
-            for (eye, rect) in zip(eyes, head.rects(drawn)) {
+            for ((eye, capsule), cutout) in zip(zip(eyes, capsules), head.cutouts(drawn)) {
+                let open = cutout.open.offsetBy(dx: middle.x, dy: middle.y)
                 eye.isHidden = false
-                eye.frame = rect.offsetBy(dx: middle.x, dy: middle.y)
-                eye.cornerRadius = min(rect.width, rect.height) / 2
+                eye.frame = open
+                capsule.frame = cutout.eye.offsetBy(dx: middle.x - open.minX, dy: middle.y - open.minY)
+                capsule.cornerRadius = min(cutout.eye.width, cutout.eye.height) / 2
             }
         }
     }

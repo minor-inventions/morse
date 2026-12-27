@@ -20,6 +20,8 @@ public enum CompanionExpression: Sendable {
 public struct CompanionPose: Sendable {
     public var gaze: CGSize?
     public var openness: CGFloat = 1
+    /// How much of each open eye a flat upper lid covers, 0...1: sleepy at 0.4.
+    public var lid: CGFloat = 0
     public var closed = false
     public var smiling = false
     public var mirrored = false
