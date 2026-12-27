@@ -116,8 +116,12 @@ let deadline = value("--deadline", in: args).flatMap(Double.init).map { Duration
 // Which backends run, settled before anything is sent or downloaded.
 let known = ["rules", "openai", "combined", "openrouter"]
 let picked: [String]
-if let list = value("--backend", in: args) {
-    picked = list.split(separator: ",").map(String.init)
+if args.contains("--backend") {
+    guard args.firstIndex(of: "--backend") == args.lastIndex(of: "--backend"),
+        let list = value("--backend", in: args), !list.isEmpty
+    else { fail("Use --backend once with a comma-separated list of backends.") }
+    picked = list.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
+    guard !picked.contains("") else { fail("Missing backend name in --backend.") }
     if let unknown = picked.first(where: { !known.contains($0) }) {
         fail("No backend \(unknown): \(known.joined(separator: ", ")).")
     }
