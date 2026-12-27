@@ -65,6 +65,7 @@
                 FileEncoder(
                     revision: "test",
                     documents: { texts in
+                        // timing-ok: the fake encoder's pacing; nothing is judged by how long it takes.
                         try await Task.sleep(for: .milliseconds(5))
                         embedded.withLock { for text in texts { $0[text, default: 0] += 1 } }
                         return Self.vectors(texts)
@@ -77,6 +78,7 @@
                 saves += 1
                 try store.write("Docs/Busy.md", "save \(saves)")
                 files.changed([docs])
+                // timing-ok: pacing only. The loop is capped by saves, 40 for each batch the backlog needs.
                 try await Task.sleep(for: .milliseconds(5))
             }
             #expect(oldLeft() == 0, "after \(saves) saves")
