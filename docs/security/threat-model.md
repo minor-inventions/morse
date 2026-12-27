@@ -396,13 +396,13 @@ check.
 
 **How it works.** With cleanup on, a dictation that needs it is sent to the provider the
 user picked, inside `<transcript>` tags, with a system prompt that says it's not addressed
-to the model (`Packages/MorseKit/Sources/MorseDictation/Cleanup/CleanupPrompt.swift`). Before that, key-down
-with cloud cleanup on opens the connection (`CleanupWarmup.swift`): one `HEAD` to the provider's root, and
-OpenRouter's public lists, with no key, text or cookie, at most every 10 seconds. It is sent
-before Morse knows whether the words need cleanup, so the provider can learn when a dictation
-started even if it never gets the text. The take's password-field and secure-input checks run
-first and block it. The request has
-no tools. The reply can only ever become text that Morse pastes with ⌘V: Morse never runs
+to the model (`Packages/MorseKit/Sources/MorseDictation/Cleanup/CleanupPrompt.swift`). The request has
+no tools. With OpenRouter chosen for cleanup, Morse loads the public model and endpoint lists a second into a
+recording (`DictationSession.loadListsAhead`) instead of after it, unless it has them from the last
+minute: two `GET`s with no key, text or cookie. That is before Morse knows whether the words need
+cleanup, so OpenRouter can learn roughly when a dictation of a second or more happened even if it never gets
+the text. Password fields and secure input are checked at key-down and again just before the
+request, and block it. The route is still checked when the text is sent. Other cleanup providers get nothing early. The reply can only ever become text that Morse pastes with ⌘V: Morse never runs
 it, opens it, or acts on it.
 
 **Who could inject.** Whoever's words reach the mic (someone in the room, a video playing
@@ -808,7 +808,7 @@ thing that leaves is the cleanup call you turned on.* What leaves today is the l
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
 | Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes (a do-it take: release, Esc or 30 s) | Assistant requests are transcribed locally. |
-| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | With cloud cleanup on, a dictation's key-down opens the connection to the chosen provider, without text or key (section 7). Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. While a do-it request runs, the assistant's model gets the screen's picture, the controls of the app it works in, the request and its steps, and a picked decision model gets a step the rules can't settle, what it acts on and the picture. |
+| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | With OpenRouter chosen for cleanup, its public lists load a second into a dictation, without text or key (section 7). Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. While a do-it request runs, the assistant's model gets the screen's picture, the controls of the app it works in, the request and its steps, and a picked decision model gets a step the rules can't settle, what it acts on and the picture. |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update
 checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps

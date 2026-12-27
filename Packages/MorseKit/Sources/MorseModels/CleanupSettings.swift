@@ -90,44 +90,20 @@ public final class CleanupSettings {
         return client
     }
 
-    /// What `CleanupWarmup` may do ahead for the current choice, and the address it's for.
-    /// Nil when a dictation couldn't be sent to a cloud provider: cleanup off, a model or
-    /// server on this Mac, or no model picked. No credential is read or sent.
-    func warmup() -> (address: URL, work: @Sendable () async -> Void)? {
-        let model = model.trimmingCharacters(in: .whitespaces)
-        guard enabled, !model.isEmpty else { return nil }
-        let address: URL
-        let account: String
-        var router: OpenRouterCatalog?
-        if case .chatGPT(let id?) = source {
-            (address, account) = (OpenAICompatibleCleanup.openAI, ChatGPTAccounts.account(id))
-        } else if let provider, let saved = self.account {
-            switch provider.api {
-            case .anthropicMessages:
-                guard provider.model(model) != nil else { return nil }
-                address = AnthropicCleanup.endpoint
-            case .openAIChat:
-                guard let server, !Self.isThisMac(server) else { return nil }
-                address = server
-                if provider.zeroRetention || OpenRouterCatalog.handles(server) { router = providers.router }
-            }
-            account = saved
-        } else {
-            return nil
+    /// Loads the public lists an OpenRouter cleanup picks its route from, ahead of the cleanup.
+    /// They're the same requests it would make itself: no key, text or context. Nil unless
+    /// cleanup is on and goes through OpenRouter. If it fails, the cleanup loads them as usual.
+    package func openRouterLists() -> (@Sendable () async -> Void)? {
+        guard enabled, !model.trimmingCharacters(in: .whitespaces).isEmpty, let provider,
+            provider.zeroRetention || OpenRouterCatalog.handles(server), let account
+        else { return nil }
+        let (keys, router) = (keys, providers.router)
+        return {
+            // Off the main thread: the Keychain can be slow to say whether a key is there.
+            if (keys as? ProviderCredentials)?.isRejected(account) == true { return }
+            guard keys.contains(account), !Task.isCancelled else { return }
+            await router.prefetchForCleanup()
         }
-        let (keys, http) = (keys, providers.http)
-        return (
-            address,
-            { [router] in
-                // Off the main thread: the Keychain can be slow to say whether a key is there.
-                if (keys as? ProviderCredentials)?.isRejected(account) == true { return }
-                guard keys.contains(account) else { return }
-                async let connected = Warmup.connect(to: address, http: http)
-                // Only the public lists. The cleanup still checks its route against them.
-                await router?.prefetchForCleanup()
-                _ = await connected
-            }
-        )
     }
 
     /// A single practice request shares the connection but never writes a selection.

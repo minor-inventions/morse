@@ -1,14 +1,13 @@
 import Foundation
 import MorseModelCore
 
-/// Opens the connection to a planner's or cloud cleanup's host while the user is still talking, so the
+/// Opens the connection to the planner's host while the user is still talking, so the
 /// request doesn't pay for DNS, TCP and TLS after they stop.
 ///
 /// One `HEAD` to the host's root through the same session the request will use, so the
 /// request rides the connection it left open. It carries no key, no request, no screen
 /// and no cookie; the reply is thrown away. Sent only to the cloud provider the user picked,
-/// only once a request may be coming: the do-it key, or the dictation key with cloud cleanup
-/// on (`CleanupWarmup`).
+/// only once Morse knows a request is coming (the do-it key).
 public enum Warmup {
     /// How long the warm-up may take before it's dropped; the request goes out regardless.
     static let timeout: TimeInterval = 5
