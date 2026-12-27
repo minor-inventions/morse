@@ -75,7 +75,14 @@ extension AssistantRequestTests {
                     replying: replying, now: now
                 ).destination
             }
+            #expect(choose("Show me an exploded view of it.", replying: true) == .visual(.edit))
             #expect(choose("Open it") == .openDrawing(visual.flow.revision))
+            #expect(choose("Open my drawing") == .openDrawing(visual.flow.revision))
+            let app = "Open the Visual Studio Code app"
+            #expect(choose(app) == .task(.local))
+            #expect(AssistantRequest(app, entry: entry, history: [], planner: planner).destination == .task(.local))
+            let missing = AssistantRequest("Open my drawing", entry: entry, history: [], planner: planner)
+            guard case .ask = missing.destination else { Issue.record("No drawing bound"); return }
             #expect(choose("Open the chart") == .openDrawing(visual.flow.revision))
             #expect(choose("Open that photo of my dog") == .task(.local))
             #expect(choose("Show me this week’s screenshots") == .task(.local))
@@ -96,12 +103,65 @@ extension AssistantRequestTests {
         let changed = VisualAttachment(
             flow: try VisualFixture.decode(VisualFixture.drawing), provider: planner.provider, model: planner.model)
         try #require(changed.commit("Draw another", into: &history, at: now))
+        var newest = VisualConversation()
+        newest.bind(changed)
+        for text in ["Open the first diagram", "Open the previous drawing", "Open the earlier chart"] {
+            let ordinal = AssistantRequest(
+                text, entry: .chat, history: history.entries, planner: planner, conversation: newest, now: now)
+            guard case .ask = ordinal.destination else { Issue.record("Opened latest for \(text)"); return }
+        }
         for text in ["Open it", "Make the diagram bigger"] {
             let stale = AssistantRequest(
                 text, entry: .shortcut, history: history.entries, planner: planner, conversation: conversation, now: now
             )
             guard case .ask = stale.destination else { Issue.record("Used a different revision"); continue }
         }
+    }
+
+    @Test func openingTheDrawingSupersedesASavedLookup() throws {
+        let planner = ScriptedPlanner(pieces: [])
+        var history = RecentDictations()
+        let visual = VisualAttachment(
+            flow: try VisualFixture.decode(VisualFixture.drawing), provider: planner.provider, model: planner.model)
+        var conversation = VisualConversation()
+        conversation.bind(visual)
+        try #require(visual.commit("Draw traffic", into: &history, at: now))
+        history.add("Find the brief", app: "", at: now, answer: "Found Brief.pdf.", steps: [])
+        let text = "Open the drawing"
+        let request = AssistantRequest(
+            text, entry: .chat, history: history.entries, planner: planner, conversation: conversation, now: now)
+        #expect(request.destination == .openDrawing(visual.flow.revision))
+        var previous = Chat.Request(.text, text, id: history.nextID, generation: 0, isLocal: true)
+        let run = previous.run
+        _ = previous.end(.finished("Opened the drawing."), run: run)
+        let follow = AssistantRequest(
+            "Open it again", entry: .shortcut, history: history.entries, planner: planner, conversation: conversation,
+            previousRequest: previous, now: now)
+        guard case .ask = follow.destination else { Issue.record("Reused the older lookup"); return }
+    }
+
+    @Test func validChoicesRemainVisibleInTheLocalQuestion() {
+        var history = RecentDictations()
+        history.add("Find the brief", app: "", at: now, answer: "Which one?", steps: [])
+        let id = history.entries[0].id
+        let answers = ["Launch Brief.pdf", "Brand Brief.pdf"]
+        func question(_ choices: Chat.Choices, at date: Date) -> String? {
+            let request = AssistantRequest(
+                "Open it", entry: .chat, history: history.entries, planner: ScriptedPlanner(pieces: []),
+                choices: choices, now: date)
+            guard case .ask(let words) = request.destination else { Issue.record("Expected a question"); return nil }
+            var reply = Chat.Request(.text, "Open it", id: history.nextID, generation: 0, isLocal: true)
+            let run = reply.run
+            _ = reply.end(.shown(words), run: run)
+            return reply.unsaved?.reply
+        }
+        let options = Chat.Choices(entry: id, answers: answers)
+        #expect(question(options, at: now) == "Which one should I open? Launch Brief.pdf, Brand Brief.pdf")
+        let generic = "Which one should I open? Please name it."
+        #expect(question(options, at: now + Chat.followUpWindow + 1) == generic)
+        #expect(question(.init(entry: id, answers: answers, readOnly: true), at: now) == generic)
+        let action = Chat.Choices.Look(question: "Draft", before: .answer, acts: true)
+        #expect(question(.init(entry: id, offering: action), at: now) == generic)
     }
 
     @Test func repeatingAClarificationCannotSelectAnOlderResult() {

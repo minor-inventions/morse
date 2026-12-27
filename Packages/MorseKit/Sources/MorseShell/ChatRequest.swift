@@ -77,12 +77,9 @@ extension Chat {
         }
 
         public var isRunning: Bool { ending == nil }
-        /// A local clarification replaces the card but leaves the older history untouched.
-        public var needsOpenTarget: Bool {
-            guard isLocal else { return false }
-            if kind == .task { return true }
-            if case .shown = ending { return QuickCommand.reference(IntentPrior.normalized(turn.request)) != nil }
-            return false
+        /// A local search, clarification or reopened drawing supersedes the older saved result.
+        var needsOpenTarget: Bool {
+            isLocal && (kind == .task || QuickCommand.reference(IntentPrior.normalized(turn.request)) != nil)
         }
         public var takesReplies: Bool { isRunning && kind == .task }
         public var route: VisualRoute? {

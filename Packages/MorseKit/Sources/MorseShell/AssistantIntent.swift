@@ -38,7 +38,7 @@ public enum AssistantIntent: String, Equatable, Sendable {
     public static func canvasEdit(_ text: String, nodeIDs: [String]) -> Bool {
         guard IntentPrior.surface(text) == nil, !IntentPrior.blocked(text) else { return false }
         let request = IntentPrior.normalized(text)
-        if request.hasPrefix("highlight ") { return true }
+        if request.hasPrefix("highlight ") || IntentPrior.exploresDrawing(request) { return true }
         if let match = request.firstMatch(of: /^what (?:if|happens if) (\w+)\b/),
             nodeIDs.contains(where: { $0.lowercased() == match.1 })
         {
@@ -78,6 +78,7 @@ public enum AssistantIntent: String, Equatable, Sendable {
             return false
         }
         return IntentPrior.creationDestination(text) != nil || prior == .draw
+            || (prior == .edit && IntentPrior.exploresDrawing(IntentPrior.normalized(text)))
     }
 
     /// Control events and explicitly local operations already have a destination.

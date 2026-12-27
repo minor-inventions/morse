@@ -47,16 +47,16 @@ public struct AssistantRequest: Sendable {
             return
         }
         if let reference = QuickCommand.reference(IntentPrior.normalized(text)) {
-            if reference != .drawing,
-                previousRequest?.needsOpenTarget == true || choices?.entry == last?.id && choices != nil
+            if reference != .drawing, let choices, let last, choices.entry == last.id,
+                Chat.answerable(last, now: now), choices.look == nil, !choices.buttons.isEmpty
             {
-                destination = .ask("Which one should I open? Please choose or name it.")
-            } else if let revision, reference != .qualified {
+                destination = .ask("Which one should I open? " + choices.buttons.joined(separator: ", "))
+            } else if reference == .drawing, let revision {
                 destination = .openDrawing(revision)
-            } else if reference == .item, context == .conversation, let last,
-                let payload = Self.lookup(text, last: last, planner: planner, now: now)
+            } else if reference == .item, previousRequest?.needsOpenTarget != true, let last, choices?.entry != last.id,
+                let target = Self.open(text, revision: revision, last: last, planner: planner, now: now)
             {
-                destination = .task(.act, question: payload)
+                destination = target
             } else {
                 destination = .ask("Which one should I open? Please name it.")
             }
@@ -114,9 +114,11 @@ public struct AssistantRequest: Sendable {
 
     /// With no structured result, accept only a single filename after a lookup.
     /// The filename stays in the reply as data, never an app name or command.
-    private static func lookup(
-        _ text: String, last: RecentDictations.Entry, planner: any Planner, now: Date
-    ) -> String? {
+    private static func open(
+        _ text: String, revision: UUID?, last: RecentDictations.Entry, planner: any Planner, now: Date
+    ) -> Destination? {
+        guard Chat.answerable(last, now: now) else { return nil }
+        if let revision { return .openDrawing(revision) }
         guard last.interruption == nil, last.steps != nil, last.visual == nil, last.aboutDrawing != true,
             IntentPrior.normalized(last.text).contains(/^(?:find|locate|search)\s/),
             let answer = last.answer?.lowercased().trimmingCharacters(in: .whitespacesAndNewlines),
@@ -124,6 +126,6 @@ public struct AssistantRequest: Sendable {
             !answer.contains(/\b(?:and|or)\b/)
         else { return nil }
         let payload = Chat.task(text, history: [last], now: now)
-        return planner.task(text, withHistory: payload) == payload ? payload : nil
+        return planner.task(text, withHistory: payload) == payload ? .task(.act, question: payload) : nil
     }
 }

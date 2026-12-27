@@ -120,6 +120,13 @@ extension VisualRoute {
             || text.contains(/["“”`]/)
     }
 
+    static func exploresDrawing(_ command: String) -> Bool {
+        [
+            "explode ", "reassemble ", "separate the parts", "show an exploded view",
+            "show me an exploded view", "simulate a failure", "show me what happens if", "show me what happens when",
+        ].contains(where: command.hasPrefix)
+    }
+
     public static func choose(_ request: String, context: Context, entry: Entry) -> Self {
         let text = normalized(request)
         if QuickCommand.reference(text) != nil { return .clarify }
@@ -184,15 +191,7 @@ extension VisualRoute {
             return .explain
         }
         if command.hasPrefix("draw attention") { return .guide }
-        if context == .drawing
-            && [
-                "explode ", "reassemble ", "separate the parts", "show an exploded view",
-                "show me an exploded view", "simulate a failure", "show me what happens if",
-                "show me what happens when",
-            ].contains(where: command.hasPrefix)
-        {
-            return .edit
-        }
+        if context == .drawing, exploresDrawing(command) { return .edit }
         if drawing {
             switch creationDestination(request) {
             case .application: return .act

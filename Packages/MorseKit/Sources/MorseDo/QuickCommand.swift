@@ -46,10 +46,12 @@ public enum QuickCommand: Sendable {
     /// shortcut when the agent parses the request again without history.
     public enum Reference: Sendable { case item, drawing, qualified }
 
+    private static var drawingName: Regex<Substring> {
+        /\b(?:the|that|this|my|your|earlier|previous|last) (?:[\w-]+ ){0,3}(?:drawing|diagram|illustration|animation|chart|graph|visual|flowchart)\b/
+    }
+
     public static func namesDrawing(_ text: String) -> Bool {
-        text.contains(
-            /\b(?:the|that|this|your|earlier|previous|last) (?:[\w-]+ ){0,3}(?:drawing|diagram|illustration|animation|chart|graph|visual|flowchart)\b/
-        ) || text.contains(/\byou (?:just )?drew\b/)
+        text.contains(drawingName) || text.contains(/\byou (?:just )?drew\b/)
     }
 
     private static func openTarget(_ text: String) -> String? {
@@ -63,9 +65,16 @@ public enum QuickCommand: Sendable {
 
     private static func referenceTo(_ target: String) -> Reference? {
         if target.contains(/^(?:it|this|that|this one|that one)(?: now| again| up)?$/) { return .item }
-        if !target.contains(/^(?:how|why|what|where|when|which)\b/), namesDrawing(target) {
-            return target.contains(/\b(?:in|on|with|using|and|then)\b/) ? .qualified : .drawing
+        if let name = target.prefixMatch(of: drawingName) {
+            let tail = target[name.range.upperBound...]
+            if tail.isEmpty || tail.contains(/^ (?:now|again|you (?:just )?drew)$/) {
+                let words = name.output.split(separator: " ")
+                return words.count == 2 && ["my", "your", "the", "this", "that"].contains(words[0])
+                    ? .drawing : .qualified
+            }
+            if tail.contains(/^ (?:in|on|with|using|and|then|of)\b/) { return .qualified }
         }
+        if target.contains(/^(?:what|the one) you (?:just )?drew$/) { return .drawing }
         if target.contains(
             /^(?:it (?:in|on|with|using) |(?:this|that|these|those|them)(?: (?:one|app|result|link|in|on|with|using)\b|$)|(?:the )?(?:first|second|third|last|other|previous|next)(?: (?:one|result|link|file|app)\b|$)|the (?:result|link|one|app)$)/
         ) {
