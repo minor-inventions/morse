@@ -5,7 +5,8 @@ import SwiftUI
 /// The idle Morse's eyes in the notch's tab, on two Core Animation layers over the face, which
 /// then draws without its own. Pointer moves come straight from `PillPanel` through `Feed` and
 /// redraw no SwiftUI view. A display link steps `IdleMorse.Eyes` once a frame only while
-/// something moves (the eyes catching up, a blink, the waking pop, closing or opening) and stops
+/// something moves (the eyes catching up, a blink, the waking pop, closing or opening, the one
+/// glance at the orange dot while a coding agent waits) and stops
 /// when it's done, so a still or far pointer costs nothing.
 ///
 /// The eyes are black where `MorseFace` cuts holes: the tab behind him is black too. Each is a
@@ -48,6 +49,9 @@ struct IdleEyes: NSViewRepresentable {
         /// The lid coming down or lifting as 23:00 or 05:00 passes, from and to how far down.
         private var lidding: (from: CGFloat, to: CGFloat, start: CFTimeInterval)?
         private var blinkStart: CFTimeInterval?, popStart: CFTimeInterval?
+        /// The last of `IdleMorse.Agents.glance` played, and whether that glance is still on its
+        /// way to the dot (at its own, slower ease).
+        private var played = 0, glancing = false
         private var blinking: Task<Void, Never>?
         private var link: CADisplayLink?
         private var last: CFTimeInterval = 0
@@ -85,23 +89,48 @@ struct IdleEyes: NSViewRepresentable {
             guard head != self.head else { return follow(idle) }
             self.head = head
             stop()
-            (shutting, lidding, blinkStart, popStart) = (nil, nil, nil, nil)
+            (shutting, lidding, blinkStart, popStart, glancing) = (nil, nil, nil, nil, false)
             asleep = idle.asleep
             late = idle.lateNight
+            forgetGlances(idle)
             if let head {
-                target = IdleMorse.Eyes(idle.look, in: head)
+                // A glance owed from while the tab was away (a take, full screen) plays now, from
+                // where the eyes were; one already played just rests on the dot.
+                let owed = idle.agents.owesGlance(after: played, asleep: asleep, reduceMotion: false)
+                target = IdleMorse.Eyes(owed ? idle.lookBeforeGlance : idle.look, in: head)
                 drawn = target
+                if owed { glance(idle, in: head, pops: idle.agents.pops) }
             }
             blink(head != nil && idle.blinks)
             draw()
         }
 
+        /// Nothing waits, or Reduce Motion is on: no glance is owed, now or later.
+        private func forgetGlances(_ idle: IdleMorse) {
+            if !idle.agents.waiting || idle.reduceMotion { played = idle.agents.glance }
+        }
+
+        /// One look at the dot, then stillness: a "needs you" adds one pop as the eyes arrive.
+        private func glance(_ idle: IdleMorse, in head: IdleMorse.Head, pops: Bool) {
+            played = idle.agents.glance
+            target = IdleMorse.Eyes(idle.look, in: head)
+            glancing = true
+            if pops { popStart = CACurrentMediaTime() + IdleMorse.Tuning.Waiting.popDelay }
+            run()
+        }
+
         /// What the idle Morse does now. Moves under `IdleMorse.Eyes.still` wait for a bigger one.
         fileprivate func follow(_ idle: IdleMorse) {
             // Reduce Motion and leaving the tab come through `show`, with SwiftUI's update.
+            forgetGlances(idle)
             guard let head, !idle.reduceMotion else { return }
             let now = CACurrentMediaTime()
             var moves = false
+            let woke = asleep && !idle.asleep
+            if idle.agents.owesGlance(after: played, asleep: idle.asleep, reduceMotion: false) {
+                // Waking already pops once: the eyes open straight onto the dot.
+                glance(idle, in: head, pops: idle.agents.pops && !woke)
+            }
             if idle.asleep != asleep {
                 asleep = idle.asleep
                 let length = asleep ? IdleMorse.Tuning.closing : IdleMorse.Tuning.opening
@@ -166,8 +195,9 @@ struct IdleEyes: NSViewRepresentable {
 
         @objc private func step(_ link: CADisplayLink) {
             let now = link.targetTimestamp
-            let moving = drawn.settle(
-                toward: target, over: min(0.1, now - last), constant: IdleMorse.settle(lateNight: late))
+            let constant = glancing ? IdleMorse.Tuning.Waiting.settle : IdleMorse.settle(lateNight: late)
+            let moving = drawn.settle(toward: target, over: min(0.1, now - last), constant: constant)
+            if !moving { glancing = false }
             last = now
             if let lid = lidding {
                 let progress = (now - lid.start) / IdleMorse.Tuning.Late.easing
@@ -184,6 +214,7 @@ struct IdleEyes: NSViewRepresentable {
                 if now - start >= IdleMorse.Tuning.blinkTime { blinkStart = nil }
             }
             if let start = popStart {
+                // A glance's pop may start a moment from now: nothing until then.
                 drawn.pop = IdleMorse.pop(at: now - start)
                 if now - start >= IdleMorse.Tuning.popTime { popStart = nil }
             }

@@ -17,6 +17,7 @@ struct NotchWords: View {
                 .assistant(.listening("")):
                 EmptyView()
             case .working: below { line("Transcribing…") }
+            case .offer where model.waiting: below { AgentsList(model: model) }
             case .offer:
                 below { line(model.opensChat ? "Message Morse" : model.key.isEmpty ? "Talk to Morse" : model.key) }
             case .locked(let app, explains: true):
@@ -135,6 +136,58 @@ private struct NotchChat: View {
         .fixedSize(horizontal: false, vertical: true)
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
             if model.atTop, model.showsChat { model.cardHeight = height }
+        }
+    }
+}
+
+/// Coding-agent sessions waiting for you, in the hover's own type: what happened in which tool on
+/// the left, the project folder on the right, an orange mark on each that needs you. The first
+/// line is what a click opens.
+struct AgentsList: View {
+    let model: PillPanel.Model
+    /// The inks to draw on: white on the notch's black, the capsule's on the bottom pill.
+    var ink: Color = .white
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(model.agents) { row in
+                HStack(spacing: Look.Space.x8) {
+                    Circle().fill(row.needsYou ? Look.waitingDot : ink.opacity(0.5)).frame(width: 5, height: 5)
+                    Text(row.title).lineLimit(1)
+                    Spacer(minLength: Look.Space.x12)
+                    if let folder = row.folder {
+                        Text(verbatim: folder).lineLimit(1).truncationMode(.middle).opacity(0.6)
+                    }
+                }
+                .frame(height: NotchForm.agentLine)
+            }
+            if model.moreAgents > 0 {
+                Text("\(model.moreAgents) more").opacity(0.6).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 5 + Look.Space.x8).frame(height: NotchForm.agentLine)
+            }
+        }
+        .font(Look.callout)
+        .foregroundStyle(ink)
+        .padding(.horizontal, Look.Space.x24)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(model.agentsSpoken)
+    }
+}
+
+extension AgentsList {
+    /// The bottom pill's hover while a coding agent waits: the list on the capsule's ink, and a
+    /// click goes to its first line.
+    struct Button: View {
+        let model: PillPanel.Model
+
+        var body: some View {
+            SwiftUI.Button(action: model.click) {
+                AgentsList(model: model, ink: Look.capsuleInk)
+                    .padding(.vertical, Look.Space.x8)
+                    .frame(width: NotchForm.agentsWidth)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
     }
 }
