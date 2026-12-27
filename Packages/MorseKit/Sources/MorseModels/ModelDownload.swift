@@ -41,6 +41,7 @@ public struct ModelDownload: Sendable {
         var free: @Sendable (URL) -> Int? = { ModelDownload.freeSpace(at: $0) }
         /// A request that hears nothing for this long has stalled.
         var stall: TimeInterval = 30
+        var now: @Sendable () -> SuspendingClock.Instant = { .now }
         /// No new try after this much silence in all since the last real progress. With `stall`, a dead connection
         /// fails in about a minute.
         var patience: Duration = .seconds(45)
@@ -115,7 +116,9 @@ public struct ModelDownload: Sendable {
         _ file: File, to target: URL, arrived: inout Bool, received: @escaping @Sendable (Int) -> Void
     ) async throws {
         let partial = try PartialFile(
-            named: PartialFile.name(of: file, revision: revision), in: source.partials)
+            named: PartialFile.name(of: file, revision: revision), in: source.partials, now: source.now)
+        // After it's moved or deleted, so nobody else gets it first.
+        defer { partial.close() }
         var retries = 0
         var silent = Duration.zero
         var counted = partial.size

@@ -12,16 +12,21 @@ final class PartialFile: Sendable {
         var size: Int
         var etag: String?
         /// When the last bytes came. Time asleep doesn't count, so closing the lid isn't a stall.
-        var arrived = SuspendingClock.now
+        var arrived: SuspendingClock.Instant
     }
 
     private let url: URL
     private let handle: FileHandle
     private let state: Mutex<State>
+    private let now: @Sendable () -> SuspendingClock.Instant
     /// Another Morse (Morse Dev beside Morse, say) holds the named one, so this copy is only for now.
     let reusable: Bool
 
-    init(named name: String, in folder: URL) throws {
+    init(
+        named name: String, in folder: URL,
+        now: @escaping @Sendable () -> SuspendingClock.Instant = { .now }
+    ) throws {
+        self.now = now
         let named = folder.appending(path: name)
         if let handle = Self.lock(named) {
             (url, self.handle, reusable) = (named, handle, true)
@@ -30,7 +35,7 @@ final class PartialFile: Sendable {
             guard let handle = Self.lock(own) else { throw CocoaError(.fileWriteUnknown) }
             (url, self.handle, reusable) = (own, handle, false)
         }
-        state = Mutex(State(size: Int(try handle.seekToEnd())))
+        state = Mutex(State(size: Int(try handle.seekToEnd()), arrived: now()))
     }
 
     static func name(of file: ModelDownload.File, revision: String) -> String {
@@ -86,8 +91,9 @@ final class PartialFile: Sendable {
     /// Time awake since bytes last came, the file was opened, or this was last asked.
     func takeQuiet() -> Duration {
         state.withLock { state in
-            defer { state.arrived = .now }
-            return state.arrived.duration(to: .now)
+            let time = now()
+            defer { state.arrived = time }
+            return state.arrived.duration(to: time)
         }
     }
 
@@ -101,7 +107,7 @@ final class PartialFile: Sendable {
         try handle.write(contentsOf: data)
         state.withLock { state in
             state.size += data.count
-            state.arrived = .now
+            state.arrived = now()
         }
     }
 
@@ -114,6 +120,10 @@ final class PartialFile: Sendable {
         try? FileManager.default.removeItem(at: target)
         try FileManager.default.moveItem(at: url, to: target)
     }
+
+    /// Lets the next try have the file, now. URLSession can hold on to a finished request, and
+    /// this with it, a while longer; until then the lock would send a quick Retry back to zero.
+    func close() { try? handle.close() }
 
     func discard() { try? FileManager.default.removeItem(at: url) }
 }

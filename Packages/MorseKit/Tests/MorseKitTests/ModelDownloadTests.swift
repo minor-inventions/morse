@@ -1,5 +1,4 @@
 import Foundation
-import Network
 import Synchronization
 import Testing
 
@@ -21,6 +20,10 @@ import Testing
         download.source.follows = { $0?.host() == "127.0.0.1" }
         download.source.partials = partials
         download.source.pause = { pauses.add($0) }
+        // Nothing here depends on real time, however slow the machine.
+        let start = SuspendingClock.now
+        download.source.now = { start }
+        download.source.stall = 3600
         return download
     }
 
@@ -195,13 +198,38 @@ import Testing
         #expect(pauses.all == ModelDownload.waits)
     }
 
-    @Test("Connections that bring a little and go silent fail once patience runs out, keeping what arrived")
+    @Test("Silence adds up over connections that bring only a little, until patience runs out")
     func silent() async throws {
         let server = try await DroppingServer(body) { request, _ in .init(stop: 1000 * (request + 1)) }
+        let clock = Mutex(SuspendingClock.now)
         var download = try download(server)
-        (download.source.stall, download.source.patience) = (0.5, .milliseconds(900))
-        await #expect(throws: URLError.self) { try await download.run(into: folder) { _ in } }
-        #expect(server.starts.count <= 2 && left == [leftover])
+        download.source.now = { clock.withLock { $0 } }
+        // Each connection brings 1000 bytes, then nothing for 30 s.
+        await #expect(throws: URLError.self) {
+            try await download.run(into: folder) {
+                clock.withLock { $0 += .seconds(30) }
+                server.has($0)
+            }
+        }
+        #expect(server.starts == [0, 1000] && left == [leftover])
+    }
+
+    @Test("The next try continues even while URLSession still holds the last request")
+    func held() async throws {
+        let server = try await DroppingServer(body) { request, _ in .init(stop: request < 6 ? 300_000 : nil) }
+        var download = try download(server)
+        let requests = Requests()
+        download.source.session = URLSession(configuration: .ephemeral, delegate: requests, delegateQueue: nil)
+        await #expect(throws: URLError.self) {
+            try await download.run(into: folder) {
+                requests.hold()
+                server.has($0)
+            }
+        }
+        #expect(!requests.held.isEmpty)
+        try await download.run(into: folder) { _ in }
+        #expect(server.starts.last == 300_000)
+        #expect(landed == body && left.isEmpty)
     }
 
     @Test("Too little space fails before downloading, and gives back what was there")
@@ -257,142 +285,18 @@ private final class Log<Value: Sendable>: Sendable {
     func add(_ value: Value) { values.withLock { $0.append(value) } }
 }
 
-/// Serves one file with ranges, as Hugging Face does: a redirect first, then the bytes.
-private final class DroppingServer: Sendable {
-    struct Reply: Sendable {
-        /// The byte to hang up at, once the client has it (`has`). Nil sends everything.
-        var stop: Int?
-        var status: Int?
-        var range: String?
-        var etag = "\"one\""
-    }
+/// Keeps each request's delegate after it finishes, as URLSession can on a busy Mac.
+private final class Requests: NSObject, URLSessionTaskDelegate, Sendable {
+    private let state = Mutex<(last: URLSessionTask?, held: [any URLSessionTaskDelegate])>((nil, []))
+    var held: [any URLSessionTaskDelegate] { state.withLock { $0.held } }
 
-    private struct State {
-        var starts: [Int] = []
-        var redirects = 0
-        var used: Set<Int> = []
-        var sent = 0
-        var moved: String?
-        var waiting: [(stop: Int, connection: NWConnection)] = []
-    }
-
-    private let listener: NWListener
-    private let body: Data
-    private let addressesExpire: Bool
-    private let reply: @Sendable (_ request: Int, _ start: Int) -> Reply
-    private let state = Mutex(State())
-
-    init(
-        _ body: Data, addressesExpire: Bool = false, reply: @escaping @Sendable (Int, Int) -> Reply
-    ) async throws {
-        self.body = body
-        self.addressesExpire = addressesExpire
-        self.reply = reply
-        let parameters = NWParameters.tcp
-        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
-        listener = try NWListener(using: parameters)
-        listener.newConnectionHandler = { [weak self] connection in
-            connection.start(queue: .global())
-            self?.read(connection)
-        }
-        let ready = AsyncStream<Bool> { [listener] stream in
-            listener.stateUpdateHandler = { state in
-                switch state {
-                case .ready: stream.yield(true)
-                case .failed, .cancelled: stream.yield(false)
-                default: break
-                }
-            }
-        }
-        listener.start(queue: .global())
-        for await started in ready {
-            guard started else { throw URLError(.cannotConnectToHost) }
-            break
-        }
-    }
-
-    deinit { stop() }
-
-    var url: URL { URL(string: "http://127.0.0.1:\(listener.port!.rawValue)")! }
-    var starts: [Int] { state.withLock { $0.starts } }
-    var redirects: Int { state.withLock { $0.redirects } }
-    /// Body bytes sent, over every request.
-    var sent: Int { state.withLock { $0.sent } }
-
-    /// The client's progress: hangs up on a request whose bytes have all arrived.
-    func has(_ progress: Double) {
-        let received = Int((progress * Double(body.count)).rounded())
+    func hold() {
         state.withLock { state in
-            for one in state.waiting where one.stop <= received { one.connection.cancel() }
-            state.waiting.removeAll { $0.stop <= received }
+            if let delegate = state.last?.delegate { state.held.append(delegate) }
         }
     }
 
-    /// Every redirect after the first goes here.
-    func moveAfterFirst(to address: String) { state.withLock { $0.moved = address } }
-
-    func stop() {
-        listener.cancel()
-        state.withLock { $0.waiting.forEach { $0.connection.cancel() } }
-    }
-
-    private func read(_ connection: NWConnection, _ buffer: Data = Data()) {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { [weak self] data, _, done, error in
-            let buffer = buffer + (data ?? Data())
-            let head = String(decoding: buffer, as: UTF8.self)
-            if head.hasSuffix("\r\n\r\n") {
-                self?.answer(head, on: connection)
-            } else if done || error != nil {
-                connection.cancel()
-            } else {
-                self?.read(connection, buffer)
-            }
-        }
-    }
-
-    private func answer(_ head: String, on connection: NWConnection) {
-        guard head.hasPrefix("GET /cdn") else {
-            let (count, moved) = state.withLock { state in
-                state.redirects += 1
-                return (state.redirects, state.redirects > 1 ? state.moved : nil)
-            }
-            return finish("302 Found", ["Location: \(moved ?? "/cdn/\(count)")"], Data(), length: 0, on: connection)
-        }
-        let address = head.firstMatch(of: /\/cdn\/(\d+)/).flatMap { Int($0.1) } ?? 0
-        let fresh = state.withLock { $0.used.insert(address).inserted }
-        guard fresh || !addressesExpire else { return finish("403 Expired", [], Data(), length: 0, on: connection) }
-        let start = head.firstMatch(of: /(?i)range: bytes=(\d+)-/).flatMap { Int($0.1) } ?? 0
-        let request = state.withLock { state in
-            state.starts.append(start)
-            return state.starts.count - 1
-        }
-        let reply = reply(request, start)
-        let status = reply.status ?? (start > 0 ? 206 : 200)
-        guard status < 300 else { return finish("\(status) No", [], Data(), length: 0, on: connection) }
-        let first = status == 206 ? start : 0
-        let piece = body[first..<max(first, reply.stop ?? body.count)]
-        state.withLock { $0.sent += piece.count }
-        var headers = ["ETag: \(reply.etag)"]
-        if status == 206 {
-            headers.append("Content-Range: \(reply.range ?? "bytes \(first)-\(body.count - 1)/\(body.count)")")
-        }
-        finish(
-            "\(status) OK", headers, piece, length: body.count - first, stop: piece.isEmpty ? nil : reply.stop,
-            on: connection)
-    }
-
-    private func finish(
-        _ status: String, _ headers: [String], _ body: Data, length: Int, stop: Int? = nil,
-        on connection: NWConnection
-    ) {
-        let lines = ["HTTP/1.1 \(status)", "Content-Length: \(length)", "Connection: close"] + headers
-        let data = Data((lines.joined(separator: "\r\n") + "\r\n\r\n").utf8) + body
-        if let stop {
-            state.withLock { $0.waiting.append((stop, connection)) }
-            return connection.send(content: data, completion: .idempotent)
-        }
-        connection.send(
-            content: data, contentContext: .finalMessage, isComplete: true,
-            completion: .contentProcessed { _ in connection.cancel() })
+    func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
+        state.withLock { $0.last = task }
     }
 }
