@@ -41,20 +41,23 @@ extension SafetyGate {
                 }
             }
             || sight.controls.contains { sends($0.label ?? "") }
+        let possibleComposer = messaging || (browser && sight.partial)
         if sends(facts.label) || sends(reach.name) { return true }
-        if messaging && ["submit", "deliver"].contains(label.split(separator: " ").first ?? "") { return true }
+        if possibleComposer && ["submit", "deliver"].contains(label.split(separator: " ").first ?? "") { return true }
         let input = textRoles.contains(facts.role)
+        let unknownControl = possibleComposer && label.isEmpty && !input
         let uncertain =
-            !editor
-            && (facts.role.isEmpty || facts.role == "AXTextArea"
-                || (browser && input && !label.contains("address")))
+            unknownControl
+            || !editor
+                && (facts.role.isEmpty || facts.role == "AXTextArea"
+                    || (browser && input && !label.contains("address")))
         switch command {
         case .press(let chord):
             if ["cmd+shift+d", "ctrl+return", "cmd+return"].contains(chord.written) { return true }
             if chord.key == "return" {
                 return !(editor && input) && (messaging || uncertain)
             }
-            return chord.key == "space" && messaging && label.isEmpty && !textRoles.contains(facts.role)
+            return chord.key == "space" && unknownControl
         case .type(let text), .typeInto(_, let text):
             switch reach.action {
             case .type(let keys), .typeInto(let keys), .replace(let keys):
@@ -62,9 +65,9 @@ extension SafetyGate {
                 if keys == .returnKey { return !(editor && input) && (messaging || uncertain) }
             default: break
             }
-            return messaging && label.isEmpty && !textRoles.contains(facts.role) && text.contains(" ")
+            return unknownControl && text.contains(" ")
         case .pressControl, .click, .double, .choose, .drag:
-            return !reach.judged && (messaging || (browser && sight.partial))
+            return !reach.judged && possibleComposer
         default: return false
         }
     }

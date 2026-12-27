@@ -158,18 +158,31 @@ extension SendReviewTests {
         #expect(SendReview.report("private planner text") == "done.")
     }
 
+    @Test("A new draft or unreadable field blocks a multiline edit without a write", arguments: [true, false])
+    func staleEdit(unreadable: Bool) async throws {
+        let fake = FakeApp(silent: unreadable ? [.value: 1] : [:])
+        var sight = FakeApp.sight()
+        sight.app = "Mail"
+        let field = sight.controls[1]
+        sight.controls[1] = .init(number: 2, role: "text area", label: field.label, value: nil, frame: field.frame)
+        await #expect(throws: StepRefusal.self) {
+            try await fake.executor.perform(.typeInto(2, "Hello,\nFriday works."), on: sight)
+        }
+        #expect(fake.posted.isEmpty)
+    }
+
     @Test("A multiline draft is set once, with no Return or fallback", arguments: [true, false])
     func body(accepted: Bool) async throws {
         let fake = FakeApp(setting: accepted ? .late(0) : .refused)
         var sight = FakeApp.sight()
         sight.app = "Mail"
-        let field = sight.controls[1]
-        sight.controls[1] = .init(number: 2, role: "text area", label: field.label, value: nil, frame: field.frame)
+        let field = sight.controls[2]
+        sight.controls[2] = .init(number: 3, role: "text area", label: field.label, value: nil, frame: field.frame)
         let text = "Hi Ana,\nFriday works."
-        let edit = AgentCommand.typeInto(2, text)
+        let edit = AgentCommand.typeInto(3, text)
         if accepted {
             let result = try await fake.executor.perform(edit, on: sight)
-            #expect(result == "set #2 to \(text.count) characters")
+            #expect(result == "set #3 to \(text.count) characters")
         } else {
             await #expect(throws: SendResult.unwritten) { try await fake.executor.perform(edit, on: sight) }
         }
@@ -183,8 +196,9 @@ extension SendReviewTests {
         arguments: [true, false])
     func browserKeys(model: Bool) async throws {
         let fake = FakeApp()
-        let sight = Sight(app: "Safari", pid: 42, window: "Priya – WhatsApp Web", partial: true)
+        let sight = Sight(app: "Safari", pid: 42, window: "Priya", partial: true)
         for (role, label, keys) in [
+            ("AXButton", "", ["press return", "press space", #"type " ""#]),
             ("AXButton", "Submit", ["press space", #"type " ""#]),
             ("AXTextField", "Type here", ["press return", #"type "ok\n""#]),
         ] {
@@ -204,8 +218,8 @@ extension SendReviewTests {
         #expect(fake.posted.isEmpty)
     }
 
-    @Test("A disappearing Send link is refused on the first hit")
-    func questionLink() async throws {
+    @Test("A disappearing delivery link is refused on the first hit", arguments: ["Send this message", "Deliver"])
+    func questionLink(label: String) async throws {
         let fake = FakeApp()
         let hits = Mutex(0)
         let reader = FakeTargets(hits: { _ in
@@ -214,7 +228,7 @@ extension SendReviewTests {
                     $0 += 1; return $0
                 }) == 1
             else { return nil }
-            return ScreenReader.Hit(role: "AXLink", label: "Send this message", window: "Page", pid: 42)
+            return ScreenReader.Hit(role: "AXLink", label: label, window: "Chat", pid: 42)
         })
         var executor = GatedExecutor(
             fake.executor.inner, gate: SafetyGate(decisions: Decisions(model: nil), targets: reader)

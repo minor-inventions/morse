@@ -260,7 +260,6 @@
                         save(panel, "pill-chat-two-lines-later\(look)")
                     }
                 }
-                await snapshotReview(look, save: save)
                 await snapshotRecovery(look, save: save)
                 await snapshotStop(look, save: save)
                 await snapshotDictation(look, save: save)
@@ -282,6 +281,7 @@
                     if composing { await SnapshotAnswers.checkWrapping(pill, look: look, save: save) }
                     closeChat()
                     doing.session.dismiss()
+                    if composing { await snapshotReview(look, save: save) }
                     try? await Task.sleep(for: .milliseconds(500))
                 }
             }

@@ -12,11 +12,10 @@ extension SafetyGate {
     /// `.go` leaves the step to a task's own rules.
     func question(_ command: AgentCommand, on observation: Sight) async -> GateVerdict {
         switch command {
-        case .click(let pixel, _, _), .double(let pixel):
-            guard let point = observation.geometry?.point(pixel), let hit = await targets.hit(at: point),
-                !Self.editable(hit)
-            else { return .go }
-            return Self.pressing(hit.role, Self.label(hit) ?? "", at: Self.spot(point), observation)
+        case .click, .double:
+            guard let reach = await reach(command, on: observation), let place = reach.place else { return .go }
+            if Self.delivery(command, reach: reach, on: observation) { return Self.refusal }
+            return Self.pressing(reach.facts.role, reach.judged ? reach.name : "", at: place, observation)
         case .pressControl(let number):
             guard let control = observation.control(number) else { return .go }
             if control.secure { return Self.refusal }

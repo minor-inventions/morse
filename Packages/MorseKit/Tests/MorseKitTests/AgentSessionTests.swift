@@ -24,15 +24,29 @@ let sessionSight = Sight(
     app: "Mail", picture: Sight.Picture(jpeg: Data(), geometry: AgentFixtures.geometry), controls: [send])
 
 final class SessionHands: CommandExecutor, DraftDestination, Sendable {
+    let reads = Mutex(0)
+    let recheck: (@Sendable () async -> Void)?
+    let result: SendResult
+    init(result: SendResult = .sent, recheck: (@Sendable () async -> Void)? = nil) {
+        self.result = result
+        self.recheck = recheck
+    }
+
     func draft(for command: AgentCommand, on sight: Sight) async -> SendReview.Draft? {
-        .init(
+        if reads.withLock({
+            $0 += 1; return $0
+        }) == 2 {
+            await recheck?()
+        }
+        return .init(
             app: "Mail", account: "me@example.com", recipients: "ana@example.com", subject: "Lunch",
             body: "See you Friday", attachments: "None", window: .init(pid: 42, id: 1, bounds: .zero), button: send)
     }
 
     func submit(_ draft: SendReview.Draft, on sight: Sight) throws -> SendResult {
+        guard RunReplies.current?.claimAttempt(app: draft.app) == true else { throw CancellationError() }
         lines.withLock { $0.append("submit") }
-        return .sent
+        return result
     }
 
     let lines = Mutex<[String]>([])

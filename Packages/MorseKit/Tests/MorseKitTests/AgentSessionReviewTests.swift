@@ -87,6 +87,10 @@ extension AgentSessionTests {
         session.start("send it") { run(["press #3\n"], executor: ran, hooks: $0) }
         try await awaitSession { session.pendingReview != nil }
         let old = try #require(session.pendingReview?.id)
+        var take = PushToTalk()
+        let start = ContinuousClock.now
+        _ = take.keyDown(at: start)
+        _ = take.keyUp(at: start + .seconds(1))
         switch how {
         case "esc": session.escape()
         case "takeover": session.takeOver()
@@ -95,7 +99,11 @@ extension AgentSessionTests {
         }
         session.start("send another") { run(["press #3\n"], executor: ran, hooks: $0) }
         try await awaitSession { session.pendingReview != nil }
-        #expect(session.answerReview("Send it", to: old) == .stale)
+        guard case .run(let late, _) = take.heard(.success("Send it")) else {
+            Issue.record("Expected a delayed transcript")
+            return
+        }
+        #expect(session.answerReview(late, to: old) == .stale)
         session.escape()
         #expect(ran.lines.withLock { $0.isEmpty })
     }
@@ -128,5 +136,47 @@ extension AgentSessionTests {
         }
         try await awaitSession { !session.phase.isRunning }
         #expect(ran.lines.withLock { $0 } == (action == "escape" ? [] : ["press", "done"]))
+    }
+}
+
+extension AgentSessionTests {
+    @Test("Stopping or correcting a suspended recheck never offers Check Sent", arguments: [true, false])
+    func pausedRead(correct: Bool) async throws {
+        let desk = RequestDesk()
+        desk.begin(.task, "Reply to Ana")
+        let session = desk.session
+        let (resume, signal) = AsyncStream<Void>.makeStream()
+        defer { signal.finish() }
+        let hands = SessionHands { for await _ in resume { break } }
+        session.start("send it") { run(["press #3\ndone\n"], executor: hands, hooks: $0) }
+        try await awaitSession { session.pendingReview != nil }
+        let id = try #require(session.pendingReview?.id)
+        #expect(session.approve(id))
+        try await awaitSession { hands.reads.withLock { $0 } == 2 }
+        if correct {
+            #expect(session.reply("Actually, Thursday", to: session.runningID ?? UUID()))
+            signal.yield()
+            try await awaitSession { session.pendingReview != nil || !session.phase.isRunning }
+        }
+        session.stop()
+        signal.finish()
+        #expect(hands.lines.withLock { $0.isEmpty })
+        #expect(desk.request?.recovery == nil)
+    }
+
+    @Test("A lost acknowledgment reaches Check Sent exactly once through the session callback")
+    func mailRecovery() async throws {
+        let desk = RequestDesk()
+        desk.begin(.task, "Reply to Ana")
+        let session = desk.session
+        let hands = SessionHands(result: .unknown)
+        session.start("send it") { run(["press #3\npress #3\n"], executor: hands, hooks: $0) }
+        try await awaitSession { session.pendingReview != nil }
+        let id = try #require(session.pendingReview?.id)
+        #expect(session.approve(id))
+        try await awaitSession { !session.phase.isRunning }
+        #expect(hands.lines.withLock { $0 } == ["submit"])
+        #expect(desk.request?.recovery?.kind == .sent)
+        #expect(desk.history.entries.first?.steps == [StepWords.goingAhead("Send")])
     }
 }
