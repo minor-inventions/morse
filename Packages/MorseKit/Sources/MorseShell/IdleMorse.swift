@@ -37,6 +37,17 @@ public struct IdleMorse: Equatable, Sendable {
         public static let dim = 0.2
         /// While asleep, how often to look whether there was input since.
         public static let wakeCheck: TimeInterval = 0.25
+
+        /// In the `LateHours` (Savi's pick, 2026-12-26): heavy lids, a little slower.
+        public enum Late {
+            /// The open eyes are this share of their height; widening goes on top.
+            public static let lids: CGFloat = 0.6
+            /// The eyes settle this much slower, and blink this much less often.
+            public static let settle = 1.4
+            public static let blinkEvery = 1.3
+            /// The lids go heavy or lift over this long when the hour passes.
+            public static let easing = 1.2
+        }
     }
 
     /// The pointer's pull: 1 on the head, 0 at `notice` points and beyond.
@@ -105,11 +116,12 @@ public struct IdleMorse: Equatable, Sendable {
 
         /// Both eyes as `eyes` draws them, left then right, in points from the head's middle with
         /// y down. As `MorseFace` draws them: open 2.5 × 5.75 and closed 4.5 × 1.6 in its 25 × 18.5
-        /// drawing, closing as the head sinks by `Tuning.drop`.
+        /// drawing, closing as the head sinks by `Tuning.drop`. Heavy lids (`Eyes.lids`) shorten the
+        /// open eyes before widening, a blink and the pop.
         public func rects(_ eyes: Eyes) -> [CGRect] {
             let unit = size.height / 18.5
             let shut = min(1, max(0, eyes.shut))
-            let open = CGSize(width: 2.5 * unit, height: (5.75 * unit + eyes.widen) * eyes.blink + eyes.pop)
+            let open = CGSize(width: 2.5 * unit, height: (5.75 * unit * eyes.lids + eyes.widen) * eyes.blink + eyes.pop)
             let closed = CGSize(width: 4.5 * unit, height: 1.6 * unit)
             let size = CGSize(
                 width: open.width + (closed.width - open.width) * shut,
@@ -150,6 +162,8 @@ public struct IdleMorse: Equatable, Sendable {
     public private(set) var gazeTarget = CGSize.zero
     public private(set) var asleep = false
     public private(set) var locked = false
+    /// In the `LateHours`: heavy lids, slower eyes and fewer blinks. Asleep still wins.
+    public var lateNight = false
     /// When Morse fell asleep, on the caller's clock.
     private var sleptAt: TimeInterval = 0
 
@@ -232,14 +246,20 @@ public struct IdleMorse: Equatable, Sendable {
     /// Whether Morse blinks: only while the pointer is near and Morse is awake.
     public var blinks: Bool { attention > 0.05 && !asleep && !reduceMotion }
 
-    /// The wait before a blink; `random` is 0...1. The first comes soon after the pointer arrives.
-    public static func blinkDelay(first: Bool, random: Double) -> TimeInterval {
+    /// The wait before a blink; `random` is 0...1. The first comes soon after the pointer arrives;
+    /// late at night the ones after it come `Tuning.Late.blinkEvery` times less often.
+    public static func blinkDelay(first: Bool, random: Double, lateNight: Bool = false) -> TimeInterval {
         let random = min(1, max(0, random))
         if first {
             let range = Tuning.firstBlink
             return range.lowerBound + (range.upperBound - range.lowerBound) * random
         }
-        return Tuning.blinkEvery * (0.6 + 0.8 * random)
+        return Tuning.blinkEvery * (lateNight ? Tuning.Late.blinkEvery : 1) * (0.6 + 0.8 * random)
+    }
+
+    /// The eyes' settle time constant, in seconds: a little slower late at night.
+    public static func settle(lateNight: Bool) -> TimeInterval {
+        Tuning.settle * (lateNight ? Tuning.Late.settle : 1)
     }
 
     /// What to draw, all in points as drawn, y down.
@@ -254,12 +274,16 @@ public struct IdleMorse: Equatable, Sendable {
         public var drop: CGFloat = 0
         /// How much fainter the whole face is.
         public var dim = 0.0
+        /// The share of their height the open eyes have: under 1 with heavy lids.
+        public var lids: CGFloat = 1
 
         public init() {}
     }
 
     public var look: Look {
         var look = Look()
+        // Also with Reduce Motion, where nothing else changes: the lids are still.
+        look.lids = lateNight ? Tuning.Late.lids : 1
         if asleep {
             look.closed = !reduceMotion
             look.drop = reduceMotion ? 0 : Tuning.drop
@@ -313,6 +337,8 @@ public struct IdleMorse: Equatable, Sendable {
         public var pop: CGFloat = 0
         /// 0 open, 1 closed to sleeping lines, already eased.
         public var shut: CGFloat = 0
+        /// The share of their height the open eyes have, as `Look.lids`, eased on the side.
+        public var lids: CGFloat = 1
 
         public init() {}
 
@@ -321,6 +347,7 @@ public struct IdleMorse: Equatable, Sendable {
             gaze = head.fit(look.gaze)
             widen = look.widen
             shut = look.closed ? 1 : 0
+            lids = look.lids
         }
 
         /// Closer than this, in points, and the eyes are where they're headed.
@@ -334,8 +361,10 @@ public struct IdleMorse: Equatable, Sendable {
 
         /// `elapsed` seconds of easing `gaze` and `widen` toward `target`'s, with the `settle`
         /// time constant. Lands on them once `near`. Returns whether they still move.
-        public mutating func settle(toward target: Eyes, over elapsed: TimeInterval) -> Bool {
-            let pull = CGFloat(1 - exp(-max(0, elapsed) / Tuning.settle))
+        public mutating func settle(
+            toward target: Eyes, over elapsed: TimeInterval, constant: TimeInterval = Tuning.settle
+        ) -> Bool {
+            let pull = CGFloat(1 - exp(-max(0, elapsed) / constant))
             gaze.width += (target.gaze.width - gaze.width) * pull
             gaze.height += (target.gaze.height - gaze.height) * pull
             widen += (target.widen - widen) * pull

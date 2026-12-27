@@ -41,7 +41,8 @@ extension PillPanel {
                 // Only `PillPanel` changes it, on the main thread.
                 let (feed, idle) = (idleEyes, idle)
                 MainActor.assumeIsolated { feed.show(idle) }
-                let sleep = IdleSleep(asleep: idle.asleep, reduceMotion: idle.reduceMotion)
+                let sleep = IdleSleep(
+                    asleep: idle.asleep, reduceMotion: idle.reduceMotion, lids: idle.look.lids)
                 if sleep != idleSleep { idleSleep = sleep }
             }
         }
@@ -128,4 +129,6 @@ extension PillPanel {
 struct IdleSleep: Equatable {
     var asleep = false
     var reduceMotion = false
+    /// Heavy late at night. Drawn by the face only with Reduce Motion; otherwise by `IdleEyes`.
+    var lids: CGFloat = 1
 }
