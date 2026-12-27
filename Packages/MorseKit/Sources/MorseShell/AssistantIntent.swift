@@ -24,7 +24,7 @@ public enum AssistantIntent: String, Equatable, Sendable {
             }
         }
 
-        var visual: IntentPrior.Context {
+        public var visual: IntentPrior.Context {
             switch self {
             case .fresh, .conversation: .fresh
             case .drawing: .drawing
@@ -74,7 +74,7 @@ public enum AssistantIntent: String, Equatable, Sendable {
     }
 
     static func startsContentTurn(_ text: String, prior: IntentPrior) -> Bool {
-        if IntentPrior.normalized(text).contains(/^make (?:it|that|this) (?:shorter|longer|more|less)\b/) {
+        if IntentPrior.normalized(text).contains(/^make (?:it|that|this) (?:shorter|longer)[.!?]?$/) {
             return false
         }
         return IntentPrior.creationDestination(text) != nil || prior == .draw
@@ -251,6 +251,9 @@ public enum AssistantIntent: String, Equatable, Sendable {
         if case .application = destination {
             // The user must name a workspace AND the classifier must agree.
             return label == .createInApp ? .act : .clarify
+        }
+        if IntentPrior.comparesDrawing(text) {
+            return context == .drawing && label == .inspectComputer && !IntentPrior.blocked(text) ? .review : .clarify
         }
         let target = IntentPrior.surface(text)
         let blocked = IntentPrior.blocked(text)

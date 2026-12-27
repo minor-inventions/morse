@@ -1,4 +1,5 @@
 import Foundation
+import MorseDo
 import MorseModels
 import MorseVisuals
 
@@ -68,9 +69,7 @@ extension Chat {
         guard IntentPrior.surface(request) == nil, !text.contains(/\b(?:in|on|from) (?:my|this|the current)\b/) else {
             return false
         }
-        return text.contains(
-            /\b(?:the|that|this|your|earlier|previous|last) (?:[\w-]+ ){0,3}(?:drawing|diagram|illustration|animation|chart|graph|visual|flowchart)\b/
-        ) || text.contains(/\byou (?:just )?drew\b/)
+        return QuickCommand.namesDrawing(text)
     }
 
     /// The request after the conversation it belongs to, as text. A drawing's parts go only to the

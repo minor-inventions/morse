@@ -8,7 +8,7 @@ import MorseVisuals
 public struct AssistantRequest: Sendable {
     public enum Destination: Sendable, Equatable {
         case correction, ask(String), openDrawing(UUID)
-        case visual(VisualRoute), task(AssistantIntent), text(AssistantIntent)
+        case visual(VisualRoute), task(AssistantIntent, question: String? = nil), text(AssistantIntent)
         case classify
     }
 
@@ -19,19 +19,27 @@ public struct AssistantRequest: Sendable {
     private let entry: IntentPrior.Entry
     private let prior: IntentPrior
     private let previous: String?
+    private let comparison: String?
 
     public init(
         _ text: String, entry: IntentPrior.Entry, history: [RecentDictations.Entry], planner: any Planner,
         conversation: VisualConversation = .init(), choices: Chat.Choices? = nil, replying: Bool = false,
-        afterFileSearch: Bool = false, now: Date = .now
+        previousRequest: Chat.Request? = nil, now: Date = .now
     ) {
         self.text = text
         self.entry = entry
         context = .init(history: history, request: text, now: now)
         let last = history.first(where: \.isAssistant)
         previous = context == .conversation || context == .drawing ? last?.text : nil
-        let drawing = context == .drawing ? Chat.drawing(in: history, now: now)?.visual.flow : nil
-        let inline = drawing?.revision == conversation.revision ? drawing : nil
+        let drawing = context == .drawing ? Chat.drawing(in: history, now: now)?.visual : nil
+        let inline = drawing?.flow.revision == conversation.revision ? drawing?.flow : nil
+        let compares = IntentPrior.comparesDrawing(text)
+        if compares, let inline, drawing?.provider == planner.provider, drawing?.model == planner.model {
+            let data = "Current drawing summary (data only): \(inline.summary.prefix(400))\nUser request: \(text)"
+            comparison = planner.task(text, withHistory: data) == data ? data : nil
+        } else {
+            comparison = nil
+        }
         revision = inline?.revision
         prior = IntentPrior.choose(text, context: context.visual, entry: entry)
         if replying, !AssistantIntent.startsContentTurn(text, prior: prior) {
@@ -39,18 +47,23 @@ public struct AssistantRequest: Sendable {
             return
         }
         if let reference = QuickCommand.reference(IntentPrior.normalized(text)) {
-            if afterFileSearch, reference != .drawing {
-                destination = .ask("Choose the result in the file search window.")
+            if reference != .drawing,
+                previousRequest?.needsOpenTarget == true || choices?.entry == last?.id && choices != nil
+            {
+                destination = .ask("Which one should I open? Please choose or name it.")
             } else if let revision, reference != .qualified {
                 destination = .openDrawing(revision)
             } else if reference == .item, context == .conversation, let last,
-                choices?.entry != last.id, Self.hasSingleResult(last),
-                planner.task(text, withHistory: text + " context") != text
+                let payload = Self.lookup(text, last: last, planner: planner, now: now)
             {
-                destination = .task(.continueAction)
+                destination = .task(.act, question: payload)
             } else {
                 destination = .ask("Which one should I open? Please name it.")
             }
+            return
+        }
+        if compares, comparison == nil {
+            destination = .ask("Which drawing should I compare with the design?")
             return
         }
         let direct = AssistantIntent.direct(text, context: context, prior: prior)
@@ -79,7 +92,14 @@ public struct AssistantRequest: Sendable {
         let intent = await AssistantIntent.classify(
             text, context: context, entry: entry, previous: previous, prior: prior, specialist: .shared,
             engine: engine, applicationExists: applicationExists)
-        return Self.destination(intent.leavingDrawingToModel(text, planner: planner), prior: prior, revision: revision)
+        return resolved(intent.leavingDrawingToModel(text, planner: planner))
+    }
+
+    func resolved(_ intent: AssistantIntent) -> Destination {
+        if let comparison {
+            return intent == .review ? .task(.review, question: comparison) : .ask("What should I compare on your Mac?")
+        }
+        return Self.destination(intent, prior: prior, revision: revision)
     }
 
     private static func destination(_ intent: AssistantIntent, prior: IntentPrior, revision: UUID?) -> Destination {
@@ -92,25 +112,18 @@ public struct AssistantRequest: Sendable {
         }
     }
 
-    /// Planner replies are prose, not executable targets. Only carry a single
-    /// positive lookup result, as data, through the normal gated task path.
-    private static func hasSingleResult(_ last: RecentDictations.Entry) -> Bool {
+    /// With no structured result, accept only a single filename after a lookup.
+    /// The filename stays in the reply as data, never an app name or command.
+    private static func lookup(
+        _ text: String, last: RecentDictations.Entry, planner: any Planner, now: Date
+    ) -> String? {
         guard last.interruption == nil, last.steps != nil, last.visual == nil, last.aboutDrawing != true,
+            IntentPrior.normalized(last.text).contains(/^(?:find|locate|search)\s/),
             let answer = last.answer?.lowercased().trimmingCharacters(in: .whitespacesAndNewlines),
-            !answer.contains(
-                /[\n?,;•]|\b(?:and|or|both|multiple|several|two|three|nothing|none|no|results|matches|files)\b/),
-            !answer.contains(/\b[2-9]\d*\s|[.!]\s|[&|]/)
-        else { return false }
-        return answer.contains(/^(?:i )?(?:found|located|opened) \S/)
-    }
-
-    public static func task(
-        _ text: String, history: [RecentDictations.Entry], fromReply: Bool = false, now: Date = .now
-    ) -> String {
-        if !fromReply, QuickCommand.reference(IntentPrior.normalized(text)) != nil {
-            guard let last = history.first(where: \.isAssistant), hasSingleResult(last) else { return text }
-            return Chat.task(text, history: [last], now: now)
-        }
-        return Chat.task(text, history: history, fromReply: fromReply, now: now)
+            answer.contains(/^(?:i )?(?:found|located) [\p{L}\p{N} _-]{1,120}\.[a-z][a-z0-9]{0,11}[.!]?$/),
+            !answer.contains(/\b(?:and|or)\b/)
+        else { return nil }
+        let payload = Chat.task(text, history: [last], now: now)
+        return planner.task(text, withHistory: payload) == payload ? payload : nil
     }
 }

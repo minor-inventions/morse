@@ -18,11 +18,14 @@ import Testing
 
     @Test func referencesAreNeverAppNames() {
         for request in [
-            "Open it.", "Please open that one", "Open this", "Open the second one", "Open the other one",
+            "Open it up", "Open the first", "Open the chart", "Open it.", "Please open that one", "Open this",
+            "Open the second one", "Open the other one",
             "Launch that app", "Go to it", "Open it in Figma", "Open the drawing", "Open that result, please",
         ] {
             #expect(QuickCommand.parse(request) == nil, "\(request)")
         }
+        #expect(QuickCommand.reference("Show me how the diagram works") == nil)
+        #expect(QuickCommand.target("Open this.com") == .web(URL(string: "https://this.com")!))
         #expect(QuickCommand.target("Open Things") == .app("Things"))
         #expect(QuickCommand.target("Open Draw") == .app("Draw"))
         #expect(QuickCommand.target("Open OneNote") == .app("Onenote"))

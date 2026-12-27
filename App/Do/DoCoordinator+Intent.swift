@@ -16,7 +16,7 @@ extension DoCoordinator {
             if QuickCommand.parse(task) != nil { return (task, false) }
         }
         return (
-            planner.task(task, withHistory: AssistantRequest.task(task, history: history(), fromReply: fromReply)),
+            planner.task(task, withHistory: Chat.task(task, history: history(), fromReply: fromReply)),
             false
         )
     }
@@ -39,6 +39,15 @@ extension DoCoordinator {
         appCalendar == nil ? nil : GmailUse.current()
     }
 
+    private func localReply(_ words: String, to text: String, model: AppModel, asking: Bool = false) -> Bool {
+        guard let run = begin(.text, text, model: model, isLocal: true) else { return false }
+        session.answer(text) { [weak self] in
+            self?.end(asking ? .shown(words) : .finished(words), run: run)
+            return words
+        }
+        return true
+    }
+
     /// The active canvas already had a chance to consume a control command.
     func routeRequest(
         _ text: String, incoming: AssistantRequest, fromChat: Bool, model: AppModel, planner: any Planner,
@@ -46,6 +55,27 @@ extension DoCoordinator {
     ) -> Bool {
         let history = model.recent
         let state = incoming.context
+        switch incoming.destination {
+        case .correction: return false
+        case .openDrawing(let revision):
+            guard let flow = Chat.drawing(in: history.entries)?.visual.flow,
+                flow.revision == revision, revision == editableRevision
+            else { return false }
+            canvas.present(flow, fromChat: fromChat)
+            return localReply("Opened the drawing.", to: text, model: model)
+        case .ask(let question):
+            return localReply(question, to: text, model: model, asking: true)
+        case .task(let intent, let question):
+            start(
+                text, released: released, fromChat: fromChat,
+                resolved: RequestRoute(intent, context: state, fromChat: fromChat), question: question)
+            return true
+        case .visual(let route):
+            return renderVisual(
+                text, fromChat: fromChat, model: model, planner: planner, route: route,
+                decision: RequestRoute(route, context: state.visual, fromChat: fromChat), allowed: allowed)
+        case .text, .classify: break
+        }
         let requestedDrive = drive
         drive = false
         guard let run = begin(.text, text, model: model) else { return false }
@@ -56,23 +86,26 @@ extension DoCoordinator {
             guard !Task.isCancelled, request?.run == run, model.assistant.selectionRevision == generation,
                 model.recent.entries.first(where: \.isAssistant)?.id == history.entries.first(where: \.isAssistant)?.id
             else { return Self.unanswered }
+            @MainActor func currentDrawing() -> Bool {
+                guard let revision = incoming.revision else { return false }
+                return revision == self.editableRevision
+                    && Chat.drawing(in: model.recent.entries)?.visual.flow.revision == revision
+            }
             switch destination {
-            case .task(let intent):
+            case .task(let intent, let question):
+                if question != nil, !currentDrawing() { return Self.drawingChanged }
                 guard allowed() else { return VisualSession.withheld }
                 drive = requestedDrive
                 let decision = RequestRoute(intent, context: state, fromChat: fromChat)
-                start(text, released: released, fromChat: fromChat, resolved: decision, handing: run)
+                start(
+                    text, released: released, fromChat: fromChat, resolved: decision, question: question, handing: run)
                 return "Stopped"
             case .visual(let route):
-                guard
-                    route == .draw
-                        || (incoming.revision == editableRevision
-                            && Chat.drawing(in: model.recent.entries)?.visual.flow.revision == incoming.revision)
-                else { return Self.drawingChanged }
-                let context = VisualRoute.context(history: history.entries, request: text)
+                guard route == .draw || currentDrawing() else { return Self.drawingChanged }
                 _ = renderVisual(
                     text, fromChat: fromChat, model: model, planner: planner, route: route,
-                    decision: RequestRoute(route, context: context, fromChat: fromChat), handing: run, allowed: allowed)
+                    decision: RequestRoute(route, context: state.visual, fromChat: fromChat), handing: run,
+                    allowed: allowed)
                 return "Stopped"
             case .ask(let question):
                 end(.shown(question), run: run)

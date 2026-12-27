@@ -83,12 +83,16 @@ extension VisualRoute {
             /\b(?:in|on) (?:safari|chrome|mail|notes|finder|calendar|pages|numbers|keynote|slack|xcode)\b/)
         let visible = command.contains(
             /\b(?:page|website|site|tab|window|app) (?:i have open|i['’]m viewing|in front of me)\b/)
-        let comparison =
-            command.contains(/^compare (?:this|that|it) (?:to|with) .+ (?:in|on)\s+/)
-            && workspaceAliases.contains { command.hasSuffix(" " + $0) }
-        guard screen || window || app || visible || comparison else { return nil }
+        guard screen || window || app || visible else { return nil }
 
         return command
+    }
+
+    static func comparesDrawing(_ request: String) -> Bool {
+        let text = normalized(request).trimmingCharacters(in: .punctuationCharacters)
+        guard let match = text.wholeMatch(of: /compare (?:this|that|it) (?:to|with) .+ (?:in|on) (.+)/)
+        else { return false }
+        return workspaceAliases.contains(String(match.1))
     }
 
     public static func isScreenReview(_ request: String) -> Bool {

@@ -36,6 +36,10 @@ import Testing
                 "Compare this to the design in Figma", context: .drawing, entry: entry,
                 specialist: nil, engine: Fake(label: "inspectComputer"))
             #expect(comparison == .review)
+            let missing = await AssistantIntent.route(
+                "Compare this to the design in Figma.", context: .drawing, entry: entry,
+                specialist: nil, engine: Fake(label: "invalid"))
+            #expect(missing == .clarify)
             #expect(AssistantIntent.direct("Make the diagram bigger", context: .drawing, entry: entry) == .edit)
             #expect(AssistantIntent.direct("Open it", context: .fresh, entry: entry) == .clarify)
         }

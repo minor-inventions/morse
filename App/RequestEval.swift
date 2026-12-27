@@ -93,23 +93,24 @@
                 planner: planner, engine: engine, applicationExists: { ImaginaryMac.has($0) })
             let route: AssistantIntent
             var got: String
+            var task: String?
             switch destination {
             case .ask: (route, got) = (.clarify, "ask")
             case .visual(let visual): (route, got) = (visual == .draw ? .draw : .edit, "draw")
-            case .task(let intent), .text(let intent): (route, got) = (intent, intent.rawValue)
+            case .task(let intent, let question): (route, got, task) = (intent, intent.rawValue, question)
+            case .text(let intent): (route, got) = (intent, intent.rawValue)
             case .openDrawing, .correction, .classify: (route, got) = (.clarify, "failed")
             }
             var words = ""
-            var task: String?
             func follow(fromReply: Bool = false) -> String {
                 planner.task(
                     item.request,
-                    withHistory: AssistantRequest.task(item.request, history: history.entries, fromReply: fromReply))
+                    withHistory: Chat.task(item.request, history: history.entries, fromReply: fromReply))
             }
             switch route {
             case .review: got = "look"
             case .draw, .edit: got = "draw"
-            case .local, .act: (got, task) = ("act", item.request)
+            case .local, .act: (got, task) = ("act", task ?? item.request)
             case .continueAction: (got, task) = ("act", follow())
             case .answer, .followUp, .clarify:
                 guard case .text = destination else { break }

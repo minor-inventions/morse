@@ -46,16 +46,28 @@ public enum QuickCommand: Sendable {
     /// shortcut when the agent parses the request again without history.
     public enum Reference: Sendable { case item, drawing, qualified }
 
-    public static func reference(_ request: String) -> Reference? {
-        let text = normalized(request)
+    public static func namesDrawing(_ text: String) -> Bool {
+        text.contains(
+            /\b(?:the|that|this|your|earlier|previous|last) (?:[\w-]+ ){0,3}(?:drawing|diagram|illustration|animation|chart|graph|visual|flowchart)\b/
+        ) || text.contains(/\byou (?:just )?drew\b/)
+    }
+
+    private static func openTarget(_ text: String) -> String? {
         guard let verb = openers.first(where: { text.hasPrefix($0 + " ") }) else { return nil }
-        let target = text.dropFirst(verb.count + 1).trimmingCharacters(in: .whitespaces)
-        if target.contains(/^(?:it|this|that|this one|that one)(?: now| again)?$/) { return .item }
-        if target.contains(/^(?:the|that|this|my|your) (?:drawing|diagram|illustration|animation|visual)$/) {
-            return .drawing
+        return text.dropFirst(verb.count + 1).trimmingCharacters(in: .whitespaces)
+    }
+
+    public static func reference(_ request: String) -> Reference? {
+        openTarget(normalized(request)).flatMap(referenceTo)
+    }
+
+    private static func referenceTo(_ target: String) -> Reference? {
+        if target.contains(/^(?:it|this|that|this one|that one)(?: now| again| up)?$/) { return .item }
+        if !target.contains(/^(?:how|why|what|where|when|which)\b/), namesDrawing(target) {
+            return target.contains(/\b(?:in|on|with|using|and|then)\b/) ? .qualified : .drawing
         }
         if target.contains(
-            /^(?:it (?:in|on|with|using) |(?:this|that|these|those|them)\b|(?:the )?(?:first|second|third|last|other|previous|next) (?:one|result|link|file|app)\b|the (?:result|link|one|app)$)/
+            /^(?:it (?:in|on|with|using) |(?:this|that|these|those|them)(?: (?:one|app|result|link|in|on|with|using)\b|$)|(?:the )?(?:first|second|third|last|other|previous|next)(?: (?:one|result|link|file|app)\b|$)|the (?:result|link|one|app)$)/
         ) {
             return .qualified
         }
@@ -65,9 +77,7 @@ public enum QuickCommand: Sendable {
     public static func parse(_ request: String) -> QuickCommand? {
         let text = normalized(request)
         if let query = search(text) { return .direct(query) }
-        guard let verb = openers.first(where: { text.hasPrefix($0 + " ") }) else { return nil }
-        guard reference(text) == nil else { return nil }
-        var name = String(text.dropFirst(verb.count + 1)).trimmingCharacters(in: .whitespaces)
+        guard var name = openTarget(text), referenceTo(name) == nil else { return nil }
         for article in ["the ", "my "] where name.hasPrefix(article) { name.removeFirst(article.count) }
         guard !name.isEmpty, !name.contains(" and "), !name.contains(" then ") else { return nil }
         let browser = [" in the browser", " in my browser", " in browser", " on the web", " website"]

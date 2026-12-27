@@ -19,8 +19,10 @@ import Testing
             let planner = ScriptedPlanner(pieces: [])
             let request = AssistantRequest(
                 "Open it", entry: source ? .shortcut : .chat, history: history.entries, planner: planner, now: now)
-            #expect(request.destination == .task(.continueAction))
-            let payload = AssistantRequest.task("Open it", history: history.entries, now: now)
+            guard case .task(.act, let payload?) = request.destination else {
+                Issue.record("Missing the selected result")
+                return
+            }
             #expect(payload.contains("Find the brief") && payload.contains("Launch Brief.pdf"))
             #expect(!payload.contains("secret") && !payload.contains("private"))
             let expired = AssistantRequest(
@@ -32,9 +34,15 @@ import Testing
 
     @Test func ambiguousOrMissingReferencesStayLocal() {
         for entry in [IntentPrior.Entry.chat, .shortcut] {
+            var unrelated = RecentDictations()
+            unrelated.add("Give an example", app: "", at: now, answer: "Found Brief.pdf.", steps: [])
+            let other = AssistantRequest(
+                "Open it", entry: entry, history: unrelated.entries, planner: ScriptedPlanner(pieces: []), now: now)
+            guard case .ask = other.destination else { Issue.record("Used an example as a result"); return }
             for answer in [
                 "Found Brief.pdf and Notes.pdf.", "Two results", "Brief.pdf\nNotes.pdf", "Nothing found.",
-                "Which one?", "Done", "Found Brief.pdf.",
+                "Which one?", "Done", "Found Brief.pdf.", "Found 10 documents.", "Found 0 documents.",
+                "Found four PDFs.", "Found Brief.pdf + Notes.pdf.", "Found Brief.pdf / Notes.pdf.",
             ] {
                 var history = RecentDictations()
                 history.add("Find the brief", app: "", at: now, answer: answer, steps: [])
@@ -68,6 +76,10 @@ extension AssistantRequestTests {
                 ).destination
             }
             #expect(choose("Open it") == .openDrawing(visual.flow.revision))
+            #expect(choose("Open the chart") == .openDrawing(visual.flow.revision))
+            #expect(choose("Open that photo of my dog") == .task(.local))
+            #expect(choose("Show me this week’s screenshots") == .task(.local))
+            #expect(choose("Make it more interactive in Figma", replying: true) == .classify)
             #expect(choose("Open Safari") == .task(.local))
             #expect(choose("Make the diagram bigger") == .visual(.edit))
             #expect(choose("Why does the connecting rod move like that?") == .visual(.explain))
@@ -78,7 +90,7 @@ extension AssistantRequestTests {
             }
             let search = AssistantRequest(
                 "Open it", entry: entry, history: history.entries, planner: planner, conversation: conversation,
-                afterFileSearch: true, now: now)
+                previousRequest: Chat.Request(.task, "Find my file", id: 2, generation: 0, isLocal: true), now: now)
             guard case .ask = search.destination else { Issue.record("Used a drawing behind file search"); return }
         }
         let changed = VisualAttachment(
@@ -89,6 +101,62 @@ extension AssistantRequestTests {
                 text, entry: .shortcut, history: history.entries, planner: planner, conversation: conversation, now: now
             )
             guard case .ask = stale.destination else { Issue.record("Used a different revision"); continue }
+        }
+    }
+
+    @Test func repeatingAClarificationCannotSelectAnOlderResult() {
+        let planner = ScriptedPlanner(pieces: [])
+        var history = RecentDictations()
+        history.add("Find the brief", app: "", at: now, answer: "Found Brief.pdf.", steps: [])
+        for search in [true, false] {
+            var previous: Chat.Request? =
+                search
+                ? .init(.task, "Find my document", id: 2, generation: 0, isLocal: true) : nil
+            var choices: Chat.Choices? = search ? nil : .init(entry: history.entries[0].id, answers: ["A", "B"])
+            for entry in [IntentPrior.Entry.chat, .shortcut] {
+                let result = AssistantRequest(
+                    "Open it", entry: entry, history: history.entries, planner: planner, choices: choices,
+                    previousRequest: previous, now: now)
+                guard case .ask(let question) = result.destination else {
+                    Issue.record("Fell back to the older result")
+                    return
+                }
+                var reply = Chat.Request(.text, "Open it", id: 2, generation: 0, isLocal: true, after: previous)
+                let run = reply.run
+                let saved = reply.end(.shown(question), run: run)
+                #expect(saved == nil)
+                previous = reply
+                choices = nil
+            }
+        }
+    }
+
+    @Test func comparisonRetainsOnlyTheBoundDrawing() async throws {
+        let planner = ScriptedPlanner(pieces: [])
+        let visual = VisualAttachment(
+            flow: try VisualFixture.decode(VisualFixture.drawing), provider: planner.provider, model: planner.model)
+        var history = RecentDictations()
+        history.add("Unrelated", app: "", at: now, answer: "secret", steps: [])
+        try #require(visual.commit("Draw traffic", into: &history, at: now))
+        var conversation = VisualConversation()
+        conversation.bind(visual)
+        let question = "Compare this to the design in Figma."
+        for entry in [IntentPrior.Entry.chat, .shortcut] {
+            let request = AssistantRequest(
+                question, entry: entry, history: history.entries, planner: planner, conversation: conversation, now: now
+            )
+            let result = request.resolved(.review)
+            guard case .task(.review, let payload?) = result else { Issue.record("Lost the drawing"); return }
+            #expect(payload.contains(visual.flow.summary) && payload.contains(question))
+            #expect(!payload.contains("secret") && !payload.contains("open Safari"))
+            #expect(request.revision == visual.flow.revision)
+            let stale = AssistantRequest(question, entry: entry, history: history.entries, planner: planner, now: now)
+            guard case .ask = stale.destination else { Issue.record("No editable revision"); return }
+            let cancelled = Task {
+                withUnsafeCurrentTask { $0?.cancel() }
+                return await request.resolve(planner: planner, engine: nil)
+            }
+            #expect(await cancelled.value == .text(.clarify))
         }
     }
 

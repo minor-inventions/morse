@@ -91,17 +91,7 @@ extension DoCoordinator {
             incoming
             ?? AssistantRequest(
                 text, entry: fromChat ? .chat : .shortcut, history: history.entries, planner: planner,
-                conversation: conversation, choices: choices, afterFileSearch: request?.isFileSearch == true)
-        switch incoming.destination {
-        case .correction: return false
-        case .openDrawing(let revision):
-            guard let inline, inline.revision == revision else { return false }
-            canvas.present(inline, fromChat: fromChat)
-            return localReply("Opened the drawing.", to: text, model: model)
-        case .ask(let question):
-            return localReply(question, to: text, model: model, asking: true)
-        case .task, .visual, .text, .classify: break
-        }
+                conversation: conversation, choices: choices, previousRequest: request)
         if let response = canvas.command(text, fromChat: fromChat, inline: inline, subject: conversation.topic) {
             if let name = canvas.editedPart, let revision = inline?.revision, canvas.current?.revision == revision {
                 conversation.edited(name, revision: revision)
@@ -152,29 +142,9 @@ extension DoCoordinator {
             }
             return true
         }
-        if case .task(let intent) = incoming.destination {
-            start(
-                text, released: released, fromChat: fromChat,
-                resolved: RequestRoute(intent, context: incoming.context, fromChat: fromChat))
-            return true
-        }
-        if case .visual(let route) = incoming.destination {
-            return renderVisual(
-                text, fromChat: fromChat, model: model, planner: planner, route: route,
-                decision: RequestRoute(route, context: context, fromChat: fromChat), allowed: allowed)
-        }
         return routeRequest(
             text, incoming: incoming, fromChat: fromChat, model: model, planner: planner, released: released,
             allowed: allowed)
-    }
-
-    private func localReply(_ words: String, to text: String, model: AppModel, asking: Bool = false) -> Bool {
-        guard let run = begin(.text, text, model: model, isLocal: true) else { return false }
-        session.answer(text) { [weak self] in
-            self?.end(asking ? .shown(words) : .finished(words), run: run)
-            return words
-        }
-        return true
     }
 
     func renderVisual(
