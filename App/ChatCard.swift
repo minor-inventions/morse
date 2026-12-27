@@ -70,8 +70,10 @@ struct ChatBubbles: View {
         .mask {
             // The conversation fades into the black at its edges instead of being cut off by a line.
             VStack(spacing: 0) {
-                LinearGradient(colors: [fadeTop && !fits ? .clear : .black, .black], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 50)
+                LinearGradient(
+                    colors: [fadeTop && !fits ? .clear : .black, .black], startPoint: .top, endPoint: .bottom
+                )
+                .frame(height: 50)
                 Color.black
                 LinearGradient(colors: [.black, fits ? .black : .clear], startPoint: .top, endPoint: .bottom)
                     .frame(height: 28)
