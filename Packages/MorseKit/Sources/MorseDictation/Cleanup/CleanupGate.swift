@@ -1,12 +1,7 @@
 import Foundation
 
-/// Whether a dictation needs the cleanup model, decided on this Mac in
-/// microseconds (step 2). Parakeet already
-/// writes punctuation and capitals, so a dictation with no fillers, repeats or
-/// self-corrections is pasted as it is: no round trip, nothing sent.
-///
-/// When unsure it says clean. A messy dictation pasted raw is worse than a
-/// cleanup call that changes nothing.
+/// Skip model cleanup when the recognizer already produced clean text.
+/// When unsure, try cleanup and validate the proposed edit before paste.
 public enum CleanupGate {
     /// The signals found in `text`. Empty means paste it as it is.
     public static func signals(in text: String) -> Set<Signal> {
@@ -71,8 +66,6 @@ public enum CleanupGate {
         let marker = At(words: words, index: pivot)
         let phrase = (At.takeBacks + ["i mean"]).first(where: marker.starts)
         let wholeClause = phrase.map(CleanupGate.wholeClause.contains) == true
-        // "Don't scratch that" and "I never mind waiting" are ordinary clauses.
-        if wholeClause, marker.word.before == .none || marker.after(1) == .none { return false }
         let skip = marker.isRestart ? 0 : (phrase?.split(separator: " ").count ?? 1)
         // Even a full restart only replaces the immediately preceding clause.
         let fixed = content(Array(words.prefix(marker.previousClause.lowerBound)))
@@ -109,8 +102,15 @@ public enum CleanupGate {
                     && marker.word(-2)?.hasSuffix("ing") == true
                     && MeaningGuard.negations(in: dropped.joined(separator: " ")) == 0
             }
-            // A "don't" kept from a clause taken back whole, said again ("send it, no, send it
-            // later") or right before the replacement ("don't ever merge it, no, revert it") reverses it.
+            if wholeClause {
+                // Speech may lose every pause in "no. Don't deploy, scratch that, deploy it."
+                // Require the reply to separate the answer and repeat the action.
+                if retained.last == "no", stops.contains(retained.count), repeatsAction(dropped, in: replacement) {
+                    return true
+                }
+                // "Don't scratch that" and "I never mind waiting" are ordinary clauses.
+                if marker.word.before == .none || marker.after(1) == .none { return false }
+            }
             // A previous sentence's "no" stays separate only if the reply keeps the stop.
             let scope = wholeClause && !stops.contains(sentence.count) ? retained : kept
             let last = scope.reversed().first { !At.adverbs.contains($0) }

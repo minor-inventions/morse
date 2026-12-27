@@ -12,6 +12,9 @@ public enum CleanupPrompt {
         - Fix grammar, punctuation and capitalization.
         - Remove filler words (um, uh, you know), false starts, and words or phrases said twice.
         - When the speaker corrects themselves ("at 3, no, at 4"), keep only the correction.
+        - If "scratch that" retracts the preceding instruction, remove that instruction and the cue. \
+        Keep earlier sentences intact. "They said no. Don't call. Scratch that, call her." becomes \
+        "They said no. Call her."
         - Cut rambling only where the same point is made again.
 
         Never add anything: no new ideas, facts, greetings, headings, lists or formatting. Keep \

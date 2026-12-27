@@ -13,6 +13,9 @@ import Testing
                 "Please don’t deploy it, sorry, Jane, can you help?"
             ),
             ("The answer is no. Don't deploy, scratch that, deploy it.", "The answer is no deploy it."),
+            ("the answer is no don't deploy scratch that deploy it", "The answer is no deploy it."),
+            ("the answer is no don't deploy scratch that call her", "The answer is no. Call her."),
+            ("the answer is no don't deploy scratch that deploy it", "Deploy it."),
             ("Please don't, don't deploy, scratch that, deploy it.", "Please don't deploy it."),
             ("Please don't. Don't deploy, scratch that, deploy it.", "Please don't deploy it."),
             (
@@ -38,6 +41,11 @@ import Testing
         "A separate sentence does not block a take-back",
         arguments: [
             ("The answer is no. Don't deploy, scratch that, deploy it.", "The answer is no. Deploy it."),
+            ("The answer is no. Don't deploy. Scratch that, deploy it.", "The answer is no. Deploy it."),
+            ("The answer is no. Don't deploy—scratch that, deploy it.", "The answer is no. Deploy it."),
+            ("The answer is no. Don’t deploy—scratch that, deploy it.", "The answer is no. Deploy it."),
+            ("the answer is no, don't deploy, scratch that, deploy it.", "The answer is no. Deploy it."),
+            ("the answer is no don't deploy scratch that deploy it", "The answer is no. Deploy it."),
             ("Um, they said no! Do not deploy. Never mind, deploy it.", "They said no! Deploy it."),
             ("You said no? Don't deploy, scratch that, deploy it.", "You said no? Deploy it."),
             (
