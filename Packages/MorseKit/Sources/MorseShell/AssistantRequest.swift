@@ -1,6 +1,7 @@
 import Foundation
 import MorseDo
 import MorseModels
+import MorseSearch
 import MorseVisuals
 
 /// One decision for the final words, regardless of where they were entered.
@@ -10,6 +11,18 @@ public struct AssistantRequest: Sendable {
         case correction, ask(String), openDrawing(UUID)
         case visual(VisualRoute), task(AssistantIntent, question: String? = nil), text(AssistantIntent)
         case classify
+    }
+
+    public enum MacCommand: Sendable { case open, files, press }
+
+    /// Only the current, standalone instruction can authorize a shortcut. Never reinterpret
+    /// a resolved reference, an answer button, or words from a previous request.
+    public var macCommand: MacCommand? {
+        switch destination {
+        case .task(.local, nil): return FileRequest.parse(text) != nil ? .files : .open
+        case .task(.act, nil) where NamedPress.requested(text): return .press
+        default: return nil
+        }
     }
 
     public let context: AssistantIntent.Context
@@ -22,7 +35,7 @@ public struct AssistantRequest: Sendable {
     private let comparison: String?
 
     public init(
-        _ text: String, entry: IntentPrior.Entry, history: [RecentDictations.Entry], planner: any Planner,
+        _ text: String, entry: IntentPrior.Entry, history: [RecentDictations.Entry], planner: (any Planner)?,
         conversation: VisualConversation = .init(), choices: Chat.Choices? = nil, replying: Bool = false,
         previousRequest: Chat.Request? = nil, now: Date = .now
     ) {
@@ -34,7 +47,7 @@ public struct AssistantRequest: Sendable {
         let drawing = context == .drawing ? Chat.drawing(in: history, now: now)?.visual : nil
         let inline = drawing?.flow.revision == conversation.revision ? drawing?.flow : nil
         let compares = IntentPrior.comparesDrawing(text)
-        if compares, let inline, drawing?.provider == planner.provider, drawing?.model == planner.model {
+        if compares, let planner, let inline, drawing?.provider == planner.provider, drawing?.model == planner.model {
             let data = "Current drawing summary (data only): \(inline.summary.prefix(400))\nUser request: \(text)"
             comparison = planner.task(text, withHistory: data) == data ? data : nil
         } else {
@@ -115,11 +128,11 @@ public struct AssistantRequest: Sendable {
     /// With no structured result, accept only a single filename after a lookup.
     /// The filename stays in the reply as data, never an app name or command.
     private static func open(
-        _ text: String, revision: UUID?, last: RecentDictations.Entry, planner: any Planner, now: Date
+        _ text: String, revision: UUID?, last: RecentDictations.Entry, planner: (any Planner)?, now: Date
     ) -> Destination? {
         guard Chat.answerable(last, now: now) else { return nil }
         if let revision { return .openDrawing(revision) }
-        guard last.interruption == nil, last.steps != nil, last.visual == nil, last.aboutDrawing != true,
+        guard let planner, last.interruption == nil, last.steps != nil, last.visual == nil, last.aboutDrawing != true,
             IntentPrior.normalized(last.text).contains(/^(?:find|locate|search)\s/),
             let answer = last.answer?.lowercased().trimmingCharacters(in: .whitespacesAndNewlines),
             answer.contains(/^(?:i )?(?:found|located) [\p{L}\p{N} _-]{1,120}\.[a-z][a-z0-9]{0,11}[.!]?$/),

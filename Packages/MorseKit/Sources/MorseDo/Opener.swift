@@ -8,10 +8,18 @@ public protocol Workspace: Sendable {
     func application(named name: String) async -> URL?
     /// The regular running apps and installed bundles on this Mac, with local search metadata.
     func installedApps() async -> [InstalledApp]
+    /// Match the name independently of which copy is running or first in Launch Services.
+    func matchingApps(_ name: String) async -> [URL]
     /// Starts the app, or brings it forward.
     func launch(_ app: URL) async throws
     /// Opens only the blank Code composer in Claude Desktop.
     func openClaudeCode(in app: URL) async throws
+}
+
+extension Workspace {
+    public func matchingApps(_ name: String) async -> [URL] {
+        await installedApps().filter { $0.matches(name) }.map(\.url)
+    }
 }
 
 /// Opens what `open` names: an app, a web page, a mail draft. Never a file or a folder: a path
@@ -47,12 +55,20 @@ public struct Opener: Sendable {
                 guard let app = await workspace.application(named: Self.claudeID) else {
                     throw StepRefusal("Claude Desktop isn’t installed")
                 }
+                try GatedExecutor.stillWanted()
                 try await workspace.openClaudeCode(in: app)
                 return "opened Claude Code"
             }
             guard let app = await workspace.application(named: name) else {
                 throw StepRefusal("there's no app named \(name); for a website, open its address")
             }
+            if QuickCommand.opening {
+                let matches = await workspace.matchingApps(name)
+                guard matches.count == 1, matches.first?.standardizedFileURL == app.standardizedFileURL else {
+                    throw StepRefusal("I couldn’t verify a single app with that name")
+                }
+            }
+            try GatedExecutor.stillWanted()
             try await workspace.launch(app)
             return "opened \(app.deletingPathExtension().lastPathComponent)"
         }

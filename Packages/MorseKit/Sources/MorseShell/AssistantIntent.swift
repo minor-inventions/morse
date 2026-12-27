@@ -108,6 +108,9 @@ public enum AssistantIntent: String, Equatable, Sendable {
         // A single imperative input command is already unambiguous. Preserve
         // its payload verbatim even when it contains conversational text.
         if ActionEvidence(text).referencesReply { return context == .conversation ? nil : .clarify }
+        if route == .act, NamedPress.requested(text) {
+            return .act
+        }
         if route == .act, text.lowercased().contains(/^(?:click|press|paste|type|insert|scroll)\s+/) { return .act }
         if IntentPrior.blocked(text) && IntentPrior.surface(text) != nil && route == .clarify { return .clarify }
         return nil

@@ -9,7 +9,7 @@ public struct AgentRun: Sendable {
     public let task: String
     /// The user's own words, when `task` carries more (earlier requests).
     let said: String
-    public let planner: any Planner
+    public let planner: (any Planner)?
     public let observer: any Observer
     public let executor: any CommandExecutor
     /// Planning turns, each with a fresh look. A turn interrupted by the user is replaced.
@@ -26,16 +26,17 @@ public struct AgentRun: Sendable {
     /// Read when a model is asked, not when the run starts: the list may still be on its way.
     public typealias Apps = @Sendable () async -> [String]
     let apps: Apps
-    private let appSearch: AppSearch?
+    let appSearch: AppSearch?
     public typealias ShowFiles = @MainActor @Sendable (FileRequest) -> Void
-    private let showFiles: ShowFiles?
+    let showFiles: ShowFiles?
     /// Lines one reply may hold before the run stops it: a turn is a handful of commands,
     /// and a reply that repeats itself would otherwise go on costing (and, live, typing).
     public static let mostLines = 40
     public static let mostText = 16_000
 
     public init(
-        task: String, said: String? = nil, planner: any Planner, observer: any Observer, executor: any CommandExecutor,
+        task: String, said: String? = nil, planner: (any Planner)?, observer: any Observer,
+        executor: any CommandExecutor,
         turns: Int = 1,
         log: StepLog? = nil, released: ContinuousClock.Instant? = nil, trace: LiveTrace? = nil, quick: Bool = true,
         appSearch: AppSearch? = nil, richAnswer: Bool = false, apps: @escaping Apps = { [] },
@@ -89,31 +90,9 @@ public struct AgentRun: Sendable {
     private func run(_ state: inout State) async throws -> Ending {
         let replies = RunReplies.current
         if released != nil { state.mark(.transcribed) }
-        // Only a direct request can reach the index. Never include a result or a correction
-        // to a local lookup in the planner conversation.
-        if quick, let showFiles, let request = FileRequest.parse(task) {
-            try await observer.check()
-            try Task.checkCancellation()
-            guard replies?.finishIfEmpty() != false else { return .done("Please try the file search again.") }
-            // A bare “open PDF Expert” can name an installed app. Never guess by similarity here.
-            if let appSearch, case .direct(.app(let name)) = QuickCommand.parse(task),
-                request.text.caseInsensitiveCompare(name) == .orderedSame,
-                await appSearch.workspace.application(named: name) != nil
-            {
-                try await observer.check()
-                try Task.checkCancellation()
-                if try await state.open(.app(name)) { return .done(nil) }
-            }
-            try Task.checkCancellation()
-            await showFiles(request)
-            return .done(nil)
-        }
-        if quick, let undone = try await calendarUndo() { return .done(undone) }
-        if quick, let command = QuickCommand.parse(task),
-            let ending = try await state.open(command, using: appSearch)
-        {
-            return ending
-        }
+        if quick, let ending = try await shortcut(&state) { return ending }
+        guard let planner else { return try await state.localPress() }
+        state.session = (planner as? any SessionPlanner)?.openSession()
         // Retry an unusable reply once, until a step runs again, without charging a turn.
         var reasked = false
         var turn = 0
@@ -158,8 +137,9 @@ public struct AgentRun: Sendable {
                 // An earlier step alone cannot satisfy a later request.
                 (state.performed, state.memo.talked) = (0, false)
             }
-            let request = try await state.request(observation, corrections: corrections, lookingUp: &lookedUp)
-            let reply = try await read(request, on: observation, state: &state)
+            let request = try await state.request(
+                observation, planner: planner, corrections: corrections, lookingUp: &lookedUp)
+            let reply = try await read(request, planner: planner, on: observation, state: &state)
             acted = reply.tally.settleTarget(observation)
             before = reply.tally.changed ? observation : nil
             if case .finished(let summary) = reply.outcome { return .done(summary) }
@@ -209,7 +189,9 @@ public struct AgentRun: Sendable {
     }
 
     /// Run each whole line as it arrives. Never run the partial last line of a cut reply.
-    private func read(_ request: PlannerTurn, on observation: Sight, state: inout State) async throws -> Reply {
+    private func read(_ request: PlannerTurn, planner: any Planner, on observation: Sight, state: inout State)
+        async throws -> Reply
+    {
         let turn = state.turn
         state.record(.request) { .requested(turn: turn, at: $0) }
         var lines = CommandStream(richAnswer: richAnswer)
@@ -221,7 +203,9 @@ public struct AgentRun: Sendable {
         let (request, counts) = CacheCounts.attach(to: request)
         defer { counts.get().map(state.markTokens) }
         // Only the reply's own errors can be a cut-off: a step's error always ends the run.
-        let source = state.session?.plan(request) ?? heard(planner.plan(request), waiting: state.waits)
+        let source =
+            state.session?.plan(request)
+            ?? heard(planner.plan(request), waiting: state.waits, patience: planner.patience)
         let replies = RunReplies.current
         var reply = (replies?.listen(source) ?? source).makeAsyncIterator()
         defer { replies?.stopListening() }
@@ -286,7 +270,6 @@ public struct AgentRun: Sendable {
 
         init(run: AgentRun, report: @escaping @Sendable (Event) -> Void) {
             self.run = run
-            session = (run.planner as? any SessionPlanner)?.openSession()
             self.report = report
             started = run.released ?? ContinuousClock.now
         }
@@ -319,7 +302,7 @@ public struct AgentRun: Sendable {
         /// Keeps a timing that has no event of its own.
         func mark(_ step: StepTiming.Step, verb: String? = nil, took: Int? = nil, at: Int? = nil) {
             let timing = StepTiming(
-                run: id, date: date, provider: run.planner.provider, model: run.planner.model,
+                run: id, date: date, provider: run.planner?.provider ?? "Mac", model: run.planner?.model ?? "",
                 live: run.executor.isLive, turn: turn, step: step, verb: verb, at: at ?? self.at, took: took)
             // Timings never stop a run.
             try? run.log?.add(timing)

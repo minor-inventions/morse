@@ -24,6 +24,17 @@ import Testing
         #expect(throws: AssistantError.self) { try enabled.makePlanner() }
         enabled.pause()
         #expect(!enabled.isOn && !test.reopen().assistant.isOn)
+        #expect(test.reopen().assistant.macCommandsPaused)
+    }
+
+    @Test("A previous account never becomes the destination of Mac commands")
+    func localAfterAccount() {
+        test.defaults.set("claudeCLI", forKey: "assistantCloud")
+        settings.brain = .macCommands
+        let reopened = test.reopen().assistant
+        #expect(reopened.isOn && reopened.selectedItem == nil && reopened.selection == nil)
+        reopened.pause()
+        #expect(!test.reopen().assistant.isOn)
     }
 
     @Test("Turning off the assistant stops Do it, preserves the last model and leaves cleanup alone")

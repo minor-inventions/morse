@@ -1,12 +1,14 @@
+import ApplicationServices
 import Foundation
 import MorseContext
 
 /// "Click Reply": a control asked for by its own name, which needs no planner. Only a request
 /// that is nothing but a press word and the whole name of exactly one control on screen counts.
 /// Anything else (two that fit, a description, a second step) is left to the planner.
-enum NamedPress {
+package enum NamedPress {
     /// While one is pressed: nobody saw the screen for it but Morse, so it must still show once the gate is done.
     @TaskLocal static var pressing = false
+    @TaskLocal static var localRequest: String?
 
     static let verbs: Set<String> = ["click", "press", "tap", "hit"]
     /// A field takes focus or text, not a press, and a pop-up button's options are the planner's to read.
@@ -18,6 +20,13 @@ enum NamedPress {
         "button": ["button", "radio button"], "link": ["link"],
         "tab": ["tab", "radio button"], "checkbox": ["checkbox"], "switch": ["switch", "checkbox"],
     ]
+
+    /// Keep key chords and multi-step requests on the regular planning path.
+    package static func requested(_ request: String) -> Bool {
+        guard readings(request) != nil else { return false }
+        return !request.lowercased().contains(
+            /\b(?:then|and (?:click|press|tap|hit|type|send|open|paste|choose|select)|twice|three times)\b/)
+    }
 
     static func control(_ request: String, on sight: Sight) -> AppControl? {
         // One that wasn't read could have the same name; one behind another app isn't what the user sees.
@@ -32,7 +41,14 @@ enum NamedPress {
             readings.contains(where: { isNamed(control, $0.name) && $0.roles.contains(control.role) }),
             !control.secure, sight.shows(control)
         else { return nil }
-        if let handles = sight.handles, handles.isEnabled(control.number) != true { return nil }
+        if let handles = sight.handles {
+            guard handles.isEnabled(control.number) == true, let element = handles.element(control.number),
+                found.allSatisfy({ item in
+                    guard let other = handles.element(item.number) else { return false }
+                    return CFEqual(element, other)
+                })
+            else { return nil }
+        }
         // A sidebar row "Archive" next to the button could be the one meant. Text inside the control is its own.
         let elsewhere = sight.words.contains { word in
             !control.frame.insetBy(dx: -1, dy: -1).contains(word.frame)
@@ -120,6 +136,29 @@ extension Sight {
 }
 
 extension AgentRun.State {
+    /// A local miss ends here. A planner turn would share an observation the user never requested.
+    mutating func localPress() async throws -> AgentRun.Ending {
+        guard run.quick, !run.executor.answersOnly, NamedPress.requested(run.task) else {
+            return .asked("Which app should I open? Please name it.", choices: [])
+        }
+        try Task.checkCancellation()
+        let looking = clock.now
+        let sight = try await run.observer.observeControls()
+        try Task.checkCancellation()
+        let took = Self.ms(clock.now - looking)
+        record(.observe, took: took) { .observed(sight, turn: 1, at: $0, took: took) }
+        let result = try await NamedPress.$localRequest.withValue(run.task) {
+            try await pressNamed(run.task, on: sight)
+        }
+        switch result {
+        case .done(let ending): return ending
+        case .lookAgain(let tally) where tally.changed:
+            return .done("I couldn’t verify the press. Check the app before trying again.")
+        case .lookAgain, .plan:
+            return .asked("Which control? Make sure it’s visible and name it exactly.", choices: [])
+        }
+    }
+
     enum Pressed {
         /// Pressed, and nothing more was asked.
         case done(AgentRun.Ending)

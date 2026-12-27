@@ -30,10 +30,21 @@ struct ModelPicker: View {
                     Button("Turn off Assistant") { choose(.off(.assistant)) }.settingsLink()
                 }
             } else {
-                Text(
-                    "Choose an account for Assistant. Your requests and available screen context go to the service you choose."
-                ).settingsNote()
-                if model.assistant.isOn { row(.off(.assistant)) }
+                if model.assistant.brain == .macCommands {
+                    Text("Mac commands").font(Look.rowTitle)
+                    Button("Turn off Assistant") { choose(.off(.assistant)) }.settingsLink()
+                } else {
+                    Button("Use Mac commands") {
+                        model.assistant.brain = .macCommands
+                        navigation.finish()
+                    }.morseButton()
+                    if model.assistant.isOn { row(.off(.assistant)) }
+                }
+                Text("Open apps, search chosen folders and press named controls without an assistant model.")
+                    .settingsNote()
+                Hairline()
+                Text("For other tasks, choose an account. Requests and available screen context go to that service.")
+                    .settingsNote()
                 choices
             }
             if !changingAssistant { AssistantSettingsView(model: model, settings: model.assistant) }

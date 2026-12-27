@@ -8,7 +8,7 @@ extension DoCoordinator {
         _ text: String, to id: UUID, allowed: @escaping @MainActor () -> Bool = VisualSession.maySend
     ) -> Bool {
         guard !drive, session.runningID == id else { return false }
-        guard let model, let planner else { return false }
+        guard let model, model.assistant.isOn else { return false }
         let incoming = AssistantRequest(
             text, entry: .chat, history: model.recent.entries, planner: planner, conversation: conversation,
             choices: choices, replying: true)
@@ -29,14 +29,6 @@ extension DoCoordinator {
         guard AppDefaults.launch.acceptsInput else { return }
         guard let model, takesRequests, !session.phase.isRunning else { return }
         canvas.stopTour()
-        if let refused = ready(model, computer: false) {
-            let context = AssistantIntent.Context(history: model.recent.entries, request: text)
-            _ = begin(
-                answering ? .task : .init(AssistantIntent.direct(text, context: context, entry: .chat)), text,
-                model: model, front: FrontApp.current(), isLocal: !answering && FileRequest.parse(text) != nil)
-            refuse(refused)
-            return refresh()
-        }
         model.chatFollowsRun = true
         start(text, released: .now, answering: answering, fromChat: true)
     }

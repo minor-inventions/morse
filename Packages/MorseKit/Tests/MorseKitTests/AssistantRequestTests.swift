@@ -8,6 +8,22 @@ import Testing
 @Suite struct AssistantRequestTests {
     private let now = Date.now
 
+    @Test(arguments: [IntentPrior.Entry.chat, .shortcut])
+    func withoutProvider(_ entry: IntentPrior.Entry) {
+        func request(_ words: String) -> AssistantRequest {
+            AssistantRequest(words, entry: entry, history: [], planner: nil)
+        }
+        #expect(request("Open Calculator.").macCommand == .open)
+        #expect(request("Search my files for receipts").macCommand == .files)
+        #expect(request("Click Reply").macCommand == .press)
+        #expect(request("Please tap the Reply button").macCommand == .press)
+        #expect(request("Press Return").macCommand == nil)
+        #expect(request("Click Reply then type hello").macCommand == nil)
+        #expect(request("Can you explain how to click Reply?").macCommand == nil)
+        #expect(request("Open it").macCommand == nil)
+        guard case .ask = request("Open it").destination else { Issue.record("Guessed a target"); return }
+    }
+
     @Test func openTheRecentResult() throws {
         for source in [false, true] {
             var history = RecentDictations()

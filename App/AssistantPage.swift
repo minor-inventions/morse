@@ -22,7 +22,11 @@ struct AssistantPage: View {
                         VStack(alignment: .leading, spacing: Look.Space.x8) {
                             Text("Try asking").font(Look.section).accessibilityAddTraits(.isHeader)
                             Text("“Open Calculator.”")
-                            Text("“What’s the shortcut for a screenshot?”")
+                            if model.assistant.selection == nil {
+                                Text("“Find my invoice from last month.”")
+                            } else {
+                                Text("“What’s the shortcut for a screenshot?”")
+                            }
                         }
                         if !model.recent.isPrivate, model.recent.entries.contains(where: \.isAssistant) {
                             Button {
@@ -50,6 +54,8 @@ struct AssistantPage: View {
         Binding(get: { model.assistant.isOn }) { on in
             if !on {
                 model.assistant.pause()
+            } else if model.assistant.macCommandsPaused {
+                model.assistant.brain = .macCommands
             } else if let saved = model.assistant.pausedSelection {
                 resume(saved)
             } else {
@@ -67,7 +73,9 @@ struct AssistantPage: View {
 
     private func modelButton(compact: Bool) -> some View {
         let choice = model.assistant.selection ?? model.assistant.pausedSelection
-        let name = choice.map { model.providers.label(.assistant($0)) } ?? "Assistant settings"
+        let name =
+            choice.map { model.providers.label(.assistant($0)) }
+            ?? (model.assistant.brain == .macCommands ? "Mac commands" : "Assistant settings")
         return Button(action: settings) {
             PaperTrigger(open: false) {
                 HStack(spacing: Look.Space.x6) {
@@ -105,12 +113,7 @@ struct AssistantPage: View {
                     .help("Nothing said in a private chat is saved or remembered")
                 }
             } else if model.assistant.pausedSelection == nil {
-                Text(
-                    model.providers.offersClaudeSetup
-                        ? "Use Claude, ChatGPT or an API key to get started."
-                        : "Use ChatGPT or an API key to get started."
-                )
-                .settingsNote()
+                Text("Choose Mac commands to get started without an account.").settingsNote()
                 Button("Set Up Assistant…", action: settings).morseButton(primary: true)
             }
         }

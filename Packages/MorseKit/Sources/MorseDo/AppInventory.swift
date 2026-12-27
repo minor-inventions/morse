@@ -5,12 +5,20 @@ extension MacWorkspace {
     /// A fresh snapshot per search. The scan runs off the main actor, never in a
     /// background watcher. Regular running apps can also live outside Applications.
     public func installedApps() async -> [InstalledApp] {
+        await inventory(includeMetadata: true)
+    }
+
+    public func matchingApps(_ name: String) async -> [URL] {
+        await inventory(includeMetadata: false).filter { $0.matches(name) }.map(\.url)
+    }
+
+    private func inventory(includeMetadata: Bool) async -> [InstalledApp] {
         let running = await MainActor.run {
             NSWorkspace.shared.runningApplications.compactMap {
                 $0.activationPolicy == .regular ? $0.bundleURL : nil
             }
         }
-        return AppInventory.scan(in: AppInventory.roots, running: running)
+        return AppInventory.scan(in: AppInventory.roots, running: running, includeMetadata: includeMetadata)
     }
 
     /// The names people say for the apps on this Mac, the most recently used last.

@@ -75,6 +75,18 @@ public struct MacExecutor: CommandExecutor {
     public func shows(_ number: Int, on observation: Sight) async throws -> Bool {
         guard let control = observation.control(number) else { return false }
         let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
+        if let request = NamedPress.localRequest {
+            guard let pid = observation.pid, await front() == pid, !(await MacObserver.passwordInFront()),
+                let window = windows.topmost(at: middle), window.pid == pid, !window.isPrivate,
+                window.bounds == observation.windowFrame,
+                let original = observation.handles?.element(number)
+            else { return false }
+            let fresh = try await MacObserver().observeControls()
+            guard fresh.pid == pid, fresh.windowFrame == observation.windowFrame,
+                let match = NamedPress.control(request, on: fresh), match == control,
+                let current = fresh.handles?.element(match.number), CFEqual(original, current)
+            else { return false }
+        }
         guard let window = window(at: middle), window.pid == observation.pid, !window.isPrivate else { return false }
         return try await controls.isOnTop(number, in: observation)
     }

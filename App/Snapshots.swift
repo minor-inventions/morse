@@ -138,6 +138,9 @@ import SwiftUI  // both halves need View; Release builds only have the #else one
             try? await Task.sleep(for: .milliseconds(600))
             save(window, to: folder.appendingPathComponent("settings-assistant-chatgpt.png"))
             model.assistant.cloud = cloud
+            model.assistant.brain = .macCommands
+            try? await Task.sleep(for: .milliseconds(600))
+            save(window, to: folder.appendingPathComponent("settings-assistant-mac.png"))
             model.assistant.brain = brain
 
             let main = window

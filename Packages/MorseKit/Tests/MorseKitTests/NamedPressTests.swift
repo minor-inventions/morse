@@ -181,6 +181,44 @@ import Testing
         func focus(pid: Int32) async -> ScreenReader.Hit? { nil }
     }
 
+    @Test("Local presses need positive evidence twice and never fall through to a planner or driver")
+    func macCommands() async throws {
+        final class Controls: Observer {
+            let captures = Mutex(0)
+            func observe() async throws -> Sight {
+                captures.withLock { $0 += 1 }
+                return NamedPressTests.mail
+            }
+            func observeControls() async throws -> Sight {
+                var sight = NamedPressTests.mail
+                sight.picture = nil
+                return sight
+            }
+        }
+        for (task, hands, expected) in [
+            ("Click Reply", Hands(), [AgentCommand.pressControl(1)]),
+            ("Click Remove", Hands(), []), ("Click Reply", Hands(covered: true), []),
+            ("Click Reply", Hands(shownOnce: true), []), ("Click Reply", Hands(refuses: true), []),
+            ("Click Send", Hands(), []),
+        ] {
+            let observer = Controls()
+            let gate = SafetyGate(decisions: Decisions(model: nil), targets: Nothing())
+            let executor = GatedExecutor(hands, gate: gate) { _ in
+                Issue.record("Unexpected confirmation")
+                return false
+            }
+            let run = AgentRun(task: task, planner: nil, observer: observer, executor: executor)
+            let ending = try await run.run { _ in }
+            if task == "Click Send" {
+                #expect(ending == .done(SendResult.manual.summary))
+            } else if expected.isEmpty {
+                guard case .asked = ending else { Issue.record("No clarification"); continue }
+            }
+            #expect(hands.ran.withLock { $0 } == expected)
+            #expect(observer.captures.withLock { $0 } == 0)
+        }
+    }
+
     @Test("It is pressed after one look, and the planner is never asked")
     func presses() async throws {
         let (hands, planner) = (Hands(), ScriptedPlanner(pieces: ["done\n"]))

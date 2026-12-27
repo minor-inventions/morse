@@ -33,6 +33,43 @@ import Testing
         return result
     }
 
+    @Test("An app or file lookup completes without an observer turn or a provider")
+    func macCommands() async throws {
+        let calculator = URL(fileURLWithPath: "/Applications/Calculator.app")
+        let workspace = FakeWorkspace(apps: ["calculator": calculator])
+        let observer = FixedObserver()
+        let searches = Mutex<[String]>([])
+        for task in ["Open Calculator", "Search my files for receipts", "Open MissingApp"] {
+            let run = AgentRun(
+                task: task, planner: nil, observer: observer, executor: Executor(workspace: workspace),
+                appSearch: AppSearch(workspace: workspace),
+                showFiles: { request in searches.withLock { $0.append(request.text) } })
+            let ending = try await run.run { _ in }
+            if task == "Open MissingApp" {
+                guard case .asked = ending else { Issue.record("Missing app was not clarified"); return }
+            } else {
+                #expect(ending == .done(nil))
+            }
+        }
+        #expect(workspace.opened.withLock { $0 } == [calculator.path])
+        #expect(searches.withLock { $0 } == ["receipts"])
+        #expect(observer.looks.withLock { $0 } == 0)
+    }
+
+    @Test("A running app is not a tie-breaker for two apps with the same name")
+    func duplicateNames() async throws {
+        let first = URL(fileURLWithPath: "/Applications/Example.app")
+        let other = URL(fileURLWithPath: "/Users/test/Applications/Example.app")
+        let workspace = FakeWorkspace(
+            apps: ["example": first],
+            inventory: [InstalledApp(url: first, info: [:], running: true), InstalledApp(url: other, info: [:])])
+        let run = AgentRun(
+            task: "open Example", planner: nil, observer: FixedObserver(), executor: Executor(workspace: workspace),
+            appSearch: AppSearch(workspace: workspace))
+        guard case .asked = try await run.run({ _ in }) else { Issue.record("Did not ask"); return }
+        #expect(workspace.opened.withLock { $0.isEmpty })
+    }
+
     @Test("Claude Code opens the native Code composer, even when the browser is the alternative")
     func claude() async throws {
         let app = URL(fileURLWithPath: "/Applications/Claude.app")

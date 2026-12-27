@@ -16,7 +16,7 @@ extension DoCoordinator {
             log.info("key down")
             let refused = listen()
             guard !mic.recording else {
-                if answeringReview == nil { getReady() } else { refresh() }
+                refresh()
                 return
             }
             answeringReview = nil
@@ -66,7 +66,7 @@ extension DoCoordinator {
     /// Turns the mic on for a new take, or says why it can't (nil and no mic: dictation or
     /// the assistant has it).
     private func listen() -> Refusal? {
-        guard let model, model.phase != .listening, model.phase != .working else { return nil }
+        guard let model, model.assistant.isOn, model.phase != .listening, model.phase != .working else { return nil }
         answeringReview = session.pendingReview?.id
         if answeringReview == nil {
             clearForRequest(model)
@@ -81,7 +81,6 @@ extension DoCoordinator {
             if model.micAccess == .notAsked { Task { await model.askForMic() } }
             return Refusal("Allow the microphone in System Settings")
         }
-        if answeringReview == nil, let refused = ready(model, computer: false) { return refused }
         var source: any AudioSource = Microphone()
         #if DEBUG || LIVE_TEST
             if let played = model.takeLiveTestFeed() {
