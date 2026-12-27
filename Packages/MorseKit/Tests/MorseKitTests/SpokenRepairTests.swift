@@ -61,6 +61,11 @@ import Testing
                 "Send it now. Move the call to Wednesday morning."
             ),
             ("Move the launch to May, no, June for the conference.", "Move the launch to June for the conference."),
+            ("Invite five, no, six people to the review.", "Invite six people to the review."),
+            ("Invite five. No, six people.", "Invite six people."),
+            ("Invite five, no, six people after lunch.", "Invite six people after lunch."),
+            ("Send it to John, no, to Jane.", "Send it to Jane."),
+            ("Check with May, no, June.", "Check with June."),
             ("Invite five, no, six people.", "Invite six people."),
             ("Invite 5, no, 6 people.", "Invite 6 people."),
             ("Start with Five, no, Six boxes.", "Start with Six boxes."),
@@ -136,8 +141,18 @@ import Testing
     }
 
     @Test(
-        "A new clause is not a replacement recipient",
+        "A new clause must survive a nearby correction cue",
         arguments: [
+            ("Invite five people. No, six people are coming.", "Invite six people are coming."),
+            ("Invite five guests, no, six guests will join.", "Invite six guests will join."),
+            ("Invite five. No, six people are already coming.", "Invite six people are already coming."),
+            ("Invite 5, no, 6 people confirmed.", "Invite 6 people confirmed."),
+            ("Invite five. No, six guests have confirmed.", "Invite six guests have confirmed."),
+            ("Check with May. No, June at work disagrees.", "Check with June at work disagrees."),
+            ("Check with May. No, June and I will handle it.", "Check with June and I will handle it."),
+            ("Coordinate with May, no, June and Sam will call.", "Coordinate with June and Sam will call."),
+            ("Send it to John, no, to Jane and I will call him.", "Send it to Jane and I will call him."),
+            ("Send it to John. No, to Jane and I will call him.", "Send it to Jane and I will call him."),
             ("Text John. No, Jane and I will call him instead.", "Text Jane and I will call him instead."),
             ("Message John, no, Jane and Sam will call instead.", "Message Jane and Sam will call instead."),
             ("Text John. No, Jane at work will handle it.", "Text Jane at work will handle it."),

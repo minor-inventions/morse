@@ -77,8 +77,10 @@ extension MeaningGuard {
             // Punctuation alone cannot prove that the removed words are one
             // alternative. For a literal repair, compare its entire result.
             let normalized = said.replacingCharacters(in: cue, with: "no")
-            if let edit = SpokenRepair.apply(normalized) {
-                return CleanupGate.content(in: edit.text) == reply
+            switch SpokenRepair.resolve(normalized) {
+            case .repaired(let edit): return CleanupGate.content(in: edit.text) == reply
+            case .unsafe: return false
+            case .unmatched: break
             }
             // A combined cue can follow an answer ("a refund, no, I mean we ...").
             // Only the literal rules above can verify such a correction.
@@ -87,8 +89,21 @@ extension MeaningGuard {
             guard length <= after.count else { return false }
             // Allow a changed value in the same frame ("at 3" / "at 4",
             // "the second paragraph" / "the third paragraph", "use --debug").
-            if length > 1, zip(old, new).count(where: { $0 != $1 }) == 1 { return true }
-            return length == 1 && !numbers(in: old.joined()).isEmpty && !numbers(in: new.joined()).isEmpty
+            if length > 1, zip(old, new).count(where: { $0 != $1 }) == 1 {
+                // Repeating a unit ("five guests, no, six guests") doesn't
+                // authorize appending a predicate ("six guests will join").
+                let rest = after.dropFirst(length)
+                return rest.isEmpty || SpokenRepair.endsPhrase(Substring(" " + rest.joined(separator: " ")))
+            }
+            guard length == 1, !numbers(in: old.joined()).isEmpty, !numbers(in: new.joined()).isEmpty else {
+                return false
+            }
+            // The number alone cannot vouch for an arbitrary following clause.
+            guard
+                let value = said[cue.upperBound...].prefixMatch(
+                    of: #/(?i)[,\s]*(?:(?:it['’]s|make it)\s+)?[^\s,]+/#)
+            else { return false }
+            return SpokenRepair.endsCount(said[value.range.upperBound...])
         }
         return false
     }
@@ -100,7 +115,7 @@ extension MeaningGuard {
     ) -> Bool {
         guard let prior = said[..<cue.lowerBound].firstMatch(of: #/\b(\p{Lu}\p{Ll}+(?:\s+\p{Lu}\p{Ll}+){0,3}),\s*$/#),
             let next = said[cue.upperBound...].prefixMatch(of: #/,?\s*(\p{Lu}\p{Ll}+)\b/#),
-            next.1.lowercased() == new.first, SpokenRepair.endsName(said[next.range.upperBound...])
+            next.1.lowercased() == new.first, SpokenRepair.endsPhrase(said[next.range.upperBound...])
         else { return false }
         let name = prior.1.split(whereSeparator: \.isWhitespace).suffix(old.count)
         return name.map { $0.lowercased() }.elementsEqual(old)

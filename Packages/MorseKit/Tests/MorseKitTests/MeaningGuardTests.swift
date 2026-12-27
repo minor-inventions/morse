@@ -110,6 +110,7 @@ private struct Replies: Cleanup {
     @Test(
         "Both cleanup paths accept explicit substitutions",
         arguments: [
+            ("Invite five guests, no, six guests after lunch.", "Invite six guests after lunch."),
             ("Send it to New York, no, Paris.", "Send it to Paris."),
             ("Stop. New York, no, Paris.", "Stop. Paris."),
             ("I said yes to coffee and booked Monday, no, Tuesday.", "I said yes to coffee and booked Tuesday."),

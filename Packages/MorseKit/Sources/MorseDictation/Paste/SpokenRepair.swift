@@ -20,13 +20,13 @@ enum SpokenRepair {
     private static let amount = #"(?:(?:\$|£|€)?\d[\d,.:]*\d|(?:\$|£|€)?\d|"# + number + ")(?: " + number + "){0,4}"
     private static let end =
         #"(?=[.!?]?$|, | (?:morning|evening|afternoon|at|on|by|for|before|after|and|to|in|please|boxes|people|seconds|minutes|dollars)\b)"#
-    private enum Kind { case literal, name, calendar }
+    private enum Kind { case literal, name, calendar, count }
 
     private static let patterns: [(Kind, NSRegularExpression)] = {
         let name = #"(?-i:\p{Lu}\p{Ll}{1,30})"#
         let month = "(?:january|february|march|april|may|june|july|august|september|october|november|december)"
         let rules: [(Kind, String)] = [
-            (.literal, #"\bto ([a-z]+)[, .]+(?:no|sorry|i mean)[, .]+to ([a-z]+)"# + end),
+            (.calendar, #"\bto ("# + day + "|" + month + ")" + cue + "to (" + day + "|" + month + ")" + end),
             (
                 .literal,
                 #"\b(in (?:the|my) [a-z]+ (?:drive|folder))"# + cue + #"(in (?:the|my) [a-z]+ (?:drive|folder))"# + end
@@ -43,12 +43,13 @@ enum SpokenRepair {
                     + end
             ),
             (.calendar, #"\b("# + day + ")" + cue + #"(?:on |for )?("# + day + ")" + end),
-            (.literal, #"(?<![\w$£€.,:])("# + amount + ")" + cue + #"(?:at |to |the )?("# + amount + ")" + end),
+            (.count, #"(?<![\w$£€.,:])("# + amount + ")" + cue + #"(?:at |to |the )?("# + amount + ")" + end),
             (
-                .literal,
+                .count,
                 #"(?<![\w$£€.,:])("# + amount + #" (seconds|minutes|hours|dollars))"# + cue + "(" + amount + #" \2)"#
                     + end
             ),
+            (.name, #"\bto ([a-z]+)[, .]+(?:no|sorry|i mean)[, .]+to ([a-z]+)"# + end),
             (
                 .name,
                 #"\b(?:to|invite|ask|call|email|text|message|with|copy|tell) ("# + name + ")" + cue + "(?:to )?(" + name
@@ -67,46 +68,71 @@ enum SpokenRepair {
         return rules.map { ($0.0, try! NSRegularExpression(pattern: $0.1, options: .caseInsensitive)) }
     }()
 
-    /// Counts and other literal matches never name a recipient. A calendar
-    /// match can still be a name in "Text May" or "Send a message to May".
-    private static func isRecipient(_ kind: Kind, prefix: String, hasNo: Bool) -> Bool {
+    /// Check the rest of the phrase, not just the next word. In particular,
+    /// "June and I" is a subject even when May and June matched as months.
+    private static func endsAlternative(_ kind: Kind, _ suffix: Substring) -> Bool {
         switch kind {
         case .literal:
-            return false
+            return true
         case .name:
-            return hasNo || !prefix.contains(#/(?i)\b(?:to|with)\s+$/#)
+            return endsPhrase(suffix)
         case .calendar:
-            // "Move the call to Tuesday" uses call as a noun. Only look
-            // for indirect recipients within the current action.
-            guard let clause = prefix.split(whereSeparator: { ".,!?;".contains($0) }).last else { return false }
-            let words = clause.lowercased().split(whereSeparator: { !$0.isLetter })
-            guard let lead = words.last else { return false }
-            if lead == "to" || lead == "with" {
-                let action = words.dropLast().reversed().prefix { !["and", "but", "then"].contains($0) }
-                return action.contains { ["send", "reply", "forward", "write", "share", "talk", "speak"].contains($0) }
+            if endsPhrase(suffix) { return true }
+            if suffix.prefixMatch(of: #/(?i) (?:morning|afternoon|evening)(?:[.!?](?=\s|$)|$)/#) != nil {
+                return true
             }
-            return ["text", "message", "email", "call", "ask", "tell", "copy", "invite"].contains(lead)
+            // A longer time must start with a clock value, not "at work ...".
+            guard
+                let time = suffix.prefixMatch(
+                    of:
+                        #/(?i) at ([\w:]+)(?: (?:thirty|fifteen|forty five|am|pm))?(?: tomorrow| today)?(?:[.!?](?=\s|$)|$)/#
+                )
+            else { return false }
+            return !MeaningGuard.numbers(in: String(time.1)).isEmpty
+        case .count:
+            return endsCount(suffix)
         }
     }
 
-    /// A single corrected recipient can end the sentence or have a short
+    /// Consume the unit, then check the remaining words. "Six people" and
+    /// "six people after lunch" are complete, "six people are coming" isn't.
+    static func endsCount(_ suffix: Substring) -> Bool {
+        let unit = suffix.prefixMatch(of: #/(?i) (?:people|boxes(?: of [\w-]+)?|seconds|minutes|hours|dollars)\b/#)
+        let remainder = unit.map { suffix[$0.range.upperBound...] } ?? suffix
+        return endsPhrase(remainder) || remainder.wholeMatch(of: #/(?: --?[\w-]+)+[.!?]?/#) != nil
+    }
+
+    /// A replacement can end the sentence or have a short
     /// modifier. "Jane and I will call" starts a clause of its own.
-    static func endsName(_ suffix: Substring) -> Bool {
+    static func endsPhrase(_ suffix: Substring) -> Bool {
         suffix.prefixMatch(
-            of: #/(?i)(?:,?\s+please|\s+(?:at|on|by|before|after)\s+[\w:]+)?(?:[.!?](?=\s|$)|$)/#
+            of: #/(?i)(?:,?\s+please|\s+(?:at|on|by|before|after|in|for|to)\s+(?:the )?[\w:]+)?(?:[.!?](?=\s|$)|$)/#
         ) != nil
     }
 
+    /// Cleanup may verify an unfamiliar edit independently, but must never
+    /// override a recognized correction whose continuation is unsafe.
+    enum Resolution {
+        case unmatched
+        case unsafe
+        case repaired(Edit)
+    }
+
     static func apply(_ input: String) -> Edit? {
+        guard case .repaired(let edit) = resolve(input) else { return nil }
+        return edit
+    }
+
+    static func resolve(_ input: String) -> Resolution {
         guard input.utf16.count <= 2000, !input.contains(where: \.isNewline),
             !input.contains("“"), !input.contains("\""), !input.contains("‘")
-        else { return nil }
-        if let edit = spelling(input) { return edit }
+        else { return .unsafe }
+        if let edit = spelling(input) { return .repaired(edit) }
         guard
             input.range(
                 of: #"\b(?:no|sorry|actually|mean(?:t)?|rather|make|scratch)\b"#,
                 options: [.regularExpression, .caseInsensitive]) != nil
-        else { return nil }
+        else { return .unmatched }
         let all = NSRange(input.startIndex..., in: input)
         for (kind, regex) in patterns {
             guard let match = regex.firstMatch(in: input, range: all),
@@ -124,29 +150,34 @@ enum SpokenRepair {
             }
             guard MeaningGuard.negations(in: original) == 0, MeaningGuard.negations(in: replacement) == 0,
                 original.caseInsensitiveCompare(replacement) != .orderedSame
-            else { return nil }
+            else { return .unsafe }
             // Don't split a larger amount or discard its currency or magnitude.
             if !MeaningGuard.numbers(in: original).isEmpty {
                 if let prior = prefix.split(separator: " ").last,
                     !MeaningGuard.numbers(in: String(prior)).isEmpty
                 {
-                    return nil
+                    return .unsafe
                 }
                 for unit in ["$", "€", "£", "thousand", "million", "billion"]
-                where original.lowercased().contains(unit) && !replacement.lowercased().contains(unit) { return nil }
+                where original.lowercased().contains(unit) && !replacement.lowercased().contains(unit) {
+                    return .unsafe
+                }
             }
-            if isRecipient(kind, prefix: prefix, hasNo: no != nil), !endsName(input[new.upperBound...]) {
-                return nil
+            // A new sentence can also follow "sorry" or "actually". Keep
+            // the existing comma aside in "I mean Priya, she owns that page".
+            let continuation = input[new.upperBound...]
+            if no != nil || !continuation.hasPrefix(",") {
+                guard endsAlternative(kind, continuation) else { return .unsafe }
             }
             let suffix = String(input[new.upperBound...])
             if suffix.range(of: #"^, (?:no|actually|sorry|i mean)\b"#, options: [.regularExpression, .caseInsensitive])
                 != nil
             {
-                return nil
+                return .unsafe
             }
-            return Edit(draft: prefix + original + suffix, text: prefix + replacement + suffix)
+            return .repaired(Edit(draft: prefix + original + suffix, text: prefix + replacement + suffix))
         }
-        return nil
+        return .unmatched
     }
 
     private static let letters = try! NSRegularExpression(
