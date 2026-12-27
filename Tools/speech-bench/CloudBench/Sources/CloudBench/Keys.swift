@@ -90,8 +90,15 @@ public struct CloudFailure: Error, CustomStringConvertible, Sendable {
 
     /// An HTTP error reply: status, and what the server said about it.
     public init(provider: String, status: Int, body: Data) {
-        let text = String(decoding: body.prefix(600), as: UTF8.self)
-            .replacingOccurrences(of: "\n", with: " ")
+        // streamLines retains at most 2,000 bytes. At that size the body may end
+        // midway through a key, so never quote it. Scrub complete replies before clipping.
+        let text: String
+        if body.count >= 2000 {
+            text = "[body omitted]"
+        } else {
+            text = Redaction.scrub(String(decoding: body, as: UTF8.self))
+                .replacingOccurrences(of: "\n", with: " ")
+        }
         let hint =
             switch status {
             case 401, 403: " (check the key, and that the plan includes this model)"
