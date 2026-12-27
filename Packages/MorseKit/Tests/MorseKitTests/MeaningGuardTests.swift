@@ -108,6 +108,26 @@ private struct Replies: Cleanup {
 
 @Suite struct MeaningGuardPipelineTests {
     @Test(
+        "Both cleanup paths accept explicit substitutions",
+        arguments: [
+            ("Send it to New York, no, Paris.", "Send it to Paris."),
+            ("Stop. New York, no, Paris.", "Stop. Paris."),
+            ("I said yes to coffee and booked Monday, no, Tuesday.", "I said yes to coffee and booked Tuesday."),
+            ("Meet Monday, no, I mean Tuesday.", "Meet Tuesday."),
+            (
+                "Don’t scratch that. Leave it alone. Meet Monday, no, Tuesday.",
+                "Don’t scratch that. Leave it alone. Meet Tuesday."
+            ),
+        ])
+    func explicitSubstitutions(said: String, cleaned: String) async throws {
+        #expect(CleanupGate.keepsLocalContent(from: said, to: cleaned))
+        let result = try await Pipeline(
+            speech: FixedSpeech(text: said), cleanup: Replies(reply: cleaned), skipsCleanText: false
+        ).run(testTone, context: Context(), mode: .clean)
+        #expect(result.outcome == .paste(cleaned))
+    }
+
+    @Test(
         "A correction cannot authorize rewriting a different refusal",
         arguments: [
             (
@@ -118,6 +138,14 @@ private struct Replies: Cleanup {
                 "We can start now. No overtime. Accept no substitutions.",
                 "We can start now. No overtime. Accept substitutions."
             ),
+            (
+                "Don’t scratch that. Leave it alone. Use the old template, actually the new template.",
+                "Leave it alone. Use the old template, actually the new template."
+            ),
+            ("Stop. New York, no, Paris.", "Paris."),
+            ("Don’t scratch that. Leave it alone.", "Leave it alone."),
+            ("I never mind waiting. Come tomorrow.", "Waiting. Come tomorrow."),
+            ("Don't deploy. Meet Monday, no, I mean Tuesday.", "Meet Tuesday."),
             ("Say no to spam. Email John, no, James.", "Don't call Sam. Email James."),
             ("Meet Monday, no, Tuesday. No calls on Friday.", "Meet Tuesday. Calls on Friday."),
             ("The answer is no, and meet Monday, actually Tuesday.", "The answer is yes, and meet Tuesday."),

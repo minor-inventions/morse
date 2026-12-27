@@ -18,6 +18,7 @@ import Testing
         ("Let's meet at three, no, four thirty.", "Let's meet at four thirty."),
         ("The budget is fifteen thousand, actually fifty thousand.", "The budget is fifty thousand."),
         ("Book the flight for Monday. Scratch that, book the flight for Tuesday.", "Book the flight for Tuesday."),
+        ("I said yes to coffee and booked Monday, no, Tuesday.", "I said yes to coffee and booked Tuesday."),
         ("Meet Tuesday, no, on Wednesday at ten.", "Meet Wednesday at ten."),
         ("Order twelve, no, twenty boxes of paper.", "Order twenty boxes of paper."),
         ("Send the draft to Priya, no, to Marcus before lunch.", "Send the draft to Marcus before lunch."),
@@ -81,6 +82,7 @@ import Testing
     }
 
     @Test(arguments: [
+        ("I said yes to coffee, no, to tea.", "I said yes to tea."),
         ("I said yes to coffee, no to tea.", "I said yes to tea."),
         ("Say no to spam, no to scams.", "Say no to scams."),
         ("I can work Monday. No Tuesday for me.", "I can work Tuesday for me."),

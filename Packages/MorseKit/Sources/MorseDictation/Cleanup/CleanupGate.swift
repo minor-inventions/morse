@@ -50,34 +50,34 @@ public enum CleanupGate {
     /// took back. Accept punctuation, filler and repetition edits. For corrections
     /// require the actual replacement in order, including everything said after it.
     /// This only checks a proposed edit. It never writes or sends a transcript.
-    package static func keepsLocalContent(from said: String, to reply: String) -> Bool {
+    package static func keepsLocalContent(from said: String, to reply: String, requireRetraction: Bool = false) -> Bool
+    {
         let words = Word.split(said)
         let proposed = content(Word.split(reply))
         guard !proposed.isEmpty else { return false }
-        if content(words) == proposed { return true }
+        if !requireRetraction, content(words) == proposed { return true }
         guard let pivot = words.indices.last(where: { At(words: words, index: $0).isCorrection }) else {
             return false
         }
-        return keeps(words, correctedAt: pivot, as: proposed)
+        let marker = At(words: words, index: pivot)
+        if requireRetraction, !At.wholeClause.contains(where: marker.starts) { return false }
+        // "No, I mean" is one correction, even though both parts signal a retry.
+        let combined =
+            marker.word(-1) == "no" && marker.word.before != .stop
+            && (marker.starts("i mean") || marker.starts("i meant"))
+        return keeps(words, correctedAt: combined ? pivot - 1 : pivot, as: proposed)
     }
 
     static func content(in text: String) -> [String] {
         content(Word.split(text))
     }
 
-    /// Only the actual take-back can retract a negative clause.
-    static func verifiesRetraction(from said: String, to reply: String) -> Bool {
-        let words = Word.split(said)
-        guard
-            let pivot = words.indices.last(where: { At.wholeClause.contains(where: At(words: words, index: $0).starts) }
-            )
-        else { return false }
-        return keeps(words, correctedAt: pivot, as: content(in: reply))
-    }
-
     private static func keeps(_ words: [Word], correctedAt pivot: Int, as proposed: [String]) -> Bool {
         let marker = At(words: words, index: pivot)
         let phrase = (At.takeBacks + ["i mean"]).first(where: marker.starts)
+        let wholeClause = phrase.map(At.wholeClause.contains) == true
+        // "Don't scratch that" and "I never mind waiting" are ordinary clauses.
+        if wholeClause, marker.word.before == .none || marker.after(1) == .none { return false }
         let skip = marker.isRestart ? 0 : (phrase?.split(separator: " ").count ?? 1)
         // Even a full restart only replaces the immediately preceding clause.
         let fixed = content(Array(words.prefix(marker.previousClause.lowerBound)))
@@ -116,7 +116,6 @@ public enum CleanupGate {
             }
             // A "don't" kept from a clause taken back whole, said again ("send it, no, send it
             // later") or right before the replacement ("don't ever merge it, no, revert it") reverses it.
-            let wholeClause = phrase.map(At.wholeClause.contains) == true
             let last = kept.reversed().first { !At.adverbs.contains($0) }
             if MeaningGuard.negations(in: kept.joined(separator: " ")) > 0,
                 wholeClause || replacement.starts(with: dropped.prefix(2))
@@ -127,7 +126,9 @@ public enum CleanupGate {
             if wholeClause, retained.elementsEqual(fixed) { return !dropped.isEmpty }
             // A short substitution may replace “at 3” with “at 4”: no more words than the correction
             // says before its first pause ("I mean Priya, she…" is one), and no negation.
-            let bound = min(replacement.count, head(skipping: after.count - replacement.count))
+            // A delimited "no" may replace a longer name ("New York, no, Paris").
+            let explicit = marker.word.text == "no" && marker.word.before == .comma && marker.word.after == .comma
+            let bound = explicit ? 4 : min(replacement.count, head(skipping: after.count - replacement.count))
             return (1...4).contains(dropped.count) && dropped.count <= bound
                 && MeaningGuard.negations(in: dropped.joined(separator: " ")) == 0
         }
@@ -303,7 +304,7 @@ private struct At {
     static let takeBacks = [
         "scratch that", "strike that", "never mind", "or rather", "i meant", "what i meant", "make that",
         "let me rephrase", "start over", "start again", "let me restart", "no wait", "oh wait", "or actually",
-        "no sorry", "sorry i mean", "correction",
+        "no sorry", "no i mean", "no i meant", "sorry i mean", "correction",
     ]
 
     /// Take-backs that drop the whole clause before them, not just its last words.

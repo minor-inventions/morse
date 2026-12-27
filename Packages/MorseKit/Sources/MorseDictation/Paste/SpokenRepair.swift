@@ -58,10 +58,14 @@ enum SpokenRepair {
                 let new = Range(match.range(at: match.numberOfRanges - 1), in: input)
             else { continue }
             let gap = input[old.upperBound..<new.lowerBound]
-            if let no = gap.firstMatch(of: #/(?i)\bno\b/#), !MeaningGuard.correctionNo(in: input, at: no.range) {
-                continue
-            }
             let original = String(input[old])
+            let prefix = String(input[..<old.lowerBound])
+            if let no = gap.firstMatch(of: #/(?i)\bno\b/#) {
+                guard MeaningGuard.correctionNo(in: input, at: no.range),
+                    !MeaningGuard.contrastsAnswer(
+                        prefix: CleanupGate.content(in: prefix)[...], old: original.lowercased())
+                else { continue }
+            }
             var replacement = String(input[new])
             if old.lowerBound == input.startIndex, original.first?.isUppercase == true {
                 replacement = replacement.prefix(1).uppercased() + replacement.dropFirst()
@@ -69,7 +73,6 @@ enum SpokenRepair {
             guard MeaningGuard.negations(in: original) == 0, MeaningGuard.negations(in: replacement) == 0,
                 original.caseInsensitiveCompare(replacement) != .orderedSame
             else { return nil }
-            let prefix = String(input[..<old.lowerBound])
             // Don't split a larger amount or discard its currency or magnitude.
             if !MeaningGuard.numbers(in: original).isEmpty {
                 if let prior = prefix.split(separator: " ").last,

@@ -162,19 +162,26 @@ public enum MeaningGuard {
         let after = text[range.upperBound...].drop(while: \.isWhitespace)
         guard let prior = before.first, let next = after.first else { return false }
         if next != ",", ".!?".contains(prior) || after.prefix(while: \.isLetter).lowercased() == "to" { return false }
-        let clause = before.drop(while: { $0 == "," }).prefix(while: { !",.!?".contains($0) }).reversed()
-        return !String(clause).contains(#/(?i)\b(?:yes|no)\s+to\b/#)
+        return true
+    }
+
+    /// Only a contrast governing the actual alternative matters. An earlier
+    /// "yes to coffee" doesn't govern "booked Monday, no, Tuesday".
+    static func contrastsAnswer(prefix: ArraySlice<String>, old: String?) -> Bool {
+        let answer = old == "to" ? prefix.last : (prefix.last == "to" ? prefix.dropLast().last : nil)
+        return answer == "yes" || answer == "no"
     }
 
     /// Verify one replacement. Everything before the old words and from the new
     /// words onward must survive, including refusals in either direction.
     private static func keptNegations(from said: String, to cleaned: String, dropped: Int) -> Bool {
         if said.contains(#/(?i)\b(?:scratch that|never mind)\b/#),
-            CleanupGate.verifiesRetraction(from: said, to: cleaned)
+            CleanupGate.keepsLocalContent(from: said, to: cleaned, requireRetraction: true)
         {
             return true
         }
-        let cues = said.matches(of: #/(?i)\b(?:no(?:[,\s]+no)*|i mean(?:t)?|sorry|actually|or rather|make that)\b/#)
+        let cues = said.matches(
+            of: #/(?i)\b(?:no(?:[,\s]+no)*(?:[,\s]+i mean(?:t)?)?|i mean(?:t)?|sorry|actually|or rather|make that)\b/#)
         let reply = CleanupGate.content(in: cleaned)
         // A refusal can follow the actual correction. Bound the number of
         // candidates so validation stays linear on a long dictation.
@@ -186,7 +193,8 @@ public enum MeaningGuard {
     private static func verifiesReplacement(
         in said: String, at cue: Range<String.Index>, reply: [String], dropped: Int
     ) -> Bool {
-        let no = said[cue].lowercased().hasPrefix("no")
+        let marker = said[cue].lowercased()
+        let no = marker.hasPrefix("no")
         if no, !correctionNo(in: said, at: cue) { return false }
         let before = CleanupGate.content(in: String(said[..<cue.lowerBound]))
         var after = CleanupGate.content(in: String(said[cue.upperBound...]))[...]
@@ -194,7 +202,7 @@ public enum MeaningGuard {
         if after.starts(with: ["make", "it"]) { after = after.dropFirst(2) }
         guard !after.isEmpty, !before.isEmpty, reply.suffix(after.count).elementsEqual(after) else { return false }
         let retained = reply.dropLast(after.count)
-        for length in 1...min(4, before.count, after.count) {
+        for length in 1...min(4, before.count) {
             let prefix = before.dropLast(length)
             // Allow joining words like "read me" → "README" away from a refusal.
             guard
@@ -202,6 +210,14 @@ public enum MeaningGuard {
                     || (prefix.joined() == retained.joined() && negations(in: prefix.joined(separator: " ")) == 0)
             else { continue }
             let old = before.suffix(length)
+            // A shorter alternative can take back several words, but cannot
+            // reach across a pause into an earlier instruction.
+            if length > 1, let pause = said[..<cue.lowerBound].matches(of: #/[,.!?]\s+(?=\S)/#).last,
+                !prefix.starts(with: CleanupGate.content(in: String(said[..<pause.range.lowerBound])))
+            {
+                return false
+            }
+            if no, contrastsAnswer(prefix: prefix, old: old.first) { return false }
             let new = after.prefix(length)
             guard !old.elementsEqual(new) else { return false }
             if old.first == "without", new.first == "with", old.dropFirst().elementsEqual(new.dropFirst()) {
@@ -212,8 +228,10 @@ public enum MeaningGuard {
             // or "the second paragraph no the third paragraph".
             let paused =
                 said[..<cue.lowerBound].last(where: { !$0.isWhitespace }) == ","
-                && said[cue.upperBound...].first(where: { !$0.isWhitespace }) == ","
-            if paused || (length > 1 && old.last == new.last)
+                && (marker.contains("i mean") || said[cue.upperBound...].first(where: { !$0.isWhitespace }) == ",")
+            if paused { return true }
+            guard length <= after.count else { return false }
+            if (length > 1 && old.last == new.last)
                 || (!numbers(in: old.joined(separator: " ")).isEmpty
                     && !numbers(in: new.joined(separator: " ")).isEmpty)
             {
