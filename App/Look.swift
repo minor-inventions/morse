@@ -267,7 +267,6 @@ enum Look {
     static let sidebarWidth: CGFloat = 200
     /// The weekly column on Dictation.
     static let panelWidth: CGFloat = 240
-    static let headerHeight: CGFloat = 30
     static let pageWidth: CGFloat = 680
     static let formMargin: CGFloat = Space.x20
     static let setupWidth: CGFloat = 960
