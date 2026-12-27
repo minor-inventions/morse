@@ -24,6 +24,7 @@ struct IdleEyes: NSViewRepresentable {
     /// Hands each change to the idle Morse to the eyes, past SwiftUI.
     /// Its state is the main actor's; only handing it around crosses.
     final class Feed: @unchecked Sendable {
+        // @unchecked: every property and method is @MainActor; only the reference crosses.
         @MainActor fileprivate weak var view: Eyes?
         @MainActor private(set) var idle = IdleMorse()
 

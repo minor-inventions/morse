@@ -52,7 +52,7 @@ final class PillPanel {
     }
     private var observers: [NSObjectProtocol] = []
     /// Looks how long since any input, to put the idle Morse to sleep and wake it.
-    private var idleCheck: Task<Void, Never>?
+    var idleCheck: Task<Void, Never>?
     private var mouse: [Any] = []
     /// The next change to idle is because the text was just pasted.
     private var landNext = false
@@ -142,21 +142,7 @@ final class PillPanel {
             center.addObserver(
                 forName: NSWindow.didResignKeyNotification, object: window, queue: .main, using: closes)
         }
-        // The idle Morse sleeps while the screen is locked. Names only: nothing else is read.
-        let locks = DistributedNotificationCenter.default()
-        for (name, on) in [("com.apple.screenIsLocked", true), ("com.apple.screenIsUnlocked", false)] {
-            observers.append(
-                locks.addObserver(forName: Notification.Name(name), object: nil, queue: .main) { [weak self] _ in
-                    MainActor.assumeIsolated { self?.screenLocked(on) }
-                })
-        }
-        #if DEBUG
-            // `MORSE_IDLE_SLEEP=8`: asleep after 8 seconds, to see it without waiting.
-            if let after = ProcessInfo.processInfo.environment["MORSE_IDLE_SLEEP"].flatMap(TimeInterval.init) {
-                model.idle.sleepAfter = after
-            }
-        #endif
-        watchIdle()
+        observers += watchIdle()
         observers += [
             center.addObserver(
                 forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main, using: replace),
@@ -250,13 +236,6 @@ final class PillPanel {
             apply(move, stage)
             place()
         }
-    }
-
-    private var reduceMotion: Bool {
-        #if DEBUG
-            if let reduceOverride { return reduceOverride }
-        #endif
-        return NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 
     #if DEBUG
@@ -360,7 +339,7 @@ final class PillPanel {
         #else
             let mouse = NSEvent.mouseLocation
         #endif
-        aimEyes(mouse, moved: moved)
+        aimEyes(mouse, head: model.atTop ? notch?.idleHead : nil, moved: moved)
         let inside = model.atTop ? notch?.clickArea?.contains(mouse) == true : bottom.contains(mouse)
         let over = inside || overTypingStep(mouse)
         if model.atTop, notch?.face?.opens == true {
@@ -376,51 +355,6 @@ final class PillPanel {
             if hoverOverride != nil { return }
         #endif
         setHovering(over)
-    }
-
-    /// The idle Morse's eyes follow a pointer near its tab. A move is input, so it wakes it;
-    /// anything else that looks again only aims the eyes.
-    private func aimEyes(_ mouse: CGPoint, moved: Bool) {
-        guard moved || !model.idle.asleep else { return }
-        let head = model.atTop ? notch?.idleHead : nil
-        changeIdle { idle in
-            guard let head else { return idle.look(at: nil, head: .zero) }
-            return idle.look(at: mouse, head: head)
-        }
-    }
-
-    /// Changes the idle Morse, and only tells the view when what it draws changed.
-    private func changeIdle(_ change: (inout IdleMorse) -> Bool) {
-        var idle = model.idle
-        let reduced = reduceMotion
-        let changed = change(&idle) || idle.reduceMotion != reduced
-        idle.reduceMotion = reduced
-        if changed { model.idle = idle }
-    }
-
-    private func screenLocked(_ on: Bool) {
-        changeIdle { $0.lock(on, at: ProcessInfo.processInfo.systemUptime) }
-        watchIdle()
-    }
-
-    /// Asleep after `IdleMorse.Tuning.sleepAfter` without input: one look when that time could
-    /// be up, and four a second while asleep, to wake at the first input. Only how long since
-    /// the last input, of any kind, is read; never what it was.
-    private func watchIdle() {
-        idleCheck?.cancel()
-        idleCheck = Task { [weak self] in
-            while !Task.isCancelled {
-                guard let wait = self?.checkIdle() else { return }
-                do { try await Task.sleep(for: .seconds(wait)) } catch { return }
-            }
-        }
-    }
-
-    private func checkIdle() -> TimeInterval {
-        let any = CGEventType(rawValue: ~0) ?? .null
-        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: any)
-        changeIdle { $0.check(idleFor: idle, at: ProcessInfo.processInfo.systemUptime) }
-        return model.idle.nextCheck(idleFor: idle)
     }
 
     /// The resting notch is the camera, on the way to the menu bar's icons, so it opens only
