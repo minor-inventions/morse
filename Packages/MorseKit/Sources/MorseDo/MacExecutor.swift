@@ -110,6 +110,14 @@ public struct MacExecutor: CommandExecutor {
         case .pressControl(let number):
             let control = try Self.control(number, observation)
             if try await controls.press(number, in: observation) {
+                // Its menu isn't on the planner's list: closed again, with its options told instead.
+                if input.reachesBehind, AccessibilityControls.opensMenu(control),
+                    let options = try await controls.options(number, in: observation)
+                {
+                    throw StepRefusal(
+                        "#\(number) opens a menu: pick from it with choose #\(number) \"option\". "
+                            + AccessibilityControls.offer(options))
+                }
                 return "pressed #\(number)"
             }
             // Some controls (many web links) don't take AXPress: click their middle instead,
@@ -132,6 +140,9 @@ public struct MacExecutor: CommandExecutor {
             guard !control.secure else { throw StepRefusal("#\(number) is a password field: the user types those") }
             try await controls.focus(number, in: observation)
             return "focused #\(number)"
+        case .choose(let number, let option):
+            try await controls.choose(number, option, in: observation)
+            return "chose from #\(number)"
         case .typeInto(let number, let text):
             return try await type(text, into: number, on: observation)
         case .open(let target):

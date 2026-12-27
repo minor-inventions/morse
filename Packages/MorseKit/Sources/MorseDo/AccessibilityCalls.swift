@@ -53,6 +53,11 @@ struct AccessibilityCalls: Sendable {
     }
     /// Whether a click at the point, in the app with this pid, would press something else.
     var covered: @Sendable (AXUIElement, CGPoint, Int32) -> Bool = { ScreenReader.covered($0, at: $1, pid: $2) }
+    var menu: @Sendable (AXUIElement) -> AXUIElement? = { ScreenReader.openMenu(of: $0) }
+    var options: @Sendable (AXUIElement) -> [(item: AXUIElement, name: String)] = { ScreenReader.options(of: $0) }
+    var isWeb: @Sendable (AXUIElement) -> Bool = { ScreenReader.isWeb($0) }
+    /// Asks the control's app to describe itself in full.
+    var describe: @Sendable (AXUIElement) -> Void = { ScreenReader.describeFully($0) }
     var perform: @Sendable (AXUIElement, String) -> AXError = { AXUIElementPerformAction($0, $1 as CFString) }
     /// Paces the reads that look for an uncertain write.
     var clock: any Sleeper = RealSleeper()

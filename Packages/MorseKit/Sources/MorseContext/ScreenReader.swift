@@ -38,6 +38,16 @@ public enum ScreenReader {
         AXUIElementCopyAttributeValue(app, kAXRoleAttribute as CFString, &role)
     }
 
+    /// Has the app `element` is in describe its pages in full, as for VoiceOver: until then Chrome leaves out
+    /// what a pop-up can do. It answers that it can't, and does. Cua Driver asks the same of apps it reads.
+    package static func describeFully(_ element: AXUIElement) {
+        var pid: pid_t = 0
+        guard AXUIElementGetPid(element, &pid) == .success else { return }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.25)
+        AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+    }
+
     /// Some apps mark a password in the role, others in the subrole. Ask for
     /// both in one round trip, including on the dictation shortcut path.
     package static func kind(of element: AXUIElement) -> (role: String, secure: Bool)? {

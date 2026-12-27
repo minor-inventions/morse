@@ -57,16 +57,14 @@ public struct Activity: Sendable, Equatable {
         case .scroll(let pixel, _, _): (kind, point) = (.scroll, at(pixel))
         case .type, .press: kind = .type
         case .wait: kind = .wait
-        case .pressControl(let number), .focus(let number), .typeInto(let number, _):
+        case .pressControl(let number), .focus(let number), .typeInto(let number, _), .choose(let number, _):
             guard let frame = observation.control(number)?.frame else { return nil }
             control = frame
             point = CGPoint(x: frame.midX, y: frame.midY)
-            if case .pressControl = command {
-                kind = .click
-            } else if case .focus = command {
-                kind = .point
-            } else {
-                kind = .type
+            switch command {
+            case .pressControl, .choose: kind = .click
+            case .focus: kind = .point
+            default: kind = .type
             }
         case .open, .say, .show, .ask, .done, .calendar, .volume: return nil
         }

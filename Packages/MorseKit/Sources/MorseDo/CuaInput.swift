@@ -14,6 +14,23 @@ public actor CuaInput: InputDriver {
 
     private let helper: CuaHelper
     private let windows: any WindowFinder
+    private let calls: Calls
+
+    /// What Morse does itself, where the driver can't. A test stands in for it.
+    struct Calls: Sendable {
+        /// Puts the text cursor where a click would, in a native text field.
+        var caret: @Sendable (CGPoint, Int32) throws -> ScreenReader.Caret = {
+            try ScreenReader.putCaret(at: $0, pid: $1) { try GatedExecutor.stillWanted() }
+        }
+        var front: @Sendable () async -> Int32? = {
+            await MainActor.run { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+        }
+        /// Keys to one app's process, for the app in front.
+        var keys: any InputDriver = DriveInput()
+        /// Where keys to an app go now.
+        var focus: @Sendable (Int32) -> ScreenReader.Focus? = { ScreenReader.focusNow(pid: $0) }
+        var prompted: @Sendable () -> Bool = { SystemPrompt.isShowing() }
+    }
     private var wire: CuaWire?
     private var workspace: URL?
     /// Windows the driver has read this session, by window ID, with the bounds it read them at.
@@ -28,8 +45,9 @@ public actor CuaInput: InputDriver {
         var interrupt: (@Sendable () -> Void)?
     }
     static let session = "morse"
-    /// Seconds per input call.
-    static let timeout: TimeInterval = 4
+    /// Seconds per input call. The first key sent to a browser showing an empty page takes the driver about 5:
+    /// it waits for the page to have something in it.
+    static let timeout: TimeInterval = 10
     /// Seconds for reading a window: about 0.6 s on the current Space, near 5 s for one on
     /// another Space or display.
     static let readTimeout: TimeInterval = 10
@@ -40,14 +58,18 @@ public actor CuaInput: InputDriver {
     public init(helper: CuaHelper = .bundled, windows: any WindowFinder = MacWindows()) {
         self.helper = helper
         self.windows = windows
+        calls = Calls()
         startTimeout = Self.timeout
     }
 
     /// A test's stand-in driver is a Python script, which can take longer than the bundled
     /// driver to start on a busy runner.
-    init(helper: CuaHelper, startTimeout: TimeInterval, windows: any WindowFinder = MacWindows()) {
+    init(
+        helper: CuaHelper, startTimeout: TimeInterval, windows: any WindowFinder = MacWindows(), calls: Calls = Calls()
+    ) {
         self.helper = helper
         self.windows = windows
+        self.calls = calls
         self.startTimeout = startTimeout
     }
 
@@ -67,6 +89,19 @@ public actor CuaInput: InputDriver {
     }
 
     public func click(at point: CGPoint, button: MouseButton, count: Int) async throws {
+        // The driver's click in native text always leaves the cursor at its start, up to a second late: what
+        // was typed or selected meanwhile goes to the wrong place.
+        if button == .left, count == 1, let window = windows.window(at: point), !window.isPrivate {
+            try GatedExecutor.stillWanted()
+            switch try calls.caret(point, window.pid) {
+            case .placed: return
+            case .notText: break
+            case .unsure:
+                throw StepRefusal(
+                    "that field may have focus, but its cursor may be elsewhere: look before typing",
+                    inputPosted: true, selectionOnly: true)
+            }
+        }
         try perform("click", at: point) { window, frame in
             let at = try Self.pixel(point, in: frame)
             return window.arguments(["x": at.x, "y": at.y, "button": button.rawValue, "count": count])
@@ -88,7 +123,7 @@ public actor CuaInput: InputDriver {
     public func scroll(at point: CGPoint, dx: Int, dy: Int) async throws {
         var landed = false
         for (amount, positive, negative) in [(dy, "down", "up"), (dx, "right", "left")] where amount != 0 {
-            try send(after: landed) {
+            try await send(after: landed) {
                 try perform("scroll", at: point, underWay: landed) { window, frame in
                     let at = try Self.pixel(point, in: frame)
                     return window.arguments([
@@ -105,12 +140,13 @@ public actor CuaInput: InputDriver {
         guard let pid else { throw StepRefusal("no app to type into") }
         var landed = false
         for piece in DriveInput.pieces(text, longest: 2000) {
-            try send(after: landed) {
+            try await send(after: landed) {
                 switch piece {
-                case .key(let name): try press(KeyChord([], name), pid: pid, underWay: landed)
+                case .key(let name): try await press(KeyChord([], name), pid: pid, underWay: landed)
                 case .text(let chunk):
-                    try call(
-                        "type_text", Self.background(["pid": pid, "text": chunk]), posts: true, underWay: landed)
+                    try await keys("type_text", ["text": chunk], pid: pid, underWay: landed) {
+                        try await $0.type(chunk, pid: pid)
+                    }
                 }
             }
             landed = true
@@ -119,9 +155,9 @@ public actor CuaInput: InputDriver {
 
     /// One piece of a step sent in several. Once one `landed` (maybe a return that sent), a
     /// refusal says so, so the step is never done again whole.
-    private func send(after landed: Bool, _ piece: () throws -> Void) throws {
+    private func send(after landed: Bool, _ piece: () async throws -> Void) async throws {
         do {
-            try piece()
+            try await piece()
         } catch let refusal as StepRefusal where landed && !refusal.inputPosted {
             throw StepRefusal("\(Self.partly) (\(refusal.reason)): look before doing it again", inputPosted: true)
         }
@@ -129,15 +165,42 @@ public actor CuaInput: InputDriver {
 
     public func press(_ chord: KeyChord, pid: Int32?) async throws {
         guard let pid else { throw StepRefusal("no app to send keys to") }
-        try press(chord, pid: pid, underWay: false)
+        try await press(chord, pid: pid, underWay: false)
     }
 
-    private func press(_ chord: KeyChord, pid: Int32, underWay: Bool) throws {
+    private func press(_ chord: KeyChord, pid: Int32, underWay: Bool) async throws {
         let names = chord.parts
-        if names.count == 1 {
-            try call("press_key", Self.background(["pid": pid, "key": names[0]]), posts: true, underWay: underWay)
-        } else {
-            try call("hotkey", Self.background(["pid": pid, "keys": names]), posts: true, underWay: underWay)
+        let (tool, named): (String, CuaWire.Object) =
+            names.count == 1 ? ("press_key", ["key": names[0]]) : ("hotkey", ["keys": names])
+        try await keys(tool, named, pid: pid, underWay: underWay) { try await $0.press(chord, pid: pid) }
+    }
+
+    /// Keys for the app with `pid`. When it has several windows and the driver can't tell which takes them, it
+    /// refuses before sending any. In the app in front macOS knows, so they go to its process as they are (`direct`),
+    /// as in a name being typed in Finder; behind other apps they go to its front window. Either way only while
+    /// what had focus before the first try, which was checked, still does.
+    private func keys(
+        _ tool: String, _ arguments: CuaWire.Object, pid: Int32, underWay: Bool,
+        direct: (any InputDriver) async throws -> Void
+    ) async throws {
+        var arguments = arguments
+        arguments["pid"] = pid
+        let (focus, window) = (calls.focus(pid), windows.front(of: pid))
+        do {
+            try call(tool, Self.background(arguments), posts: true, retrying: Self.unsureWindow, underWay: underWay)
+        } catch let refusal as CuaRefusal {
+            let inFront = await calls.front() == pid
+            guard let focus, !focus.secure, calls.focus(pid) == focus, let window, !window.isPrivate,
+                windows.front(of: pid) == window, !calls.prompted()
+            else { throw StepRefusal("Cua Driver refused it (\(refusal.code)): look again") }
+            if !underWay { try GatedExecutor.stillWanted() }
+            if inFront { return try await direct(calls.keys) }
+            // The focus can be in a panel over the document, and the keys would go to the document.
+            guard focus.window.map({ AccessibilityControls.same($0, window.bounds) }) == true else {
+                throw StepRefusal("Cua Driver refused it (\(refusal.code)): look again")
+            }
+            arguments["window_id"] = window.id
+            try call(tool, Self.background(arguments), posts: true, underWay: underWay)
         }
     }
 
@@ -194,8 +257,10 @@ public actor CuaInput: InputDriver {
         }
         if read[window.id]?.bounds != window.bounds { try look(at: window) }
         do {
-            try call(tool, try arguments(window, try frame(window)), posts: true, retrying: true, underWay: underWay)
-        } catch let refusal as CuaRefusal where refusal.code == Self.lostPicture {
+            try call(
+                tool, try arguments(window, try frame(window)), posts: true, retrying: Self.lostPicture,
+                underWay: underWay)
+        } catch is CuaRefusal {
             read[window.id] = nil
             try look(at: window)
             try call(tool, try arguments(window, try frame(window)), posts: true, underWay: underWay)
@@ -208,10 +273,12 @@ public actor CuaInput: InputDriver {
     }
 
     static let lostPicture = "screenshot_context_missing"
+    static let unsureWindow = "ambiguous_window_target"
+    static let pageMenu = "select_menu_would_raise_window"
     static let partly = "Cua Driver did only part of it"
 
-    /// One call. A refusal (nothing posted) is a `StepRefusal`, but for a lost picture when
-    /// `retrying`, which `perform` handles. Any other failure ends the session; after input
+    /// One call. A refusal (nothing posted) is a `StepRefusal`, but for the one named by
+    /// `retrying`, which the caller handles. Any other failure ends the session; after input
     /// (`posts`) it ends the run too, since the input may have landed and must not be sent again.
     ///
     /// Starting the driver or reading a window can take seconds, so input is refused here if the
@@ -219,7 +286,7 @@ public actor CuaInput: InputDriver {
     @discardableResult
     private func call(
         _ tool: String, _ arguments: CuaWire.Object, timeout: TimeInterval = CuaInput.timeout, image: Bool = false,
-        posts: Bool = false, retrying: Bool = false, underWay: Bool = false
+        posts: Bool = false, retrying: String? = nil, underWay: Bool = false
     ) throws -> CuaWire.Object {
         try Task.checkCancellation()
         do {
@@ -229,10 +296,13 @@ public actor CuaInput: InputDriver {
             if posts, !underWay { try GatedExecutor.stillWanted() }
             return try wire.call(tool, arguments, image: image)
         } catch let refusal as CuaRefusal {
-            if retrying, refusal.code == Self.lostPicture { throw refusal }
+            if refusal.code == retrying { throw refusal }
             // "type_text_incomplete": some of it was typed. The next look shows how much.
             if refusal.code.hasSuffix("_incomplete") {
                 throw StepRefusal("\(Self.partly) (\(refusal.code)): look before doing it again", inputPosted: true)
+            }
+            if refusal.code == Self.pageMenu {
+                throw StepRefusal("that opens a menu: pick from it with choose #N \"option\"")
             }
             throw StepRefusal("Cua Driver refused it (\(refusal.code))")
         } catch let refusal as StepRefusal {

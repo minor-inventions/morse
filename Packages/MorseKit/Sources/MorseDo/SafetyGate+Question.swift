@@ -1,3 +1,4 @@
+import ApplicationServices
 import Foundation
 import MorseContext
 
@@ -21,6 +22,16 @@ extension SafetyGate {
             if control.secure { return Self.refusal }
             let role = AppControls.role(named: control.role)
             return Self.pressing(role, control.label ?? "", at: control.frame, observation)
+        case .choose(let number, let option):
+            // It may filter or sort, or be a setting.
+            guard let control = observation.control(number) else { return .go }
+            let opener = Self.naming(role: AppControls.role(named: control.role), label: control.label ?? "")
+            let picked = Self.naming(role: kAXMenuItemRole, label: option)
+            guard AccessibilityControls.opensMenu(control), opener != .change, picked != .change else {
+                return Self.refusal
+            }
+            return .confirm(
+                .init(target: option, source: "rules", place: control.frame, app: observation.app ?? ""))
         case .typeInto(let number, let text):
             guard let control = observation.control(number) else { return .go }
             let role = AppControls.role(named: control.role), empty = (control.value ?? "").isEmpty

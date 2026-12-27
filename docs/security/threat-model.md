@@ -619,7 +619,7 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   app it works in (the front app, or the app its last `open` opened), never a secure field's
   name or value, and sends both with the request and steps to the assistant's model. With them go the title of the
   window the user asked from, the text beside controls that share a name, or lack one like others of their kind, and the names of controls and
-  text that appeared or went after each step; the rest of the window's text is read and compared only on this Mac. The names of up to 60
+  text that appeared or went after each step, and the options of a menu it tried to pick from (up to 30); the rest of the window's text is read and compared only on this Mac. The names of up to 60
   installed apps go too, without Apple's own (`AppNames.swift`), here and with a text answer. They tell the provider what
   the user has installed. An app chooses its own name, so names over 40 characters are left out. Nothing
   is captured between requests or while a password is in front. The first look waits for local routing after transcription.
@@ -705,7 +705,10 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   `morseInputTag`) takes over. Drive's keys go only to the app worked in while it's in front, posted to its process so
   Morse's own hotkeys (Esc, its keys) never take one as the user's. Background mode posts
   through the pinned, verified Cua Driver (ADR 0091); a lost answer after input ends the run
-  and the input is never resent. Logs keep step names and milliseconds only.
+  and the input is never resent. Morse itself puts the cursor in an app's own text and picks from a
+  pop-up's menu, through Accessibility. When the driver can't tell which window takes keys, Morse
+  sends them to the front app's process, or has the driver send them to the app's front window, only
+  while the same element has focus, it isn't a password field and no system prompt shows. Logs keep step names and milliseconds only.
 - *OpenRouter routing.* The account can allow Safety Retention even with `provider.zdr`.
   Morse intersects the model catalog with `/endpoints/zdr`, allowing only tags with
   explicit `safety_retention: false` and excluding broader tags that match an unsafe

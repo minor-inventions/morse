@@ -28,6 +28,7 @@ public enum StepWords {
         case .pressControl(let number):
             observation?.control(number)?.label.map { "Pressing “\(line($0, preview))”" } ?? "Pressing a button"
         case .focus: "Choosing a field"
+        case .choose(_, let option): "Choosing “\(line(option, preview))”"
         case .wait: "Waiting for the screen"
         case .say(let text), .ask(let text, _): text
         case .show(let mark): mark.described(observation, preview: preview)

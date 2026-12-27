@@ -69,6 +69,9 @@ public struct LiveTrace: Sendable {
         case .refused(let command, let text, _, _) where hasWords(command, text):
             line.line = command.verb + " " + left
             if case .open = command { line.result = nil }
+            if case .choose = command { line.result = nil }
+        // A menu's options, named to the planner.
+        case .refused(_, _, let refusal, _) where refusal.reason.contains("\""): line.result = nil
         case .unreadable: line.line = left
         default: break
         }
