@@ -14,6 +14,7 @@ extension Chat {
         }
 
         public struct Recording: Sendable {
+            fileprivate let draftID: UUID
             fileprivate let destination: Destination
             public let skipsCleanup: Bool
         }
@@ -22,9 +23,12 @@ extension Chat {
         /// existing draft cannot move it to a different task.
         public func recording(during run: UUID?) -> Recording {
             let target = isBlank ? Destination(run: run) : destination
-            return Recording(destination: target, skipsCleanup: run != nil || target != .newRequest || late)
+            return Recording(
+                draftID: id, destination: target, skipsCleanup: run != nil || target != .newRequest || late)
         }
 
+        // Clearing a chat replaces the draft. A late recording belongs to the discarded one.
+        private let id = UUID()
         public private(set) var text = ""
         public private(set) var destination = Destination.newRequest
         public private(set) var late = false
@@ -47,6 +51,7 @@ extension Chat {
         /// A recording keeps the destination it had when the mic opened, even if the
         /// card lost focus before transcription finished.
         public mutating func append(_ words: String, from recording: Recording) {
+            guard recording.draftID == id else { return }
             let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !words.isEmpty else { return }
             // A previous recording can already have filled the draft while this one waited.

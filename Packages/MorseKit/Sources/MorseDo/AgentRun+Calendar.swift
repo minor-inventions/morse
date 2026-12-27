@@ -18,14 +18,15 @@ extension AgentRun {
         // A stopped request's save can land during the look at who's invited. Then it's the last
         // change, and its own invitees decide.
         while let made = await calendar.recent {
-            let confirmation = await calendar.undoConfirmation(made)
+            let target = await calendar.prepareUndo(made)
             try Task.checkCancellation()
-            if let confirmation, await calendar.isLast(made) {
+            guard await calendar.isLast(made) else { continue }
+            guard let target else { return CalendarDesk.undoFailed }
+            if let confirmation = target.confirmation {
                 do { try await executor.countdown(confirmation) } catch is StepRefusal { return nil }
                 try Task.checkCancellation()
-                return await calendar.undo(made, named: true)
             }
-            if confirmation == nil, let undone = await calendar.undo(made) { return undone }
+            if let undone = await calendar.undo(target) { return undone }
         }
         return nil
     }
@@ -88,19 +89,40 @@ extension AgentRun.State {
     }
 }
 
+extension CalendarDesk {
+    /// Bound only while the executor performs this move. Concurrent steps have their own snapshots.
+    struct CheckedMove: Sendable {
+        @TaskLocal static var current: CheckedMove?
+        let request: Int
+        let event: CalendarEvent
+
+        var verdict: GateVerdict {
+            guard event.others > 0 else { return .go }
+            return .confirm(CalendarDesk.telling(event) { "Move “\($0)”" })
+        }
+    }
+
+    /// The countdown for a change to an event that has invitees, since they're told of it.
+    static func telling(_ event: CalendarEvent, _ change: (String) -> String) -> Confirmation {
+        let people = event.others == 1 ? "1 person is" : "\(event.others) people are"
+        return Confirmation(
+            target: change(clip(event.title, 40)) + " (\(people) told)", source: "rules", app: "Calendar")
+    }
+}
+
 extension GatedExecutor {
     public var calendar: CalendarDesk? { inner.calendar }
     public var gmail: GmailUse? { inner.gmail }
 
     /// The gate's verdict. A calendar change that tells other people waits on the countdown,
     /// like a send; any other calendar step goes ahead. A question's own rules come first.
-    func verdict(_ command: AgentCommand, on observation: Sight) async -> GateVerdict {
+    func verdict(_ command: AgentCommand, on observation: Sight) async -> (GateVerdict, CalendarDesk.CheckedMove?) {
         if answersOnly {
             let verdict = await gate.question(command, on: observation)
-            if verdict != .go { return verdict }
+            if verdict != .go { return (verdict, nil) }
         }
-        guard case .calendar(let step) = command else { return await gate.check(command, on: observation) }
-        return await inner.calendar?.confirmation(step).map(GateVerdict.confirm) ?? .go
+        guard case .calendar(let step) = command else { return (await gate.check(command, on: observation), nil) }
+        return await inner.calendar?.check(step) ?? (.go, nil)
     }
 }
 
@@ -140,5 +162,21 @@ extension PlannerPrompt {
         guard calendar == nil else { return instructions }
         return instructions.replacingOccurrences(of: calendarGrammar + "\n", with: "")
             .replacingOccurrences(of: calendarRule + "\n\n", with: "")
+    }
+}
+
+/// Where a calendar step leaves its text for the planner, set by the run around each step.
+/// Never logged: only `AgentRun` reads it, into the next turn's steps.
+public final class CalendarReadout: @unchecked Sendable {
+    // @unchecked: `lock` guards `stored`, its only state.
+    @TaskLocal public static var current: CalendarReadout?
+    private let lock = NSLock()
+    private var stored: String?
+
+    public init() {}
+
+    public var text: String? {
+        get { lock.withLock { stored } }
+        set { lock.withLock { stored = newValue } }
     }
 }
