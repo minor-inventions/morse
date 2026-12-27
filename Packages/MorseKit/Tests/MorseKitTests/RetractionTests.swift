@@ -12,6 +12,7 @@ import Testing
                 "Please don’t, don’t deploy, scratch that, deploy it, sorry, Jane, can you help?",
                 "Please don’t deploy it, sorry, Jane, can you help?"
             ),
+            ("The answer is no. Don't deploy, scratch that, deploy it.", "The answer is no deploy it."),
             ("Please don't, don't deploy, scratch that, deploy it.", "Please don't deploy it."),
             ("Please don't. Don't deploy, scratch that, deploy it.", "Please don't deploy it."),
             (
@@ -34,8 +35,15 @@ import Testing
     }
 
     @Test(
-        "A later quotation or request cannot mask an earlier correction",
+        "A separate sentence does not block a take-back",
         arguments: [
+            ("The answer is no. Don't deploy, scratch that, deploy it.", "The answer is no. Deploy it."),
+            ("Um, they said no! Do not deploy. Never mind, deploy it.", "They said no! Deploy it."),
+            ("You said no? Don't deploy, scratch that, deploy it.", "You said no? Deploy it."),
+            (
+                "They said no. Don’t deploy, scratch that, deploy it. Sorry, Jane, can you help?",
+                "They said no. Deploy it. Sorry, Jane, can you help?"
+            ),
             (
                 "Don't deploy, scratch that, deploy it. The note says \"scratch that\".",
                 "Deploy it. The note says \"scratch that\"."

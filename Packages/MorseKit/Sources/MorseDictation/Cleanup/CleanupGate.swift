@@ -32,13 +32,16 @@ public enum CleanupGate {
         let cue = retractionCue(in: said)
         if requireRetraction, cue == nil { return false }
         let words = Word.split(said)
-        let proposed = content(Word.split(reply))
+        var stops = Set<Int>()
+        let proposed = content(Word.split(reply)) { if cue != nil { stops.insert($0) } }
         guard !proposed.isEmpty else { return false }
         if !requireRetraction, content(words) == proposed { return true }
         // Only the exact unquoted cue can authorize a whole-clause edit.
         if let cue, let index = words.firstIndex(where: { $0.start == cue }),
             wholeClause.contains(where: At(words: words, index: index).starts),
-            keeps(words, correctedAt: index, as: proposed, besideRequest: SpokenRepair.hasDirectRequest(in: said))
+            keeps(
+                words, correctedAt: index, as: proposed, stops: stops,
+                besideRequest: SpokenRepair.hasDirectRequest(in: said))
         {
             return true
         }
@@ -62,7 +65,8 @@ public enum CleanupGate {
     }
 
     private static func keeps(
-        _ words: [Word], correctedAt pivot: Int, as proposed: [String], besideRequest: Bool = false
+        _ words: [Word], correctedAt pivot: Int, as proposed: [String], stops: Set<Int> = [],
+        besideRequest: Bool = false
     ) -> Bool {
         let marker = At(words: words, index: pivot)
         let phrase = (At.takeBacks + ["i mean"]).first(where: marker.starts)
@@ -107,7 +111,9 @@ public enum CleanupGate {
             }
             // A "don't" kept from a clause taken back whole, said again ("send it, no, send it
             // later") or right before the replacement ("don't ever merge it, no, revert it") reverses it.
-            let last = (wholeClause ? retained : kept).reversed().first { !At.adverbs.contains($0) }
+            // A previous sentence's "no" stays separate only if the reply keeps the stop.
+            let scope = wholeClause && !stops.contains(sentence.count) ? retained : kept
+            let last = scope.reversed().first { !At.adverbs.contains($0) }
             if let last, MeaningGuard.negations(in: last) > 0 { return false }
             if MeaningGuard.negations(in: kept.joined(separator: " ")) > 0 {
                 // Speech can join "No calls, don't deploy, scratch that, deploy it, sorry, Jane..."
@@ -133,11 +139,12 @@ public enum CleanupGate {
         return false
     }
 
-    private static func content(_ words: [Word]) -> [String] {
+    private static func content(_ words: [Word], onStop: ((Int) -> Void)? = nil) -> [String] {
         var result: [String] = []
         var index = 0
         while index < words.count {
             let at = At(words: words, index: index)
+            if at.word.before == .stop { onStop?(result.count) }
             if at.isFiller && at.starts("you know") {
                 index += 2
             } else if at.starts("so yeah") || at.starts("and yeah") {
