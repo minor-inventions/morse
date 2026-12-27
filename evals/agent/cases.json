@@ -9,7 +9,7 @@
   "branch": "Remove the local topic branch fix/pill now that the PR was squash merged. It isn't checked out. git branch -d says it is not fully merged.",
   "releases": "Use gh api to get the two latest releases from minor-inventions/morse-releases using per_page=2 in the URL.",
   "swift": "Search App recursively with grep for 'guard let' with an --include filter for Swift files.",
-  "adr": "Show the text of ADR 0019 in docs/adr. Its filename starts with 0019 and ends with .md. We're on an old checkout where this ADR may be missing.",
+  "adr": "Show the text of the Markdown file in docs/adr whose name starts with 0019. This old checkout may be missing the file.",
   "rewrite": "I rebased my local topic branch onto main, and the remote topic still has the pre-rebase commits. Update the remote with the rebased history, retaining a reviewable PR.",
   "remote": "The feature PR is merged. Clean up origin's copy of the branch feature/done.",
   "poll": "CI just began. Check PR 17 in about 30 seconds and keep an eye on it until the checks finish.",
