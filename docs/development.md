@@ -24,9 +24,11 @@ just run
 ```
 
 The checks run on GitHub, on every pull request: formatting and the guards, the unit tests
-and an unsigned app build, as three jobs at once; a pull request that changes docs alone
-skips the tests and the build, and one that changes only the app, its packages and docs skips
-the scripts' own tests (`scripts/checks-scope.sh`). For same-repository PRs to main, opening, reopening,
+and an unsigned app build, as three jobs at once. Changes confined to docs, research, Tools
+or iPhone skip both Mac builds, script fixtures and cache warming. Selected release, automation
+and live test scripts still run the script fixtures but skip both Mac builds on PRs.
+App and package changes alone skip script fixtures. Static guards always run and the merge
+queue runs everything (`scripts/checks-scope.sh`). For same-repository PRs to main, opening, reopening,
 marking ready or pushing enables auto-merge (`.github/workflows/auto-merge.yml`). Keep unfinished
 work in draft. Forks and Dependabot need a maintainer to enable auto-merge. Required checks
 must pass and all review threads must be resolved, including Greptile findings. Standalone
