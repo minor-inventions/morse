@@ -30,6 +30,9 @@ actor FileIndex {
     /// still be missing from them, so LocalFiles scans them whole later.
     private(set) var unchecked: Set<URL> = []
 
+    /// Also true at launch, when an earlier run may have stopped before reading them all.
+    private var screenshotsWaiting = true
+
     init(directory: URL, photos: (any PhotoLibrary)?) {
         self.directory = directory
         self.photos = photos
@@ -116,7 +119,7 @@ actor FileIndex {
         var pending: [FileItem] = []
         var pictures: [FileItem] = []
         var media: [FileItem] = []
-        var changes: [(FileItem, String)] = []
+        var changes: [(FileItem, String?)] = []
         var projects: [String: Double] = [:]
         // Projects that contain a scanned folder, but weren't scanned themselves.
         var outer: Set<URL> = []
@@ -167,11 +170,10 @@ actor FileIndex {
                     try db.updateUsage(item.id, item.used)
                 }
                 if changed {
-                    let text =
-                        item.kind == "screenshot"
-                        ? await FileImage.screenshotText(item, in: scope, photos: nil) ?? ""
-                        : FileTree.text(item, in: scope)
-                    changes.append((item, text))
+                    // Reading a screenshot is slow, so every name goes first.
+                    let later = item.kind == "screenshot"
+                    if later { screenshotsWaiting = true }
+                    changes.append((item, later ? nil : FileTree.text(item, in: scope)))
                 }
                 if let encoder, item.kind != "file", changed || before?.1 != true {
                     if item.isMedia {
@@ -190,6 +192,8 @@ actor FileIndex {
             }
         }
         if events.isEmpty, includePhotos, let photos {
+            try flush(changes, db)
+            changes.removeAll(keepingCapacity: true)
             for item in try await photos.items() {
                 try Task.checkCancellation()
                 let old = previous[item.id]
@@ -234,6 +238,7 @@ actor FileIndex {
             unchecked = unchecked.filter { project in !roots.contains { FileScope.contains($0, project) } }
         }
         let total = scanned.count + untouched
+        if try await !readScreenshots(scope, db, report: { await report(.scanning(total)) }) { unavailable = true }
         let work = pending.count + pictures.count
         if let encoder, work > 0 {
             for start in stride(from: 0, to: pending.count, by: 8) {
@@ -342,7 +347,28 @@ actor FileIndex {
         return roots
     }
 
-    private func flush(_ changes: [(FileItem, String)], _ db: FileDatabase) throws {
+    /// Read one screenshot at a time and save its words at once, so a pause or quit loses nothing.
+    /// Returns false when some are on a drive that isn't connected. Those keep waiting.
+    private func readScreenshots(_ scope: FileScope, _ db: FileDatabase, report: () async -> Void) async throws
+        -> Bool
+    {
+        guard screenshotsWaiting else { return true }
+        var complete = true
+        for item in try db.unread() {
+            await report()
+            try Task.checkCancellation()
+            let text = await FileImage.screenshotText(item, in: scope, photos: nil)
+            try Task.checkCancellation()
+            // Unreadable pictures count as read, unless their drive is gone.
+            let folder = scope.folders.first { FileScope.contains($0, item.url) }
+            guard text != nil || folder.map(scope.onSelectedVolume) == true else { complete = false; continue }
+            try db.saveText(text ?? "", for: item)
+        }
+        screenshotsWaiting = !complete
+        return complete
+    }
+
+    private func flush(_ changes: [(FileItem, String?)], _ db: FileDatabase) throws {
         guard !changes.isEmpty else { return }
         try db.transaction {
             for (item, text) in changes { try db.save(item, body: text) }
