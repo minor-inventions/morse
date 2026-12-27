@@ -23,7 +23,7 @@ public enum Accounts {
     public static let elevenLabs = Account(
         id: "elevenlabs", env: "ELEVENLABS_API_KEY", name: "ElevenLabs",
         keysPage: "https://elevenlabs.io/app/settings/api-keys",
-        privacy: "The bench asks for enable_logging=false; only enterprise accounts get it, so expect a note that it ran with logging on. Delete the history afterwards in the app if you like.")
+        privacy: "The bench asks for enable_logging=false. Only an explicit Zero Retention refusal enables logging for this adapter, with a note. Delete the history afterwards in the app if you like.")
     public static let assemblyAI = Account(
         id: "assemblyai", env: "ASSEMBLYAI_API_KEY", name: "AssemblyAI",
         keysPage: "https://www.assemblyai.com/dashboard/api-keys",

@@ -195,7 +195,8 @@ public struct ElevenLabsDialogueVoice: Voice {
         while true {
             let reply = try await socket.receiveJSON(until: deadline)
             if let error = reply["error"] ?? reply["message"], reply["audio"] == nil {
-                throw CloudFailure("ElevenLabs v4 Turbo: \(error) \(reply["code"] ?? "")")
+                throw CloudFailure(
+                    "ElevenLabs v4 Turbo: \(error) \(reply["code"] ?? "")", providerCode: reply["code"] as? String)
             }
             if let base64 = reply["audio"] as? String, let piece = Data(base64Encoded: base64), !piece.isEmpty {
                 if first == nil { first = .now }
