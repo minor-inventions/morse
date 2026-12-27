@@ -1368,6 +1368,7 @@ static BOOL EmptyField(PhoneItem *field) {
         if (self.cancelled || self.clear != PhoneResultDone) return PhoneResultUncertain;
         PhoneItem *cursor = Editing(item, [self read]);
         if (![cursor.value isEqualToString:field.value]) return PhoneResultUncertain;
+        [self noteTouch:NO];
         [self willTouch];
         [self->_app typeText:[@"" stringByPaddingToLength:field.value.length withString:@"\b" startingAtIndex:0]];
         if (self.cancelled || self.clear != PhoneResultDone) return PhoneResultUncertain;

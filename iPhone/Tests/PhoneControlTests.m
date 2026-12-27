@@ -623,8 +623,14 @@ static void CheckDriver(void) {
               && [touches isEqual:(@[@"396,536", @"\b\b\b"])], @"no new text when the old value remains");
     [touches removeAllObjects];
     onType = ^{ field.value = @""; };
+    screenNotes = [NSMutableArray new];
     NSCAssert([driver type:@"milk" into:items[5] replacing:YES] == PhoneResultDone
                   && [touches isEqual:(@[@"396,536", @"\b\b\b", @"milk"])], @"replace");
+    NSPredicate *starts = [NSPredicate predicateWithFormat:@"SELF BEGINSWITH 'touching '"];
+    NSPredicate *ends = [NSPredicate predicateWithFormat:@"SELF BEGINSWITH 'touched '"];
+    NSCAssert([screenNotes filteredArrayUsingPredicate:starts].count == 3
+              && [screenNotes filteredArrayUsingPredicate:ends].count == 3, @"each touch and key press starts and ends");
+    screenNotes = nil;
     [touches removeAllObjects];
     onType = nil;
     field.value = @"egg";
