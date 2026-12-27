@@ -4,17 +4,27 @@
 # repository, and unlocking, exporting or reading a keychain password. GitHub's ruleset already refuses any push to main, so that isn't
 # repeated here. Exit 2 with a reason on stderr blocks the call; exit 0 lets it through.
 
-input=$(cat)
-read_field() { # python expression over the hook input d
-  printf '%s' "$input" | python3 -c "import json,sys
-try: d=json.load(sys.stdin); print($1 or '')
-except Exception: pass" 2>/dev/null
-}
-cmd=$(read_field 'd.get("tool_input", {}).get("command")')
-cwd=$(read_field 'd.get("cwd")')
-[ -z "$cmd" ] && exit 0
-
 block() { echo "Blocked by .claude/hooks/git-guardrails.sh: $1. Ask the person you work with to do it if it's really needed." >&2; exit 2; }
+
+# The first line is the directory. The final marker preserves trailing newlines
+# in the command and lets us reject an interpreter that produced no output.
+invalid_input() { block "cannot read Bash hook input"; }
+fields=$(python3 -c '
+import json, sys
+data = json.load(sys.stdin)
+cwd = data.get("cwd", "")
+command = data["tool_input"]["command"]
+if not isinstance(cwd, str) or not isinstance(command, str):
+    sys.exit(1)
+if "\n" in cwd or "\0" in cwd or "\0" in command:
+    sys.exit(1)
+sys.stdout.write(cwd + "\n" + command + ".")
+' 2>/dev/null) || invalid_input
+[[ $fields == *$'\n'*. ]] || invalid_input
+cwd=${fields%%$'\n'*}
+cmd=${fields#*$'\n'}
+cmd=${cmd%.}
+[ -z "$cmd" ] && exit 0
 
 [ -n "$cwd" ] && [ -d "$cwd" ] && cd "$cwd"
 root=$(git rev-parse --show-toplevel 2>/dev/null || printf '%s' "${CLAUDE_PROJECT_DIR:-}")
