@@ -108,7 +108,7 @@ extension MacExecutor: DraftDestination {
         -> SendResult
     {
         try Task.checkCancellation()
-        RunReplies.current?.recordAttempt(app: draft.app)
+        guard RunReplies.current?.claimAttempt(app: draft.app) != false else { throw CancellationError() }
         LiveTrace.current?.delivery("attempt")
         switch Delivery(calls.perform(button, kAXPressAction)) {
         case .refused: return .manual

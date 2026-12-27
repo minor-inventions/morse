@@ -10,7 +10,7 @@ import Testing
 @testable import MorseDo
 
 /// What the Mac would say is under a point or focused.
-private struct FakeTargets: TargetReader {
+struct FakeTargets: TargetReader {
     var hits: @Sendable (CGPoint) -> ScreenReader.Hit?
     var focused: ScreenReader.Hit?
     var selectsAll = false
@@ -21,7 +21,7 @@ private struct FakeTargets: TargetReader {
 }
 
 /// A decision model that answers risk with fixed level weights, and counts its calls.
-private final class RiskModel: Decider, Sendable {
+final class RiskModel: Decider, Sendable {
     let name = "model"
     let weights: [Double]?
     let calls = Mutex(0)

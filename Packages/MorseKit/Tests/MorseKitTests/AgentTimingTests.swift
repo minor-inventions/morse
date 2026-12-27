@@ -91,7 +91,7 @@ import Testing
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("morse-do-\(UUID())")
         defer { try? FileManager.default.removeItem(at: folder) }
         let log = StepLog(url: folder.appendingPathComponent("steps.jsonl"))
-        // Return with nothing to ask always counts down.
+        // Delete with nothing to ask still counts down.
         let gate = SafetyGate(decisions: Decisions(model: nil))
         let executor = GatedExecutor(DryRunExecutor(), gate: gate) { _ in
             // timing-ok: a lower bound only; a sleep never ends early.
@@ -99,7 +99,7 @@ import Testing
             return true
         }
         let run = AgentRun(
-            task: "send it", planner: ScriptedPlanner(pieces: ["press return\n"]), observer: FixedObserver(),
+            task: "delete it", planner: ScriptedPlanner(pieces: ["press delete\n"]), observer: FixedObserver(),
             executor: executor, log: log)
         _ = try? await run.run { _ in }
         let steps = log.load()
@@ -117,7 +117,7 @@ import Testing
         let gate = SafetyGate(decisions: Decisions(model: nil))
         let executor = GatedExecutor(DryRunExecutor(), gate: gate) { _ in false }
         let run = AgentRun(
-            task: "send it", planner: ScriptedPlanner(pieces: ["press return\n"]), observer: FixedObserver(),
+            task: "delete it", planner: ScriptedPlanner(pieces: ["press delete\n"]), observer: FixedObserver(),
             executor: executor, log: log)
         await #expect(throws: AgentError.stopped) { try await run.run { _ in } }
         let steps = log.load().map(\.step)

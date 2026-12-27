@@ -276,7 +276,7 @@ public final class AgentSession {
     private func stopRun() {
         stoppingID = nil
         current = UUID()
-        if let app = replies?.attempted { onDeliveryAttempt?(app) }
+        if let app = replies?.stop() { onDeliveryAttempt?(app) }
         replies = nil
         clearWait()
         chatProgress = nil

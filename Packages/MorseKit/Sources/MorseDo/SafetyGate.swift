@@ -237,7 +237,7 @@ public struct SafetyGate: Sendable {
             // `type #N` sets a field whole: in a multi-line field holding text, the user's draft
             // would be gone. A single-line field is replaced as asked.
             let replaces = Self.replaces(control)
-            let returns = text.contains(where: \.isNewline)
+            let returns = text.contains(where: \.isNewline) && !Self.valueOnly(control, text: text)
             let searching =
                 returns && !text.dropLast().contains(where: \.isNewline)
                 && Self.searches(AppControls.role(named: control.role), control.label ?? "")

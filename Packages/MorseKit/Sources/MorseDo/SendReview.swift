@@ -29,6 +29,11 @@ public struct SendReview: Equatable, Sendable {
         }
     }
 
+    /// Only locally authored outcomes may be repeated in the CLI summary.
+    public static func report(_ summary: String?) -> String {
+        [SendResult.manual, .changed, .sent, .unwritten].first { $0.summary == summary }?.summary ?? "done."
+    }
+
     public static func approves(_ words: String) -> Bool {
         let answer = words.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return ["send it", "send this message"].contains(
@@ -36,12 +41,14 @@ public struct SendReview: Equatable, Sendable {
     }
 
     #if DEBUG
-        public static let example = SendReview(
-            draft: Draft(
-                app: "Mail", account: "alex@example.com", recipients: "priya@example.com",
-                subject: "Lunch", body: "I’ll be there at 1.", attachments: "None",
-                window: .init(pid: 1, id: 1, bounds: .zero),
-                button: .init(number: 1, role: "button", label: "Send", value: nil, frame: .zero)))
+        static var example: SendReview {
+            SendReview(
+                draft: Draft(
+                    app: "Mail", account: "alex@example.com", recipients: "priya@example.com",
+                    subject: "Lunch", body: "I’ll be there at 1.", attachments: "None",
+                    window: .init(pid: 1, id: 1, bounds: .zero),
+                    button: .init(number: 1, role: "button", label: "Send", value: nil, frame: .zero)))
+        }
     #endif
 }
 
@@ -52,10 +59,11 @@ protocol DraftDestination: Sendable {
 }
 
 enum SendResult: Error, Equatable {
-    case manual, changed, sent, unknown
+    case manual, changed, sent, unknown, unwritten
 
     var summary: String {
         switch self {
+        case .unwritten: "I couldn’t verify the edit. Check the draft before sending."
         case .manual: "I couldn’t verify the draft. Review and send it yourself."
         case .changed: "The draft or destination changed. Review and send it yourself."
         case .sent: "Message sent."

@@ -130,13 +130,14 @@ extension ComposerReadTests {
                 try await readOnly.perform(.pressControl(link.number), on: sight)
             }
         }
+        #expect(fake.posted.isEmpty && fake.calls([.countdown]).isEmpty)
     }
 
     @Test("A multiline Notes edit still goes through ordinary checks")
     func editing() async {
         let gate = FakeApp().executor.gate
         let notes = Sight(
-            app: "Notes",
+            app: "Notes", window: "Project Draft",
             controls: [
                 .init(
                     number: 1, role: "text area", label: "Body",

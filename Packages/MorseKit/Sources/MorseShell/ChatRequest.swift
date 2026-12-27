@@ -136,13 +136,8 @@ extension Chat {
             turn.record(words, progress: .step(words))
         }
 
-        public mutating func step(
-            _ words: String, progress: AgentSession.ChatProgress?, during phase: AgentSession.Phase
-        ) {
+        public mutating func step(_ words: String, progress: AgentSession.ChatProgress?) {
             guard isRunning else { return }
-            if case .confirming(let countdown) = phase, StepWords.isGoingAhead(words), Recovery.mailSend(countdown) {
-                triedToSend = true
-            }
             turn.record(words, progress: progress)
         }
 

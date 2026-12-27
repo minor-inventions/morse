@@ -77,7 +77,7 @@ func execute(_ run: AgentRun, cleanup: @Sendable () async -> Void) async -> Mark
             }
         }
         switch ending {
-        case .done(let summary): show(summary ?? "done.")
+        case .done(let summary): show(SendReview.report(summary))
         case .asked(_, let choices):
             let offered = choices.count == 1 ? "1 choice" : "\(choices.count) choices"
             show(choices.isEmpty ? "asked." : "asked, offering \(offered).")

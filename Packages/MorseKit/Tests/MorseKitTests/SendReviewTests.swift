@@ -144,3 +144,87 @@ import Testing
         #expect(!raw.contains("example.com") && !raw.contains("Friday"))
     }
 }
+
+extension SendReviewTests {
+    @Test("Stopping before a press prevents it and stopping afterwards keeps recovery")
+    func stopBoundary() {
+        let early = RunReplies()
+        #expect(early.stop() == nil)
+        #expect(!early.claimAttempt(app: "Mail"))
+        let late = RunReplies()
+        #expect(late.claimAttempt(app: "Mail"))
+        #expect(late.stop() == "Mail")
+        #expect(!late.claimAttempt(app: "Mail"))
+        #expect(SendReview.report("private planner text") == "done.")
+    }
+
+    @Test("A multiline draft is set once, with no Return or fallback", arguments: [true, false])
+    func body(accepted: Bool) async throws {
+        let fake = FakeApp(setting: accepted ? .late(0) : .refused)
+        var sight = FakeApp.sight()
+        sight.app = "Mail"
+        let field = sight.controls[1]
+        sight.controls[1] = .init(number: 2, role: "text area", label: field.label, value: nil, frame: field.frame)
+        let text = "Hi Ana,\nFriday works."
+        let edit = AgentCommand.typeInto(2, text)
+        if accepted {
+            let result = try await fake.executor.perform(edit, on: sight)
+            #expect(result == "set #2 to \(text.count) characters")
+        } else {
+            await #expect(throws: SendResult.unwritten) { try await fake.executor.perform(edit, on: sight) }
+        }
+        #expect(fake.posted == ["set " + text])
+    }
+}
+
+extension SendReviewTests {
+    @Test(
+        "A browser composer cannot submit with focus keys, even with a permissive model",
+        arguments: [true, false])
+    func browserKeys(model: Bool) async throws {
+        let fake = FakeApp()
+        let sight = Sight(app: "Safari", pid: 42, window: "Priya – WhatsApp Web", partial: true)
+        for (role, label, keys) in [
+            ("AXButton", "Submit", ["press space", #"type " ""#]),
+            ("AXTextField", "Type here", ["press return", #"type "ok\n""#]),
+        ] {
+            let focus = ScreenReader.Hit(role: role, label: label, window: "", pid: 42)
+            let gate = SafetyGate(
+                decisions: Decisions(model: model ? RiskModel([1, 0, 0, 0, 0]) : nil),
+                targets: FakeTargets(hits: { _ in nil }, focused: focus))
+            let executor = GatedExecutor(fake.executor.inner, gate: gate) { _ in
+                Issue.record("Timed approval"); return true
+            }
+            for line in keys {
+                await #expect(throws: SendResult.manual) {
+                    try await executor.perform(AgentCommand.parse(line), on: sight)
+                }
+            }
+        }
+        #expect(fake.posted.isEmpty)
+    }
+
+    @Test("A disappearing Send link is refused on the first hit")
+    func questionLink() async throws {
+        let fake = FakeApp()
+        let hits = Mutex(0)
+        let reader = FakeTargets(hits: { _ in
+            guard
+                hits.withLock({
+                    $0 += 1; return $0
+                }) == 1
+            else { return nil }
+            return ScreenReader.Hit(role: "AXLink", label: "Send this message", window: "Page", pid: 42)
+        })
+        var executor = GatedExecutor(
+            fake.executor.inner, gate: SafetyGate(decisions: Decisions(model: nil), targets: reader)
+        ) { _ in
+            Issue.record("Timed a Send link"); return true
+        }
+        executor.answersOnly = true
+        await #expect(throws: StepRefusal.self) {
+            try await executor.perform(.click(PixelPoint(1, 1), button: .left, count: 1), on: AgentFixtures.observation)
+        }
+        #expect(hits.withLock { $0 } == 1 && fake.posted.isEmpty)
+    }
+}

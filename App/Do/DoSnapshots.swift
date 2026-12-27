@@ -113,7 +113,6 @@
                     ("chat-working", .assistant(.working("Typing “see you at 1”")), true),
                     ("chat-midrun", SharedPill.shown(dictation: .idle, session: midrun), true),
                     // An unchanged turn must follow both a tick and a new action at the same second.
-                    ("chat-review", .assistant(.confirming(label: "Send in Mail", remaining: 0)), true),
                     (
                         "chat-countdown", SharedPill.shown(dictation: .idle, session: DoCoordinator.archiveCountdown),
                         true
@@ -152,7 +151,7 @@
                     if composerOnly
                         && ![
                             "chat-thinking", "chat-thinking-reduced", "chat-checking", "chat-waiting",
-                            "chat", "chat-dictating", "chat-working", "chat-countdown", "chat-review",
+                            "chat", "chat-dictating", "chat-working", "chat-countdown",
                             "chat-stopped", "chat-failed", "chat-finished", "chat-typing-long",
                             "chat-typing-long-expanded",
                             "chat-typing-chip-expanded",
@@ -160,7 +159,6 @@
                     {
                         continue
                     }
-                    pill.model.sendReview = name == "chat-review" ? .example : nil
                     var history = recent
                     var request = name.hasPrefix("chat-two-lines") ? pair : live
                     let motion = name.hasPrefix("chat-thinking") || name == "chat-checking" || name == "chat-waiting"
@@ -198,9 +196,8 @@
                     let step = Chat.StepID(turn: String(request.id), index: request.steps.count - 1)
                     pill.expandForSnapshot(name.hasSuffix("-expanded") ? step : nil)
                     pill.reduceOverride = name.hasSuffix("-reduced")
-                    let composing = motion || name == "chat-review"
-                    let panel = snapshotPill(composing ? .chat(.ready) : shown, level: 0.6)
-                    if composing { pill.show(.chat(.ready), progress: shown, replyTo: pill.model.sendReview?.id) }
+                    let panel = snapshotPill(motion ? .chat(.ready) : shown, level: 0.6)
+                    if motion { pill.show(.chat(.ready), progress: shown) }
                     try? await Task.sleep(for: .milliseconds(name == "chat" ? 950 : 500))
                     save(panel, "pill-\(name)\(look)")
                     if motion {
@@ -251,7 +248,7 @@
                         }
                         pill.clearDraft()
                     }
-                    if name != "chat-review", case .assistant(let action) = shown, case .confirming = action,
+                    if case .assistant(let action) = shown, case .confirming = action,
                         Countdown.snapshotAction != action
                     {
                         // Report only the fixture name. Finish the remaining captures so both modes are checked.
@@ -263,6 +260,7 @@
                         save(panel, "pill-chat-two-lines-later\(look)")
                     }
                 }
+                await snapshotReview(look, save: save)
                 await snapshotRecovery(look, save: save)
                 await snapshotStop(look, save: save)
                 await snapshotDictation(look, save: save)

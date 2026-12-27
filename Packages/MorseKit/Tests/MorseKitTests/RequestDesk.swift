@@ -17,6 +17,7 @@ final class RequestDesk {
 
     init(clock: ManualClock = ManualClock()) {
         session = AgentSession(clock: clock)
+        session.onDeliveryAttempt = { [weak self] app in self?.request?.attemptedSend(in: app) }
         session.onChange = { [weak self] phase in self?.follow(phase) }
     }
 
@@ -72,22 +73,21 @@ final class RequestDesk {
         session.preview(.finished("I couldn’t finish that drawing. Try again."))
     }
 
-    /// A Background task that may have sent mail, one step after the countdown.
+    /// A Background task that may have sent mail, after a single attempt.
     func sendMail() {
         begin(.task, "Reply to Ana")
         session.preview(.thinking("Reply to Ana"))
         step("Clicking Reply")
         request?.correct("Say Tuesday")
-        request?.step(StepWords.goingAhead("Send"), progress: nil, during: .confirming(Self.send))
+        session.onDeliveryAttempt?("Mail")
         step("Clicking Send")
     }
 
     func step(_ words: String) {
         session.preview(.acting(words))
-        request?.step(words, progress: .step(words), during: session.phase)
+        request?.step(words, progress: .step(words))
     }
 
-    static let send = AgentSession.Countdown(target: "Send", remaining: 1, app: "Mail")
     static let sendSteps = ["Clicking Reply", StepWords.goingAhead("Send"), "Clicking Send"]
 
     func answer(_ text: String, with words: String) async {

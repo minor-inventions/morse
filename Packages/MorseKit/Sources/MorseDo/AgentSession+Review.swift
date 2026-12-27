@@ -73,3 +73,15 @@ extension AgentSession {
         return .correction
     }
 }
+
+#if DEBUG
+    extension AgentSession {
+        /// The snapshot uses real reply bindings but has no planner, executor or destination.
+        public func previewApproval() async -> Bool {
+            let review = SendReview.example
+            return await requestApproval(
+                review, for: .init(target: "Send", source: "rules", app: review.draft.app),
+                clock: RealSleeper())
+        }
+    }
+#endif

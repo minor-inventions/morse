@@ -102,7 +102,7 @@ final class DoCoordinator {
         session.onStep = { [weak self] step, progress in
             guard let self else { return }
             assistantTrace?.event(.control, .step)
-            request?.step(step, progress: progress, during: session.phase)
+            request?.step(step, progress: progress)
         }
         session.onDeliveryAttempt = { [weak self] app in self?.request?.attemptedSend(in: app) }
         session.onShow = { [weak self] pointing in self?.guide.show(pointing) }

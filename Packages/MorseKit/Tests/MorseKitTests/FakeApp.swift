@@ -164,7 +164,7 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
     static func sight() -> Sight {
         let kept = AppControls.Handles()
         for control in controls { kept.keep(handle(control.number), as: control.number, pid: 42) }
-        return Sight(app: "Mail", pid: 42, controls: controls, handles: kept)
+        return Sight(app: "Notes", pid: 42, controls: controls, handles: kept)
     }
 
     private var system: AccessibilityCalls {

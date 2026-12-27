@@ -8,13 +8,28 @@ final class RunReplies: Sendable {
     private struct State {
         var pending: [String] = []
         var closed = false
+        var stopped = false
         var attempted: String?
         var reading: Task<Void, Never>?
     }
     private let state = Mutex(State())
 
     var attempted: String? { state.withLock { $0.attempted } }
-    func recordAttempt(app: String) { state.withLock { $0.attempted = app } }
+    /// The attempt and a stop race under the same lock. Only one can win.
+    func claimAttempt(app: String) -> Bool {
+        state.withLock {
+            guard !$0.stopped, $0.attempted == nil, $0.pending.isEmpty else { return false }
+            $0.attempted = app
+            return true
+        }
+    }
+
+    func stop() -> String? {
+        state.withLock {
+            $0.stopped = true
+            return $0.attempted
+        }
+    }
 
     var pending: Bool { state.withLock { !$0.pending.isEmpty } }
 

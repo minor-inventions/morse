@@ -55,12 +55,6 @@ extension Chat {
             }
         }
 
-        public static func mailSend(_ countdown: AgentSession.Countdown) -> Bool {
-            if let review = countdown.review { return review.draft.app == "Mail" }
-            guard countdown.app == "Mail" else { return false }
-            return ["send", "send message"].contains(countdown.target.lowercased())
-        }
-
         /// Plain text in and out. No agent loop, screen, command parser, or executor.
         public func continuation(_ item: RecentDictations.Entry, generation: Int, planner: any Planner) async -> String?
         {

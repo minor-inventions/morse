@@ -83,11 +83,11 @@ import Testing
         }
     }
 
-    @Test("Even a permissive countdown cannot authorize a read-only Resend")
-    func readOnly() async throws {
+    @Test("Even a permissive countdown cannot authorize a read-only Resend", arguments: ["Resend", "Résend"])
+    func readOnly(option: String) async throws {
         let popup = Popup(["Resend"])
         await #expect(throws: StepRefusal.self) {
-            try await popup.run(#"choose #1 "Resend""#, question: true)
+            try await popup.run("choose #1 \"\(option)\"", question: true)
         }
         #expect(popup.state.withLock { $0.posted.isEmpty })
     }

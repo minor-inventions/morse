@@ -9,6 +9,12 @@ extension MacExecutor {
         guard SafetyGate.textRoles.contains(AppControls.role(named: control.role)) else {
             throw StepRefusal("#\(number) isn't a text field: press it, or type into a field")
         }
+        if SafetyGate.valueOnly(control, text: text) {
+            guard case .kept = try await controls.set(number, to: text, in: observation) else {
+                throw SendResult.unwritten
+            }
+            return "set #\(number) to \(text.count) characters"
+        }
         let filled = control.value?.isEmpty == false
         var focused = false
         var unconfirmed = false
