@@ -52,11 +52,12 @@ gen:
 resolve: gen
     xcodebuild -project Morse.xcodeproj -scheme Morse -resolvePackageDependencies -quiet
 
+# Command-line builds use private DerivedData folders. Only IDE builds need a source index.
 # Build the app (Debug, signed with the Apple Development identity). A prepared Cua Driver
 # that isn't the pinned one is prepared again first.
 build: gen
     scripts/cua.sh refresh
-    {{debug_build}} -derivedDataPath {{derived}} {{xcflags}} build
+    {{debug_build}} -derivedDataPath {{derived}} {{xcflags}} build COMPILER_INDEX_STORE_ENABLE=NO
 
 # The unsigned check has its own build products and reuses the seeded package cache. Nothing
 # reads its index, so it writes none.
@@ -142,7 +143,7 @@ _live-do:
 [positional-arguments]
 live-test-release *args: gen
     xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
-        -derivedDataPath .build/xcode-live {{xcflags}} build SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) LIVE_TEST'
+        -derivedDataPath .build/xcode-live {{xcflags}} build COMPILER_INDEX_STORE_ENABLE=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) LIVE_TEST'
     swiftc -o .build/live-test scripts/live-test/*.swift
     scripts/app-lock.sh .build/live-test ".build/xcode-live/Build/Products/Release/{{app_name}}.app" "$@"
 
@@ -157,7 +158,7 @@ install *args:
 _install-build: gen
     scripts/cua.sh ensure
     xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
-        -derivedDataPath .build/xcode-release {{xcflags}} build
+        -derivedDataPath .build/xcode-release {{xcflags}} build COMPILER_INDEX_STORE_ENABLE=NO
 
 _install-app app *args:
     scripts/app-lock.sh {{args}} scripts/install-app.sh "{{app}}"
