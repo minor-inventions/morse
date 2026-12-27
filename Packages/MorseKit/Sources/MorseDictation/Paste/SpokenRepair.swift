@@ -57,7 +57,10 @@ enum SpokenRepair {
                 let old = Range(match.range(at: 1), in: input),
                 let new = Range(match.range(at: match.numberOfRanges - 1), in: input)
             else { continue }
-            guard !MeaningGuard.hasNegativeClause(input) else { return nil }
+            let gap = input[old.upperBound..<new.lowerBound]
+            if let no = gap.firstMatch(of: #/(?i)\bno\b/#), !MeaningGuard.correctionNo(in: input, at: no.range) {
+                continue
+            }
             let original = String(input[old])
             var replacement = String(input[new])
             if old.lowerBound == input.startIndex, original.first?.isUppercase == true {

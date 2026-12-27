@@ -22,6 +22,11 @@ import Testing
             // A correction allows dropping, never adding.
             ("at 3, no, at 4", "At 5.", .numbers),
             ("don't, scratch that, deploy", "Never deploy, don't.", .negation),
+            ("Say no to spam. Meet on Monday, no, Tuesday.", "Say yes to spam. Meet on Tuesday.", .negation),
+            ("Don't call Sam. Meet on Monday, no, Tuesday.", "Call Sam. Meet on Tuesday.", .negation),
+            ("We have no time. Call John, sorry, James.", "We have time. Call James.", .negation),
+            ("Don't ship on Friday, no, Monday.", "Ship on Friday, no, Monday.", .negation),
+            ("Say no to spam. Call John, scratch that, call James.", "Call James.", .negation),
         ])
     func caught(said: String, cleaned: String, change: MeaningGuard.Change) {
         #expect(MeaningGuard.change(from: said, to: cleaned) == change)
@@ -50,6 +55,10 @@ import Testing
             // A correction: the number or "no" taken back goes.
             ("let's meet at 3, no, at 4", "Let's meet at 4."),
             ("Tuesday, no, Wednesday", "Wednesday."),
+            ("Let's meet on Tuesday. No, Wednesday at ten.", "Let's meet on Wednesday at ten."),
+            ("Say no to spam. Meet on Monday, no, Tuesday.", "Say no to spam. Meet on Tuesday."),
+            ("Say no to the upgrade, scratch that, approve the upgrade.", "Approve the upgrade."),
+            ("Say no to spam. Call John, scratch that, call James.", "Say no to spam. Call James."),
             ("don't deploy, scratch that, deploy it", "Deploy it."),
             // No numbers or negations at all.
             ("um hello there", "Hello there."),

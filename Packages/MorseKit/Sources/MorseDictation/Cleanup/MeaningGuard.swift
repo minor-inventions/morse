@@ -37,7 +37,11 @@ public enum MeaningGuard {
         let saidNots = negations(in: said)
         let cleanedNots = negations(in: cleaned)
         if cleanedNots > saidNots { return .negation }
-        if cleanedNots < saidNots, !corrected || hasNegativeClause(said) { return .negation }
+        if cleanedNots < saidNots {
+            guard corrected, keptNegations(from: said, to: cleaned, dropped: saidNots - cleanedNots) else {
+                return .negation
+            }
+        }
         if saidNots > 0, !keptWithout(from: said, to: cleaned, corrected: corrected) { return .negation }
         if Place.code.contains(place), !keptCode(from: said, to: cleaned, corrected: corrected) { return .code }
         return nil
@@ -151,13 +155,38 @@ public enum MeaningGuard {
         return found
     }
 
-    // "No" can start a new sentence or contrast two choices. Keep both clauses even if
-    // a different word in the same utterance looks like a correction.
-    private static let negativeClause = try! NSRegularExpression(
-        pattern: #"(?i)(?:[.!?]\s*no\b|\bno\s+to\b|\b(?:yes|no)\s+to\b[^.!?]*?\bno\b)"#)
+    /// Only the "no" between the two alternatives is a cue. A new sentence needs
+    /// an explicit pause ("Tuesday. No, Wednesday"), and "no to tea" is a refusal.
+    static func correctionNo(in text: String, at range: Range<String.Index>) -> Bool {
+        let before = text[..<range.lowerBound].reversed().drop(while: \.isWhitespace)
+        let after = text[range.upperBound...].drop(while: \.isWhitespace)
+        guard let prior = before.first, let next = after.first else { return false }
+        if next == "," { return true }
+        if ".!?".contains(prior) || after.prefix(while: \.isLetter).lowercased() == "to" { return false }
+        let clause = before.drop(while: { $0 == "," }).prefix(while: { !",.!?".contains($0) }).reversed()
+        if String(clause).contains(#/(?i)\b(?:yes|no)\s+to\b/#) { return false }
+        if ",—–-".contains(prior) { return true }
+        // Use the gate's everyday exceptions ("have no", "there's no") for unpunctuated speech.
+        let word = before.prefix(while: { $0.isLetter || $0.isNumber || $0 == "'" || $0 == "’" }).reversed()
+        return CleanupGate.signals(in: String(word) + " no").contains(.correction)
+    }
 
-    static func hasNegativeClause(_ text: String) -> Bool {
-        negativeClause.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+    private static func keptNegations(from said: String, to cleaned: String, dropped: Int) -> Bool {
+        // A whole-clause retraction may remove a refusal, but has to preserve the earlier clauses.
+        if said.contains(#/(?i)\b(?:scratch that|never mind)\b/#),
+            CleanupGate.keepsLocalContent(from: said, to: cleaned)
+        {
+            return true
+        }
+        func cues(_ text: String) -> Int {
+            text.matches(of: #/(?i)\bno\b/#).count { correctionNo(in: text, at: $0.range) }
+        }
+        // keptWithout separately checks the order and the explicit "without" → "with" substitution.
+        func without(_ text: String) -> Int {
+            let words = tokens(text)
+            return words.indices.count { words[$0] == "without" && ($0 == 0 || words[$0 - 1] != "without") }
+        }
+        return dropped <= cues(said) - cues(cleaned) + max(0, without(said) - without(cleaned))
     }
 
     /// How many negations `text` has, a run of the same one counted once.
