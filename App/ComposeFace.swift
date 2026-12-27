@@ -114,7 +114,17 @@ struct ComposeFace: View {
     private func background(_ shape: RoundedRectangle) -> some View {
         ZStack {
             if lit != nil {
-                shape.fill(Lit.field)
+                // A piece of the same glass, not a second material: a faint lift, lit a little more at the top,
+                // with a hairline catching the light along its upper edge.
+                shape.fill(
+                    LinearGradient(
+                        colors: [Look.capsuleInk.opacity(0.075), Look.capsuleInk.opacity(0.04)],
+                        startPoint: .top, endPoint: .bottom))
+                shape.strokeBorder(Look.capsuleInk.opacity(focused ? 0.08 : 0.05), lineWidth: 1)
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [Look.capsuleInk.opacity(0.10), .clear], startPoint: .top, endPoint: .center),
+                    lineWidth: 1)
             } else {
                 shape.fill(Look.capsule)
                 shape.fill(
@@ -162,9 +172,10 @@ struct ComposeFace: View {
         } label: {
             Image(systemName: sending ? "arrow.up" : "waveform")
                 .font(Look.readingMedium)
-                .litInk(sending ? .ready : .press, else: Look.capsule)
+                // Quiet glass until there's something to send, and never brighter than the light around it.
+                .litInk(sending ? .press : .still, else: Look.capsule)
                 .frame(width: ComposeInset.action, height: ComposeInset.action)
-                .litGlass(ComposeInset.action / 2, sending ? .ready : .press) { Circle().fill(Look.capsuleInk) }
+                .litGlass(ComposeInset.action / 2, .still) { Circle().fill(Look.capsuleInk) }
                 .contentShape(Circle())
                 .contentTransition(reduced ? .identity : .opacity)
                 .animation(reduced ? nil : .easeOut(duration: 0.16), value: label)

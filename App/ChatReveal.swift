@@ -12,6 +12,8 @@ struct PillBackdrop: View, Animatable {
     let sound: Double
     nonisolated var progress: CGFloat
     @Environment(\.lit) private var lit
+    // The pill isn't forced dark, so its own scheme is the Mac's.
+    @Environment(\.colorScheme) private var scheme
 
     /// How far the card's glass hangs below the message field.
     static let apron: CGFloat = 8
@@ -57,7 +59,10 @@ struct PillBackdrop: View, Animatable {
                 height: size.height, resting: PillShape.cardRadius + (Self.apron + 2) * reveal.tint)
             // Behind the field, which is solid, or below the last of the words.
             let small = max(size.height * 0.6, size.height - 20)
-            let solid = small + (size.height - apron - (chat.hasComposer ? 58 : 20) - small) * reveal.tint
+            let resting = small + (size.height - apron - (chat.hasComposer ? 58 : 20) - small) * reveal.tint
+            // In Light Mode a chat keeps less clear glass at the bottom, so a bright window doesn't wash out the composer.
+            let light = scheme == .light ? reveal.tint : 0
+            let solid = min(size.height, resting + LitLens.lightDrop * light)
             let shell = RoundedRectangle(cornerRadius: corner, style: .continuous)
             ZStack(alignment: .top) {
                 LitLens(corner: corner, bend: min(LitLens.bend, size.height / 3))
@@ -65,7 +70,7 @@ struct PillBackdrop: View, Animatable {
                 shell.fill(
                     LitLens.smoke(
                         0.78 + 0.22 * max(frame.mood.awake, reveal.tint), from: solid, in: size.height,
-                        to: LitLens.floor)
+                        to: LitLens.floor + LitLens.lightChat * light)
                 )
                 .frame(width: size.width, height: size.height)
                 // The card leaves less of the window over it.

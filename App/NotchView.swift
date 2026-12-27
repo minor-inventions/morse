@@ -53,6 +53,7 @@ struct NotchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
+        .readsLightMode()
         .environment(\.lit, solid ? nil : scene)
         .contentShape(Rectangle())
         .onTapGesture { if clicks(face) { model.click() } }

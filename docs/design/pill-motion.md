@@ -16,26 +16,37 @@ The pill, the chat and the notch are one material (`App/Lit.swift`): black that 
 glass, with no rim, and a soft light around it. `PillBackdrop` in `App/ChatReveal.swift` draws the pill's.
 The glass is Liquid Glass on macOS 26 and later and a tinted material on earlier systems.
 
-- The light is smooth: a soft glow that rests in the clear glass at the bottom and falls away outside it. It's
-  white. A finished task turns it green and a problem amber, together with the mark and Morse, and it keeps its
-  color while the glass closes. Pasted text stays white.
+- The light is a soft glow with small square pixels in it, 3 pt apart, that rests in the clear glass at the
+  bottom and falls away outside it. The pixels are only outside the glass and fade in over its first 10 pt, so
+  the glass itself holds a clean, smooth light, no row of dots draws a border, and they wrap the corners evenly.
+  On tall glass they gather low instead of climbing the sides. A soft shadow just below the glass lifts it off
+  light apps, where white light can't show. Each pixel is like an LED in a panel, with a faint dark housing
+  around its light: over dark apps the light wins and the pixels read bright, over light apps the housing wins
+  and they read grey, so the pattern and the meter show the same way over both. They sit on the screen's own pixels and
+  hold still: they never breathe, pop or bend at the corners. It's white. A finished task turns it green and a problem amber, together with the
+  mark and Morse, and it keeps its color while the glass closes. Pasted text stays white.
 - It surrounds the pill. The taller the glass, the less reaches the top, so a full chat has none there.
   The sleeping pill has no light and thinner black.
-- It swells with a voice, by the phrase rather than the syllable, and otherwise holds still: no drift, no sway,
-  no wave. A change of state crosses over in 300 ms (`Look.Motion.settle`). Nothing redraws it unless the voice or
-  what Morse is doing changes. `MorseShell/PillLight.swift` follows the voice and holds the color,
-  `App/LitGlow.swift` crosses over and `App/Lit.metal` draws it. A still dither on its color and edge keeps it
-  from banding on black.
+- The pixels are a level meter: as you speak, rings of them light outward from the glass, by the phrase rather
+  than the syllable, and settle back a few rings out when you stop. While Morse works they hold still. No drift,
+  no sway, no wave. A change of state crosses over in 300 ms (`Look.Motion.settle`). Nothing redraws it unless
+  the voice or what Morse is doing changes. `MorseShell/PillLight.swift` follows the voice and holds the color,
+  `App/LitGlow.swift` crosses over and `App/Lit.metal` draws it. A still dither on the glow's color and edge keeps
+  it from banding on black. The small glass pieces and Morse stay smooth.
 - Buttons, marks, your messages and dates are the same glass in small, brighter the more there is to press.
-  The message field isn't glass.
-- Reduce Motion keeps the light still and changes its color at once. Reduce Transparency or Increase Contrast
+  In the chat you write in a capsule of the same glass: a faint lift with a hairline catching the light along
+  its top, its corners concentric with the glass around it, not a grey slab. In Light Mode a chat keeps less clear
+  glass at the bottom, and darker, so a bright window behind doesn't wash out the composer. Send stays
+  quiet glass, so the light around it is the brightest thing. The conversation fades at its edges.
+- Reduce Motion keeps the light and its pixels still and changes its color at once. Reduce Transparency or Increase Contrast
   takes the glass and light away: solid black with a white outline, and plain controls. The small lock stays light (`App/PillSurface.swift`).
 
-Why smooth: Savi picked it on 2026-12-24 over keeping the pixels or moving the light into the rim. The light
-used to be a grid of small square dots, each breathing at its own pace, bent at the corners and redrawn about 25
-times a second. Up close that read as texture crawling on the glass, and on light or busy wallpapers as dirt. A
-still, smooth light removes every one of those at once, and is the calm glow people know from the best Mac
-products.
+Why a level meter: on 2026-12-24 Savi picked a smooth light without pixels (#449), and on 2026-12-26 changed his
+mind: it lost the character he liked. The pixels came back, with what made them look broken removed. They used to
+breathe each at their own pace, pop in and out at the edge, bend at the corners and redraw about 25 times a
+second, which read as texture crawling on the glass. Now they stand still, and the only thing that moves them is
+your voice, so they mean something: how loud Morse hears you. Of four pixel designs (still pixels, halftone, a
+level meter and pixels only at the edge) he picked the meter.
 
 The voice levels move inside the capsule without resizing its glass.
 
