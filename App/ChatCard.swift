@@ -74,7 +74,7 @@ struct ChatBubbles: View {
                     .frame(height: 50)
                 Color.black
                 LinearGradient(colors: [.black, fits ? .black : .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 20)
+                    .frame(height: 28)
             }
         }
         .frame(width: ChatCardGlass.width, height: fits ? min(tall, viewport) : viewport)
