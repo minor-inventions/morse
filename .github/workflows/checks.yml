@@ -1,8 +1,7 @@
 name: Checks
 # `just check --unsigned` on every pull request and in the merge queue, on GitHub's free
 # Xcode 27 image, split into three jobs that run at once. These are the checks: nothing runs
-# them before a push. A pull request gets quick feedback (docs alone skip the tests and the
-# build; a change to nothing but the app, its packages and docs skips the scripts' own tests);
+# them before a push. PRs skip unrelated stages (scripts/checks-scope.sh), while
 # the merge queue runs all of them on exactly the commit that lands on main, so a push
 # to main runs no checks, only the beta and warm.yml's cache warmer. No secrets. A run from
 # an outside contributor waits for a maintainer to approve it.
@@ -34,6 +33,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+          # Scope uses commit trees and paths only. Fetch the script and no other files.
+          sparse-checkout: /scripts/checks-scope.sh
+          sparse-checkout-cone-mode: false
       - id: scope
         env:
           EVENT: ${{ github.event_name }}

@@ -34,11 +34,22 @@ expect $'code=true\nscripts=false\nexit=0' "the app and its packages run tests a
 expect $'code=false\nexit=0' "no code since the commit itself" since "$(git rev-parse HEAD)" HEAD
 expect $'code=true\nexit=0' "code since a commit when code followed it" since "$base" HEAD
 expect $'code=true\nexit=0' "a later commit git doesn't know counts as code" since "$base" no-such-ref
-for path in scripts/release.sh .claude/hooks/git-guardrails.sh project.yml justfile .github/workflows/checks.yml; do
+(cd "$repo" && command git checkout -q "$docs")
+change iPhone/Sources/Phone.swift && change research/experiment.py && change Tools/bench.swift
+expect $'code=false\nscripts=false\nexit=0' "standalone paths" pull_request "$docs"
+expect $'code=false\nexit=0' "standalone paths need no warming" since "$docs" HEAD
+change scripts/live-test/main.swift && change scripts/release.sh && change .github/workflows/beta.yml
+expect $'code=false\nscripts=true\nexit=0' "live and release tools retain script tests" pull_request "$docs"
+change Packages/MorseShared/Sources/New.swift
+expect $'code=true\nscripts=true\nexit=0' "shared code mixed with tooling runs everything" pull_request "$docs"
+for path in scripts/cua.sh scripts/ci-setup.sh .claude/hooks/git-guardrails.sh project.yml justfile .github/workflows/checks.yml; do
     (cd "$repo" && command git checkout -q "$docs")
     change "$path"
     expect $'code=true\nscripts=true\nexit=0' "$path runs the scripts' tests" pull_request "$base"
 done
+(cd "$repo" && command git checkout -q "$docs")
+change evals/synthetic.json
+expect $'code=true\nscripts=true\nexit=0' "tests read evaluation fixtures" pull_request "$docs"
 expect $'exit=2' "an unknown event fails" push
 ((fails)) && exit 1
 echo "checks-scope: $cases cases pass"

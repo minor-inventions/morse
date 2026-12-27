@@ -119,11 +119,14 @@ public enum AppControls {
             // Subroles only refine roles in this list, so nothing is read of the groups most of a
             // window is.
             if roles[role] != nil {
-                let read = ScreenReader.Attributes(element, controlKeys)
-                if let read, let control = control(read, role: role, number: controls.count + 1) {
+                guard let read = ScreenReader.Attributes(element, controlKeys), matches(read, role: role) else {
+                    missed = true
+                    continue
+                }
+                if let control = control(read, role: role, number: controls.count + 1) {
                     handles?.keep(element, as: control.number, pid: pid)
                     controls.append(control)
-                } else if read?.frame == nil {
+                } else if read.frame == nil {
                     missed = true
                 }
             }
@@ -137,15 +140,23 @@ public enum AppControls {
     /// `element`'s label now, as a read would give it: nil for a secure field or none.
     public static func label(of element: AXUIElement) -> String? {
         guard let (role, secure) = ScreenReader.kind(of: element), !secure,
-            let read = ScreenReader.Attributes(element, controlKeys)
+            let read = ScreenReader.Attributes(element, labelKeys), matches(read, role: role)
         else { return nil }
         return control(read, role: role, number: 0)?.label
     }
 
     private static let textKeys = [kAXValueAttribute, kAXPositionAttribute, kAXSizeAttribute]
-    private static let controlKeys = [
+    // The app can change the field between the initial check and the content read.
+    static func matches(_ attributes: ScreenReader.Attributes, role: String) -> Bool {
+        guard let kind = ScreenReader.kind(in: attributes) else { return false }
+        return !kind.secure && kind.role == role
+    }
+
+    private static let controlKeys = labelKeys + [kAXValueAttribute]
+    static let labelKeys = [
+        kAXRoleAttribute,
         kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute,
-        kAXValueAttribute, kAXPositionAttribute, kAXSizeAttribute,
+        kAXPositionAttribute, kAXSizeAttribute,
     ]
 
     private static func text(_ attributes: ScreenReader.Attributes, in view: CGRect?) -> Word? {

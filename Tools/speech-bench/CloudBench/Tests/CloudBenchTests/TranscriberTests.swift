@@ -92,8 +92,7 @@ func json(_ object: [String: Any]) -> Data { try! JSONSerialization.data(withJSO
         #expect(job["audio_url"] as? String == "https://cdn/x")
         #expect(job["speech_models"] as? [String] == ["assemblyai-stt-3-7"])
         #expect(job["keyterms_prompt"] as? [String] == terms)
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(server.requests.contains { $0.method == "DELETE" && $0.path == "/v2/transcript/t1" })
+        #expect(requests.contains { $0.method == "DELETE" && $0.path == "/v2/transcript/t1" })
     }
 
     @Test func assemblyAIBatchReportsAFailedJob() async throws {

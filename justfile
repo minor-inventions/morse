@@ -43,8 +43,10 @@ stable beta notes="/dev/null":
     @notes=$(cat {{quote(notes)}}) && scripts/dispatch.sh stable.yml -f beta={{quote(beta)}} -f notes="$notes"
 
 # Generate Morse.xcodeproj from project.yml
-gen:
-    scripts/seed-packages.sh
+gen: (_gen "debug")
+
+_gen destination:
+    scripts/seed-packages.sh {{destination}}
     xcodegen generate --quiet
 
 # After changing dependencies (Packages/MorseKit/Package.swift, or packages in
@@ -140,7 +142,7 @@ _live-do:
 # The live test against an optimized build, like the one `just install` puts in
 # Applications (with the test hook, which installed builds don't have).
 [positional-arguments]
-live-test-release *args: gen
+live-test-release *args: (_gen "live")
     xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
         -derivedDataPath .build/xcode-live {{xcflags}} build SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) LIVE_TEST'
     swiftc -o .build/live-test scripts/live-test/*.swift
@@ -154,7 +156,7 @@ live-test-release *args: gen
 install *args:
     scripts/on-host.sh install {{args}}
 
-_install-build: gen
+_install-build: (_gen "release")
     scripts/cua.sh ensure
     xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
         -derivedDataPath .build/xcode-release {{xcflags}} build
@@ -178,6 +180,7 @@ brand:
 # Unit tests for MorseKit. `just test --filter <Name>` runs one suite; `--filter 'A|B'` several.
 [positional-arguments]
 test *args:
+    @if [[ ! -d Packages/MorseKit/.build/checkouts ]]; then scripts/seed-packages.sh tests; fi
     cd Packages/MorseKit && swift test {{spm}} "$@"
 
 # Prepare Cua Driver for this worktree. Install and archive do this automatically.
@@ -337,7 +340,7 @@ decide-eval *args:
 # `--cloud`: the shortlisted cloud speech providers and voices with your keys, after showing
 # the cost and asking y/n (docs/research/speech-landscape.md §7).
 speech-bench *args:
-    scripts/seed-packages.sh
+    scripts/seed-packages.sh speech
     cd Tools/speech-bench && MORSE_CALLER_DIR="{{justfile_directory()}}" swift run -c release speech-bench {{args}}
 
 # The next row for docs/quality/scoreboard.md, checked against docs/quality/budgets.json;

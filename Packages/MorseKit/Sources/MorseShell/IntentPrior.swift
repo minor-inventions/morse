@@ -73,9 +73,7 @@ extension VisualRoute {
             !command.contains(/\b(?:and |then )(?:draw|sketch|illustrate|animate)\b/)
         else { return nil }
 
-        let screen = command.contains(
-            /\b(?:my|the|this|on) (?:(?:computer|mac|laptop) )?(?:screen|display|desktop)(?:[,.!?]|$| (?:and|then|right|now|for|to|in|with|looks?|clear|readable|legible)\b)/
-        )
+        let screen = refersToScreenContent(command)
         let window = command.contains(
             /\b(?:this|my|my current|the current|the active|the frontmost) (?:browser |safari |chrome )?(?:tab|window|webpage|page|website|app)\b/
         )
@@ -86,6 +84,26 @@ extension VisualRoute {
         guard screen || window || app || visible else { return nil }
 
         return command
+    }
+
+    /// A screen can be the subject of general advice. Require a request to inspect it
+    /// or a reference to what is visible before treating it as a live destination.
+    private static func refersToScreenContent(_ command: String) -> Bool {
+        guard
+            let screen = command.firstMatch(
+                of: /\b(?:my|the|this|on) (?:(?:computer|mac|laptop) )?(?:screen|display|desktop)\b/
+            )
+        else { return false }
+        let before = String(command[..<screen.range.lowerBound])
+        let after = String(command[screen.range.upperBound...])
+        if after.contains(/^ (?:looks?|shows?|says?|clear|readable|legible)\b/) { return true }
+        guard after.contains(/^(?:[,.!?]|$| (?:and|then|right|now|for|to|in|with)\b)/) else { return false }
+        if before.contains(/\b(?:look at|review|inspect|check|describe|summarize|read|see|examine|analyze) $/) {
+            return true
+        }
+        if before.contains(/\bcontents? of $/) { return true }
+        guard before.contains(/\bon $/) || screen.output.hasPrefix("on ") else { return false }
+        return !before.contains(/\b(?:clean|cleaner|cleaning|wipe|spray|alcohol|water|apply|put)\b/)
     }
 
     static func comparesDrawing(_ request: String) -> Bool {
@@ -102,7 +120,7 @@ extension VisualRoute {
     private static func computerTarget(_ request: String) -> Self? {
         guard let command = surface(request), !blocked(request) else { return nil }
         if command.contains(/^(?:where|which|point|circle|highlight|show me where)\b/) { return .guide }
-        if command.contains(/^(?:what|where|which|tell|show|describe)\b/),
+        if command.contains(/^(?:what|tell|show|describe)\b/),
             !command.contains(/\b(?:this|my|current|active|frontmost|open|screen|desktop|display)\b/)
         {
             return nil
