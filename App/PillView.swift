@@ -11,6 +11,7 @@ import SwiftUI
 struct PillView: View {
     let model: PillPanel.Model
     @Environment(\.solidAssistantControls) private var solid
+    @Environment(\.colorScheme) private var scheme
     @State private var light = PillLight()
     /// The capsule's size as drawn; animates to fit each new face.
     @State private var size = CGSize.zero
@@ -70,6 +71,7 @@ struct PillView: View {
         }
         .font(Look.body)
         .environment(\.lit, solid ? nil : scene)
+        .environment(\.lightMode, scheme == .light)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
             // With the card open the whole panel takes clicks: one outside the card and the

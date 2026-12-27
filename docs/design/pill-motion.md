@@ -35,7 +35,8 @@ The glass is Liquid Glass on macOS 26 and later and a tinted material on earlier
   it from banding on black. The small glass pieces and Morse stay smooth.
 - Buttons, marks, your messages and dates are the same glass in small, brighter the more there is to press.
   In the chat you write in a capsule of the same glass: a faint lift with a hairline catching the light along
-  its top, its corners concentric with the glass around it, not a grey slab. Send stays
+  its top, its corners concentric with the glass around it, not a grey slab. In Light Mode a chat keeps less clear
+  glass at the bottom, and darker, so a bright window behind doesn't wash out the composer. Send stays
   quiet glass, so the light around it is the brightest thing. The conversation fades at its edges.
 - Reduce Motion keeps the light and its pixels still and changes its color at once. Reduce Transparency or Increase Contrast
   takes the glass and light away: solid black with a white outline, and plain controls. The small lock stays light (`App/PillSurface.swift`).
