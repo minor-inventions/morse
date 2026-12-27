@@ -451,7 +451,8 @@ the baseline.
 3. **Turn on the privacy settings that exist** (the bench sets the per-request ones itself):
    - Groq: Settings → Data Controls, zero data retention on.
    - AssemblyAI: Dashboard → Data Controls, opt out of model training (paid accounts only).
-     The bench deletes each batch transcript as soon as it has the text.
+     Once it has a transcript ID, the bench waits for a deletion request after success,
+     failure or cancellation. Check the notes and errors for deletion failures.
    - Deepgram: nothing; every request carries `mip_opt_out=true`.
    - ElevenLabs: every request asks for `enable_logging=false` (Zero Retention), which
      ElevenLabs gives only to enterprise accounts. If it's refused, the bench runs with logging

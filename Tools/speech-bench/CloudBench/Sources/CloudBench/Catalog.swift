@@ -27,7 +27,7 @@ public enum Accounts {
     public static let assemblyAI = Account(
         id: "assemblyai", env: "ASSEMBLYAI_API_KEY", name: "AssemblyAI",
         keysPage: "https://www.assemblyai.com/dashboard/api-keys",
-        privacy: "Dashboard → Data Controls: opt out of model training (paid accounts). The bench deletes each batch transcript itself.")
+        privacy: "Dashboard → Data Controls: opt out of model training (paid accounts). The bench requests deletion of each batch transcript. Check notes and errors for deletion failures.")
     public static let deepgram = Account(
         id: "deepgram", env: "DEEPGRAM_API_KEY", name: "Deepgram", keysPage: "https://console.deepgram.com/",
         privacy: "Nothing to set: the bench sends mip_opt_out=true on every request.")
