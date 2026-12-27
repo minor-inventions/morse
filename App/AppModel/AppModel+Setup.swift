@@ -241,11 +241,6 @@ extension AppModel {
         }
     }
 
-    /// The microphone page, when it was turned off: no drag there, only the switch.
-    func openMicSettings() {
-        showPrivacyPage(.microphone) { AVCaptureDevice.authorizationStatus(for: .audio) == .authorized }
-    }
-
     /// A pending grant may only become visible after relaunch. Leave the switch intact.
     private func showPrivacyPage(
         _ page: PrivacyPage, inSetup: Bool = false, granted: @escaping @MainActor () -> Bool,
