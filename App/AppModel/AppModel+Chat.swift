@@ -8,6 +8,8 @@ extension AppModel {
     /// Only a pill click can fall back to hands-free dictation.
     func pillClicked() {
         guard !chatOpen else { return }
+        // A coding agent waits: a click on Morse at rest goes to it.
+        if pill.model.stage.pill == .idle, !agentsWaiting.isEmpty { return openTopAgent() }
         if canOpenChat { return openChat() }
         if doing.showsEnding { doing.dismissEnding() }
         handle(.click)
