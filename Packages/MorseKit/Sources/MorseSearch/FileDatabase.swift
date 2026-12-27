@@ -152,12 +152,38 @@ final class FileDatabase {
         try run("INSERT OR IGNORE INTO mediaDone(path) VALUES(?)", [item.id])
     }
 
-    func read(_ visit: (FileItem, Bool) -> Void) throws {
-        try run(
-            """
-            SELECT path,kind,modified,size,used,vector IS NOT NULL OR path IN mediaDone FROM files
-            """
-        ) {
+    func count() throws -> Int {
+        var total = 0
+        try run("SELECT count(*) FROM files") { total = Int(sqlite3_column_int64($0, 0)) }
+        return total
+    }
+
+    func kind(at url: URL) throws -> String? {
+        var kind: String?
+        try run("SELECT kind FROM files WHERE path=?", [url.path]) {
+            kind = String(cString: sqlite3_column_text($0, 0))
+        }
+        return kind
+    }
+
+    enum Selection {
+        case all, tree(URL), photos
+    }
+
+    func read(_ selection: Selection = .all, _ visit: (FileItem, Bool) -> Void) throws {
+        var sql = "SELECT path,kind,modified,size,used,vector IS NOT NULL OR path IN mediaDone FROM files"
+        var bounds: [String] = []
+        switch selection {
+        case .all: break
+        case .photos:
+            sql += " WHERE path GLOB 'morse-photo:*'"
+        case .tree(let root):
+            // The path index uses binary ordering. "0" immediately follows "/", so the range
+            // covers descendants only, even with wildcard characters or similarly named siblings.
+            sql += " WHERE path=? OR (path>=? AND path<?)"
+            bounds = [root.path, root.path + "/", root.path + "0"]
+        }
+        try run(sql, bounds) {
             visit(Self.item($0), sqlite3_column_int($0, 5) != 0)
         }
     }

@@ -39,13 +39,29 @@ of them catch most first PRs:
   (`scripts/network-guard.sh` checks). The few decisions that are hard to reverse are in
   [docs/adr/](docs/adr/README.md).
 - **Docs change with the code.** If your PR makes the README, the guide or a doc wrong, fix
-  it in the same PR.
+  it in the same PR. See [README review](#readme-review) below.
 - **Speed is measured.** Don't make key release → paste slower without numbers in the PR.
 
 Every other doc is listed in [docs/README.md](docs/README.md).
 
 AI-written code is welcome. You're responsible for understanding what you submit, and the PR
 should say which tool you used.
+
+## README review
+
+Read the [README](README.md) as someone installing Morse today. Try the examples,
+check the screenshots and remove promises that no longer hold. Keep the first steps
+and privacy choices there. Put detailed settings in the [guide](docs/guide.md).
+
+For changes to the app, MorseKit, MorseShared, installation, releases or public docs,
+the README workflow expects an update or a reason in the PR description. If the README
+is still accurate, add a line like this and explain the actual change.
+
+> README unchanged because this fixes a crash while loading the same speech model.
+
+Editing the description reruns the review. Test-only changes need no explanation.
+Run `python3 scripts/check_readme.py` from the repository root to check local links,
+images, headings, the minimum macOS version, the download URL and `just` commands offline.
 
 ## Security
 

@@ -167,6 +167,31 @@ import Testing
         #expect(files.status == .empty)
     }
 
+    @Test("A subtree includes its root and nested files but never a sibling sharing its literal prefix")
+    func subtree() async throws {
+        let note = try store.write("Home/Documents/Inbox [x]_%/Sub/note.md", "goldfinch").standardizedFileURL
+        _ = try store.write("Home/Documents/Inbox [x]_% extra/other.md", "warbler")
+        let sub = note.deletingLastPathComponent()
+        let inbox = sub.deletingLastPathComponent()
+        let files = LocalFiles(directory: directory)
+        #expect(files.start(FileSetup(home: home)))
+        await files.wait()
+        #expect(files.status == .ready(6))
+        var paths: Set<String> = []
+        try FileDatabase(directory: directory).read(.tree(inbox)) { item, _ in paths.insert(item.id) }
+        #expect(paths == [inbox.path, sub.path, note.path])
+
+        try FileManager.default.removeItem(at: sub)
+        files.changed([sub, note])
+        await files.wait()
+        #expect(files.status == .ready(4))
+        #expect(try await files.search("warbler").count == 1)
+        var remaining: Set<String> = []
+        try FileDatabase(directory: directory).read { item, _ in remaining.insert(item.id) }
+        #expect(remaining.count == 4)
+        #expect(!remaining.contains(sub.path) && !remaining.contains(note.path))
+    }
+
     #if os(macOS)
         @Test("A real macOS directory change updates an approved index without a manual refresh")
         func liveEvents() async throws {

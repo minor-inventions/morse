@@ -932,9 +932,19 @@ in a new tab, not over the page you have in front. A line Morse can't read is sk
 guessed at; when it was meant as a step (a command with something wrong, or `#39` with its
 command left out), the clicks, typing and keys after it wait for the next look. After a step
 that changes the screen, Morse waits for the screen to settle (at most 1.5 s) before the
-next look. Each request has a budget of 20 turns. When the planner waits for a page that's
-still loading, the wait ends as soon as the screen changes and holds still; the time it gives is
-only the longest it can take. In Background mode, Morse can watch the front window briefly
+next look. When the step started loading a page, Morse also waits for the page to finish
+(at most 10 s) before it looks, so the planner gets the loaded page instead of spending a turn
+on `wait`. It knows a page is loading when the page says it hasn't finished loading or is busy, the
+browser window has briefly lost its page between a new page's answer and its content, or the
+window title starts with "Loading". Chrome says nothing while it waits for a server's first
+answer, so that part of a load still ends with the usual settle. Chrome also shows its page to
+Accessibility only after something has asked for it and a new page has loaded, so the first page
+load in a window Morse hasn't acted in yet ends with the settle too. It reads only
+those signs, never the page itself, and counts only signs that weren't there at the last look,
+so a page that always looks busy doesn't hold anything up. A page still loading after 10 s is
+looked at as it is, and the planner is told it was still loading. Each request has a budget of
+20 turns. When the planner waits for a page that's still loading, the wait ends as soon as the
+screen changes and holds still; the time it gives is only the longest it can take. In Background mode, Morse can watch the front window briefly
 between steps and the next look. It compares small grayscale images of that window locally and stops
 watching before taking the next display picture. When you switch apps or the window moves
 or closes, Morse checks the display instead. A turn interrupted by your correction gets
@@ -1113,11 +1123,8 @@ the browser's address bar).
 ## Agents waiting
 
 Claude Code, Codex and T3 Code can tell Morse when a session finishes or needs an answer. Each
-tool runs a hook, a command you add to its settings, which calls a small helper inside Morse:
-`/Applications/Morse.app/Contents/Helpers/morse-notify`. For Morse Dev, write
-`m="/Applications/Morse Dev.app/Contents/Helpers/morse-notify"` in the commands below, with the
-quotes. Settings will add these hooks for you in a later release; until then you can add them
-by hand. Back up the file first.
+tool runs a hook, a command in its settings, which calls a small helper inside Morse
+(`Morse.app/Contents/Helpers/morse-notify`).
 
 While anything waits, Morse's dot turns orange: beside his face under the notch, or in the
 bottom pill on a Mac without one. When something arrives while nothing waited, he looks at the
@@ -1127,6 +1134,36 @@ at it when you're back. Hover over him to see the list: each tool, whether it fi
 you, and the project folder's name. Nothing about it shows or moves while you dictate, and there's
 no sound, notification or count. Clicking Morse while something waits takes you to the first
 session on the list (see **Going back** below).
+
+**Connecting them.** Open **Settings → Coding agents**. It lists Claude Code and Codex if
+they're on this Mac (their folder in your home folder, or the command where installers put it)
+and shows each one's state:
+
+- **Not connected.** **Connect** adds Morse's hooks.
+- **Connected.** **Remove** takes them out again.
+- **Needs trust in Codex.** Codex runs a new hook only after you trust it once: type `/hooks` in
+  Codex, or open **Settings → Hooks** in the Codex app, and trust Morse's. Morse reads Codex's
+  record of that in `~/.codex/config.toml`, so the state turns to Connected on its own.
+- **Set up for another copy of Morse**, or **Out of date.** The hooks call a Morse that moved
+  (Morse Dev, say, or a copy outside Applications), or an older set of events. **Connect** brings
+  them up to date.
+- **Changed by you.** Morse's hooks were edited by hand. Connect and Remove ask first.
+- **Can't read its settings.** The file isn't valid JSON or isn't in the shape the tool reads.
+  Morse leaves it alone until you fix it.
+
+Connect writes the hooks below into `~/.claude/settings.json` (merged into what's there; nothing
+else in the file changes) or `~/.codex/hooks.json`, with the path of the Morse you're running.
+Before it first changes an existing file, it keeps a copy next to it, such as
+`settings.json.morse-backup-20261226-210525`. It never touches the `notify` line in
+`~/.codex/config.toml`, which Codex Computer Use relies on. Remove takes out only Morse's hooks,
+including the sections it created. Existing empty hook lists stay in place. If you leave the
+settings alone between Connect and Remove, an existing JSON object comes back byte for byte.
+A Codex `hooks.json` left with no keys is deleted.
+**Other tools** copies the helper's command for a tool that isn't listed.
+
+**By hand.** You can also add the hooks yourself. Back up the file first. For Morse Dev, write
+`m="/Applications/Morse Dev.app/Contents/Helpers/morse-notify"` in the commands below, with the
+quotes. Hooks written exactly like this show as Connected.
 
 **Claude Code** (also Claude sessions in T3 Code): add this to `~/.claude/settings.json`. If
 the file already has a `"hooks"` section, add these five events to it.
@@ -1309,7 +1346,9 @@ browser's history keeps it. Morse doesn't call Google itself. What the Gmail pag
 reaches the assistant model as any screen does. The search words and drafts never go into
 Morse's logs or step timings.
 
-**Coding agents.** With the [agents waiting](#agents-waiting) hooks added, Claude Code or Codex
+**Coding agents.** Settings → Coding agents edits only `~/.claude/settings.json` and
+`~/.codex/hooks.json`, and only reads `~/.codex/config.toml`; its backup copies stay next to
+those files. With the [agents waiting](#agents-waiting) hooks added, Claude Code or Codex
 runs Morse's helper when a session stops, asks for permission, gets your next message, finishes
 running a tool or closes. The tool hands the helper what it knows about that moment, including
 its last reply, a tool's input and output, and the path to the session's transcript. The helper keeps only the tool's name, the session's id,

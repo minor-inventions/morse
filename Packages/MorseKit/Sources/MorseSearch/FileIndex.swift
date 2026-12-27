@@ -25,12 +25,15 @@ public struct FileEncoder: Sendable {
 actor FileIndex {
     let directory: URL
     let photos: (any PhotoLibrary)?
+    private var reconciledScope: FileScope?
+
     init(directory: URL, photos: (any PhotoLibrary)?) {
         self.directory = directory
         self.photos = photos
     }
 
     func clear() throws {
+        reconciledScope = nil
         for name in ["Files.sqlite", "Files.sqlite-journal", "Files.sqlite-wal", "Files.sqlite-shm"] {
             let file = directory.appending(path: name)
             if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
@@ -64,33 +67,45 @@ actor FileIndex {
         if let encoder, try db.revision() != encoder.revision {
             try db.resetVectors(to: encoder.revision)
         }
-        var previous: [String: (FileItem, Bool)] = [:]
-        try db.read { previous[$0.id] = ($0, $1) }
         let includePhotos = scope.photos == true && photos?.authorized == true
-        let removed = previous.compactMap { key, row -> String? in
-            let allowed = row.0.isPhoto ? includePhotos : scope.allows(row.0.url)
-            return allowed ? nil : key
-        }
-        try db.transaction {
-            for path in removed {
-                try db.remove(path)
-                previous[path] = nil
+        var effectiveScope = scope
+        effectiveScope.photos = includePhotos
+        let roots = try photosOnly ? [] : Self.changedRoots(events, scope: scope, db: db)
+        var previous: [String: (FileItem, Bool)] = [:]
+        let partial = photosOnly || !events.isEmpty
+        let untouched: Int
+        if partial, !scope.paused, reconciledScope == effectiveScope {
+            let selections: [FileDatabase.Selection] = photosOnly ? [.photos] : roots.map { .tree($0) }
+            for selection in selections {
+                try db.read(selection) { previous[$0.id] = ($0, $1) }
             }
-        }
-        if scope.paused {
-            await report(.paused(previous.count))
-            return
-        }
-        let roots =
-            photosOnly
-            ? [] : events.isEmpty ? scope.folders : Self.changedRoots(events, scope: scope, previous: previous)
-        let before = previous.count
-        if photosOnly || !events.isEmpty {
-            previous = previous.filter { _, entry in
-                entry.0.isPhoto ? photosOnly : roots.contains { FileScope.contains($0, entry.0.url) }
+            untouched = try db.count() - previous.count
+        } else {
+            // Reconcile the entire store after a restart, selection change or Photos revocation.
+            try db.read { previous[$0.id] = ($0, $1) }
+            let removed = previous.compactMap { key, row -> String? in
+                let allowed = row.0.isPhoto ? includePhotos : scope.allows(row.0.url)
+                return allowed ? nil : key
             }
+            try db.transaction {
+                for path in removed {
+                    try db.remove(path)
+                    previous[path] = nil
+                }
+            }
+            reconciledScope = effectiveScope
+            if scope.paused {
+                await report(.paused(previous.count))
+                return
+            }
+            let before = previous.count
+            if partial {
+                previous = previous.filter { _, entry in
+                    entry.0.isPhoto ? photosOnly : roots.contains { FileScope.contains($0, entry.0.url) }
+                }
+            }
+            untouched = before - previous.count
         }
-        let untouched = before - previous.count
         var scanned: Set<String> = []
         var pending: [FileItem] = []
         var pictures: [FileItem] = []
@@ -274,9 +289,8 @@ actor FileIndex {
 
     /// Only enter directories an earlier scan actually visited. A project is a unit because
     /// its activity date depends on all its descendants. Missing directories need their parent.
-    private static func changedRoots(_ events: Set<URL>, scope: FileScope, previous: [String: (FileItem, Bool)])
-        -> [URL]
-    {
+    private static func changedRoots(_ events: Set<URL>, scope: FileScope, db: FileDatabase) throws -> [URL] {
+        if events.isEmpty { return scope.folders }
         var roots: [URL] = []
         for event in events {
             guard let root = scope.folders.first(where: { FileScope.contains($0, event) }) else { continue }
@@ -284,9 +298,9 @@ actor FileIndex {
             let components = event.pathComponents.dropFirst(root.pathComponents.count)
             for part in components {
                 let child = target.appending(path: part, directoryHint: .isDirectory)
-                guard previous[child.path]?.0.isFolder == true, scope.valid(child),
+                guard let kind = try db.kind(at: child), kind == "folder" || kind == "project", scope.valid(child),
                     FileTree.attributes(child)?.isDirectory == true, !FileTree.isProject(target),
-                    previous[target.path]?.0.kind != "project"
+                    try db.kind(at: target) != "project"
                 else { break }
                 target = child
             }

@@ -66,8 +66,14 @@ final class NotchPanel {
 
     var showsTab: Bool { isShown && (housing?.idleDepth ?? 0) > 0 && face == .resting }
 
-    /// Where Morse's head is in the idle tab, while it shows.
-    var idleHead: CGPoint? { showsTab ? housing?.idleHead : nil }
+    /// Resolve the face once per move for both the click target and the eyes.
+    var openingTarget: (area: CGRect, head: CGPoint?)? {
+        guard let housing else { return nil }
+        let face = face(on: housing)
+        guard face.opens else { return nil }
+        let tab = isShown && housing.idleDepth > 0 && face == .resting
+        return (housing.restingArea, tab ? housing.idleHead : nil)
+    }
 
     var face: NotchFace? { housing.map(face(on:)) }
 

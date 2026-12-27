@@ -186,6 +186,8 @@ final class AppModel {
     /// Coding-agent sessions that told Morse they're done or need you. Memory only.
     var agentsWaiting = Waiting()
     @ObservationIgnored var agentListener: SignalListener?
+    /// Settings → Coding agents: the hooks that send those signals.
+    let agentHooks = AgentHookSetup(files: AgentHookFiles(helper: AgentHookFiles.helper()))
     @ObservationIgnored var agentExpiry: Task<Void, Never>?
     /// Notices an agent's app coming forward on its own, to clear what it shows.
     @ObservationIgnored var agentActivation: NSObjectProtocol?
