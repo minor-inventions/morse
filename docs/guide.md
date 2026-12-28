@@ -18,7 +18,8 @@ itself opens instead. At rest Morse stays out of sight behind the camera. Bring 
 close below it and his face slides out on the right, his dot on the left. Click him or pause there to see the
 shortcut or chat prompt. He also stays out while a coding agent waits. In full screen he
 stays tucked away. Pause on the camera to open it.
-**Settings → General → Show Morse** moves Morse to the top or the bottom of every screen.
+**Settings → General → Show Morse** has a picture of each choice: Automatic, or the top or the
+bottom of every screen.
 With **Top**, a screen without a notch gets one too: bring the pointer up close below the middle of the
 menu bar and he slides out there. In full screen, pause at the middle of the top edge. Wherever this guide says
 the pill, it means whichever one you use. On first launch Morse

@@ -216,37 +216,13 @@ struct ProvidersSettingsView: View {
     }
 }
 
-/// Where Morse shows. Automatic: in the notch on a screen that has one, else at the bottom.
+/// Where Morse shows, saved as it's picked.
 private struct PositionRow: View {
     @AppStorage(PillPosition.key, store: AppDefaults.shared) private var position = PillPosition.automatic
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("Show Morse").font(Look.rowTitle)
-                Spacer(minLength: Look.Space.x8)
-                PaperPicker(
-                    title: "Show Morse",
-                    rows: PillPosition.allCases.map { .choice(id: $0.rawValue, name: $0.title) },
-                    current: position.rawValue, edge: .trailing
-                ) { pick in
-                    if case .choice(let id) = pick { position = PillPosition(rawValue: id) ?? .automatic }
-                } label: { open in
-                    PaperTrigger(open: open) {
-                        HStack(spacing: Look.Space.x6) {
-                            Text(position.title).font(Look.bodyMedium)
-                            Image(systemName: "chevron.down").font(Look.caption)
-                        }
-                    }
-                }
-                .accessibilityLabel("Show Morse")
-                .accessibilityValue(position.title)
-            }
-            .frame(minHeight: Look.Row.regular)
-            if position == .automatic {
-                Text("In the notch on screens that have one, at the bottom on others.").settingsNote()
-            }
-        }
+        PositionChoice(position: $position)
+        Hairline()
     }
 }
 
