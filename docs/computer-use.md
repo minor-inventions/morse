@@ -22,11 +22,37 @@ known final state. A scripted pass establishes behavior against that fixture.
 | 1B | Open only the final app after a spoken correction | [#585](https://github.com/minor-inventions/morse/pull/585) | One open, no change to dictation or review replies |
 | 1C | Press a named command in a closed menu | [#586](https://github.com/minor-inventions/morse/pull/586) | Reject duplicate, disabled and changed targets. No retry after timeout |
 | 1D | Move between tabs or open Find | [#587](https://github.com/minor-inventions/morse/pull/587) | Verify the active browser before dispatch. Check the selected tab or Find field afterward in the live fixture |
-| R1 | Avoid typing the same text again on a later turn | [Typing agent](https://github.com/minor-inventions/morse/pulls?q=is%3Apr+head%3Ado%2Favoid-retyping) | Count actual writes to the same field and a different field |
-| R2 | Prevent a false completion report | [Verification agent](https://github.com/minor-inventions/morse/pulls?q=is%3Apr+head%3Ado%2Fverify-completion) | Reject misleading text and preserve a valid one-call completion |
-| R3 | Catch regressions across turns | [Test agent](https://github.com/minor-inventions/morse/pulls?q=is%3Apr+head%3Ado%2Freliability-cases) | Count dispatched actions and planner turns against synthetic state |
-| R4 | Break cycles without blocking useful repetition | Next, after R1 and R3 | Stop a stalled A → B → A → B cycle. Repeated Next with new rows still works |
-| R5 | Recover from the right failure | After R2 and R3 | Distinguish takeover, stale target, rejection and unknown delivery in replay |
+| R1 | Avoid typing the same text again on a later turn | [#589](https://github.com/minor-inventions/morse/pull/589) | Count actual writes to the same field and a different field |
+| R2 | Prevent a false completion report | [#591](https://github.com/minor-inventions/morse/pull/591) | Reject misleading text and preserve a valid one-call completion |
+| R3 | Catch regressions across turns | [#590](https://github.com/minor-inventions/morse/pull/590) | Count dispatched actions and planner turns against synthetic state |
+| R4 | Break cycles without blocking useful repetition | [#592](https://github.com/minor-inventions/morse/pull/592) | Stop a stalled A → B → A → B cycle. Repeated Next with new rows still works |
+| R5 | Recover from the right failure | [#593](https://github.com/minor-inventions/morse/pull/593) | Distinguish takeover, stale target, rejection and unknown delivery in replay |
+
+### Evidence so far
+
+All measurements here use fixtures. No live success rate or end-to-end
+speedup has been established.
+
+- **Shortcuts.** Direct searches, menu commands and browser navigation
+  landed in `61c75a6`, `dfff24a` and `beb0d98`. Test the actual browser tab,
+  menu result and search URL after dispatch before declaring live coverage.
+- **Reliability.** A local integration of R1–R5 and the four shortcuts passed
+  154 tests across 16 suites with a local conflict resolution. Recheck on
+  main after the queue lands the changes. Test stalled as well as advancing
+  screens. R4 only covers complete observations and routes up to four steps.
+- **Screen understanding.** [#596](https://github.com/minor-inventions/morse/pull/596) checks that a control still matches before
+  drawing. In 32 offscreen cases, focused OCR found 30 targets and whole-frame
+  OCR found 15. Synthetic Accessibility found 32. Focused OCR remains an
+  experiment. The next comparison needs real apps, changed layouts and timing.
+- **Taught workflows.** [#594](https://github.com/minor-inventions/morse/pull/594) uses reviewed session commands. Two scripted
+  tasks took two planner calls in total before replay and zero on replay.
+  Check the opened destinations and interruption behavior on a Mac.
+- **Interruptions.** [#595](https://github.com/minor-inventions/morse/pull/595) covers pause, status, resume and stop. Status is
+  the only side request. Test a changed window, a cancelled approval and a
+  legitimate second action of the same kind before broadening resume.
+- **Preferences.** [#597](https://github.com/minor-inventions/morse/pull/597) covers opt-in persistence and rollback.
+  Verify a restart, a failed revision, private chat isolation and clearing
+  history before broadening the data that can be kept.
 
 ### Phase 2 decisions
 
@@ -51,7 +77,7 @@ additional evidence. Extend these before adding another model or service.
   result or ask the user. Never resend it to see what happens. Discard pending
   actions and approvals when the goal changes.
 
-## Later work and entry criteria
+## Experiments and criteria for expanding coverage
 
 | Phase | First experiment | Advance when |
 |---|---|---|
@@ -60,7 +86,7 @@ additional evidence. Extend these before adding another model or service.
 | 5. Interruptions | Pause a task, answer a side request, then resume on explicit instruction after checking the target | No old action or approval survives a correction or stop. Resume never replays a completed step |
 | 6. Personal preferences | Offer to remember one successful recipe revision and compare it with the prior version | The user can inspect, remove and roll back the revision. A failed revision never repeats a write |
 
-Treat phases 4–6 as proposals. Before persisting anything, specify the exact
+Keep phases 4–6 limited to user-initiated actions. Specify the exact
 fields, retention, deletion and privacy implications in the design review.
 Exclude credentials, captured screens, raw keystrokes and arbitrary generated
 code. Keep existing consent for provider use, screen sharing and consequential
