@@ -7,7 +7,7 @@ enum BrowserOutcome: String {
 }
 
 /// AX handles compare by identity. Never substitute a title, position or frame.
-/// These immutable references live only across the single keypress.
+// @unchecked: Each read owns its snapshot. Only immutable AX identities cross the await between reads.
 struct BrowserState: @unchecked Sendable {
     let window: AXUIElement
     let focus: AXUIElement
