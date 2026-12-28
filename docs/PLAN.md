@@ -6,7 +6,11 @@ marked **needs Savi** wait for a yes.*
 
 ## Computer use, 2026-12-27
 
-The goal is fewer turns from a spoken request to the right result. Follow
+The goal is fewer turns from a typed or spoken request to the right result.
+Follow the [work tracker](computer-use.md) and the
+[research plan for phases 7–12](research/computer-use.md). First reproduce
+the typed benchmark, then check actual tab selection before adding shortcuts.
+Keep voice regression results separate. The assistant release hold remains. Follow
 [ADR 92](adr/0092-apps-are-driven-through-their-own-interfaces-bef.md).
 [Skyfall](https://github.com/PycKamil/skyfall) suggests handling more commands
 locally. [Pomerado](https://github.com/Pomerado/pomerado) shows how one tested
