@@ -7,9 +7,8 @@ struct PillBackdrop: View, Animatable {
     let stage: PillStage
     /// Nothing waits, so at rest it lets most of the screen through.
     let quiet: Bool
-    /// The capsule's size. It interpolates here: a `GeometryReader` hands over only where it ends, so the
-    /// black would jump there and leave the words outside it.
-    nonisolated var pill: CGSize
+    /// The capsule's size right now, from `PillSizing`.
+    let pill: CGSize
     let chat: ChatLayout
     let reduced: Bool
     let scene: Lit.Scene
@@ -23,9 +22,9 @@ struct PillBackdrop: View, Animatable {
     /// How far the card's glass hangs below the message field.
     static let apron: CGFloat = 8
 
-    nonisolated var animatableData: AnimatablePair<CGFloat, CGSize.AnimatableData> {
-        get { .init(progress, pill.animatableData) }
-        set { (progress, pill.animatableData) = (newValue.first, newValue.second) }
+    nonisolated var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
     }
 
     var body: some View {
@@ -102,6 +101,21 @@ struct PillBackdrop: View, Animatable {
                 .position(x: pill.width / 2, y: pill.height - size.height / 2)
         }
     }
+}
+
+/// Interpolates the capsule's size: a `GeometryReader` hands over only where it ends, so the black would jump
+/// there and leave the words outside it. Apart from the chat's progress, so a size that settles while the chat
+/// closes doesn't swap the chat's spring for the pill's shorter move.
+struct PillSizing<Content: View>: View, Animatable {
+    nonisolated var size: CGSize
+    @ViewBuilder let content: (CGSize) -> Content
+
+    nonisolated var animatableData: CGSize.AnimatableData {
+        get { size.animatableData }
+        set { size.animatableData = newValue }
+    }
+
+    var body: some View { content(size) }
 }
 
 /// Keep the last measured height for closing, even after the field has disappeared.

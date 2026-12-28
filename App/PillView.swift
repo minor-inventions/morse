@@ -16,7 +16,6 @@ struct PillView: View {
     @State private var size = CGSize.zero
     @State private var chat = ChatLayout(
         size: CGSize(width: ChatCardGlass.width, height: CardInset.chatHeight), hasComposer: false)
-
     var body: some View {
         let card = model.composing
         let runInChat: Bool = if case .assistant = model.stage.pill { model.showsChat } else { false }
@@ -57,10 +56,12 @@ struct PillView: View {
             .background(alignment: .bottom) {
                 let base = size == .zero ? Look.Voice.resting : size
                 let stage = model.chatOrigin ?? model.stage
-                Heard(model: model) {  // only the glass hears each new level, not the whole pill
-                    PillBackdrop(
-                        stage: stage, quiet: !model.waiting, pill: base, chat: chat, reduced: reveal.reduced,
-                        scene: scene, sound: $0, progress: model.showsChat ? 1 : 0)
+                Heard(model: model) { sound in  // only the glass hears each new level, not the whole pill
+                    PillSizing(size: base) {
+                        PillBackdrop(
+                            stage: stage, quiet: !model.waiting, pill: $0, chat: chat, reduced: reveal.reduced,
+                            scene: scene, sound: sound, progress: model.showsChat ? 1 : 0)
+                    }
                 }
                 .animation(model.showsChat ? reveal.open : reveal.close, value: model.showsChat)
                 .animation(model.motion.shape?.animation, value: stage)
