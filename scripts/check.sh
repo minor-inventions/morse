@@ -149,11 +149,12 @@ if wants static || wants mac-static; then
         run ci-mtimes ok "" scripts/test-ci-mtimes.sh
         run ci-rebuild ok "" scripts/test-ci-rebuild.sh
         run ci-trim-packages ok "" scripts/test-ci-trim-packages.sh
+        run seed-packages ok "" scripts/test-seed-packages.sh
         run dev-launch ok "" scripts/test-dev-launch.sh
         run beta ok "" scripts/test-beta.sh
         run beta-symbols ok "" scripts/test-beta-symbols.sh
     else
-        echo "script tests skipped: boundaries-tests, readme-tests, diagnostics-tests, quality-tests, hunt-tests, guardrails, checks-scope, ci-mtimes, ci-rebuild, ci-trim-packages, dev-launch, beta, beta-symbols"
+        echo "script tests skipped: boundaries-tests, readme-tests, diagnostics-tests, quality-tests, hunt-tests, guardrails, checks-scope, ci-mtimes, ci-rebuild, ci-trim-packages, seed-packages, dev-launch, beta, beta-symbols"
     fi
     for ((i = 0; i < ${#static_pids[@]}; i++)); do
         wait "${static_pids[i]}" || failed+=("${static_names[i]}")
