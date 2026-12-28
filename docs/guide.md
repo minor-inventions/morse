@@ -1120,6 +1120,13 @@ clarification. “Press Return” and multi-step instructions still need a plann
 The same safety checks apply. Naming Send can’t replace reviewing the draft and
 positively approving it.
 
+For a question like “Is the Alerts checkbox checked?”, Morse can answer on the Mac
+from Accessibility alone. It asks you to check if it can’t confirm one visible
+checkbox with that name and a clear state. In Background mode, a single request
+like `Set the Name field to "Ada"` can finish after the planner’s first step if
+Morse verifies the text in the same empty field. This confirms entry only.
+Saving or sending needs separate evidence.
+
 **Opening apps.** If you change your mind while holding the Do it shortcut, repeat
 “open” after “actually” or “no”. Say “Open Safari, actually open Notes” or “Open Mail,
 no, open Calculator” and only the second app opens, even with **Use Mac commands**.
