@@ -326,6 +326,9 @@ public enum PlannerPrompt {
     /// `#3 button "Compose" at 40,120 90×32`, `#4 text field "To" = "sam@" at …`.
     static func describe(_ control: AppControl, _ geometry: FrameGeometry?) -> String {
         var line = "#\(control.number) " + name(control)
+        if control.role == "checkbox", control.value != "0", control.value != "1" {
+            line += " (state unavailable to Accessibility, press #\(control.number) will fail. Verify visually or ask.)"
+        }
         if let geometry {
             if let rect = geometry.pixelRect(of: control.frame) {
                 line += " at \(Int(rect.minX)),\(Int(rect.minY)) \(Int(rect.width))×\(Int(rect.height))"

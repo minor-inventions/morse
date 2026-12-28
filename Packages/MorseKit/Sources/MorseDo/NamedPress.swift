@@ -34,9 +34,23 @@ package enum NamedPress {
         readings(request) != nil
     }
 
+    // A completion is directional. Only a known unchecked box may be toggled.
+    // Keep this out of requested() so unmatched tasks retain their planner.
+    fileprivate static func completion(_ request: String) -> String? {
+        guard let match = request.lowercased().wholeMatch(of: /mark ([\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*) as done\.?/),
+            !match.1.split(separator: " ").contains(where: {
+                ["and", "then", "or", "except", "unless", "if"].contains($0)
+            })
+        else { return nil }
+        return String(match.1)
+    }
+
     static func control(_ request: String, on sight: Sight) -> AppControl? {
         // One that wasn't read could have the same name; one behind another app isn't what the user sees.
-        guard !sight.partial, sight.front == nil, let readings = readings(request) else { return nil }
+        guard !sight.partial, sight.front == nil else { return nil }
+        let item = completion(request)
+        guard let readings = item.map({ [Reading(name: words($0), roles: ["checkbox"])] }) ?? readings(request)
+        else { return nil }
         // Every reading counts against the others: "click on hold" is "On Hold" or "Hold".
         let found = sight.controls.filter { control in
             readings.contains { isNamed(control, $0.name) || control.value.map(words) == $0.name }
@@ -47,6 +61,9 @@ package enum NamedPress {
             readings.contains(where: { isNamed(control, $0.name) && $0.roles.contains(control.role) }),
             !control.secure, sight.shows(control)
         else { return nil }
+        if let item {
+            guard found.count == 1, control.label?.lowercased() == item, control.value == "0" else { return nil }
+        }
         if let handles = sight.handles {
             guard handles.isEnabled(control.number) == true, let element = handles.element(control.number),
                 found.allSatisfy({ item in
@@ -197,7 +214,8 @@ extension AgentRun.State {
 
     /// Presses the control `request` names, behind the same gate as a planner's step.
     mutating func pressNamed(_ request: String, on sight: Sight) async throws -> Pressed {
-        let verification: NamedPress.Verification = run.planner == nil ? .local(request, run.observer) : .planned
+        let verification: NamedPress.Verification =
+            run.planner == nil || NamedPress.completion(request) != nil ? .local(request, run.observer) : .planned
         return try await NamedPress.$pressing.withValue(verification) {
             try await verifiedPress(request, on: sight)
         }
