@@ -65,6 +65,9 @@ import Testing
                 partial: change == .partial, handles: handles)
         }
 
+        func emptyField(_ number: Int, on observation: Sight) async throws -> Bool {
+            observation.control(number)?.value == ""
+        }
         func shows(_ number: Int, on observation: Sight) async throws -> Bool { change != .covered }
         func verifies(_ command: AgentCommand, on observation: Sight) -> Bool {
             if case .typeInto = command { return verified }
@@ -111,7 +114,16 @@ import Testing
         let field = Fixture()
         let (result, edits) = try await run(Self.edit, field, quick: quick)
         #expect(result == .done("Entered the text."))
-        #expect(edits == (quick ? 1 : 2))
+        #expect(edits == (quick ? 0 : 2))
+        #expect(field.writes.withLock { $0 } == 1)
+    }
+
+    @Test(arguments: [false, true])
+    func oneReplyBaseline(quick: Bool) async throws {
+        let field = Fixture()
+        let (result, calls) = try await run(Self.edit, field, quick: quick, tail: "done \"Entered the text.\"\n")
+        #expect(result == .done("Entered the text."))
+        #expect(calls == (quick ? 0 : 1))
         #expect(field.writes.withLock { $0 } == 1)
     }
 
@@ -138,8 +150,8 @@ import Testing
             let fixture = Fixture(task == Self.question ? "1" : nil, change)
             let (result, calls) = try await run(task, fixture)
             guard case .asked = result else { Issue.record("False success"); continue }
-            #expect(calls == (task == Self.question ? 0 : 1))
-            #expect(fixture.writes.withLock { $0 } == calls)
+            #expect(calls == 0)
+            #expect(fixture.writes.withLock { $0 } == (task == Self.question ? 0 : 1))
         }
     }
 
@@ -151,7 +163,7 @@ import Testing
     }
 
     @Test func otherRequests() async throws {
-        for task in [#"Set the City field to "Ada""#, #"Set the Name field to "ADA""#] {
+        for task in [#"Set the City field to "Ada""#, #"Set the Name field to " ""#] {
             let field = Fixture()
             let (result, _) = try await run(task, field)
             guard case .asked = result else { Issue.record("Conflicting write"); continue }
@@ -165,7 +177,8 @@ import Testing
 
     @Test func proofRequired() async throws {
         let field = Fixture(verified: false)
-        #expect(try await run(Self.edit, field).1 == 2)
+        #expect(try await run(Self.edit, field).1 == 0)
+        #expect(field.writes.withLock { $0 } == 0)
         #expect(field.looks.withLock { $0 } == 0)
     }
 
@@ -181,8 +194,8 @@ import Testing
         let replies = RunReplies()
         let field = Fixture { _ = replies.submit("Wait, check again") }
         let (result, calls) = try await RunReplies.$current.withValue(replies) { try await run(Self.edit, field) }
-        #expect(result == .done("Entered the text."))
-        #expect(calls == 2)
+        guard case .asked = result else { Issue.record("Ignored correction"); return }
+        #expect(calls == 0)
         #expect(field.writes.withLock { $0 } == 1)
     }
 

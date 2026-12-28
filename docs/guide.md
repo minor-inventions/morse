@@ -18,7 +18,8 @@ itself opens instead. Click the small face below the camera or pause there to se
 or chat prompt. Bring the pointer near the face and its eyes follow it; after three minutes
 without input, or when the screen locks, it dozes off until you're back. In full screen the face tucks away. Pause on the camera to bring it back.
 **Settings → General → Show Morse** moves Morse to the top or the bottom of every screen.
-Without a notch, push the pointer to the middle of the top edge. Wherever this guide says
+With **Top** on a screen without a notch, click the small face floating just below the middle
+of the menu bar or pause over it. In full screen, pause at the middle of the top edge. Wherever this guide says
 the pill, it means whichever one you use. On first launch Morse
 downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
 macOS then compiles the model for your Mac's Neural Engine: up to two minutes
@@ -1130,9 +1131,10 @@ positively approving it.
 For a question like “Is the Alerts checkbox checked?”, Morse can answer on the Mac
 from Accessibility alone. It asks you to check if it can’t confirm one visible
 checkbox with that name and a clear state. In Background mode, a single request
-like `Set the Name field to "Ada"` can finish after the planner’s first step if
-Morse verifies the text in the same empty field. This confirms entry only.
-Saving or sending needs separate evidence.
+like `Set the Name field to "Ada"` can skip the planner. Morse checks for one
+visible field with that name in the front window and verifies it’s empty before
+typing. It checks the same field again afterward. If it can’t confirm the edit,
+it asks you to check. This shortcut never saves or sends the form.
 
 **Opening apps.** If you change your mind while holding the Do it shortcut, repeat
 “open” after “actually” or “no”. Say “Open Safari, actually open Notes” or “Open Mail,
@@ -1316,8 +1318,8 @@ Claude Code, Codex and T3 Code can tell Morse when a session finishes or needs a
 tool runs a hook, a command in its settings, which calls a small helper inside Morse
 (`Morse.app/Contents/Helpers/morse-notify`).
 
-While anything waits, Morse's dot turns orange: beside his face under the notch, or in the
-bottom pill on a Mac without one. When something arrives while nothing waited, he looks at the
+While anything waits, Morse's dot turns orange: beside his face at the top, or in the
+bottom pill. When something arrives while nothing waited, he looks at the
 dot once and his eyes rest there; something that needs you adds one small hop of his eyes.
 Anything else that arrives only joins the list. Asleep, the dot changes quietly and he looks
 at it when you're back. Hover over him to see the list: each tool, whether it finished or needs

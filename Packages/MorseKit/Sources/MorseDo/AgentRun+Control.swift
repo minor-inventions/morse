@@ -21,17 +21,49 @@ extension AgentRun.State {
         return result
     }
 
+    private var quotedEdit: (label: String, text: String)? {
+        guard run.quick, run.task == run.said, run.executor.isLive, !run.executor.answersOnly,
+            let match = run.task.wholeMatch(of: #/(?i)set the ([a-z]+) field to "([a-z0-9 ]{1,64})"\.?/#)
+        else { return nil }
+        return (String(match.1), String(match.2))
+    }
+
+    /// Give the ordinary line handler exactly one step. Even a refusal may have posted
+    /// input, so never hand the same request to the planner afterwards.
+    mutating func directEdit(on sight: Sight) async throws -> AgentRun.Ending? {
+        guard run.executor.reachesBehind, let edit = quotedEdit else { return nil }
+        let check = AgentRun.Ending.asked("Can you check the field before continuing?", choices: [])
+        guard edit.text == edit.text.trimmingCharacters(in: .whitespaces),
+            sight.page?.loading(since: nil) != true,
+            let field = sight.uniqueControl(edit.label, role: "text field"),
+            field.value?.isEmpty != false, sight.handles?.pid == sight.pid,
+            sight.handles?.element(field.number) != nil, sight.handles?.isEnabled(field.number) == true
+        else { return check }
+        let command = AgentCommand.typeInto(field.number, edit.text)
+        guard run.executor.verifies(command, on: sight) else { return check }
+        do {
+            guard try await run.executor.emptyField(field.number, on: sight) else { return check }
+        } catch is StepRefusal { return check }
+        var tally = ReplyTally()
+        let line = "type #\(field.number) \"\(edit.text)\""
+        let outcome = try await DirectEdit.$observer.withValue(run.observer) {
+            try await handle(.command(command, line: line), on: sight, tally: &tally)
+        }
+        switch outcome {
+        case .finished(let summary): return .done(summary)
+        case .asked(let question, let choices): return .asked(question, choices: choices)
+        case .next, .lookAgain: return check
+        }
+    }
+
     enum SingleEdit {
         case plan, clarify, check(AppControl, String)
     }
 
     /// Never authorize input here. Reject a conflicting first write before the ordinary gate.
     func singleEdit(_ command: AgentCommand, on sight: Sight) -> SingleEdit {
-        guard case .typeInto(let number, let text) = command, run.quick, run.task == run.said,
-            run.executor.isLive, !run.executor.answersOnly,
-            let match = run.task.wholeMatch(of: #/(?i)set the ([a-z]+) field to "([a-z0-9 ]{1,64})"\.?/#)
-        else { return .plan }
-        guard match.2 == text, let field = sight.uniqueControl(String(match.1), role: "text field"),
+        guard case .typeInto(let number, let text) = command, let edit = quotedEdit else { return .plan }
+        guard edit.text == text, let field = sight.uniqueControl(edit.label, role: "text field"),
             field.number == number
         else { return .clarify }
         return (field.value ?? "").isEmpty ? .check(field, text) : .plan
@@ -64,8 +96,12 @@ extension AgentRun.State {
     }
 }
 
+enum DirectEdit {
+    @TaskLocal static var observer: (any Observer)?
+}
+
 extension Sight {
-    fileprivate func uniqueControl(_ label: String, role: String) -> AppControl? {
+    func uniqueControl(_ label: String, role: String) -> AppControl? {
         guard pid != nil, app != nil, front == nil, !partial, !stillLoading, let windowFrame else { return nil }
         let matches = controls.filter {
             $0.label?.lowercased() == label.lowercased() || $0.title?.lowercased() == label.lowercased()
