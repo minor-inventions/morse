@@ -9,9 +9,10 @@ public protocol LocalTextEngine: Sendable {
     func prewarm() async
     /// Also reads `instructions` ahead, so requests that send exactly these read only what's new.
     func prewarm(instructions: String) async
+    /// Throwing from `receive` stops the writing: `generate` throws the same error.
     func generate(
         instructions: String, prompt: String, limit: Int,
-        receive: @escaping @Sendable (String) -> Void
+        receive: @escaping @Sendable (String) throws -> Void
     ) async throws
 }
 

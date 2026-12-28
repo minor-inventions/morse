@@ -10,10 +10,12 @@ import Testing
         let label: String
         var isInstalled: Bool { true }
         func prewarm() async {}
-        func generate(instructions: String, prompt: String, limit: Int, receive: @escaping @Sendable (String) -> Void)
+        func generate(
+            instructions: String, prompt: String, limit: Int, receive: @escaping @Sendable (String) throws -> Void
+        )
             async throws
         {
-            receive(label)
+            try receive(label)
         }
     }
 
