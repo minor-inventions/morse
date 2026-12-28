@@ -79,7 +79,7 @@ private struct PositionCard: View {
     }
 }
 
-/// A screen a few points across: its menu bar, its notch if it has one, and Morse.
+/// A screen a few points across: its menu bar and Morse, who covers the notch if it has one.
 private struct MiniScreen: View {
     static let laptop = PillScreen(
         id: 1, frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
@@ -96,13 +96,21 @@ private struct MiniScreen: View {
 
     private var atTop: Bool { position.place(on: screen) != .bottom }
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Look.Radius.xs, style: .continuous)
         ZStack(alignment: .top) {
-            Look.paper
+            // Dark paper is as black as he is.
+            colorScheme == .dark ? Look.quiet.opacity(0.4) : Look.paper
             Look.selected.frame(height: Self.menuBar)
-            if screen.notch != nil { hanging.frame(width: 12, height: Self.menuBar) }
-            if atTop { morse.frame(width: 28, height: Self.menuBar).background { hanging } }
+        }
+        .overlay { shape.strokeBorder(Self.edge, lineWidth: 1) }
+        // Over the outline, so his black reaches the edge of the screen like the notch's.
+        .overlay(alignment: .top) {
+            if atTop {
+                morse.frame(width: 28, height: Self.menuBar).background { hanging }
+            }
         }
         .overlay(alignment: .bottom) {
             if !atTop {
@@ -111,7 +119,6 @@ private struct MiniScreen: View {
             }
         }
         .clipShape(shape)
-        .overlay { shape.strokeBorder(Self.edge, lineWidth: 1) }
         .accessibilityHidden(true)
     }
 

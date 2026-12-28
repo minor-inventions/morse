@@ -220,7 +220,10 @@ struct ProvidersSettingsView: View {
 private struct PositionRow: View {
     @AppStorage(PillPosition.key, store: AppDefaults.shared) private var position = PillPosition.automatic
 
-    var body: some View { PositionChoice(position: $position) }
+    var body: some View {
+        PositionChoice(position: $position)
+        Hairline()
+    }
 }
 
 struct SettingsRow<Label: View>: View {
