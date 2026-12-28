@@ -1007,8 +1007,13 @@ stopped replying"), never as done, since the task may or may not have finished. 
 the assistant's model (Settings → Assistant): your ChatGPT plan or OpenAI, Anthropic or OpenRouter with your
 key. Beta, Development and standalone Debug builds of Morse Dev also offer Claude Code for single requests. A local model
 can't plan these yet. A request that only opens something ("open Gmail",
-"go to example.com", "open Safari", "search the web for …") opens it at once without sending a screen or a request to the planner. A web search said this way opens Google
-in your browser. With a password showing, nothing opens.
+"go to example.com", "open Safari", "search the web for …") opens it at once without sending a screen or a request to the planner. With a password showing, nothing opens.
+
+“Search the web for …” opens Google in your browser. To search a specific site, say
+“Search GitHub for SwiftUI”, “Search YouTube for jazz piano” or “Search Wikipedia for
+Ada Lovelace”. These shortcuts open the search in your default browser (English Wikipedia
+for Wikipedia). Morse doesn’t read the results or choose one. A request with another step,
+like “Search YouTube for jazz piano and play the first result”, can go to the planner.
 
 A request that only presses something by its name (“click the Archive button”, “press Reply”)
 uses Accessibility without a screenshot. Morse checks the whole name, visibility and
@@ -1623,9 +1628,11 @@ Morse goes online for these purposes:
   on your Mac. The index holds app descriptions and their vectors in memory and
   doesn’t record a history of app use. If a direct open can’t be matched, Morse asks for an app name
   locally. Use a new “Open …” command to specify the app. For websites, your default browser loads the address as if you’d typed it.
-  A web search you ask Do it for opens a search site with your words in the address,
-  whatever search engine your browser uses: Google when Morse handles the request itself, or
-  the search page the planner picks otherwise (its instructions point it to Google).
+  For a direct web search, your browser sends the search words in the address to Google
+  or to the site you name (GitHub, YouTube or English Wikipedia). The browser may save the
+  address in history and use your existing sign-in. Morse doesn’t read browser history or
+  credentials for these shortcuts. For planned searches, the planner chooses the search page
+  (its instructions suggest Google).
 - For OpenRouter, Morse fetches public model and endpoint lists without a key, request
   or screen when you load models and when preparing to use a model. It reuses public routing
   information for up to a minute. With OpenRouter chosen for cleanup, Morse asks for these lists

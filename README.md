@@ -105,7 +105,8 @@ three-second countdown to cancel. [How computer tasks work](docs/guide.md#do-it)
 - **Assistant** can send requests and conversation context to your chosen provider.
   Screen tasks can share screenshots and app controls. Calendar requests can
   share event details with the same provider. Screen Recording
-  permission isn’t needed for dictation.
+  permission isn’t needed for dictation. Direct web searches open in your browser,
+  which sends the query to Google or the site you name (GitHub, YouTube or Wikipedia).
 
 Read [what leaves your Mac](docs/guide.md#privacy) and the [threat model](docs/security/threat-model.md)
 before using Morse with sensitive information.
