@@ -8,7 +8,7 @@
 
     enum MediaFixture {
         /// A silent first window and a tone at 31 seconds in the overlapping second window.
-        static func recording(_ url: URL) throws {
+        static func recording(_ url: URL, volume: Float = 0.25) throws {
             try FileManager.default.createDirectory(
                 at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1))
@@ -17,7 +17,7 @@
             buffer.frameLength = buffer.frameCapacity
             let samples = try #require(buffer.floatChannelData?[0])
             for i in 0..<Int(buffer.frameLength) {
-                samples[i] = i < 16000 * 31 ? 0 : 0.25 * sin(Float(i) * 2 * .pi * 440 / 16000)
+                samples[i] = i < 16000 * 31 ? 0 : volume * sin(Float(i) * 2 * .pi * 440 / 16000)
             }
             try file.write(from: buffer)
         }
