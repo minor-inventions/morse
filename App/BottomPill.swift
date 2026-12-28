@@ -34,6 +34,8 @@ final class BottomPill {
             ZStack {
                 if !model.atTop {
                     PillView(model: model).padding(.bottom, PillPanel.chatShadowRoom)
+                        // One piece, so his black rises with him.
+                        .geometryGroup()
                         .transition(
                             reduced ? .opacity : .offset(y: Look.Space.x24).combined(with: .opacity))
                 }
