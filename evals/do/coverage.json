@@ -84,6 +84,8 @@
     "AgentControlTests.uncertain",
     "AgentControlTests.noExtraAction",
     "AgentControlTests.otherRequests",
-    "AgentControlTests.proofRequired"
+    "AgentControlTests.proofRequired",
+    "AgentControlTests.oneReplyBaseline",
+    "FieldBatchTests.directEdit"
   ]
 }
