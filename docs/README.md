@@ -23,6 +23,7 @@ that adds a doc.
 | Doc | What it's for | Read it when |
 |---|---|---|
 | [PLAN.md](PLAN.md) | The plan from 2026-11-23: research, stack, the four weeks, risks. A status section at the top says what has shipped | To see where the roadmap stands |
+| [Remembered workflows](design/remembered-workflows.md) | Retention, rollback and review for user-taught commands | Before saving a workflow |
 | [security/threat-model.md](security/threat-model.md) | What an attacker or a careless bug could do through each permission, file, key and dependency; what stops it; the privacy promise checked against the code; ranked briefs for what's open | Before touching permissions, the clipboard, keys, history, downloads, updates or releases |
 | [check-host.md](check-host.md) | Running `just run`, `snapshots`, `live-test` and `install` on another Mac of yours over SSH: setup, signing, grants | Before `just check-host-setup`, or when something runs somewhere unexpected |
 | [RELEASING.md](RELEASING.md) | How betas and stable releases build and publish on GitHub, and where the keys are | Before running `just beta` or `just stable` |
