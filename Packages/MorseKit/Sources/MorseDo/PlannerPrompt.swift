@@ -199,7 +199,7 @@ public enum PlannerPrompt {
         option, shift, fn.
         """
 
-    /// This turn's text: the apps here, the task, the picture's size, the controls and the steps so far.
+    /// This turn's text: the apps here, the task, the steps so far and the current screen.
     /// `reachesBehind`: keys and typing reach the app worked in even when another is in front.
     public static func turn(
         task: String, observation: Sight, steps: [String], reachesBehind: Bool = false, apps: [String] = []
@@ -209,6 +209,15 @@ public enum PlannerPrompt {
         let note = AppNames.note(apps)
         var lines = note.isEmpty ? [] : [note, ""]
         lines += ["Task: \(task)", ""]
+        // History usually grows by appending. Keep its unchanged part ahead of the
+        // current screen, whose first control can change on every navigation.
+        if steps.isEmpty {
+            lines.append("No steps taken yet.")
+        } else {
+            lines.append("Past steps, oldest first (numbers may have changed):")
+            lines += steps
+        }
+        lines.append("")
         if let geometry = observation.geometry {
             let size = "\(Int(geometry.pixels.width))×\(Int(geometry.pixels.height))"
             lines.append("The picture is the whole display, \(size) pixels.")
@@ -238,7 +247,8 @@ public enum PlannerPrompt {
         if observation.controls.isEmpty {
             lines.append("No controls of \(app) could be read.")
         } else {
-            lines.append("Controls of \(app) (where: x,y width×height in picture pixels):")
+            let location = observation.geometry == nil ? "" : " (x,y width×height in picture pixels)"
+            lines.append("Current controls\(location):")
             var buttons: [AppControl] = []
             for control in observation.controls {
                 // Chrome may expose one button through both its row and its column.
@@ -255,18 +265,14 @@ public enum PlannerPrompt {
                 lines.append(describe(control, observation.geometry))
             }
         }
-        lines.append("")
-        if steps.isEmpty {
-            lines.append("No steps taken yet.")
-        } else {
-            lines.append("Steps so far, oldest first:")
-            lines += steps
-            lines.append("")
+        if !steps.isEmpty {
             lines.append(
-                "Check those steps against the task. When everything it asks for is done, write done with the result. "
-                    + "When you've looked all through where it should be and it isn't there, write done and say so; "
-                    + "don't go over the same places again. Opening or selecting something on the way isn't doing "
-                    + "it: if any part is left, write its next step.")
+                """
+
+                Check all parts of the task. If complete, write done with the result. If a thorough search \
+                found nothing, say so with done; don't repeat it. Otherwise give the next step, even after \
+                opening or selecting something on the way.
+                """)
         }
         let fields = observation.controls.filter(needsBasisCheck).map { "#\($0.number)" }
         if !fields.isEmpty {
