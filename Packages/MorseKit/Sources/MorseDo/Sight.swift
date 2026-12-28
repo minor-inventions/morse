@@ -20,6 +20,8 @@ public struct Sight: Sendable {
     var browser: BrowserShortcut.Target?
     /// Only for local settling. Never used to target input or sent to the planner.
     var settleWindow: CuaWindowRef?
+    /// Unique window at the focused frame, including background targets. Local resume check only.
+    var resumeWindow: CuaWindowRef?
     /// What the browser said about loading at this look, so only a load Morse's steps start is
     /// waited for. Only for local settling; never sent to the planner.
     var page: PageLoad.Signs?

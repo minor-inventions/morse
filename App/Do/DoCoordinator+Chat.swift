@@ -8,6 +8,7 @@ extension DoCoordinator {
         _ text: String, to id: UUID, allowed: @escaping @MainActor () -> Bool = VisualSession.maySend
     ) -> Bool {
         guard !drive, session.runningID == id else { return false }
+        if let handled = session.interrupt(text, to: id) { return handled }
         return routeInput(text, fromChat: true, replyingTo: id, allowed: allowed)
     }
 

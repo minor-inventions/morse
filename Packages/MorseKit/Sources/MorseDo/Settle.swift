@@ -99,6 +99,12 @@ extension Settle {
 }
 
 extension MacObserver {
+    /// A pause can arrive during an existing wait or page load.
+    func checkGlance() async throws {
+        guard RunReplies.current?.paused != true else { throw CancellationError() }
+        try await check()
+    }
+
     public func settle(after seen: Sight) async {
         _ = await waitForChanges(after: seen)
     }
@@ -113,13 +119,13 @@ extension MacObserver {
                 since: before, clock: clock,
                 read: {
                     // Nothing more is read while a password shows: the next look refuses.
-                    (try? await check()) == nil ? nil : PageLoad.read(pid: pid)
+                    (try? await checkGlance()) == nil ? nil : PageLoad.read(pid: pid)
                 })
         else { return nil }
         // The page is in: let it paint before the look.
         let point = seen.geometry.map { CGPoint(x: $0.display.midX, y: $0.display.midY) }
         await Settle.wait(from: nil, clock: clock) {
-            (try? await check()) == nil ? nil : await Glance.take(showing: point)
+            (try? await checkGlance()) == nil ? nil : await Glance.take(showing: point)
         }
         return waited
     }
@@ -129,7 +135,7 @@ extension MacObserver {
         let before = seen.frame.flatMap(Glance.init(jpeg:))
         return await Settle.change(from: before, clock: RealSleeper(), cap: cap) {
             // Nothing is captured while a password shows, not even a glance.
-            (try? await check()) == nil ? nil : await Glance.take(showing: point)
+            (try? await checkGlance()) == nil ? nil : await Glance.take(showing: point)
         }
     }
 
@@ -151,7 +157,7 @@ extension MacObserver {
         let before = seen.frame.flatMap(Glance.init(jpeg:))
         await Settle.wait(from: before, clock: RealSleeper(), since: start) {
             // Nothing is captured while a password shows, not even a glance: the next look refuses.
-            (try? await check()) == nil ? nil : await Glance.take(showing: point)
+            (try? await checkGlance()) == nil ? nil : await Glance.take(showing: point)
         }
         return false
     }

@@ -17,6 +17,7 @@ final class DoPresence {
         }
         return overlay
     }()
+    private var paused = false
     private let ring = CountdownRing()
     private var listening: Task<Void, Never>? {
         willSet { listening?.cancel() }
@@ -29,7 +30,9 @@ final class DoPresence {
         listening = Task { [weak self] in
             for await activity in stream {
                 guard !Task.isCancelled else { return }
+                guard self?.paused == false else { continue }
                 let step = await Self.step(activity)
+                guard self?.paused == false else { continue }
                 guard !Task.isCancelled, let overlay = self?.overlay else { return }
                 overlay.begin(drive ? .drive : .background)
                 overlay.act(step)
@@ -38,7 +41,9 @@ final class DoPresence {
         return { sink.yield($0) }
     }
 
-    func update(_ phase: AgentSession.Phase) {
+    func update(_ phase: AgentSession.Phase, paused: Bool) {
+        self.paused = paused
+        if paused { overlay.clear() }
         ring.show(phase)
         switch phase {
         case .thinking, .acting: break

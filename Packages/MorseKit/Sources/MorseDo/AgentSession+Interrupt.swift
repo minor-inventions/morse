@@ -1,0 +1,54 @@
+import Foundation
+
+extension AgentSession {
+    /// Intercept only replies bound to a running computer task. Nil leaves ordinary routing alone.
+    public func interrupt(_ text: String, to id: UUID) -> Bool? {
+        guard runningID == id, acceptsCorrections, let replies else { return nil }
+        let command = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if let pause {
+            switch command {
+            case "resume":
+                self.pause = nil
+                chatProgress = nil
+                phase = .thinking("Resuming")
+                pause.resume()
+            case "stop", "cancel": stop()
+            case "status", "status?":
+                chatProgress = .caption("Paused · Actions completed: \(actions). Type resume or stop.")
+            case "pause": break
+            default: return false
+            }
+            return true
+        }
+        guard command == "pause" else { return nil }
+        guard let pause = replies.pause() else { return false }
+        self.pause = pause
+        tick?.cancel()
+        reviewWait?.timer.cancel()
+        reviewWait = nil
+        clearWait()
+        said = nil
+        chatProgress = .caption("Paused · Type status, resume or stop.")
+        phase = .acting("Paused")
+        return true
+    }
+
+    /// False if the task finished or was replaced. Keep the draft in that case.
+    public func reply(_ text: String, to id: UUID) -> Bool {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, runningID == id, let replies else { return false }
+        if let handled = interrupt(text, to: id) { return handled }
+        guard acceptsCorrections else {
+            stop("Stopped. Send your correction as a new request.")
+            return false
+        }
+        guard replies.submit(text) else { return false }
+        tick?.cancel()
+        reviewWait?.timer.cancel()
+        clearWait()
+        chatProgress = nil
+        said = nil
+        phase = .thinking(text)
+        return true
+    }
+}
