@@ -52,10 +52,7 @@ enum TabCheck {
     // panel first, then dismiss it in the signed-out fixture PID to count tabs.
     static func recordFind() -> Bool {
         guard let browserWindow, findFocused() else { return false }
-        AppUnderTest.requireExclusive(onConflict: finish)
-        for down in [true, false] {
-            CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.postToPid(browserWindow.pid)
-        }
+        press(53)  // Esc, only while the suite's signed-out Chrome Find field is in front.
         for _ in 0..<10 {
             if !browserWindow.tabs().isEmpty { return true }
             sleep(ms: 50)

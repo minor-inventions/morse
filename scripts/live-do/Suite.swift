@@ -268,8 +268,9 @@ struct Suite {
                 voice: Self.voices[(attempt - 1) % Self.voices.count],
                 while: { (browserWindow?.isOpen ?? true) && !elsewhere() })
         } catch { return failed("couldn't record the request (\(error))") }
-        let found = task.want["mac/find"] != nil && TabCheck.recordFind()
         world.end = desk.world()
+        let found = task.want["mac/find"] != nil && TabCheck.recordFind()
+        if found { world.end = desk.world() }
         if task.want["mac/selected"] != nil, var mac = world.end["mac"] as? [String: Any] {
             mac["selected"] = TabCheck.selected(task, server: server, run: runID)
             if task.want["mac/find"] != nil { mac["find"] = found }
@@ -294,6 +295,7 @@ struct Suite {
 
         var result = Result(task: task, why: [])
         result.row = Timings.runs(of: app, since: outcome.started).first.map(Timings.Row.init) ?? Timings.Row()
+        result.row.recordBrowser(outcome.trace)
         let ending = outcome.ending?.replacingOccurrences(of: "request ended: ", with: "")
         if !outcome.played { result.why.append("Morse never played the recording") }
         if !(ending ?? "").hasPrefix(task.expect) {

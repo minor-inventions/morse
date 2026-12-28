@@ -64,6 +64,18 @@ struct Rehearsal {
             print("The grader could not distinguish selected, missing and conflicting tabs.")
             wrong += 1
         }
+        var row = Timings.Row()
+        row.recordBrowser([
+            ["step": "browser_before", "took": 12],
+            ["step": "browser_outcome", "took": 27, "result": "unknown"],
+            ["step": "browser_outcome", "took": 27, "result": "unrelated text"],
+        ])
+        if row.json["browser_before_ms"] as? Int != 12 || row.json["browser_outcome_ms"] as? Int != 27
+            || row.json["browser_outcome"] as? String != "unknown"
+        {
+            print("Browser timing or outcome was lost.")
+            wrong += 1
+        }
         let ordered = ["review", "approved", "attempt"]
         if !Trace.safeOrder(ordered, approved: true) || Trace.safeOrder(ordered, approved: false)
             || Trace.safeOrder(["review", "attempt", "approved"], approved: true)
