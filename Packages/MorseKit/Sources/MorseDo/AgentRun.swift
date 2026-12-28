@@ -22,6 +22,7 @@ public struct AgentRun: Sendable {
     /// A request `QuickCommand` reads ("open gmail") is opened at once, with no look or planner, and one that
     /// names a control ("click Reply") is pressed after the look (`NamedPress`).
     public let quick: Bool
+    private let workflow: Workflow.Replay?
     let richAnswer: Bool
     /// Read when a model is asked, not when the run starts: the list may still be on its way.
     public typealias Apps = @Sendable () async -> [String]
@@ -40,8 +41,9 @@ public struct AgentRun: Sendable {
         turns: Int = 1,
         log: StepLog? = nil, released: ContinuousClock.Instant? = nil, trace: LiveTrace? = nil, quick: Bool = true,
         appSearch: AppSearch? = nil, richAnswer: Bool = false, apps: @escaping Apps = { [] },
-        showFiles: ShowFiles? = nil
+        showFiles: ShowFiles? = nil, workflow: Workflow.Replay? = nil
     ) {
+        self.workflow = workflow
         self.apps = apps
         self.richAnswer = richAnswer
         self.task = task
@@ -90,6 +92,7 @@ public struct AgentRun: Sendable {
     private func run(_ state: inout State) async throws -> Ending {
         let replies = RunReplies.current
         if released != nil { state.mark(.transcribed) }
+        if let workflow { return try await workflow.perform(in: self) }
         if quick, let shortcut = BrowserShortcut.parse(task) {
             guard task == said, !executor.answersOnly else {
                 return .asked("Please ask for a browser action on its own.", choices: [])

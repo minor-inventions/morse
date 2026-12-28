@@ -80,6 +80,7 @@ extension AppModel {
         memoryNote = nil
         pill.clearDraft()
         if recent.isPrivate {
+            doing.privateWorkflows = .init(privateChat: true)
             recent.endPrivateChat()
         } else {
             privateSince = .now

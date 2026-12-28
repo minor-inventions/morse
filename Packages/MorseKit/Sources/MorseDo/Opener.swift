@@ -57,6 +57,9 @@ public struct Opener: Sendable {
                 if composer { throw StepRefusal("Claude Desktop isn’t installed") }
                 throw StepRefusal("there's no app named \(name); for a website, open its address")
             }
+            if Workflow.replaying, app.standardizedFileURL.path != "/System/Applications/\(name).app" {
+                throw StepRefusal("I couldn’t verify the built-in app")
+            }
             if QuickCommand.opening {
                 let paths = await workspace.matchingApps(target).map { $0.standardizedFileURL.path }
                 guard Set(paths) == [app.standardizedFileURL.path] else {

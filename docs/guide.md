@@ -1029,6 +1029,27 @@ Ada Lovelace”. These shortcuts open the search in your default browser (Englis
 for Wikipedia). Morse doesn’t read the results or choose one. A request with another step,
 like “Search YouTube for jazz piano and play the first result”, can go to the planner.
 
+**Teach a workflow for this session.** In a fresh Do it chat message, type
+`/workflow teach study open Notes Calendar search github`. Check the steps Morse
+shows, then type `/workflow save study`. Teaching and saving open nothing.
+Type `/workflow run study Swift concurrency` to open Notes, then Calendar, then
+a GitHub search for “Swift concurrency” in your default browser. Everything after
+the name is one search query. Supply it each time.
+
+Use a short lowercase name starting with a letter (up to 32 letters, digits or
+hyphens). Choose one or more built-in apps from Notes, Calendar, Reminders,
+Calculator, TextEdit, Maps and Mail, each once. Finish with `search github`,
+`search youtube` or `search wikipedia` (English), or omit the search and run
+with just the name. If Morse can’t verify or open an app, it stops. Earlier
+opens stay open. Press Esc twice to stop a run.
+
+Use `/workflow list`, `/workflow show study` and `/workflow remove study` to
+inspect or remove saved workflows. Remove a name before teaching it again.
+Morse keeps workflows in memory until quit. Private chat has a separate set
+that disappears when private chat ends. Workflow commands and queries stay
+out of Morse history, logs and the planner. The browser and named site receive
+the search and may keep it.
+
 A request that only presses something by its name (“click the Archive button”, “press Reply”)
 uses Accessibility without a screenshot. Morse checks the whole name, visibility and
 enabled state in the front window and checks the target again before pressing it.
@@ -1348,6 +1369,10 @@ Displaying a formatted chat reply doesn’t contact the websites it links to.
 When you click a link, Morse shows the full HTTPS address. If you choose **Open**,
 Morse passes that address to your default browser, which requests the page from
 the site. Check the address for sensitive information before opening it.
+
+Typed `/workflow` commands bypass the planner and chat history. A workflow
+search passes the query to your default browser and the named site, just like
+a direct site search. The workflow itself keeps only the name, apps and optional site.
 
 Morse keeps one local history. Your dictations, on the Dictation page, stay for 7 days. Your
 requests and Morse's replies in the card's chat stay for 30 days, or 7 if you choose that in
