@@ -40,20 +40,19 @@ public enum AssistantIntent: String, Equatable, Sendable {
         guard IntentPrior.surface(text) == nil, !IntentPrior.blocked(text) else { return false }
         let request = IntentPrior.normalized(text)
         if request.hasPrefix("highlight ") || IntentPrior.exploresDrawing(request) { return true }
-        if let match = request.firstMatch(of: /^what (?:if|happens if) (\w+)\b/),
+        if let match = request.firstMatch(of: Patterns.whatIf),
             nodeIDs.contains(where: { $0.lowercased() == match.1 })
         {
             return true
         }
         return IntentPrior.creationDestination(text) == .chat
-            && request.contains(/^make (?:the|this) (?:drawing|diagram|visual)\s/)
+            && request.contains(Patterns.makeDrawing)
     }
 
     public static func referencesDrawing(_ text: String) -> Bool {
         let words = IntentPrior.normalized(text)
-        return words.contains(
-            /\b(?:drawing|diagram|illustration|animation|you drew|lesson|that one|other side|which part)\b/)
-            || words.contains(/^(?:wait|pause|hold on|go on|say more|and then|why is that)\b/)
+        return words.contains(Patterns.drawing)
+            || words.contains(Patterns.goesOn)
     }
 
     /// The local classifier can take "come up with a name" for a drawing. When the user's own words
@@ -61,9 +60,7 @@ public enum AssistantIntent: String, Equatable, Sendable {
     public func leavingDrawingToModel(_ text: String, planner: any Planner) -> Self {
         guard self == .draw, Self.direct(text, context: .fresh, entry: .chat) != .draw,
             AssistantReply.mayDraw(text, planner: planner),
-            !text.lowercased().contains(
-                /\b(?:draw|sketch|diagram|chart|graph|plot|visual|picture|image|illustrat|animat|poster|logo|icon|3d|map|model|simulat|interactive|slider)/
-            )
+            !text.lowercased().contains(Patterns.visual)
         else { return self }
         return .answer
     }
@@ -75,7 +72,7 @@ public enum AssistantIntent: String, Equatable, Sendable {
     }
 
     static func startsContentTurn(_ text: String, prior: IntentPrior) -> Bool {
-        if IntentPrior.normalized(text).contains(/^make (?:it|that|this) (?:shorter|longer)[.!?]?$/) {
+        if IntentPrior.normalized(text).contains(Patterns.length) {
             return false
         }
         return IntentPrior.creationDestination(text) != nil || prior == .draw
@@ -96,7 +93,7 @@ public enum AssistantIntent: String, Equatable, Sendable {
         if route == .draw {
             if VisualRoute.lessonRequested(text) { return .draw }
             // Explanations may discuss visuals without asking for one.
-            if text.lowercased().contains(/^(?:explain|compare|help|teach)\b/) { return nil }
+            if text.lowercased().contains(Patterns.explains) { return nil }
             return .draw
         }
         if IntentPrior.isScreenReview(text) { return .review }
@@ -112,7 +109,7 @@ public enum AssistantIntent: String, Equatable, Sendable {
         if route == .act, NamedPress.requested(text) {
             return .act
         }
-        if route == .act, text.lowercased().contains(/^(?:click|press|paste|type|insert|scroll)\s+/) { return .act }
+        if route == .act, text.lowercased().contains(Patterns.inputs) { return .act }
         if IntentPrior.blocked(text) && IntentPrior.surface(text) != nil && route == .clarify { return .clarify }
         return nil
     }
@@ -198,7 +195,7 @@ public enum AssistantIntent: String, Equatable, Sendable {
                     // A comparative question can depend on earlier options.
                     // Limit the second opinion to text-only outcomes.
                     if route == .answer, context == .conversation, previous != nil,
-                        text.lowercased().contains(/\b(?:that|those|these|which|either)\b/),
+                        text.lowercased().contains(Patterns.comparative),
                         (try? await TaskIntent.predict(
                             text, context: context, previous: previous, engine: engine, destination: .chat))
                             == .followUp
@@ -242,7 +239,7 @@ public enum AssistantIntent: String, Equatable, Sendable {
         if label == .answer { return .answer }
         guard label == .act, !IntentPrior.blocked(instruction),
             IntentPrior.creationDestination(instruction) == nil,
-            !instruction.contains(/\b(?:and|or|if|it|this|that|those|them|previous|above|again)\b|[;:?]/),
+            !instruction.contains(Patterns.chained),
             !ActionEvidence(instruction).referencesReply
         else { return .clarify }
         let prior = IntentPrior.choose(instruction, context: .fresh, entry: entry)
@@ -272,13 +269,13 @@ public enum AssistantIntent: String, Equatable, Sendable {
         // An old drawing must not block an independent, tool-free answer.
         if label == .answer && target == nil { return .answer }
         if prior == .clarify && blocked { return .clarify }
-        if target != nil && blocked && text.lowercased().contains(/\b(?:not|never|don['’]?t|stop|leave|avoid)\b/) {
+        if target != nil && blocked && text.lowercased().contains(Patterns.negated) {
             return .clarify
         }
         let words = text.lowercased()
         let pointsAtUI =
             prior == .guide
-            && words.contains(/\b(?:button|menu|sidebar|toolbar|tab|icon|dialog|control|checkbox|click)\b/)
+            && words.contains(Patterns.pointsAtUI)
         let visible = target != nil || pointsAtUI
         let action = ActionEvidence(text)
         if destination == .chat {
@@ -314,11 +311,33 @@ public enum AssistantIntent: String, Equatable, Sendable {
             if prior == .edit { return .edit }
             if visible && !blocked { return .review }
             if prior == .act && action.permitsInput(prior: prior) && !action.referencesReply
-                && !words.contains(/^(?:um|uh|okay|ok|hey morse)[, ]/)
+                && !words.contains(Patterns.hesitates)
             {
                 return .act
             }
             return prior == .act && target == nil ? .answer : .clarify
         }
     }
+}
+
+/// Swift compiles a pattern written inline again on every call, which costs far more than matching it.
+/// Kept here it compiles once. A `Regex` never changes, so threads can share it.
+private enum Patterns {
+    nonisolated(unsafe) static let whatIf = /^what (?:if|happens if) (\w+)\b/
+    nonisolated(unsafe) static let makeDrawing = /^make (?:the|this) (?:drawing|diagram|visual)\s/
+    nonisolated(unsafe) static let drawing =
+        /\b(?:drawing|diagram|illustration|animation|you drew|lesson|that one|other side|which part)\b/
+    nonisolated(unsafe) static let goesOn = /^(?:wait|pause|hold on|go on|say more|and then|why is that)\b/
+    nonisolated(unsafe) static let visual =
+        /\b(?:draw|sketch|diagram|chart|graph|plot|visual|picture|image|illustrat|animat|poster|logo|icon|3d|map|model|simulat|interactive|slider)/
+    nonisolated(unsafe) static let length = /^make (?:it|that|this) (?:shorter|longer)[.!?]?$/
+    nonisolated(unsafe) static let explains = /^(?:explain|compare|help|teach)\b/
+    nonisolated(unsafe) static let inputs = /^(?:click|press|paste|type|insert|scroll)\s+/
+    nonisolated(unsafe) static let comparative = /\b(?:that|those|these|which|either)\b/
+    nonisolated(unsafe) static let chained =
+        /\b(?:and|or|if|it|this|that|those|them|previous|above|again)\b|[;:?]/
+    nonisolated(unsafe) static let negated = /\b(?:not|never|don['’]?t|stop|leave|avoid)\b/
+    nonisolated(unsafe) static let pointsAtUI =
+        /\b(?:button|menu|sidebar|toolbar|tab|icon|dialog|control|checkbox|click)\b/
+    nonisolated(unsafe) static let hesitates = /^(?:um|uh|okay|ok|hey morse)[, ]/
 }
