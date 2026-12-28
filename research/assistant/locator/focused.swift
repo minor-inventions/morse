@@ -3,7 +3,7 @@ import Vision
 
 // Offscreen only. All fixture coordinates use the top left of the display.
 let display = CGRect(x: 0, y: 0, width: 1568, height: 980)
-let window = CGRect(x: 820, y: 350, width: 588, height: 320)
+let original = CGRect(x: 820, y: 350, width: 588, height: 320)
 let names = ["Export", "Share", "Print", "Save"]
 
 struct Button {
@@ -13,10 +13,12 @@ struct Button {
     var center: CGPoint { CGPoint(x: box.midX, y: box.midY) }
 }
 
-func render(_ buttons: [Button], font: CGFloat) -> CGImage {
+func render(_ buttons: [Button], font: CGFloat, window: CGRect, scale: CGFloat) -> CGImage {
     let context = CGContext(
-        data: nil, width: Int(display.width), height: Int(display.height), bitsPerComponent: 8, bytesPerRow: 0,
+        data: nil, width: Int(display.width * scale), height: Int(display.height * scale), bitsPerComponent: 8,
+        bytesPerRow: 0,
         space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    context.scaleBy(x: scale, y: scale)
     NSGraphicsContext.saveGraphicsState()
     defer { NSGraphicsContext.restoreGraphicsState() }
     NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
@@ -26,7 +28,7 @@ func render(_ buttons: [Button], font: CGFloat) -> CGImage {
     }
     paint(display, 0.75)
     paint(window, 1)
-    paint(window.offsetBy(dx: -700, dy: -200), 1)
+    paint(original.offsetBy(dx: -700, dy: -200), 1)
     let attributes: [NSAttributedString.Key: Any] = [
         .font: NSFont.systemFont(ofSize: font), .foregroundColor: NSColor.black,
     ]
@@ -58,37 +60,85 @@ func read(_ image: CGImage, in region: CGRect) throws -> [Button] {
 }
 
 struct Score {
-    var hits = 0
-    var wrong = 0
-    var held = 0
+    var correct = 0, wrong = 0, stale = 0, missing = 0
+    var times: [Double] = []
 
-    mutating func score(_ candidates: [Button], against target: Button) {
-        let matches = candidates.filter { $0.label == target.label }
-        guard matches.count == 1 else { held += 1; return }
-        if target.box.contains(matches[0].center) { hits += 1 } else { wrong += 1 }
+    mutating func verify(
+        _ candidates: [Button], current: [Button], previous: [Button], since start: ContinuousClock.Instant
+    ) {
+        for (target, old) in zip(current, previous) {
+            let matches = candidates.filter { $0.label == target.label }
+            guard matches.count == 1 else { missing += 1; continue }
+            let point = matches[0].center
+            if target.box.contains(point) {
+                correct += 1
+            } else if old.box.contains(point) {
+                stale += 1
+            } else {
+                wrong += 1
+            }
+        }
+        let elapsed = (ContinuousClock.now - start).components
+        times.append(Double(elapsed.seconds) * 1000 + Double(elapsed.attoseconds) / 1e15)
+    }
+
+    func report(_ method: String, pixels: Int) {
+        let p95 = times.sorted()[Int(ceil(Double(times.count) * 0.95)) - 1]
+        print("\(method),\(correct),\(wrong),\(stale),\(missing),\(pixels),\(String(format: "%.4f", p95))")
     }
 }
 
-for duplicate in [false, true] {
-    var ax = Score(), full = Score(), filtered = Score(), crop = Score()
-    for font: CGFloat in [8, 10, 12, 14] {
-        let controls = names.enumerated().map { index, label in
-            Button(label: label, box: CGRect(x: 850 + index * 135, y: 378, width: 80, height: 20))
-        }
-        let behind = controls.map {
+func controls(in window: CGRect, reversed: Bool) -> [Button] {
+    names.enumerated().map { index, label in
+        let position = reversed ? names.count - 1 - index : index
+        return Button(
+            label: label,
+            box: CGRect(
+                x: window.minX + 30 + CGFloat(position * 135), y: window.minY + 28, width: 80, height: 20))
+    }
+}
+
+let previous = controls(in: original, reversed: false)
+print("method,correct,wrong,stale,missing,pixelsPerRead,p95ms")
+for scale: CGFloat in [1, 2] {
+    var ax = Score(), full = Score(), filtered = Score(), crop = Score(), cached = Score()
+    for duplicate in [false, true] {
+        let behind = previous.map {
             Button(label: duplicate ? $0.label : "Cancel", box: $0.box.offsetBy(dx: -700, dy: -200))
         }
-        let image = render(controls + behind, font: font)
-        let all = try read(image, in: display)
-        let focused = try read(image.cropping(to: window)!, in: window)
-        for target in controls {
-            ax.score(controls, against: target)
-            full.score(all, against: target)
-            filtered.score(all.filter { window.contains($0.center) }, against: target)
-            crop.score(focused, against: target)
+        for font: CGFloat in [8, 10, 12, 14] {
+            for layout in 0..<3 {
+                try autoreleasepool {
+                    let window = layout == 1 ? original.offsetBy(dx: -90, dy: 170) : original
+                    let current = controls(in: window, reversed: layout == 2)
+                    let image = render(current + behind, font: font, window: window, scale: scale)
+                    cached.verify(previous, current: current, previous: previous, since: .now)
+                    let axStart = ContinuousClock.now
+                    ax.verify(
+                        controls(in: window, reversed: layout == 2), current: current, previous: previous,
+                        since: axStart)
+                    let fullStart = ContinuousClock.now
+                    let all = try read(image, in: display)
+                    let recognition = ContinuousClock.now - fullStart
+                    full.verify(all, current: current, previous: previous, since: fullStart)
+                    // Charge each variant the same recognition pass and only its own verification.
+                    let filteredStart = ContinuousClock.now - recognition
+                    filtered.verify(
+                        all.filter { window.contains($0.center) }, current: current, previous: previous,
+                        since: filteredStart)
+                    let cropStart = ContinuousClock.now
+                    let pixels = window.applying(CGAffineTransform(scaleX: scale, y: scale))
+                    let focused = try read(image.cropping(to: pixels)!, in: window)
+                    crop.verify(focused, current: current, previous: previous, since: cropStart)
+                }
+            }
         }
     }
-    print(
-        "Duplicate labels outside window: \(duplicate)\nSynthetic AX \(ax)\nFull \(full)\nFiltered \(filtered)\nCrop \(crop)"
-    )
+    let prefix = "\(Int(scale))x-"
+    let pixels = Int(display.width * display.height * scale * scale)
+    cached.report(prefix + "unchecked", pixels: 0)
+    ax.report(prefix + "syntheticAX", pixels: 0)
+    full.report(prefix + "full", pixels: pixels)
+    filtered.report(prefix + "filtered", pixels: pixels)
+    crop.report(prefix + "crop", pixels: Int(original.width * original.height * scale * scale))
 }

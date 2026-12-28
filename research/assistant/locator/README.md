@@ -14,29 +14,43 @@ Run `swift research/assistant/locator/focused.swift` from the repo root on macOS
 This standalone experiment runs on the current checkout. It draws two windows in memory
 and uses local Vision text recognition. It reads no screen and writes no images.
 
-Each of eight images has four 80 × 20 px buttons in the front window. The labels use
-8, 10, 12 or 14 pt system type at 1×. In half the images the other window repeats the
-labels. Each method gets the requested label and must find one exact match. A hit puts
-its centre inside the intended button. Zero or multiple matches count as holding back.
-The synthetic Accessibility list assumes perfect labels and bounds for the front window.
-The filtered method runs OCR on the whole display and discards centres outside the window.
-The crop uses the same pixels with the window origin added back to OCR coordinates.
+Each scale (1× and 2×) has 24 images and 96 target requests. Four 80 × 20 pt
+buttons use 8, 10, 12 or 14 pt system type. Another window repeats the labels
+in half the images. The front window stays put, moves 90 pt left and 170 pt
+down, or reverses its buttons without moving. The unchecked control always
+uses the first layout. Synthetic Accessibility reconstructs perfect labels
+and bounds from the current layout. Vision reads either the full display
+(with or without filtering by window) or a fresh window crop. All coordinates
+return to display points before verification.
 
-One run on macOS 26.6.2, 2026-12-27. Each cell gives hits / wrong marks / held back
-over 16 requests. The last column counts pixels per image presented to the recognizer.
+An exact unique label must land inside the intended button. Stale means it
+landed in the previous box instead. Other misses with a single matching
+label are wrong. Missing includes ambiguous labels. No input is dispatched.
+Pixels count the local input per read. No pixels leave the Mac. Nearest-rank
+p95 covers one read through checking all four labels, including cropping
+where applicable. Rendering, live AX calls, capture, planning and network
+time are excluded. Both full-frame variants share one OCR pass.
 
-| Method | Unique labels | Repeated across windows | Pixels |
-|---|---|---|---|
-| Synthetic Accessibility | 16 / 0 / 0 | 16 / 0 / 0 | 0 |
-| Full display | 13 / 0 / 3 | 2 / 2 / 12 | 1,536,640 |
-| Full display filtered by window | 13 / 0 / 3 | 13 / 0 / 3 | 1,536,640 |
-| Window crop | 15 / 0 / 1 | 15 / 0 / 1 | 188,160 |
+One offscreen run on macOS 26.6.2, 2026-12-28.
 
-The crop used 87.8% fewer input pixels. Knowing the window alone removed both wrong
-marks. These are clean English labels on synthetic images with known window bounds.
-Vision results can vary by OS. This says nothing about icons, missing Accessibility
-labels, planner accuracy, live latency or bytes sent. Guide still uses its existing
-planner picture. The crop is an experiment only.
+| Scale | Read | Correct | Wrong | Stale | Missing | Pixels/read | p95 ms |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 1× | Unchecked prior layout | 32 | 0 | 64 | 0 | 0 | 0.0056 |
+| 1× | Synthetic Accessibility | 96 | 0 | 0 | 0 | 0 | 0.0061 |
+| 1× | Full | 43 | 7 | 0 | 46 | 1,536,640 | 56.29 |
+| 1× | Full filtered | 74 | 0 | 0 | 22 | 1,536,640 | 56.29 |
+| 1× | Crop | 90 | 0 | 0 | 6 | 188,160 | 28.34 |
+| 2× | Unchecked prior layout | 32 | 0 | 64 | 0 | 0 | 0.0055 |
+| 2× | Synthetic Accessibility | 96 | 0 | 0 | 0 | 0 | 0.0056 |
+| 2× | Full | 37 | 10 | 0 | 49 | 6,146,560 | 57.99 |
+| 2× | Full filtered | 75 | 0 | 0 | 21 | 6,146,560 | 57.99 |
+| 2× | Crop | 96 | 0 | 0 | 0 | 752,640 | 45.02 |
+
+Unchecked reuse missed every moved or reordered target. Cropping reduced
+input by 87.8% and lowered p95 at both scales, but missed six 1× targets.
+These fixtures assume known bounds and clean English labels. They cannot
+establish live latency, icon accuracy or how often a real early read stays
+fresh. Keep OCR experimental. A live crop still requires screen consent.
 
 For the live executor path run `just test --filter GuideTests.executorShows`. With
 the executor from dfff24ab the drawing callback received all five stale marks for a
