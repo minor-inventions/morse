@@ -48,7 +48,7 @@ extension DoCoordinator {
                 }
                 return refresh()
             }
-            start(task, released: released)
+            start(SpokenTask.correctedOpen(task), released: released)
         case .fail(let why):
             let diagnostics = model?.diagnostics
             switch why {
