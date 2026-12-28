@@ -50,7 +50,11 @@ public struct MacObserver: Observer {
         _ = try await privacyCheck(opened.app.withLock { $0 } ?? target)
     }
 
-    public func observe() async throws -> Sight {
+    public func observeControls() async throws -> Sight { try await observe(capture: false) }
+
+    public func observe() async throws -> Sight { try await observe(capture: true) }
+
+    private func observe(capture: Bool) async throws -> Sight {
         // Nothing is read or captured while a password is being typed or a password manager
         // is in front: the whole display would show it. Checked again right before and after
         // the capture, since focus can move while the controls are read.
@@ -82,7 +86,13 @@ public struct MacObserver: Observer {
             gaps.append("no Accessibility, so no controls")
         }
         try Task.checkCancellation()
-        _ = try await privacyCheck(target)
+        let checked = try await privacyCheck(target)
+        if !capture {
+            return Sight(
+                app: app?.name, pid: app?.pid, window: window, windowFrame: windowFrame,
+                front: Self.elsewhere(app: app, front: checked.front),
+                controls: look.controls, words: look.words, partial: look.partial, gaps: gaps, handles: handles)
+        }
         var candidate: CuaWindowRef?
         if watchWindows, let pid = app?.pid, let windowFrame {
             candidate = WindowWatch.focused(pid: pid, frame: windowFrame)

@@ -74,9 +74,9 @@ import Testing
         let check = try await Self.check(
             (0..<20).map { CustomVocabularyTerm(text: "zzyzx\($0)") } + [CustomVocabularyTerm(text: "parakeet speech")])
         var heard = Array(repeating: "ordinary", count: 2_000)
-        #expect(check.places(in: heard, settled: []).isEmpty)
+        #expect(check.starts(in: heard, settled: []).isEmpty)
         heard.replaceSubrange(1_000..<1_002, with: ["parapet", "speech"])
-        let places = check.places(in: heard, settled: [])
+        let places = check.places(around: check.starts(in: heard, settled: []), in: heard)
         #expect(places.contains(integersIn: 1_000..<1_002))
         #expect(places.count < 20)
     }

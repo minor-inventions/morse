@@ -50,7 +50,7 @@ extension DoCoordinator {
 
     /// The active canvas already had a chance to consume a control command.
     func routeRequest(
-        _ text: String, incoming: AssistantRequest, fromChat: Bool, model: AppModel, planner: any Planner,
+        _ text: String, incoming: AssistantRequest, fromChat: Bool, model: AppModel, planner: (any Planner)?,
         released: ContinuousClock.Instant, allowed: @escaping @MainActor () -> Bool
     ) -> Bool {
         let history = model.recent
@@ -68,14 +68,17 @@ extension DoCoordinator {
         case .task(let intent, let question):
             start(
                 text, released: released, fromChat: fromChat,
-                resolved: RequestRoute(intent, context: state, fromChat: fromChat), question: question)
+                resolved: RequestRoute(intent, context: state, fromChat: fromChat), question: question,
+                command: incoming.macCommand)
             return true
         case .visual(let route):
+            guard let planner else { return localReply(Self.needsModel.line, to: text, model: model, asking: true) }
             return renderVisual(
                 text, fromChat: fromChat, model: model, planner: planner, route: route,
                 context: state.visual, revision: incoming.revision, allowed: allowed)
         case .text, .classify: break
         }
+        guard let planner else { return localReply(Self.needsModel.line, to: text, model: model, asking: true) }
         let requestedDrive = drive
         drive = false
         guard let run = begin(.text, text, model: model) else { return false }
@@ -181,7 +184,7 @@ extension DoCoordinator {
         else { return }
         canvas.stopTour()
         let button = offer.acts ? AssistantReply.actButton : AssistantReply.offerButton
-        if let refused = ready(model, computer: false) {
+        if let refused = ready(model) {
             _ = begin(.task, button, model: model, front: FrontApp.current())
             refuse(refused)
             return refresh()

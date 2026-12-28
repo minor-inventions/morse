@@ -49,7 +49,9 @@ extension AgentRun {
 extension AgentRun.State {
     /// This turn's request. A calendar question still to look up runs first, and then the turn
     /// goes without a picture: its events answer it.
-    mutating func request(_ observation: Sight, corrections: [String], lookingUp line: inout String?)
+    mutating func request(
+        _ observation: Sight, planner: any Planner, corrections: [String], lookingUp line: inout String?
+    )
         async throws -> PlannerTurn
     {
         var shown = observation
@@ -58,7 +60,7 @@ extension AgentRun.State {
             if try await lookUp(pending, on: observation) { shown.picture = nil }
         }
         let executor = run.executor
-        let apps = AppNames.sent(await run.apps(), to: run.planner)
+        let apps = AppNames.sent(await run.apps(), to: planner)
         return PlannerTurn(
             instructions: PlannerPrompt.calendar(
                 PlannerPrompt.gmail(

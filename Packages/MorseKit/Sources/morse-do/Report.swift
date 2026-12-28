@@ -89,7 +89,7 @@ func execute(_ run: AgentRun, cleanup: @Sendable () async -> Void) async -> Mark
         }
     } catch let error as AssistantError {
         await cleanup()
-        fail("The planner failed: \(error.spoken(provider: run.planner.provider))", code: 1)
+        fail("The planner failed: \(error.spoken(provider: run.planner?.provider ?? "The planner"))", code: 1)
     } catch {
         await cleanup()
         fail("Stopped: \(error)", code: 1)

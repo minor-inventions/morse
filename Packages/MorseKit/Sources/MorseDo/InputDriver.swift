@@ -27,6 +27,20 @@ extension InputDriver {
     public func stop() async {}
 }
 
+/// Direct opens and Accessibility presses must never turn into pointer or keyboard input.
+public struct ControlsOnly: InputDriver {
+    public let reachesBehind: Bool
+    public init(reachesBehind: Bool) { self.reachesBehind = reachesBehind }
+
+    private var unavailable: StepRefusal { StepRefusal("This command needs a visible control.") }
+    public func move(to point: CGPoint) async throws { throw unavailable }
+    public func click(at point: CGPoint, button: MouseButton, count: Int) async throws { throw unavailable }
+    public func drag(from start: CGPoint, to end: CGPoint) async throws { throw unavailable }
+    public func scroll(at point: CGPoint, dx: Int, dy: Int) async throws { throw unavailable }
+    public func type(_ text: String, pid: Int32?) async throws { throw unavailable }
+    public func press(_ chord: KeyChord, pid: Int32?) async throws { throw unavailable }
+}
+
 /// Every event Morse posts carries this in `eventSourceUserData`, so watching for the user's
 /// own input can tell it apart.
 public let morseInputTag: Int64 = 0x4D4F_5253  // "MORS"

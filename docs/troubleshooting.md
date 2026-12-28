@@ -9,6 +9,10 @@ that fixes it. This page covers what that button can’t.
 Return to **Settings → Set up Morse** to check access. macOS lists these permissions
 in System Settings → Privacy & Security.
 
+For “Open Calculator”, choose **Use Mac commands** in **Settings → Assistant**.
+Try **Open Chat** if the microphone is unavailable. A direct app launch or file
+search skips Screen Recording and Accessibility. Named controls need Accessibility.
+
 - **Screen Recording**, to see your screen during computer tasks. Dictation skips this.
 
 - **Microphone**, to hear you.
