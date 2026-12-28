@@ -136,12 +136,28 @@ paused, resurrected goal or replayed write. No unattended sessions.
 ### 11 · Read less during an active request
 
 [FlashCUA](https://github.com/Pranjal2041/FlashCUA#how-it-works) overlaps
-visual work with waiting for instructions. Morse already starts LookAhead
-on key-down. First measure how often that observation is usable. Compare
-a fresh Accessibility read, a focused crop and the permitted full frame
-on the same small controls at different scales, including moving windows.
-Use a fresh read as the control. Count correct, wrong, stale and missing
-targets, pixels shared and p95 time to a verified result.
+visual work with waiting for instructions. The app reads on demand. Only
+the debug planner benchmark starts LookAhead at release during transcription.
+It reports one local `LOOK` outcome per early read. Count `reused` against
+all outcomes, including `expired`, `unverified`, `failed` and `unused`.
+No titles, controls, pixels or identifiers appear in those records.
+
+The benchmark compares against a full fresh read, so a match measures
+eligibility and saves no capture time. Only identical picture data can
+carry over. Focus, process, window, controls, words and geometry must
+agree within two seconds. Handles always come from the fresh read.
+Pause becomes available after that first look, and later turns read anew.
+In the app, a change of target process during observation stops the run
+before capture or discards the result afterward. A named Background
+target can remain behind a different front app. This guard cannot detect
+changes within one process between checks.
+
+The [offscreen comparison](../../research/assistant/locator/README.md#small-guide-targets) tests
+a synthetic Accessibility list, a focused crop and a rendered full frame
+on the same small controls at two scales, including moving windows.
+It scores correct, wrong, stale and missing targets against fresh bounds
+and reports input pixels and p95 time through verification. No live
+capture or action is part of this comparison.
 
 Reuse only inside the active request. Discard on focus, geometry, content,
 privacy or permission changes, pause and cancellation. If freshness cannot

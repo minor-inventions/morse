@@ -95,6 +95,7 @@ public struct MacObserver: Observer {
         // Nothing is read or captured while a password is being typed or a password manager
         // is in front: the whole display would show it. Checked again right before and after
         // the capture, since focus can move while the controls are read.
+        try Task.checkCancellation()
         var target = opened.app.withLock { $0 } ?? self.target
         var (_, app) = try await privacyCheck(target)
         if app == nil, target != self.target {
@@ -124,6 +125,8 @@ public struct MacObserver: Observer {
         }
         try Task.checkCancellation()
         let checked = try await privacyCheck(target)
+        try Self.requireTarget(app, after: checked)
+        try Task.checkCancellation()
         if !capture {
             return Sight(
                 app: app?.name, pid: app?.pid, window: window, windowFrame: windowFrame,
@@ -140,7 +143,10 @@ public struct MacObserver: Observer {
         let frame = await ScreenFrame.capture(showing: windowFrame.map { CGPoint(x: $0.midX, y: $0.midY) })
         let signs = await page
         try Task.checkCancellation()
-        let (front, _) = try await privacyCheck(target)
+        let final = try await privacyCheck(target)
+        try Self.requireTarget(app, after: final)
+        try Task.checkCancellation()
+        let front = final.front
         if frame == nil { gaps.append(ScreenFrame.isAllowed ? "the screen capture failed" : "no Screen Recording") }
         var sight = Sight(
             app: app?.name, pid: app?.pid, window: window, windowFrame: windowFrame,
@@ -160,6 +166,12 @@ public struct MacObserver: Observer {
         return sight
     }
 
+    /// Never pair one process's controls with another process's frame. A named
+    /// background target can stay put while the foreground process changes.
+    static func requireTarget(_ original: FrontApp?, after check: (front: FrontApp?, app: FrontApp?)) throws {
+        guard original?.pid == check.app?.pid else { throw AgentError.stopped }
+    }
+
     /// Where keys and typing go when it isn't `app`, the controls' owner, as last seen: the
     /// front app's name, or "an unknown app" when none could be read. Nil only when `app`
     /// is confirmed in front, or there is no `app` to compare.
@@ -171,7 +183,10 @@ public struct MacObserver: Observer {
 
     /// The app in front and the target, now; throws when either shows a password.
     private func privacyCheck(_ target: String?) async throws -> (front: FrontApp?, app: FrontApp?) {
-        let (front, app) = await MainActor.run { (FrontApp.current(), Self.app(target)) }
+        let (front, app) = await MainActor.run {
+            let front = FrontApp.current()
+            return (front, target == nil ? front : Self.app(target))
+        }
         // The target is checked apart only when it isn't the app in front.
         let apart = app != nil && (app?.pid == nil || app?.pid != front?.pid)
         if Self.isPrivate(front) || (apart && Self.isPrivate(app)) {

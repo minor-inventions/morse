@@ -19,6 +19,19 @@ import Testing
             #expect(MacObserver.elsewhere(app: nil, front: terminal) == nil)
         }
 
+        @Test("A new or missing target stops observation, but a named app can stay behind another app")
+        func targetContinuity() throws {
+            let original = FrontApp(name: "Editor", bundleID: "test.editor", pid: 7)
+            let restarted = FrontApp(name: "Editor", bundleID: "test.editor", pid: 8)
+            let other = FrontApp(name: "Other", bundleID: "test.other", pid: 9)
+            try MacObserver.requireTarget(original, after: (other, original))
+            try MacObserver.requireTarget(original, after: (original, original))
+            #expect(throws: AgentError.stopped) { try MacObserver.requireTarget(original, after: (other, other)) }
+            #expect(throws: AgentError.stopped) { try MacObserver.requireTarget(original, after: (other, restarted)) }
+            #expect(throws: AgentError.stopped) { try MacObserver.requireTarget(original, after: (other, nil)) }
+            #expect(throws: AgentError.stopped) { try MacObserver.requireTarget(nil, after: (other, other)) }
+        }
+
         @Test("Morse and its helpers are never read or captured")
         func morse() {
             #expect(ScreenPrivacy.isMorse("fyi.savi.morse") && ScreenPrivacy.isMorse("fyi.savi.morse.live-test"))

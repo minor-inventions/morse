@@ -17,6 +17,8 @@ public struct Sight: Sendable {
     public var front: String?
     /// The display's picture, or nil when Morse may not capture it.
     public var picture: Picture?
+    /// Optional local evidence for the planner benchmark's early read. Never sent.
+    package var lookFocus: ScreenReader.Focus?
     var browser: BrowserShortcut.Target?
     /// Only for local settling. Never used to target input or sent to the planner.
     var settleWindow: CuaWindowRef?
