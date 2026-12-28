@@ -1,0 +1,38 @@
+{
+  "direct": [
+    "BrowserShortcutTests.shortcuts",
+    "BrowserShortcutTests.refuses",
+    "MenuCommandTests.frontAppChanged",
+    "BrowserShortcutTests.cancelled"
+  ],
+  "routing": [
+    "QuickCommandTests.namedSearchesOpenOnceWithoutPlanning",
+    "BrowserShortcutTests.abstains",
+    "QuickCommandTests.secondStepReachesPlannerBeforeOpening",
+    "BrowserShortcutTests.corrected"
+  ],
+  "workflows": [
+    "WorkflowTests.sameTasksWithoutPlannerOrTrace",
+    "WorkflowTests.reviewAndRemove",
+    "WorkflowTests.missingOrSubstitutedAppStopsBeforeSearch",
+    "WorkflowTests.stopBetweenStepsAndPrivateScreen"
+  ],
+  "interruptions": [
+    "AgentPauseTests.interruption",
+    "AgentPauseTests.stalled",
+    "AgentPauseTests.review",
+    "ComputerUseReliabilityTests.stopMidReply"
+  ],
+  "screen": [
+    "ComputerUseReliabilityTests.advance",
+    "LocalPressTests.recheck",
+    "ComputerUseReliabilityTests.changedControls",
+    "GuideTests.staleMark"
+  ],
+  "verification": [
+    "AgentExpectTests.clearStatus",
+    "AgentExpectTests.ambiguous",
+    "AgentExpectTests.changedTarget",
+    "TypingHistoryTests.uncertain"
+  ]
+}
