@@ -24,7 +24,8 @@ final class NotchPanel {
 
     /// Notes where the pointer is. Returns whether it just came near the camera or left it.
     func approach(_ pointer: CGPoint) -> Bool {
-        let now = housing?.isNear(pointer, already: near) ?? false
+        // Only while he's out does he stay for a pointer a little further away.
+        let now = housing?.isNear(pointer, already: near && isShown) ?? false
         defer { near = now }
         return now != near
     }
@@ -52,6 +53,7 @@ final class NotchPanel {
     func hide(now: Bool = false) {
         guard isShown || now else { return }
         isShown = false
+        near = false
         window.ignoresMouseEvents = true
         closing?.cancel()
         if now { return window.orderOut(nil) }

@@ -23,7 +23,9 @@ struct NotchView: View {
 
     var body: some View {
         let face = face
-        let form = NotchForm(face, housing, card: model.cardHeight, agents: agentLines)
+        // `out`, not the housing's own: on his way to the bottom of another screen the strip leaves with him.
+        let form = NotchForm(
+            face, housing.presented(fullScreen: false, out: out), card: model.cardHeight, agents: agentLines)
         let mark = NotchMark.Shape(face, progress: model.progress)
         let motion = motion(face), scene = Lit.Scene(mood: PillMood(face), light: light)
         ZStack(alignment: .top) {
