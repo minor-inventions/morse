@@ -93,6 +93,8 @@ public enum AssistantIntent: String, Equatable, Sendable {
         if QuickCommand.reference(IntentPrior.normalized(text)) != nil { return .clarify }
         if BrowserShortcut.parse(text) != nil { return .act }
         if FileRequest.parse(text) != nil { return .local }
+        // Check before parsing "make" as creation and "in" as a workspace delimiter.
+        if context.visual == .fresh, SettingReview.matches(text) { return .review }
         if case .candidate = IntentPrior.creationDestination(text) { return nil }
         if VisualLesson.Command.parse(text, active: false) == .restart { return nil }
         if route == .edit, canvasEdit(text, nodeIDs: []) { return .edit }

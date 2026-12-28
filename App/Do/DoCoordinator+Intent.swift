@@ -69,6 +69,9 @@ extension DoCoordinator {
         case .ask(let question):
             return localReply(question, to: text, model: model, asking: true)
         case .task(let intent, let question):
+            if intent == .review, SettingReview.matches(text), !allowed() {
+                return localReply(VisualSession.withheld, to: text, model: model, asking: true)
+            }
             start(
                 text, released: released, fromChat: fromChat,
                 resolved: RequestRoute(intent, context: state, fromChat: fromChat), question: question,
