@@ -8,10 +8,17 @@ struct MorseDot: View {
     /// Orange: a coding agent waits.
     var waiting = false
     var size = Look.dotSize
+    @Environment(\.lit) private var lit
+
+    /// He turns green or amber with the light, and his dot with him.
+    private var tone: Color? {
+        guard let mood = lit?.mood else { return nil }
+        return mood.trouble > 0 ? Lit.Tone.trouble.ink : mood.finished > 0 ? Lit.Tone.done.ink : nil
+    }
 
     var body: some View {
         ZStack {
-            Circle().litInk(else: Look.capsuleInk).opacity(waiting ? 0 : 1)
+            Circle().fill(tone ?? (lit == nil ? Look.capsuleInk : .white)).opacity(waiting ? 0 : 1)
             Circle().fill(Look.waitingDot).opacity(waiting ? 1 : 0)
         }
         .frame(width: size, height: size)
@@ -21,7 +28,7 @@ struct MorseDot: View {
 
 /// Dot, dash, dot: he's working. The same three beside the camera and in the pill.
 struct WorkingDots: View {
-    static let width: CGFloat = 28
+    nonisolated static let width: CGFloat = 28
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.lit) private var lit
 

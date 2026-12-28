@@ -7,20 +7,12 @@ struct Hello<Face: View>: View {
     /// Plays once each time this turns true, and when the view arrives with it true.
     let greets: Bool
     let reduced: Bool
-    @ViewBuilder let face: (Beat) -> Face
+    @ViewBuilder let face: (HelloBeat) -> Face
     @State private var hellos = 0
-
-    struct Beat {
-        /// Shares of his size, and points up (negative).
-        var width: CGFloat = 1
-        var height: CGFloat = 1
-        var lift: CGFloat = 0
-        var eyes: CGFloat = 1
-    }
 
     var body: some View {
         let slow = PillPanel.slowdown
-        KeyframeAnimator(initialValue: Beat(), trigger: hellos) { beat in
+        KeyframeAnimator(initialValue: HelloBeat(), trigger: hellos) { beat in
             face(beat)
                 .scaleEffect(x: beat.width, y: beat.height, anchor: .bottom)
                 .offset(y: beat.lift)
@@ -52,6 +44,15 @@ struct Hello<Face: View>: View {
         }
         .onChange(of: greets, initial: true) { if greets && !reduced { hellos += 1 } }
     }
+}
+
+/// One moment of `Hello`. Outside it, so the face's closure can be typed before `Face` is known.
+struct HelloBeat {
+    /// Shares of his size, and points up (negative).
+    var width: CGFloat = 1
+    var height: CGFloat = 1
+    var lift: CGFloat = 0
+    var eyes: CGFloat = 1
 }
 
 extension CompanionPose {

@@ -187,7 +187,7 @@ Morse is a dash with one dot on his left. They're one character: never draw him 
   In the notch it sits as far
   left of the camera as his face sits right of it, 24 pt. Draw it once:
   copies stacked on one spot fill in its soft edge, so it looks square and won't dim.
-- Color never changes its size or place. White is normal and `Look.waitingDot` means a coding agent
+- Color never changes its size or place. It turns green or amber with him. White is normal and `Look.waitingDot` means a coding agent
   waits. Asleep, it dims with him.
 - One dot means he's at rest or ready. Dot, dash, dot means he's working, so never use it for
   anything else.

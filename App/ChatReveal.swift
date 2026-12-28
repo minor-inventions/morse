@@ -7,6 +7,9 @@ struct PillBackdrop: View, Animatable {
     let stage: PillStage
     /// Nothing waits, so at rest it lets most of the screen through.
     let quiet: Bool
+    /// The capsule's size. It interpolates here: a `GeometryReader` hands over only where it ends, so the
+    /// black would jump there and leave the words outside it.
+    nonisolated var pill: CGSize
     let chat: ChatLayout
     let reduced: Bool
     let scene: Lit.Scene
@@ -20,9 +23,9 @@ struct PillBackdrop: View, Animatable {
     /// How far the card's glass hangs below the message field.
     static let apron: CGFloat = 8
 
-    nonisolated var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
+    nonisolated var animatableData: AnimatablePair<CGFloat, CGSize.AnimatableData> {
+        get { .init(progress, pill.animatableData) }
+        set { (progress, pill.animatableData) = (newValue.first, newValue.second) }
     }
 
     var body: some View {
@@ -36,15 +39,16 @@ struct PillBackdrop: View, Animatable {
     }
 
     private func surfaces(@ViewBuilder _ surface: @escaping (CGSize, CGFloat) -> some View) -> some View {
-        GeometryReader { pill in
+        ZStack {
             if reduced {
                 // Keep the backing under the label throughout the crossfade.
-                if progress < 1 { surface(pill.size, 0).opacity(1 - progress) }
-                if progress > 0 { surface(pill.size, 1).opacity(progress) }
+                if progress < 1 { surface(pill, 0).opacity(1 - progress) }
+                if progress > 0 { surface(pill, 1).opacity(progress) }
             } else {
-                surface(pill.size, progress)
+                surface(pill, progress)
             }
         }
+        .frame(width: pill.width, height: pill.height)
         .animation(nil, value: progress)
         .allowsHitTesting(false)
     }
