@@ -184,18 +184,8 @@ final class FileDatabase {
             bounds = [root.path, root.path + "/", root.path + "0"]
         }
         try run(sql, bounds) {
-            visit(Self.item($0), sqlite3_column_int($0, 5) != 0)
+            visit(FileRow($0).item, sqlite3_column_int($0, 5) != 0)
         }
-    }
-
-    private static func item(_ s: OpaquePointer) -> FileItem {
-        let kind = String(cString: sqlite3_column_text(s, 1))
-        let key = String(cString: sqlite3_column_text(s, 0))
-        let photo = key.hasPrefix("morse-photo:") ? URL(string: key) : nil
-        return FileItem(
-            url: photo ?? URL(fileURLWithPath: key, isDirectory: kind == "folder" || kind == "project"),
-            kind: kind, modified: sqlite3_column_double(s, 2), size: Int(sqlite3_column_int64(s, 3)),
-            used: sqlite3_column_double(s, 4))
     }
 
     private static func similarity(_ row: OpaquePointer, _ query: [Float]) -> Float? {
@@ -224,10 +214,10 @@ final class FileDatabase {
     }
 
     /// Collapse all shots and audio windows into a single best moment per file.
-    private func mediaMatches(_ query: FileQuery, vector: [Float]) throws -> [String: (FileItem, Float)] {
+    private func mediaMatches(_ query: FileQuery, vector: [Float]) throws -> [String: (FileRow, Float)] {
         let explicit = query.mediaOnly
         guard explicit || query.kind == nil || query.kind == "file" else { return [:] }
-        var found: [String: (FileItem, Float)] = [:]
+        var found: [String: (FileRow, Float)] = [:]
         try run(
             """
             SELECT files.path, kind, modified, size, used, moments.vector, track, seconds
@@ -238,7 +228,7 @@ final class FileDatabase {
                 let track = MediaMoment.Track(rawValue: String(cString: sqlite3_column_text(row, 6))),
                 score >= (explicit ? (track == .sound ? 0.40 : 0.50) : 0.60)
             else { return }
-            var item = Self.item(row)
+            var item = FileRow(row)
             guard query.accepts(item) else { return }
             let seconds = Int(sqlite3_column_int64(row, 7))
             if let prior = found[item.id],
@@ -255,7 +245,7 @@ final class FileDatabase {
     func matches(_ query: FileQuery, vector: [Float]?, scope: FileScope, photos: (any PhotoLibrary)?) throws
         -> [FileItem]
     {
-        var ranked: [String: (FileItem, Float)] = [:]
+        var ranked = FileRanking()
         let terms = query.terms
         if !terms.isEmpty {
             // Only alphanumeric tokens enter MATCH. A spoken quote or operator is never SQL.
@@ -266,11 +256,11 @@ final class FileDatabase {
                 WHERE words MATCH ?
                 """, [match]
             ) { row in
-                let item = Self.item(row)
+                let item = FileRow(row)
                 guard query.accepts(item) else { return }
-                let name = FileQuery.words(item.url.deletingPathExtension().lastPathComponent)
+                let name = FileQuery.words(item.name)
                 let exact: Float = name == terms ? 3 : terms.allSatisfy(name.contains) ? 2 : 1
-                ranked[item.id] = (item, exact + min(0.9, Float(-sqlite3_column_double(row, 5)) / 100))
+                ranked.set(item, exact + min(0.9, Float(-sqlite3_column_double(row, 5)) / 100))
             }
         }
         if terms.isEmpty || (vector != nil && !query.mediaOnly) {
@@ -281,40 +271,34 @@ final class FileDatabase {
             // Limit visual suggestions to images close to the best eligible match.
             let visual = query.kind == "image" || query.kind == "screenshot"
             let imageFloor: Float = visual ? 0.50 : 0.60
-            var images: [(FileItem, Float)] = []
+            var images: [(FileRow, Float)] = []
             try run(sql) { row in
                 var score: Float = 0
                 if let vector, !terms.isEmpty {
                     guard let similarity = Self.similarity(row, vector), similarity >= imageFloor else { return }
                     score = similarity
                 }
-                let item = Self.item(row)
-                guard query.accepts(item), ranked[item.id] == nil else { return }
+                let item = FileRow(row)
+                guard query.accepts(item), ranked.score(item.id) == nil else { return }
                 if item.isImage && !terms.isEmpty {
                     images.append((item, score))
                 } else if terms.isEmpty || score >= 0.70 {
-                    ranked[item.id] = (item, score)
+                    ranked.set(item, score)
                 }
             }
             if let best = images.lazy.map(\.1).max() {
-                for (item, score) in images where score >= best - 0.05 { ranked[item.id] = (item, score) }
+                for (item, score) in images where score >= best - 0.05 { ranked.set(item, score) }
             }
         }
         if let vector, !terms.isEmpty {
             let media = try mediaMatches(query, vector: vector)
             let best = media.values.map(\.1).max() ?? 0
-            for (id, match) in media where match.1 >= best - 0.05 || ranked[id] != nil {
-                ranked[id] = (match.0, ranked[id]?.1 ?? match.1)
+            for (id, match) in media where match.1 >= best - 0.05 || ranked.score(id) != nil {
+                ranked.set(match.0, ranked.score(id) ?? match.1)
             }
         }
-        let ordered = ranked.values.sorted {
-            if $0.1 != $1.1 { return $0.1 > $1.1 }
-            if $0.0.date != $1.0.date { return $0.0.date > $1.0.date }
-            return $0.0.id < $1.0.id
+        return ranked.best(30) { item in
+            item.isPhoto ? scope.photos == true && photos?.current(item) == true : scope.valid(item.url)
         }
-        return Array(
-            ordered.lazy.map { $0.0 }.filter { item in
-                item.isPhoto ? scope.photos == true && photos?.current(item) == true : scope.valid(item.url)
-            }.prefix(30))
     }
 }
