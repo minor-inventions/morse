@@ -17,6 +17,7 @@ public struct Sight: Sendable {
     public var front: String?
     /// The display's picture, or nil when Morse may not capture it.
     public var picture: Picture?
+    var browser: BrowserShortcut.Target?
     /// Only for local settling. Never used to target input or sent to the planner.
     var settleWindow: CuaWindowRef?
     /// What the browser said about loading at this look, so only a load Morse's steps start is
@@ -24,6 +25,7 @@ public struct Sight: Sendable {
     var page: PageLoad.Signs?
     /// The page Morse's steps started loading still hadn't finished after `PageLoad.longest`.
     public var stillLoading = false
+    var menuCommand: MenuCommand?
     public var controls: [AppControl]
     /// The window's own text, in view: compared between looks and to tell controls apart, never sent whole.
     public var words: [AppControls.Word]
@@ -74,6 +76,8 @@ public struct Sight: Sendable {
 /// Looks at the screen before each planning turn.
 public protocol Observer: Sendable {
     func observe() async throws -> Sight
+    /// Only the front browser and its focus, without reading the page.
+    func observeBrowser() async throws -> Sight
     /// A local control request must never fall back to display capture.
     func observeControls() async throws -> Sight
     /// After an `open` ran: later looks are at the app it opened in, in front or not.
@@ -91,6 +95,7 @@ public protocol Observer: Sendable {
 }
 
 extension Observer {
+    public func observeBrowser() async throws -> Sight { Sight(app: nil) }
     public func observeControls() async throws -> Sight { Sight(app: nil, partial: true) }
     public func follow(_ target: OpenTarget) async {}
     public func settle(after seen: Sight) async {}

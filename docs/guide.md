@@ -483,7 +483,7 @@ such as `--dry-run`, `AppModel.swift` and `API_KEY`.
 A direct correction like “Old.swift, no, New.swift” can keep just the replacement.
 
 **Assistant starts off.** In **Settings → Assistant**, choose **Use Mac commands**
-to open apps, search folders you’ve allowed and press named controls. No assistant
+to open apps, search folders you’ve allowed, press named controls and navigate browser tabs. No assistant
 account or model is needed. Pause with the switch on the Assistant page and use it
 again to resume. **Turn off Assistant** also pauses it and keeps your choice.
 
@@ -559,6 +559,13 @@ Screen Recording. “Click Reply” needs Accessibility. Voice needs Microphone 
 a ready speech model. These commands also work when you have an assistant model
 selected. If Morse can’t identify the target, give its full name in a new command.
 
+With Safari, Google Chrome, Firefox, Microsoft Edge or Brave in front, say
+“Next tab”, “Previous tab” or “Open the find bar”. Morse uses Accessibility
+to check the browser and its focus before sending ⌃Tab, ⌃⇧Tab or ⌘F.
+These requests need no screenshot or assistant model. If focus changes or Morse
+can’t verify it, bring the browser to the front and try again. The Find command
+opens the bar and leaves the search text to you.
+
 **With a model.** By default, hold **⌃⇧Space**, say what you want done, and let go. If Morse captures less than
 a quarter second of audio, it reminds you to hold the shortcut and skips transcription. "Open
 gmail" opens Gmail in your browser; "reply on my way to this message" clicks and types, and leaves
@@ -586,6 +593,13 @@ With Parakeet, Morse listens harder for the names of the apps on your Mac and fo
 your way here too. It leaves out Apple's apps, whose names are everyday words it already hears. The
 list is made when you press the shortcut or open the chat. If a name is still misheard, such as “open cloud” for
 Claude, your assistant's model works out which app you meant, so it gets the app names too (see Privacy).
+
+**Closed menus.** Say “Click Zoom In from the View menu” or “Click Export as PDF
+in the File menu.” Morse uses Accessibility to press the English menu item in
+the front app without opening the menu or asking the planner. View also supports
+Zoom Out, Actual Size, Show Sidebar and Hide Sidebar. Export as PDF needs an
+item ending in an ellipsis. You choose where to save. If Morse can’t verify the
+item, check the app before asking again.
 
 **Your calendar.** Ask "what's on tomorrow?" or "when am I free Thursday?" and Morse reads
 the calendars on your Mac (iCloud, and any Google or Exchange account added in System
@@ -992,7 +1006,10 @@ load in a window Morse hasn't acted in yet ends with the settle too. It reads on
 those signs, never the page itself, and counts only signs that weren't there at the last look,
 so a page that always looks busy doesn't hold anything up. A page still loading after 10 s is
 looked at as it is, and the planner is told it was still loading. Each request has a budget of
-20 turns. When the planner waits for a page that's still loading, the wait ends as soon as the
+20 turns. If Morse sees the same pictures and controls twice in a row while repeating
+a short sequence of clicks, button presses, navigation keys or scrolls, it asks what to
+try instead before starting a third pass. A correction resets that check.
+When the planner waits for a page that's still loading, the wait ends as soon as the
 screen changes and holds still; the time it gives is only the longest it can take. In Background mode, Morse can watch the front window briefly
 between steps and the next look. It compares small grayscale images of that window locally and stops
 watching before taking the next display picture. When you switch apps or the window moves
@@ -1007,8 +1024,13 @@ stopped replying"), never as done, since the task may or may not have finished. 
 the assistant's model (Settings → Assistant): your ChatGPT plan or OpenAI, Anthropic or OpenRouter with your
 key. Beta, Development and standalone Debug builds of Morse Dev also offer Claude Code for single requests. A local model
 can't plan these yet. A request that only opens something ("open Gmail",
-"go to example.com", "open Safari", "search the web for …") opens it at once without sending a screen or a request to the planner. A web search said this way opens Google
-in your browser. With a password showing, nothing opens.
+"go to example.com", "open Safari", "search the web for …") opens it at once without sending a screen or a request to the planner. With a password showing, nothing opens.
+
+“Search the web for …” opens Google in your browser. To search a specific site, say
+“Search GitHub for SwiftUI”, “Search YouTube for jazz piano” or “Search Wikipedia for
+Ada Lovelace”. These shortcuts open the search in your default browser (English Wikipedia
+for Wikipedia). Morse doesn’t read the results or choose one. A request with another step,
+like “Search YouTube for jazz piano and play the first result”, can go to the planner.
 
 A request that only presses something by its name (“click the Archive button”, “press Reply”)
 uses Accessibility without a screenshot. Morse checks the whole name, visibility and
@@ -1018,7 +1040,13 @@ clarification. “Press Return” and multi-step instructions still need a plann
 The same safety checks apply. Naming Send can’t replace reviewing the draft and
 positively approving it.
 
-**Opening apps.** “Open Claude Code” opens a blank Code composer in Claude Desktop.
+**Opening apps.** If you change your mind while holding the Do it shortcut, repeat
+“open” after “actually” or “no”. Say “Open Safari, actually open Notes” or “Open Mail,
+no, open Calculator” and only the second app opens, even with **Use Mac commands**.
+This works for common built-in Mac apps. Typed requests, dictation and answers to
+review prompts keep your original words.
+
+“Open Claude Code” opens a blank Code composer in Claude Desktop.
 “Open Claude Code in my browser” opens the website. For names like ChatGPT and Outlook,
 Morse prefers the installed app and uses the website if the app is missing. Say “the
 Outlook app” to rule out the website. These commands work without EmbeddingGemma 2.
@@ -1145,8 +1173,10 @@ looks again. When those verified edits are the only steps left, Morse can finish
 immediately. After a click, key press or selection the planner chose, it gets another look
 before Morse accepts a completion command, unless the planner said which words the result
 would show (such as "saved"): then Morse looks itself and finishes without asking the planner
-again when the window's title or a control newly shows them, never as part of a failure
-message ("not saved"). Otherwise the planner gets the look. Morse asks the planner to retry a reversible
+again when the title or a control shows a new, clear match such as “All changes saved.”
+“Unsaved,” “Saved searches” and pending messages don’t count. If Morse detects a different
+app or window, the page is still loading, or the match is unclear, the planner gets the look.
+Morse asks the planner to retry a reversible
 draft selection once if it clearly had no effect, and to ask for help if a retry could
 commit a change. The planner can still misread the result.
 
@@ -1628,9 +1658,11 @@ Morse goes online for these purposes:
   on your Mac. The index holds app descriptions and their vectors in memory and
   doesn’t record a history of app use. If a direct open can’t be matched, Morse asks for an app name
   locally. Use a new “Open …” command to specify the app. For websites, your default browser loads the address as if you’d typed it.
-  A web search you ask Do it for opens a search site with your words in the address,
-  whatever search engine your browser uses: Google when Morse handles the request itself, or
-  the search page the planner picks otherwise (its instructions point it to Google).
+  For a direct web search, your browser sends the search words in the address to Google
+  or to the site you name (GitHub, YouTube or English Wikipedia). The browser may save the
+  address in history and use your existing sign-in. Morse doesn’t read browser history or
+  credentials for these shortcuts. For planned searches, the planner chooses the search page
+  (its instructions suggest Google).
 - For OpenRouter, Morse fetches public model and endpoint lists without a key, request
   or screen when you load models and when preparing to use a model. It reuses public routing
   information for up to a minute. With OpenRouter chosen for cleanup, Morse asks for these lists

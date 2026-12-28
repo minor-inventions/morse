@@ -24,6 +24,9 @@ extension AgentRun {
             await showFiles(request)
             return .done(nil)
         }
+        if !executor.answersOnly, let menu = MenuCommand.parse(task) {
+            return try await state.pressMenu(menu)
+        }
         if planner != nil, let undone = try await calendarUndo() { return .done(undone) }
         if let command = QuickCommand.parse(task),
             let ending = try await state.open(command, using: appSearch)

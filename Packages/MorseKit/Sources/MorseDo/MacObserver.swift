@@ -50,6 +50,19 @@ public struct MacObserver: Observer {
         _ = try await privacyCheck(opened.app.withLock { $0 } ?? target)
     }
 
+    /// Browser keys need only the identity and focus, never page contents or a screenshot.
+    public func observeBrowser() async throws -> Sight {
+        let (front, app) = try await privacyCheck(target)
+        guard let app, let pid = app.pid, front == app, let id = app.bundleID,
+            BrowserShortcut.browsers.contains(id), let focus = ScreenReader.focusNow(pid: pid),
+            !focus.secure, let frame = focus.window, !frame.isEmpty, ScreenReader.windowFrame(pid: pid) == frame,
+            try await privacyCheck(target).front == app
+        else { return Sight(app: nil) }
+        var sight = Sight(app: app.name, pid: pid, windowFrame: frame)
+        sight.browser = .init(app: app, focus: focus)
+        return sight
+    }
+
     public func observeControls() async throws -> Sight { try await observe(capture: false) }
 
     public func observe() async throws -> Sight { try await observe(capture: true) }

@@ -276,7 +276,9 @@ final class DoCoordinator {
         if let refused = computerReady(model, input: !reviewing, command: command) { return refuse(refused) }
         if fromChat && drive { model.closeChat(); model.chatFollowsRun = true }
         let input: any InputDriver
-        if command != nil {
+        if command == .browser {
+            input = DriveInput()
+        } else if command != nil {
             input = ControlsOnly(reachesBehind: !drive)
         } else if drive {
             input = guide.input(for: session)

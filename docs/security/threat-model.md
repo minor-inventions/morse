@@ -594,6 +594,9 @@ direct pushes, force-pushes and deletion.
 Direct opens and local file searches skip screen capture and input drivers.
 A direct named press reads Accessibility controls and verifies the front window,
 hit target and control identity again before acting. A failed match stays local.
+Local browser navigation sends only Control-Tab, Control-Shift-Tab or Command-F
+to the front process. Morse checks its browser bundle ID, process, nonsecure
+focused element and window frame again after the gate, without a screenshot.
 Approval and private-app checks apply to local commands too.
 
 **Risks.**

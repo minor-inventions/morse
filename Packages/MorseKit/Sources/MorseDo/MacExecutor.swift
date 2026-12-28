@@ -11,6 +11,7 @@ import MorseDecide
 /// While macOS shows a prompt of its own, it sends nothing, and one that stays ends the run.
 public struct MacExecutor: CommandExecutor {
     public let input: any InputDriver
+    var browserObserver: any Observer = MacObserver()
     public let opener: Opener
     public let controls: any ControlActing
     public let windows: any WindowFinder
@@ -101,6 +102,12 @@ public struct MacExecutor: CommandExecutor {
 
     public func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
         if command.acts { try await checkPrompt() }
+        if let menu = observation.menuCommand, case .pressControl(let number) = command {
+            guard observation.controls.last?.number == number, let pid = observation.pid,
+                pid != getpid(), await front() == pid, await targets.focus(pid: pid)?.role != kAXSecureTextFieldSubrole
+            else { throw StepRefusal("The front window changed.") }
+            return try menu.press(pid: pid, sight: observation, prompted: prompted)
+        }
         if let shown = Activity.of(command, on: observation) { activity(shown) }
         switch command {
         case .move(let pixel):
@@ -128,7 +135,15 @@ public struct MacExecutor: CommandExecutor {
             try await input.type(text, pid: try await keys(observation))
             return "typed \(text.count) characters"
         case .press(let chord):
-            try await input.press(chord, pid: try await keys(observation))
+            let pid = try await keys(observation)
+            if let target = observation.browser {
+                let fresh = try await browserObserver.observeBrowser()
+                guard fresh.browser == target, fresh.pid == pid else {
+                    throw StepRefusal("the browser or its focus changed")
+                }
+                try GatedExecutor.stillWanted()
+            }
+            try await input.press(chord, pid: pid)
             return "pressed \(chord.written)"
         case .pressControl(let number):
             let control = try Self.control(number, observation)
