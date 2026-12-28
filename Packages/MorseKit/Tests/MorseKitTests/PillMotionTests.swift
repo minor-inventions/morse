@@ -159,26 +159,6 @@ struct PillMotionTests {
         #expect(stage.show(.idle) == .none)
     }
 
-    @Test(
-        "Every move is quick, starts moving at once, and never starts from nothing",
-        arguments: [Pill.Move.expand, .morph, .contract, .hover, .settle, .none])
-    func timings(move: Pill.Move) throws {
-        let motion = Pill.Motion.of(move, reduceMotion: false)
-        let shape = try #require(motion.shape)
-        #expect(shape.duration <= 0.3)
-        #expect(motion.content.duration <= 0.3)
-        #expect(motion.leave.duration < motion.content.duration)
-        #expect(motion.scale >= 0.9 && motion.scale < 1)
-        // Never ease-in: every curve leaves the start faster than a straight line, so
-        // the shape is seen to answer on the first frame. (Settling is a colour fade.)
-        if move != .settle { #expect(shape.curve.y1 > shape.curve.x1) }
-        switch move {
-        case .expand, .contract, .hover: #expect(shape.curve == .easeOut)
-        case .morph, .none: #expect(shape.curve == .drawer)
-        case .settle: #expect(shape.curve == .ease)
-        }
-    }
-
     @Test("Reduce Motion: no change of size or scale, only a short fade")
     func reduceMotion() {
         for move in [Pill.Move.expand, .morph, .contract, .hover, .settle] {

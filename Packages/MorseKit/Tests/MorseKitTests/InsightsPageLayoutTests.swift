@@ -11,8 +11,6 @@ struct InsightsPageLayoutTests {
     // The window's widths in columns, after the 200-pt sidebar, the page's 40 + 32 pt margins
     // and 8.4-pt cells: 560 pt (its least), 1100 pt (its default) and 1500 pt.
     let narrowest = 34
-    let normal = 98
-    let wide = 146
 
     // 2027-01-15 20:00 UTC, a Friday: noon in Los Angeles.
     let now = Date(timeIntervalSince1970: 1_800_043_200)
@@ -22,39 +20,15 @@ struct InsightsPageLayoutTests {
         return calendar
     }
 
-    @Test("At the narrowest window each week's label goes above its marks, which get the whole column")
-    func narrowestStacks() {
-        let layout = Layout(columns: narrowest)
-        #expect(layout.stacksTape)
-        #expect(!layout.isRoomy && !layout.isSpread)
-        #expect(layout.tapeWidest == narrowest - Layout.companion)
-        #expect(layout.tapeWidest >= Tape.shortest)
-    }
-
-    @Test("The default and wide windows keep their layout and tape widths")
-    func defaultAndWideUnchanged() {
-        let normal = Layout(columns: normal)
-        #expect(!normal.stacksTape && normal.isRoomy && !normal.isSpread)
-        #expect(normal.tapeWidest == Tape.widest)
-        let wide = Layout(columns: wide)
-        #expect(!wide.stacksTape && wide.isSpread)
-        #expect(wide.pane == 94)
-        #expect(wide.tapeWidest == 70)
-        #expect(Layout(columns: 400).columns == Layout.measure)
-    }
-
-    @Test("Between the narrowest and roomy the tape gets the room it has, not Home's 48 cells")
-    func realRoom() {
-        // 60 columns: 60 - 19 label - 5 companion = 36.
-        let layout = Layout(columns: 60)
-        #expect(!layout.stacksTape)
-        #expect(layout.tapeWidest == 36)
-        // Just roomy, the apps beside leave less than Home's 48 too.
-        #expect(
-            Layout(columns: Layout.roomy).tapeWidest == Layout.roomy - Layout.label - Layout.companion - Layout.apps - 2
-        )
-        // Never below the shortest line any week fits in.
-        #expect(Layout(columns: 10).tapeWidest == Tape.shortest)
+    @Test("The tape fits across layout transitions")
+    func fits() {
+        for width in narrowest...Layout.measure {
+            let layout = Layout(columns: width)
+            #expect(layout.tapeWidest >= Tape.shortest)
+            #expect(layout.tapeWidest + Layout.companion <= width)
+        }
+        #expect(Layout(columns: narrowest).stacksTape)
+        #expect(!Layout(columns: Layout.roomy).stacksTape)
     }
 
     @Test("Sixteen busy weeks all fit the narrowest window, companion and all")

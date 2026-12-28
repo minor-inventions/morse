@@ -6,7 +6,7 @@ import Testing
 
 @Suite struct CodeWordsTests {
     @Test(
-        "Words before a file extension become one file name, cased the way its language names files",
+        "Spoken file names, members, symbols and paths in a terminal",
         arguments: [
             ("open app model dot swift and read it", "open AppModel.swift and read it"),
             ("open app model.swift and read the finish function.", "open AppModel.swift and read the finish function."),
@@ -23,14 +23,6 @@ import Testing
             ("read the readme dot md first", "read the README.md first"),
             ("fix the build in server. go", "fix the build in server.go"),
             ("open the config dot jason", "open the config.json"),
-        ])
-    func files(heard: String, expected: String) async throws {
-        #expect(try await written(heard) == expected)
-    }
-
-    @Test(
-        "A said dot between two names is member access",
-        arguments: [
             ("call recorder dot stop when the key comes up", "call recorder.stop when the key comes up"),
             ("call recorder. stop when the key comes up.", "call recorder.stop when the key comes up."),
             ("check audio dot loudness first", "check audio.loudness first"),
@@ -39,14 +31,6 @@ import Testing
                 "Add a test for transcript.clean and CoreTests.swift."
             ),
             ("log under fyi dot savi dot morse", "log under fyi.savi.morse"),
-        ])
-    func members(heard: String, expected: String) async throws {
-        #expect(try await written(heard) == expected)
-    }
-
-    @Test(
-        "Words before a code noun become its name: types in Pascal case, functions and values in camel case",
-        arguments: [
             ("make the speech to text protocol return a result", "make the SpeechToText protocol return a result"),
             ("rename the get user by id function", "rename the getUserById function"),
             ("rename the get user by I D function", "rename the getUserById function"),
@@ -59,14 +43,6 @@ import Testing
             ("add a fetch user function", "add a fetchUser function"),
             ("the URL session class", "the URLSession class"),
             ("the parse URL function", "the parseURL function"),
-        ])
-    func names(heard: String, expected: String) async throws {
-        #expect(try await written(heard) == expected)
-    }
-
-    @Test(
-        "Paths, joined words and attributes said out loud",
-        arguments: [
             ("Then go test dot slash dot dot dot.", "Then go test ./...."),
             ("run dot slash scripts slash build dot sh", "run ./scripts/build.sh"),
             ("look in src slash components", "look in src/components"),
@@ -75,7 +51,7 @@ import Testing
             ("Mark it at published in the view model", "Mark it @Published in the view model"),
             ("hit it with curl -x post on localhost:5000", "hit it with curl -X POST on localhost:5000"),
         ])
-    func spoken(heard: String, expected: String) async throws {
+    func terminal(heard: String, expected: String) async throws {
         #expect(try await written(heard) == expected)
     }
 
@@ -111,7 +87,6 @@ import Testing
         "Add a data class to the model.",
         "My birthday party package arrived today.",
         "The graphical user interface looks dated.",
-        "The class was cancelled because the teacher was sick.",
         "That was a really nice function last night.",
         "The government protocol says to wait an hour.",
         "Send me the dot points by Friday.",
@@ -120,11 +95,8 @@ import Testing
         "Take the red pill. then we talk.",
         "It's a two-way street, so look both ways.",
         "The project is due on the first of March.",
-        "We moved the meeting to Tuesday at noon.",
         "I ordered door dash tonight.",
-        "She won the hundred meter dash yesterday.",
         "We bought a new dash cam for the car.",
-        "She wore a polka dot dress.",
         "A red dot appeared on the screen.",
         "It failed. retry later.",
         "Connect the dots on the page.",

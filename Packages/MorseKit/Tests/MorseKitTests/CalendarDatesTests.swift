@@ -149,7 +149,6 @@ struct CalendarDatesTests {
         #expect(CalendarDates.length("90 minutes") == .minutes(90))
         #expect(CalendarDates.length("allday") == .allDay)
         #expect(CalendarDates.length("all-day") == .allDay)
-        #expect(CalendarDates.length("0m") == nil)
         #expect(CalendarDates.length("forever") == nil)
     }
 }

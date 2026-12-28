@@ -9,9 +9,9 @@ import Testing
         ] {
             let retained = SpatialQuality.retainedControl("Thrust (%)", request: request)
             #expect(retained == "Thrust (%)")
-            #expect(throws: SpatialQuality.control) {
-                try SpatialQuality.check(control: "Failure severity (%)", retained: retained, stages: [])
-            }
+        }
+        #expect(throws: SpatialQuality.control) {
+            try SpatialQuality.check(control: "Failure severity (%)", retained: "Thrust (%)", stages: [])
         }
     }
 

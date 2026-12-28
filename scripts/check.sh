@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # check.sh [--unsigned] [--verbose] [--no-script-tests] [static] [tests] [build]: the checks a
 # change must pass.
-# With no stage named it runs all three, as `just check` does. CI runs each stage as its
-# own job, in parallel (.github/workflows/checks.yml).
+# With no stage named it runs all three, as `just check` does. CI splits static into portable checks on
+# Linux and mac-static checks on the app build runner (.github/workflows/checks.yml).
 #
 #   static  formatting, no audio in git, README links and setup, the network guard, the ADRs, the guards,
 #           MorseKit's layers, Package.resolved, and the scripts' own tests: the layer
@@ -28,8 +28,8 @@ for arg in "$@"; do
         -v | --verbose) verbose=1 ;;
         --unsigned) build_recipe=_build-unsigned-check ;;
         --no-script-tests) script_tests=0 ;;
-        static | tests | build) stages+=("$arg") ;;
-        *) echo "check: unknown option $arg (options: --unsigned, --verbose, --no-script-tests, static, tests, build)" >&2; exit 2 ;;
+        static | portable | mac-static | tests | build) stages+=("$arg") ;;
+        *) echo "check: unknown option $arg (options: --unsigned, --verbose, --no-script-tests, static, portable, mac-static, tests, build)" >&2; exit 2 ;;
     esac
 done
 ((${#stages[@]})) || stages=(static tests build)
@@ -124,19 +124,21 @@ independent() {
     static_names+=("$1")
 }
 
-if wants static; then
+if wants static || wants portable; then
+    run no-audio ok "" no_audio
+    run readme ok "" python3 scripts/check_readme.py
+    run network-guard ok "" scripts/network-guard.sh
+    run adrs adr_summary "" scripts/adr-check.sh
+    run package-resolved ok "" scripts/resolved-guard.sh
+fi
+if wants static || wants mac-static; then
     independent lint ok 'warning|error' \
         swift format lint --strict --recursive App Packages/MorseKit/Sources Packages/MorseKit/Tests Packages/MorseShared/Sources
     if ((script_tests)); then
         independent boundaries-tests ok "" python3 scripts/test-boundaries.py
     fi
-    run no-audio ok "" no_audio
-    run readme ok "" python3 scripts/check_readme.py
-    run network-guard ok "" scripts/network-guard.sh
-    run adrs adr_summary "" scripts/adr-check.sh
     run guards ok "" scripts/guards.sh
     run boundaries ok "" scripts/boundaries.py
-    run package-resolved ok "" scripts/resolved-guard.sh
     if ((script_tests)); then
         run readme-tests ok "" python3 scripts/test_check_readme.py
         run diagnostics-tests ok "" python3 scripts/test_diagnostics.py

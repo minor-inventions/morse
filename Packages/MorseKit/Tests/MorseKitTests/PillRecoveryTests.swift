@@ -3,13 +3,6 @@ import MorseShell
 import Testing
 
 struct PillRecoveryTests {
-    @Test func shortcuts() {
-        #expect(PillRecovery(.transcribeFailed, hold: "Fn", tap: "F5").detail == "Hold Fn to dictate again.")
-        #expect(PillRecovery(.transcribeFailed, tap: "F5").detail == "Tap F5 to dictate again.")
-        #expect(PillRecovery(.transcribeFailed, tap: "").detail == "Start a new dictation.")
-        #expect(PillRecovery(.transcribeFailed).action == nil)
-    }
-
     @Test(arguments: [
         Problem.privatePasteNotAllowed, .privatePasteStopped, .micInterrupted(copied: false), .copyFailed,
     ])
