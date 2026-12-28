@@ -96,6 +96,13 @@ public enum QuickCommand: Sendable {
         }
         let text = normalized(request)
         if let query = search(text) { return .direct(query) }
+        // An explicit web version must never resolve to an installed app or a guessed domain.
+        let web = "open the web version of "
+        if text.hasPrefix(web) {
+            let name = String(text.dropFirst(web.count))
+            guard let site = sites[name], let url = URL(string: site) else { return nil }
+            return .direct(.web(url))
+        }
         guard let target = openTarget(text), referenceTo(target) == nil else { return nil }
         var name = appName(target)
         guard !name.isEmpty, !name.contains(" and "), !name.contains(" then ") else { return nil }
@@ -211,7 +218,8 @@ public enum QuickCommand: Sendable {
             }
         }
         guard let query = query?.trimmingCharacters(in: .whitespaces), !query.isEmpty,
-            !query.contains(","), !query.contains(" then ")
+            query.rangeOfCharacter(from: .controlCharacters) == nil,
+            !query.contains(Patterns.searchContinuation), !query.contains(Patterns.secondAction)
         else { return nil }
         // A plus in the query is a plus ("c++"), not a space.
         var allowed = CharacterSet.urlQueryAllowed
@@ -226,6 +234,11 @@ public enum QuickCommand: Sendable {
 private enum Patterns {
     nonisolated(unsafe) static let siteSearch =
         /(?i)^(?:please )?(?:(?:can|could) you )?search (\w+)\b/
+    // Keep literal conjunctions like “rock and roll” in ordinary Google queries.
+    nonisolated(unsafe) static let searchContinuation =
+        /[,;]|&&|\|\||\b(?:then|afterwards|followed by|next step)\b/
+    nonisolated(unsafe) static let secondAction =
+        /(?:[.!?]|\band)\s+(?:also\s+)?(?:send|email|text|open|click|book|buy|delete|paste|write|share|play|find|show|tell|read|summarize)\b/
     nonisolated(unsafe) static let moreSteps =
         /[,;]|&&|&\s|\|\||[.!?]\s|\b(?:and|then|afterwards|also|followed by|next step)\b/
     nonisolated(unsafe) static let destination =

@@ -1046,11 +1046,14 @@ key. Beta, Development and standalone Debug builds of Morse Dev also offer Claud
 can't plan these yet. A request that only opens something ("open Gmail",
 "go to example.com", "open Safari", "search the web for …") opens it at once without sending a screen or a request to the planner. With a password showing, nothing opens.
 
+“Open the web version of GitHub” goes straight to the site in your default browser,
+even if GitHub Desktop is installed. This works for sites Morse knows by name.
 “Search the web for …” opens Google in your browser. To search a specific site, say
 “Search GitHub for SwiftUI”, “Search YouTube for jazz piano” or “Search Wikipedia for
 Ada Lovelace”. These shortcuts open the search in your default browser (English Wikipedia
 for Wikipedia). Morse doesn’t read the results or choose one. A request with another step,
-like “Search YouTube for jazz piano and play the first result”, can go to the planner.
+like “Search YouTube for jazz piano and play the first result” or “Google pizza and
+send Ana the link”, can go to the planner.
 
 **Teach a workflow for this session.** In a fresh Do it chat message, type
 `/workflow teach study open Notes Calendar search github`. Check the steps Morse

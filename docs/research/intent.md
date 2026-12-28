@@ -25,6 +25,42 @@ drawing, and a guessed drawing with no visual word in the request goes to the pl
 boundaries persist with the history entry. The planner's own history restrictions
 still apply. Drawing edits must still pass the revision and provider checks.
 
+### Checking a new shortcut offline
+
+Run `just test --filter RouteComparisonTests` with the same fixtures on the base
+and candidate. Each row in [the comparison](../../Packages/MorseKit/Tests/MorseKitTests/RouteComparisonTests.swift)
+checks the fresh request through `AssistantRequest` and exercises `AgentRun`
+once with a fake screen, a recording executor and a scripted planner. The two
+entries use typed text and final transcription text. Only fresh speech gets
+the spoken open correction. No microphone, live desktop or provider is involved.
+
+For each shortcut add a positive case with an independently specified effect
+(for a website, the exact URL), a compound instruction, a question, a correction
+and an ambiguous or unavailable destination. A nil URL in the table expects
+no local shortcut and scripts a question if the task reaches the planner.
+For a control, provide both a unique match and duplicate targets. Require one
+dispatch for success and zero for clarification. Check active replies separately.
+Run the feature's consent, cancellation and review tests alongside these rows.
+
+Count wrong shortcuts and missed direct routes per entry. Compare planner calls
+only where both builds produced the same expected effect. Report new fallback
+calls separately. A scripted turn measures routing cost under that script.
+It cannot establish model accuracy, completion in an app or latency.
+
+The web-version comparison against `6dd48728` used 13 scenarios twice.
+Each matched open dispatched the expected URL exactly once on both builds.
+
+| Entry | Wrong shortcuts / 9 | Missed opens / 4 | Planner calls on 4 matched opens | Calls on 9 near misses |
+| --- | --- | --- | --- | --- |
+| Typed | 2 → 0 | 2 → 0 | 2 → 0 | 7 → 9 |
+| Spoken final | 2 → 0 | 2 → 0 | 2 → 0 | 7 → 9 |
+
+The two saved calls were for Gmail and GitHub by web version. Two compound
+Google searches now reach the scripted question instead of sending the rest
+of the instruction as search terms. Total scripted calls stayed at nine per
+entry. These counts condition on reaching the action runner. The table
+doesn't predict how the classifier will resolve an undecided request.
+
 ### When a text answer needs the screen
 
 Routing guesses before anyone has read the question closely, so a wrong guess must not be
