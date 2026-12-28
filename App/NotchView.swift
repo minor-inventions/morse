@@ -172,6 +172,8 @@ private struct NotchCompanion: View {
         return MorseFace(height: height, expression: expression, pose: pose)
             .foregroundStyle(floating ? Color.black : Color.white)
             .modifier(LitMorse(height: height))
+            // Whole points wide, so the face and its rim land on the same pixels.
+            .frame(width: floating ? IdleMorse.Head.drawn(height: height).size.width.rounded(.up) : nil)
             .background {
                 if floating {
                     // The white backing also fills the eye cutouts with Reduce Motion.
