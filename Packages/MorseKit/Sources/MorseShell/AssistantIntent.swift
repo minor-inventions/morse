@@ -34,6 +34,11 @@ public enum AssistantIntent: String, Equatable, Sendable {
         }
     }
 
+    /// Loads the fast classifier in the background once a request looks likely. Never at launch.
+    public static func getReady() {
+        Task.detached(priority: .utility) { await IntentClassifier.shared.load() }
+    }
+
     /// Keep explicit edits on the active canvas. Only the current request can
     /// supply a destination outside chat, even if a drawing mentions an app.
     public static func canvasEdit(_ text: String, nodeIDs: [String]) -> Bool {
@@ -141,18 +146,26 @@ public enum AssistantIntent: String, Equatable, Sendable {
             engine: engine, applicationExists: applicationExists)
     }
 
+    /// `checking` hears that the slow on-device model is about to be asked, with every route its answer
+    /// could still give, listed only when someone is listening. It isn't called for the checks that can
+    /// only allow or refuse a Mac task.
     static func classify(
         _ text: String, context: Context, entry: IntentPrior.Entry, previous: String?, prior: IntentPrior,
         specialist: IntentClassifier?, engine: (any LocalTextEngine)?,
-        applicationExists: @escaping @Sendable (String) async -> Bool
+        applicationExists: @escaping @Sendable (String) async -> Bool,
+        checking: (@Sendable (Set<Self>) -> Void)? = nil
     ) async -> Self {
         guard !Task.isCancelled else { return .clarify }
         let destination = IntentPrior.creationDestination(text)
         let verifying = Mutex(false)
+        // Out of time, failed or cancelled, any check but an operation's ends in one of these.
+        @Sendable func possible(_ answers: Set<Self>) -> Set<Self> {
+            answers.union([.clarify, fallback(text, context: context, prior: prior, verifying: false)])
+        }
         let result: Self? =
             text.utf8.count <= 4096
             ? await TaskIntent.bounded(.seconds(3)) {
-                var checked = destination
+                let checked: IntentPrior.CreationDestination?
                 if case .candidate(let name) = destination {
                     if await applicationExists(name) {
                         checked = .application(name)
@@ -160,6 +173,8 @@ public enum AssistantIntent: String, Equatable, Sendable {
                         if prior == .draw { return .draw }
                         checked = .chat
                     }
+                } else {
+                    checked = destination
                 }
                 let action = ActionEvidence(text)
                 let scope = action.scoped
@@ -187,28 +202,47 @@ public enum AssistantIntent: String, Equatable, Sendable {
                     // A standalone answer cannot see an explicitly referenced
                     // live surface. Ask the local fallback to resolve that conflict.
                     if route == .answer, IntentPrior.surface(text) != nil, !IntentPrior.blocked(text) {
+                        async let told: Void? = checking?(
+                            possible([
+                                .answer,
+                                resolve(
+                                    .inspectComputer, text: text, context: context, prior: prior,
+                                    destination: checked),
+                            ]))
                         let second = try? await TaskIntent.predict(
                             text, context: context, previous: previous, engine: engine, destination: checked)
+                        await told
                         guard second == .inspectComputer else { return .answer }
                         return resolve(second, text: text, context: context, prior: prior, destination: checked)
                     }
                     // A comparative question can depend on earlier options.
                     // Limit the second opinion to text-only outcomes.
                     if route == .answer, context == .conversation, previous != nil,
-                        text.lowercased().contains(Patterns.comparative),
-                        (try? await TaskIntent.predict(
-                            text, context: context, previous: previous, engine: engine, destination: .chat))
-                            == .followUp
+                        text.lowercased().contains(Patterns.comparative)
                     {
-                        return .followUp
+                        async let told: Void? = checking?(possible([.answer, .followUp]))
+                        let second = try? await TaskIntent.predict(
+                            text, context: context, previous: previous, engine: engine, destination: .chat)
+                        await told
+                        return second == .followUp ? .followUp : .answer
                     }
                     // If the request lacks permission for input, a second model
                     // cannot supply it. Keep that refusal local.
                     if route != .clarify || [.unclear, .mixed, .act, .continueAction].contains(label) { return route }
                 }
                 try Task.checkCancellation()
+                // Alongside the check: working this out takes long enough to delay it.
+                async let told: Void = {
+                    guard let checking, scope == nil else { return }
+                    let labels: [TaskIntent?] = TaskIntent.allCases + [nil]
+                    let answers = labels.map {
+                        resolve($0, text: text, context: context, prior: prior, destination: checked)
+                    }
+                    checking(possible(Set(answers)))
+                }()
                 let prediction = try await TaskIntent.predict(
                     text, context: context, previous: previous, engine: engine, destination: checked)
+                await told
                 if let scope { return scopedRoute(prediction, instruction: scope.instruction, entry: entry) }
                 return resolve(prediction, text: text, context: context, prior: prior, destination: checked)
             } : nil

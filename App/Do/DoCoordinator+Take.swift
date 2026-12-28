@@ -1,6 +1,7 @@
 import AppKit
 import MorseAudio
 import MorseDo
+import MorseShell
 import MorseSpeech
 import os
 
@@ -16,6 +17,8 @@ extension DoCoordinator {
             log.info("key down")
             let refused = listen()
             guard !mic.recording else {
+                // On this Mac only. Without a model, no request needs it.
+                if answeringReview == nil, model?.assistant.brain == .cloud { AssistantIntent.getReady() }
                 refresh()
                 return
             }

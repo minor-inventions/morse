@@ -121,17 +121,41 @@ public struct AssistantRequest: Sendable {
         }
     }
 
+    /// `replies` is called, at most once, when the slow check begins and whatever it says, the request
+    /// gets a text reply: that reply can be asked for meanwhile. Never when a Mac task, a look, a drawing
+    /// or Morse's own question is possible, since those may send the provider less, or nothing. Never for
+    /// a connection that keeps a session (Claude Code) either: starting one early isn't free.
     public func resolve(
         planner: any Planner, engine: (any LocalTextEngine)?,
         applicationExists: @escaping @Sendable (String) async -> Bool = {
             await MacWorkspace().application(named: $0) != nil
-        }
+        },
+        replies: (@Sendable () -> Void)? = nil
+    ) async -> Destination {
+        await resolve(
+            planner: planner, specialist: .shared, engine: engine, applicationExists: applicationExists,
+            replies: replies)
+    }
+
+    func resolve(
+        planner: any Planner, specialist: IntentClassifier?, engine: (any LocalTextEngine)?,
+        applicationExists: @escaping @Sendable (String) async -> Bool, replies: (@Sendable () -> Void)?
     ) async -> Destination {
         guard !Task.isCancelled else { return .text(.clarify) }
         guard destination == .classify else { return destination }
+        var checking: (@Sendable (Set<AssistantIntent>) -> Void)?
+        if let replies, !(planner is any SessionPlanner) {
+            checking = { possible in
+                // A drawing takes the longest to rule out, so it goes last.
+                for route in possible.sorted(by: { $0 != .draw && $1 == .draw }) {
+                    guard case .text = resolved(route.leavingDrawingToModel(text, planner: planner)) else { return }
+                }
+                replies()
+            }
+        }
         let intent = await AssistantIntent.classify(
-            text, context: context, entry: entry, previous: previous, prior: prior, specialist: .shared,
-            engine: engine, applicationExists: applicationExists)
+            text, context: context, entry: entry, previous: previous, prior: prior, specialist: specialist,
+            engine: engine, applicationExists: applicationExists, checking: checking)
         return resolved(intent.leavingDrawingToModel(text, planner: planner))
     }
 

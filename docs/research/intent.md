@@ -102,7 +102,8 @@ web tools without an installed bundle. The explicit “in the … app” form
 also works without an inventory match. Candidate lookup and classification
 share the three-second budget. Neither step launches anything. The language model fallback
 sees a placeholder in place of the destination. The bundled classifier sees the original words. The planner receives the
-original request only after routing. The usual action gates still apply.
+original request only after routing, with one exception: when every answer the language model could give
+leads to a text reply, that reply is requested while the model runs. The usual action gates still apply.
 
 ### Public data training
 
