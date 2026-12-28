@@ -84,7 +84,14 @@ public struct MacExecutor: CommandExecutor {
         if DirectEdit.observer != nil {
             guard window.bounds == observation.windowFrame, try await controls.isOnTop(number, in: observation)
             else { return false }
-            return await front() == window.pid && windows.topmost(at: middle) == window
+            // Morse draws a click-through overlay during a run. Only accept our
+            // own verified pass-through panel after the system-wide AX hit test.
+            guard let top = windows.topmost(at: middle) else { return false }
+            if top != window {
+                guard top.pid == getpid(), await windows.passesInput(top) else { return false }
+            }
+            return await front() == window.pid && windows.window(at: middle) == window
+                && windows.topmost(at: middle) == top
         }
         guard case .local(let request, let observer) = NamedPress.pressing else {
             return try await controls.isOnTop(number, in: observation)

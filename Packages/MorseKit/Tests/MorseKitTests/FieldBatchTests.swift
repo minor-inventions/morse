@@ -58,7 +58,7 @@ private final class Form: InputDriver, ControlActing, TargetReader {
 @Suite struct FieldBatchTests {
     private enum Change: CaseIterable {
         case none, occupied, whitespace, unreadable, duplicate, replaced, lostFocus, lostWrite, covered, background,
-            switched
+            switched, clickThrough, interactive, foreign
     }
 
     private struct Page: Observer {
@@ -91,6 +91,11 @@ private final class Form: InputDriver, ControlActing, TargetReader {
             form.values.withLock { $0[1] = change == .occupied ? "Existing" : " " }
         }
         var windows = FakeWindows()
+        if [.clickThrough, .interactive, .foreign].contains(change) {
+            let pid: Int32 = change == .foreign ? 43 : getpid()
+            windows.above = [CuaWindowRef(pid: pid, id: 2, bounds: windows.windows[0].bounds, isPrivate: true)]
+            windows.clickThrough = change != .interactive
+        }
         if change == .covered {
             windows.above = [CuaWindowRef(pid: 43, id: 2, bounds: windows.windows[0].bounds)]
         }
@@ -109,8 +114,9 @@ private final class Form: InputDriver, ControlActing, TargetReader {
             executor: executor, turns: 3)
         let ending = try await run.run { _ in }
         #expect(planner.asked.withLock { $0.isEmpty })
-        #expect(form.writes.withLock { $0 } == (change == .none || change == .lostWrite ? [1] : []))
-        if change == .none {
+        let succeeds = change == .none || change == .clickThrough
+        #expect(form.writes.withLock { $0 } == (succeeds || change == .lostWrite ? [1] : []))
+        if succeeds {
             #expect(ending == .done("Entered the text."))
             #expect(form.values.withLock { $0[1] } == "NY 12")
         } else {
