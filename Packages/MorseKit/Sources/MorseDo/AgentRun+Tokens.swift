@@ -4,8 +4,9 @@ import Synchronization
 extension AgentRun.State {
     /// Keeps the provider's token counts for this turn's request. Counts only.
     func markTokens(_ counts: TokenCounts) {
+        guard let planner = run.planner else { return }
         let timing = StepTiming(
-            run: id, date: date, provider: run.planner.provider, model: run.planner.model,
+            run: id, date: date, provider: planner.provider, model: planner.model,
             live: run.executor.isLive, turn: turn, step: .tokens, at: at, prompt: counts.prompt,
             cached: counts.cached, output: counts.output, thinking: counts.thinking)
         try? run.log?.add(timing)

@@ -65,6 +65,7 @@ public final class AgentSession {
     /// Each run's id, so a late event from a stopped run changes nothing.
     private var current = UUID()
     private var replies: RunReplies?
+    private var acceptsCorrections = false
 
     /// Bind the draft to the run it was started in, including while dictation finishes.
     public var runningID: UUID? { phase.isRunning && stoppingID == nil ? current : nil }
@@ -93,6 +94,10 @@ public final class AgentSession {
     public func reply(_ text: String, to id: UUID) -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, runningID == id, let replies else { return false }
+        guard acceptsCorrections else {
+            stop("Stopped. Send your correction as a new request.")
+            return false
+        }
         guard replies.submit(text) else { return false }
         tick?.cancel()
         reviewWait?.timer.cancel()
@@ -169,6 +174,7 @@ public final class AgentSession {
             say: { [weak self] text in Task { @MainActor in self?.heard(text, run: id) } },
             show: { [weak self] pointing in Task { @MainActor in self?.shown(pointing, run: id) } })
         let run = make(hooks)
+        acceptsCorrections = run.planner != nil
         let (events, sink) = AsyncStream<AgentRun.Event>.makeStream()
         work = Task { [weak self] in
             let reader = Task { @MainActor [weak self] in

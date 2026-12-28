@@ -6,7 +6,11 @@ import MorseShell
 import os
 
 extension DoCoordinator {
-    func ready(_ model: AppModel, computer: Bool = true) -> Refusal? {
+    func ready(_ model: AppModel) -> Refusal? {
+        planner = nil
+        guard model.assistant.isOn else { return Refusal("Turn on Assistant in Settings") }
+        drive = AppDefaults.shared.bool(forKey: Self.driveKey)
+        guard model.assistant.brain == .cloud else { return Self.needsModel }
         do {
             planner = try model.assistant.makePlanner()
         } catch let error as AssistantError {
@@ -14,25 +18,26 @@ extension DoCoordinator {
             return Refusal(error.spoken(provider: model.assistant.cloud.name))
         } catch {
             model.diagnostics.signal(.assistant, .planner, .notSetUp)
-            return Refusal(
-                "Pick a model for the assistant in Settings",
-                detail: "Pick a model in Settings → Assistant before using Do it.")
+            return Self.needsModel
         }
-        drive = AppDefaults.shared.bool(forKey: Self.driveKey)
-        return computer ? computerReady(model) : nil
+        return nil
     }
 
+    static let needsModel = Refusal("Choose a model in Settings → Assistant for this request")
+
     /// `input` is false for a question, whose answer may be on screen: without the driver it still looks.
-    func computerReady(_ model: AppModel, input: Bool = true) -> Refusal? {
+    func computerReady(_ model: AppModel, input: Bool, command: AssistantRequest.MacCommand?) -> Refusal? {
+        if command?.requiresAccessibility == false { return nil }
+        guard AXIsProcessTrusted() else {
+            model.diagnostics.signal(.assistant, .accessibility, .blocked)
+            return Refusal("Allow Accessibility in System Settings")
+        }
+        if command != nil { return nil }
         if input, !drive, !CuaHelper.bundledVerified {
             model.diagnostics.signal(.assistant, .control, .unavailable)
             return Refusal(
                 "Background mode needs Cua Driver",
                 detail: "Background mode needs Morse's Cua Driver helper: turn on Drive mode instead.")
-        }
-        guard AXIsProcessTrusted() else {
-            model.diagnostics.signal(.assistant, .accessibility, .blocked)
-            return Refusal("Allow Accessibility in System Settings")
         }
         // Asked once, before the first request, so no run overlaps System Settings. Without
         // it the planner works from the app's controls. Morse reopens once it's switched on.
@@ -45,18 +50,6 @@ extension DoCoordinator {
                 detail: "Allow Screen Recording so Morse can see the screen, then try again.")
         }
         return nil
-    }
-
-    /// Warm only the provider connection. The words decide whether we need a screen.
-    func getReady() {
-        guard let planner else { return }
-        let log = log
-        Task.detached {
-            // A time only.
-            if let took = await planner.warm() {
-                log.info("do: planner connection open in \(Int(took / .milliseconds(1)), privacy: .public) ms")
-            }
-        }
     }
 
     /// Debug and live-test traces only.

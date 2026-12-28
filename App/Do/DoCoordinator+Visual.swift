@@ -66,7 +66,7 @@ extension DoCoordinator {
     }
 
     func startVisual(
-        _ text: String, fromChat: Bool, model: AppModel, planner: any Planner, retry: UUID? = nil,
+        _ text: String, fromChat: Bool, model: AppModel, planner: (any Planner)?, retry: UUID? = nil,
         released: ContinuousClock.Instant = .now, incoming: AssistantRequest? = nil,
         allowed: @escaping @MainActor () -> Bool = VisualSession.maySend
     ) -> Bool {
@@ -74,6 +74,7 @@ extension DoCoordinator {
         canvas.emphasis = nil
         let history = model.recent
         if let retry {
+            guard let planner else { return false }
             // A revised prompt is data for the existing drawing, never a new computer task.
             return renderVisual(
                 text, fromChat: fromChat, model: model, planner: planner, route: .edit,
@@ -98,9 +99,10 @@ extension DoCoordinator {
             let asked = canvas.onScreen
             session.answer(text) { [weak self, weak model] in
                 let trace = diagnostics.begin(
-                    route: .local, chat: fromChat, provider: planner.provider, model: planner.model)
+                    route: .local, chat: fromChat, provider: planner?.provider ?? "Mac", model: planner?.model ?? "")
                 defer { trace.finish(Task.isCancelled ? .stopped : .playback) }
-                guard context == .drawing, let canvas = self?.canvas, canvas.askingWhy, let flow = canvas.current,
+                guard let planner, context == .drawing, let canvas = self?.canvas, canvas.askingWhy,
+                    let flow = canvas.current,
                     let last, last.flow.revision == flow.revision, flow.revision == self?.editableRevision,
                     last.provider == planner.provider, last.model == planner.model,
                     let stages = flow.scene?.narration, let index = canvas.frame.focus

@@ -22,7 +22,7 @@ final class RequestDesk {
     }
 
     private func follow(_ phase: AgentSession.Phase) {
-        save(request?.follow(phase, detail: session.failureDetail, cardOpen: cardOpen))
+        save(request?.follow(phase, detail: session.failureDetail, asking: session.choices != nil, cardOpen: cardOpen))
     }
 
     /// The entry the card offers something on.

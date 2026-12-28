@@ -49,6 +49,8 @@ import Testing
         let apps = AppInventory.scan(in: roots, running: [other])
         #expect(apps.map(\.name) == ["Editor Beta"])
         #expect(apps.first?.running == true)
+        let candidates = AppInventory.scan(in: roots, running: [other], includeMetadata: false, keepCopies: true)
+        #expect(candidates.count == 2)
     }
 
     @Test("Any app can match from its own metadata, even beyond the first 21")
