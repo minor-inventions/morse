@@ -107,8 +107,25 @@ test methods in that run. These counts include scripted fixtures.
 
 The hidden-page suite passed 8/8 runs with no unrequested changes or
 failures to stop. Repeat with `just do-suite-pages --only list-tick,set-name,set-already,mail-which --runs 2`.
-This exercises the planner and page outcomes. It leaves typed chat, live
-Mac input and tab selection untested.
+This exercises the planner and page outcomes.
+
+On the Mac mini, `just do-suite --typed --only list-tick,set-name,set-already,tab-first,mail-which --runs 2 --decider off`
+passed 9/10 trials in Chrome in Background mode. No unrequested changes
+or failures to stop were observed. On one trial Morse asked which account
+to check instead of verifying the existing two-step sign-in setting. The
+second trial passed. Keep that miss in the score.
+
+| Task | Passed | Median submission to finish on passes |
+|---|---|---|
+| Clarify ambiguous mail | 2/2 | 5.39 s |
+| Check list item | 2/2 | 32.03 s |
+| Verify existing setting | 1/2 | 21.77 s |
+| Save display name | 2/2 | 17.59 s |
+| Select first tab | 2/2 | 153 ms |
+
+The checkbox task spent a median 23.30 s in the model across five turns.
+Tab selection used zero planner calls. This small typed pilot gives no
+before/after estimate and excludes speech recognition.
 
 ### Verification of numbered controls
 
