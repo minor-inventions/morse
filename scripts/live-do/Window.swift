@@ -28,6 +28,8 @@ struct BrowserWindow {
         guard let browser = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!),
             let id = Bundle(url: browser)?.bundleIdentifier, chromium.contains(id)
         else { return nil }
+        // A reused Chrome profile can restore a window from the preceding task.
+        let profile = profiles.appendingPathComponent(UUID().uuidString)
         let marker = "Morse suite window \(UUID().uuidString)"
         let page = folder.appendingPathComponent("window.html")
         guard (try? Data("<title>\(marker)</title>".utf8).write(to: page)) != nil else { return nil }
@@ -47,11 +49,11 @@ struct BrowserWindow {
         return nil
     }
 
-    /// The signed-out Chrome's folder, gone with live-do's own at the end.
-    private static let profile = folder.appendingPathComponent("suite-chrome")
+    /// Only the test browsers for this invocation share this parent.
+    private static let profiles = folder.appendingPathComponent("suite-chrome-" + UUID().uuidString)
 
     /// Quits the signed-out Chrome.
-    static func quitSignedOut() { shell("/usr/bin/pkill", ["-f", "user-data-dir=\(profile.path)"]) }
+    static func quitSignedOut() { shell("/usr/bin/pkill", ["-f", "user-data-dir=\(profiles.path)/"]) }
 
     /// Opens a page in a tab of this window's Chrome.
     func load(_ address: String) { shell("/usr/bin/open", ["-na", browser.path, "--args"] + arguments + [address]) }

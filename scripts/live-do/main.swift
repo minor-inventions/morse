@@ -136,6 +136,11 @@ guard outcome.played else {
     finish()
     exit(1)
 }
+if expected == "finished", outcome.trace.contains(where: { $0["step"] as? String == "browser_blocked" }) {
+    print("FAIL: Morse asked to check the browser instead of confirming the shortcut.")
+    finish()
+    exit(1)
+}
 guard let ending = outcome.ending, ending.contains("request ended: \(expected)") else {
     Trace.print(outcome.trace)
     print("FAIL: expected the request to end \(expected).")

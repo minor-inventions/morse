@@ -837,6 +837,14 @@ milliseconds to first picture and verified result, extra reads and input millise
 (zero when Cua combines input and capture). A `sampled` source means Cua fell back to
 snapshots.
 
+On a fresh checkout, `just live-do` and `just do-suite` download the pinned Cua Driver
+and notices before building and verify the embedded helper before taking the keyboard.
+Each signed-out browser task gets a fresh temporary Chrome profile so restored tabs from
+one test cannot affect another. Leave other browser windows closed for the run.
+A browser shortcut that needs a focus check or whose delivery is uncertain leaves a
+`browser_blocked` marker in the temporary test trace. A finished session with that
+marker fails the shortcut check. The tab task also checks the selected tab itself.
+
 `just do-suite` is Do it's task suite (`evals/do/suite.json`): each request is said to Morse
 Dev with `say` in place of the mic, three runs each in three voices, on the real screen with
 the planner picked in Settings. Most tasks work in made-up apps (`evals/do/pages/`) that the runner

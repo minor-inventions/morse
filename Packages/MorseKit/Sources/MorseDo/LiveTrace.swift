@@ -103,6 +103,9 @@ public struct LiveTrace: Sendable {
     /// An offer to look or to act, which isn't a question about the request.
     public func offered(_ words: String) { append(Line(step: "offer", at: 0, line: words)) }
 
+    /// A request for focus ends the session but doesn't complete a browser shortcut.
+    func browserBlocked() { append(Line(step: "browser_blocked", at: 0)) }
+
     private func append(_ line: Line) {
         guard var data = try? StepLog.encoder.encode(line) else { return }
         data.append(UInt8(ascii: "\n"))
