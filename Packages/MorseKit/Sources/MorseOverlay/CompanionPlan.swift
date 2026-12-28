@@ -21,9 +21,9 @@ public struct CompanionPlan: Equatable, Sendable {
     public var side: CGVector
 
     /// The face's centre from the tip, below-right: the mockup Savi picked.
-    static let reach = CGVector(dx: 25.5, dy: 24)
+    static let reach = CGVector(dx: 17, dy: 15)
     /// The face, its point and a little room, as a box from the tip, below-right.
-    static let body = CGRect(x: -2, y: -36, width: 43, height: 38)
+    static let body = CGRect(x: -2, y: -30, width: 36, height: 32)
     /// Where the face may go, best first: below-right, below-left, above-right, above-left.
     static let sides = [
         CGVector(dx: 1, dy: -1), CGVector(dx: -1, dy: -1), CGVector(dx: 1, dy: 1), CGVector(dx: -1, dy: 1),
@@ -115,7 +115,7 @@ public enum CompanionMotion {
     /// One nod on a click: down to `nodScale` and back.
     public static let nod = 0.16
     public static let nodScale: CGFloat = 0.86
-    /// The warm ring from the click's exact point.
+    /// The silver ring from the click's exact point.
     public static let ripple = 0.3
     /// One blink when the run is done, then the fade.
     public static let blink = 0.12

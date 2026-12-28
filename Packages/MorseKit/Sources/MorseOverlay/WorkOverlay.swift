@@ -2,15 +2,14 @@ import AppKit
 
 /// Shows where Do mode is working (docs/design/marks.md, "The Do cursor").
 ///
-/// Background mode: the window Morse acts in is lit (a still warm edge, a pale halo, a soft
+/// Background mode: the window Morse acts in is lit (a still silver edge, a pale halo, a soft
 /// glow and a tab above it saying so), and the companion cursor works inside it beside the
 /// user's own pointer. The light follows the window and stays on between steps; windows in
 /// front of it cover it as they cover the window. When the window is hidden (mostly covered,
 /// the cursor's spot covered, or off screen), a live peek of it opens in the screen's
 /// bottom-right corner with the cursor on it (`PeekArea`), and closes when it's back in sight.
 ///
-/// Drive mode: a still warm edge round each display, and the other windows dimmed, while Morse
-/// has the real pointer. Drive's own click feedback stays `DriveCursor`.
+/// Drive mode uses the same window and cursor, without the Background tab or peek.
 ///
 /// Nothing pulses. Nothing is drawn on or near a password field. The panels take no input,
 /// and Morse's own pictures leave them out with the rest of Morse's windows.
@@ -94,8 +93,8 @@ public final class WorkOverlay {
     private var last: (step: Step, frame: CGRect)?
     private var secrets: [CGRect] = []
     private var watching: Task<Void, Never>?
+    private let pointer = DrivePointer()
     private var idle: Task<Void, Never>?
-    var drive: [CGRect: CALayer] = [:]
     private(set) var generation = 0
 
     public init(
@@ -122,6 +121,10 @@ public final class WorkOverlay {
         guard let mode else { return }
         idle?.cancel()
         var step = step
+        if mode == .drive, step.password || step.pid == nil {
+            clear()
+            return
+        }
         let landing = step.point.flatMap { point in
             step.kind == .type || step.kind == .wait || step.control != nil
                 ? nil : WindowList.landing(point, outside: step.window, in: windows())
@@ -140,20 +143,22 @@ public final class WorkOverlay {
             target = (pid, step.window, nil)
             tracked = nil
         }
-        if mode == .drive {
-            if drive.isEmpty { showTakeover() }
-            if let window = step.window { dimAround(window) }
-            return
+        if tracked == nil, lit?.shown != nil {
+            pointer.restore()
+            lit?.cursor.hide()
+            last = nil
         }
-        if let window = step.window { peekFrame = window }
-        peekBlocked =
-            step.password
-            || (step.window ?? peekFrame).map { window in step.secrets.contains { $0.intersects(window) } } ?? false
-        if peekBlocked { closePeek(fading: false) }
-        if let window = tracked?.frame ?? step.window ?? peekFrame { drawPeek(step, window: window) }
+        if mode == .background {
+            if let window = step.window { peekFrame = window }
+            peekBlocked =
+                step.password
+                || (step.window ?? peekFrame).map { window in step.secrets.contains { $0.intersects(window) } } ?? false
+            if peekBlocked { closePeek(fading: false) }
+            if let window = tracked?.frame ?? step.window ?? peekFrame { drawPeek(step, window: window) }
+        }
         if watching == nil { watch() }
         refresh()
-        guard let lit, let tracked else { return }
+        guard let lit, let tracked, lit.shown == tracked else { return }
         draw(step, in: lit, window: tracked.frame)
         last = (step, tracked.frame)
         let settle = CompanionMotion.longestTravel + CompanionMotion.nod
@@ -163,17 +168,30 @@ public final class WorkOverlay {
         }
     }
 
+    /// Follow actual tagged drag samples without queuing a full travel animation
+    /// or looking up a window for each sample.
+    public func followDrag(at point: CGPoint) {
+        guard mode == .drive, let lit, let tracked, var step = last?.step,
+            tracked.frame.contains(point), !step.password, step.kind == .point
+        else { return }
+        step.point = point
+        step.control = nil
+        draw(step, in: lit, window: tracked.frame, travel: false)
+        last = (step, tracked.frame)
+    }
+
     /// Waiting for the screen or the planner: the eyes look up and it holds still.
     public func waiting() {
+        pointer.restore()
         if let cursor = peek?.cursor, cursor.plan != nil { cursor.look(.up, reduced: reduceMotion()) }
         guard let cursor = lit?.cursor, cursor.plan != nil else { return }
         cursor.look(.up, reduced: reduceMotion())
     }
 
-    /// The run is over: the cursor blinks once if it's done and fades where it is; the light
-    /// and the takeover leave with it.
+    /// The run is over: the cursor blinks once if it's done and fades where it is; the window light fades with it.
     public func end(_ ending: Ending) {
         guard mode != nil else { return }
+        pointer.restore()
         mode = nil
         // The capture stops first, before any fade.
         closePeek()
@@ -185,11 +203,10 @@ public final class WorkOverlay {
         let reduced = reduceMotion()
         let after: Double = ending == .done && !reduced ? CompanionMotion.blink + 0.16 : 0
         if let lit {
-            if ending == .done && lit.cursor.plan != nil { lit.cursor.blink() }
+            if ending == .done && !reduced && lit.cursor.plan != nil { lit.cursor.blink() }
             lit.cursor.fade(reduced: reduced, after: after) {}
             Self.fade(lit.light, reduced: reduced, after: after)
         }
-        for layer in drive.values { Self.fade(layer, reduced: reduced, after: 0) }
         let gone = after + max(MarkMotion.leave.duration, MarkMotion.reducedOut.duration) + 0.05
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(gone))
@@ -201,6 +218,7 @@ public final class WorkOverlay {
     /// Everything gone, now: a new request, Esc, quitting.
     public func clear() {
         generation += 1
+        pointer.restore()
         mode = nil
         closePeek(fading: false)
         peekPlan = nil
@@ -213,8 +231,6 @@ public final class WorkOverlay {
         lit?.light.removeFromSuperlayer()
         lit?.cursorHost.removeFromSuperlayer()
         lit = nil
-        for layer in drive.values { layer.removeFromSuperlayer() }
-        drive = [:]
         target = nil
         tracked = nil
         last = nil
@@ -222,7 +238,7 @@ public final class WorkOverlay {
         for panel in peekPanels.values { panel.orderOut(nil) }
     }
 
-    // MARK: - Background: the lit window
+    // MARK: - The lit window
 
     /// Reads the window list `every` 100 ms while lit: the light follows a moved window and
     /// is covered by windows in front, without waiting for the next step.
@@ -237,15 +253,25 @@ public final class WorkOverlay {
 
     /// Where the window is now, and what covers it; the light redrawn only when that changed.
     func refresh() {
-        guard mode == .background, let target else { return }
+        guard let mode, let target else { return }
         let list = windows()
         // Once found, the window stays the one: minimised or on another Space it goes dark
         // and comes back, never swapped for a sibling. Only a step's new target changes it.
-        let id = target.id ?? WindowList.find(pid: target.pid, frame: target.frame, in: list)
+        let id: Int?
+        if let known = target.id {
+            id = known
+        } else if mode == .drive, let frame = target.frame {
+            // Never substitute a different window of the same app after a close.
+            let matches = list.filter { $0.pid == target.pid && WindowList.close($0.frame, frame) }
+            id = matches.count == 1 ? matches.first?.id : nil
+        } else {
+            id = WindowList.find(pid: target.pid, frame: target.frame, in: list)
+        }
         self.target?.id = id
         let now = id.flatMap { WindowList.track($0, in: list) }
-        updatePeek(now)
+        if mode == .background { updatePeek(now) }
         guard now != tracked || lit?.shown != now || lit?.secrets != secrets else { return }
+        pointer.restore()
         let moved = tracked.map { now?.frame.origin != $0.frame.origin } ?? false
         tracked = now
         guard let now else { return hideLight() }
@@ -286,7 +312,9 @@ public final class WorkOverlay {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for layer in [lit.light, lit.mask, lit.cursorHost, lit.cursorMask] as [CALayer] { layer.frame = bounds }
-        let edge = WorkArea.edge(around: frame)
+        lit.pixels?.place(around: frame, on: bounds)
+        // Keep the edge visible on maximized and full-screen windows.
+        let edge = WorkArea.edge(around: frame).intersection(bounds.insetBy(dx: 1, dy: 1))
         lit.edge.path = DrawnMark.roundedRect(edge, radius: corner + WorkArea.line / 2)
         let haloRect = frame.insetBy(dx: -(WorkArea.line + WorkArea.halo / 2), dy: -(WorkArea.line + WorkArea.halo / 2))
         lit.halo.path = DrawnMark.roundedRect(haloRect, radius: corner + WorkArea.line + WorkArea.halo / 2)
@@ -295,6 +323,7 @@ public final class WorkOverlay {
         let lip = WorkArea.line + WorkArea.halo
         let source = DrawnMark.roundedRect(frame.insetBy(dx: -lip, dy: -lip), radius: corner + lip)
         lit.glow.path = source
+        lit.glow.shadowPath = source
         let outside = CGMutablePath()
         outside.addRect(bounds)
         outside.addPath(source)
@@ -311,16 +340,18 @@ public final class WorkOverlay {
         let inside = CGMutablePath()
         for piece in WorkArea.visible(frame.intersection(bounds), minus: covers) { inside.addRect(piece) }
         lit.cursorMask.path = inside
-        lit.tab.isHidden = !WorkArea.clear(lit.tab.frame, of: covers)
+        lit.tab.isHidden = mode == .drive || !WorkArea.clear(lit.tab.frame, of: covers)
         lit.edgeAllowed = WorkArea.edgeAllowed(around: window.frame, secrets: secrets)
         lit.secrets = secrets
         CATransaction.commit()
         let wasShown = lit.shown != nil && lit.light.opacity > 0
         lit.shown = window
         if lit.edgeAllowed, !wasShown {
+            lit.light.removeAnimation(forKey: "leave")
             lit.light.opacity = 1
             Self.appear(lit.light, reduced: reduceMotion())
         } else if !lit.edgeAllowed {
+            lit.light.removeAllAnimations()
             lit.light.opacity = 0
         }
     }
@@ -343,20 +374,30 @@ public final class WorkOverlay {
         let frame = local(window)
         let bounds = frame.intersection(CGRect(origin: .zero, size: display.frame.size))
         let secrets = step.secrets.map { local(moved($0)) }
-        guard !step.password else { return lit.cursor.hide() }
+        guard !step.password else { pointer.restore(); return lit.cursor.hide() }
         guard
             let (plan, gaze) = Self.companion(
                 for: step, local: { local(moved($0)) }, bounds: bounds, current: lit.cursor.plan)
-        else { return }
-        guard WorkArea.cursorAllowed(plan.frame, secrets: secrets) else { return lit.cursor.hide() }
+        else { pointer.restore(); return lit.cursor.hide() }
+        guard WorkArea.cursorAllowed(plan.frame, secrets: secrets) else { pointer.restore(); return lit.cursor.hide() }
         let reduced = reduceMotion()
         let from = lit.cursor.plan?.tip
+        if mode == .drive, hosts == nil, let shown = lit.shown,
+            bounds.contains(plan.tip), !shown.covers.map(local).contains(where: { $0.contains(plan.tip) }),
+            let mouse = CGEvent(source: nil)?.location,
+            hypot(mouse.x - (step.point?.x ?? .infinity), mouse.y - (step.point?.y ?? .infinity)) <= 2,
+            step.control == nil, step.kind != .type, step.kind != .wait
+        {
+            pointer.cover()
+        } else {
+            pointer.restore()
+        }
         lit.cursor.go(to: plan, gaze: gaze, reduced: reduced, jump: !travel)
         guard travel, step.kind == .click, let point = step.point else { return }
         let arrive = reduced ? 0 : from.map { CompanionPlan.travel(from: $0, to: plan.tip) } ?? 0
         if !reduced { lit.cursor.nod(after: arrive) }
         // From the click's exact point, clipped like the cursor where a window covers it.
-        let spot = local(CGRect(origin: point, size: .zero)).origin
+        let spot = step.control == nil ? local(CGRect(origin: point, size: .zero)).origin : plan.tip
         CompanionCursor.ripple(
             at: spot, on: lit.cursorHost, style: style, scale: display.scale, reduced: reduced, after: arrive)
     }

@@ -52,8 +52,13 @@ final class DoCoordinator {
     var editableRevision: UUID? { conversation.revision }
     /// Drive mode, for the request under way.
     @ObservationIgnored var drive = false
-    /// Drive mode: the user's own input stops the task.
-    @ObservationIgnored private lazy var takeover = DoTakeover { [weak self] in self?.session.takeOver() }
+    /// Drive yields to movement and stops on deliberate input.
+    @ObservationIgnored private lazy var takeover = DoTakeover { [weak self] gesture in
+        switch gesture {
+        case .movement: self?.session.pointerMoved()
+        case .takeover: self?.session.takeOver()
+        }
+    }
     @ObservationIgnored var assistantTrace: VisualDiagnostics.Trace?
     @ObservationIgnored var loggedFirst = false
     /// An ending is in the chat at once, and on disk after the event that ended it.
@@ -78,7 +83,9 @@ final class DoCoordinator {
     var keyLabel = ""
 
     var shown: SharedPill.Session {
-        SharedPill.Session(session.phase, said: session.said, escapeArmed: session.escapeArmed, driving: drive)
+        SharedPill.Session(
+            session.phase, said: session.said, escapeArmed: session.escapeArmed, driving: drive,
+            pointer: session.pointer)
     }
 
     /// The request under way and its steps so far, for the chat.
@@ -123,6 +130,7 @@ final class DoCoordinator {
             _ = session.waitingForResponse
             // Consecutive typing commands can have identical words but distinct chips.
             _ = request?.live?.steps.count
+            _ = session.pointer
             _ = session.escapeArmed
         } onChange: { [weak self] in
             Task { @MainActor in
@@ -249,7 +257,7 @@ final class DoCoordinator {
     ) {
         refinement?.cancel()
         guard let model, model.assistant.isOn else { return }
-        guide.end()
+        guide.clear()
         if resolved == nil, workflow == nil {
             guard answering else {
                 _ = routeInput(task, fromChat: fromChat, released: released)
@@ -287,7 +295,7 @@ final class DoCoordinator {
         } else if command != nil {
             input = ControlsOnly(reachesBehind: !drive)
         } else if drive {
-            input = guide.input(for: session)
+            input = presence.input(for: session)
         } else {
             let background = cua ?? CuaInput()
             cua = background
@@ -303,14 +311,13 @@ final class DoCoordinator {
         let setting = reviewing && SettingReview.matches(asked)
         let opener = model.opener()
         let trace = workflow == nil ? liveTrace() : nil
-        let observer = MacObserver(watchWindows: !drive)
+        let observer = MacObserver(watchWindows: !drive, identifyWindow: drive)
         let activePlanner = command == nil ? planner : nil
         beginAssistantTrace(model, fromChat: fromChat, planner: activePlanner)
         let calendar = command == nil ? appCalendar : nil
         let gmail = command == nil ? appGmail : nil
         let looksOnly = reviewing || CalendarQuestion.onlyAsks(question ?? task)
-        let report: @Sendable (Activity) -> Void
-        if command == nil { report = presence.reporter(drive: drive) } else { report = { _ in } }
+        let report = presence.reporter(drive: drive)
         session.start(task, released: released) { hooks in
             var executor = GatedExecutor.onMac(
                 input: input, decider: decider, opener: opener, confirm: hooks.confirm, say: hooks.say,
@@ -369,7 +376,7 @@ final class DoCoordinator {
         }
         refresh()
         guide.update(phase)
-        presence.update(phase, paused: session.isPaused)
+        presence.update(phase, paused: session.isPaused || session.pointer == .waiting)
         if phase.isRunning, drive { takeover.watch() } else { takeover.stop() }
         logTimings(phase)
     }

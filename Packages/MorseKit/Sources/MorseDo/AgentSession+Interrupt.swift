@@ -5,6 +5,10 @@ extension AgentSession {
     public func interrupt(_ text: String, to id: UUID) -> Bool? {
         guard runningID == id, let replies, acceptsCorrections || replies.isWorkflow else { return nil }
         let command = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if pointer != nil, command == "stop" || command == "cancel" {
+            stop()
+            return true
+        }
         if let pause {
             switch command {
             case "resume":

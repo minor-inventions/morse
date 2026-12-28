@@ -124,7 +124,21 @@ public struct MacExecutor: CommandExecutor {
             else { throw StepRefusal("The front window changed.") }
             return try menu.press(pid: pid, sight: observation, prompted: prompted)
         }
-        if let shown = Activity.of(command, on: observation) { activity(shown) }
+        let shown = Activity.of(command, on: observation)
+        // Never announce a click that fails validation. Drag samples follow the
+        // real pointer from its starting point instead of jumping to the drop.
+        if var step = shown, step.kind != .click {
+            if !input.reachesBehind, case .drag(let from, _) = command {
+                step.point = try Self.point(from, observation)
+            }
+            activity(step)
+        }
+        let result = try await execute(command, on: observation)
+        if let shown, shown.kind == .click { activity(shown) }
+        return result
+    }
+
+    private func execute(_ command: AgentCommand, on observation: Sight) async throws -> String {
         switch command {
         case .move(let pixel):
             let point = try place(pixel, observation)

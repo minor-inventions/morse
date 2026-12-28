@@ -56,6 +56,10 @@ public final class AgentSession {
     private let responseClock: any Sleeper
     private var work: Task<Void, Never>?
     private var ending: Task<Void, Never>?
+    @ObservationIgnored private var quiet: Task<Void, Never>?
+    @ObservationIgnored private var quietUntil = ContinuousClock.now
+    public enum Pointer: Sendable { case waiting, checking }
+    public private(set) var pointer: Pointer?
     private var disarm: Task<Void, Never>?
     /// The countdown's current second, and whether the action button cut it short.
     var tick: Task<Void, any Error>?
@@ -144,7 +148,10 @@ public final class AgentSession {
         ending?.cancel()
         let id = UUID()
         current = id
-        let replies = RunReplies()
+        let replies = RunReplies { [weak self] in
+            guard self?.runningID == id else { return }
+            self?.pointerMoved()
+        }
         self.replies = replies
         said = nil
         choices = nil
@@ -176,7 +183,9 @@ public final class AgentSession {
                             self.waitingForResponse = true
                         }
                     case .firstText, .replyEnded: clearWait()
-                    case .observed(let seen, _, _, _): observation = seen
+                    case .observed(let seen, _, _, _):
+                        observation = seen
+                        if pointer == .checking, replies.displaced == false { pointer = nil }
                     case .ran(.say(let words), _, _, _):
                         if !isPaused, !words.allSatisfy(\.isWhitespace) { chatProgress = .caption(words) }
                     case .ran(let command, _, _, _):
@@ -235,9 +244,35 @@ public final class AgentSession {
         }
     }
 
+    /// Drive only. A review is already waiting for explicit approval.
+    public func pointerMoved() {
+        guard let id = runningID, acceptsCorrections, !isPaused, pendingReview == nil else { return }
+        quietUntil = clock.now + .milliseconds(650)
+        guard pointer != .waiting, let motion = replies?.moved() else { return }
+        quiet?.cancel()
+        quiet = Task { [weak self, clock] in
+            while let deadline = self?.quietUntil, clock.now < deadline {
+                do { try await clock.sleep(for: deadline - clock.now) } catch { return }
+            }
+            guard !Task.isCancelled, let self, runningID == id else { return }
+            if isPaused {
+                pointer = nil
+            } else {
+                pointer = .checking
+                phase = .thinking("Checking screen")
+            }
+            motion.resume()
+        }
+        tick?.cancel()
+        clearWait()
+        pointer = .waiting
+        phase = .acting("Waiting for pointer")
+    }
+
     /// The user clicked or typed while Morse was acting: they have the Mac back.
     public func takeOver() {
         guard phase.isRunning else { return }
+        replies?.takeOver()
         stop("You took over")
     }
 
@@ -266,6 +301,8 @@ public final class AgentSession {
     }
 
     private func stopRun() {
+        quiet?.cancel()
+        pointer = nil
         pause = nil
         stoppingID = nil
         current = UUID()
@@ -343,6 +380,8 @@ public final class AgentSession {
     private func finish(_ result: Result<AgentRun.Ending, any Error>, run: UUID) {
         guard current == run else { return }
         work = nil
+        quiet?.cancel()
+        pointer = nil
         pause = nil
         if let app = replies?.attempted { onDeliveryAttempt?(app) }
         replies = nil

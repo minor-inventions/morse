@@ -15,7 +15,7 @@ import Testing
         let plan = CompanionPlan.at(CGPoint(x: 600, y: 500), in: screen)
         #expect(plan.tip == CGPoint(x: 600, y: 500))
         #expect(plan.side == CGVector(dx: 1, dy: -1))
-        #expect(plan.face == CGPoint(x: 625.5, y: 476))
+        #expect(plan.face == CGPoint(x: 617, y: 485))
         #expect(screen.contains(plan.frame))
     }
 
@@ -35,7 +35,7 @@ import Testing
         let plan = CompanionPlan.at(.zero, control: button, in: screen)
         #expect(plan.tip.y == button.minY + CompanionPlan.inset)
         #expect(abs(plan.tip.x - (button.minX + 0.32 * button.width)) < 0.01)
-        let face = CGRect(x: plan.face.x - 13.5, y: plan.face.y - 10, width: 27, height: 20)
+        let face = CGRect(x: plan.face.x - 10, y: plan.face.y - 8, width: 20, height: 16)
         #expect(!face.intersects(button))
         // A small control is pointed at in its middle.
         let box = CGRect(x: 300, y: 300, width: 16, height: 16)
@@ -179,6 +179,31 @@ import Testing
         return (overlay, host)
     }
 
+    @Test("Drive balances pointer suppression on renewal, interruption, timeout and failed hide")
+    func pointerOwnership() async throws {
+        var hides = 0
+        var shows = 0
+        let pointer = DrivePointer(
+            hide: {
+                hides += 1; return true
+            }, show: { shows += 1 })
+        pointer.cover(for: .zero)
+        pointer.cover(for: .seconds(10))
+        await Task.yield()
+        #expect(hides == 1 && shows == 0)
+        pointer.restore()
+        pointer.restore()
+        #expect(shows == 1)
+        pointer.cover(for: .zero)
+        let deadline = ContinuousClock.now + .seconds(1)
+        while shows < 2 && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(2)) }
+        #expect(hides == 2 && shows == 2)
+        let failed = DrivePointer(hide: { false }, show: { shows += 1 })
+        failed.cover()
+        failed.restore()
+        #expect(shows == 2)
+    }
+
     @Test("The window lights once and stays lit between steps: no flicker per step")
     func stays() throws {
         let (overlay, host) = overlay { [window] in [WindowList.Entry(id: 7, pid: 42, frame: window)] }
@@ -271,17 +296,57 @@ import Testing
         #expect(overlay.tracked?.frame == frame)
     }
 
-    @Test("Drive shows its edge only once a step starts, and dims all but Morse's window")
+    @Test("Drive lights one tracked window, with a soft tip, no tab, no dimmer and no peek")
     func drive() throws {
-        let (overlay, host) = overlay { [] }
+        let screen = Screen([WindowList.Entry(id: 7, pid: 42, frame: window)])
+        let (overlay, host) = overlay { screen.windows }
         defer { overlay.clear() }
         overlay.begin(.drive)
         #expect(host.sublayers?.isEmpty != false)
         overlay.act(.init(.click, point: CGPoint(x: 400, y: 300), pid: 42, window: window))
-        let takeover = try #require(host.sublayers?.first)
-        let dim = try #require(takeover.sublayers?.first as? CAShapeLayer)
-        #expect(dim.path?.contains(CGPoint(x: 100, y: 100), using: .evenOdd) == true)
-        #expect(dim.path?.contains(CGPoint(x: 600, y: 500), using: .evenOdd) == false)
+        let lit = try #require(overlay.lit)
+        #expect(lit.shown?.id == 7)
+        #expect(lit.tab.isHidden && overlay.peek == nil)
+        #expect(
+            lit.edge.path?.boundingBoxOfPath == WorkArea.edge(around: CGRect(x: 200, y: 200, width: 800, height: 600)))
+        #expect(host.sublayers?.count == 2)
+        let strips = try #require(lit.pixels?.root.sublayers)
+        #expect(strips.count == 4 && strips.allSatisfy { $0.contents != nil })
+        #expect(lit.cursor.root.position == CGPoint(x: 400, y: 600))
+        #expect(lit.cursor.pointer.path?.boundingBoxOfPath.width ?? 0 > 28)
+        #expect(lit.cursor.face.sublayers?.count == 2)
+        overlay.act(.init(.click, point: CGPoint(x: 600, y: 400), pid: 42, window: window))
+        #expect(lit.cursor.root.animation(forKey: "stretch") != nil)
+        #expect(lit.cursor.root.animation(forKey: "nod") != nil)
+        let turn = try #require(lit.cursor.face.sublayers?.first?.animation(forKey: "look") as? CAKeyframeAnimation)
+        #expect(turn.keyTimes?.count == 4)
+        overlay.act(.init(.point, point: CGPoint(x: 320, y: 260), pid: 42, window: window))
+        overlay.followDrag(at: CGPoint(x: 500, y: 320))
+        #expect(lit.cursor.root.position == CGPoint(x: 500, y: 580))
+        #expect(lit.cursor.root.animation(forKey: "travel") == nil)
+        screen.windows = [WindowList.Entry(id: 8, pid: 42, frame: window)]
+        overlay.refresh()
+        #expect(lit.light.opacity == 0 && lit.cursor.root.opacity == 0)
+        overlay.clear()
+        #expect(host.sublayers?.isEmpty != false)
+    }
+
+    @Test("Drive respects reduced motion and a solid high-contrast edge")
+    func accessibleDrive() throws {
+        let (overlay, _) = overlay { [window] in [.init(id: 1, pid: 42, frame: window)] }
+        defer { overlay.clear() }
+        overlay.plainLook = { true }
+        overlay.reduceMotion = { true }
+        overlay.begin(.drive)
+        for x in [400, 600] {
+            overlay.act(.init(.click, point: CGPoint(x: x, y: 400), pid: 42, window: window))
+        }
+        let lit = try #require(overlay.lit)
+        #expect(lit.pixels == nil && lit.glow.isHidden)
+        #expect(lit.cursor.root.animation(forKey: "travel") == nil)
+        #expect(lit.cursor.root.animation(forKey: "nod") == nil)
+        overlay.end(.done)
+        #expect(lit.cursor.face.sublayers?.first?.animation(forKey: "blink") == nil)
     }
 
     @Test("Typing into a named field parks by that field when the caret is in another one")
@@ -346,6 +411,13 @@ import Testing
         let acting = SharedPill.Session(.acting("Clicking Send"), driving: true)
         #expect(SharedPill.assist(acting) == .working(SharedPill.driving))
         #expect(SharedPill.assist(SharedPill.Session(.acting("Clicking Send"))) == .working("Clicking Send"))
+        var yielding = acting
+        yielding.pointer = .waiting
+        #expect(SharedPill.assist(yielding) == .working("Waiting for pointer · Esc twice to stop"))
+        yielding.pointer = .checking
+        #expect(SharedPill.assist(yielding) == .working("Checking the screen · Esc twice to stop"))
+        yielding.escapeArmed = true
+        #expect(SharedPill.assist(yielding) == .working("Esc again to stop"))
         let armed = SharedPill.Session(.acting("Clicking Send"), escapeArmed: true, driving: true)
         #expect(SharedPill.assist(armed) == .working("Esc again to stop"))
     }

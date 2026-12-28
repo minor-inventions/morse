@@ -17,8 +17,10 @@ public struct MacObserver: Observer {
     }
 
     let watchWindows: Bool
+    private let identifyWindow: Bool
 
-    public init(target: String? = nil, watchWindows: Bool = false) {
+    public init(target: String? = nil, watchWindows: Bool = false, identifyWindow: Bool = false) {
+        self.identifyWindow = identifyWindow
         self.watchWindows = watchWindows
         self.target = target
     }
@@ -134,7 +136,7 @@ public struct MacObserver: Observer {
                 controls: look.controls, words: look.words, partial: look.partial, gaps: gaps, handles: handles)
         }
         var candidate: CuaWindowRef?
-        if watchWindows, let pid = app?.pid, let windowFrame {
+        if watchWindows || identifyWindow, let pid = app?.pid, let windowFrame {
             candidate = WindowWatch.focused(pid: pid, frame: windowFrame)
         }
         // Read beside the capture, so it adds nothing to the look.
@@ -158,7 +160,7 @@ public struct MacObserver: Observer {
             handles: look.controls.isEmpty ? nil : handles)
         sight.page = signs
         sight.resumeWindow = candidate
-        if let candidate, !candidate.isPrivate, candidate.bounds == windowFrame,
+        if watchWindows, let candidate, !candidate.isPrivate, candidate.bounds == windowFrame,
             candidate.pid == front?.pid, frame?.display.contains(candidate.bounds) == true
         {
             sight.settleWindow = candidate
