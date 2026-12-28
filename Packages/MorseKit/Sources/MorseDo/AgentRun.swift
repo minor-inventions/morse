@@ -22,6 +22,7 @@ public struct AgentRun: Sendable {
     /// A request `QuickCommand` reads ("open gmail") is opened at once, with no look or planner, and one that
     /// names a control ("click Reply") is pressed after the look (`NamedPress`).
     public let quick: Bool
+    private let workflow: Workflow.Replay?
     let richAnswer: Bool
     /// Read when a model is asked, not when the run starts: the list may still be on its way.
     public typealias Apps = @Sendable () async -> [String]
@@ -40,8 +41,9 @@ public struct AgentRun: Sendable {
         turns: Int = 1,
         log: StepLog? = nil, released: ContinuousClock.Instant? = nil, trace: LiveTrace? = nil, quick: Bool = true,
         appSearch: AppSearch? = nil, richAnswer: Bool = false, apps: @escaping Apps = { [] },
-        showFiles: ShowFiles? = nil
+        showFiles: ShowFiles? = nil, workflow: Workflow.Replay? = nil
     ) {
+        self.workflow = workflow
         self.apps = apps
         self.richAnswer = richAnswer
         self.task = task
@@ -90,6 +92,7 @@ public struct AgentRun: Sendable {
     private func run(_ state: inout State) async throws -> Ending {
         let replies = RunReplies.current
         if released != nil { state.mark(.transcribed) }
+        if let workflow { return try await workflow.perform(in: self) }
         if quick, let shortcut = BrowserShortcut.parse(task) {
             guard task == said, !executor.answersOnly else {
                 return .asked("Please ask for a browser action on its own.", choices: [])
@@ -246,40 +249,6 @@ public struct AgentRun: Sendable {
             self.run = run
             self.report = report
             started = run.released ?? ContinuousClock.now
-        }
-
-        var at: Int { Self.ms(clock.now - started) }
-
-        static func ms(_ duration: Duration) -> Int {
-            Int((duration / .milliseconds(1)).rounded())
-        }
-
-        /// Reports the event and keeps its timing, both stamped with the same moment: `at`, or now.
-        func record(
-            _ step: StepTiming.Step, verb: String? = nil, took: Int? = nil, at: Int? = nil, _ event: (Int) -> Event
-        ) {
-            let at = at ?? self.at
-            let happened = event(at)
-            report(happened)
-            run.trace?.add(happened, mailOrCalendarRead: mailOrCalendarRead)
-            mark(step, verb: verb, took: took, at: at)
-        }
-
-        /// The gate's check and countdown for a step, when it had them.
-        /// Stamped `at` the step's end when it ran, so they never read later than the step.
-        func marks(_ gate: GateClock, verb: String, at: Int? = nil) {
-            let (check, countdown) = gate.times
-            if let check { mark(.gate, verb: verb, took: Self.ms(check), at: at) }
-            if let countdown { mark(.countdown, verb: verb, took: Self.ms(countdown), at: at) }
-        }
-
-        /// Keeps a timing that has no event of its own.
-        func mark(_ step: StepTiming.Step, verb: String? = nil, took: Int? = nil, at: Int? = nil) {
-            let timing = StepTiming(
-                run: id, date: date, provider: run.planner?.provider ?? "Mac", model: run.planner?.model ?? "",
-                live: run.executor.isLive, turn: turn, step: step, verb: verb, at: at ?? self.at, took: took)
-            // Timings never stop a run.
-            try? run.log?.add(timing)
         }
 
         /// Runs one line.

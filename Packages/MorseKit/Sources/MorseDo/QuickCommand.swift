@@ -159,7 +159,7 @@ public enum QuickCommand: Sendable {
         "chatgpt": "https://chatgpt.com", "outlook": "https://outlook.live.com",
     ]
 
-    private static let searchTemplates = [
+    static let searchTemplates = [
         "github": "https://github.com/search?q=",
         "youtube": "https://www.youtube.com/results?search_query=",
         "wikipedia": "https://en.wikipedia.org/wiki/Special:Search?search=",

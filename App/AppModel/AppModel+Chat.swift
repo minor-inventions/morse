@@ -96,6 +96,29 @@ extension AppModel {
     /// Never fall through to a new request on a late send.
     func sendChat(_ text: String, answering: Bool = false) {
         guard assistant.isOn, chatOpen, doing.takesRequests, doing.session.stoppingID == nil else { return }
+        // Reserve malformed commands too, even in a correction, review or revision field.
+        if Workflows.reserved(text) {
+            guard AppDefaults.launch.acceptsInput, !answering, pill.model.revisionDraft == nil,
+                pill.draft.destination == .newRequest, !doing.session.phase.isRunning
+            else { return pill.tooLate() }
+            pill.clearDraft()
+            doing.session.dismiss()
+            doing.refinement?.cancel()
+            doing.canvas.stopTour()
+            doing.planner = nil
+            let result = recent.isPrivate ? doing.privateWorkflows.handle(text) : doing.workflows.handle(text)
+            switch result {
+            case .message(let words):
+                if let run = doing.begin(.task, "Workflow", model: self, isLocal: true) {
+                    doing.end(.shown(words), run: run)
+                }
+            case .run(let replay):
+                doing.drive = AppDefaults.shared.bool(forKey: DoCoordinator.driveKey)
+                chatFollowsRun = true
+                doing.start("Run workflow", released: .now, fromChat: true, command: .open, workflow: replay)
+            }
+            return showPill()
+        }
         if let edit = pill.model.revisionDraft {
             recover(edit.recovery, revised: text)
             return

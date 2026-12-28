@@ -20,6 +20,8 @@ import os
 @Observable
 final class DoCoordinator {
     let session = AgentSession()
+    @ObservationIgnored var workflows = Workflows()
+    @ObservationIgnored var privateWorkflows = Workflows(privateChat: true)
     @ObservationIgnored weak var model: AppModel?
     /// The answers Morse's last question (`ask`) offers, for the chat's buttons, until the
     /// next request.
@@ -239,12 +241,13 @@ final class DoCoordinator {
     func start(
         _ task: String, released: ContinuousClock.Instant, answering: Bool = false, fromChat: Bool = false,
         resolved: RequestRoute? = nil, question: String? = nil, followsUp: Bool = false,
-        fromReply: Bool = false, handing run: UUID? = nil, command: AssistantRequest.MacCommand? = nil
+        fromReply: Bool = false, handing run: UUID? = nil, command: AssistantRequest.MacCommand? = nil,
+        workflow: Workflow.Replay? = nil
     ) {
         refinement?.cancel()
         guard let model, model.assistant.isOn else { return }
         guide.end()
-        if resolved == nil {
+        if resolved == nil, workflow == nil {
             guard answering else {
                 _ = routeInput(task, fromChat: fromChat, released: released)
                 return
@@ -258,7 +261,7 @@ final class DoCoordinator {
         let reviewing = decision?.route == AssistantIntent.review.rawValue
         let sent: (text: String, local: Bool)
         if let command {
-            sent = (task, command.keepsQueryPrivate)
+            sent = (task, workflow != nil || command.keepsQueryPrivate)
         } else if let planner {
             sent = Self.singleRequest(
                 question ?? task, answering: answering, fromReply: fromReply, planner: planner,
@@ -295,7 +298,7 @@ final class DoCoordinator {
         request?.note(startsTask: independent, run: current)
         let asked = independent ? question ?? task : sent.text
         let opener = model.opener()
-        let trace = liveTrace()
+        let trace = workflow == nil ? liveTrace() : nil
         let observer = MacObserver(watchWindows: !drive)
         let activePlanner = command == nil ? planner : nil
         beginAssistantTrace(model, fromChat: fromChat, planner: activePlanner)
@@ -312,9 +315,10 @@ final class DoCoordinator {
             executor.answersOnly = looksOnly
             return AgentRun(
                 task: asked, said: task, planner: activePlanner, observer: observer, executor: executor,
-                turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace,
+                turns: DoOptions.liveTurns, log: workflow == nil ? StepLog.standard : nil, released: released,
+                trace: trace,
                 quick: shortcuts, appSearch: model.appSearch(opener), richAnswer: fromChat,
-                apps: { [knownApps] in await knownApps.names() }, showFiles: model.fileLookup)
+                apps: { [knownApps] in await knownApps.names() }, showFiles: model.fileLookup, workflow: workflow)
         }
         // A text turn that hands over is already thinking about this request, so no phase change starts the watch.
         if drive, session.phase.isRunning { takeover.watch() }
