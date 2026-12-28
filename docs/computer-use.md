@@ -276,6 +276,12 @@ The first version refused all four live edits because Morse's own overlay
 covered the window. The fix checks that Morse owns the overlay and that
 it ignores mouse events. The Accessibility hit test must still find the field.
 
+One untested case remains. A floating panel could appear under the Morse
+overlay after the hit test without taking focus. The ordinary window check
+would miss that panel. The edit targets the field by Accessibility handle
+and checks the focused element again before sending keys. A future test
+should introduce the panel mid-edit and verify where input lands.
+
 We ran [the same four Chrome fixtures](../evals/do/pages/README.md#settings-and-field-latency)
 twice each on Phase 16 (`e3d457c9`) and then on the combined build
 (`eb066b89` with `8447ed47`). Both used typed input, Background mode,
