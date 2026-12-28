@@ -1,7 +1,7 @@
 import AppKit
 
-/// The companion cursor's layers: a small dark point with Morse's face (`CursorArt.face()`)
-/// riding beside it. The eyes say what Morse is doing (`CompanionPlan.Gaze`). Every move is
+/// The companion cursor's layers: a single soft point with two upright eyes.
+/// The point stays fixed through a nod or a change of side. The eyes say what Morse is doing (`CompanionPlan.Gaze`). Every move is
 /// one Core Animation transaction that the step never waits for.
 @MainActor
 final class CompanionCursor {
@@ -18,10 +18,16 @@ final class CompanionCursor {
     init(style: MarkStyle, scale: CGFloat) {
         self.style = style
         self.scale = scale
-        let art = CursorArt(
-            plan: CursorPlan(tool: .compact, tip: .zero, hand: .zero, face: .zero, out: CGVector(dx: 0, dy: 0)),
-            style: style, scale: scale)
-        face = art.face()
+        face = CALayer()
+        for x: CGFloat in [-4, 4] {
+            let eye = CALayer()
+            eye.bounds = CGRect(x: 0, y: 0, width: 2.8, height: 6.2)
+            eye.position = CGPoint(x: x, y: 0)
+            eye.backgroundColor = style.words
+            eye.cornerRadius = 1.4
+            eye.contentsScale = scale
+            face.addSublayer(eye)
+        }
         rest = face.sublayers?.map(\.position) ?? []
         pointer = CAShapeLayer()
         pointer.path = Self.point
@@ -30,6 +36,11 @@ final class CompanionCursor {
         pointer.lineWidth = 1.4
         pointer.lineJoin = .round
         pointer.contentsScale = scale
+        pointer.shadowPath = Self.point
+        pointer.shadowColor = CGColor(gray: 0, alpha: 1)
+        pointer.shadowOpacity = 0.28
+        pointer.shadowRadius = 2
+        pointer.shadowOffset = .zero
         root.addSublayer(pointer)
         root.addSublayer(face)
         // Every change below is an explicit animation, or none: no implicit fades.
@@ -42,16 +53,13 @@ final class CompanionCursor {
         "path": NSNull(),
     ]
 
-    /// The point, tip at the origin, its round end towards a face below-right. The mockup's
-    /// path: a short wedge into a circle of 5.2.
+    /// Y up. Only the body mirrors at edges, so the eyes stay upright.
     static let point: CGPath = {
         let path = CGMutablePath()
         path.move(to: .zero)
-        path.addLine(to: CGPoint(x: 9.6, y: -3.4))
-        let centre = CGPoint(x: 8.48, y: -8.48)
-        path.addArc(
-            center: centre, radius: 5.2, startAngle: atan2(-3.4 - centre.y, 9.6 - centre.x),
-            endAngle: atan2(-9.6 - centre.y, 3.4 - centre.x), clockwise: true)
+        path.addCurve(to: CGPoint(x: 26, y: -8), control1: CGPoint(x: 11, y: -5), control2: CGPoint(x: 20, y: -2))
+        path.addCurve(to: CGPoint(x: 17, y: -27), control1: CGPoint(x: 35, y: -17), control2: CGPoint(x: 27, y: -28))
+        path.addCurve(to: .zero, control1: CGPoint(x: 6, y: -27), control2: CGPoint(x: 7, y: -14))
         path.closeSubpath()
         return path
     }()
@@ -71,7 +79,9 @@ final class CompanionCursor {
             CATransaction.commit()
             return
         }
-        let from = self.plan?.tip
+        root.removeAnimation(forKey: "nod")
+        root.removeAnimation(forKey: "stretch")
+        let from = root.presentation()?.position ?? self.plan?.tip
         let first = from == nil || root.opacity == 0
         self.plan = plan
         let travel = first || reduced ? 0 : CompanionPlan.travel(from: from!, to: plan.tip)
@@ -81,19 +91,27 @@ final class CompanionCursor {
         pointer.setAffineTransform(CGAffineTransform(scaleX: plan.side.dx, y: -plan.side.dy))
         face.position = CGPoint(x: plan.side.dx * CompanionPlan.reach.dx, y: plan.side.dy * CompanionPlan.reach.dy)
         CATransaction.commit()
+        root.removeAnimation(forKey: "travel")
         if first || reduced && from != plan.tip {
             root.opacity = 1
             appear(reduced: reduced)
         } else if travel > 0, let from {
             let move = CABasicAnimation(keyPath: "position")
-            move.fromValue = root.presentation()?.position ?? from
+            move.fromValue = from
             move.toValue = plan.tip
             move.duration = travel
             move.timingFunction = MarkMotion.appear.curve.mediaTiming
             root.add(move, forKey: "travel")
-            look(.lead(CGVector(dx: plan.tip.x - from.x, dy: plan.tip.y - from.y)), reduced: false, quick: true)
+            let stretch = CAKeyframeAnimation(keyPath: "transform.scale.x")
+            stretch.values = [1, 1.09, 1]
+            stretch.duration = travel
+            stretch.calculationMode = .cubic
+            root.add(stretch, forKey: "stretch")
+            let direction = CGVector(dx: plan.tip.x - from.x, dy: plan.tip.y - from.y)
+            look(gaze, reduced: false, lead: direction, travel: travel)
+            return
         }
-        look(gaze, reduced: reduced, after: travel)
+        look(gaze, reduced: reduced)
     }
 
     private func appear(reduced: Bool) {
@@ -111,23 +129,30 @@ final class CompanionCursor {
         root.add(grow, forKey: "grow")
     }
 
-    /// The eyes turn to `gaze`, `after` a travel, in 200 ms (a quick lead in 80).
-    func look(_ gaze: CompanionPlan.Gaze, reduced: Bool, after delay: Double = 0, quick: Bool = false) {
-        if !quick { self.gaze = gaze }
+    /// One timeline holds the leading gaze until the tip slows. A new move starts
+    /// from the visible eyes, even when the previous turn is still in flight.
+    func look(_ gaze: CompanionPlan.Gaze, reduced: Bool, lead: CGVector? = nil, travel: Double = 0) {
+        self.gaze = gaze
         let shift = CompanionPlan.eyes(gaze)
         for (eye, home) in zip(face.sublayers ?? [], rest) {
             let target = CGPoint(x: home.x + shift.dx, y: home.y + shift.dy)
             let start = eye.presentation()?.position ?? eye.position
+            eye.removeAnimation(forKey: "look")
             eye.position = target
-            guard !reduced, start != target else { continue }
-            let turn = CABasicAnimation(keyPath: "position")
-            turn.fromValue = start
-            turn.toValue = target
-            turn.duration = quick ? 0.08 : CompanionMotion.look
-            turn.beginTime = CACurrentMediaTime() + delay
-            turn.fillMode = .backwards
-            turn.timingFunction = MarkMotion.appear.curve.mediaTiming
-            eye.add(turn, forKey: quick ? "lead" : "look")
+            guard !reduced, start != target || lead != nil else { continue }
+            let turn = CAKeyframeAnimation(keyPath: "position")
+            turn.duration = max(travel, CompanionMotion.look)
+            if let lead {
+                let offset = CompanionPlan.eyes(.lead(lead))
+                let ahead = CGPoint(x: home.x + offset.dx, y: home.y + offset.dy)
+                turn.values = [start, ahead, ahead, target]
+                turn.keyTimes = [0, NSNumber(value: 0.08 / turn.duration), 0.65, 1]
+                turn.timingFunctions = [.init(name: .easeOut), .init(name: .linear), .init(name: .easeInEaseOut)]
+            } else {
+                turn.values = [start, target]
+                turn.timingFunction = MarkMotion.appear.curve.mediaTiming
+            }
+            eye.add(turn, forKey: "look")
         }
     }
 
@@ -153,7 +178,7 @@ final class CompanionCursor {
         }
     }
 
-    /// The warm ring from a click's exact point, on `host`. Reduce Motion fades a still ring.
+    /// The silver ring from a click's exact point, on `host`. Reduce Motion fades a still ring.
     static func ripple(
         at point: CGPoint, on host: CALayer, style: MarkStyle, scale: CGFloat, reduced: Bool, after delay: Double
     ) {
@@ -175,7 +200,7 @@ final class CompanionCursor {
         }
         group.duration = CompanionMotion.ripple
         group.beginTime = CACurrentMediaTime() + delay
-        group.fillMode = .backwards
+        group.fillMode = .removed
         group.timingFunction = MarkMotion.appear.curve.mediaTiming
         CATransaction.begin()
         CATransaction.setCompletionBlock { ring.removeFromSuperlayer() }
@@ -183,12 +208,12 @@ final class CompanionCursor {
         CATransaction.commit()
     }
 
-    /// The click's ring, 40 pt across at full size: warm, on a pale edge.
+    /// The click's ring, 40 pt across at full size: silver, on a pale edge.
     static func ring(at point: CGPoint, style: MarkStyle, scale: CGFloat) -> CALayer {
         let ring = CALayer()
         ring.actions = still
         ring.position = point
-        for (color, width) in [(style.halo, 2.5 + 2 * 1.5), (style.ink, 2.5)] {
+        for (color, width) in [(style.halo, CGFloat(3)), (CGColor(gray: 0.32, alpha: 0.8), CGFloat(1.3))] {
             let stroke = CAShapeLayer()
             stroke.path = CGPath(ellipseIn: CGRect(x: -20, y: -20, width: 40, height: 40), transform: nil)
             stroke.fillColor = nil
@@ -220,6 +245,7 @@ final class CompanionCursor {
     /// to fade in again where it next lands.
     func hide() {
         root.removeAllAnimations()
+        for eye in face.sublayers ?? [] { eye.removeAllAnimations() }
         root.opacity = 0
         plan = nil
     }

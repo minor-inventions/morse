@@ -92,8 +92,9 @@
             }
             // A few refreshes: the peek opens once the window has stayed hidden.
             for _ in 0..<PeekArea.openAfter { work.refresh() }
-            if scene == .click || scene == .covered, let host = work.lit?.cursorHost {
-                let local = CGPoint(x: reply.midX, y: desk.height - reply.midY)
+            if scene == .click || scene == .covered || scene == .drive, let host = work.lit?.cursorHost,
+                let local = work.lit?.cursor.plan?.tip
+            {
                 let ring = CompanionCursor.ring(at: local, style: work.style, scale: scale)
                 ring.setAffineTransform(CGAffineTransform(scaleX: 0.75, y: 0.75))
                 ring.opacity = 0.85

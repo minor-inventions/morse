@@ -54,10 +54,8 @@ be at most 24 pt tall with a one-line label of at most 18 characters. Fields and
 are excluded. The lens leaves the original control untinted and takes no picture.
 If there is no room above or below, Morse highlights the control with the usual wash.
 
-In Drive, Morse shows the hand when it posts a tagged left click. Accessibility presses
-and other buttons stay unadorned. A drag gets a dark magnet with red and blue ends that
-follows the actual drag. With Reduce Motion the magnet appears only at the drop.
-In Drive, typing and waiting have no extra cursor; Background mode has its own (below). The drawings take no input,
+Drive and Background use the soft tip described below. Drive follows tagged drag
+samples, or only the drop with Reduce Motion. The drawings take no input,
 and Morse excludes its own app from planner captures. A countdown keeps its plain ring.
 
 ## Where pointers and arrows come from
@@ -86,7 +84,7 @@ came.
 | The laser | the beam draws after 100 ms, the spot fades in after 220 ms | 250 ms beam, 200 ms spot |
 | The Guide companion | slides 5 pt toward the target, with the tool following 35 ms later | 200 ms, ease-out |
 | Nearby Guide targets in one window | eyes lead, the face stretches along the path and settles as the dot becomes the next tool | up to 300 ms travel, 230 ms settle |
-| Drive click or drag | a nod on click, a lean into the drag and one blink on release | 280 ms before fading after release |
+| Drive click or drag | a nod on a successful click, direct tracking during a drag | no input waits for animation |
 | A capsule or wash | fades in from 96% | 200 ms, ease-out |
 | Leaving | strokes pull back from where they started; capsules and washes shrink to 96% as they fade | 150 ms, ease-out |
 | Reduce Motion | a fade in, a fade out; nothing draws on, slides or scales | 150 / 120 ms, ease |
@@ -111,7 +109,7 @@ the user has looked.
 A computer task (⌃⇧Space) shows where it works, so with the sound off anyone glancing at the
 screen can tell where Morse is acting, what it's about to do and how to stop it, and Morse
 leaves alone every part of the screen it isn't using. Code: `WorkOverlay` (panels, lit window,
-Drive's edge), `CompanionCursor` and `CompanionPlan` (the cursor), `WorkArea` (the light's
+window light), `CompanionCursor` and `CompanionPlan` (the cursor), `WorkArea` (the light's
 geometry) in MorseOverlay; `Activity` in MorseDo says what each step is about to do;
 `App/Do/DoPresence.swift` connects them.
 
@@ -129,16 +127,15 @@ the GPU).
 
 ### The cursor
 
-A small dark point with the 27 × 20 pt face (`CursorArt.face()`) riding below-right of it,
-drawn beside the user's pointer and never moving or replacing it. The face changes side when
-below-right would leave the window or cover the control next to the target. On a named control
+A single dark, soft-tipped shape carries two upright eyes. The point is the hotspot.
+The face can switch sides to avoid a window edge or another control. On a named control
 the tip stops 3 pt inside the edge the face hangs from, a third of the way along, so the face
 stays off its label; a control under 24 pt wide is pointed at in its middle.
 
 | State | What the face does |
 |---|---|
 | Moving | Travels in under 300 ms (`CompanionMotion.longestTravel`) alongside the step, eyes leading |
-| Clicking | One nod (to 86%, 160 ms) and a warm ring from the exact click point (300 ms) |
+| Clicking | One nod (to 86%, 160 ms) and a silver ring at the tip (300 ms) |
 | Typing | Parks just after the caret, at its foot, eyes down; into a named field, by that field unless the caret is in it |
 | Waiting | 700 ms after a step with no new one, or during a countdown, eyes up; it holds still |
 | Asking first | Holds still, eyes up, beside the countdown's existing ring |
@@ -147,8 +144,9 @@ stays off its label; a control under 24 pt wide is pointed at in its middle.
 
 ### The overlay
 
-- **Background mode (B, the lit window).** The window Morse acts in gets a 2 pt warm edge just
-  outside it, a 1.5 pt pale halo beyond that and a still glow outside. A dark capsule tab sits
+- **Both modes.** A thin silver edge, pale halo and still field of fading square pixels
+  echo the pill. Four narrow bitmap strips are reused when the window moves. Other
+  windows keep their brightness. Only Background adds a dark capsule tab
   6 pt above the window's top edge (below the bottom edge if there's no room, inside the top
   edge for a window that fills the screen): the face, "Morse is working here" and a quiet
   "esc esc to stop". It lights on the first step, follows the window (the window list is read
@@ -156,23 +154,24 @@ stays off its label; a control under 24 pt wide is pointed at in its middle.
   dark and comes back with that window, never moving to another window of the app. A click
   outside the planned window lights the window it lands in. Windows in front of it cover the
   edge, glow and cursor as they cover the window; a tab that would be covered hides.
-- **Drive mode (D, the takeover).** A 3 pt warm edge round each display with a still glow
-  falling inwards, every other window dimmed, and the pill says "Morse has the pointer · move
-  the mouse to take over". Drive's click and drag feedback stays `DriveCursor`.
+- **Drive mode.** Only the working window lights. The pill carries the stop hint.
+  During a physical pointer action, Morse briefly hides a coincident system arrow,
+  restoring it when yielding, waiting or ending, with a 900 ms timeout as a backstop.
+  Movement clears the marks. The pill shows "Waiting for pointer", then "Checking
+  the screen". A new step restores the light. Click, drag, scroll or typing ends the run.
 - **The live peek (C), in Background mode only.** When the lit window is hidden (off screen,
   minimised, on another Space, under half of it visible, or the cursor's spot covered), a card
   opens in the bottom-right corner of that window's display, 16 pt in from the usable edges
   (above the Dock): a live picture of that one window with Morse's cursor drawn on it at 0.65
   of its size, under a header with the face, "Working in <app>" and "esc esc to stop". The card
   is 300 pt wide; the picture fits the window into at most 288 × 196 pt, never enlarged, with
-  the same 2 pt warm edge. It opens after 200 ms hidden (two window-list reads) and closes
+  a 2 pt edge. It opens after 200 ms hidden (two window-list reads) and closes
   after 300 ms back in sight (three), so a window passing behind another doesn't flash it.
   Why there: about a fifth of a 1440 pt display across and under a quarter of a 900 pt one
   high, big enough to see the text being typed, small enough to leave the work alone. The
   bottom-right corner is far from the pill, which sits centred, and below where notifications
   arrive, and it's the last place the eye sweeps to. It shows 15 frames a second and stops
-  the moment the window is back, the run ends or you stop it. It never shows in Drive (the
-  takeover already shows the whole screen), and closes at once while a password field has focus
+  the moment the window is back, the run ends or you stop it. It never shows in Drive, and closes at once while a password field has focus
   or sits in the window. It opens with a 200 ms fade and a grow from 96%, and closes with a
   150 ms fade; with Reduce Motion it only fades; with Increase Contrast or Reduce Transparency
   the card is solid with no shadow. Stills: `do-peek-{light,dark,busy,contrast}.png`.
@@ -181,7 +180,7 @@ stays off its label; a control under 24 pt wide is pointed at in its middle.
 
 - Nothing waits for a drawing: the executor reports each step without waiting, and the cursor
   moves alongside it.
-- Warm ink only for Morse's marks; colors come from `MarkStyle`.
+- Guide keeps its warm ink. The working cursor and window light use neutral tones.
 - The panels take no input. Morse's own pictures leave them out with its other windows. Drive's
   are also kept out of captures, so its click check never mistakes them for a window on top,
   and so is the peek, so a screen share or recording never shows the window it pictures.

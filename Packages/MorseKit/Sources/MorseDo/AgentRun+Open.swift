@@ -70,6 +70,7 @@ extension AgentRun.State {
                 return .asked("I couldn’t open that app. Which app should I use?", choices: [])
             }
             if replies?.finishIfEmpty() != false { return .done(nil) }
+            interruption.record(.open(target))
             remember(QuickCommand.line(target))
             return nil
         }

@@ -12,7 +12,12 @@ final class RunReplies: Sendable {
         var opened = 0
         var lastVerified: String?
         var possibleInput = false
+        var motion: RunPause?
+        var pointerYielded = false
+        var takeover = false
+        var pointerTarget: CuaWindowRef?
         var pause: RunPause?
+        var interrupted: Bool { pause != nil || motion != nil }
         var closed = false
         var stopped = false
         var attempted: String?
@@ -20,11 +25,30 @@ final class RunReplies: Sendable {
     }
     private let state = Mutex(State())
 
+    private let drift: (@MainActor @Sendable () -> Void)?
+
+    init(drift: (@MainActor @Sendable () -> Void)? = nil) { self.drift = drift }
+
+    // A cursor sample can beat the AppKit notification. Block the worker until
+    // the main actor has started the same quiet period as a monitored move.
+    func cursorDrifted() {
+        guard let drift, let hold = moved(onlyIfIdle: true) else { return }
+        Task { @MainActor in
+            drift()
+            hold.resume()
+        }
+    }
+
+    var pointerTarget: CuaWindowRef? {
+        get { state.withLock { $0.pointerTarget } }
+        set { state.withLock { $0.pointerTarget = newValue } }
+    }
+
     var attempted: String? { state.withLock { $0.attempted } }
     /// The attempt and a stop race under the same lock. Only one can win.
     func claimAttempt(app: String) -> Bool {
         state.withLock {
-            guard !$0.stopped, $0.attempted == nil, $0.pending.isEmpty, $0.pause == nil else { return false }
+            guard !$0.stopped, $0.attempted == nil, $0.pending.isEmpty, !$0.interrupted else { return false }
             $0.attempted = app
             return true
         }
@@ -37,8 +61,39 @@ final class RunReplies: Sendable {
         }
     }
 
-    var paused: Bool { state.withLock { $0.pause != nil } }
-    var pending: Bool { state.withLock { !$0.pending.isEmpty || $0.pause != nil } }
+    // Motion invalidates the observation immediately. Keep it latched until the
+    // worker consumes it, even if the pointer went quiet during a slow gate.
+    func moved(onlyIfIdle: Bool = false) -> RunPause? {
+        let next = RunPause()
+        let accepted = state.withLock { state in
+            guard !state.closed, !state.stopped, state.attempted == nil else { return false }
+            if onlyIfIdle, state.motion != nil { return false }
+            state.motion?.resume()
+            state.pointerYielded = true
+            state.motion = next
+            return true
+        }
+        guard accepted else { return nil }
+        stopListening()
+        return next
+    }
+
+    var pointerYielded: Bool { state.withLock { $0.pointerYielded } }
+    func takeOver() { state.withLock { $0.takeover = true } }
+    var displaced: Bool { state.withLock { $0.motion != nil || $0.takeover } }
+
+    func waitForPointer() async throws -> Bool {
+        var yielded = false
+        while let motion = state.withLock({ $0.motion }) {
+            yielded = true
+            try await motion.wait()
+            state.withLock { if $0.motion === motion { $0.motion = nil } }
+        }
+        return yielded
+    }
+
+    var paused: Bool { state.withLock { $0.interrupted } }
+    var pending: Bool { state.withLock { !$0.pending.isEmpty || $0.interrupted } }
 
     func beginPlanning() { state.withLock { $0.planning = true } }
 
@@ -132,7 +187,7 @@ final class RunReplies: Sendable {
         }
         let interrupt = state.withLock {
             $0.reading = reading
-            return !$0.pending.isEmpty || $0.pause != nil
+            return !$0.pending.isEmpty || $0.interrupted
         }
         if interrupt { reading.cancel() }
         return stream
@@ -162,7 +217,7 @@ final class RunReplies: Sendable {
     /// composer keeps the draft. Never acknowledge a reply after committing to finish.
     func finishIfEmpty() -> Bool {
         state.withLock {
-            guard $0.pending.isEmpty, $0.pause == nil else { return false }
+            guard $0.pending.isEmpty, !$0.interrupted else { return false }
             $0.closed = true
             return true
         }

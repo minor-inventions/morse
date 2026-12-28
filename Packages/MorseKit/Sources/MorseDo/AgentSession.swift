@@ -52,10 +52,14 @@ public final class AgentSession {
     /// How long the ending stays up before the session goes idle.
     public static let linger: Duration = .seconds(3)
 
-    private let clock: any Sleeper
+    let clock: any Sleeper
     private let responseClock: any Sleeper
     private var work: Task<Void, Never>?
     private var ending: Task<Void, Never>?
+    @ObservationIgnored var quiet: Task<Void, Never>?
+    @ObservationIgnored var quietUntil = ContinuousClock.now
+    public enum Pointer: Sendable { case waiting, checking }
+    public internal(set) var pointer: Pointer?
     private var disarm: Task<Void, Never>?
     /// The countdown's current second, and whether the action button cut it short.
     var tick: Task<Void, any Error>?
@@ -144,7 +148,10 @@ public final class AgentSession {
         ending?.cancel()
         let id = UUID()
         current = id
-        let replies = RunReplies()
+        let replies = RunReplies { [weak self] in
+            guard self?.runningID == id else { return }
+            self?.pointerMoved()
+        }
         self.replies = replies
         said = nil
         choices = nil
@@ -176,7 +183,9 @@ public final class AgentSession {
                             self.waitingForResponse = true
                         }
                     case .firstText, .replyEnded: clearWait()
-                    case .observed(let seen, _, _, _): observation = seen
+                    case .observed(let seen, _, _, _):
+                        observation = seen
+                        if pointer == .checking, replies.displaced == false { pointer = nil }
                     case .ran(.say(let words), _, _, _):
                         if !isPaused, !words.allSatisfy(\.isWhitespace) { chatProgress = .caption(words) }
                     case .ran(let command, _, _, _):
@@ -235,12 +244,6 @@ public final class AgentSession {
         }
     }
 
-    /// The user clicked or typed while Morse was acting: they have the Mac back.
-    public func takeOver() {
-        guard phase.isRunning else { return }
-        stop("You took over")
-    }
-
     /// Stops the run (and any countdown) and shows why.
     public func stop(_ why: String = "Stopped") {
         guard runningID != nil else { return }
@@ -266,6 +269,8 @@ public final class AgentSession {
     }
 
     private func stopRun() {
+        quiet?.cancel()
+        pointer = nil
         pause = nil
         stoppingID = nil
         current = UUID()
@@ -343,6 +348,8 @@ public final class AgentSession {
     private func finish(_ result: Result<AgentRun.Ending, any Error>, run: UUID) {
         guard current == run else { return }
         work = nil
+        quiet?.cancel()
+        pointer = nil
         pause = nil
         if let app = replies?.attempted { onDeliveryAttempt?(app) }
         replies = nil

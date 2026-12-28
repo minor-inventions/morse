@@ -18,6 +18,8 @@ struct DriveCalls: Sendable {
     }
     /// The modifiers held now, bit for bit as an event made now gets them.
     var flags: @Sendable () -> CGEventFlags = { CGEventSource.flagsState(.hidSystemState) }
+    var topmost: @Sendable (CGPoint) -> CuaWindowRef? = { MacWindows().topmost(at: $0) }
+    var cursor: (@Sendable () -> CGPoint?)?
     /// A stop cuts it short.
     var pause: @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
     /// To the process given, otherwise through the system.
