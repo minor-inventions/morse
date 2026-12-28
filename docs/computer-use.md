@@ -86,6 +86,30 @@ saved planner turn in the typed sample. Broader gains remain unmeasured.
   with `--typed --decider off` for desktop runs. Keep the 210-scenario
   target separate from Swift test method counts.
 
+### Phases 9–12 on 2026-12-28
+
+The combined branches passed 2,384 Swift tests in 390 suites. The
+[coverage manifest](../evals/do/coverage.json) matched all 60 required
+test methods in that run. These counts include scripted fixtures.
+
+- [Workflow revisions](https://github.com/minor-inventions/morse/pull/607)
+  completed 30/30 scripted tasks in each arm. Both opened 90 destinations.
+  Replay reduced planner calls from 30 to zero.
+- [Paused runs](https://github.com/minor-inventions/morse/pull/610)
+  answered progress questions locally. Tests cover changed fields, renewed
+  approval and uncertain writes across interruptions.
+- [Screen reads](https://github.com/minor-inventions/morse/pull/608)
+  check process continuity. Early reads remain debug-only. Focused OCR
+  used 87.8% fewer pixels offscreen. Live accuracy and latency remain open.
+- [Write checks](https://github.com/minor-inventions/morse/pull/611)
+  cover the numbered controls below. The [undo experiment](https://github.com/minor-inventions/morse/pull/609)
+  restores a checkbox only in a disposable test app.
+
+The hidden-page suite passed 8/8 runs with no unrequested changes or
+failures to stop. Repeat with `just do-suite-pages --only list-tick,set-name,set-already,mail-which --runs 2`.
+This exercises the planner and page outcomes. It leaves typed chat, live
+Mac input and tab selection untested.
+
 ### Verification of numbered controls
 
 For plain `type #N` and binary checkbox `press #N`, Morse checks the original
