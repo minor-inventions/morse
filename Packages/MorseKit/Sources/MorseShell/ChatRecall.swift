@@ -53,24 +53,23 @@ public struct ChatRecall: Equatable, Sendable {
         }
         // Only a deliberately wordless date search may include chats without a term match.
         if words.isEmpty { return Self.fitting(pool.prefix(Self.most * 2)) }
-        let wanted = Set(Self.words(words, includeShort: true))
+        let wanted = Array(Set(Self.words(words, includeShort: true)))
         guard !wanted.isEmpty else { return [] }
-        let texts = pool.map {
-            (
-                Set(Self.words($0.text, includeShort: true)),
-                Set(Self.words(($0.answer ?? "").prefix(4000), includeShort: true))
-            )
+        let hits = pool.map { entry in
+            let asked = Self.found(wanted, in: entry.text)
+            // The question counts for more, so the answer only settles the words it lacks.
+            let answered = Self.found(
+                zip(wanted, asked).filter { !$0.1 }.map(\.0), in: String((entry.answer ?? "").prefix(4000)))
+            var rest = answered.makeIterator()
+            return asked.map { $0 ? 1.5 : rest.next() == true ? 1 : 0 }
         }
         var scores = [Double](repeating: 0, count: pool.count)
-        for word in wanted {
-            let hits = texts.map { text in
-                text.0.contains { Self.same($0, word) } ? 1.5 : text.1.contains { Self.same($0, word) } ? 1 : 0
-            }
-            let found = hits.count { $0 > 0 }
+        for word in wanted.indices {
+            let found = hits.count { $0[word] > 0 }
             guard found > 0 else { continue }
             // A word in every chat says little about which one is meant.
             let weight = log(1 + Double(pool.count) / Double(found))
-            for i in scores.indices { scores[i] += hits[i] * weight }
+            for i in scores.indices { scores[i] += hits[i][word] * weight }
         }
         let best = scores.max() ?? 0
         return Self.fitting(
@@ -107,7 +106,14 @@ public struct ChatRecall: Equatable, Sendable {
     }
 
     static func words(_ text: some StringProtocol, includeShort: Bool = false) -> [String] {
-        let text = String(text).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+        split(fold(String(text)), includeShort: includeShort)
+    }
+
+    private static func fold(_ text: String) -> String {
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+    }
+
+    private static func split(_ text: String, includeShort: Bool) -> [String] {
         let tokenizer = NLTokenizer(unit: .word)
         tokenizer.string = text
         return tokenizer.tokens(for: text.startIndex..<text.endIndex).map { String(text[$0]) }
@@ -115,9 +121,38 @@ public struct ChatRecall: Equatable, Sendable {
             .filter { !common.contains($0) }
     }
 
+    /// Which of these words the text has a match for. Splitting text into words is most of a search's
+    /// work, so text that can't match is never split.
+    private static func found(_ wanted: [String], in text: String) -> [Bool] {
+        guard !wanted.isEmpty else { return [] }
+        var text = fold(text)
+        let possible = mayContain(wanted, in: &text)
+        guard possible.contains(true) else { return possible }
+        let words = Set(split(text, includeShort: true))
+        return zip(wanted, possible).map { word, possible in possible && words.contains { same($0, word) } }
+    }
+
+    /// False only when no word in the folded text can be the `same`: a match starts with the same four
+    /// characters, or is the same short word.
+    static func mayContain(_ wanted: [String], in text: inout String) -> [Bool] {
+        text.withUTF8 { text in
+            wanted.map { word in
+                let start = Array(word.utf8.prefix(4))
+                // Other scripts can write one character in several ways.
+                guard start.allSatisfy({ $0 < 128 }) else { return true }
+                return memmem(text.baseAddress, text.count, start, start.count) != nil
+            }
+        }
+    }
+
     /// "servers" finds "server", "planning" finds "planned". Short words must be equal.
     static func same(_ a: String, _ b: String) -> Bool {
         if a == b { return true }
+        // Counting characters is slow, and most words already differ in their first four letters.
+        for (x, y) in zip(a.utf8.prefix(4), b.utf8.prefix(4)) {
+            if x >= 128 || y >= 128 { break }
+            if x != y { return false }
+        }
         let short = min(a.count, b.count)
         guard short >= 4 else { return false }
         return a.commonPrefix(with: b).count >= max(4, short - 2) && abs(a.count - b.count) <= 4

@@ -287,3 +287,27 @@ refuses, so the two go together. `just eval` pastes as many replies as before wi
 accuracy: 11 of 14 and 81.1% on `cleanup.json`, 9 of 12 and 82.4% on `corrections.json`. The
 96 routing requests in `AssistantIntentTests` go where they did. Keeping the instructions takes about
 40 MB while the model is open and about 0.2 s when it opens.
+
+## Stopping a reply the check will refuse
+
+A reply that drops or changes a word is refused, and what was said is pasted. Morse used to find
+that out only once Gemma had written all of it. Now `ReplyWatch` reads the reply as it's written
+and stops Gemma once no ending could pass the check. It uses the check's own reading of words, and
+waits for a word to be settled first: usually the four words after it, which rule out a repeat,
+and the start of a fifth. The pasted text is the same, except that a reply the 4 s limit used to
+cut off can now be refused sooner.
+
+Measured 2026-12-27 on the M4 Pro, a release build, the old and new code taking turns on one open
+model, from the text going to cleanup to the text to paste. Made-up dictations:
+
+| Dictations | Refused | Mean wait, all | Mean wait, refused ones |
+|---|---|---|---|
+| 16 different ones, 50 to 56 words, 5 runs each | 10 | 540 → 359 ms | 540 → 249 ms |
+| 48 clean ones, 45 to 400 words, from 20 repeated sentences, two runs | 32 | 1,644 → 503, 2,022 → 696 ms | 2,075 → 369, 2,519 → 535 ms |
+| 48 with fillers, the same way, two runs | 44 | 1,823 → 341, 1,610 → 293 ms | 1,928 → 314, 1,702 → 265 ms |
+
+Other sessions were using the Mac. Refused includes replies the 4 s limit cut off. No dictation pasted
+different text before and after.
+
+The repo's own sets are short: of 134 prompts the app would send 40 to Gemma as text, and 8 come
+back refused. Only two have 40 words or more. How often real dictations are refused isn't known.

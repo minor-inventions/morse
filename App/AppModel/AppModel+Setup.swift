@@ -130,6 +130,10 @@ extension AppModel {
         if Leftovers.removeAskDebug(defaults: AppDefaults.shared).removed > 0 {
             log.notice("launch: removed the old assistant's debug snapshots")
         }
+        Task.detached(priority: .utility) { [log] in
+            let removed = Leftovers.removePartialDownloads()
+            if removed > 0 { log.notice("launch: removed \(removed, privacy: .public) unfinished model downloads") }
+        }
         guard !removingLeftovers, Leftovers.due(AppDefaults.shared) else { return }
         removingLeftovers = true
         let keys = AppDefaults.providerKeys
