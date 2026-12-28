@@ -413,6 +413,12 @@ A checkmark shows the current model. Pick the mode under **Parakeet Ultra** here
 when it starts transcribing, so switching while you’re still speaking can affect that dictation.
 If another model is in use, Morse saves the mode for the next time you use Ultra.
 
+If your connection drops while Cohere Nano, Gemma 4 E2B or EmbeddingGemma 2 downloads, Morse
+picks the file up where it stopped. If the connection stays down for about ten seconds, or
+goes silent for a minute, the download fails. **Retry**, or **Download** after you quit Morse,
+continues from what arrived. That part waits in macOS’s temporary folder. **Cancel** deletes it,
+and Morse deletes one left for two days when it next opens or downloads a model.
+
 Open the **•••** menu to delete a download or open its source on Hugging Face in your browser.
 Switch away from a model first.
 Apple Intelligence is part of macOS and has no download to remove.
@@ -1476,7 +1482,8 @@ Morse goes online for these purposes:
   policies](https://code.claude.com/docs/en/data-usage) and your provider’s settings.
 - Downloading models: the speech models, Gemma 4 E2B (by itself if cleanup
   still uses Qwen3, which it replaces) and EmbeddingGemma 2 (on request), each from a fixed version on
-  Hugging Face, checked against hashes built into Morse.
+  Hugging Face, checked against hashes built into Morse. After a dropped connection, Morse asks
+  for the rest of the file by position.
 - Cleanup sends text only to the provider you picked. Local cleanup stays on your Mac.
 - For a text answer or a diagram, Morse checks for secure input, a password manager and the kind of
   focused field, and sends nothing if it finds a password. An app too busy to name its field doesn’t
@@ -1604,7 +1611,13 @@ Morse goes online for these purposes:
   the search page the planner picks otherwise (its instructions point it to Google).
 - For OpenRouter, Morse fetches public model and endpoint lists without a key, request
   or screen when you load models and when preparing to use a model. It reuses public routing
-  information for up to a minute. Cleanup applies the same routing rules to OpenRouter’s
+  information for up to a minute. With OpenRouter chosen for cleanup, Morse asks for these lists
+  once a dictation has been recording for a second, unless it still has them. That
+  happens before it knows whether your words need cleanup, so OpenRouter can see your IP address and
+  roughly when you were dictating even if no text follows or you then cancel. Quick taps and dictations
+  under a second skip this early request, as do ones where Morse finds a password field or secure input, practice and
+  replies to a running task. For a dictation, other cleanup providers are contacted only when there is
+  text to clean. Cleanup applies the same routing rules to OpenRouter’s
   global, EU and US addresses under Other, and keeps the chosen address for the transcript.
   If discovery takes more than half a second,
   Cleanup keeps the original transcript and sends no words. OpenRouter forwards each request to an

@@ -49,7 +49,7 @@ private actor AppleText: LocalTextEngine {
     }
 
     func generate(
-        instructions: String, prompt: String, limit: Int, receive: @escaping @Sendable (String) -> Void
+        instructions: String, prompt: String, limit: Int, receive: @escaping @Sendable (String) throws -> Void
     ) async throws {
         try Task.checkCancellation()
         // Consume the empty session once. Even overlapping jobs never share a transcript.
@@ -63,7 +63,7 @@ private actor AppleText: LocalTextEngine {
         #endif
         let result = try await session.respond(to: prompt, options: options)
         try Task.checkCancellation()
-        receive(result.content)
+        try receive(result.content)
     }
 }
 
@@ -110,21 +110,27 @@ struct LocalCleanup: Cleanup {
     func prewarm() async { await engine.prewarm(instructions: instructions) }
 
     func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
-        let result = Mutex("")
+        let result = Mutex((reply: "", watch: ReplyWatch?.none))
         do {
             try await engine.generate(
                 instructions: instructions, prompt: CleanupPrompt.message(text), limit: 512
             ) {
                 piece in
-                let first = result.withLock { reply in
-                    let first = reply.isEmpty
-                    reply += piece
-                    return first
+                let (first, lost) = result.withLock { result -> (Bool, String?) in
+                    let first = result.reply.isEmpty
+                    // Apple Intelligence hands over its whole reply at once, so one piece is never watched.
+                    if !first, result.watch == nil { result.watch = ReplyWatch(said: text, reply: result.reply) }
+                    result.reply += piece
+                    return (first, result.watch?.isLost(adding: piece) == true ? result.reply : nil)
                 }
                 if first { firstText() }
+                if let lost {
+                    refused?(lost)
+                    throw CleanupError.unusable
+                }
             }
             try Task.checkCancellation()
-            let reply = result.withLock { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            let reply = result.withLock { $0.reply.trimmingCharacters(in: .whitespacesAndNewlines) }
             guard CleanupGate.keepsLocalContent(from: text, to: reply) else {
                 refused?(reply)
                 throw CleanupError.unusable

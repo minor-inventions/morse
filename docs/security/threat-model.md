@@ -272,7 +272,12 @@ from `huggingface.co/FluidInference/...` on first use
 only on request) is downloaded by Morse itself (`ModelDownload` in MorseModels),
 five files from `huggingface.co/mlx-community/cohere-transcribe-2.0-nano-8bit` at a pinned
 commit, into `~/Library/Application Support/Morse/Models`. It sends no token and
-no cookies, and follows redirects only to Hugging Face's own hosts (`*.hf.co`). FluidAudio 0.18.4 lists the
+no cookies, and follows redirects only to Hugging Face's own hosts (`*.hf.co`). After a dropped connection it asks
+huggingface.co again for the rest of the file, at most five times without real progress. The part
+that arrived is kept in Morse's own folder inside the user's temporary folder, never in the model's
+folder, and isn't trusted: the finished file gets the same hash check, and one that fails is deleted
+whole. Morse deletes parts older than two days or from a commit it no longer pins
+(`PartialFile.removeStale`). FluidAudio 0.18.4 lists the
 repo's files through the Hugging Face API and checks each downloaded file against the
 SHA-256 (LFS) or Git blob hash that listing gives (`ModelCache.hasMatchingContent` in
 FluidAudio). Morse also pins each repo to one commit and checks every file
@@ -362,7 +367,8 @@ still sent to Hugging Face if set.
   reopened in the same launch, that no file's change time moved, which writing to it or
   resetting its dates always does), but that app could as well change Morse itself.
 
-**What it sends.** One https request per file to Hugging Face, with the user's IP address.
+**What it sends.** One https request per file to Hugging Face, with the user's IP address, and
+another with a byte position each time a dropped file is continued.
 No dictation, no settings.
 
 ## 6. Sparkle, the feed and `morse-releases`
@@ -399,7 +405,12 @@ check.
 **How it works.** With cleanup on, a dictation that needs it is sent to the provider the
 user picked, inside `<transcript>` tags, with a system prompt that says it's not addressed
 to the model (`Packages/MorseKit/Sources/MorseDictation/Cleanup/CleanupPrompt.swift`). The request has
-no tools. The reply can only ever become text that Morse pastes with ⌘V: Morse never runs
+no tools. With OpenRouter chosen for cleanup, Morse loads the public model and endpoint lists a second into a
+recording (`DictationSession.loadListsAhead`) instead of after it, unless it has them from the last
+minute: two `GET`s with no key, text or cookie. That is before Morse knows whether the words need
+cleanup, so OpenRouter can learn roughly when a dictation of a second or more happened even if it never gets
+the text. Password fields and secure input are checked at key-down and again just before the
+request, and block it. The route is still checked when the text is sent. Other cleanup providers get nothing early. The reply can only ever become text that Morse pastes with ⌘V: Morse never runs
 it, opens it, or acts on it.
 
 **Who could inject.** Whoever's words reach the mic (someone in the room, a video playing
@@ -805,7 +816,7 @@ thing that leaves is the cleanup call you turned on.* What leaves today is the l
 | History readable by this user only | Briefly 644 while being written | Fixed |
 | Dictated text never in logs | Holds: `NoTextInLogsTests` covers Morse; FluidAudio's transcript lines are below the level Morse lets through | — |
 | Mic only while asked | Holds: the recorder starts on key-down or tap and stops on release, tap, Esc or two minutes (a do-it take: release, Esc or 30 s) | Assistant requests are transcribed locally. |
-| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. While a do-it request runs, the assistant's model gets the screen's picture, the controls of the app it works in, the request and its steps, and a picked decision model gets a step the rules can't settle, what it acts on and the picture. |
+| Network calls only for models, updates and chosen providers | Morse’s own network code is checked by `scripts/network-guard.sh` and `scripts/guards.sh` | With OpenRouter chosen for cleanup, its public lists load a second into a dictation, without text or key (section 7). Model discovery, ChatGPT sign-in and plan cleanup use the selected connection. While a do-it request runs, the assistant's model gets the screen's picture, the controls of the app it works in, the request and its steps, and a picked decision model gets a step the rules can't settle, what it acts on and the picture. |
 
 Not a breach, but worth saying plainly somewhere users see it: model downloads and update
 checks send the user's IP address to Hugging Face and GitHub, and `learned.txt` keeps

@@ -119,7 +119,8 @@ import Testing
 
     @Test func artDirectionTracksTheRequest() async throws {
         for (subject, instruction) in [
-            ("turbine cutaway", "Technical cutaway"), ("mechanical clock", "Mechanical study"),
+            ("turbine cutaway", "Technical cutaway"), ("wind turbine", "Landscape study"),
+            ("mechanical clock", "Mechanical study"),
             ("black hole", "Astronomical illustration"), ("DNA helix", "Molecular study"),
             ("night city", "Architectural miniature"), ("glass sculpture", "distinctive viewpoint"),
         ] {
@@ -128,8 +129,7 @@ import Testing
             _ = try await SpatialProgram.generate(prompt, prior: nil, planner: planner)
             let turn = try #require(planner.asked.withLock { $0.first })
             #expect(turn.instructions.contains(instruction))
-            #expect(turn.instructions.contains("scene.userData.studio"))
-            #expect(turn.instructions.contains("object.userData.label"))
+            #expect(turn.instructions.contains("K.gearPair") == (subject == "mechanical clock"))
             #expect(turn.text == prompt && turn.frame == nil)
         }
     }

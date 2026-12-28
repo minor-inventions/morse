@@ -165,7 +165,6 @@ struct CalendarConsentTests {
         "write a poem about my meeting tomorrow", "Check my calendar tomorrow. Then email Dana",
     ])
     func notAPlainAsk(_ task: String) {
-        #expect(!CalendarQuestion.asks(task) || CalendarQuestion.line(task, dates: CalendarFixtures.dates) == nil)
         #expect(CalendarQuestion.line(task, dates: CalendarFixtures.dates) == nil)
     }
 

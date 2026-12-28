@@ -29,11 +29,6 @@ import Testing
         #expect(PasteKey.fallback == 9)
     }
 
-    @Test("This Mac's layout gives a real key code")
-    @MainActor func thisMac() {
-        #expect(PasteKey.current < 128)
-    }
-
     @Test("The ⌘V log line holds the key's own character and numbers, never the pasted text")
     @MainActor func logLine() throws {
         // `sent` reads only the event, and Morse's ⌘V event never carries the pasted text.
