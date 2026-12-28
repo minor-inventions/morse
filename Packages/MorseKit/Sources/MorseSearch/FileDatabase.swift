@@ -96,16 +96,39 @@ final class FileDatabase {
         try run("DELETE FROM files WHERE path=?", [path])
     }
 
-    func save(_ item: FileItem, body: String) throws {
+    /// Without a body, the text is still to be read. Its size is stored below zero, so every scan,
+    /// also by an older version, takes the file for a changed one and reads it again.
+    func save(_ item: FileItem, body: String?) throws {
         try remove(item.id)
+        let size = body == nil ? -1 - item.size : item.size
         try run(
             "INSERT INTO files(path,kind,modified,size,used) VALUES(?,?,?,?,?)",
-            [item.id, item.kind, String(item.modified), String(item.size), String(item.used)])
+            [item.id, item.kind, String(item.modified), String(size), String(item.used)])
         // Keep searchable words, without a verbatim document copy or its original word order.
-        let terms = Set(FileQuery.words(body)).sorted().joined(separator: " ")
+        let terms = Self.terms(body ?? "")
         try run(
             "INSERT INTO words(rowid,name,terms) VALUES(last_insert_rowid(),?,?)",
             [item.url.lastPathComponent, terms])
+    }
+
+    private static func terms(_ body: String) -> String {
+        Set(FileQuery.words(body)).sorted().joined(separator: " ")
+    }
+
+    /// Files whose text is still to be read.
+    func unread() throws -> [FileItem] {
+        var items: [FileItem] = []
+        try run("SELECT path,kind,modified,size,used FROM files WHERE size<0") { items.append(FileRow($0).item) }
+        return items
+    }
+
+    func saveText(_ body: String, for item: FileItem) throws {
+        try transaction {
+            try run(
+                "UPDATE words SET terms=?1 WHERE rowid=(SELECT rowid FROM files WHERE path=?2)",
+                [Self.terms(body), item.id])
+            try run("UPDATE files SET size=?1 WHERE path=?2", [String(item.size), item.id])
+        }
     }
 
     func revision() throws -> String? {
@@ -219,7 +242,7 @@ final class FileDatabase {
             bounds = [root.path, root.path + "/", root.path + "0"]
         }
         try run(sql, bounds) {
-            visit(FileRow($0).item, sqlite3_column_int($0, 5) != 0)
+            visit(FileRow($0, storedSize: true).item, sqlite3_column_int($0, 5) != 0)
         }
     }
 

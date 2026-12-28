@@ -43,6 +43,7 @@
             var call = calls.stream.makeAsyncIterator()
             await call.next()
             try store.write("Docs/New/Note.md", "marigold")
+            try ImageFixture.message.write("Docs/New/Screenshot.png", in: store)
             files.changed([docs])
             turns.continuation.yield()
             await call.next()
@@ -50,7 +51,8 @@
             guard case .embedding = files.status else { Issue.record("still embedding: \(files.status)"); return }
             turns.continuation.finish()
             await files.wait()
-            #expect(files.status == .ready(84))
+            #expect(files.status == .ready(85))
+            #expect(try await files.search("payment declined", byMeaning: false).count == 1, "read before ready")
             let texts = embedded.withLock { $0 }
             #expect(Set(texts).count == texts.count)
             #expect(texts.last == "Note.md document marigold", "what was found first goes first")

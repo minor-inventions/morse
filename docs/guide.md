@@ -1075,6 +1075,7 @@ times, last use when available from macOS and recent files inside a project.
 Apple Vision reads words on saved screenshots locally, even without downloading
 EmbeddingGemma 2. Morse recognizes screenshots by their macOS marker, a name
 starting with Screenshot or Screen Shot, or a parent folder named Screenshots.
+File names are searchable first. The words on screenshots follow, one screenshot at a time.
 With EmbeddingGemma 2, describe what you see, like “find a picture of a red bicycle”.
 Results show small previews. Morse searches image files in your chosen folders,
 including JPEG, PNG, HEIC and WebP. Images in folders over 32 MiB or 100 megapixels

@@ -164,6 +164,10 @@ extension FileIndex {
             #endif
         }
         let total = backlog.waiting.total
+        // Screenshots saved meanwhile.
+        if try await !readScreenshots(scope, db, report: { await report(.scanning(total)) }) {
+            backlog.waiting.unavailable = true
+        }
         await report(backlog.waiting.unavailable ? .incomplete(total) : .ready(total))
     }
 }

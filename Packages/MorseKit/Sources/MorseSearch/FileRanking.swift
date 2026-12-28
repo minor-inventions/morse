@@ -42,12 +42,14 @@ struct FileRow {
 }
 
 extension FileRow {
-    /// Reads path, kind, modified, size and used from the first five columns.
-    init(_ s: OpaquePointer) {
+    /// Reads path, kind, modified, size and used from the first five columns. The stored size of an
+    /// unread file matches nothing on disk. Only a scan wants to see that.
+    init(_ s: OpaquePointer, storedSize: Bool = false) {
         id = String(cString: sqlite3_column_text(s, 0))
         kind = String(cString: sqlite3_column_text(s, 1))
         modified = sqlite3_column_double(s, 2)
-        size = Int(sqlite3_column_int64(s, 3))
+        let stored = Int(sqlite3_column_int64(s, 3))
+        size = storedSize || stored >= 0 ? stored : -1 - stored
         used = sqlite3_column_double(s, 4)
         isPhoto = id.utf8.starts(with: "morse-photo:".utf8)
     }
