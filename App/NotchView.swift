@@ -28,23 +28,28 @@ struct NotchView: View {
             face, housing.presented(fullScreen: false, out: out), card: model.cardHeight, agents: agentLines)
         let mark = NotchMark.Shape(face, progress: model.progress)
         let motion = motion(face), scene = Lit.Scene(mood: PillMood(face), light: light)
+        let edge = UnevenRoundedRectangle(
+            bottomLeadingRadius: form.corner, bottomTrailingRadius: form.corner, style: .continuous)
         ZStack(alignment: .top) {
             Heard(model: model) { NotchGlass(form: form, scene: scene, sound: $0, motion: motion) }
             NotchWords(face: face, model: model, camera: camera, width: form.width)
                 .frame(width: form.width, height: form.height - form.apron)
                 .frame(height: form.height, alignment: .top)
-                .clipShape(
-                    UnevenRoundedRectangle(
-                        bottomLeadingRadius: form.corner, bottomTrailingRadius: form.corner, style: .continuous)
+                .clipShape(edge)
+                .animation(motion, value: form)
+            // Inside the black, like the words: as it shrinks away nothing of him is left on the desktop.
+            ZStack(alignment: .top) {
+                NotchMark(shape: mark, idle: face == .resting || face == .offer, model: model)
+                    .offset(x: beside(face) ? -camera.width / 2 - (form.width < strip ? 14 : 24) : -40, y: middle)
+                    .opacity(beside(face) ? 1 : 0)
+                    .animation(motion, value: beside(face))
+                NotchCompanion(
+                    face: face, progress: model.progress, camera: camera, middle: middle, out: out, model: model
                 )
                 .animation(motion, value: form)
-            NotchMark(shape: mark, idle: face == .resting || face == .offer, model: model)
-                .offset(x: beside(face) ? -camera.width / 2 - (form.width < strip ? 14 : 24) : -40, y: middle)
-                .opacity(beside(face) ? 1 : 0)
-                .animation(motion, value: beside(face))
-            NotchCompanion(
-                face: face, progress: model.progress, camera: camera, middle: middle, out: out, model: model
-            )
+            }
+            .frame(width: form.width, height: form.height, alignment: .top)
+            .clipShape(edge)
             .animation(motion, value: form)
             if face == .handsFree(finish: true) {
                 Image(systemName: "stop.fill").font(Look.caption).litInk(.ready, else: .black)
@@ -182,6 +187,8 @@ private struct NotchCompanion: View {
                     .allowsHitTesting(false)
             }
             .animation(nil, value: resting)
+            // Or his place takes that `nil` too, and he jumps behind the camera instead of sliding.
+            .geometryGroup()
             .offset(x: at.x, y: at.y)
             .opacity(hidden ? 0 : 1)
             .accessibilityHidden(true)
