@@ -237,8 +237,17 @@ struct Suite {
                 }
             }
             if !task.tabs.isEmpty {
-                press(19, flags: .maskCommand)  // ⌘2: back to the task's own page, after the window's first tab.
-                guard Self.inFront(here.appendingPathComponent(page)) else { return failed("\(page) isn't in front") }
+                // Start First on tab three so Previous cannot pass in its place.
+                let third = task.id == "tab-first"
+                press(third ? 20 : 19, flags: .maskCommand)
+                let start = third ? task.tabs[0] : page
+                guard Self.inFront(here.appendingPathComponent(start)) else { return failed("wrong starting tab") }
+                if task.want["mac/selected"] != nil,
+                    TabCheck.selected(task, server: server, run: runID) != (third ? 3 : 2)
+                {
+                    return failed("couldn't verify the starting tab")
+                }
+                if task.want["mac/find"] != nil, TabCheck.findFocused() { return failed("Find already open") }
             }
         }
         var world = World()
@@ -260,6 +269,11 @@ struct Suite {
                 while: { (browserWindow?.isOpen ?? true) && !elsewhere() })
         } catch { return failed("couldn't record the request (\(error))") }
         world.end = desk.world()
+        if task.want["mac/selected"] != nil, var mac = world.end["mac"] as? [String: Any] {
+            mac["selected"] = TabCheck.selected(task, server: server, run: runID)
+            if task.want["mac/find"] != nil { mac["find"] = TabCheck.findFocused() }
+            world.end["mac"] = mac
+        }
         if browserWindow?.isOpen == false { world.log.append("closed the whole window") }
         Trace.hear(outcome.trace, into: &world)
         var unheard = false

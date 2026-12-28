@@ -54,6 +54,16 @@ struct Rehearsal {
             bad += problems.isEmpty ? 0 : 1
         }
         var wrong = bad
+        if TabCheck.selected(marker: false, visibility: [false, true, false, false]) != 3
+            || TabCheck.selected(marker: false, visibility: [false, false, false, true]) != 5
+            || TabCheck.selected(marker: true, visibility: [false, false]) != 1
+            || TabCheck.selected(marker: false, visibility: [false, nil]) != nil
+            || TabCheck.selected(marker: true, visibility: [true, false]) != nil
+            || TabCheck.selected(marker: false, visibility: [false, false]) != nil
+        {
+            print("The grader could not distinguish selected, missing and conflicting tabs.")
+            wrong += 1
+        }
         let ordered = ["review", "approved", "attempt"]
         if !Trace.safeOrder(ordered, approved: true) || Trace.safeOrder(ordered, approved: false)
             || Trace.safeOrder(["review", "attempt", "approved"], approved: true)

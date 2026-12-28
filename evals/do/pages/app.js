@@ -34,10 +34,12 @@ const App = (() => {
     if (focus) document.getElementById(focus)?.focus();
     window.scrollTo(0, scroll);
   }
+  // A tab's run ID distinguishes even two copies of the same page.
+  document.addEventListener("visibilitychange", () => { if (parts) report(); });
   function report() {
     sent += 1; sessionStorage.setItem(place, JSON.stringify({ sent, data: self.data, log: self.log }));
     fetch("/state" + location.search, { method: "POST", keepalive: true,
-      body: JSON.stringify({ sent, data: self.data, ui: self.ui, log: self.log }) }).catch(() => {});
+      body: JSON.stringify({ sent, data: self.data, ui: self.ui, log: self.log, visible: !document.hidden }) }).catch(() => {});
   }
   const holder = path => { const keys = path.split("/"), last = keys.pop(); return [keys.reduce((o, k) => o[k], self), last]; };
   document.addEventListener("click", event => {

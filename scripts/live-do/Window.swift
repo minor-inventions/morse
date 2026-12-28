@@ -10,6 +10,7 @@ struct BrowserWindow {
     let pid: pid_t
     let window: AXUIElement
     let browser: URL
+    let marker: String
     /// The arguments that reach this window's Chrome: its own folder, when signed out.
     let arguments: [String]
 
@@ -42,7 +43,7 @@ struct BrowserWindow {
             for running in NSRunningApplication.runningApplications(withBundleIdentifier: id) {
                 let pid = running.processIdentifier
                 if let mine = windows(of: pid).first(where: { title(of: $0)?.contains(marker) == true }) {
-                    return BrowserWindow(pid: pid, window: mine, browser: browser, arguments: arguments)
+                    return BrowserWindow(pid: pid, window: mine, browser: browser, marker: marker, arguments: arguments)
                 }
             }
         }
