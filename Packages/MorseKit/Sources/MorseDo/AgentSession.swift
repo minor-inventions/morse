@@ -67,7 +67,6 @@ public final class AgentSession {
     var replies: RunReplies?
     var pause: RunPause?
     public var isPaused: Bool { pause != nil }
-    var actions = 0
     var acceptsCorrections = false
 
     /// Bind the draft to the run it was started in, including while dictation finishes.
@@ -159,7 +158,8 @@ public final class AgentSession {
             say: { [weak self] text in Task { @MainActor in self?.heard(text, run: id) } },
             show: { [weak self] pointing in Task { @MainActor in self?.shown(pointing, run: id) } })
         let run = make(hooks)
-        acceptsCorrections = run.planner != nil
+        acceptsCorrections = run.planner != nil && run.workflow == nil
+        if let workflow = run.workflow { replies.beginWorkflow(workflow) }
         let (events, sink) = AsyncStream<AgentRun.Event>.makeStream()
         work = Task { [weak self] in
             let reader = Task { @MainActor [weak self] in
@@ -183,7 +183,6 @@ public final class AgentSession {
                         if firstAction == nil, Self.acts(command) { firstAction = clock.now - released }
                         if case .done = command { continue }
                         if case .ask = command { continue }
-                        if Self.acts(command) { actions += 1 }
                         completed(command, on: observation)
                     default: break
                     }
@@ -268,7 +267,6 @@ public final class AgentSession {
 
     private func stopRun() {
         pause = nil
-        actions = 0
         stoppingID = nil
         current = UUID()
         if let app = replies?.stop() { onDeliveryAttempt?(app) }

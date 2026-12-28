@@ -722,15 +722,22 @@ Click a numeric column heading to compare values with bars when the values share
 Code and example output come from the model. Displaying a code block never runs it.
 Morse asks before opening a web link in a formatted answer.
 
-**Pause a planned task.** In Background mode, once Morse has looked at the
-window and started planning, type **pause** in the running task’s message field.
-An action already underway can finish. Morse drops the rest of the plan and any
-pending approval, closes the window preview and waits without taking more looks.
-Type **status** for a local count of completed screen actions. Other requests
-stay in the field while paused. Type **stop** to discard the paused task.
+**Pause a task.** In Background mode, type **pause** in the running task’s
+message field during a saved workflow or once Morse has started planning.
+An action already underway can finish. Morse drops any pending approval,
+closes the window preview and waits. Type **what’s left?** or **status**.
+Morse answers from memory without a model call, screen read or input.
 
-Type **resume** to take a fresh look and plan from the steps already taken.
-Morse checks the app, process, window number, title and bounds. A changed or
+- For a workflow, Morse lists the destinations macOS confirmed opening and
+  those still unconfirmed. This doesn’t verify that a page loaded. The search
+  query stays out of the summary. **Resume** continues with the next destination
+  after a fresh privacy check.
+- For an open-ended task, Morse reports the last step it could verify, if any.
+  The remaining steps are unknown. **Resume** takes a fresh look and replans.
+
+Other requests stay in the field while paused. Type **stop** to discard the task.
+When replanning after a pause, Morse checks the app, process, window number,
+title, bounds and visible editable controls. A changed field, a changed or
 unidentifiable window or an uncertain input ends the task. This check can’t
 distinguish two pages with the same title in the same window. Morse asks before
 repeating a kind of action it already took, even if the next click or edit

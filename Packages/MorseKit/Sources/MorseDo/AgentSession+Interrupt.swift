@@ -3,7 +3,7 @@ import Foundation
 extension AgentSession {
     /// Intercept only replies bound to a running computer task. Nil leaves ordinary routing alone.
     public func interrupt(_ text: String, to id: UUID) -> Bool? {
-        guard runningID == id, acceptsCorrections, let replies else { return nil }
+        guard runningID == id, let replies, acceptsCorrections || replies.isWorkflow else { return nil }
         let command = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if let pause {
             switch command {
@@ -13,8 +13,8 @@ extension AgentSession {
                 phase = .thinking("Resuming")
                 pause.resume()
             case "stop", "cancel": stop()
-            case "status", "status?":
-                chatProgress = .caption("Paused · Actions completed: \(actions). Type resume or stop.")
+            case "status", "status?", "what's left", "what's left?", "what’s left", "what’s left?":
+                chatProgress = .caption("Paused · \(replies.summary) Type resume or stop.")
             case "pause": break
             default: return false
             }
@@ -28,7 +28,7 @@ extension AgentSession {
         reviewWait = nil
         clearWait()
         said = nil
-        chatProgress = .caption("Paused · Type status, resume or stop.")
+        chatProgress = .caption("Paused · Type “what’s left?”, resume or stop.")
         phase = .acting("Paused")
         return true
     }
@@ -45,6 +45,7 @@ extension AgentSession {
         guard replies.submit(text) else { return false }
         tick?.cancel()
         reviewWait?.timer.cancel()
+        reviewWait = nil
         clearWait()
         chatProgress = nil
         said = nil

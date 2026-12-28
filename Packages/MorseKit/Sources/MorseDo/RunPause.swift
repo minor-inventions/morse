@@ -1,4 +1,5 @@
 import Foundation
+import MorseContext
 
 /// A one-shot wakeup. Finishing before the worker reaches the boundary is safe.
 final class RunPause: Sendable {
@@ -33,12 +34,19 @@ struct ResumeGuard {
 
     private var ran = Set<Input>()
     private var blocked = Set<Input>()
-    private var uncertain = false
+    private(set) var uncertain = false
+    private var controls: [AppControl] = []
+
     private var target: CuaWindowRef?
     private var title: String?
     private var app: String?
 
+    private func editableFields(_ controls: [AppControl]) -> [AppControl] {
+        controls.filter { SafetyGate.textRoles.contains(AppControls.role(named: $0.role)) }
+    }
+
     mutating func observed(_ sight: Sight) {
+        controls = sight.controls
         target = sight.resumeWindow
         title = sight.window
         app = sight.app
@@ -51,7 +59,8 @@ struct ResumeGuard {
 
     mutating func resume(on sight: Sight) -> Bool {
         guard !uncertain, let target, !target.isPrivate, target == sight.resumeWindow,
-            target.pid == sight.pid, app != nil, app == sight.app, title == sight.window
+            target.pid == sight.pid, app != nil, app == sight.app, title == sight.window,
+            editableFields(controls) == editableFields(sight.controls)
         else { return false }
         blocked = ran
         return true

@@ -44,23 +44,12 @@ public struct Workflow: Sendable, Equatable {
 
     public struct Replay: Sendable {
         package let receipt = Receipt()
-        fileprivate let targets: [OpenTarget]
+        let targets: [OpenTarget]
 
         // The normal open event carries the full URL into diagnostics. Emit no command lines here.
         func perform(in run: AgentRun) async throws -> AgentRun.Ending {
             guard !run.executor.answersOnly else { throw AgentError.stopped }
-            for target in targets {
-                try GatedExecutor.stillWanted()
-                try await run.observer.check()
-                try GatedExecutor.stillWanted()
-                _ = try await QuickCommand.$opening.withValue(true) {
-                    try await Workflow.$replaying.withValue(true) {
-                        try await run.executor.perform(.open(target), on: Sight(app: nil))
-                    }
-                }
-                if run.executor.isLive { await run.observer.follow(target) }
-            }
-            try GatedExecutor.stillWanted()
+            try await openDestinations(in: run)
             if run.executor.isLive { receipt.opened.withLock { $0 = true } }
             return .asked(
                 "Workflow finished. Opened \(targets.count) destination\(targets.count == 1 ? "" : "s").", choices: [])

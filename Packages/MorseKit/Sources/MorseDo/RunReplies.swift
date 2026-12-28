@@ -8,6 +8,10 @@ final class RunReplies: Sendable {
     private struct State {
         var pending: [String] = []
         var planning = false
+        var destinations: [String]?
+        var opened = 0
+        var lastVerified: String?
+        var possibleInput = false
         var pause: RunPause?
         var closed = false
         var stopped = false
@@ -38,10 +42,50 @@ final class RunReplies: Sendable {
 
     func beginPlanning() { state.withLock { $0.planning = true } }
 
+    var isWorkflow: Bool { state.withLock { $0.destinations != nil } }
+
+    func beginWorkflow(_ workflow: Workflow.Replay) {
+        let names = workflow.targets.map { target in
+            if case .app(let name) = target { return name }
+            return "web search"
+        }
+        state.withLock { $0.destinations = names }
+    }
+
+    func openedDestination() { state.withLock { $0.opened += 1 } }
+
+    func verified(_ command: AgentCommand) {
+        let step: String
+        if case .typeInto(let number, _) = command {
+            step = "text entered in field #\(number)"
+        } else {
+            step = command.verb
+        }
+        state.withLock { $0.lastVerified = step }
+    }
+
+    func possibleInput() { state.withLock { $0.possibleInput = true } }
+
+    var summary: String {
+        state.withLock { state in
+            if let names = state.destinations {
+                let opened = names.prefix(state.opened).joined(separator: ", ")
+                let left = names.dropFirst(state.opened).joined(separator: ", ")
+                return
+                    "Opened: \(opened.isEmpty ? "none" : opened). Still unconfirmed: \(left.isEmpty ? "none" : left)."
+            }
+            let last = state.lastVerified.map { "Last verified: \($0)." } ?? "No step verified yet."
+            let warning = state.possibleInput ? " An action may have happened." : ""
+            return last + warning + " Remaining steps unknown."
+        }
+    }
+
     func pause() -> RunPause? {
         let pause = RunPause()
         let accepted = state.withLock { state in
-            guard state.planning, !state.closed, !state.stopped, state.pause == nil else { return false }
+            guard state.planning || state.destinations != nil, !state.closed, !state.stopped, state.pause == nil else {
+                return false
+            }
             state.pause = pause
             return true
         }
@@ -59,7 +103,9 @@ final class RunReplies: Sendable {
 
     func submit(_ text: String) -> Bool {
         let (accepted, reading) = state.withLock { state -> (Bool, Task<Void, Never>?) in
-            guard !state.closed else { return (false, nil) }
+            guard !state.closed, !state.stopped, state.pause == nil, state.destinations == nil else {
+                return (false, nil)
+            }
             state.pending.append(text)
             return (true, state.reading)
         }
