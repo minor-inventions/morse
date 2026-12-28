@@ -112,6 +112,13 @@ Test restart, forget, private chat and history clearing. Keep the existing
 without replay. When baseline calls are zero, report absolute calls and
 compare steps instead. If replay adds no value, stop expanding the grammar.
 
+`WorkflowTests.matchedRevisedSearchReplay` exercises 15 queries before and
+after revising GitHub to YouTube. Both the scripted planner and replay
+completed 30/30 dry runs with the expected destinations and decoded queries.
+Each used 90 opens. Planner calls fell from 30 to zero. These counts exclude
+teaching and review. The script supplies correct plans and checks commands
+without opening a browser, so live completion remains unmeasured here.
+
 ### 10 · Keep control during a task
 
 [BUADive](https://github.com/AliSharjeell/BUADive/blob/main/crates/buadive-agent/src/agenda.rs)

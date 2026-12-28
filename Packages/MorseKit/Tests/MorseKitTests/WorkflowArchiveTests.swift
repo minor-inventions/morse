@@ -133,3 +133,64 @@ extension WorkflowArchiveTests {
         #expect(message("show study").contains("No such"))
     }
 }
+
+extension WorkflowArchiveTests {
+    @Test func revisedSearchAcrossRestarts() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var library = WorkflowLibrary(folder: folder)
+        func message(_ command: String) -> String {
+            guard case .message(let text) = library.handle("/workflow " + command, keepHistory: true) else {
+                Issue.record("Unexpected execution")
+                return ""
+            }
+            return text
+        }
+        let file = folder.appendingPathComponent("workflows.json")
+        _ = message("teach study open Notes search github")
+        _ = message("save study")
+        try await run(&library, query: "private-original")
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        _ = message("remember study")
+        _ = message("confirm study")
+        let original = try Data(contentsOf: file)
+        let revision = "revise study open Notes search youtube"
+        for command in [revision, "revise study open Notes search github", revision] {
+            _ = message(command)
+            _ = message("save study")
+            #expect(message("remember study").contains("Run study"))
+        }
+        try await run(&library, query: "private-success")
+        do {
+            try await run(&library, query: "private-failure", fail: true)
+            Issue.record("Failed replay returned normally")
+        } catch is StepRefusal {}
+        #expect(message("remember study").contains("Run study"))
+        #expect(message("run study").contains("Supply"))
+        #expect(try Data(contentsOf: file) == original)
+        try await run(&library, query: "private-retry /workflow forget study")
+        let review = message("remember study")
+        #expect(review.contains("https://github.com/search?q={QUERY}"))
+        #expect(review.contains("https://www.youtube.com/results?search_query={QUERY}"))
+        #expect(!review.contains("private-"))
+        #expect(try Data(contentsOf: file) == original)
+        _ = message("confirm study")
+        #expect(try !String(contentsOf: file, encoding: .utf8).contains("private-"))
+        library = WorkflowLibrary(folder: folder)
+        #expect(message("run study fresh").contains("No such"))
+        #expect(message("load study").contains("youtube"))
+        #expect(message("run study").contains("Supply"))
+        #expect(message("restore study").contains("github"))
+        #expect(message("remember study").contains("Run study"))
+        library = WorkflowLibrary(folder: folder)
+        #expect(message("load study").contains("github"))
+        #expect(message("forget study").contains("Forgot"))
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        library = WorkflowLibrary(folder: folder)
+        #expect(message("load study").contains("No such"))
+        try WorkflowArchive(url: file).remember(first, named: "study", replacing: nil)
+        _ = message("load study")
+        try library.clear()
+        #expect(message("show study").contains("No such"))
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+}

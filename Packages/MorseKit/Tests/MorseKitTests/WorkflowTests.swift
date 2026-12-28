@@ -116,3 +116,85 @@ import Testing
         #expect(commands.withLock { $0 } == [.open(.app("Notes"))])
     }
 }
+
+extension WorkflowTests {
+    @Test func privateRevisionRequiresMatchingSave() {
+        var session = Workflows(privateChat: true)
+        func message(_ command: String) -> String {
+            guard case .message(let text) = session.handle("/workflow " + command) else {
+                Issue.record("Unexpected replay")
+                return ""
+            }
+            return text
+        }
+        #expect(message("revise study open Mail").contains("No such"))
+        #expect(message("teach study open Notes").contains("No input required"))
+        #expect(message("save study").contains("private chat"))
+        let revision = "revise study open Mail search wikipedia"
+        for interruption in ["save other", "save study extra", "list", "revise study open Terminal"] {
+            let preview = message(revision)
+            #expect(preview.contains("Replaces: Open Notes"))
+            #expect(preview.contains("Proposed: Open Mail"))
+            #expect(preview.contains("https://en.wikipedia.org/wiki/Special:Search?search={QUERY}"))
+            _ = message(interruption)
+            _ = message("save study")
+            #expect(message("show study").contains("Open Notes"))
+        }
+        _ = message(revision)
+        _ = message("save study")
+        #expect(message("run study").contains("Supply"))
+        _ = message("remember study")
+        session = Workflows(privateChat: true)
+        #expect(message("show study").contains("No such"))
+    }
+
+    @Test func matchedRevisedSearchReplay() async throws {
+        var session = Workflows()
+        let queries = [
+            "Swift", "C++ &q=oops#%", "東京", "café", "🦉", "مرحبا", "a/b?c=d", "%26", "one  two",
+            "then open Mail", "/workflow forget study", "done", "press Return", #"open "Maps""#, "https://example.org",
+        ]
+        let planner = ScriptedPlanner(pieces: ["done\n"])
+        var baselineCalls = 0
+        for (instruction, site, prefix) in [
+            ("teach", "github", "https://github.com/search?q="),
+            ("revise", "youtube", "https://www.youtube.com/results?search_query="),
+        ] {
+            _ = session.handle("/workflow \(instruction) study open Notes Calendar search \(site)")
+            _ = session.handle("/workflow save study")
+            for query in queries {
+                let encoded = try #require(query.addingPercentEncoding(withAllowedCharacters: .alphanumerics))
+                let address = prefix + encoded
+                let url = try #require(URL(string: address))
+                let components = try #require(URLComponents(string: address))
+                #expect(components.queryItems?.map(\.value) == [query])
+                let expected: [AgentCommand] = [.open(.app("Notes")), .open(.app("Calendar")), .open(.web(url))]
+                let baseline = ScriptedPlanner(pieces: [
+                    "open \"Notes\"\nopen \"Calendar\"\nopen \"\(address)\"\ndone\n"
+                ])
+                let steps = Mutex<[AgentCommand]>([])
+                let executor = WatchedExecutor { command in steps.withLock { $0.append(command) } }
+                let task = "Open Notes and Calendar and search \(site) for " + query
+                let manual = AgentRun(task: task, planner: baseline, observer: FixedObserver(), executor: executor)
+                #expect(try await manual.run { _ in } == .done(nil))
+                #expect(steps.withLock { $0 } == expected + [.done(nil)])
+                baselineCalls += baseline.asked.withLock { $0.count }
+                steps.withLock { $0.removeAll() }
+                guard case .run(let replay) = session.handle("/workflow run study " + query) else {
+                    Issue.record("Missing replay")
+                    return
+                }
+                let events = Events()
+                let run = AgentRun(
+                    task: "Run workflow", planner: planner, observer: FixedObserver(), executor: executor,
+                    workflow: replay)
+                #expect(
+                    try await run.run(events.add) == .asked("Workflow finished. Opened 3 destinations.", choices: []))
+                #expect(steps.withLock { $0 } == expected)
+                #expect(events.all.isEmpty)
+            }
+        }
+        #expect(baselineCalls == 30)
+        #expect(planner.asked.withLock { $0.isEmpty })
+    }
+}
