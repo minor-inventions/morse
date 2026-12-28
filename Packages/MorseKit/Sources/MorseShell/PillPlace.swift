@@ -21,7 +21,7 @@ public enum PillPosition: String, CaseIterable, Sendable {
     public var note: String {
         switch self {
         case .automatic: "In the notch on screens that have one, at the bottom on others."
-        case .top: "In the notch on screens that have one, just below the menu bar on others."
+        case .top: "In the notch, or a notch he draws on screens without one. He slides out when your pointer is close."
         case .bottom: "At the bottom of every screen."
         }
     }
