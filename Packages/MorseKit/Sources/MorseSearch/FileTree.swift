@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 #if os(macOS)
     import AppKit
@@ -145,46 +146,23 @@ enum FileTree {
         return 0
     }
 
-    /// One request to Spotlight for many files. Asking for each file alone dominates a scan.
+    /// Dates for many files, asking Spotlight about four at a time. Mostly this waits for its answers.
+    /// MDItemsCopyAttributes is faster, but crashes the app if a file is deleted at the wrong moment.
     static func used(_ urls: [URL]) -> [Double] {
         #if os(macOS)
-            return autoreleasepool {
-                let items = urls.isEmpty ? nil : MDItemsCreateWithURLs(nil, urls as CFArray) as? [Any]
-                guard let items, items.count == urls.count else { return urls.map { used($0) } }
-                // A deleted file, or one on a drive without Spotlight, is null here. Passing
-                // that null on to MDItemsCopyAttributes crashes the app.
-                let known = urls.indices.filter { !(items[$0] is NSNull) }
-                let rows =
-                    known.isEmpty
-                    ? nil : MDItemsCopyAttributes(known.map { items[$0] } as CFArray, [kMDItemLastUsedDate] as CFArray)
-                let dates = used(known.map { urls[$0] }, rows: rows as? [Any])
-                let found = Dictionary(uniqueKeysWithValues: zip(known, dates))
-                return urls.indices.map { found[$0] ?? used(urls[$0]) }
+            let dates = Mutex([Double](repeating: 0, count: urls.count))
+            let workers = min(4, urls.count)
+            DispatchQueue.concurrentPerform(iterations: workers) { worker in
+                for n in stride(from: worker, to: urls.count, by: workers) {
+                    let date = autoreleasepool { used(urls[n]) }
+                    dates.withLock { $0[n] = date }
+                }
             }
+            return dates.withLock { $0 }
         #else
             return urls.map { used($0) }
         #endif
     }
-
-    #if os(macOS)
-        /// The header promises an array per file; macOS 26 returns a dictionary, without the key when there
-        /// is no date. Anything else, such as null for a file Spotlight can't read, is asked for alone.
-        static func used(_ urls: [URL], rows: [Any]?, alone: (URL) -> Double = { used($0) }) -> [Double] {
-            guard let rows, rows.count == urls.count else { return urls.map(alone) }
-            return zip(urls, rows).map { url, row in
-                let value: Any?
-                if let row = row as? [String: Any] {
-                    value = row[kMDItemLastUsedDate as String]
-                } else if let row = row as? [Any], row.count == 1 {
-                    value = row[0]
-                } else {
-                    return alone(url)
-                }
-                if value == nil || value is NSNull { return 0 }
-                return (value as? Date)?.timeIntervalSince1970 ?? alone(url)
-            }
-        }
-    #endif
 
     static func item(_ url: URL, _ values: URLResourceValues, used date: Double? = nil) -> FileItem {
         let kind: String
@@ -239,7 +217,7 @@ enum FileTree {
 }
 
 /// The allowed items in one folder tree, parents first. Reads ahead in batches, so Spotlight
-/// answers for many files at once.
+/// can answer for several files at once.
 struct FileWalk {
     private let root: URL
     private let files: FileManager.DirectoryEnumerator
