@@ -121,8 +121,8 @@ struct PillView: View {
         guard face == model.stage.face else { return }
         model.drawn = new
         guard face != .compose, size != new else { return }
-        // The very first size has nothing to grow from.
-        withAnimation(size == .zero || model.reduceOverride ?? reduceMotion ? nil : model.motion.shape?.animation) { size = new }
+        let still = size == .zero || (model.reduceOverride ?? reduceMotion)  // the first has nothing to grow from
+        withAnimation(still ? nil : model.motion.shape?.animation) { size = new }
     }
 }
 
