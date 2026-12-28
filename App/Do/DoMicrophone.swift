@@ -95,11 +95,13 @@ final class DoMicrophone {
         stopListening()
         capture = nil
         queue.async { [weak self] in
-            let audio = recorder.stopRecording()
-            Task { @MainActor [weak self] in
-                guard let self, generation == id else { return }
-                final = Task { [weak self] in
-                    await self?.transcribe(audio, engine: engine, words: words, report: report, id: id)
+            // The mic is closed when the audio arrives; this take's audio engine is freed after.
+            recorder.stopRecording { audio in
+                Task { @MainActor [weak self] in
+                    guard let self, generation == id else { return }
+                    final = Task { [weak self] in
+                        await self?.transcribe(audio, engine: engine, words: words, report: report, id: id)
+                    }
                 }
             }
         }

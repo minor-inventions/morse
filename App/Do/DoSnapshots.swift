@@ -45,6 +45,9 @@
             model.assistant.brain = .off
             try? await Task.sleep(for: .milliseconds(600))
             save(window, to: folder.appendingPathComponent("assistant-off\(look).png"))
+            model.assistant.brain = .macCommands
+            try? await Task.sleep(for: .milliseconds(600))
+            save(window, to: folder.appendingPathComponent("assistant-mac\(look).png"))
         }
     }
 

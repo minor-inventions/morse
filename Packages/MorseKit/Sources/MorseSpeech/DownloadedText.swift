@@ -172,7 +172,7 @@ public actor DownloadedText: LocalTextEngine {
     }
 
     public func generate(
-        instructions: String, prompt: String, limit: Int, receive: @escaping @Sendable (String) -> Void
+        instructions: String, prompt: String, limit: Int, receive: @escaping @Sendable (String) throws -> Void
     ) async throws {
         try Task.checkCancellation()
         unload?.cancel()
@@ -187,7 +187,7 @@ public actor DownloadedText: LocalTextEngine {
         for await event in stream {
             try Task.checkCancellation()
             switch event {
-            case .chunk(let text): receive(text)
+            case .chunk(let text): try receive(text)
             case .info(let info): finished = info.stopReason == .stop
             case .reasoning: break
             default: throw CleanupError.unusable

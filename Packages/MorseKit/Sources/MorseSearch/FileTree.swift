@@ -134,6 +134,17 @@ enum FileTree {
         markers.contains { FileManager.default.fileExists(atPath: url.appending(path: $0).path) }
     }
 
+    static func used(_ url: URL) -> Double {
+        #if os(macOS)
+            if let metadata = MDItemCreateWithURL(nil, url as CFURL),
+                let last = MDItemCopyAttribute(metadata, kMDItemLastUsedDate) as? Date
+            {
+                return last.timeIntervalSince1970
+            }
+        #endif
+        return 0
+    }
+
     static func item(_ url: URL, _ values: URLResourceValues) -> FileItem {
         let kind: String
         if values.isDirectory == true {
@@ -150,17 +161,9 @@ enum FileTree {
                 kind = ext == "pdf" ? "pdf" : textTypes.contains(ext) ? "document" : "file"
             }
         }
-        var used = 0.0
-        #if os(macOS)
-            if let metadata = MDItemCreateWithURL(nil, url as CFURL),
-                let last = MDItemCopyAttribute(metadata, kMDItemLastUsedDate) as? Date
-            {
-                used = last.timeIntervalSince1970
-            }
-        #endif
         return FileItem(
             url: url, kind: kind, modified: values.contentModificationDate?.timeIntervalSince1970 ?? 0,
-            size: values.fileSize ?? 0, used: used)
+            size: values.fileSize ?? 0, used: used(url))
     }
 
     /// Bounded text extraction. Don't run Quick Look, start other apps or follow links in documents.

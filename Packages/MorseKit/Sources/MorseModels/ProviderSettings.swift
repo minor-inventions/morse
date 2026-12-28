@@ -70,7 +70,7 @@ extension AssistantSettings {
     }
 
     public var selectedItem: ProviderItem? {
-        if brain == .off { return nil }
+        guard brain == .cloud else { return nil }
         return connection?.item ?? chatGPTID.map { .chatGPT($0) }
     }
 }

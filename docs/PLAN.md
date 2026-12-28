@@ -13,7 +13,7 @@ stands; update it in the PR that changes it.
   settled.
 - **Mac interface.** Dictation, Assistant, Dictionary, Insights and Settings share a glass window.
   Dictation and Assistant share a shortcut editor and on/off switch. Assistant has
-  model setup, thinking effort for supported models and Open Chat. Conversations
+  Mac commands without a provider, model setup, thinking effort for supported models and Open Chat. Conversations
   stay in the floating chat. Diagrams, illustrations and interactive answers appear inline and can expand or float
   independently. Single spoken requests route after transcription before any screen capture.
   Morse bundles Allo for its interface and dictations.
@@ -55,7 +55,7 @@ stands; update it in the PR that changes it.
   coding review, the Codex, Claude Code and Antigravity brains, actions in Ask (and Exa
   search), the Phonon and Fish Audio voices, Smart Turn and early questions, closers,
   echo cancelling and voice barge-in, and turn timings. Any can come back.
-- **Stage 3, Do it:** built. Hold ⌃⇧Space, say what to do, let go: the planner (the
+- **Stage 3, Do it:** built. Hold ⌃⇧Space, say what to do, let go. Direct opens, file searches and named presses can run locally. For screen tasks the planner (the
   assistant's model) sees the whole screen and the front app's numbered controls and streams
   one command per line, each run as it arrives (`MorseDo`). Background mode acts through Cua
   Driver without taking the pointer (ADR 0094); Drive mode is opt-in. A safety gate before

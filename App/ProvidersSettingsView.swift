@@ -16,7 +16,9 @@ struct SettingsOverview: View {
             feature("Dictation", detail: dictationDetail, status: dictationStatus, page: .dictation)
             feature(
                 "Assistant", detail: assistantDetail,
-                status: settings.problem(for: .assistant) ?? settings.title(model.assistant.selectedItem),
+                status: model.assistant.brain == .macCommands
+                    ? "Mac commands"
+                    : settings.problem(for: .assistant) ?? settings.title(model.assistant.selectedItem),
                 page: .task(.assistant))
         }
         general
@@ -43,7 +45,7 @@ struct SettingsOverview: View {
 
     private var assistantDetail: String {
         if model.assistant.isOn { return "Model and Mac access" }
-        return settings.offersClaudeSetup ? "Use Claude, ChatGPT or an API key" : "Use ChatGPT or an API key"
+        return "Use Mac commands or choose a model"
     }
 
     private func feature(_ title: String, detail: String, status: String, page: SettingsNavigation.Screen) -> some View

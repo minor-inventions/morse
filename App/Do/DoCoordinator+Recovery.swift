@@ -53,7 +53,7 @@ extension AppModel {
             MailSent.open()
             return
         }
-        if let refused = doing.ready(self, computer: false) {
+        if let refused = doing.ready(self) {
             card.recoveryNotice = refused.line
             return
         }

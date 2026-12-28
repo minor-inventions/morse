@@ -50,7 +50,7 @@ public struct GatedExecutor: CommandExecutor {
         case .refuse(let why): throw StepRefusal(why)
         }
         // The gate can take seconds, and nobody else saw the screen for this press.
-        if NamedPress.pressing, case .pressControl(let number) = command,
+        if NamedPress.pressing != nil, case .pressControl(let number) = command,
             try await !inner.shows(number, on: observation)
         {
             throw StepRefusal("#\(number) was covered or turned off since the picture: look again")

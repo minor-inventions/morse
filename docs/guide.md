@@ -26,11 +26,10 @@ on an M1 Pro. It compiles it again after a macOS update, or after it clears cach
 space on a nearly full disk, and the pill says "Preparing the speech model" until you can
 dictate. Updating Morse usually doesn't repeat this step.
 
-For Mac control, click **Allow** beside Accessibility and Screen Recording. Follow the
-instructions in System Settings. Once both are allowed, choose **Try Morse**. The
-**Open Calculator** example opens Calculator locally without sending a request to a
-model. Choose **Choose a model** to connect the assistant for your own tasks. You can
-also choose **Set up later** and return from **Settings → Set up Morse**.
+Choose **Try Morse** to open Calculator without granting access. To use your own
+commands, choose **Assistant settings** and **Use Mac commands**. Accessibility
+lets Morse press controls. Screen Recording lets it see the display for visual tasks.
+You can choose **Set up later** and return from **Settings → Set up Morse**.
 
 For dictation, choose **Just set up dictation**, allow Microphone and Accessibility,
 then choose **Try Morse** and try your shortcut. While you speak, the dot in the pill
@@ -112,8 +111,9 @@ build older than your beta keeps your words, keys and permissions, but:
 frees its shortcut for other apps and keeps your shortcut, model and history. Turning
 Dictation off hides the idle pill. **Assistant → Open Chat** still works.
 
-Turn on **Assistant** to choose a model, review what Morse will send and click
-**Use for Assistant**. The switch resumes a saved model when it’s available. Click the model or gear
+Turn on **Assistant** to use Mac commands or choose a model. For a model,
+review what Morse will send and click **Use for Assistant**. The switch resumes
+Mac commands or a saved model when available. Click the model or gear
 at the top right to open **Assistant settings**.
 
 On either page, click the key below the title and press a shortcut, even while the
@@ -399,7 +399,7 @@ Claude Code.
 
 **Choose models.** Open **Settings → Dictation** for **Speech recognition** and
 **Automatic polishing**. Open **Settings → Assistant** to choose an account.
-If Assistant is already on, click **Change model or account…**. The gear on either
+If a model is selected, click **Change model or account…**. The gear on either
 feature page opens its settings. The back arrow returns to where you started.
 
 Manage connections in **Settings → Accounts & API keys**. To set several models at
@@ -412,6 +412,12 @@ A checkmark shows the current model. Pick the mode under **Parakeet Ultra** here
 **Speech recognition**. Switching modes reuses the same download. Morse uses the mode selected
 when it starts transcribing, so switching while you’re still speaking can affect that dictation.
 If another model is in use, Morse saves the mode for the next time you use Ultra.
+
+If your connection drops while Cohere Nano, Gemma 4 E2B or EmbeddingGemma 2 downloads, Morse
+picks the file up where it stopped. If the connection stays down for about ten seconds, or
+goes silent for a minute, the download fails. **Retry**, or **Download** after you quit Morse,
+continues from what arrived. That part waits in macOS’s temporary folder. **Cancel** deletes it,
+and Morse deletes one left for two days when it next opens or downloads a model.
 
 Open the **•••** menu to delete a download or open its source on Hugging Face in your browser.
 Switch away from a model first.
@@ -476,7 +482,12 @@ In code apps it also checks the spelling and order of flags, paths and identifie
 such as `--dry-run`, `AppModel.swift` and `API_KEY`.
 A direct correction like “Old.swift, no, New.swift” can keep just the replacement.
 
-**Choose an assistant model (optional, off by default).** In **Settings → Assistant**, pick
+**Assistant starts off.** In **Settings → Assistant**, choose **Use Mac commands**
+to open apps, search folders you’ve allowed and press named controls. No assistant
+account or model is needed. Pause with the switch on the Assistant page and use it
+again to resume. **Turn off Assistant** also pauses it and keeps your choice.
+
+**Choose an assistant model (optional).** For other tasks, pick
 your ChatGPT plan or an OpenAI, Anthropic or OpenRouter API key (shared with cleanup).
 [Do it](#do-it) plans with it. A server on your Mac or the downloaded model can't plan.
 Dictation cleanup keeps its own settings.
@@ -542,7 +553,13 @@ you to choose a model; continue with ChatGPT again or pick another account.
 
 ## Do it
 
-By default, hold **⌃⇧Space**, say what you want done, and let go. If Morse captures less than
+Try “Open Calculator” or “Search my files for receipts” by voice or in chat.
+Opening an app and searching chosen folders work without Accessibility or
+Screen Recording. “Click Reply” needs Accessibility. Voice needs Microphone and
+a ready speech model. These commands also work when you have an assistant model
+selected. If Morse can’t identify the target, give its full name in a new command.
+
+**With a model.** By default, hold **⌃⇧Space**, say what you want done, and let go. If Morse captures less than
 a quarter second of audio, it reminds you to hold the shortcut and skips transcription. "Open
 gmail" opens Gmail in your browser; "reply on my way to this message" clicks and types, and leaves
 the reply open for you. Even “and send it” starts with an editable draft.
@@ -552,7 +569,8 @@ Click **Send**, type “send it” in reply or hold the assistant shortcut and s
 “send it” while that question is open. Morse listens only during your hold.
 “yes” alone leaves the question open. **Keep Draft**, Esc, or one minute without
 approval leaves the draft unsent. If you change it, Morse checks again and leaves
-sending to you. A correction starts a fresh review before any send.
+sending to you. A correction cancels the pending approval. Any new send needs
+a fresh review.
 
 Send it yourself in Drive mode, Gmail in a browser, or whenever Morse can’t
 verify a field, the destination or the Send button. This includes attachments
@@ -629,8 +647,8 @@ another Space, a small live picture of it opens in the bottom-right corner, with
 cursor on it and “esc esc to stop”. It closes when the window is back in sight or the task
 ends. Drive mode doesn’t use it.
 
-**Typing instead.** Once you’ve picked a model, choose **Assistant → Open Chat** in Morse
-or click the pill. Both open the same floating chat. To ask
+**Typing instead.** With Assistant on, choose **Assistant → Open Chat** in Morse
+or click the pill. Both open the same floating chat without using the microphone. To ask
 about a particular window, bring it forward and click the pill or hold the Assistant
 shortcut. Morse doesn’t read its own windows. Above the
 message field you’ll see your recent requests, the steps Morse took (click to expand them)
@@ -688,7 +706,9 @@ A direct command like “Open Gmail” still brings the app forward. Click the w
 Morse keeps working in the pill. Click it to reopen the card. During a countdown
 the pill shows the action button and **×**. Press Esc or click **×** to stop
 the pending action if the card is closed. With the card open, type or dictate a
-correction like “Use the 2 pm one” and press Return. Morse finishes the action already
+correction like “Use the 2 pm one” and press Return. For a direct Mac command,
+Morse stops and keeps your typed correction in the field. Press Return again
+to send it as a new request. For a planned task, Morse finishes the action already
 under way, skips the rest of that plan and looks again with your correction. Sending a
 reply during a countdown cancels the pending action. A replacement action gets the
 usual safety checks. Sending a message always requires fresh approval. Esc twice still stops the task, or once during a
@@ -991,12 +1011,12 @@ can't plan these yet. A request that only opens something ("open Gmail",
 in your browser. With a password showing, nothing opens.
 
 A request that only presses something by its name (“click the Archive button”, “press Reply”)
-is matched on this Mac: Morse looks once and presses it without asking the planner. It has to be
-the whole name of one button, link or other control that's in view in the front window and turned
-on. If anything else in that window has the same name, if Morse couldn't read all of it, or if
-the request says anything more, the planner decides as usual. “Press Return” and other key names go
-to the planner too. The same safety check runs first, so a Send button still counts down.
-Morse says what it pressed and doesn't look again to see what the press did.
+uses Accessibility without a screenshot. Morse checks the whole name, visibility and
+enabled state in the front window and checks the target again before pressing it.
+If the control is covered, changed, duplicated or can’t be verified, Morse asks for
+clarification. “Press Return” and multi-step instructions still need a planner.
+The same safety checks apply. Naming Send can’t replace reviewing the draft and
+positively approving it.
 
 **Opening apps.** “Open Claude Code” opens a blank Code composer in Claude Desktop.
 “Open Claude Code in my browser” opens the website. For names like ChatGPT and Outlook,
@@ -1010,8 +1030,8 @@ from other locations. An app kept elsewhere may need to be running for Morse to 
 
 Morse matches names first. For descriptions it uses what each app tells macOS about
 itself, such as its category and supported file types, plus extra descriptions for
-some common apps. If several apps fit, Morse asks which one you mean. Running apps
-and those macOS says you used recently appear first among close matches.
+some common apps. If several apps fit, Morse asks for the full name. Try
+“Open” followed by the exact name shown in Applications.
 
 **Find files.** Ask Morse to find a file, or go to **Settings → Assistant → Mac access**
 and turn on **Search this Mac**. Morse preselects Desktop, Documents, Downloads,
@@ -1480,7 +1500,8 @@ Morse goes online for these purposes:
   policies](https://code.claude.com/docs/en/data-usage) and your provider’s settings.
 - Downloading models: the speech models, Gemma 4 E2B (by itself if cleanup
   still uses Qwen3, which it replaces) and EmbeddingGemma 2 (on request), each from a fixed version on
-  Hugging Face, checked against hashes built into Morse.
+  Hugging Face, checked against hashes built into Morse. After a dropped connection, Morse asks
+  for the rest of the file by position.
 - Cleanup sends text only to the provider you picked. Local cleanup stays on your Mac.
 - For a text answer or a diagram, Morse checks for secure input, a password manager and the kind of
   focused field, and sends nothing if it finds a password. An app too busy to name its field doesn’t
@@ -1599,10 +1620,8 @@ Morse goes online for these purposes:
 - When Do it handles an open locally, including with EmbeddingGemma 2, it sends no request
   or screenshot to the planner. App matching uses text only and stays
   on your Mac. The index holds app descriptions and their vectors in memory and
-  doesn’t record a history of app use. With search set up or the model downloaded,
-  Morse asks for an app name locally if it can’t match a description, even when
-  search is off. Without either, unmatched descriptions go to the planner. Follow-up answers also use
-  the planner. For websites, your default browser loads the address as if you’d typed it.
+  doesn’t record a history of app use. If a direct open can’t be matched, Morse asks for an app name
+  locally. Use a new “Open …” command to specify the app. For websites, your default browser loads the address as if you’d typed it.
   A web search you ask Do it for opens a search site with your words in the address,
   whatever search engine your browser uses: Google when Morse handles the request itself, or
   the search page the planner picks otherwise (its instructions point it to Google).
@@ -1633,9 +1652,8 @@ Morse goes online for these purposes:
 - When you set up iPhone control in the local iPhone version, it downloads Apple’s developer image from GitHub (or jsDelivr) and
   keeps it. Then, and after each restart when you next use it, it asks Apple to sign the image, sending the iPhone’s chip
   identifiers. Nothing you said goes with either.
-- For single requests, once Morse knows a request is coming (the do-it key with any planner, your ChatGPT plan
-  included, except OpenRouter which loads public lists as above), one empty request to that provider's address opens the connection early. It
-  carries no key, request, screen or cookie, and goes even if you then don't ask.
+- Pressing the Assistant shortcut doesn’t open a planner connection. Morse waits
+  for your words before deciding whether a planner is needed.
 - `just do`, the developer command for the same agent, sends the same to the planner you
   pick: OpenAI or Anthropic with your API key, or your ChatGPT plan. A dry run clicks and
   types nothing; `--live` and `--drive` carry the steps out, and with `OPENAI_API_KEY` set the
@@ -1644,7 +1662,7 @@ Morse goes online for these purposes:
 - The decision model you chose (Settings → Assistant → Mac access → **Decision model**; None by default):
   while a do-it request runs, when Morse's own rules can't tell whether a step could send,
   delete or pay, that model gets the step, what it acts on (its role and label, the app's
-  name and the window's title) and the same picture of the screen. Nothing about a password manager's or
+  name and the window's title) and the screen picture if one was taken. A direct named press has no picture. Nothing about a password manager's or
   Morse's own windows goes to it, nothing goes otherwise, and with None nothing goes at all.
   The provider key (saved under Accounts & API keys) and
   what you say never reach logs.

@@ -32,27 +32,62 @@ public enum CleanupGate {
         guard !proposed.isEmpty, MeaningGuard.keepsQuotes(from: said, to: reply) else { return false }
         if !requireRetraction, content(words) == proposed { return true }
         // Only the exact unquoted cue can authorize a whole-clause edit.
-        if let cue, let index = words.firstIndex(where: { $0.start == cue }),
-            wholeClause.contains(where: At(words: words, index: index).starts),
+        if let cue, let index = retraction(in: words, at: cue),
             keeps(
                 words, correctedAt: index, as: proposed, stops: stops,
                 besideRequest: SpokenRepair.hasDirectRequest(in: said))
         {
             return true
         }
-        guard !requireRetraction, let pivot = words.indices.last(where: { At(words: words, index: $0).isCorrection })
-        else { return false }
-        let marker = At(words: words, index: pivot)
-        guard !wholeClause.contains(where: marker.starts) else { return false }
-        // "No, I mean" is one correction, even though both parts signal a retry.
-        let combined =
-            marker.word(-1) == "no" && marker.word.before != .stop
-            && (marker.starts("i mean") || marker.starts("i meant"))
-        let start = combined ? pivot - 1 : pivot
+        guard !requireRetraction, let start = substitution(in: words) else { return false }
         guard keeps(words, correctedAt: start, as: proposed) else { return false }
         guard words[start].text == "no" else { return true }
         let dropped = MeaningGuard.negations(in: said) - MeaningGuard.negations(in: reply)
         return MeaningGuard.verifiesSubstitution(from: said, reply: proposed, dropped: dropped)
+    }
+
+    /// The word an unquoted "scratch that" starts at.
+    static func retraction(in words: [Word], at cue: String.Index) -> Int? {
+        guard let index = words.firstIndex(where: { $0.start == cue }),
+            wholeClause.contains(where: At(words: words, index: index).starts)
+        else { return nil }
+        return index
+    }
+
+    /// The word the last correction starts at, unless it takes back a whole clause.
+    static func substitution(in words: [Word]) -> Int? {
+        guard let pivot = words.indices.last(where: { At(words: words, index: $0).isCorrection }) else { return nil }
+        let marker = At(words: words, index: pivot)
+        guard !wholeClause.contains(where: marker.starts) else { return nil }
+        // "No, I mean" is one correction, even though both parts signal a retry.
+        let combined =
+            marker.word(-1) == "no" && marker.word.before != .stop
+            && (marker.starts("i mean") || marker.starts("i meant"))
+        return combined ? pivot - 1 : pivot
+    }
+
+    /// What was said around a correction. An accepted reply is the start of `before`,
+    /// however much of it, then the whole of one of the `replacements`.
+    struct Correction {
+        let phrase: String?
+        /// How many words the correction itself takes.
+        let skip: Int
+        let before: [String]
+        let after: [String]
+
+        init(in words: [Word], at pivot: Int) {
+            let marker = At(words: words, index: pivot)
+            phrase = (At.takeBacks + ["i mean"]).first(where: marker.starts)
+            skip = marker.isRestart ? 0 : (phrase?.split(separator: " ").count ?? 1)
+            before = content(Array(words.prefix(pivot)))
+            after = content(Array(words.dropFirst(pivot + skip)))
+        }
+
+        var replacements: [ArraySlice<String>] {
+            if after.starts(with: ["make", "it"]) { return [after[...], after.dropFirst(2)] }
+            if after.first == "it's" { return [after[...], after.dropFirst()] }
+            return [after[...]]
+        }
     }
 
     static func content(in text: String) -> [String] {
@@ -64,15 +99,13 @@ public enum CleanupGate {
         besideRequest: Bool = false
     ) -> Bool {
         let marker = At(words: words, index: pivot)
-        let phrase = (At.takeBacks + ["i mean"]).first(where: marker.starts)
-        let wholeClause = phrase.map(CleanupGate.wholeClause.contains) == true
-        let skip = marker.isRestart ? 0 : (phrase?.split(separator: " ").count ?? 1)
+        let correction = Correction(in: words, at: pivot)
+        let (skip, before, after) = (correction.skip, correction.before, correction.after)
+        let wholeClause = correction.phrase.map(CleanupGate.wholeClause.contains) == true
         // Even a full restart only replaces the immediately preceding clause.
         let fixed = content(Array(words.prefix(marker.previousClause.lowerBound)))
         // Negations count from the sentence's start: "Don't, uh, delete it" is one clause.
         let sentence = content(Array(words.prefix(marker.sentenceStart)))
-        let before = content(Array(words.prefix(pivot)))
-        let after = content(Array(words.dropFirst(pivot + skip)))
         // Words the correction says before its first pause, after the `skipped` it opens with.
         func head(skipping skipped: Int) -> Int {
             var seen = 0
@@ -133,17 +166,24 @@ public enum CleanupGate {
             return (1...4).contains(dropped.count) && dropped.count <= bound
                 && MeaningGuard.negations(in: dropped.joined(separator: " ")) == 0
         }
-        if keeps(after[...]) { return true }
-        if after.starts(with: ["make", "it"]) { return keeps(after.dropFirst(2)) }
-        if after.first == "it's" { return keeps(after.dropFirst()) }
-        return false
+        return correction.replacements.contains(where: keeps)
     }
 
-    private static func content(_ words: [Word], onStop: ((Int) -> Void)? = nil) -> [String] {
+    static func content(_ words: [Word], onStop: ((Int) -> Void)? = nil) -> [String] {
         var result: [String] = []
-        var index = 0
+        _ = read(words, into: &result, onStop: onStop)
+        return result
+    }
+
+    /// Adds what `words` say to `result`, from `start` until a word that isn't `ready`. Returns that word's index.
+    static func read(
+        _ words: [Word], from start: Int = 0, into result: inout [String], while ready: (At) -> Bool = { _ in true },
+        onStop: ((Int) -> Void)? = nil
+    ) -> Int {
+        var index = start
         while index < words.count {
             let at = At(words: words, index: index)
+            guard ready(at) else { break }
             if at.word.before == .stop { onStop?(result.count) }
             if at.isFiller && at.starts("you know") {
                 index += 2
@@ -159,241 +199,6 @@ public enum CleanupGate {
                 index += 1
             }
         }
-        return result
-    }
-}
-
-/// A word, lowercased, and what punctuation sits on each side of it.
-private struct Word {
-    enum Pause { case none, comma, stop }
-
-    var start: String.Index
-    var text: String
-    var before: Pause
-    var after: Pause
-    /// Ends in a hyphen: a word cut off part-way ("wor- word").
-    var cut: Bool
-
-    /// Words and the pauses between them. The text's start and end count as stops.
-    static func split(_ text: String) -> [Word] {
-        var words: [Word] = []
-        var start = text.startIndex
-        var current = ""
-        var pause = Pause.stop
-        func finish() {
-            guard !current.isEmpty else { return }
-            let cut = current.hasSuffix("-")
-            let word = current.trimmingCharacters(in: CharacterSet(charactersIn: "-'"))
-            let dashes = current.allSatisfy { $0 == "-" }
-            current = ""
-            guard !word.isEmpty else {
-                // A dash on its own is a pause: "tuesday - no - wednesday". A flag's dash ("-i") isn't.
-                if dashes, pause == .none, !words.isEmpty { pause = .comma }
-                return
-            }
-            if !words.isEmpty { words[words.count - 1].after = pause }
-            words.append(Word(start: start, text: word.lowercased(), before: pause, after: .stop, cut: cut))
-            pause = .none
-        }
-        for index in text.indices {
-            let character = text[index]
-            if character.isLetter || character.isNumber || character == "'" || character == "’" || character == "-" {
-                if current.isEmpty { start = index }
-                current.append(character == "’" ? "'" : character)
-                continue
-            }
-            finish()
-            switch character {
-            case ".", "!", "?": pause = .stop
-            case ",", ";", ":", "—", "–", "…": if pause == .none { pause = .comma }
-            default: break
-            }
-        }
-        finish()
-        if !words.isEmpty { words[words.count - 1].after = .stop }
-        return words
-    }
-}
-
-/// The checks for one word, looking at its neighbours.
-private struct At {
-    let words: [Word]
-    let index: Int
-
-    var word: Word { words[index] }
-    func word(_ offset: Int) -> String? {
-        words.indices.contains(index + offset) ? words[index + offset].text : nil
-    }
-    /// The words from here on, joined, matching `phrase` exactly.
-    func starts(_ phrase: String) -> Bool {
-        let parts = phrase.split(separator: " ")
-        guard index + parts.count <= words.count else { return false }
-        return zip(parts, words[index...]).allSatisfy { $0 == $1.text }
-    }
-    /// The pause after the word `offset` words on.
-    func after(_ offset: Int) -> Word.Pause { words[index + offset].after }
-
-    /// Sounds with no meaning: always fillers.
-    static let sounds: Set<String> = [
-        "um", "umm", "uh", "uhh", "uhm", "er", "erm", "ah", "ahh", "hmm", "hm", "mm", "mhm", "eh",
-    ]
-
-    /// Words a sentence can't pause after: the comma after one is where the
-    /// speech model dropped an "um" or "you know" ("we should, ship it").
-    static let joining: Set<String> = [
-        "a", "an", "the", "my", "your", "our", "their", "should", "would", "could", "will", "can", "must",
-        "is", "are", "was", "were", "to", "of", "with", "from",
-    ]
-
-    var isFiller: Bool {
-        // "uh-huh", "um-hmm" come through as one word.
-        if word.text.split(separator: "-").contains(where: { Self.sounds.contains(String($0)) }) || word.cut {
-            return true
-        }
-        if word.after == .comma, Self.joining.contains(word.text) { return true }
-        switch word.text {
-        case "like":
-            // "like, we could" or "it was, like, fine"; never "I'd like to" or "looks like rain".
-            return word.before == .comma || word.after == .comma
-                || (word.before == .stop && word.after != .stop)
-                || ["and", "but", "so", "um", "uh"].contains(word(-1) ?? "")
-                // "it was like really slow"; a simile ("it was like a dream") is only a wasted call.
-                || ["was", "is", "were", "are", "it's", "that's", "i'm", "he's", "she's", "we're", "they're"]
-                    .contains(word(-1) ?? "")
-                || ["really", "so", "totally", "super", "just", "literally"].contains(word(1) ?? "")
-        case "you" where starts("you know"):
-            // ", you know," but not "as you know," "do you know" or "let you know."
-            let guarded = ["as", "do", "did", "don't", "if", "let", "would", "will", "you'll", "i'll", "to", "what"]
-            return !guarded.contains(word(-1) ?? "") && (word.before != .none || after(1) != .none)
-        case "so" where starts("so yeah"), "yeah" where starts("yeah so"), "and" where starts("and yeah"):
-            return true
-        case "basically", "literally":
-            return true
-        default:
-            return false
-        }
-    }
-
-    static let casual: Set<String> = [
-        "gonna", "wanna", "gotta", "kinda", "sorta", "dunno", "lemme", "gimme", "y'know", "cuz", "ain't",
-    ]
-
-    /// Numbers, as digits or as the speech model writes them: "port eighty eighty" is 8080.
-    static func isNumber(_ word: String) -> Bool {
-        word.allSatisfy(\.isNumber) || numberWords.contains(word)
-    }
-
-    static let numberWords: Set<String> = [
-        "zero", "oh", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
-        "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
-        "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "hundred", "thousand", "double",
-    ]
-
-    /// Doubles people say on purpose.
-    static let meantTwice: Set<String> = ["had", "that", "bye", "ha", "knock", "is"]
-
-    var isRepeat: Bool { repeatedLength != nil }
-
-    var repeatedLength: Int? {
-        guard let next = word(1) else { return nil }
-        if next == word.text, !Self.meantTwice.contains(word.text), !Self.isNumber(word.text) { return 1 }
-        // "I think I think", "we need to we need to": two to four words said again.
-        for length in 2...4 where index + 2 * length <= words.count {
-            let first = words[index..<index + length].map(\.text)
-            let again = words[index + length..<index + 2 * length].map(\.text)
-            if first == again, !first.allSatisfy(Self.isNumber) { return length }
-        }
-        return nil
-    }
-
-    /// Phrases that only mean the speaker is taking something back.
-    static let takeBacks =
-        CleanupGate.wholeClause + [
-            "strike that", "or rather", "i meant", "what i meant", "make that",
-            "let me rephrase", "start over", "start again", "let me restart", "no wait", "oh wait", "or actually",
-            "no sorry", "no i mean", "no i meant", "sorry i mean", "correction",
-        ]
-
-    static let adverbs: Set<String> = ["ever", "even", "really", "just", "still", "yet", "again", "please", "always"]
-
-    /// Who a clause starts with, for spotting a sentence begun again.
-    static let subjects: Set<String> = ["i", "we", "you", "they", "he", "she", "let's", "i'm", "we're"]
-
-    var previousClause: Range<Int> { start(at: [.comma, .stop])..<index }
-    /// Where the sentence before this word starts.
-    var sentenceStart: Int { start(at: [.stop]) }
-    private func start(at pauses: Set<Word.Pause>) -> Int {
-        var start = index
-        while start > 0 {
-            start -= 1
-            if pauses.contains(words[start].before) { break }
-        }
-        return start
-    }
-
-    /// A false start: a short clause cut off at a comma and begun again,
-    /// "I was going to, we should rewrite it".
-    var isRestart: Bool {
-        guard word.before == .comma, Self.subjects.contains(word.text) else { return false }
-        let clause = previousClause
-        guard (1...4).contains(clause.count) else { return false }
-        let first = words[clause.lowerBound]
-        return first.before == .stop && Self.subjects.contains(first.text)
-    }
-
-    /// The first word of a sentence ("Sorry I'm late", "Actually, the second").
-    var opensSentence: Bool { word.before == .stop }
-
-    // The speech model often leaves out the commas around a correction
-    // ("five seconds actually ten seconds"), so these don't rely on them.
-    // They rule out the everyday uses instead, and send anything else.
-    var isCorrection: Bool {
-        if Self.takeBacks.contains(where: starts) || isRestart { return true }
-        let before = word(-1) ?? ""
-        let next = word(1) ?? ""
-        switch word.text {
-        case "no", "nope":
-            // "at 3, no, at 4", "Tuesday. No, Wednesday"; never "there's no time" or a reply that opens with "No".
-            // Without commas too ("tuesday no wednesday"): anything but the everyday "no" after these.
-            let everyday: Set = [
-                "is", "was", "are", "there's", "there", "have", "has", "had", "with", "of", "for", "at", "by", "in",
-                "on", "and", "or", "but", "say", "said", "says", "yes", "oh", "to", "got", "get", "it's", "that's",
-                "were", "need", "want", "so", "make", "made", "absolutely", "definitely", "just", "means",
-            ]
-            if word.before == .comma || (opensSentence && index > 0) || ["no", "wait", "sorry"].contains(next) {
-                return true
-            }
-            return word.before == .none && index > 0 && !everyday.contains(before)
-        case "wait":
-            // "at six wait make it seven"; not "wait for the build" or "we should wait".
-            let waiting: Set = [
-                "to", "will", "i'll", "we'll", "you'll", "can't", "cannot", "please", "just", "can", "could", "should",
-                "must", "and", "or", "not", "don't",
-            ]
-            return !waiting.contains(before)
-                && !["for", "until", "till", "and", "a", "here", "there", "on"].contains(next)
-                && !(opensSentence && index == 0 && word.after == .stop)
-        case "sorry":
-            // "the red folder sorry the blue folder"; not "Sorry I'm late" or "I'm sorry for".
-            let apology: Set = [
-                "i'm", "so", "very", "really", "am", "feel", "be", "was", "are", "say", "said", "not", "we're",
-            ]
-            return !opensSentence && !apology.contains(before)
-                && !["for", "about", "to", "that", "but", "i'm", "i", "we"].contains(next)
-        case "actually":
-            // "five seconds actually ten"; not "Actually, the second" or "it is actually cheaper".
-            let saying: Set = [
-                "is", "was", "are", "were", "it's", "that's", "i", "we", "they", "you", "he", "she", "it", "i'm",
-                "we're", "they're", "do", "did", "does", "can", "could", "would", "will", "should", "has", "have",
-                "had", "be", "been", "really", "not", "don't",
-            ]
-            return !opensSentence && !saying.contains(before)
-        case "i" where starts("i mean"):
-            // "Sarah I mean Priya", "I mean, we could"; not "what I mean", "I mean it." or "I mean to".
-            let meant = (word(2) == "it" && after(2) == .stop) || word(2) == "to"
-            return before != "what" && !meant
-        default:
-            return false
-        }
+        return index
     }
 }
