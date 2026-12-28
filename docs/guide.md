@@ -1132,6 +1132,11 @@ the task stops: answer it, then ask again. After typing, Morse checks the field 
 Accessibility can read it (never a password field): if what it typed is missing, it stops and
 looks again before its next step.
 
+If a later look leads to the same typing in what appears to be the same field,
+Morse can stop and ask whether you meant to repeat it. If a typing step reports
+that some text may have landed, Morse asks you to check before trying that text
+again in the same run.
+
 In Background mode, Morse can fill several empty fields in one planner reply when
 it can already see them and knows every value. For plain text entered by field number,
 Morse checks that the original empty field has focus and is still empty, then reads
