@@ -41,7 +41,8 @@ struct NotchView: View {
                 .opacity(beside(face) ? 1 : 0)
                 .animation(motion, value: beside(face))
             NotchCompanion(
-                face: face, progress: model.progress, camera: camera, middle: middle, depth: depth, model: model
+                face: face, progress: model.progress, camera: camera, middle: middle, depth: depth,
+                gap: housing.idleGap, model: model
             )
             .animation(motion, value: form)
             if face == .handsFree(finish: true) {
@@ -56,7 +57,7 @@ struct NotchView: View {
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
         .readsLightMode()
-        .environment(\.lit, solid ? nil : scene)
+        .environment(\.lit, solid || (face == .resting && !housing.camera) ? nil : scene)
         .contentShape(Rectangle())
         .onTapGesture { if clicks(face) { model.click() } }
         .accessibilityElement(children: controls(face) ? .contain : .ignore)
@@ -137,6 +138,7 @@ private struct NotchCompanion: View {
     let camera: CGSize
     let middle: CGFloat
     let depth: CGFloat
+    let gap: CGFloat
     /// Read only here, and only whether Morse is asleep: the idle eyes take the pointer from it
     /// past SwiftUI (`IdleEyes`).
     let model: PillPanel.Model
@@ -152,10 +154,11 @@ private struct NotchCompanion: View {
             card
             ? CGPoint(x: -163, y: camera.height + 21)
             : face == .resting
-                ? CGPoint(x: 0, y: camera.height + (depth - height) / 2)
+                ? CGPoint(x: 0, y: camera.height + gap + (depth - height) / 2)
                 : CGPoint(x: camera.width / 2 + 24, y: middle + (20 - height) / 2)
         // Only the idle tab reacts to the pointer and to sleep; every other face draws as before.
         let resting = face == .resting && depth > 0
+        let floating = resting && gap > 0
         let sleep = resting ? model.idleSleep : IdleSleep()
         let tab = (depth - 4.5) / height
         // The eyes move on their own layers there; the face draws none of its own.
@@ -165,7 +168,15 @@ private struct NotchCompanion: View {
         if ownEyes { pose.openness = 0 } else if resting { pose.lid = sleep.lid }
         let drop = sleep.asleep && !sleep.reduceMotion ? Tuning.drop : 0
         return MorseFace(height: height, expression: expression, pose: pose)
+            .foregroundStyle(floating ? Color.black : Color.white)
             .modifier(LitMorse(height: height))
+            .background {
+                if floating {
+                    // The white backing also fills the eye cutouts with Reduce Motion.
+                    Capsule().fill(.white).padding(-0.6)
+                        .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+                }
+            }
             // Beside the camera he has black all round; in the copied card the words are close.
             .dressed(!card)
             .offset(y: drop / tab)
@@ -176,11 +187,14 @@ private struct NotchCompanion: View {
             .animation(.easeInOut(duration: sleep.asleep ? Tuning.closing : Tuning.opening), value: sleep.asleep)
             // Two and a half points of black above and below him in the idle tab.
             .scaleEffect(resting ? tab : 1)
-            // Over the dimming, so the eyes stay as black as the holes they stand for.
+            // Keep the eyes at full contrast as the sleeping face dims.
             .overlay {
-                IdleEyes(feed: model.idleEyes, head: ownEyes ? IdleMorse.Head.tab(depth: depth) : nil)
-                    .frame(width: 64, height: 48)
-                    .allowsHitTesting(false)
+                IdleEyes(
+                    feed: model.idleEyes, head: ownEyes ? IdleMorse.Head.tab(depth: depth) : nil,
+                    light: floating
+                )
+                .frame(width: 64, height: 48)
+                .allowsHitTesting(false)
             }
             // A coding agent waits: the orange dot on his left, only in the idle tab. A take drops
             // it on its first frame, and it comes back after.

@@ -21,7 +21,7 @@ final class NotchPanel {
         window.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
     }
 
-    /// Only a physical camera has a visible target at rest, outside full screen.
+    /// Both resting faces tuck away in full screen.
     func place(_ housing: PillHousing) {
         let rests = face(on: housing) == .resting && housing.idleDepth == 0
         if rests { hide() } else { closing?.cancel() }
@@ -82,8 +82,7 @@ final class NotchPanel {
     }
 
     /// The whole shape takes clicks where it has something to click. At rest that's where the
-    /// pointer opens it: the camera, or the very edge of a screen without one, so the menu bar
-    /// there still works.
+    /// pointer opens it: the camera, the floating face or the top edge in full screen.
     var clickArea: CGRect? {
         guard let housing else { return nil }
         let face = face(on: housing)

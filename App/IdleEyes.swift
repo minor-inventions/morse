@@ -9,18 +9,20 @@ import SwiftUI
 /// glance at the orange dot while a coding agent waits) and stops
 /// when it's done, so a still or far pointer costs nothing.
 ///
-/// The eyes are black where `MorseFace` cuts holes: the tab behind him is black too. Each is a
-/// black capsule inside a clipping layer framed on its open part, so late at night the clip's
+/// The eyes are light on the floating face and black in the camera tab. Each is a
+/// capsule inside a clipping layer framed on its open part, so late at night the clip's
 /// top edge is a flat lid, all with frames and no paths.
 struct IdleEyes: NSViewRepresentable {
     let feed: Feed
     /// The head in the tab, while the eyes are drawn here. nil: `MorseFace` draws its own.
     let head: IdleMorse.Head?
+    let light: Bool
 
     func makeNSView(context: Context) -> Eyes { Eyes() }
 
     func updateNSView(_ view: Eyes, context: Context) {
         feed.view = view
+        view.light = light
         view.show(head, feed.idle)
     }
 
@@ -43,6 +45,15 @@ struct IdleEyes: NSViewRepresentable {
     final class Eyes: NSView {
         /// Each eye: a clip on the part below the lid, and the black capsule inside it.
         private let eyes = [CALayer(), CALayer()], capsules = [CALayer(), CALayer()]
+        var light = false {
+            didSet {
+                guard oldValue != light else { return }
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                for capsule in capsules { capsule.backgroundColor = light ? .white : .black }
+                CATransaction.commit()
+            }
+        }
         private var head: IdleMorse.Head?
         /// As drawn, and where `gaze` and `widen` are headed.
         private var drawn = IdleMorse.Eyes(), target = IdleMorse.Eyes()
