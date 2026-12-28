@@ -19,7 +19,11 @@
     "RouteComparisonTests.controls",
     "RouteComparisonTests.priority",
     "BrowserShortcutTests.tabRouting",
-    "BrowserShortcutTests.tabBoundaries"
+    "BrowserShortcutTests.tabBoundaries",
+    "SettingReviewTests.inspectSettingWithoutClassification",
+    "SettingReviewTests.ambiguousOrCompoundRequestsDoNotInspect",
+    "SettingReviewTests.observeBeforeClarifyingAndRespectPrivacy",
+    "SettingReviewTests.onlySectionNavigationReachesGate"
   ],
   "workflows": [
     "WorkflowTests.sameTasksWithoutPlannerOrTrace",
