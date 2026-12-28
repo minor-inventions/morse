@@ -34,7 +34,9 @@ public struct AssistantRequest: Sendable {
 
     /// Only the current, standalone instruction can authorize a shortcut. Never reinterpret
     /// a resolved reference, an answer button, or words from a previous request.
-    public var macCommand: MacCommand? {
+    public private(set) var macCommand: MacCommand?
+
+    private static func command(_ text: String, for destination: Destination) -> MacCommand? {
         switch destination {
         case .task(.local, nil): return FileRequest.parse(text) != nil ? .files : .open
         case .task(.act, nil) where BrowserShortcut.parse(text) != nil: return .browser
@@ -117,6 +119,8 @@ public struct AssistantRequest: Sendable {
             destination = .visual(.explain)
         } else if let direct {
             destination = Self.destination(direct, prior: prior, revision: revision)
+            // Planner setup and dispatch must use the same binding, without parsing again.
+            macCommand = Self.command(text, for: destination)
         } else {
             destination = .classify
         }

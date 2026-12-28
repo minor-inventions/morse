@@ -560,10 +560,12 @@ a ready speech model. These commands also work when you have an assistant model
 selected. If Morse can’t identify the target, give its full name in a new command.
 
 With Safari, Google Chrome, Firefox, Microsoft Edge or Brave in front, say
-“Next tab”, “Previous tab” or “Open the find bar”. Morse uses Accessibility
-to check the browser and its focus before sending ⌃Tab, ⌃⇧Tab or ⌘F.
-In Google Chrome, “First tab” sends ⌘1. Other browsers may bind that key
-differently, so Morse asks for Chrome before using it.
+“Next tab”, “Previous tab” or “Open the find bar”. You can also say or type
+“Select the next browser tab” or “Select the previous browser tab”.
+Morse uses Accessibility to check the browser and its focus before sending
+⌃Tab, ⌃⇧Tab or ⌘F.
+In Google Chrome, “First tab” or “Select the first browser tab” sends ⌘1.
+Other browsers may bind that key differently, so Morse asks for Chrome before using it.
 If a new Chrome window hasn’t exposed its focused control yet, Morse asks Chrome
 to make it available through Accessibility and briefly rechecks the same window.
 These requests need no screenshot or assistant model. If focus changes or Morse

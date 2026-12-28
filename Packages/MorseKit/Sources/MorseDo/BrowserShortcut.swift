@@ -14,7 +14,19 @@ package enum BrowserShortcut {
     }
 
     package static func parse(_ text: String) -> Self? {
-        let words = text.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let normalized = text.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        // Match explicit selection before stripping question marks or conversational prefixes.
+        if normalized.hasPrefix("select ") {
+            let instruction = normalized.last == "." ? normalized.dropLast() : normalized[...]
+            switch instruction {
+            case "select the next browser tab": return .next
+            case "select the previous browser tab": return .previous
+            case "select the first browser tab": return .first
+            default: return nil
+            }
+        }
+        let words =
+            normalized
             .replacing(/[.!?]$/, with: "")
             .replacing(/^(?:(?:can|could) you )?(?:please )?/, with: "")
             .replacing(/,? please$/, with: "")

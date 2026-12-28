@@ -3,11 +3,11 @@ import Foundation
 import MorseContext
 import MorseDecide
 import MorseModels
-import MorseShell
 import Synchronization
 import Testing
 
 @testable import MorseDo
+@testable import MorseShell
 
 @Suite struct BrowserShortcutTests {
     private struct Browser: Observer, BrowserReading {
@@ -105,6 +105,8 @@ import Testing
     @Test func shortcuts() async throws {
         for (text, chord) in [
             ("Next tab.", KeyChord([.control], "tab")),
+            ("Select the next browser tab.", KeyChord([.control], "tab")),
+            ("Select the previous browser tab", KeyChord([.control, .shift], "tab")),
             ("Please switch to the previous tab", KeyChord([.control, .shift], "tab")),
             ("Open the find bar", KeyChord([.command], "f")),
             ("Find on this page", KeyChord([.command], "f")),
@@ -121,7 +123,8 @@ import Testing
 
     @Test func firstTab() async throws {
         let chrome = sight("com.google.Chrome")
-        for text in ["first tab", "Please switch to the first tab.", "go to first tab"] {
+        for text in ["first tab", "Please switch to the first tab.", "go to first tab", "Select the first browser tab"]
+        {
             for entry in [IntentPrior.Entry.chat, .shortcut] {
                 let request = AssistantRequest(text, entry: entry, history: [], planner: nil)
                 #expect(request.macCommand == .browser)
@@ -180,6 +183,83 @@ import Testing
             "find the next tab", "how do I open the find bar?", "close tab", "next tab in Safari",
         ] {
             #expect(BrowserShortcut.parse(text) == nil)
+        }
+    }
+}
+
+extension BrowserShortcutTests {
+    private struct Replay: Observer {
+        let sight: Sight
+        func observeBrowser() async throws -> Sight { sight }
+        func observe() async throws -> Sight { sight }
+    }
+
+    // Copy this test file to the base revision for the comparison. Force the same local
+    // classification on a miss. Time routing alone, then count planner turns separately.
+    @Test func tabRouting() async throws {
+        let rows = [
+            ("Select the next browser tab.", KeyChord([.control], "tab")),
+            ("Select the previous browser tab", KeyChord([.control, .shift], "tab")),
+            ("Select the first browser tab", KeyChord([.command], "1")),
+        ]
+        let observer = Replay(sight: sight("com.google.Chrome"))
+        for entry in [IntentPrior.Entry.chat, .shortcut] {
+            var times: [Duration] = []
+            var classified = 0
+            var calls = 0
+            for iteration in 0...10 {
+                for (raw, chord) in rows {
+                    let text = entry == .shortcut ? SpokenTask.correctedOpen(raw) : raw
+                    let planner = ScriptedPlanner(pieces: ["press \(chord.written)\ndone\n"])
+                    let start = ContinuousClock.now
+                    let request = AssistantRequest(text, entry: entry, history: [], planner: nil)
+                    let command = request.macCommand
+                    let destination = await request.resolve(
+                        planner: planner, specialist: nil, engine: AssistantIntentTests.Fake(label: "act"),
+                        applicationExists: { _ in false }, replies: nil)
+                    let elapsed = start.duration(to: .now)
+                    if iteration > 0 { times.append(elapsed) }
+                    guard iteration == 1 else { continue }
+                    #expect(destination == .task(.act))
+                    if request.destination == .classify { classified += 1 }
+                    let actions = Mutex<[AgentCommand]>([])
+                    let executor = WatchedExecutor { command in
+                        if command.acts { actions.withLock { $0.append(command) } }
+                    }
+                    let run = AgentRun(
+                        task: text, planner: command == nil ? planner : nil, observer: observer, executor: executor)
+                    _ = try await run.run { _ in }
+                    #expect(actions.withLock { $0 } == [.press(chord)])
+                    calls += planner.asked.withLock { $0.count }
+                }
+            }
+            print(
+                "\(entry) median \(times.sorted()[times.count / 2]), classifications \(classified), planner calls \(calls)"
+            )
+            #expect(classified == 0 && calls == 0)
+        }
+    }
+
+    @Test func tabBoundaries() {
+        var history = RecentDictations()
+        history.add("Select the next browser tab", app: "Chrome", answer: "Done", steps: [])
+        for entry in [IntentPrior.Entry.chat, .shortcut] {
+            func request(_ text: String, replying: Bool = false) -> AssistantRequest {
+                AssistantRequest(text, entry: entry, history: history.entries, planner: nil, replying: replying)
+            }
+            for text in [
+                "Select the next browser tab?", "Can you select the next browser tab?",
+                "How do I select the next browser tab?", "Don't select the next browser tab",
+                "Select the next browser tab then close it", "Select the next browser tab, actually the first",
+                "Select the next browser tab in Safari", "Select that one", "Do it again",
+            ] {
+                #expect(request(text).macCommand == nil, "\(text)")
+                #expect(BrowserShortcut.parse(text) == nil, "\(text)")
+            }
+            let standalone = request("Select the next browser tab")
+            #expect(standalone.macCommand == .browser && !standalone.needsPlanner)
+            #expect(request("Review my computer screen").destination == .task(.review))
+            #expect(request("Select the next browser tab", replying: true).destination == .correction)
         }
     }
 }
