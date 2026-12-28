@@ -52,6 +52,11 @@
                 }
                 save(panel.window, "notch-" + name + look)
             }
+            let floating = PillHousing(
+                screen: 1,
+                rect: CGRect(x: screen.frame.midX - 50, y: screen.frame.maxY - 25, width: 100, height: 25),
+                camera: false)
+            await capture("floating", on: floating.presented(fullScreen: false, desktop: false))
             await capture("idle", on: camera.presented(fullScreen: false, desktop: true))
             await capture("compact", on: tab)
             // Asleep: eyes closed to lines, a touch lower and dimmer.

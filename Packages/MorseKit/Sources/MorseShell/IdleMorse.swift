@@ -309,5 +309,5 @@ public struct IdleMorse: Equatable, Sendable {
 
 extension PillHousing {
     /// The centre of Morse's head in the idle tab, in screen points with y up.
-    public var idleHead: CGPoint { CGPoint(x: rect.midX, y: rect.minY - idleDepth / 2) }
+    public var idleHead: CGPoint { CGPoint(x: rect.midX, y: rect.minY - idleGap - idleDepth / 2) }
 }

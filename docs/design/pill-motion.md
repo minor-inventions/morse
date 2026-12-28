@@ -279,7 +279,9 @@ Morse is only ever in one place. A take that began in the notch stays there unti
 - The row beside the camera is Morse: a dot–dash–dot signal, level bars or a result mark on the left, the
   face on the right. The bars open from the middle, where the newest sound is. Words and buttons come down below.
 - At rest the face sits in a black tab the width of the camera, 18 pt deep with Finder active
-  and 16 pt in other apps. Full-screen presentation hides the idle tab. A click on the tab works immediately.
+  and 16 pt in other apps. With Top selected on a screen without a notch, the black face floats
+  below the menu bar with light eyes and a thin rim. Only the face's bounds take clicks.
+  Full-screen presentation hides both resting faces. A click on either face works immediately.
 - The face in the tab notices you only up close (`MorseShell/IdleMorse.swift` holds the numbers, tested).
   - With the pointer within 320 pt of the head, the eyes look toward it, up to 1.5 pt as drawn (less up
     and down), and grow up to 1 pt taller the closer it comes. They ease toward it with a 70 ms time
@@ -319,8 +321,8 @@ Morse is only ever in one place. A take that began in the notch stays there unti
   and sets it again on wake and on day, clock or time-zone changes. `MORSE_LATE_NIGHT=1` (or `0`)
   forces it in Debug, and `just snapshots .build/late --here MORSE_SNAPSHOT_LATE=1` captures it.
 - A pointer that stops on the notch for 140 ms opens it (one passing
-  over it doesn't), and a click does what clicking the pill does. Without a notch, only the top
-  2 pt of the screen count, so the menu bar still works, and the lock shows only on hover.
+  over it doesn't), and a click does what clicking the pill does. Without a notch, pause on the floating
+  face or, in full screen, in the top 2 pt of the screen. The lock shows only on hover.
 - The chat is as tall as its conversation, up to the card's 360 pt, so a new one is only the
   field. Its bottom edge brings the words down out of the camera.
 - It opens on a spring of 460 ms (the chat 480 ms, with half the bounce) and closes in 340 ms.
@@ -357,7 +359,7 @@ then stillness. The rules are `MorseShell/IdleMorse+Waiting.swift` (tested), the
   each that needs you, and "N more" below. Newest "needs you" first, then newest finished. The notch
   widens to 320 pt and grows 20 pt a line; the bottom pill's hover card holds the same list. A
   click on Morse at rest goes to the first line and clears it (`AppModel.openTopWaitingAgent`).
-- Without a notch the bottom pill's sleeping face opens its eyes over 180 ms onto the dot, pops
+- At the bottom the pill's sleeping face opens its eyes over 180 ms onto the dot, pops
   once if it needs you, and holds; it closes them over 1.2 s when everything clears. The face and
   dot sit 2.5 pt right of centre while it waits, so the dot fits the 46 pt capsule.
 - Reduce Motion: a static orange dot. No glance, no pop; in the bottom pill the eyes stay shut.

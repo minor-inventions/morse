@@ -58,17 +58,27 @@ public struct PillHousing: Equatable, Sendable {
     /// Whether there's a real notch there, black before Morse draws anything.
     public let camera: Bool
 
-    /// The visible tab below a physical camera. The menu bar on either side stays available.
+    /// Height of the resting face including its vertical padding. Zero hides it in full screen.
     public private(set) var idleDepth: CGFloat = 0
+
+    /// Leave air between the floating face and the menu bar.
+    public var idleGap: CGFloat { camera || idleDepth == 0 ? 0 : 4 }
 
     public func presented(fullScreen: Bool, desktop: Bool) -> Self {
         var result = self
-        result.idleDepth = camera && !fullScreen ? (desktop ? 18 : 16) : 0
+        // Match the 16 pt active face when floating, plus the same padding as the tab.
+        let depth: CGFloat = camera ? (desktop ? 18 : 16) : 16 + 4.5
+        result.idleDepth = fullScreen ? 0 : depth
         return result
     }
 
     public var restingArea: CGRect {
-        guard camera else { return CGRect(x: rect.minX, y: rect.maxY - 2, width: rect.width, height: 4) }
+        if !camera {
+            guard idleDepth > 0 else { return CGRect(x: rect.minX, y: rect.maxY - 2, width: rect.width, height: 4) }
+            let size = IdleMorse.Head.tab(depth: idleDepth).size
+            return CGRect(
+                x: idleHead.x - size.width / 2, y: idleHead.y - size.height / 2, width: size.width, height: size.height)
+        }
         return CGRect(x: rect.minX, y: rect.minY - idleDepth, width: rect.width, height: rect.height + idleDepth + 1)
     }
 
