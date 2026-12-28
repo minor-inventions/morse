@@ -69,14 +69,13 @@ struct PillBackdrop: View, Animatable {
             let light = scheme == .light ? reveal.tint : 0
             let solid = min(size.height, resting + LitLens.lightDrop * light)
             let shell = RoundedRectangle(cornerRadius: corner, style: .continuous)
-            let rest = quiet ? 0.4 : 0.78
+            let rest = quiet ? 0.4 : 0.78, top = rest + (1 - rest) * max(frame.mood.awake, reveal.tint)
             ZStack(alignment: .top) {
                 LitLens(corner: corner, bend: min(LitLens.bend, size.height / 3))
                     .frame(width: size.width, height: size.height)
                 shell.fill(
                     LitLens.smoke(
-                        rest + (1 - rest) * max(frame.mood.awake, reveal.tint), from: solid, in: size.height,
-                        to: LitLens.floor + LitLens.lightChat * light)
+                        top, from: solid, in: size.height, to: min(top, LitLens.floor + LitLens.lightChat * light))
                 )
                 .frame(width: size.width, height: size.height)
                 // The card leaves less of the window over it.

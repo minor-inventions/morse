@@ -81,11 +81,10 @@ struct NotchView: View {
     /// Top of a 20-point row centered on the camera, a point high to match the menu bar's text.
     private var middle: CGFloat { camera.height / 2 - 9 }
 
-    /// Whether Morse's mark sits beside the camera. A card about one thing has its own.
+    /// Whether Morse's mark sits beside the camera: whenever he's there himself.
     private func beside(_ face: NotchFace) -> Bool {
         switch face {
         case .resting: out
-        case .copied: false
         default: true
         }
     }
@@ -132,8 +131,7 @@ struct NotchView: View {
     }
 }
 
-/// One face throughout: beside the camera while Morse works, down into the copied card when
-/// that's what it has to say.
+/// One face throughout, always on his side of the camera.
 private struct NotchCompanion: View {
     let face: NotchFace
     let progress: Pill?
@@ -150,13 +148,9 @@ private struct NotchCompanion: View {
     private typealias Tuning = IdleMorse.Tuning
 
     var body: some View {
-        let card: Bool = if case .copied = face { true } else { false }
-        let height = card ? 20 : Self.height
-        let at =
-            card
-            ? CGPoint(x: -163, y: camera.height + 21)
-            // Tucked away, he waits behind the camera and slides out to his side of it.
-            : CGPoint(x: camera.width / 2 + (hidden && face == .resting ? -20 : 24), y: middle + (20 - height) / 2)
+        let height = Self.height
+        // Tucked away, he waits behind the camera and slides out to his side of it.
+        let at = CGPoint(x: camera.width / 2 + (hidden && face == .resting ? -20 : 24), y: middle + (20 - height) / 2)
         // Only the idle face reacts to the pointer and to sleep; every other face draws as before.
         let resting = face == .resting && out
         let sleep = resting ? model.idleSleep : IdleSleep()
@@ -166,12 +160,11 @@ private struct NotchCompanion: View {
         pose.smiling = happy
         if ownEyes { pose.openness = 0 } else if resting { pose.lid = sleep.lid }
         let drop = sleep.asleep && !sleep.reduceMotion ? Tuning.drop : 0
-        return Hello(greets: face == .offer, reduced: reduceMotion) { [pose] beat in
+        return Hello(greets: face == .offer, reduced: model.reduceOverride ?? reduceMotion) { [pose] beat in
             MorseFace(height: height, expression: expression, pose: pose.widened(beat.eyes))
         }
         .modifier(LitMorse(height: height))
-        // Beside the camera he has black all round; in the copied card the words are close.
-        .dressed(!card)
+        .dressed(true)
         .offset(y: drop)
         .opacity(sleep.asleep ? 1 - Tuning.dim : 1)
         // Leaving rest (the key pressed) drops whatever it was doing on the first frame;

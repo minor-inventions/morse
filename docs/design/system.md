@@ -199,7 +199,7 @@ right. The camera sits between them in the notch, 4 pt in the resting pill, and 
 ### The mark becomes the meter
 
 The idle dot opens into seven bars to the left of the companion as the
-27 × 16 pt resting capsule grows to 72 × 30 pt. The middle bar is the dot
+32 × 16 pt resting capsule grows to 72 × 30 pt. The middle bar is the dot
 itself. VoiceOver hears that dictation started. Nothing plays a tone.
 
 Click anywhere on the hands-free capsule to finish. On hover, leave the companion

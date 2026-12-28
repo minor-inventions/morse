@@ -13,9 +13,12 @@ struct Hello<Face: View>: View {
     var body: some View {
         let slow = PillPanel.slowdown
         KeyframeAnimator(initialValue: HelloBeat(), trigger: hellos) { beat in
+            // Whatever he does next, he doesn't finish the hop first.
+            let beat = greets && !reduced ? beat : HelloBeat()
             face(beat)
-                .scaleEffect(x: beat.width, y: beat.height, anchor: .bottom)
-                .offset(y: beat.lift)
+                .animation(greets || reduced ? nil : .easeOut(duration: 0.1 * slow)) {
+                    $0.scaleEffect(x: beat.width, y: beat.height, anchor: .bottom).offset(y: beat.lift)
+                }
         } keyframes: { _ in
             KeyframeTrack(\.height) {
                 CubicKeyframe(0.84, duration: 0.08 * slow)

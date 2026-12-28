@@ -12,6 +12,7 @@ struct PillView: View {
     let model: PillPanel.Model
     @Environment(\.solidAssistantControls) private var solid
     @State private var light = PillLight()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The capsule's size as drawn; animates to fit each new face.
     @State private var size = CGSize.zero
     /// Each face's own size, as last measured.
@@ -121,7 +122,7 @@ struct PillView: View {
         model.drawn = new
         guard face != .compose, size != new else { return }
         // The very first size has nothing to grow from.
-        withAnimation(size == .zero ? nil : model.motion.shape?.animation) { size = new }
+        withAnimation(size == .zero || model.reduceOverride ?? reduceMotion ? nil : model.motion.shape?.animation) { size = new }
     }
 }
 

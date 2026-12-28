@@ -54,7 +54,7 @@ struct DictationControls: View {
                 HStack(spacing: Look.Space.x8) {
                     Image(systemName: "ellipsis").accessibilityHidden(true)
                     Text("Transcribing…").font(Look.callout).fixedSize()
-                    DesktopCompanion(state: .processing, reduced: model.reduceOverride)
+                    if !model.atTop { DesktopCompanion(state: .processing, reduced: model.reduceOverride) }
                 }.frame(maxWidth: .infinity)
             }
         }

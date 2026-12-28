@@ -47,6 +47,8 @@
             let opensChat = m.opensChat
             m.opensChat = true
             save(panel, "pill-dictation-idle" + look)
+            // His party hat needs a bigger pill on January 1.
+            let rest = SpecialDays.shared.today == .newYear ? Look.Voice.notice : Look.Voice.resting
             let center = CGPoint(
                 x: panel.frame.midX, y: panel.frame.minY + PillPanel.chatShadowRoom + Pill.shadowRoom + 12)
             let outside = CGPoint(x: center.x + 180, y: center.y)
@@ -67,7 +69,7 @@
             try? await Task.sleep(for: .milliseconds(380))
             pill.snapshotPointer = nil
             save(panel, "pill-dictation-exit" + look)
-            if m.stage.hovering || m.drawn != Look.Voice.resting {
+            if m.stage.hovering || m.drawn != rest {
                 Log.make("snapshots").error("snapshot failed for hover exit")
             }
             // Out again before the pill has opened: it must not keep the open size.
@@ -78,7 +80,7 @@
                 pill.snapshotPointer = outside
                 pill.sampleSnapshotPointer()
                 try? await Task.sleep(for: .milliseconds(600))
-                if m.stage.hovering || m.drawn != Look.Voice.resting {
+                if m.stage.hovering || m.drawn != rest {
                     Log.make("snapshots").error("snapshot failed for a \(stay, privacy: .public) ms hover")
                 }
             }

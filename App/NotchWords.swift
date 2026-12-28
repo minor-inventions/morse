@@ -95,7 +95,7 @@ struct NotchWords: View {
                 .padding(.horizontal, Look.Space.x12).frame(height: 26)
                 .litGlass(13, .press) { Capsule().fill(.white) }
         }
-        .padding(.leading, 68).padding(.trailing, Look.Space.x24).padding(.top, Look.Space.x6)
+        .padding(.horizontal, Look.Space.x24).padding(.top, Look.Space.x6)
         .frame(height: 46)
     }
 

@@ -321,7 +321,7 @@ Morse is only ever in one place. A take that began in the notch stays there unti
 - On January 1, all day by the Mac's clock, Morse wears a small party hat (`App/PartyHat.swift`): an
   orange cone with one pale band and a pom, tipped 45° and sitting low on the right of his head so it
   stays on the black. It's on the face beside the camera in every state (at rest, awake and asleep), and
-  on the bottom pill's idle mark. It's left off the copied card and the bottom pill's active faces, where
+  on the bottom pill's idle mark. It's left off the bottom pill's active faces, where
   words or the check sit right beside him. It hangs outside the face's frame, so no size, click area or
   transition changes, and nothing animates. The day comes from `MorseShell/SpecialDay.swift` (tested),
   looked at on launch and when macOS says the day, clock or time zone changed.
