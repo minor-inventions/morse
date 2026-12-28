@@ -10,7 +10,7 @@ extension VisualRoute {
     /// Keep the original request for the classifier, planner and input payload.
     static func normalized(_ request: String) -> String {
         request.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacing(/^(?:(?:um|uh|okay|ok|hey morse|please|can you|could you|would you)[, ]+)+/, with: "")
+            .replacing(Patterns.hesitation, with: "")
     }
 
     /// The classifier identifies what to make. A separate check requires a destination
@@ -22,32 +22,27 @@ extension VisualRoute {
     static func creationDestination(_ request: String) -> CreationDestination? {
         let text = normalized(request)
         let command = String(text.prefix { !"\"“‘`".contains($0) })
-        let use = command.firstMatch(
-            of:
-                /^use (.+?) to (?:draw|sketch|create|make|design|write|draft|compose|build|paint|render|illustrate)\b/)
+        let use = command.firstMatch(of: Patterns.use)
         guard
             use != nil
-                || command.contains(
-                    /^(?:(?:now|please|can you|could you|would you|i want you to|i need you to)[, ]+)*(?:create|make|draw|sketch|build|design|generate|write|draft|compose|illustrate|visualize|plot|diagram|chart|animate|simulate|paint|render)\b/
-                )
+                || command.contains(Patterns.create)
         else { return nil }
 
         // Keep the whole name, including punctuation and spaces. A preposition
         // alone ("in blue", "with arrows") is never permission to use an app.
-        let tail = command.matches(of: /\b(?:in|into|using|with|on)\s+/).last
+        let tail = command.matches(of: Patterns.destination).last
         guard let raw = use?.1 ?? tail.map({ command[$0.range.upperBound...] }) else { return .chat }
         let name = String(raw).trimmingCharacters(in: .whitespacesAndNewlines.union(.init(charactersIn: ".,!?")))
-            .replacing(/(?:,? please)$/, with: "")
+            .replacing(Patterns.please, with: "")
         guard !name.isEmpty, name.utf8.count <= 128, !name.contains("/"),
-            !name.contains(/\b(?:here|chat|morse)\b/)
+            !name.contains(Patterns.here)
         else { return .chat }
         // Common product aliases can also refer to web apps with no local bundle.
-        let explicit = name.contains(/^(?:the )?.+ app$/) || workspaceAliases.contains(name)
+        let explicit = name.contains(Patterns.appSuffix) || workspaceAliases.contains(name)
         let conflict =
             blocked(command)
-            || command.contains(/\b(?:tutorial|instructions|guide|how|about (?:\w+ )*\w+ing) (?:in|using|with|on)\b/)
-            || command.contains(
-                /\b(?:here|in chat|in this chat|like|how to|or|style|called|labeled|labelled|and|then)\b/)
+            || command.contains(Patterns.discusses)
+            || command.contains(Patterns.decorates)
         if conflict { return explicit || use != nil ? .ambiguous : .chat }
         return explicit ? .application(name) : .candidate(name)
     }
@@ -63,24 +58,17 @@ extension VisualRoute {
         let text = normalized(request)
         // An embedded example cannot supply permission for a screen read.
         let command = String(text.prefix { !"\"“:".contains($0) })
-            .replacing(
-                /^(?:(?:now|okay|ok|hey morse|morse|please|can you|could you|would you|i want you to|i need you to)[, ]+)+/,
-                with: "")
+            .replacing(Patterns.address, with: "")
         guard
-            !command.contains(/^(?:what if|what (?:(?:would|could|will) )?happens? if|show me what happens|imagine)\b/),
-            !command.contains(
-                /\b(?:this|that|the|our|your) (?:drawing|diagram|illustration|simulation) (?:you|we|from)\b/),
-            !command.contains(/\b(?:and |then )(?:draw|sketch|illustrate|animate)\b/)
+            !command.contains(Patterns.hypothetical),
+            !command.contains(Patterns.ownDrawing),
+            !command.contains(Patterns.thenDraws)
         else { return nil }
 
         let screen = refersToScreenContent(command)
-        let window = command.contains(
-            /\b(?:this|my|my current|the current|the active|the frontmost) (?:browser |safari |chrome )?(?:tab|window|webpage|page|website|app)\b/
-        )
-        let app = command.contains(
-            /\b(?:in|on) (?:safari|chrome|mail|notes|finder|calendar|pages|numbers|keynote|slack|xcode)\b/)
-        let visible = command.contains(
-            /\b(?:page|website|site|tab|window|app) (?:i have open|i['’]m viewing|in front of me)\b/)
+        let window = command.contains(Patterns.window)
+        let app = command.contains(Patterns.app)
+        let visible = command.contains(Patterns.openPage)
         guard screen || window || app || visible else { return nil }
 
         return command
@@ -89,26 +77,22 @@ extension VisualRoute {
     /// A screen can be the subject of general advice. Require a request to inspect it
     /// or a reference to what is visible before treating it as a live destination.
     private static func refersToScreenContent(_ command: String) -> Bool {
-        guard
-            let screen = command.firstMatch(
-                of: /\b(?:my|the|this|on) (?:(?:computer|mac|laptop) )?(?:screen|display|desktop)\b/
-            )
-        else { return false }
+        guard let screen = command.firstMatch(of: Patterns.screen) else { return false }
         let before = String(command[..<screen.range.lowerBound])
         let after = String(command[screen.range.upperBound...])
-        if after.contains(/^ (?:looks?|shows?|says?|clear|readable|legible)\b/) { return true }
-        guard after.contains(/^(?:[,.!?]|$| (?:and|then|right|now|for|to|in|with)\b)/) else { return false }
-        if before.contains(/\b(?:look at|review|inspect|check|describe|summarize|read|see|examine|analyze) $/) {
+        if after.contains(Patterns.shown) { return true }
+        guard after.contains(Patterns.follows) else { return false }
+        if before.contains(Patterns.inspects) {
             return true
         }
-        if before.contains(/\bcontents? of $/) { return true }
-        guard before.contains(/\bon $/) || screen.output.hasPrefix("on ") else { return false }
-        return !before.contains(/\b(?:clean|cleaner|cleaning|wipe|spray|alcohol|water|apply|put)\b/)
+        if before.contains(Patterns.contents) { return true }
+        guard before.contains(Patterns.locates) || screen.output.hasPrefix("on ") else { return false }
+        return !before.contains(Patterns.cleans)
     }
 
     static func comparesDrawing(_ request: String) -> Bool {
         let text = normalized(request).trimmingCharacters(in: .punctuationCharacters)
-        guard let match = text.wholeMatch(of: /compare (?:this|that|it) (?:to|with) .+ (?:in|on) (.+)/)
+        guard let match = text.wholeMatch(of: Patterns.comparison)
         else { return false }
         return workspaceAliases.contains(String(match.1))
     }
@@ -119,13 +103,13 @@ extension VisualRoute {
 
     private static func computerTarget(_ request: String) -> Self? {
         guard let command = surface(request), !blocked(request) else { return nil }
-        if command.contains(/^(?:where|which|point|circle|highlight|show me where)\b/) { return .guide }
-        if command.contains(/^(?:what|tell|show|describe)\b/),
-            !command.contains(/\b(?:this|my|current|active|frontmost|open|screen|desktop|display)\b/)
+        if command.contains(Patterns.points) { return .guide }
+        if command.contains(Patterns.asksAbout),
+            !command.contains(Patterns.live)
         {
             return nil
         }
-        if command.contains(/^(?:look|review|describe|summarize|read|what(?:[’']s)?|show|tell|take a look)\b/) {
+        if command.contains(Patterns.reviews) {
             return .act
         }
         return nil
@@ -133,9 +117,9 @@ extension VisualRoute {
 
     static func blocked(_ request: String) -> Bool {
         let text = normalized(request)
-        return text.contains(/\b(?:never|not|leave|stop|don['’]?t|without|ignore|instead of|then|except|avoid)\b/)
-            || text.contains(/\b(?:click|press|send|delete|type|paste|open up|launch|restart|buy|submit)\b/)
-            || text.contains(/["“”`]/)
+        return text.contains(Patterns.negated)
+            || text.contains(Patterns.operates)
+            || text.contains(Patterns.quotes)
     }
 
     static func exploresDrawing(_ command: String) -> Bool {
@@ -243,4 +227,56 @@ extension VisualRoute {
         if QuickCommand.parse(text) != nil { return .local }
         return .act
     }
+}
+
+/// Swift compiles a pattern written inline again on every call, which costs far more than matching it.
+/// Kept here it compiles once. A `Regex` never changes, so threads can share it.
+private enum Patterns {
+    nonisolated(unsafe) static let hesitation =
+        /^(?:(?:um|uh|okay|ok|hey morse|please|can you|could you|would you)[, ]+)+/
+    nonisolated(unsafe) static let use =
+        /^use (.+?) to (?:draw|sketch|create|make|design|write|draft|compose|build|paint|render|illustrate)\b/
+    nonisolated(unsafe) static let create =
+        /^(?:(?:now|please|can you|could you|would you|i want you to|i need you to)[, ]+)*(?:create|make|draw|sketch|build|design|generate|write|draft|compose|illustrate|visualize|plot|diagram|chart|animate|simulate|paint|render)\b/
+    nonisolated(unsafe) static let destination = /\b(?:in|into|using|with|on)\s+/
+    nonisolated(unsafe) static let please = /(?:,? please)$/
+    nonisolated(unsafe) static let here = /\b(?:here|chat|morse)\b/
+    nonisolated(unsafe) static let appSuffix = /^(?:the )?.+ app$/
+    nonisolated(unsafe) static let discusses =
+        /\b(?:tutorial|instructions|guide|how|about (?:\w+ )*\w+ing) (?:in|using|with|on)\b/
+    nonisolated(unsafe) static let decorates =
+        /\b(?:here|in chat|in this chat|like|how to|or|style|called|labeled|labelled|and|then)\b/
+    nonisolated(unsafe) static let address =
+        /^(?:(?:now|okay|ok|hey morse|morse|please|can you|could you|would you|i want you to|i need you to)[, ]+)+/
+    nonisolated(unsafe) static let hypothetical =
+        /^(?:what if|what (?:(?:would|could|will) )?happens? if|show me what happens|imagine)\b/
+    nonisolated(unsafe) static let ownDrawing =
+        /\b(?:this|that|the|our|your) (?:drawing|diagram|illustration|simulation) (?:you|we|from)\b/
+    nonisolated(unsafe) static let thenDraws = /\b(?:and |then )(?:draw|sketch|illustrate|animate)\b/
+    nonisolated(unsafe) static let window =
+        /\b(?:this|my|my current|the current|the active|the frontmost) (?:browser |safari |chrome )?(?:tab|window|webpage|page|website|app)\b/
+    nonisolated(unsafe) static let app =
+        /\b(?:in|on) (?:safari|chrome|mail|notes|finder|calendar|pages|numbers|keynote|slack|xcode)\b/
+    nonisolated(unsafe) static let openPage =
+        /\b(?:page|website|site|tab|window|app) (?:i have open|i['’]m viewing|in front of me)\b/
+    nonisolated(unsafe) static let screen =
+        /\b(?:my|the|this|on) (?:(?:computer|mac|laptop) )?(?:screen|display|desktop)\b/
+    nonisolated(unsafe) static let shown = /^ (?:looks?|shows?|says?|clear|readable|legible)\b/
+    nonisolated(unsafe) static let follows = /^(?:[,.!?]|$| (?:and|then|right|now|for|to|in|with)\b)/
+    nonisolated(unsafe) static let inspects =
+        /\b(?:look at|review|inspect|check|describe|summarize|read|see|examine|analyze) $/
+    nonisolated(unsafe) static let contents = /\bcontents? of $/
+    nonisolated(unsafe) static let locates = /\bon $/
+    nonisolated(unsafe) static let cleans = /\b(?:clean|cleaner|cleaning|wipe|spray|alcohol|water|apply|put)\b/
+    nonisolated(unsafe) static let comparison = /compare (?:this|that|it) (?:to|with) .+ (?:in|on) (.+)/
+    nonisolated(unsafe) static let points = /^(?:where|which|point|circle|highlight|show me where)\b/
+    nonisolated(unsafe) static let asksAbout = /^(?:what|tell|show|describe)\b/
+    nonisolated(unsafe) static let live = /\b(?:this|my|current|active|frontmost|open|screen|desktop|display)\b/
+    nonisolated(unsafe) static let reviews =
+        /^(?:look|review|describe|summarize|read|what(?:[’']s)?|show|tell|take a look)\b/
+    nonisolated(unsafe) static let negated =
+        /\b(?:never|not|leave|stop|don['’]?t|without|ignore|instead of|then|except|avoid)\b/
+    nonisolated(unsafe) static let operates =
+        /\b(?:click|press|send|delete|type|paste|open up|launch|restart|buy|submit)\b/
+    nonisolated(unsafe) static let quotes = /["“”`]/
 }
