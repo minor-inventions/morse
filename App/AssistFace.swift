@@ -77,7 +77,11 @@ private struct Strip: View {
                 Wave()
                 PillCompanion(expression: .listening)
             }
-        case .working: PillCompanion(expression: .thinking)
+        case .working:
+            HStack(spacing: Look.Space.x4) {
+                WorkingDots()
+                PillCompanion(expression: .thinking)
+            }
         case .done: PillBadge(badge: .done)
         case .failed: PillBadge(badge: .failed)
         case .stopped: PillBadge(badge: .stopped)
@@ -101,7 +105,10 @@ private struct Caption: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Look.Space.x2) {
             HStack(spacing: AssistInset.gap) {
-                PillCompanion(expression: .thinking)
+                HStack(spacing: Look.Space.x4) {
+                    WorkingDots()
+                    PillCompanion(expression: .thinking)
+                }
                 Text(step).font(Look.bodyMedium).lineLimit(1)
             }
             Text(words)
@@ -244,8 +251,8 @@ private enum AssistInset {
     static let text: CGFloat = 14
     /// Between the lead mark and the words.
     static let gap: CGFloat = 9
-    /// The caption lines up with the step's words: the head and its gap.
-    static let underHead: CGFloat = 14.5 + gap
+    /// The caption lines up with the step's words: his dots, the head and the gaps.
+    static let underHead: CGFloat = WorkingDots.width + Look.Space.x4 + 14.5 + gap
     /// Same height for the action and its round cancel button.
     static let button: CGFloat = 28
 }

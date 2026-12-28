@@ -86,14 +86,9 @@ extension IdleMorse.Tuning {
         /// A "needs you" glance pops (`pop`, over `popTime`) this long after it starts, as the
         /// eyes arrive.
         public static let popDelay = 0.16
-        /// In the bottom pill, the dot's centre is this share of the head's height left of the
-        /// head's, from the sheet's 27 × 16 mark.
-        public static let dotOffset: CGFloat = 1.07
         /// The bottom pill's sleeping face has no pointer to follow: its eyes open onto the dot and
         /// a "needs you" pops them this share taller, the notch's waking pop at the pill's size.
         public static let pillPop: CGFloat = 0.2
-        /// In the bottom pill's 46 pt capsule the face moves this far right to make room for the dot.
-        public static let pillShift: CGFloat = 2.5
         /// The dot turns orange over this long. Reduce Motion: at once.
         public static let fade = 0.2
     }

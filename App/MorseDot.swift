@@ -1,0 +1,44 @@
+import MorseShell
+import SwiftUI
+
+/// Morse's companion: the one dot on his left. It's part of him, so wherever he's at rest or ready, it's
+/// there; while he works it's `WorkingDots`, and a voice, a check or a badge takes its place
+/// (docs/design/system.md, "Morse's dot").
+struct MorseDot: View {
+    /// Orange: a coding agent waits.
+    var waiting = false
+    var size = Look.dotSize
+
+    var body: some View {
+        ZStack {
+            Circle().litInk(else: Look.capsuleInk).opacity(waiting ? 0 : 1)
+            Circle().fill(Look.waitingDot).opacity(waiting ? 1 : 0)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Dot, dash, dot: he's working. The same three beside the camera and in the pill.
+struct WorkingDots: View {
+    static let width: CGFloat = 28
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.lit) private var lit
+
+    var body: some View {
+        HStack(spacing: Look.Space.x4) {
+            ForEach(0..<3) { index in
+                if !reduceMotion {
+                    // Core Animation breathes them, so a task doesn't redraw the notch every frame.
+                    DotPulse(ink: lit == nil ? Look.capsuleInk : .white, lag: Double(index))
+                        .frame(width: index == 1 ? 12 : 4, height: 4)
+                        .mask(Capsule())
+                } else {
+                    Capsule().frame(width: index == 1 ? 12 : 4, height: 4)
+                }
+            }
+        }
+        .frame(width: Self.width)
+        .accessibilityHidden(true)
+    }
+}

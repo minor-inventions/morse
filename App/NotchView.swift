@@ -293,18 +293,7 @@ private struct NotchMark: View {
     private var dots: some View {
         Group {
             if shape == .dots {
-                HStack(spacing: Look.Space.x4) {
-                    ForEach(0..<3) { index in
-                        if !reduceMotion {
-                            // Core Animation breathes them, so a task doesn't redraw the notch every frame.
-                            DotPulse(ink: lit == nil ? Look.capsuleInk : .white, lag: Double(index))
-                                .frame(width: index == 1 ? 12 : 4, height: 4)
-                                .mask(Capsule())
-                        } else {
-                            Capsule().frame(width: index == 1 ? 12 : 4, height: 4)
-                        }
-                    }
-                }
+                WorkingDots()
             } else {
                 ZStack {
                     ForEach(levels.indices, id: \.self) { index in

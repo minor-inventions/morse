@@ -31,12 +31,11 @@ struct DesktopCompanion: View {
     @SwiftUI.State private var pops = 0
 
     private typealias Tuning = IdleMorse.Tuning
-    private let fade = IdleMorse.Tuning.Waiting.fade
 
     private var waiting: Bool { state == .asleep && agents.waiting }
     /// Nothing to notice: small and faint. Not under his party hat, which needs the room.
     private var small: Bool { state == .asleep && !waiting && SpecialDays.shared.today != .newYear }
-    private var height: CGFloat { small ? 10 : 15 }
+    private var height: CGFloat { small ? 12 : 16 }
     private var expression: CompanionExpression {
         switch state {
         case .processing: .thinking
@@ -60,7 +59,13 @@ struct DesktopCompanion: View {
     }
 
     var body: some View {
-        HStack(spacing: Look.Space.x8) {
+        HStack(spacing: Look.Space.x4) {
+            // His dot, or what it has become. While he works the bars beside him are it.
+            switch state {
+            case .asleep, .awake: MorseDot(waiting: waiting, size: height / 2).opacity(small && !solid ? 0.6 : 1)
+            case .inserted: Image(systemName: "checkmark").font(Look.bodyMedium)
+            case .processing: EmptyView()
+            }
             KeyframeAnimator(initialValue: CGFloat(1), trigger: pops) { pop in
                 Hello(greets: greets, reduced: reduced ?? reduceMotion) { beat in
                     MorseFace(
@@ -83,20 +88,7 @@ struct DesktopCompanion: View {
             .opacity(small && !solid ? 0.6 : 1)
             // Only the idle mark: the other states have a check or words right beside him.
             .dressed(state == .asleep)
-            .overlay {
-                if waiting {
-                    Circle().fill(Look.waitingDot)
-                        .frame(width: Look.dotSize, height: Look.dotSize)
-                        .offset(x: -15 * Tuning.Waiting.dotOffset)
-                        .transition(.opacity.animation(reduced ?? reduceMotion ? nil : .easeOut(duration: fade)))
-                }
-            }
-            if state == .inserted {
-                Image(systemName: "checkmark").font(Look.bodyMedium)
-            }
         }
-        // Room for the dot on his left inside the small capsule: the two sit a little right of centre.
-        .offset(x: waiting ? Tuning.Waiting.pillShift : 0)
         .animation(reduced ?? reduceMotion ? nil : .easeInOut(duration: Tuning.opening), value: waiting)
         .frame(width: size.width, height: size.height)
         .litInk(else: Look.capsuleInk)
@@ -116,7 +108,8 @@ struct DesktopCompanion: View {
         switch state {
         case .asleep: small ? Look.Voice.resting : Look.Voice.notice
         case .inserted: CGSize(width: 76, height: 35)
-        case .awake, .processing: CGSize(width: 21, height: 15)
+        case .awake: CGSize(width: Look.dotSize + Look.Space.x4 + 22, height: 16)
+        case .processing: CGSize(width: 22, height: 16)
         }
     }
 }

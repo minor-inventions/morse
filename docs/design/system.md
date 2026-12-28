@@ -178,9 +178,13 @@ what Morse is doing, even with the sound off.
 
 ### Morse's dot
 
-Morse is a dash with one dot on his left. In the notch and the bottom pill:
+Morse is a dash with one dot on his left. They're one character: never draw him without it
+(`App/MorseDot.swift`). In the notch the camera sits between them, in the pill 4 pt. In both:
 
-- It's a true circle, `Look.dotSize` across: 8 pt, half his 16 pt head in the notch. There it sits as far
+- At rest and ready he has his one dot. While he works it's dot, dash, dot. A voice's bars, a check or a badge
+  take its place, never sit beside it.
+- It's a true circle, `Look.dotSize` across: 8 pt, half his 16 pt head. At rest the pill draws both at three quarters: 6 and 12.
+  In the notch it sits as far
   left of the camera as his face sits right of it, 24 pt. Draw it once:
   copies stacked on one spot fill in its soft edge, so it looks square and won't dim.
 - Color never changes its size or place. White is normal and `Look.waitingDot` means a coding agent
