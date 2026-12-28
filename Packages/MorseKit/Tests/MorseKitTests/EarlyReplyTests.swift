@@ -18,6 +18,8 @@ import Testing
         "Close the current spreadsheet", "Any accessibility issues on my computer screen?",
         "I'd love a sketch of a treehouse", "Draw a tree in Keynote", "In Atlas, select the first row",
     ]
+    /// Morse does these on the Mac, without any model.
+    private static let onMac = ["Open Calculator", "Find files about taxes", "Press the Reply button"]
 
     private struct Checker: LocalTextEngine {
         let label: String
@@ -25,7 +27,9 @@ import Testing
         var stalls = false
         var isInstalled: Bool { true }
         func prewarm() async {}
-        func generate(instructions: String, prompt: String, limit: Int, receive: @escaping @Sendable (String) -> Void)
+        func generate(
+            instructions: String, prompt: String, limit: Int, receive: @escaping @Sendable (String) throws -> Void
+        )
             async throws
         {
             if stalls {
@@ -35,7 +39,7 @@ import Testing
                 try Task.checkCancellation()
             }
             if label.isEmpty { throw URLError(.timedOut) }
-            receive(label)
+            try receive(label)
         }
     }
 
@@ -98,6 +102,13 @@ import Testing
                         _ = await route(text, label: "answer", talked: talked) { Issue.record("Sent early: \(text)") }
                     }
                 }
+            }
+        }
+        for text in Self.onMac {
+            let request = request(text, planner: planner, talked: false)
+            #expect(request.macCommand != nil && !request.needsPlanner, "\(text) → \(request.destination)")
+            for label in ["answer", "act", ""] {
+                _ = await route(text, label: label, talked: false) { Issue.record("Sent early: \(text)") }
             }
         }
     }
