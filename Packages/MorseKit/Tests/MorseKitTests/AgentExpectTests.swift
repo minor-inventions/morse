@@ -16,8 +16,17 @@ struct AgentExpectTests {
     /// Shows `AgentFixtures.observation`, titled by `titles` in turn (the last one stays).
     private final class Titles: Observer {
         let titles: [String?]
+        let loading: Bool
+        let change: @Sendable (inout Sight) -> Void
         let looks = Mutex(0)
-        init(_ titles: [String?]) { self.titles = titles }
+        init(_ titles: [String?], loading: Bool = false, change: @escaping @Sendable (inout Sight) -> Void = { _ in }) {
+            self.titles = titles
+            self.loading = loading
+            self.change = change
+        }
+        func waitForPage(after seen: Sight) async -> PageLoad.Waited? {
+            loading ? .init(took: .zero, loaded: false) : nil
+        }
         func observe() async throws -> Sight {
             let look = looks.withLock { count in
                 defer { count += 1 }
@@ -25,6 +34,7 @@ struct AgentExpectTests {
             }
             var sight = AgentFixtures.observation
             sight.window = titles[min(look, titles.count - 1)]
+            if look > 0 { change(&sight) }
             return sight
         }
     }
@@ -64,6 +74,55 @@ struct AgentExpectTests {
         sight.controls[2] = AppControl(
             number: 3, role: "secure text field", label: nil, value: "hunter2", frame: .zero, secure: true)
         #expect(!Expectation.shows("hunter2", in: sight))
+    }
+
+    @Test("A field mentioning the result or a control with a conflicting value isn't proof")
+    func unrelatedControl() {
+        var sight = AgentFixtures.observation
+        sight.controls = [
+            AppControl(number: 1, role: "text field", label: "Address", value: "example.org/saved", frame: .zero),
+            AppControl(number: 2, role: "checkbox", label: "Saved", value: "off", frame: .zero),
+            AppControl(number: 3, role: "text field", label: "Status", value: "Previously saved", frame: .zero),
+        ]
+        #expect(!Expectation.shows("Saved", in: sight))
+    }
+
+    @Test(
+        "A clear new status after Unsaved needs no extra call",
+        arguments: ["Saved", "All changes saved.", "Draft saved: Notes"])
+    func clearStatus(_ title: String) async throws {
+        let planner = Self.planner("press #2\ndone \"Saved\" when \"saved\"\n")
+        let run = AgentRun(
+            task: "Save", planner: planner, observer: Titles(["Unsaved", title]), executor: Background(), turns: 2)
+        #expect(try await run.run { _ in } == .done("Saved"))
+        #expect(planner.asked.withLock { $0.count } == 1)
+    }
+
+    @Test(
+        "Ambiguous results need the new screen",
+        arguments: [
+            "Unsaved", "Saved searches", "Saved?", "Will be saved", "Saved (pending sync)", "Never saved",
+            "Saved…", "Saved: No", "Saved: waiting for confirmation",
+        ])
+    func ambiguous(_ title: String) async throws {
+        try await checkAgain(Titles(["Form", title]))
+    }
+
+    @Test("A different target or unfinished load cannot confirm a result")
+    func changedTarget() async throws {
+        try await checkAgain(Titles(["Form", "Saved"], loading: true))
+        try await checkAgain(Titles(["Form", "Saved"]) { $0.app = "Notes" })
+        try await checkAgain(
+            Titles(["Form", "Saved"]) {
+                $0.settleWindow = CuaWindowRef(pid: 1, id: 2, bounds: .zero)
+            })
+    }
+
+    private func checkAgain(_ observer: Titles) async throws {
+        let planner = Self.planner("press #2\ndone \"Saved\" when \"Saved\"\n")
+        let run = AgentRun(task: "Save", planner: planner, observer: observer, executor: Background(), turns: 2)
+        #expect(try await run.run { _ in } == .done("Checked"))
+        #expect(planner.asked.withLock { $0.count } == 2)
     }
 
     @Test("When the words show on the next look, the run ends without asking again")

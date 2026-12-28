@@ -1006,7 +1006,10 @@ load in a window Morse hasn't acted in yet ends with the settle too. It reads on
 those signs, never the page itself, and counts only signs that weren't there at the last look,
 so a page that always looks busy doesn't hold anything up. A page still loading after 10 s is
 looked at as it is, and the planner is told it was still loading. Each request has a budget of
-20 turns. When the planner waits for a page that's still loading, the wait ends as soon as the
+20 turns. If Morse sees the same pictures and controls twice in a row while repeating
+a short sequence of clicks, button presses, navigation keys or scrolls, it asks what to
+try instead before starting a third pass. A correction resets that check.
+When the planner waits for a page that's still loading, the wait ends as soon as the
 screen changes and holds still; the time it gives is only the longest it can take. In Background mode, Morse can watch the front window briefly
 between steps and the next look. It compares small grayscale images of that window locally and stops
 watching before taking the next display picture. When you switch apps or the window moves
@@ -1058,7 +1061,13 @@ clarification. “Press Return” and multi-step instructions still need a plann
 The same safety checks apply. Naming Send can’t replace reviewing the draft and
 positively approving it.
 
-**Opening apps.** “Open Claude Code” opens a blank Code composer in Claude Desktop.
+**Opening apps.** If you change your mind while holding the Do it shortcut, repeat
+“open” after “actually” or “no”. Say “Open Safari, actually open Notes” or “Open Mail,
+no, open Calculator” and only the second app opens, even with **Use Mac commands**.
+This works for common built-in Mac apps. Typed requests, dictation and answers to
+review prompts keep your original words.
+
+“Open Claude Code” opens a blank Code composer in Claude Desktop.
 “Open Claude Code in my browser” opens the website. For names like ChatGPT and Outlook,
 Morse prefers the installed app and uses the website if the app is missing. Say “the
 Outlook app” to rule out the website. These commands work without EmbeddingGemma 2.
@@ -1180,8 +1189,10 @@ looks again. When those verified edits are the only steps left, Morse can finish
 immediately. After a click, key press or selection the planner chose, it gets another look
 before Morse accepts a completion command, unless the planner said which words the result
 would show (such as "saved"): then Morse looks itself and finishes without asking the planner
-again when the window's title or a control newly shows them, never as part of a failure
-message ("not saved"). Otherwise the planner gets the look. Morse asks the planner to retry a reversible
+again when the title or a control shows a new, clear match such as “All changes saved.”
+“Unsaved,” “Saved searches” and pending messages don’t count. If Morse detects a different
+app or window, the page is still loading, or the match is unclear, the planner gets the look.
+Morse asks the planner to retry a reversible
 draft selection once if it clearly had no effect, and to ask for help if a retry could
 commit a change. The planner can still misread the result.
 
