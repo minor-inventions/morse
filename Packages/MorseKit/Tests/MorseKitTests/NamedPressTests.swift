@@ -34,27 +34,31 @@ import Testing
         ("link", "Sign up"), ("button", "Sign up"), ("tab", "Notes — Draft"),
     ])
 
+    static let targets: [(String, Int)] = [
+        ("Click Reply.", 1), ("click reply all", 2), ("please hit the reply button", 1), ("Tap on send", 4),
+        ("Can you click pricing, please?", 9), ("click the pricing link", 9), ("press move to", 6),
+        ("click main.swift", 10), ("click the main swift tab", 10), ("click archive", 11), ("click wi-fi", 14),
+        ("click don't save", 15), ("press the delete button", 3), ("click delete", 3), ("click on", 16),
+        ("click 5", 17), ("click terms and conditions", 18),
+    ]
+
     @Test(
         "A press word and the whole name of one control finds it",
-        arguments: [
-            ("Click Reply.", 1), ("click reply all", 2), ("please hit the reply button", 1), ("Tap on send", 4),
-            ("Can you click pricing, please?", 9), ("click the pricing link", 9), ("press move to", 6),
-            ("click main.swift", 10), ("click the main swift tab", 10), ("click archive", 11), ("click wi-fi", 14),
-            ("click don't save", 15), ("press the delete button", 3), ("click delete", 3), ("click on", 16),
-            ("click 5", 17), ("click terms and conditions", 18),
-        ])
+        arguments: NamedPressTests.targets)
     func finds(request: String, number: Int) {
         #expect(NamedPress.control(request, on: Self.mail)?.number == number, "\(request)")
     }
 
+    static let abstentions: [String] = [
+        "click remove", "click search", "click print", "click repl", "click new", "press delete", "press 5",
+        "press return", "click reply and say thanks", "reply", "how do I click reply", "don't click reply",
+        "click", "click the", "click a", "press option", "click on hold", "click the sign up button", "click notes",
+        "click the reply link", "click sort by", "open pricing", "click it", "", "click reply twice",
+    ]
+
     @Test(
         "Anything less certain is the planner's",
-        arguments: [
-            "click remove", "click search", "click print", "click repl", "click new", "press delete", "press 5",
-            "press return", "click reply and say thanks", "reply", "how do I click reply", "don't click reply",
-            "click", "click the", "click a", "press option", "click on hold", "click the sign up button", "click notes",
-            "click the reply link", "click sort by", "open pricing", "click it", "", "click reply twice",
-        ])
+        arguments: NamedPressTests.abstentions)
     func leaves(request: String) {
         #expect(NamedPress.control(request, on: Self.mail) == nil, "\(request)")
     }
