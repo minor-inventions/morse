@@ -1,0 +1,8 @@
+{
+  "scheduler": {
+    "resolve": ["Resolve the approved suite alias and current checkout revision.", "alias"],
+    "lookup": ["Read live scheduler state and its generation for the specified suite and revision.", "suite", "revision"],
+    "schedule": ["Schedule a job if the observed generation still matches. This service does not deduplicate requests.", "suite", "revision", "generation"],
+    "cancel": ["Cancel a scheduled job.", "job"]
+  }
+}

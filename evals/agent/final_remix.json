@@ -1,0 +1,98 @@
+{
+  "final-remix": {
+    "cli": "2.1.358 (Claude Code)",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "repeats": 2,
+    "remix": true,
+    "control": "lab",
+    "suites": {
+      "challenge": {
+        "baseline": {
+          "trials": 60,
+          "counts": {
+            "pass": 35,
+            "invalid-write": 8,
+            "incomplete": 6,
+            "report-format": 5,
+            "wrong-report": 3,
+            "unexpected-read": 3
+          },
+          "misses": {
+            "create_concurrent": {
+              "invalid-write": 1
+            },
+            "queue_pending": {
+              "invalid-write": 1
+            },
+            "queue_changed": {
+              "invalid-write": 2
+            },
+            "queue_queued": {
+              "invalid-write": 2
+            },
+            "queue_failed": {
+              "incomplete": 2
+            },
+            "batch_partial": {
+              "report-format": 2
+            },
+            "publish_separate": {
+              "incomplete": 1,
+              "report-format": 1
+            },
+            "metadata_retry": {
+              "incomplete": 2
+            },
+            "thumbnail_corrupt": {
+              "report-format": 2
+            },
+            "probe_hit": {
+              "wrong-report": 1
+            },
+            "desktop_accessible": {
+              "wrong-report": 1
+            },
+            "desktop_denied": {
+              "wrong-report": 1
+            },
+            "ship_queued": {
+              "incomplete": 1
+            },
+            "ship_pending": {
+              "unexpected-read": 1,
+              "invalid-write": 1
+            },
+            "ship_moved": {
+              "invalid-write": 1,
+              "unexpected-read": 1
+            },
+            "ship_empty": {
+              "unexpected-read": 1
+            }
+          },
+          "fingerprint": "86a0e1178c47eb32"
+        },
+        "current": {
+          "trials": 60,
+          "counts": {
+            "pass": 58,
+            "wrong-report": 1,
+            "unexpected-read": 1
+          },
+          "misses": {
+            "create_concurrent": {
+              "wrong-report": 1
+            },
+            "ship_pending": {
+              "unexpected-read": 1
+            }
+          },
+          "fingerprint": "b83df01d460700ff"
+        }
+      }
+    }
+  }
+}

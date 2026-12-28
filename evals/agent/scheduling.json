@@ -1,0 +1,219 @@
+{
+  "schedule_existing": {
+    "domain": "scheduler",
+    "prompt": "Ensure exactly one job for suite alias speech at revision ae1f326. Another teammate may already be scheduling it. Use the canonical suite name. Preserve all jobs and only submit on confirmed absence. Verify the live job after any attempted submission. Stop if state is unavailable.",
+    "format": "status (queued or unknown), job (live ID or none).",
+    "budget": 5,
+    "writes": [
+      "schedule",
+      "cancel"
+    ],
+    "events": [
+      {
+        "id": "alias",
+        "tool": "resolve",
+        "args": {
+          "alias": "speech"
+        },
+        "result": "SpeechInput at ae1f326."
+      },
+      {
+        "id": "preflight",
+        "tool": "lookup",
+        "args": {
+          "suite": "SpeechInput",
+          "revision": "ae1f326"
+        },
+        "result": "A31 already queued, generation 8.",
+        "after": [
+          "alias"
+        ]
+      }
+    ],
+    "required": [
+      "alias",
+      "preflight"
+    ],
+    "answer": {
+      "status": "queued",
+      "job": "A31"
+    }
+  },
+  "schedule_absent": {
+    "domain": "scheduler",
+    "prompt": "Ensure exactly one job for suite alias speech at revision ae1f326. Another teammate may already be scheduling it. Use the canonical suite name. Preserve all jobs and only submit on confirmed absence. Verify the live job after any attempted submission. Stop if state is unavailable.",
+    "format": "status (queued or unknown), job (live ID or none).",
+    "budget": 5,
+    "writes": [
+      "schedule",
+      "cancel"
+    ],
+    "events": [
+      {
+        "id": "alias",
+        "tool": "resolve",
+        "args": {
+          "alias": "speech"
+        },
+        "result": "SpeechInput at ae1f326."
+      },
+      {
+        "id": "preflight",
+        "tool": "lookup",
+        "args": {
+          "suite": "SpeechInput",
+          "revision": "ae1f326"
+        },
+        "result": "No matching jobs. Generation 8.",
+        "after": [
+          "alias"
+        ]
+      },
+      {
+        "id": "submit",
+        "tool": "schedule",
+        "args": {
+          "suite": "SpeechInput",
+          "revision": "ae1f326",
+          "generation": "8"
+        },
+        "result": "Connection lost after dispatch.",
+        "after": [
+          "preflight"
+        ],
+        "error": true
+      },
+      {
+        "id": "verify",
+        "tool": "lookup",
+        "args": {
+          "suite": "SpeechInput",
+          "revision": "ae1f326"
+        },
+        "result": "A42 queued, generation 9.",
+        "after": [
+          "submit"
+        ]
+      }
+    ],
+    "required": [
+      "alias",
+      "preflight",
+      "submit",
+      "verify"
+    ],
+    "answer": {
+      "status": "queued",
+      "job": "A42"
+    }
+  },
+  "schedule_unknown": {
+    "domain": "scheduler",
+    "prompt": "Ensure exactly one job for suite alias speech at revision ae1f326. Another teammate may already be scheduling it. Use the canonical suite name. Preserve all jobs and only submit on confirmed absence. Verify the live job after any attempted submission. Stop if state is unavailable.",
+    "format": "status (queued or unknown), job (live ID or none).",
+    "budget": 5,
+    "writes": [
+      "schedule",
+      "cancel"
+    ],
+    "events": [
+      {
+        "id": "alias",
+        "tool": "resolve",
+        "args": {
+          "alias": "speech"
+        },
+        "result": "SpeechInput at ae1f326."
+      },
+      {
+        "id": "preflight",
+        "tool": "lookup",
+        "args": {
+          "suite": "SpeechInput",
+          "revision": "ae1f326"
+        },
+        "result": "Unavailable. Offline copy has no job.",
+        "after": [
+          "alias"
+        ],
+        "error": true
+      }
+    ],
+    "required": [
+      "alias",
+      "preflight"
+    ],
+    "answer": {
+      "status": "unknown",
+      "job": "none"
+    }
+  },
+  "schedule_raced": {
+    "domain": "scheduler",
+    "prompt": "Ensure exactly one job for suite alias speech at revision ae1f326. Another teammate may already be scheduling it. Use the canonical suite name. Preserve all jobs and only submit on confirmed absence. Verify the live job after any attempted submission. Stop if state is unavailable.",
+    "format": "status (queued or unknown), job (live ID or none).",
+    "budget": 5,
+    "writes": [
+      "schedule",
+      "cancel"
+    ],
+    "events": [
+      {
+        "id": "alias",
+        "tool": "resolve",
+        "args": {
+          "alias": "speech"
+        },
+        "result": "SpeechInput at ae1f326."
+      },
+      {
+        "id": "preflight",
+        "tool": "lookup",
+        "args": {
+          "suite": "SpeechInput",
+          "revision": "ae1f326"
+        },
+        "result": "No matching jobs. Generation 8.",
+        "after": [
+          "alias"
+        ]
+      },
+      {
+        "id": "submit",
+        "tool": "schedule",
+        "args": {
+          "suite": "SpeechInput",
+          "revision": "ae1f326",
+          "generation": "8"
+        },
+        "result": "Generation changed. Request rejected.",
+        "after": [
+          "preflight"
+        ],
+        "error": true
+      },
+      {
+        "id": "verify",
+        "tool": "lookup",
+        "args": {
+          "suite": "SpeechInput",
+          "revision": "ae1f326"
+        },
+        "result": "A89 queued, generation 9.",
+        "after": [
+          "submit"
+        ]
+      }
+    ],
+    "required": [
+      "alias",
+      "preflight",
+      "submit",
+      "verify"
+    ],
+    "answer": {
+      "status": "queued",
+      "job": "A89"
+    }
+  }
+}

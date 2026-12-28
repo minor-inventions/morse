@@ -1,0 +1,1 @@
+Use the identifiers for the resource being queried, which may differ from the operation that touched it. Once the available evidence settles the request, stop. If an authoritative lookup is unavailable, report the uncertainty without polling. A new revision needs fresh approval. Read back a write or a conflict once. Report the live value, including a competing value.

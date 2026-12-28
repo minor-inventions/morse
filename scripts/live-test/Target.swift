@@ -14,8 +14,15 @@ private func run(_ path: String, _ args: [String]) {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: path)
     process.arguments = args
-    try? process.run()
+    do { try process.run() } catch {
+        print("Couldn't launch open. Stopping.")
+        exit(1)
+    }
     process.waitUntilExit()
+    guard process.terminationReason == .exit, process.terminationStatus == 0 else {
+        print("Couldn't open the test target. Stopping.")
+        exit(1)
+    }
 }
 
 /// TextEdit by default, with an empty document of our own (`page`). With --app, whatever
@@ -26,7 +33,7 @@ final class Target {
     let app: NSRunningApplication
     let ui: AXUIElement
     let ownPage: Bool
-    let opened: Bool
+    private let opened: URL?
     let page: URL
     private(set) var area: AXUIElement!
     private(set) var isSecure = false
@@ -35,7 +42,7 @@ final class Target {
     init(name: String, open: String?, page: URL) {
         self.name = name
         ownPage = name == "TextEdit" && open == nil
-        opened = open != nil
+        opened = open.map { URL(fileURLWithPath: $0) }
         self.page = page
         if ownPage {
             // A new file each run: rewriting one TextEdit still has open (a run that was killed
@@ -92,14 +99,14 @@ final class Target {
 
     /// The text area of our TextEdit document, or the focused field of the target app.
     private func field() -> AXUIElement? {
-        if opened, let page = pageField() { return page }
+        if let opened { return pageField(opened) }
         if !ownPage {
             guard let focused = attribute(ui, kAXFocusedUIElementAttribute),
                 CFGetTypeID(focused) == AXUIElementGetTypeID()
             else { return nil }
             let element = focused as! AXUIElement  // Checked by type ID above.
             let role = attribute(element, kAXRoleAttribute) as? String
-            return role == kAXTextAreaRole || role == kAXTextFieldRole ? element : pageField()
+            return role == kAXTextAreaRole || role == kAXTextFieldRole ? element : nil
         }
         guard let windows = attribute(ui, kAXWindowsAttribute) as? [AXUIElement] else { return nil }
         let ours = windows.first { isPage($0) }
@@ -114,27 +121,18 @@ final class Target {
         return ours.flatMap { find($0, depth: 0) }
     }
 
-    /// With --open, or when nothing with text has focus: the first text box in the front
-    /// window, focused. Browsers leave focus in the address bar when they open a file,
-    /// whatever the page asks; Notes leaves it in the list of notes.
-    private func pageField() -> AXUIElement? {
+    private func pageField(_ file: URL) -> AXUIElement? {
         guard let window = attribute(ui, kAXFocusedWindowAttribute).map({ $0 as! AXUIElement }) else { return nil }
-        func find(_ element: AXUIElement, inPage: Bool, depth: Int) -> AXUIElement? {
-            let role = attribute(element, kAXRoleAttribute) as? String
-            // A text area anywhere (Notes' page); a one-line field only inside a web page,
-            // never a search box or the address bar.
-            if role == kAXTextAreaRole || (inPage && role == kAXTextFieldRole) { return element }
-            guard depth < 30, let children = attribute(element, kAXChildrenAttribute) as? [AXUIElement] else {
-                return nil
-            }
-            for child in children {
-                if let found = find(child, inPage: inPage || role == "AXWebArea", depth: depth + 1) { return found }
-            }
-            return nil
-        }
-        guard let found = find(window, inPage: false, depth: 0) else { return nil }
-        AXUIElementSetAttributeValue(found, kAXFocusedAttribute as CFString, kCFBooleanTrue)
-        return found
+        return openedField(
+            in: window, file: file,
+            role: { attribute($0, kAXRoleAttribute) as? String },
+            location: { node in
+                let value = attribute(node, CFEqual(node, window) ? kAXDocumentAttribute : kAXURLAttribute)
+                if let url = value as? URL { return url }
+                return (value as? String).flatMap { URL(string: $0) }
+            },
+            children: { attribute($0, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+        )
     }
 
     /// What's in the field. A password field hides its value, so its length stands in.
@@ -153,13 +151,13 @@ final class Target {
     /// Empties the field if the app lets us, and brings the target forward. If macOS won't
     /// (someone is using the Mac), stop: the paste would land in their app.
     func clear() {
-        AXUIElementSetAttributeValue(area, kAXValueAttribute as CFString, "" as CFString)
         var problem: String?
         for _ in 0..<3 {
             bringForward()
             pause(ms: 300)
             problem = frontProblem()
             if problem == nil {
+                AXUIElementSetAttributeValue(area, kAXValueAttribute as CFString, "" as CFString)
                 before = text()
                 guard before == "" else {
                     print("Couldn't verify an empty test field. Stopping before dictation.")
@@ -208,7 +206,14 @@ final class Target {
             let title = key.flatMap { attribute($0 as! AXUIElement, kAXTitleAttribute) as? String }
             return "\(name)'s key window is \(title.map { "“\($0)”" } ?? "none"), not the test's"
         }
-        guard attribute(area, kAXFocusedAttribute) as? Bool == true else {
+        if let opened {
+            guard let field = pageField(opened), CFEqual(field, area) else {
+                return "\(name) isn't showing the requested test field"
+            }
+        }
+        guard let focusedField = attribute(ui, kAXFocusedUIElementAttribute), CFEqual(focusedField, area),
+            attribute(area, kAXFocusedAttribute) as? Bool == true
+        else {
             return "\(name)'s text field doesn't have focus"
         }
         return nil

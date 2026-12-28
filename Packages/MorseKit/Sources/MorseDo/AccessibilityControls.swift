@@ -130,7 +130,7 @@ public struct AccessibilityControls: ControlActing {
             }
         }
         try GatedExecutor.stillWanted()
-        let read = { calls.value(element, kAXValueAttribute) as? String }
+        let read = { try? fieldValue(element, number: number) }
         switch Delivery(calls.set(element, kAXValueAttribute, text as CFString)) {
         case .delivered:
             let kept = try await Self.settles(Self.trimmed(text)) { read().map(Self.trimmed) }
@@ -265,6 +265,14 @@ public struct AccessibilityControls: ControlActing {
         // The gate judged the name it was read with: a "Continue" that became "Pay" is refused.
         guard control.secure || calls.label(element) == control.label else {
             throw StepRefusal("#\(number) changed since the picture: look again")
+        }
+        // A missing label can also mean the field became secure. Check its kind independently.
+        let expected = AppControls.role(named: control.role)
+        if !control.secure, SafetyGate.textRoles.contains(expected) {
+            // A search field may be a text field with the search subrole.
+            guard let kind = calls.kind(element), !kind.secure,
+                kind.role == expected || (expected == "AXSearchField" && kind.role == kAXTextFieldRole)
+            else { throw StepRefusal("#\(number) changed since the picture: look again") }
         }
         return element
     }
