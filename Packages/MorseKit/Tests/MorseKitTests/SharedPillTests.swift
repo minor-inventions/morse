@@ -84,17 +84,6 @@ import Testing
         #expect(delay(overCancel, chat: true, draft: true) == .milliseconds(350))
     }
 
-    @Test(
-        "Compound delivery keys cannot be submitted by the timed button",
-        arguments: [("draft\n", "Return"), ("draft\t ", "Tab and Space"), ("draft\t\n", "Tab and Return")])
-    func typedReturn(draft: String, keys: String) async {
-        let field = AppControl(
-            number: 5, role: "text field", label: "Message", value: nil, frame: .zero)
-        let gate = SafetyGate(decisions: Decisions(model: nil))
-        let seen = Sight(app: "Mail", controls: [field])
-        #expect(await gate.check(.typeInto(5, draft), on: seen) == .review, "Unsafe \(keys)")
-    }
-
     @MainActor @Test("The fill follows each tick and never runs ahead of the session")
     func countdownFill() {
         #expect(SharedPill.countdownFill(remaining: 3, elapsed: 0) == 0)

@@ -149,9 +149,9 @@ private func gate(
             await gate(model).check(.typeInto(5, "on my way\n"), on: observation([note]))
                 == .review)
         #expect(model.calls.withLock { $0 } == 0)
-        #expect(
-            await gate().check(.typeInto(5, "hi\t\n"), on: observation([note]))
-                == .review)
+        for draft in ["hi\t\n", "draft\t ", "draft\n"] {
+            #expect(await gate().check(.typeInto(5, draft), on: observation([note])) == .review)
+        }
         #expect(await gate().check(.type("hi\t\n"), on: observation()) != .go)
         let field = ScreenReader.Hit(role: "AXTextField", label: "To", window: "Compose", pid: 42)
         #expect(await gate(focused: field).check(.type("a\tb"), on: observation()) == .go)

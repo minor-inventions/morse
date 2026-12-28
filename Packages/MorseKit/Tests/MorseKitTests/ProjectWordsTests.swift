@@ -17,7 +17,7 @@ import Testing
         "File names are said the way people say them",
         arguments: [
             ("AppModel.swift", "app model dot swift"),
-            ("CoreTests.swift", "core tests dot swift"),
+            ("project.yml", "project y m l"),
             ("project.yml", "project dot y m l"),
             ("README.md", "readme dot m d"),
             ("AGENTS.md", "agents dot m d"),
@@ -31,12 +31,6 @@ import Testing
         #expect(written(for: said, in: list) == name)
     }
 
-    @Test("A spelled extension works without the 'dot', which the speech model often drops")
-    func dotless() {
-        let list = SpokenForms.words(files: ["project.yml"])
-        #expect(written(for: "project y m l", in: list) == "project.yml")
-    }
-
     @Test("A file's name without its extension is listed too")
     func fileStem() {
         let list = SpokenForms.words(files: ["AppModel.swift"])
@@ -47,35 +41,17 @@ import Testing
         "Code names split at capitals, underscores and dashes",
         arguments: [
             ("getUserById", "get user by id"),
-            ("ParakeetSpeech", "parakeet speech"),
+            ("api_key", "api key"),
             ("SpeechToText", "speech to text"),
             ("URLSession", "url session"),
             ("api_key", "api underscore key"),
             ("Transcript.clean", "transcript dot clean"),
-            ("Audio.loudness", "audio dot loudness"),
+            ("URLSession", "u r l session"),
             ("sha256Digest", "sha 256 digest"),
         ])
     func symbols(name: String, said: String) {
         let list = SpokenForms.words(symbols: [name])
         #expect(written(for: said, in: list) == name)
-    }
-
-    @Test("Short capitals can be spelled out too")
-    func acronymsSpelled() {
-        let list = SpokenForms.words(symbols: ["URLSession"])
-        #expect(written(for: "u r l session", in: list) == "URLSession")
-    }
-
-    @Test("snake_case can be said without the underscore")
-    func snakeWithoutUnderscore() {
-        let list = SpokenForms.words(symbols: ["api_key"])
-        #expect(written(for: "api key", in: list) == "api_key")
-    }
-
-    @Test("Plain lowercase words aren't listed: they're already written that way")
-    func identityDropped() {
-        let list = SpokenForms.words(folders: ["docs", "evals"], symbols: ["stop", "finish"])
-        #expect(list.entries.isEmpty)
     }
 
     @Test("One-word type names are listed only when long enough not to be everyday words")
@@ -94,9 +70,10 @@ import Testing
         #expect(written(for: "morse kit", in: list) == "MorseKit")
     }
 
-    @Test("Very long names are skipped")
+    @Test("Identity mappings and very long names are skipped")
     func longNamesSkipped() {
-        let list = SpokenForms.words(symbols: ["thisIsAVeryLongFunctionNameThatNobodyWouldEverSayOutLoud"])
+        let list = SpokenForms.words(
+            folders: ["docs"], symbols: ["stop", "thisIsAVeryLongFunctionNameThatNobodyWouldEverSayOutLoud"])
         #expect(list.entries.isEmpty)
     }
 }

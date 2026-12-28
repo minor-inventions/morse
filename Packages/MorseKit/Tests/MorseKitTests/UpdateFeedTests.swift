@@ -7,27 +7,15 @@ import Testing
 struct UpdateFeedTests {
     let key = "pfIShU4dEXqPd5ObYNfDBiQWcXozk7estwzTnF9BamQ="
 
-    @Test func aReleaseBuildWithFeedAndKeyChecks() {
-        let feed = UpdateFeed(
-            url: "https://github.com/minor-inventions/morse-releases/releases/latest/download/appcast.xml",
-            publicKey: key)
-        #expect(feed.isConfigured)
-    }
-
-    @Test func anEverydayBuildHasNoFeedAndNeverChecks() {
-        #expect(!UpdateFeed(url: "", publicKey: key).isConfigured)
-        #expect(!UpdateFeed(url: nil, publicKey: key).isConfigured)
-    }
-
-    @Test func theKeyPlaceholderMeansNoChecks() {
+    @Test func requiresSecureFeedAndRealKey() {
         let url = "https://example.com/appcast.xml"
-        #expect(!UpdateFeed(url: url, publicKey: "REPLACE_WITH_SPARKLE_PUBLIC_KEY").isConfigured)
-        #expect(!UpdateFeed(url: url, publicKey: "").isConfigured)
-        #expect(!UpdateFeed(url: url, publicKey: nil).isConfigured)
-    }
-
-    @Test func plainHttpIsRefused() {
-        #expect(!UpdateFeed(url: "http://example.com/appcast.xml", publicKey: key).isConfigured)
+        #expect(UpdateFeed(url: url, publicKey: key).isConfigured)
+        for invalid in [nil, "", "http://example.com/appcast.xml"] {
+            #expect(!UpdateFeed(url: invalid, publicKey: key).isConfigured)
+        }
+        for invalid in [nil, "", "REPLACE_WITH_SPARKLE_PUBLIC_KEY"] {
+            #expect(!UpdateFeed(url: url, publicKey: invalid).isConfigured)
+        }
     }
 
     @Test func developmentIsIndependentAndOptIn() {
@@ -35,6 +23,7 @@ struct UpdateFeedTests {
         let beta = "https://example.com/beta.xml"
         let dev = "https://example.com/development.xml"
         let feed = UpdateFeed(url: stable, betaURL: beta, developmentURL: dev, publicKey: key)
+        #expect(feed.hasBeta)
         #expect(feed.selectedURL(betaEnabled: false) == stable)
         #expect(feed.selectedURL(betaEnabled: true) == beta)
         #expect(feed.selectedURL(betaEnabled: false, developmentEnabled: true) == dev)
@@ -47,15 +36,6 @@ struct UpdateFeedTests {
         #expect(
             UpdateFeed(url: nil, developmentURL: dev, publicKey: key).selectedURL(
                 betaEnabled: false, developmentEnabled: true) == nil)
-    }
-
-    @Test func betaChecksRequireOptIn() {
-        let stable = "https://example.com/stable.xml"
-        let beta = "https://example.com/beta.xml"
-        let feed = UpdateFeed(url: stable, betaURL: beta, publicKey: key)
-        #expect(feed.hasBeta)
-        #expect(feed.selectedURL(betaEnabled: false) == stable)
-        #expect(feed.selectedURL(betaEnabled: true) == beta)
     }
 
     @Test(arguments: [nil, "", "http://example.com/beta.xml"] as [String?])

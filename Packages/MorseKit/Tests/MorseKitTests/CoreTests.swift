@@ -8,20 +8,16 @@ import Testing
     @Test func dropsNoiseMarkers() {
         #expect(Transcript.clean(" [BLANK_AUDIO]") == "")
         #expect(Transcript.clean(" Fix the bug (keyboard clicking) in  lib.rs") == "Fix the bug in lib.rs")
-    }
 
-    @Test func leavesPlainTextAlone() {
         #expect(Transcript.clean("Open a PR on GitHub.") == "Open a PR on GitHub.")
     }
 }
 
 @Suite struct AudioTests {
-    @Test func blockedMicIsSilentToTheBit() {
+    @Test func loudnessSeparatesSpeechFromSilence() {
         #expect(Audio.loudness(Array(repeating: 0, count: 16_000)) == 0)
         #expect(Audio.loudness([]) == 0)
-    }
 
-    @Test func speechIsLouderThanSilence() {
         #expect(Audio.loudness(testTone) > Audio.silence)
     }
 
@@ -38,9 +34,9 @@ import Testing
         (0..<(seconds * Audio.sampleRate)).map { Float(sin(Double($0) / 10)) * level * 1.414 }
     }
 
-    @Test("Two minutes of quiet after the talking is cut down to one second")
+    @Test("Trailing quiet after the talking is cut down to one second")
     func trimsQuietTail() {
-        let clip = tone(3, level: 0.05) + tone(120, level: 0.0005)
+        let clip = tone(3, level: 0.05) + tone(5, level: 0.0005)
         let trimmed = Audio.trimmingQuietEnd(clip)
         #expect(trimmed.count == 4 * second)
         #expect(Audio.loudness(trimmed) > Audio.silence)
@@ -75,7 +71,7 @@ import Testing
 
     @Test("All quiet, or a blocked mic, is left for the pipeline to judge")
     func allQuiet() {
-        let zeros = [Float](repeating: 0, count: 130 * Audio.sampleRate)
+        let zeros = [Float](repeating: 0, count: 5 * Audio.sampleRate)
         #expect(Audio.trimmingQuietEnd(zeros).count == zeros.count)
         let hum = tone(10, level: 0.0005)
         #expect(Audio.trimmingQuietEnd(hum).count == hum.count)

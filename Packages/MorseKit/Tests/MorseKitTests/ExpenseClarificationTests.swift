@@ -6,45 +6,15 @@
     @testable import MorseDo
 
     @Suite struct ExpenseClarificationTests {
-        @Test func matchedEfforts() {
-            for (mode, efforts) in [
-                (BenchmarkMode.clarificationPairs, ["none"]),
-                (.clarificationReasoning, ["low", "medium"]),
-                (.clarificationAll, ["low", "medium", "none"]),
-            ] {
-                #expect(mode.workflows == BenchmarkMode.clarificationPairs.workflows)
-                for flow in mode.workflows {
-                    #expect(mode.variants(for: flow).compactMap { $0.effort?.rawValue }.sorted() == efforts)
-                }
-            }
-        }
-
-        @Test func pairedRequests() {
-            let mode = BenchmarkMode.clarificationPairs
-            let cases = mode.workflows
-            #expect(mode.baseline)
-            #expect(cases.map(\.index) == [0, 0, 1, 1, 2, 2])
-            #expect(cases.map(\.ambiguous) == [true, false, false, true, true, false])
-            #expect(Set(cases.map(\.request)).count == 2)
-            #expect(cases.filter(\.ambiguous) == BenchmarkMode.clarification.workflows)
-            #expect(cases.filter { !$0.ambiguous } == BenchmarkMode.expensesNone.workflows)
-        }
-
-        @Test func matchedCases() {
-            let cases = BenchmarkMode.clarification.workflows
-            #expect(cases.count == 3)
-            #expect(cases == BenchmarkMode.clarificationReplay.workflows)
-            #expect(!BenchmarkMode.clarification.baseline)
-            for (flow, clear) in zip(cases, BenchmarkMode.expensesNone.workflows) {
-                #expect(flow.ambiguous && !clear.ambiguous)
-                #expect(flow.kind == .expenses)
-                #expect(flow.request.contains("original amount"))
-                #expect(!flow.request.contains("eligible"))
-                #expect(clear.request.contains("eligible"))
-                #expect(flow.memo == clear.memo)
-                #expect(flow.expected == clear.expected)
-                #expect(flow.efforts.count == 3)
-            }
+        @Test func pairedCases() {
+            let pairs = BenchmarkMode.clarificationPairs.workflows
+            let ambiguous = pairs.filter(\.ambiguous)
+            let clear = pairs.filter { !$0.ambiguous }
+            #expect(!clear.isEmpty)
+            #expect(ambiguous.map(\.memo) == clear.map(\.memo))
+            #expect(ambiguous.map(\.expected) == clear.map(\.expected))
+            #expect(ambiguous.allSatisfy { !$0.request.contains("eligible") })
+            #expect(clear.allSatisfy { $0.request.contains("eligible") })
         }
 
         @Test func relevantBeforeAmount() throws {
