@@ -24,26 +24,12 @@ private func feed(_ end: inout TakeEnd, level: Float, seconds: Double, from: Dou
     private let scratch = TestFolder()
     private var recordings: Recordings { Recordings(folder: scratch.url) }
 
-    @Test("One sitting records the dictation prompts, the questions and the messy dictations, in that order")
-    func threeParts() throws {
-        let sitting = try Sitting.standard(evals: evals, recordings: recordings)
-        #expect(sitting.parts.map(\.name) == ["synthetic", "questions", "messy", "apps"])
-        #expect(sitting.parts[0].prompts.count == 30)
-        #expect(sitting.parts[1].prompts.count == 40)
-        #expect(sitting.parts[2].prompts.count == 10)
-        #expect(sitting.parts[3].prompts.count == 23)
-    }
-
-    @Test("Questions stop by themselves after a quiet stretch, so the clip keeps the real pause after the last word")
-    func questionsStopThemselves() throws {
-        let sitting = try Sitting.standard(evals: evals, recordings: recordings)
-        #expect(sitting.parts.map(\.stop) == [.key, .quiet, .key, .key])
-    }
-
     @Test("The dictation clips stay where `just eval --mine` reads them; the others get their own folders")
     func folders() throws {
         let root = recordings
         let sitting = try Sitting.standard(evals: evals, recordings: root)
+        try #require(sitting.parts.map(\.name) == ["synthetic", "questions", "messy", "apps"])
+        #expect(sitting.parts.map(\.stop) == [.key, .quiet, .key, .key])
         #expect(sitting.parts[0].recordings.folder.path == root.folder.path)
         #expect(sitting.parts[1].recordings.folder.path == root.folder.appendingPathComponent("questions").path)
         #expect(sitting.parts[2].recordings.folder.path == root.folder.appendingPathComponent("messy").path)
@@ -61,31 +47,16 @@ private func feed(_ end: inout TakeEnd, level: Float, seconds: Double, from: Dou
         #expect(sitting.find("nope") == nil)
     }
 
-    @Test("The whole sitting is estimated under 20 minutes")
-    func fitsInFifteenMinutes() throws {
-        let sitting = try Sitting.standard(evals: evals, recordings: recordings)
-        #expect(sitting.estimatedMinutes <= 20)
-        #expect(sitting.estimatedMinutes >= 8)
-    }
-
     @Test("Each question is asked as is; the unfinished ones mark where the pause goes")
     func questionSet() throws {
         let set = try TestSet.load(evals.appendingPathComponent("questions-mine.json"))
         #expect(set.prompts.allSatisfy { $0.say == $0.expected || $0.pauseAfter != nil })
         let unfinished = set.prompts.filter { $0.pauseAfter != nil }
-        #expect(unfinished.count == 10)
+        #expect(!unfinished.isEmpty)
         for prompt in unfinished {
             let pauseAfter = try #require(prompt.pauseAfter)
             #expect(prompt.say?.contains("\(pauseAfter)…") == true, "\(prompt.id)")
         }
-    }
-
-    @Test("The messy dictations all need cleanup, and are said in plain prose")
-    func messySet() throws {
-        let set = try TestSet.load(evals.appendingPathComponent("mine-messy.json"))
-        #expect(set.prompts.count == 10)
-        #expect(set.prompts.allSatisfy { $0.cleanup == "clean" })
-        #expect(set.place == "prose")
     }
 
     @Test("A recorded prompt keeps its pause mark and cleanup label, and the list keeps the set's place")

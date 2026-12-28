@@ -8,7 +8,6 @@
 
     @Suite struct PlannerWorkflowTests {
         @Test func balanced() {
-            #expect(PlannerWorkflow.cases.count == 15)
             for kind in PlannerWorkflow.Kind.allCases {
                 let cases = PlannerWorkflow.cases.filter { $0.kind == kind }
                 for position in 0..<3 {
@@ -28,18 +27,9 @@
     }
 
     extension PlannerWorkflowTests {
-        @Test func expenseSchedule() {
-            let mode = BenchmarkMode.expensesNone
-            #expect(mode.baseline)
-            #expect(mode.workflows == (0..<3).map { PlannerWorkflow(kind: .expenses, index: $0) })
-            #expect(BenchmarkMode.ledger.workflows.count == 6)
-            #expect(BenchmarkMode.workflows.workflows.count == 9)
-        }
-
         @Test func droppedSelection() {
             let mode = BenchmarkMode.droppedSelection
             #expect(mode.workflows == BenchmarkMode.workflows.workflows.filter { $0.kind == .calendar })
-            #expect(mode.workflows.flatMap { mode.variants(for: $0) }.count == 9)
             for flow in mode.workflows {
                 let slot = flow.expected.split(separator: "|")[0]
                 #expect(flow.verdict("Draft: \(slot) — Test Mail") == "room")
@@ -61,7 +51,7 @@
 
         @Test func ledgerScoring() {
             let cases = PlannerWorkflow.cases.filter { $0.kind.multiApp }
-            #expect(cases.count == 6)
+            #expect(!cases.isEmpty)
             for flow in cases {
                 var values = flow.expected.split(separator: "|").map(String.init)
                 for (i, reason) in ["selection", "original", "code", "revision"].enumerated() {

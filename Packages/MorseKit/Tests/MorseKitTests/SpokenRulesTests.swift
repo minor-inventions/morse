@@ -5,58 +5,40 @@ import Testing
 @testable import MorseSpeech
 
 @Suite struct SpokenRulesTests {
-    @Test(
-        "Said flags become flags",
-        arguments: [
-            ("build it with cargo build dash dash release", "build it with cargo build --release"),
-            ("run it with dash dash dry dash run first", "run it with --dry-run first"),
-            ("git push dash dash force dash with dash lease", "git push --force-with-lease"),
-            ("ls dash L A in the folder", "ls -la in the folder"),
-            ("ls dash l. a.", "ls -la"),
-            ("git commit dash m fix it", "git commit -m fix it"),
-            ("git commit dash a dash m", "git commit -a -m"),
-            ("Run git rebase dash I on main.", "Run git rebase -i on main."),
-            ("curl dash capital X POST", "curl -X POST"),
-            ("tar dash XVF the file", "tar -xvf the file"),
-            ("rm dash r f the folder", "rm -rf the folder"),
-            ("npm test dash dash watch dash dash coverage", "npm test --watch --coverage"),
-        ])
-    func flags(heard: String, expected: String) {
-        #expect(ruled(heard) == expected)
-    }
-
-    @Test(
-        "Numbers right after a code word become digits",
-        arguments: [
-            ("it's on port eighty eighty", "it's on port 8080"),
-            ("open localhost colon five one seven three", "open localhost:5173"),
-            ("open localhost five thousand", "open localhost:5000"),
-            ("the error is on line forty two", "the error is on line 42"),
-            ("bump it to version two point one", "bump it to version 2.1"),
-            ("version one point two point three is out", "version 1.2.3 is out"),
-            ("kill PID four four one two", "kill PID 4412"),
-            ("it returned status two hundred", "it returned status 200"),
-            ("exit code one means it failed", "exit code 1 means it failed"),
-            ("use port three thousand one", "use port 3001"),
-            ("on line twenty, then", "on line 20, then"),
-            ("it fails with error four oh four", "it fails with error 404"),
-            ("check error code two", "check error code 2"),
-        ])
-    func numbers(heard: String, expected: String) {
-        #expect(ruled(heard) == expected)
-    }
-
-    @Test(
-        "HTTP status codes, said the way people say them",
-        arguments: [
-            ("Return a four oh four and log it.", "Return a 404 and log it."),
-            ("Return a four O four here.", "Return a 404 here."),
-            ("it throws five hundred error", "it throws 500 error"),
-            ("we got a five oh three from the proxy", "we got a 503 from the proxy"),
-            ("show the four oh four page", "show the 404 page"),
-            ("a two hundred response", "a 200 response"),
-        ])
-    func httpCodes(heard: String, expected: String) {
+    @Test(arguments: [
+        ("build it with cargo build dash dash release", "build it with cargo build --release"),
+        ("run it with dash dash dry dash run first", "run it with --dry-run first"),
+        ("git push dash dash force dash with dash lease", "git push --force-with-lease"),
+        ("ls dash L A in the folder", "ls -la in the folder"),
+        ("ls dash l. a.", "ls -la"),
+        ("git commit dash m fix it", "git commit -m fix it"),
+        ("git commit dash a dash m", "git commit -a -m"),
+        ("Run git rebase dash I on main.", "Run git rebase -i on main."),
+        ("curl dash capital X POST", "curl -X POST"),
+        ("tar dash XVF the file", "tar -xvf the file"),
+        ("rm dash r f the folder", "rm -rf the folder"),
+        ("npm test dash dash watch dash dash coverage", "npm test --watch --coverage"),
+        ("it's on port eighty eighty", "it's on port 8080"),
+        ("open localhost colon five one seven three", "open localhost:5173"),
+        ("open localhost five thousand", "open localhost:5000"),
+        ("the error is on line forty two", "the error is on line 42"),
+        ("bump it to version two point one", "bump it to version 2.1"),
+        ("version one point two point three is out", "version 1.2.3 is out"),
+        ("kill PID four four one two", "kill PID 4412"),
+        ("it returned status two hundred", "it returned status 200"),
+        ("exit code one means it failed", "exit code 1 means it failed"),
+        ("use port three thousand one", "use port 3001"),
+        ("on line twenty, then", "on line 20, then"),
+        ("it fails with error four oh four", "it fails with error 404"),
+        ("check error code two", "check error code 2"),
+        ("Return a four oh four and log it.", "Return a 404 and log it."),
+        ("Return a four O four here.", "Return a 404 here."),
+        ("it throws five hundred error", "it throws 500 error"),
+        ("we got a five oh three from the proxy", "we got a 503 from the proxy"),
+        ("show the four oh four page", "show the 404 page"),
+        ("a two hundred response", "a 200 response"),
+    ])
+    func terminal(heard: String, expected: String) {
         #expect(ruled(heard) == expected)
     }
 

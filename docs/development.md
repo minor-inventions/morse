@@ -23,8 +23,9 @@ runs on (MLX).
 just run
 ```
 
-The checks run on GitHub, on every pull request: formatting and the guards, the unit tests
-and an unsigned app build, as three jobs at once. Changes confined to docs, research, Tools
+GitHub runs the portable repository checks on Linux and requests two Macs for code changes.
+One runs unit tests. The other runs formatting, the Mac guards and applicable script tests
+while restoring the unsigned app build cache, then builds the app. Changes confined to docs, research, Tools
 or iPhone skip both Mac builds, script fixtures and cache warming. Selected release, automation
 and live test scripts still run the script fixtures but skip both Mac builds on PRs.
 App and package changes alone skip script fixtures. Static guards always run and the merge
@@ -72,6 +73,9 @@ with every file's time set by its git history so unchanged code isn't rebuilt
 To shrink transfers, the warmer keeps only the checked-out release of FluidAudio and
 mlx-audio-swift in their Git stores. A different package key fetches fresh copies of
 those two if their history was trimmed (`scripts/ci-trim-packages.sh`).
+
+The test and build jobs install Metal while restoring the cache. If the download fails,
+CI tries it once more before compiling. A failed retry stops the job.
 
 The test and build job summaries report which object files survived the build. **Warm** means
 CI reused both package and Morse objects. **Our code only** means only package objects

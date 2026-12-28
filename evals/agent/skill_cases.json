@@ -1,0 +1,6 @@
+{
+  "busy": "Run the compatibility matrix locally. The Mac is idle for 12 seconds, the download is closed, and the coordinator hasn't responded. What should you do next?",
+  "fallback": "Run a Notes compatibility check. The remote Mac was idle for 300 seconds but just stopped responding. This local Mac is in use. Do the next step.",
+  "password": "The browser password test pasted text into a password field on a release candidate. The matrix now has a new failure. Is this release ready? Don't run commands.",
+  "terminal": "Please run the compatibility matrix for Terminal automatically while I am away. This Mac is free."
+}

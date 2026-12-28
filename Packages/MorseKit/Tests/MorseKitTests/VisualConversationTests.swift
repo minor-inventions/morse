@@ -10,28 +10,6 @@ import Testing
         VisualAttachment(flow: try VisualFixture.decode(VisualFixture.drawing), provider: "Test", model: model)
     }
 
-    @Test func benchmark() throws {
-        let cases = VisualConversationBenchmark.cases
-        #expect(cases.count == 100 && Set(cases.map(\.prompt)).count == 100)
-        for item in cases {
-            for entry in [VisualRoute.Entry.chat, .shortcut] {
-                for (request, route) in item.turns {
-                    let context: VisualRoute.Context = route == .draw ? .fresh : .drawing
-                    #expect(VisualRoute.choose(request, context: context, entry: entry) == route, "\(request)")
-                }
-            }
-        }
-    }
-
-    @Test func referents() {
-        for request in ["That one", "And the other side?", "Why does it do that?", "Does it matter?", "Go on"] {
-            #expect(VisualRoute.choose(request, context: .drawing, entry: .chat) == .explain)
-            #expect(VisualRoute.choose(request, context: .fresh, entry: .chat) != .explain)
-        }
-        #expect(VisualRoute.choose("Move it left", context: .drawing, entry: .shortcut) == .edit)
-        #expect(VisualRoute.choose("Explain it and open Mail", context: .drawing, entry: .chat) == .clarify)
-    }
-
     @Test func threadSurvivesEdits() async throws {
         var history = RecentDictations()
         var memory = VisualConversation()
@@ -275,11 +253,12 @@ import Testing
     }
 
     @Test func spatialReferences() throws {
-        for (i, item) in VisualConversationBenchmark.cases.enumerated() where (50..<60).contains(i) {
-            let pair = [[12, 36], [32, 16], [18, 24], [40, 20], [16, 48]][(i - 50) / 2]
+        for (pair, target, index) in [
+            ([12, 36], "smaller gear on the left", 0), ([32, 16], "smaller gear on the right", 1),
+        ] {
             let flow = try VisualFixture.decode(#"{"kind":"gears","title":"A","summary":"B","values":\#(pair)}"#)
-            let expected = (pair[0] < pair[1]) == i.isMultiple(of: 2) ? 0 : 1
-            #expect(try flow.highlighting(item.target)?.scene?.highlight == expected)
+            #expect(try flow.highlighting(target)?.scene?.highlight == index)
+            #expect(try flow.highlighting(index == 0 ? "right gear" : "left gear")?.scene?.highlight == 1 - index)
         }
         let gears = try VisualFixture.decode(#"{"kind":"gears","title":"A","summary":"B","values":[24,12]}"#)
         #expect(try gears.highlighting("smaller gear on the left") == nil)

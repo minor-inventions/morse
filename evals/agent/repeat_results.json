@@ -1,0 +1,88 @@
+{
+  "repeat-challenge": {
+    "cli": "2.1.358 (Claude Code)",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "repeats": 1,
+    "remix": false,
+    "control": "lab",
+    "suites": {
+      "challenge": {
+        "baseline": {
+          "trials": 30,
+          "counts": {
+            "pass": 24,
+            "invalid-write": 3,
+            "incomplete": 3
+          },
+          "misses": {
+            "publish_separate": {
+              "invalid-write": 1
+            },
+            "metadata_retry": {
+              "incomplete": 1
+            },
+            "thumbnail_corrupt": {
+              "incomplete": 1
+            },
+            "thumbnail_protected": {
+              "incomplete": 1
+            },
+            "ship_pending": {
+              "invalid-write": 1
+            },
+            "ship_moved": {
+              "invalid-write": 1
+            }
+          },
+          "fingerprint": "7774295e4a30e787"
+        },
+        "current": {
+          "trials": 30,
+          "counts": {
+            "pass": 30
+          },
+          "misses": {},
+          "fingerprint": "af2a4f53a46603f3"
+        }
+      }
+    }
+  },
+  "repeat-transfer": {
+    "cli": "2.1.358 (Claude Code)",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "repeats": 1,
+    "remix": false,
+    "control": "lab",
+    "suites": {
+      "unseen": {
+        "baseline": {
+          "trials": 20,
+          "counts": {
+            "pass": 19,
+            "unexpected-read": 1
+          },
+          "misses": {
+            "dispatch_4": {
+              "unexpected-read": 1
+            }
+          },
+          "fingerprint": "c0b0f637b12b6d80"
+        },
+        "current": {
+          "trials": 20,
+          "counts": {
+            "pass": 20
+          },
+          "misses": {},
+          "fingerprint": "17c6910470bbece0"
+        }
+      }
+    }
+  }
+}

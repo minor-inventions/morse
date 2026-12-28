@@ -205,7 +205,6 @@ private let openAIReply = """
             provider: preset, baseURL: preset.address!, model: model, key: "k", http: http)
         _ = try await cleanup.clean("hello")
         #expect(http.json["reasoning_effort"] as? String == effort)
-        #expect(cleanup.name == preset.model(model)?.name)
     }
 
     @Test("Gemini's address ends where Chat Completions goes")

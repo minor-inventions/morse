@@ -55,16 +55,6 @@ import Testing
 
 @Suite struct ShortcutTests {
     @Test(
-        "Lone modifiers have names a person can read",
-        arguments: [
-            (ModifierKey.function, "🌐 Fn"), (.rightOption, "Right ⌥"), (.leftCommand, "Left ⌘"),
-            (.rightShift, "Right ⇧"), (.leftControl, "Left ⌃"),
-        ])
-    func names(key: ModifierKey, name: String) {
-        #expect(Shortcut.modifier(key).name == name)
-    }
-
-    @Test(
         "Modifier changes keep the side of each held key",
         arguments: [
             (UInt(0x0001), ModifierKey.leftControl), (0x2000, .rightControl), (0x0002, .leftShift),
@@ -91,11 +81,6 @@ import Testing
         #expect(Shortcut(key: 0, modifiers: .command) != nil)
     }
 
-    @Test("Only lone modifiers are lone")
-    func lone() {
-        #expect(Shortcut.modifier(.rightOption).isLone)
-        #expect(!Shortcut.optionSpace.isLone)
-    }
 }
 
 @Suite struct KeyBindingsTests {

@@ -8,10 +8,11 @@ import Testing
 /// The first read starts renewal. The locked read sees another copy's update.
 private final class UpdatedAccountKeys: KeyStore {
     private let initial: Mutex<String?>
-    private let updated: String
+    private let updated: @Sendable () throws -> String
 
     init(block: String?, permitted: Bool) throws {
-        func record(expires: TimeInterval, earliest: Date?, scopes: [String], block: String?) throws -> String {
+        @Sendable func record(expires: TimeInterval, earliest: Date?, scopes: [String], block: String?) throws -> String
+        {
             struct Saved: Encodable {
                 let clientID = "client"
                 let subject = "subject"
@@ -25,14 +26,23 @@ private final class UpdatedAccountKeys: KeyStore {
         }
         let scopes = [ChatGPTAuthorization.permission]
         initial = Mutex(try record(expires: -1, earliest: nil, scopes: scopes, block: nil))
-        updated = try record(
-            expires: 30, earliest: Date.now.addingTimeInterval(20), scopes: permitted ? scopes : [], block: block)
+        // The other copy renews while we wait. Start its short refresh window at the locked read.
+        updated = {
+            try record(
+                expires: 30, earliest: Date.now.addingTimeInterval(20), scopes: permitted ? scopes : [], block: block)
+        }
     }
 
     func key(for account: String) -> String? {
         initial.withLock { value in
             defer { value = nil }
-            return value ?? updated
+            if let value { return value }
+            do {
+                return try updated()
+            } catch {
+                Issue.record(error)
+                return nil
+            }
         }
     }
 

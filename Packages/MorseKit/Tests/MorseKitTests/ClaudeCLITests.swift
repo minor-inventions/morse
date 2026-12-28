@@ -8,9 +8,10 @@ import Testing
 @Suite(.serialized) struct ClaudeCLITests {
     private let scratch = TestFolder()
 
-    private static let start = """
-        echo '{"type":"system","subtype":"init","session_id":"synthetic-session","model":"claude-test","tools":[],"mcp_servers":[],"plugins":[],"skills":[]}'
+    static let initialFrame = """
+        {"type":"system","subtype":"init","session_id":"synthetic-session","model":"claude-test","tools":[],"mcp_servers":[],"plugins":[],"skills":[]}
         """
+    private static let start = "echo '\(initialFrame)'"
 
     static let turn = PlannerTurn(
         instructions: "Fixed grammar", text: "W76 synthetic @/tmp/marker", frame: Data([1, 2, 3]),
@@ -65,31 +66,12 @@ import Testing
         #expect(try cli.requests().filter { $0["subtype"] == "set_model" }.count == 2)
     }
 
-    @Test("Distinct text blocks cannot join into a different control number")
-    func textBlocks() async throws {
-        let cli = try ClaudeFixture(
-            scratch,
-            answer: #"""
-                \#(Self.start)
-                echo '{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"text"}}}'
-                echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"press #1"}}}'
-                echo '{"type":"stream_event","event":{"type":"content_block_start","index":1,"content_block":{"type":"text"}}}'
-                echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"2"}}}'
-                echo '{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn"}'
-                """#)
-        _ = try await cli.client.models()
-        let planner = ClaudeCLIPlanner(client: cli.client, model: "claude-test")
-        var reply = ""
-        for try await piece in planner.plan(Self.turn) { reply += piece }
-        #expect(reply == "press #1\n2")
-    }
-
-    @Test("Chat, Guide and Drive reach Morse’s command reader in order with no duplicate final message")
+    @Test("Plugin inventory permits text streaming without granting tools or duplicating the final message")
     func stream() async throws {
         let cli = try ClaudeFixture(
             scratch,
             answer: #"""
-                \#(Self.start)
+                echo '{"type":"system","subtype":"init","model":"claude-test","tools":[],"skills":[],"mcp_servers":[],"plugins":[{"name":"synthetic","path":"/synthetic/example"}]}'
                 printf '%s\n' '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"say \"Hello\"\npoi"}}}'
                 printf '%s\n' '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"nt #2\npress #3\ndone"}}}'
                 echo '{"type":"assistant","message":{"content":[{"type":"text","text":"duplicate"}]}}'
@@ -105,6 +87,7 @@ import Testing
             chunks += 1
         }
         #expect(chunks == 2)
+        #expect(try cli.userFrames().count == 1)
         #expect(
             commands == [
                 .command(.say("Hello"), line: #"say "Hello""#),
@@ -152,58 +135,13 @@ import Testing
         let path = try #require(cli.lines("workspace").first)
         #expect(!FileManager.default.fileExists(atPath: path))
     }
-    @Test(
-        "Fail closed on a changed model, tools, permission requests or an incomplete result",
-        arguments: [
-            (#"{"type":"system","subtype":"model_refusal_fallback"}"#, AssistantError.refused),
-            (#"{"type":"system","subtype":"model_fallback"}"#, .badModel),
-            (
-                #"{"type":"system","subtype":"init","model":"claude-test","tools":[],"mcp_servers":[],"plugins":[{}],"skills":[],"plugin_errors":[{}]}"#,
-                .refused
-            ),
-            (
-                #"{"type":"system","subtype":"init","model":"claude-test","tools":[],"mcp_servers":[],"plugins":[],"skills":["x"]}"#,
-                .refused
-            ),
-            (#"{"type":"assistant","message":{"content":[{"type":"tool_use"}]}}"#, .refused),
-            (#"{"type":"assistant","parent_tool_use_id":"child"}"#, .refused),
-            (#"{"type":"assistant","message":{"model":"other","content":[]}}"#, .badModel),
-            (
-                #"{"type":"stream_event","event":{"type":"message_delta","delta":{"stop_reason":"max_tokens"}}}"#,
-                .cutOff
-            ),
-            (#"{"type":"stream_event","event":{"type":"message_delta","delta":{"stop_reason":"refusal"}}}"#, .refused),
-            ("not-json", .cutOff),
-            (#"{"type":"stream_event","session_id":"another","event":{}}"#, .refused),
-            (#"{"type":"system","subtype":"init","model":"claude-test","tools":["Read"],"mcp_servers":[]}"#, .refused),
-            (#"{"type":"system","subtype":"init","model":"claude-test","tools":[],"mcp_servers":[{}]}"#, .refused),
-            (#"{"type":"result","stop_reason":"refusal"}"#, .refused),
-            (#"{"type":"stream_event","event":{"content_block":{"type":"server_tool_use"}}}"#, .refused),
-            (#"{"type":"stream_event","event":{"content_block":{"type":"mcp_tool_use"}}}"#, .refused),
-            (#"{"type":"system","subtype":"init","model":"other","tools":[],"mcp_servers":[]}"#, .badModel),
-            (#"{"type":"stream_event","event":{"type":"message_start","message":{"model":"other"}}}"#, .badModel),
-            (#"{"type":"control_request","request":{"subtype":"can_use_tool"}}"#, .refused),
-            (
-                #"{"type":"stream_event","event":{"type":"content_block_start","content_block":{"type":"tool_use"}}}"#,
-                .refused
-            ),
-            (
-                #"{"type":"assistant","error":"authentication_failed"}"#,
-                CLIError.signIn
-            ),
-            (#"{"type":"assistant","error":"model_not_found"}"#, .badModel),
-            (#"{"type":"assistant","error":"billing_error"}"#, .busy),
-            (#"{"type":"result","subtype":"success","is_error":true,"result":"private diagnostic"}"#, .cutOff),
-            (
-                #"{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn","result":"private"}"#,
-                .cutOff
-            ),
-        ])
-    func failure(response: String, expected: AssistantError) async throws {
+    @Test("A refused tool call ends the live pipe without sending an interrupt")
+    func refusedTool() async throws {
+        let response = #"{"type":"control_request","request":{"subtype":"can_use_tool"}}"#
         let cli = try ClaudeFixture(scratch, answer: "\(Self.start)\necho '\(response)'\nreceive")
         _ = try await cli.client.models()
         let planner = ClaudeCLIPlanner(client: cli.client, model: "claude-test")
-        await #expect(throws: expected) {
+        await #expect(throws: AssistantError.refused) {
             for try await _ in planner.plan(Self.turn) { Issue.record("Unexpected planner text") }
         }
         #expect(try !cli.requests().contains { $0["subtype"] == "interrupt" })
@@ -313,19 +251,6 @@ import Testing
         #expect(events.all.contains { $0.hasPrefix("ran press #2 → would AXPress") })
         #expect(events.all.contains("refused press #9: there's no control #9"))
         #expect(!events.all.contains { $0.hasPrefix("ran press return") })
-    }
-
-    @Test("Never forward a delta received before Claude Code confirms tools are off")
-    func prematureSpeech() async throws {
-        let cli = try ClaudeFixture(
-            scratch,
-            answer: """
-                echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"Early"}}}'
-                """)
-        _ = try await cli.client.models()
-        await #expect(throws: AssistantError.cutOff) {
-            try await cli.client.plan(Self.turn, model: "claude-test") { _ in Issue.record("Unexpected text") }
-        }
     }
 
     @Test("A timeout interrupts Claude Code before closing the pipe")

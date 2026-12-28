@@ -1,6 +1,6 @@
 name: Checks
-# `just check --unsigned` on every pull request and in the merge queue, on GitHub's free
-# Xcode 27 image, split into three jobs that run at once. These are the checks: nothing runs
+# `just check --unsigned` on every pull request and in the merge queue, on Ubuntu and two
+# Xcode 27 runners in parallel. These are the checks: nothing runs
 # them before a push. PRs skip unrelated stages (scripts/checks-scope.sh), while
 # the merge queue runs all of them on exactly the commit that lands on main, so a push
 # to main runs no checks, only the beta and warm.yml's cache warmer. No secrets. A run from
@@ -46,10 +46,7 @@ jobs:
           tee -a "$GITHUB_STEP_SUMMARY" <"$why" >&2
 
   static:
-    needs: changes
-    # An empty SCRIPT_TESTS on the queue runs the whole suite.
-    if: "!cancelled() && (github.event_name == 'merge_group' || needs.changes.result == 'success')"
-    runs-on: xcode-27
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -57,14 +54,7 @@ jobs:
           # The network guard and the ADR check compare the change with origin/main.
           fetch-depth: 0
           persist-credentials: false
-      # The static checks' C fixtures need Clang but no Metal toolchain.
-      - run: scripts/ci-setup.sh --no-metal
-      - env:
-          SCRIPT_TESTS: ${{ needs.changes.outputs.scripts }}
-        run: |
-          flags=(--verbose)
-          [[ $SCRIPT_TESTS == false ]] && flags+=(--no-script-tests)
-          scripts/check.sh "${flags[@]}" static
+      - run: scripts/check.sh --verbose portable
 
   tests:
     needs: changes
@@ -86,9 +76,7 @@ jobs:
 
   build:
     needs: changes
-    if: >-
-      !cancelled() && (github.event_name == 'merge_group' ||
-      (needs.changes.result == 'success' && needs.changes.outputs.code == 'true'))
+    if: "!cancelled() && (github.event_name == 'merge_group' || needs.changes.result == 'success')"
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -97,6 +85,17 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      - uses: ./.github/actions/check-stage
+      # PRs that skip compilation still get the Mac guards, without downloading Metal or building the app.
+      - if: needs.changes.outputs.code == 'false'
+        env:
+          SCRIPT_TESTS: ${{ needs.changes.outputs.scripts }}
+        run: |
+          scripts/ci-setup.sh --no-metal
+          flags=(--verbose)
+          [[ $SCRIPT_TESTS == false ]] && flags+=(--no-script-tests)
+          scripts/check.sh "${flags[@]}" mac-static
+      - if: github.event_name == 'merge_group' || needs.changes.outputs.code == 'true'
+        uses: ./.github/actions/check-stage
         with:
           stage: build
+          mac-static: ${{ needs.changes.outputs.scripts == 'false' && 'quick' || 'full' }}

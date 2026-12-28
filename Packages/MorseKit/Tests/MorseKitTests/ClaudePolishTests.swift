@@ -4,7 +4,7 @@ import Testing
 @testable import MorseDictation
 @testable import MorseModels
 
-@MainActor @Suite struct ClaudePolishTests {
+@MainActor @Suite(.serialized) struct ClaudePolishTests {
     @Test(
         "Polish uses one text-only request and rejects unsafe changes",
         arguments: ["Don’t send 42 files.", "Send 42 files.", "Don’t send 43 files."])

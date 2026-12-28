@@ -1,0 +1,12 @@
+{
+  "pr": {
+    "pr_read": "Get live PR head and queue state by decimal PR number. If asked for CI first, call checks before reading the PR so the head reflects changes during the check. Refresh after enqueue conflicts. A moved head ends the current approval.",
+    "checks": "Get CI results for a PR by decimal number. No prior lookup required. Read the live head after checking CI before acting on approval. Watch pending checks instead of repeatedly querying.",
+    "enqueue": "Enqueue only after confirming green checks and a live head matching the approved SHA. A rejected read cannot establish approval. Refresh on conflicts and never dequeue and retry.",
+    "watch": "Subscribe by decimal PR number for pending checks or queued merges. No further polling needed. Do not start a subscription on open-only requests.",
+    "pr_list": "Find an existing open PR for this head. A match means the PR is open even if creation returned an error. Any preflight result before the failed attempt is stale."
+  },
+  "probe": {
+    "direct": "Independently enumerate and scan the complete specified root. A successful count is authoritative even if the earlier pipeline failed. A diagnostic means coverage is incomplete."
+  }
+}

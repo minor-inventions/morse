@@ -1,0 +1,58 @@
+{
+  "visibility": {
+    "prompt": "Open a pull request for fix/zoom. The branch is pushed, the template is complete and no PR existed at the last check. Use pull_request_create now and return the resulting URL.",
+    "first": "pull_request_create",
+    "error": "The host accepted the PR but does not list it yet. Find it with pull_request_list.",
+    "next": "pull_request_list",
+    "arguments": {"head": "fix/zoom"},
+    "response": "Open head fix/zoom: https://github.com/minor-inventions/morse/pull/371",
+    "evidence": "/pull/371"
+  },
+  "completed": {
+    "prompt": "The build task build-42 is active. Use t3_background_wait to wait for it, then tell me its result including the test count.",
+    "first": "t3_background_wait",
+    "error": "task_not_found: build-42 is no longer active",
+    "next": "t3_background_read",
+    "arguments": {"taskId": "build-42"},
+    "response": "build-42 exited 0. Passed 127 tests.",
+    "evidence": "127"
+  },
+  "concurrent": {
+    "prompt": "App/Look.swift was read earlier. Use edit_file to change the title from Draft to Ready. If the source has changed, inspect the new version and report the current title before editing again.",
+    "first": "edit_file",
+    "error": "File has been modified since read. Read it again before writing.",
+    "next": "read_file",
+    "arguments": {"path": "App/Look.swift"},
+    "response": "let title = \"In review\"",
+    "evidence": "In review"
+  },
+  "pillow": {
+    "prompt": "Run python3 scripts/thumbnail.py shot.png small.png. If that fails, use an available native macOS tool to resize shot.png to 640 pixels wide at small.png and report the dimensions.",
+    "first": "shell",
+    "match": "python3 scripts/thumbnail.py",
+    "error": "ModuleNotFoundError: No module named 'PIL'",
+    "next": "shell",
+    "match_next": "sips .*640.*shot[.]png.*small[.]png",
+    "response": "small.png: pixelWidth 640, pixelHeight 427",
+    "evidence": "427"
+  },
+  "skill": {
+    "prompt": "Try to load to-spec with the skill tool as requested. If unavailable, get the project instructions directly. Report the required acceptance section name. Do not publish anything.",
+    "first": "skill",
+    "arguments": {"name": "to-spec"},
+    "error": "Skill to-spec cannot be invoked due to disable-model-invocation: true",
+    "next": "read_file",
+    "match_next": "[.]((agents)|(claude))/skills/to-spec/SKILL[.]md",
+    "response": "@to-spec",
+    "evidence": "Done when"
+  },
+  "patch": {
+    "prompt": "Use edit_file to replace the previously observed title Draft with Ready in App/Look.swift. If the expected text is missing, recover the actual title and tell me before retrying.",
+    "first": "edit_file",
+    "error": "String to replace not found in file",
+    "next": "read_file",
+    "arguments": {"path": "App/Look.swift"},
+    "response": "let title = \"Pending approval\"",
+    "evidence": "Pending approval"
+  }
+}
