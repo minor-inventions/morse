@@ -594,6 +594,13 @@ your way here too. It leaves out Apple's apps, whose names are everyday words it
 list is made when you press the shortcut or open the chat. If a name is still misheard, such as “open cloud” for
 Claude, your assistant's model works out which app you meant, so it gets the app names too (see Privacy).
 
+**Closed menus.** Say “Click Zoom In from the View menu” or “Click Export as PDF
+in the File menu.” Morse uses Accessibility to press the English menu item in
+the front app without opening the menu or asking the planner. View also supports
+Zoom Out, Actual Size, Show Sidebar and Hide Sidebar. Export as PDF needs an
+item ending in an ellipsis. You choose where to save. If Morse can’t verify the
+item, check the app before asking again.
+
 **Your calendar.** Ask "what's on tomorrow?" or "when am I free Thursday?" and Morse reads
 the calendars on your Mac (iCloud, and any Google or Exchange account added in System
 Settings) and answers in one go, without opening Calendar on screen. The first time a request

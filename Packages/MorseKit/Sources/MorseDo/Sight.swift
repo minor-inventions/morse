@@ -25,6 +25,7 @@ public struct Sight: Sendable {
     var page: PageLoad.Signs?
     /// The page Morse's steps started loading still hadn't finished after `PageLoad.longest`.
     public var stillLoading = false
+    var menuCommand: MenuCommand?
     public var controls: [AppControl]
     /// The window's own text, in view: compared between looks and to tell controls apart, never sent whole.
     public var words: [AppControls.Word]

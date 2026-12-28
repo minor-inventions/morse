@@ -102,6 +102,12 @@ public struct MacExecutor: CommandExecutor {
 
     public func perform(_ command: AgentCommand, on observation: Sight) async throws -> String {
         if command.acts { try await checkPrompt() }
+        if let menu = observation.menuCommand, case .pressControl(let number) = command {
+            guard observation.controls.last?.number == number, let pid = observation.pid,
+                pid != getpid(), await front() == pid, await targets.focus(pid: pid)?.role != kAXSecureTextFieldSubrole
+            else { throw StepRefusal("The front window changed.") }
+            return try menu.press(pid: pid, sight: observation, prompted: prompted)
+        }
         if let shown = Activity.of(command, on: observation) { activity(shown) }
         switch command {
         case .move(let pixel):
