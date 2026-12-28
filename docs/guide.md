@@ -483,7 +483,7 @@ such as `--dry-run`, `AppModel.swift` and `API_KEY`.
 A direct correction like “Old.swift, no, New.swift” can keep just the replacement.
 
 **Assistant starts off.** In **Settings → Assistant**, choose **Use Mac commands**
-to open apps, search folders you’ve allowed and press named controls. No assistant
+to open apps, search folders you’ve allowed, press named controls and navigate browser tabs. No assistant
 account or model is needed. Pause with the switch on the Assistant page and use it
 again to resume. **Turn off Assistant** also pauses it and keeps your choice.
 
@@ -558,6 +558,13 @@ Opening an app and searching chosen folders work without Accessibility or
 Screen Recording. “Click Reply” needs Accessibility. Voice needs Microphone and
 a ready speech model. These commands also work when you have an assistant model
 selected. If Morse can’t identify the target, give its full name in a new command.
+
+With Safari, Google Chrome, Firefox, Microsoft Edge or Brave in front, say
+“Next tab”, “Previous tab” or “Open the find bar”. Morse uses Accessibility
+to check the browser and its focus before sending ⌃Tab, ⌃⇧Tab or ⌘F.
+These requests need no screenshot or assistant model. If focus changes or Morse
+can’t verify it, bring the browser to the front and try again. The Find command
+opens the bar and leaves the search text to you.
 
 **With a model.** By default, hold **⌃⇧Space**, say what you want done, and let go. If Morse captures less than
 a quarter second of audio, it reminds you to hold the shortcut and skips transcription. "Open

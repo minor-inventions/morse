@@ -1,0 +1,116 @@
+import ApplicationServices
+import Foundation
+import MorseContext
+import MorseDecide
+import MorseModels
+import MorseShell
+import Synchronization
+import Testing
+
+@testable import MorseDo
+
+@Suite struct BrowserShortcutTests {
+    private struct Browser: Observer {
+        let sight: Sight
+        func observeBrowser() async throws -> Sight { sight }
+        func observe() async throws -> Sight {
+            Issue.record("Unexpected display capture")
+            return sight
+        }
+    }
+
+    private struct Nothing: TargetReader {
+        func hit(at point: CGPoint) async -> ScreenReader.Hit? { nil }
+        func focus(pid: Int32) async -> ScreenReader.Hit? { nil }
+    }
+
+    private func sight(_ id: String? = "com.apple.Safari", secure: Bool = false, element: Int32 = 7) -> Sight {
+        let frame = CGRect(x: 0, y: 0, width: 800, height: 600)
+        var sight = Sight(app: "Safari", pid: 7, windowFrame: frame)
+        sight.browser = .init(
+            app: FrontApp(name: "Safari", bundleID: id, pid: 7),
+            focus: .init(AXUIElementCreateApplication(element), secure: secure, window: frame))
+        return sight
+    }
+
+    private func run(_ text: String, on first: Sight, then fresh: Sight, expected: KeyChord?) async throws {
+        let planner = ScriptedPlanner(pieces: ["done\n"])
+        let posts = Mutex<[Int32?]>([])
+        var calls = DriveCalls()
+        calls.post = { _, pid in posts.withLock { $0.append(pid) } }
+        var mac = MacExecutor(
+            input: DriveInput(calls: calls), targets: Nothing(), front: { 7 }, prompted: { false }, say: { _ in })
+        mac.browserObserver = Browser(sight: fresh)
+        let gate = SafetyGate(decisions: Decisions(model: nil), targets: Nothing())
+        let executor = GatedExecutor(mac, gate: gate) { _ in
+            Issue.record("Unexpected confirmation")
+            return false
+        }
+        let commands = Mutex<[AgentCommand]>([])
+        let result = try await AgentRun(
+            task: text, planner: planner, observer: Browser(sight: first), executor: executor
+        ).run { event in
+            if case .ran(let command, _, _, _) = event { commands.withLock { $0.append(command) } }
+        }
+        #expect(planner.asked.withLock { $0.isEmpty })
+        #expect(commands.withLock { $0 } == (expected.map { [AgentCommand.press($0)] } ?? []))
+        #expect(posts.withLock { $0 } == (expected == nil ? [] : [7, 7]))
+        if expected == nil, case .done = result { Issue.record("Claimed success") }
+    }
+
+    @Test func shortcuts() async throws {
+        for (text, chord) in [
+            ("Next tab.", KeyChord([.control], "tab")),
+            ("Please switch to the previous tab", KeyChord([.control, .shift], "tab")),
+            ("Open the find bar", KeyChord([.command], "f")),
+            ("Find on this page", KeyChord([.command], "f")),
+        ] {
+            for entry in [IntentPrior.Entry.chat, .shortcut] {
+                let request = AssistantRequest(text, entry: entry, history: [], planner: nil)
+                #expect(request.macCommand == .browser)
+                #expect(!request.needsPlanner)
+            }
+            let first = sight()
+            try await run(text, on: first, then: first, expected: chord)
+        }
+    }
+
+    @Test func refuses() async throws {
+        let first = sight()
+        var behind = first
+        behind.front = "Mail"
+        for invalid in [sight(nil), sight("org.example.fake"), behind, sight(secure: true), Sight(app: nil)] {
+            try await run("next tab", on: invalid, then: invalid, expected: nil)
+        }
+        for changed in [sight(element: 8), sight("com.google.Chrome"), Sight(app: nil)] {
+            try await run("previous tab", on: first, then: changed, expected: nil)
+        }
+    }
+
+    @Test func cancelled() async {
+        let first = sight()
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try await run("next tab", on: first, then: first, expected: nil)
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+    }
+
+    @Test func corrected() async throws {
+        let replies = RunReplies()
+        _ = replies.submit("stop")
+        let first = sight()
+        try await RunReplies.$current.withValue(replies) {
+            try await run("next tab", on: first, then: first, expected: nil)
+        }
+    }
+
+    @Test func abstains() {
+        for text in [
+            "next tab and close it", "previous tab twice", "don't switch to the next tab", "find on page invoices",
+            "find the next tab", "how do I open the find bar?", "close tab", "next tab in Safari",
+        ] {
+            #expect(BrowserShortcut.parse(text) == nil)
+        }
+    }
+}

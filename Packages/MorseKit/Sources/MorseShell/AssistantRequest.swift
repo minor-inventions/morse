@@ -14,9 +14,9 @@ public struct AssistantRequest: Sendable {
     }
 
     public enum MacCommand: Sendable {
-        case open, files, press
+        case open, files, press, browser
 
-        public var requiresAccessibility: Bool { self == .press }
+        public var requiresAccessibility: Bool { self == .press || self == .browser }
         public var usesSafetyDecision: Bool { self == .press }
         public var keepsQueryPrivate: Bool { self == .files }
     }
@@ -37,6 +37,7 @@ public struct AssistantRequest: Sendable {
     public var macCommand: MacCommand? {
         switch destination {
         case .task(.local, nil): return FileRequest.parse(text) != nil ? .files : .open
+        case .task(.act, nil) where BrowserShortcut.parse(text) != nil: return .browser
         case .task(.act, nil) where NamedPress.requested(text): return .press
         default: return nil
         }

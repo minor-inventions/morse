@@ -90,6 +90,12 @@ public struct AgentRun: Sendable {
     private func run(_ state: inout State) async throws -> Ending {
         let replies = RunReplies.current
         if released != nil { state.mark(.transcribed) }
+        if quick, let shortcut = BrowserShortcut.parse(task) {
+            guard task == said, !executor.answersOnly else {
+                return .asked("Please ask for a browser action on its own.", choices: [])
+            }
+            return try await state.navigate(shortcut)
+        }
         if quick, let ending = try await shortcut(&state) { return ending }
         guard let planner else { return try await state.localPress() }
         state.session = (planner as? any SessionPlanner)?.openSession()

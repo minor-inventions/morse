@@ -72,6 +72,8 @@ In **Settings → Assistant**, choose **Use Mac commands**. Hold
 <kbd>Control</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd> and say “Open Calculator,”
 or type it in **Assistant → Open Chat**. Opening an app needs no account or
 screen recording. Typing works without microphone access.
+With Accessibility enabled, try “Next tab”, “Previous tab” or “Open the find bar”
+in a [supported browser](docs/guide.md#do-it).
 
 For questions, drawings and more complex tasks, choose an assistant model and
 review what it can see.

@@ -91,6 +91,7 @@ public enum AssistantIntent: String, Equatable, Sendable {
 
     static func direct(_ text: String, context: Context, prior route: IntentPrior) -> Self? {
         if QuickCommand.reference(IntentPrior.normalized(text)) != nil { return .clarify }
+        if BrowserShortcut.parse(text) != nil { return .act }
         if FileRequest.parse(text) != nil { return .local }
         if case .candidate = IntentPrior.creationDestination(text) { return nil }
         if VisualLesson.Command.parse(text, active: false) == .restart { return nil }
