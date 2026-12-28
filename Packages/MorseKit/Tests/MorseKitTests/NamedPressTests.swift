@@ -247,6 +247,49 @@ import Testing
         #expect(planner.asked.withLock { $0.isEmpty } && observer.looks.withLock { $0 } == 1)
     }
 
+    @Test("Marking one unchecked item done skips planning and presses once")
+    func markDone() async throws {
+        var sight = Self.sight([])
+        let box = AppControl(
+            number: 1, role: "checkbox", label: "Call the dentist", value: "0",
+            frame: CGRect(x: 10, y: 10, width: 80, height: 18), secure: false)
+        sight.controls = [box]
+        let (hands, planner) = (Hands(), ScriptedPlanner(pieces: ["done\n"]))
+        let task = "Mark call the dentist as done."
+        let run = AgentRun(task: task, planner: planner, observer: FixedObserver(sight), executor: hands)
+        #expect(try await run.run { _ in } == .done("Pressed “Call the dentist”."))
+        #expect(hands.ran.withLock { $0 } == [.pressControl(1)])
+        #expect(planner.asked.withLock { $0.isEmpty })
+        #expect(!NamedPress.requested(task))
+        for other in [
+            "mark dentist as done", "mark call the dentist as done and save", "mark call the dentist as done?",
+        ] {
+            #expect(NamedPress.control(other, on: sight) == nil)
+        }
+        sight.words = [.init("Call the dentist", frame: CGRect(x: 100, y: 10, width: 120, height: 18))]
+        #expect(NamedPress.control(task, on: sight) == nil)
+        sight.words = []
+        sight.controls.append(box)
+        #expect(NamedPress.control(task, on: sight) == nil)
+        for value in ["1", "2", nil] {
+            sight.controls = [
+                AppControl(number: 1, role: "checkbox", label: box.label, value: value, frame: box.frame, secure: false)
+            ]
+            #expect(NamedPress.control(task, on: sight) == nil)
+        }
+    }
+
+    @Test("Only unreadable checkbox states warn the planner about an impossible press")
+    func checkboxHint() {
+        for value in ["0", "1", "2", "", nil] {
+            let box = AppControl(number: 8, role: "checkbox", label: "Item", value: value, frame: .zero)
+            let unavailable = value != "0" && value != "1"
+            #expect(PlannerPrompt.describe(box, nil).contains("press #8 will fail") == unavailable)
+        }
+        let button = AppControl(number: 8, role: "button", label: "Item", value: nil, frame: .zero)
+        #expect(!PlannerPrompt.describe(button, nil).contains("will fail"))
+    }
+
     @Test("Naming Send without a verifiable draft never presses the button")
     func gated() async throws {
         let hands = Hands()
