@@ -155,10 +155,23 @@ public final class Recorder: @unchecked Sendable {
     /// then flushes the converter, so the end of what was said is never dropped.
     /// `trace` gets the wait as "tail" and closing the mic as "close".
     public func stopRecording(trace: Trace? = nil) -> (samples: [Float], interrupted: Bool) {
+        close(trace: trace).heard
+    }
+
+    /// The same for a recorder used once: `handOver` gets the recording as soon as the mic is
+    /// closed, before the source is freed. Freeing a mic's audio engine is slow, and it still
+    /// happens here, on the caller's thread, before this returns.
+    public func stopRecording(handOver: ((samples: [Float], interrupted: Bool)) -> Void) {
+        let (heard, source) = close(trace: nil)
+        withExtendedLifetime(source) { handOver(heard) }
+    }
+
+    /// Closes the source and lets go of it: the caller's reference may be the last.
+    private func close(trace: Trace?) -> (heard: (samples: [Float], interrupted: Bool), source: (any AudioSource)?) {
         let trace = trace ?? Trace()
         lock.lock()
         defer { lock.unlock() }
-        guard running, let source else { return ([], false) }
+        guard running, let source else { return (([], false), nil) }
         let stoppedAt = hostTime()
         let wait = Self.longestTailWait.components
         let waitSeconds = Double(wait.seconds) + Double(wait.attoseconds) * 1e-18
@@ -171,11 +184,12 @@ public final class Recorder: @unchecked Sendable {
         trace.measure("close") { source.stop() }
         self.source = nil
         running = false
-        return take.withLock { take in
+        let heard = take.withLock { take in
             let tail = take.resampler?.flush() ?? []
             defer { take = Take() }
             return (take.samples + tail, take.hasGap || take.missingSeconds(at: stoppedAt) >= Take.gap)
         }
+        return (heard, source)
     }
 }
 
