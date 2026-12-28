@@ -287,9 +287,9 @@ Morse is only ever in one place. A take that began in the notch stays there unti
   (`PillHousing.isNear`, tested). A pointer moving along the menu bar doesn't bring him out, so he
   doesn't cover the items you're heading for. He stays out while a coding agent waits. Full screen hides
   him. A click anywhere on the strip works immediately.
-- With Top selected on a screen without a notch, his black face floats 6 pt below the menu bar with light
-  eyes and a thin rim. Only the face's bounds take clicks. He has no dot until a coding agent waits, and
-  full screen hides him too.
+- With Top selected on a screen without a notch, he draws the same notch in the middle of the menu bar,
+  100 pt wide between his dot and face and as deep as the bar, and comes and goes the same way. While he's
+  tucked away nothing is drawn and the menu bar keeps its clicks.
 - While he's out, the face notices you (`MorseShell/IdleMorse.swift` holds the numbers, tested).
   - With the pointer within 320 pt of the head, the eyes look toward it, up to 1.5 pt as drawn (less up
     and down), and grow up to 1 pt taller the closer it comes. They ease toward it with a 70 ms time
@@ -329,8 +329,8 @@ Morse is only ever in one place. A take that began in the notch stays there unti
   and sets it again on wake and on day, clock or time-zone changes. `MORSE_LATE_NIGHT=1` (or `0`)
   forces it in Debug, and `just snapshots .build/late --here MORSE_SNAPSHOT_LATE=1` captures it.
 - A pointer that stops on the notch for 140 ms opens it (one passing
-  over it doesn't), and a click does what clicking the pill does. Without a notch, pause on the floating
-  face or, in full screen, in the top 2 pt of the screen. The lock shows only on hover.
+  over it doesn't), and a click does what clicking the pill does. Without a notch, while
+  he's tucked away or in full screen, only the top 2 pt of the screen count. The lock shows only on hover.
 - The chat is as tall as its conversation, up to the card's 360 pt, so a new one is only the
   field. Its bottom edge brings the words down out of the camera.
 - It opens on a spring of 460 ms (the chat 480 ms, with half the bounce) and closes in 340 ms.

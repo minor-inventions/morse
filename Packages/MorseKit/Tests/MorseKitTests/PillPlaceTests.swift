@@ -48,20 +48,20 @@ struct PillPlaceTests {
         }
     }
 
-    @Test("A floating face takes clicks below the menu bar and tucks away in full screen")
+    @Test("Without a camera he comes out of the menu bar the same way, and leaves its clicks alone until then")
     func edgeTarget() {
-        let face = PillHousing(Self.monitor).presented(fullScreen: false, out: false)
-        #expect(face.floats)
-        #expect(face == face.presented(fullScreen: false))
-        #expect(face.idleHead == CGPoint(x: 2792, y: 1201))
-        #expect(face.restingArea.contains(face.idleHead))
-        #expect(face.restingArea.height == 16)
-        #expect(face.restingArea.width < 22)
-        #expect(face.restingArea.maxY < face.rect.minY)
-        #expect(!face.isNear(CGPoint(x: 2792, y: 1190), already: false))
-        let edge = face.presented(fullScreen: true)
-        #expect(!edge.out)
-        #expect(edge.restingArea == CGRect(x: 2742, y: 1238, width: 100, height: 4))
+        let screen = PillHousing(Self.monitor)
+        let tucked = screen.presented(fullScreen: false, out: false)
+        #expect(!tucked.out)
+        #expect(tucked.restingArea == CGRect(x: 2742, y: 1238, width: 100, height: 4))
+        #expect(screen.presented(fullScreen: true) == tucked)
+        let below = CGPoint(x: screen.rect.midX, y: screen.rect.minY - 40)
+        #expect(screen.isNear(below, already: false))
+        #expect(!screen.isNear(CGPoint(x: below.x, y: screen.rect.midY), already: false))
+        let out = screen.presented(fullScreen: false)
+        #expect(out.out)
+        #expect(out.restingArea == CGRect(x: 2686, y: 1215, width: 212, height: 26))
+        #expect(out.restingArea.contains(out.idleHead))
     }
 
     @Test(
