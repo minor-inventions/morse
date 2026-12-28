@@ -366,10 +366,10 @@ public struct AgentRun: Sendable {
                     remember(PlannerPrompt.step(text, command, observation, run.executor) + readout)
                     if run.executor.isLive, case .open(let target) = command { await run.observer.follow(target) }
                 } catch let refusal as StepRefusal {
+                    typing.refused(command, on: observation, turn: turn, refusal: refusal)
                     marks(gate, verb: command.verb)
                     record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
                     remember(text + " (refused: \(refusal.reason))")
-                    typing.refused(command, on: observation, turn: turn, refusal: refusal)
                     if refusal.inputPosted { tally.ran(command, live: true, on: observation) }
                     return .lookAgain
                 } catch {
