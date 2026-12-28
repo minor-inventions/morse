@@ -4,9 +4,46 @@ Measures how well each way of pointing lands on the right thing, how often it ma
 wrong thing, and how long it takes. Results and what they decided:
 [`docs/research/assistant-locator.md`](../../../docs/research/assistant-locator.md).
 
-History: `MorseLocator` and `morse-locate` were removed with Ask, so running this needs a
+History: `MorseLocator` and `morse-locate` were removed with Ask, so the historical benchmark needs a
 commit from before that change (`git log -- Packages/MorseKit/Sources/MorseLocator`).
 Nothing here opens the mic, captures the screen or asks for a permission.
+
+## Small Guide targets
+
+Run `swift research/assistant/locator/focused.swift` from the repo root on macOS.
+This standalone experiment runs on the current checkout. It draws two windows in memory
+and uses local Vision text recognition. It reads no screen and writes no images.
+
+Each of eight images has four 80 × 20 px buttons in the front window. The labels use
+8, 10, 12 or 14 pt system type at 1×. In half the images the other window repeats the
+labels. Each method gets the requested label and must find one exact match. A hit puts
+its centre inside the intended button. Zero or multiple matches count as holding back.
+The synthetic Accessibility list assumes perfect labels and bounds for the front window.
+The filtered method runs OCR on the whole display and discards centres outside the window.
+The crop uses the same pixels with the window origin added back to OCR coordinates.
+
+One run on macOS 26.6.2, 2026-12-27. Each cell gives hits / wrong marks / held back
+over 16 requests. The last column counts pixels per image presented to the recognizer.
+
+| Method | Unique labels | Repeated across windows | Pixels |
+|---|---|---|---|
+| Synthetic Accessibility | 16 / 0 / 0 | 16 / 0 / 0 | 0 |
+| Full display | 13 / 0 / 3 | 2 / 2 / 12 | 1,536,640 |
+| Full display filtered by window | 13 / 0 / 3 | 13 / 0 / 3 | 1,536,640 |
+| Window crop | 15 / 0 / 1 | 15 / 0 / 1 | 188,160 |
+
+The crop used 87.8% fewer input pixels. Knowing the window alone removed both wrong
+marks. These are clean English labels on synthetic images with known window bounds.
+Vision results can vary by OS. This says nothing about icons, missing Accessibility
+labels, planner accuracy, live latency or bytes sent. Guide still uses its existing
+planner picture. The crop is an experiment only.
+
+For the live executor path run `just test --filter GuideTests.executorShows`. With
+the executor from dfff24ab the drawing callback received all five stale marks for a
+12 × 12 pt control. Rechecking the original Accessibility handle and front app refused
+all five (move, close, rename, cover, app switch) and kept the unchanged mark. This
+uses simulated replies. The frame check tolerates two points, coverage is best effort,
+and a change after the check or a pixel-only mark can still escape it.
 
 ## The cases
 
