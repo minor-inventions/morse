@@ -566,7 +566,10 @@ If a new Chrome window hasn’t exposed its focused control yet, Morse asks Chro
 to make it available through Accessibility and briefly rechecks the same window.
 These requests need no screenshot or assistant model. If focus changes or Morse
 can’t verify it, bring the browser to the front and try again. The Find command
-opens the bar and leaves the search text to you.
+leaves the search text to you. In Chrome and Safari, Morse also checks whether
+the requested tab became selected or the Find field gained focus. It compares
+Accessibility controls locally without reading tab titles or search text. If it
+can’t confirm the result, it reports the keys it pressed and never repeats them.
 
 **With a model.** By default, hold **⌃⇧Space**, say what you want done, and let go. If Morse captures less than
 a quarter second of audio, it reminds you to hold the shortcut and skips transcription. "Open

@@ -844,6 +844,10 @@ one test cannot affect another. Leave other browser windows closed for the run.
 A browser shortcut that needs a focus check or whose delivery is uncertain leaves a
 `browser_blocked` marker in the temporary test trace. A finished session with that
 marker fails the shortcut check. The tab task also checks the selected tab itself.
+For Chrome and Safari, `browser_before` times the extra Accessibility read before
+dispatch. After dispatch, `browser_outcome` records `confirmed`, `contradicted` or
+`unknown`. Its `took` includes the wait for the browser and any second read, in ms.
+Neither entry includes control identities or labels.
 
 `just do-suite` is Do it's task suite (`evals/do/suite.json`): each request is said to Morse
 Dev with `say` in place of the mic, three runs each in three voices, on the real screen with

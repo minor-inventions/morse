@@ -106,6 +106,13 @@ public struct LiveTrace: Sendable {
     /// A request for focus ends the session but doesn't complete a browser shortcut.
     func browserBlocked() { append(Line(step: "browser_blocked", at: 0)) }
 
+    func browserRead(at: Int, took: Int, outcome: BrowserOutcome? = nil) {
+        append(
+            Line(
+                step: outcome == nil ? "browser_before" : "browser_outcome", at: at, took: took,
+                result: outcome?.rawValue))
+    }
+
     private func append(_ line: Line) {
         guard var data = try? StepLog.encoder.encode(line) else { return }
         data.append(UInt8(ascii: "\n"))
