@@ -283,7 +283,7 @@ Morse is only ever in one place. A take that began in the notch stays there unti
   to his side, the face on the right and the dot on the left, as deep as the menu bar on that screen, so
   he never covers an app. The menu bar reaches 1 pt below a notch. The strip keeps the notch's own
   corners: a third of the notch's height at the bottom and a sixth where it meets the top of the screen,
-  measured from Apple's bezel artwork. He goes back once the pointer is 120 pt below or past his strip
+  measured from Apple's bezel artwork. Open with words or the voice below, its corners are 22 pt, and 36 pt for the chat. He goes back once the pointer is 120 pt below or past his strip
   (`PillHousing.isNear`, tested). A pointer moving along the menu bar doesn't bring him out, so he
   doesn't cover the items you're heading for. He stays out while a coding agent waits. Full screen hides
   him. A click anywhere on the strip works immediately.

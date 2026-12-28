@@ -52,3 +52,8 @@ extension Look {
         }
     }
 }
+
+extension Look.Radius {
+    /// The notch opened under the camera.
+    static let xl: CGFloat = 22
+}
