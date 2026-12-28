@@ -24,6 +24,7 @@ that adds a doc.
 |---|---|---|
 | [computer-use.md](computer-use.md) | Do it work tracker, acceptance criteria, benchmarks and design references | Before changing how Morse acts or verifies a result |
 | [PLAN.md](PLAN.md) | The plan from 2026-11-23: research, stack, the four weeks, risks. A status section at the top says what has shipped | To see where the roadmap stands |
+| [Remembered workflows](design/remembered-workflows.md) | Retention, rollback and review for user-taught commands | Before saving a workflow |
 | [security/threat-model.md](security/threat-model.md) | What an attacker or a careless bug could do through each permission, file, key and dependency; what stops it; the privacy promise checked against the code; ranked briefs for what's open | Before touching permissions, the clipboard, keys, history, downloads, updates or releases |
 | [check-host.md](check-host.md) | Running `just run`, `snapshots`, `live-test` and `install` on another Mac of yours over SSH: setup, signing, grants | Before `just check-host-setup`, or when something runs somewhere unexpected |
 | [RELEASING.md](RELEASING.md) | How betas and stable releases build and publish on GitHub, and where the keys are | Before running `just beta` or `just stable` |
@@ -31,6 +32,7 @@ that adds a doc.
 | [qa/compat-matrix.md](qa/compat-matrix.md) | Which apps dictation works in, what was tested how, bugs found, hand tests | Before a release, or a change to pasting, places or password handling |
 | [quality/scoreboard.md](quality/scoreboard.md) | Speed and accuracy, one row per release, and the budgets `just scoreboard` holds them to | Before a release, or to see if a change made Morse slower or less accurate |
 | [adr/README.md](adr/README.md) | The few decisions that are hard to reverse, why each was made, and when to write one | Before changing what one covers (`scripts/adr-check.sh` says), and before writing one |
+| [research/computer-use.md](research/computer-use.md) | Mac pilot, phases 7–12 and proposed 210-case benchmark | Before expanding Do it shortcuts, verification or undo |
 | [research/intent.md](research/intent.md) | Local request classification, capability checks, training data and evaluation results | Before changing assistant routing |
 | [research/mail-search.md](research/mail-search.md) | Can Morse find a message in Apple Mail without Full Disk Access: Spotlight measured from a signed build (no Mail results), outside reports, which route Milestone 3 should take, and the AppleScript timings still to measure | Before building Mail search or replies |
 | [research/assistant.md](research/assistant.md) | History (Ask was removed once Do it replaced it): Morse as a voice assistant that answers about the screen and draws on it: prior art, dictation vs question, seeing the screen, local and cloud models, voices, the overlay, privacy, measured numbers, the proposed stages and phases, and every decision for Savi | Before building any part of the assistant |

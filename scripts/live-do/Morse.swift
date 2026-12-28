@@ -80,10 +80,12 @@ func quit(_ process: String) {
     }
 }
 
+private let typedMarker = UUID().uuidString
+
 /// Morse, relaunched in live-test mode with the trace on, once its speech model is ready.
 /// Builds made here are Morse Dev (ADR 0088): the bundle is checked up front. `settings`
 /// ("-decisionModel", "openAI") hold for this launch only, as arguments: nothing is saved.
-func launch(_ app: String, settings: [String] = []) {
+func launch(_ app: String, settings: [String] = [], typed: Bool = false) {
     let process = AppUnderTest.process
     quit(process)
     launchedProcess = process
@@ -91,6 +93,7 @@ func launch(_ app: String, settings: [String] = []) {
     shell(
         "/usr/bin/open",
         AppUnderTest.audioEnvironment(speakers: false)
+            + (typed ? ["--env", "MORSE_TYPED_SUITE=\(typedMarker)"] : [])
             + ["--env", "MORSE_LIVE_TRACE=\(traceURL.path)", app]
             + ["--args"] + settings)
     // A first launch of a new build can spend minutes compiling the speech model for the Neural
@@ -177,7 +180,7 @@ struct Outcome {
     var started: Date
     /// "request ended: finished", or nil when it didn't end in time.
     var ending: String?
-    var played: Bool
+    var received: Bool
     var escaped: Bool
     /// The front window's title once it ended, for the suite's check.
     var title: String?
@@ -185,24 +188,34 @@ struct Outcome {
     var trace: [[String: Any]]
 }
 
-/// Says `request` to Morse with ⌃⇧Space held, waits up to `wait` seconds for it to end,
+/// Sends a fixed chat fixture or says `request` with ⌃⇧Space held, waits up to `wait` seconds for it to end,
 /// pressing Esc on every countdown that starts if `escape`: one that ends in a refusal can be
 /// followed by another. Stops it as soon as it isn't `safe` to go on.
-func say(
+func submit(
     _ request: String, escape: Bool, wait: Int, quiet: Bool = false, voice: String? = nil,
-    while safe: () -> Bool = { true }
+    typedID: String? = nil, while safe: () -> Bool = { true }
 ) throws -> Outcome {
     try? FileManager.default.removeItem(at: traceURL)
-    let (clip, seconds) = try record(request, voice: voice)
-    // The recording for the next listen, then the key held while it plays.
-    DistributedNotificationCenter.default().postNotificationName(
-        .init("fyi.savi.morse.live-test.feed"), object: "\(clip.path)|1", userInfo: nil, deliverImmediately: true)
-    sleep(ms: 300)
-    let started = Date()
-    doKey(down: true)
-    sleep(ms: Int(seconds * 1000) + 400)
-    doKey(down: false)
-    if !quiet { print("Said \"\(request)\" (\(String(format: "%.1f", seconds)) s), held ⌃⇧Space, let go.") }
+    let started: Date
+    if let typedID {
+        guard let window = browserWindow, safe(),
+            NSWorkspace.shared.frontmostApplication?.processIdentifier == window.pid
+        else { throw CancellationError() }
+        started = Date()
+        DistributedNotificationCenter.default().postNotificationName(
+            .init(typedMarker), object: typedID, userInfo: ["pid": NSNumber(value: window.pid)], deliverImmediately: true)
+    } else {
+        let (clip, seconds) = try record(request, voice: voice)
+        // The recording for the next listen, then the key held while it plays.
+        DistributedNotificationCenter.default().postNotificationName(
+            .init("fyi.savi.morse.live-test.feed"), object: "\(clip.path)|1", userInfo: nil, deliverImmediately: true)
+        sleep(ms: 300)
+        started = Date()
+        doKey(down: true)
+        sleep(ms: Int(seconds * 1000) + 400)
+        doKey(down: false)
+        if !quiet { print("Said \"\(request)\" (\(String(format: "%.1f", seconds)) s), held ⌃⇧Space, let go.") }
+    }
 
     var ending: String?
     var escaped = false
@@ -227,13 +240,19 @@ func say(
         for _ in 0..<20 where morseLog(containing: "request ended", since: started).isEmpty { sleep(ms: 500) }
     }
     // The log can lag what it records by a moment.
-    let played = (0..<4).contains { attempt in
+    let played = typedID == nil && (0..<4).contains { attempt in
         if attempt > 0 { sleep(ms: 700) }
         return !morseLog(containing: "live test: playing a recording", since: started).isEmpty
     }
     let trace = readTrace()
+    let received = typedID == nil ? played : confirmedTyped(request, in: trace)
     return Outcome(
-        started: started, ending: ending, played: played, escaped: escaped, title: frontTitle(), trace: trace)
+        started: started, ending: ending, received: received, escaped: escaped, title: frontTitle(), trace: trace)
+}
+
+func confirmedTyped(_ request: String, in trace: [[String: Any]]) -> Bool {
+    let heard = trace.filter { $0["step"] as? String == "heard" }
+    return heard.count == 1 && heard.first?["line"] as? String == request
 }
 
 /// The trace's lines, and the file gone: it holds the request's own words.

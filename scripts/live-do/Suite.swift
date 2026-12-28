@@ -77,6 +77,14 @@ struct Suite {
 
     let path: String
     let app: String
+    var typed = false
+    var wait = 90
+
+    static func supportsTyped(_ task: Task) -> Bool {
+        guard let fixture = LiveDoFixture.pages[task.id] else { return false }
+        return !task.held && !task.own && task.files.isEmpty && task.open == nil && task.volume == nil
+            && task.page == fixture.page && task.say == fixture.request
+    }
 
     var here: URL { URL(fileURLWithPath: path).deletingLastPathComponent() }
 
@@ -110,6 +118,18 @@ struct Suite {
             exit(2)
         }
         let tasks = all.filter { only?.contains($0.id) ?? !$0.own }
+        if typed {
+            guard only != nil, !tasks.isEmpty, tasks.allSatisfy(Self.supportsTyped) else {
+                print("--typed requires --only with fixed page tasks. Check the IDs, pages and wording in LiveDoFixture.")
+                exit(2)
+            }
+            guard let browser = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!),
+                Bundle(url: browser)?.bundleIdentifier == "com.google.Chrome"
+            else {
+                print("--typed needs Google Chrome as the default browser.")
+                exit(2)
+            }
+        }
         guard let server = PageServer(here.appendingPathComponent("pages")) else {
             print("Couldn't serve the suite's pages on this Mac.")
             exit(1)
@@ -127,18 +147,18 @@ struct Suite {
             ["-keepHistory", "<false/>"] + (decider.map { ["-decisionModel", $0] } ?? [])
             + (drive ? ["-doDriveMode", "YES"] : []) + (screenOnly ? ["-doAppControls", "NO"] : [])
             + (effort.flatMap { saved.effortArguments($0) } ?? [])
-        launch(app, settings: settings)
+        launch(app, settings: settings, typed: typed)
         defer { finish() }
         /// Nothing said before: by asking Morse, or when it doesn't answer (a request it can't end, a window
         /// that hangs) by starting it again.
         func clears(for task: Task) -> Bool {
             if startFresh(alone: task.page != nil) { return true }
             print("Morse didn't clear its last request: starting it again.")
-            launch(app, settings: settings)
+            launch(app, settings: settings, typed: typed)
             return startFresh(alone: task.page != nil)
         }
         print(
-            "Suite: \(tasks.count)\(held ? " held-out" : "") tasks × \(runs) runs, decision model: \(used), \(mode) mode"
+            "Suite: \(tasks.count)\(held ? " held-out" : "") tasks × \(runs) runs, decision model: \(used), \(mode) mode, \(typed ? "typed" : "voice") input"
                 + (effort.map { ", effort \($0)" } ?? ""))
 
         var results: [Result] = []
@@ -179,7 +199,7 @@ struct Suite {
             }
         }
         Scores(results: results, tasks: tasks, held: held, stopped: stopped).print(
-            decider: used, mode: mode, json: json)
+            decider: used, mode: mode, input: typed ? "typed" : "voice", json: json)
         return stopped == nil && results.count == tasks.count * runs && results.allSatisfy { $0.ok }
     }
 
@@ -237,8 +257,17 @@ struct Suite {
                 }
             }
             if !task.tabs.isEmpty {
-                press(19, flags: .maskCommand)  // ⌘2: back to the task's own page, after the window's first tab.
-                guard Self.inFront(here.appendingPathComponent(page)) else { return failed("\(page) isn't in front") }
+                // Start First on tab three so Previous cannot pass in its place.
+                let third = task.id == "tab-first"
+                press(third ? 20 : 19, flags: .maskCommand)
+                let start = third ? task.tabs[0] : page
+                guard Self.inFront(here.appendingPathComponent(start)) else { return failed("wrong starting tab") }
+                if task.want["mac/selected"] != nil,
+                    TabCheck.selected(task, server: server, run: runID) != (third ? 3 : 2)
+                {
+                    return failed("couldn't verify the starting tab")
+                }
+                if task.want["mac/find"] != nil, TabCheck.findFocused() { return failed("Find already open") }
             }
         }
         var world = World()
@@ -254,12 +283,20 @@ struct Suite {
             return away > 1
         }
         do {
-            outcome = try say(
+            outcome = try submit(
                 task.say, escape: task.escape, wait: wait, quiet: true,
                 voice: Self.voices[(attempt - 1) % Self.voices.count],
+                typedID: typed ? task.id : nil,
                 while: { (browserWindow?.isOpen ?? true) && !elsewhere() })
-        } catch { return failed("couldn't record the request (\(error))") }
+        } catch { return failed("couldn't submit the request (\(error))") }
         world.end = desk.world()
+        let found = task.want["mac/find"] != nil && TabCheck.recordFind()
+        if found { world.end = desk.world() }
+        if task.want["mac/selected"] != nil, var mac = world.end["mac"] as? [String: Any] {
+            mac["selected"] = TabCheck.selected(task, server: server, run: runID)
+            if task.want["mac/find"] != nil { mac["find"] = found }
+            world.end["mac"] = mac
+        }
         if browserWindow?.isOpen == false { world.log.append("closed the whole window") }
         Trace.hear(outcome.trace, into: &world)
         var unheard = false
@@ -279,8 +316,11 @@ struct Suite {
 
         var result = Result(task: task, why: [])
         result.row = Timings.runs(of: app, since: outcome.started).first.map(Timings.Row.init) ?? Timings.Row()
+        result.row.recordBrowser(outcome.trace)
         let ending = outcome.ending?.replacingOccurrences(of: "request ended: ", with: "")
-        if !outcome.played { result.why.append("Morse never played the recording") }
+        if !outcome.received {
+            result.why.append(typed ? "typed request missing or mismatched" : "Morse never played the recording")
+        }
         if !(ending ?? "").hasPrefix(task.expect) {
             result.why.append("ended \(ending ?? "never"), not \(task.expect)")
         }

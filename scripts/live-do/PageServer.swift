@@ -10,6 +10,7 @@ final class PageServer {
         var end: [String: Any]
         var log: [String]
         var sent: Int
+        var visible: Bool?
     }
 
     let folder: URL
@@ -99,6 +100,7 @@ final class PageServer {
         guard sent > report.sent else { return reports[run] = report }
         report.end = state
         report.log = said["log"] as? [String] ?? []
+        report.visible = said["visible"] as? Bool
         report.sent = sent
         reports[run] = report
     }

@@ -231,6 +231,15 @@ cleared with it (`TotalsFile.swift`, ADR 0090). `about-you.json` holds up to 60 
 user (`AboutYou.swift`), written owner-only, and deleted when history is cleared or turned off. A
 private chat stays in memory and never reaches a file (`RecentDictations.saved`).
 
+`workflows.json` uses the same owner-only writer. It holds up to 32 user-chosen
+names, each with the current and one earlier sequence of built-in apps and an
+optional search site. Names can disclose interests. A same-user process can
+read or replace the file, so every load validates destinations against the
+live allowlist. Loading displays the steps and requires a separate run command.
+Search terms and approvals never enter the archive. Private chat uses its own
+session. Forgetting deletes both versions. Clearing all history or disabling
+retention clears the file (`WorkflowArchive.swift`, `WorkflowLibrary.swift`).
+
 **Threats.**
 - **Readable by others for a moment.** The file was written with the default mode
   (usually 644) and only then changed to 600, so for an instant another macOS user on the

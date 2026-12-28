@@ -1,7 +1,8 @@
 import Foundation
+import Synchronization
 
 /// Only the definition survives a run. The command language has no textual substitution.
-public struct Workflow: Sendable {
+public struct Workflow: Sendable, Equatable {
     public let apps: [String]
     public let site: String?
 
@@ -15,7 +16,7 @@ public struct Workflow: Sendable {
         self.site = site
     }
 
-    var review: String {
+    package var review: String {
         (apps.map { "Open " + $0 } + (site.map { ["Search \($0) with the query you supply at run time"] } ?? []))
             .joined(separator: " → ")
     }
@@ -36,7 +37,13 @@ public struct Workflow: Sendable {
         return Replay(targets: targets)
     }
 
+    package final class Receipt: Sendable {
+        fileprivate let opened = Mutex(false)
+        package var completed: Bool { opened.withLock { $0 } }
+    }
+
     public struct Replay: Sendable {
+        package let receipt = Receipt()
         fileprivate let targets: [OpenTarget]
 
         // The normal open event carries the full URL into diagnostics. Emit no command lines here.
@@ -54,6 +61,7 @@ public struct Workflow: Sendable {
                 if run.executor.isLive { await run.observer.follow(target) }
             }
             try GatedExecutor.stillWanted()
+            if run.executor.isLive { receipt.opened.withLock { $0 = true } }
             return .asked(
                 "Workflow finished. Opened \(targets.count) destination\(targets.count == 1 ? "" : "s").", choices: [])
         }
@@ -69,8 +77,15 @@ public struct Workflows: Sendable {
         case run(Workflow.Replay)
     }
 
-    private var saved: [String: Workflow] = [:]
+    package private(set) var saved: [String: Workflow] = [:]
     private var draft: (name: String, workflow: Workflow)?
+
+    package mutating func replace(_ name: String, with workflow: Workflow?) {
+        draft = nil
+        saved[name] = workflow
+    }
+
+    package mutating func discardDraft() { draft = nil }
 
     private let lifetime: String
 

@@ -106,7 +106,9 @@ extension AppModel {
             doing.refinement?.cancel()
             doing.canvas.stopTour()
             doing.planner = nil
-            let result = recent.isPrivate ? doing.privateWorkflows.handle(text) : doing.workflows.handle(text)
+            let result =
+                recent.isPrivate
+                ? doing.privateWorkflows.handle(text) : doing.workflows.handle(text, keepHistory: keepHistory)
             switch result {
             case .message(let words):
                 if let run = doing.begin(.task, "Workflow", model: self, isLocal: true) {

@@ -20,6 +20,29 @@ extension AppModel {
                 let feed = note.object as? String
                 MainActor.assumeIsolated { self?.liveTestAudio.receive(feed) }
             }
+            #if DEBUG
+                if let marker = ProcessInfo.processInfo.environment["MORSE_TYPED_SUITE"],
+                    UUID(uuidString: marker) != nil
+                {
+                    DistributedNotificationCenter.default().addObserver(
+                        forName: .init(marker), object: nil, queue: .main
+                    ) { [weak self] note in
+                        guard let id = note.object as? String, let input = LiveDoFixture.pages[id],
+                            let pid = note.userInfo?["pid"] as? Int32
+                        else { return }
+                        MainActor.assumeIsolated {
+                            guard let self, !self.keepHistory, self.liveTestAlone,
+                                self.doing.takesRequests, !self.doing.session.phase.isRunning,
+                                let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier == pid,
+                                front.bundleIdentifier == "com.google.Chrome", let trace = self.doing.liveTrace()
+                            else { return }
+                            self.doing.clearForRequest(self)
+                            trace.heard(input.request)
+                            self.doing.send(input.request)
+                        }
+                    }
+                }
+            #endif
             // `just do-suite`: each task starts with nothing said before it. Only with history off,
             // so nothing saved is ever cleared. "alone": it works in a made-up app, so nothing else opens.
             DistributedNotificationCenter.default().addObserver(

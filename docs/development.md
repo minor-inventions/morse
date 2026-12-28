@@ -869,6 +869,21 @@ fails prints its trace: the planner's lines and what came of each, which only li
 write, to live-do's own temporary folder, deleted once read. Once a run has read the calendar, the trace
 leaves out the planner's words.
 
+For repeatable chat input, run
+`just do-suite --typed --only mail-which,list-tick,set-name,read-down,tab-next --runs 2 --json /tmp/typed.json`.
+Use Google Chrome as the default browser and close existing windows as for voice.
+The runner checks every selected task against the fixed IDs, pages and phrases compiled into
+Morse Dev (`App/AppModel/LiveDoFixture.swift`). Only ordinary page tasks are supported.
+Unknown or changed requests, personal accounts, held-out tasks and Mac tasks stop the run.
+Run `just do-suite-input-test` to check the list and reports without touching the desktop.
+
+The Debug app takes a fixture ID while the suite's Chrome is frontmost and history is off.
+It submits the fixed words to the new-request chat handler, skipping keyboard entry, the chat UI,
+the mic and transcription. The real desktop actions and grading still run. Voice remains the
+default. The report and JSON `input` field distinguish `typed` from `voice`. Typed timings start at
+chat submission and the transcript column marks routing. Compare builds within each mode,
+since chat and voice also route requests differently.
+
 - **Tune on the tasks it runs, never on the held-out ones.** `just do-suite --held-out` runs tasks in apps no other
   task uses and prints totals only. If the first number rises and this one doesn't, the change fits
   the tasks, not people. Don't read those tasks to explain a result.
