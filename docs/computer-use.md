@@ -167,6 +167,42 @@ additional evidence. Extend these before adding another model or service.
   result or ask the user. Never resend it to see what happens. Discard pending
   actions and approvals when the goal changes.
 
+## Latency plan
+
+Use the typed Mac pilot above as a starting point. Keep speech recognition
+separate. Time submission to the verified result, including routing and
+approval. Report failures and unintended edits alongside successful times.
+
+| Phase | Experiment | Decision |
+|---|---|---|
+| 13 | Match “mark … as done” to one visible unchecked checkbox. Recheck identity and state through the normal gate. | Require one press and zero planner turns on a match. Test duplicates, mixed state and already checked items. |
+| 14 | Measure chat routing separately from the planner. Try local routing for unambiguous commands before a remote decision. | Compare typed and spoken-final requests. Reject any new wrong action on corrections, questions or compound commands. |
+| 15 | Answer read-only state questions from a fresh, uniquely identified control. Try verified completion after a single requested edit. | Count avoided round trips. Require another look or clarification for missing evidence. A field edit alone cannot prove a save. |
+| 16 | For tasks still needing a model, test shorter context and stable prompt prefixes with the same provider. | Measure first useful step, total time, model turns and cache hits. Preserve safety context, review and cancellation. |
+
+### Phase 13 smoke trials
+
+The exact-label test uses a readable unchecked box. It recorded one press
+and zero planner calls. Chrome exposed an empty Accessibility value on the
+list fixture, so the shortcut declined. Two early builds passed two trials
+each but still needed three to five planner turns. The trace showed repeated
+refusals of numbered presses because the state was unavailable.
+
+With that limitation included in the planner's control description,
+`just do-suite --typed --only list-tick --runs 2 --decider off` passed in
+8.64 and 7.60 seconds, two turns each. No unintended changes or failures
+to stop were observed. The second trace showed a coordinate click. The
+fixture graded the final state independently. Coordinate clicks lack the
+original-handle verification of a numbered press. Check wrong-target cases
+before expanding. Provider timing varied and these runs spent no time in
+countdowns. The earlier pilot included countdowns. No speedup estimate yet.
+
+For each candidate alternate baseline and candidate on the same Mac with the
+same planner, mode and fixtures. Start with two smoke trials, then run at
+least 20 per arm before reporting median and p95 as a comparison. Preserve
+the first failure. Stop rollout on a wrong target, repeated write, false
+confirmation or missed approval. Never shorten a user countdown for a score.
+
 ## Experiments and criteria for expanding coverage
 
 | Phase | First experiment | Advance when |

@@ -1,5 +1,7 @@
 {
   "direct": [
+    "NamedPressTests.markDone",
+    "NamedPressTests.checkboxHint",
     "BrowserShortcutTests.shortcuts",
     "BrowserShortcutTests.refuses",
     "MenuCommandTests.frontAppChanged",

@@ -1020,7 +1020,12 @@ scene. PNG includes the title and explanation. GIF contains the drawing alone.
 
 **Computer tasks.** After transcription or Send, Morse can look at the display and the
 numbered controls of the app in front or the one it just opened.
-It asks the planner, which writes one command
+For “mark call the dentist as done”, Morse can press one visible unchecked
+checkbox with that exact label without asking the planner for a step. It
+rechecks the control and keeps the usual safety checks. If the label is
+ambiguous or the state is unclear, the shortcut stays out of the way.
+
+For tasks that need planning it asks the planner, which writes one command
 per line: open an app or a web address, click, type, press a key or a numbered control,
 scroll, wait, say something, point at something, ask you something, done. Each line runs as soon as it's written; a web address opens
 in a new tab, not over the page you have in front. A line Morse can't read is skipped, never
