@@ -10,7 +10,13 @@ import Testing
 @testable import MorseDo
 
 @Suite struct BrowserShortcutTests {
-    private struct Browser: Observer {
+    private struct Browser: Observer, BrowserReading {
+        var states: [BrowserState] = []
+        func browserState(_ shortcut: BrowserShortcut, target: BrowserShortcut.Target, baseline: BrowserState?)
+            -> BrowserState?
+        {
+            baseline == nil ? states.first : states.last
+        }
         let sight: Sight
         func observeBrowser() async throws -> Sight { sight }
         func observe() async throws -> Sight {
@@ -33,7 +39,10 @@ import Testing
         return sight
     }
 
-    private func run(_ text: String, on first: Sight, then fresh: Sight, expected: KeyChord?) async throws {
+    private func run(
+        _ text: String, on first: Sight, then fresh: Sight, expected: KeyChord?,
+        states: [BrowserState] = [], outcome: BrowserOutcome = .unknown, message: String? = nil
+    ) async throws {
         let planner = ScriptedPlanner(pieces: ["done\n"])
         let posts = Mutex<[Int32?]>([])
         var calls = DriveCalls()
@@ -50,7 +59,8 @@ import Testing
         let folder = TestFolder()
         let trace = LiveTrace(url: try folder.write("browser.jsonl"))
         let result = try await AgentRun(
-            task: text, planner: planner, observer: Browser(sight: first), executor: executor, trace: trace
+            task: text, planner: planner, observer: Browser(states: states, sight: first), executor: executor,
+            trace: trace
         ).run { event in
             if case .ran(let command, _, _, _) = event { commands.withLock { $0.append(command) } }
         }
@@ -58,7 +68,38 @@ import Testing
         #expect(planner.asked.withLock { $0.isEmpty })
         #expect(commands.withLock { $0 } == (expected.map { [AgentCommand.press($0)] } ?? []))
         #expect(posts.withLock { $0 } == (expected == nil ? [] : [7, 7]))
+        if let expected {
+            #expect(result == .done(message ?? "Pressed \(expected.written)."))
+            let read = trace.load().first { $0.step == "browser_outcome" }
+            #expect(read?.result == outcome.rawValue)
+            if !states.isEmpty { print("Browser fixture \(outcome.rawValue) after \(read?.took ?? -1) ms") }
+        }
         if expected == nil, case .done = result { Issue.record("Claimed success") }
+    }
+
+    @Test func verificationNeverDispatchesAgain() async throws {
+        let first = sight("com.google.Chrome")
+        let initial = BrowserState(
+            window: AXUIElementCreateApplication(1), focus: AXUIElementCreateApplication(2),
+            strip: AXUIElementCreateApplication(3), tabs: [4, 5, 6].map(AXUIElementCreateApplication), selected: 0)
+        var after = initial
+        after.selected = 2
+        let chord = BrowserShortcut.previous.chord
+        try await run(
+            "previous tab", on: first, then: first, expected: chord, states: [initial, after],
+            outcome: .confirmed, message: "Switched to the previous tab.")
+        try await run(
+            "previous tab", on: first, then: first, expected: chord, states: [initial, initial],
+            outcome: .contradicted)
+        after.tabs.swapAt(0, 1)
+        try await run("previous tab", on: first, then: first, expected: chord, states: [initial, after])
+        let safari = sight()
+        var field = initial
+        field.findFocused = false
+        after = BrowserState(window: initial.window, focus: AXUIElementCreateApplication(8), findFocused: true)
+        try await run(
+            "find on page", on: safari, then: safari, expected: BrowserShortcut.find.chord,
+            states: [field, after], outcome: .confirmed, message: "The Find field has focus.")
     }
 
     @Test func shortcuts() async throws {

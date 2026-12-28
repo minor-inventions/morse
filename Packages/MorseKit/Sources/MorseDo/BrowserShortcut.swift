@@ -50,6 +50,11 @@ extension AgentRun.State {
             run.trace?.browserBlocked()
             return .asked("Bring a supported browser to the front and try again.", choices: [])
         }
+        let reader = id == "com.apple.Safari" || id == "com.google.Chrome" ? run.observer as? any BrowserReading : nil
+        let start = at
+        let before = reader?.browserState(shortcut, target: target, baseline: nil)
+        if reader != nil { run.trace?.browserRead(at: at, took: at - start) }
+        try Task.checkCancellation()
         var tally = ReplyTally()
         let chord = shortcut.chord
         let line = PlannedLine.command(.press(chord), line: "press \(chord.written)")
@@ -58,6 +63,24 @@ extension AgentRun.State {
             run.trace?.browserBlocked()
             if tally.changed { return .done("Check the browser before trying again.") }
             return .asked("Check the browser focus and try again.", choices: [])
+        }
+        try Task.checkCancellation()
+        let posted = at
+        var outcome = BrowserOutcome.unknown
+        if let before, let reader {
+            // Give the browser a turn to process the key. Repeat only the read.
+            for delay in [25, 55] {
+                try await Task.sleep(for: .milliseconds(delay))
+                let after = reader.browserState(shortcut, target: target, baseline: before)
+                try Task.checkCancellation()
+                outcome = before.outcome(shortcut, after: after)
+                if outcome != .contradicted { break }
+            }
+        }
+        if reader != nil { run.trace?.browserRead(at: at, took: at - posted, outcome: outcome) }
+        if outcome == .confirmed {
+            if shortcut == .find { return .done("The Find field has focus.") }
+            return .done(shortcut == .next ? "Switched to the next tab." : "Switched to the previous tab.")
         }
         return .done("Pressed \(chord.written).")
     }
