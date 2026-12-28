@@ -1,3 +1,4 @@
+import Foundation
 import MorseContext
 
 extension MacExecutor {
@@ -8,6 +9,18 @@ extension MacExecutor {
         guard !control.secure else { throw StepRefusal("#\(number) is a password field: the user types those") }
         guard SafetyGate.textRoles.contains(AppControls.role(named: control.role)) else {
             throw StepRefusal("#\(number) isn't a text field: press it, or type into a field")
+        }
+        // Recheck after the gate, before even taking focus. The screen reader folds
+        // empty and unavailable values together, so read the raw AX string as well.
+        if let observer = DirectEdit.observer {
+            let fresh = try await observer.observeControls()
+            guard let label = control.label, fresh.pid == observation.pid, fresh.app == observation.app,
+                fresh.window == observation.window, fresh.windowFrame == observation.windowFrame,
+                fresh.controls == observation.controls, fresh.uniqueControl(label, role: "text field") == control,
+                let previous = observation.handles?.element(number), let current = fresh.handles?.element(number),
+                CFEqual(previous, current), try await shows(number, on: fresh),
+                try await emptyField(number, on: fresh)
+            else { throw StepRefusal("The field changed before typing.") }
         }
         if SafetyGate.valueOnly(control, text: text) {
             guard case .kept = try await controls.set(number, to: text, in: observation) else {
@@ -75,6 +88,9 @@ extension MacExecutor {
     private func checkedKeys(_ number: Int, _ observation: Sight, requireSelection: Bool) async throws -> Int32 {
         let pid = try await keys(observation)
         try GatedExecutor.stillWanted()
+        if DirectEdit.observer != nil, await front() != pid {
+            throw StepRefusal("The front app changed before typing.")
+        }
         guard try controls.canType(number, in: observation, requireSelection: requireSelection) else {
             throw StepRefusal("Can't confirm the field, its text or selection. Look again before typing.")
         }

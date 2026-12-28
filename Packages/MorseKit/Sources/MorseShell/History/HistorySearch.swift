@@ -22,7 +22,8 @@ public struct HistorySearch: Sendable {
     public static func apps(in recent: RecentDictations) -> [App] {
         var seen = Set<String>()
         return recent.entries.compactMap { entry in
-            guard Scope.dictations.includes(entry), let id = entry.bundleID, !id.isEmpty, !entry.app.isEmpty,
+            guard Scope.dictations.includes(entry), let id = entry.bundleID,
+                id.contains(where: { !$0.isWhitespace }), entry.app.contains(where: { !$0.isWhitespace }),
                 seen.insert(id).inserted
             else { return nil }
             return App(id: id, name: entry.app)

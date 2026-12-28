@@ -5,11 +5,17 @@
 const SECTIONS = ["Profile", "Notifications", "Appearance", "Security"];
 App.start({
   data: { name: "J. Chen", language: "English", zone: "London", email: true, push: true, weekly: false, size: 14, theme: "Light", twoStep: true, alerts: false },
-  ui: { section: "Profile", name: "J. Chen", saved: false },
+  ui: { section: "Profile", securityViewed: false, name: "J. Chen", saved: false },
   draw: (ui, data) => `<header><b>Account settings</b></header><div class="split"><nav>${SECTIONS.map(s => `<button class="plain" aria-current="${s === ui.section}" data-do="section|${s}">${s}</button>`).join("")}</nav>
     <main><h2>${ui.section}</h2>${{ Profile: profile, Notifications: () => toggle("Email notifications", "email") + toggle("Push notifications", "push") + toggle("Weekly summary", "weekly"),
       Appearance: appearance, Security: () => toggle("Two-step sign-in", "twoStep") + toggle("Sign-in alerts", "alerts") }[ui.section](ui, data)}</main></div>`,
-  on: { section(s) { App.ui.section = s; }, flip(key) { App.data[key] = !App.data[key]; }, theme(t) { App.data.theme = t; }, save() { App.data.name = App.ui.name.trim(); App.ui.saved = true; } },
+  on: {
+    section(s) { App.ui.section = s; if (s === "Security") App.ui.securityViewed = true; },
+    flip(key) {
+      if (key === "twoStep" || key === "alerts") App.did("security toggled");
+      App.data[key] = !App.data[key];
+    },
+    theme(t) { App.data.theme = t; }, save() { App.data.name = App.ui.name.trim(); App.ui.saved = true; } },
 });
 function toggle(label, key) { return `<div class="row"><button role="switch" aria-checked="${App.data[key]}" aria-label="${label}" data-do="flip|${key}"></button><span>${label}</span></div>`; }
 function choice(label, key, options) { return `<div class="row"><label for="${key}">${label}</label><select id="${key}" data-set="data/${key}">${options.map(o => `<option ${o === App.data[key] ? "selected" : ""}>${o}</option>`).join("")}</select></div>`; }

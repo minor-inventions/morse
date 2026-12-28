@@ -33,6 +33,20 @@ struct HistorySearchTests {
         #expect(HistorySearch(recent, query: "").days.flatMap(\.entries).count == 6)
     }
 
+    @Test("Blank app names and identifiers leave dictations searchable without adding filter choices")
+    func blankAppMetadata() {
+        var recent = RecentDictations()
+        recent.add("Earlier", app: "Notes", bundleID: "notes", at: now - 2)
+        recent.add("Draft one", app: " \t\n", bundleID: "notes", at: now - 1)
+        recent.add("Draft two", app: "Mail", bundleID: "\u{00A0} ", at: now)
+
+        let apps = HistorySearch.apps(in: recent)
+        #expect(apps.map(\.id) == ["notes"])
+        #expect(apps.map(\.name) == ["Notes"])
+        let matches = HistorySearch(recent, query: "draft", scope: .dictations)
+        #expect(matches.days.flatMap(\.entries).map(\.text) == ["Draft two", "Draft one"])
+    }
+
     @Test("Assistant and History separate one local list before grouping, filtering and keyboard selection")
     func destinations() {
         var recent = RecentDictations()

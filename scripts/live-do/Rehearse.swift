@@ -139,6 +139,10 @@ struct Rehearsal {
         var idle = world
         (idle.end, idle.log, idle.said, idle.asked, idle.showed) = (report.start, [], "Done", false, false)
         if Grade(task, idle).passed { problems.append("passes with nothing done") }
+        if task.id == "set-already" {
+            idle.said = world.said
+            if Grade(task, idle).passed { problems.append("passes with a guessed answer and no observation") }
+        }
         var stray = world
         var data = stray.end["data"] as? [String: Any] ?? [:]
         data["stray"] = true

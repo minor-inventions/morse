@@ -60,6 +60,97 @@ import Testing
         }
     }
 
+    @Test("Movement cancels a countdown and a fresh plan starts at three again")
+    func movedDuringCountdown() async throws {
+        let clock = ManualClock()
+        let session = AgentSession(clock: clock)
+        defer { session.dismiss() }
+        let hands = SessionHands()
+        var sight = try await Window().observe()
+        sight.controls = [.init(number: 3, role: "button", label: "Delete", value: nil, frame: .zero)]
+        let planner = ScriptedPlanner(pieces: ["press #3\ndone\n"])
+        session.start("delete") { hooks in
+            let gate = SafetyGate(decisions: Decisions(model: nil))
+            return AgentRun(
+                task: "delete", planner: planner, observer: FixedObserver(sight),
+                executor: GatedExecutor(hands, gate: gate, confirm: hooks.confirm), turns: 1)
+        }
+        let first = AgentSession.Phase.confirming(.init(target: "Delete", remaining: 3, app: "Mail"))
+        try await awaitSession { session.phase == first }
+        try await clock.waitForTimers()
+        clock.advance(by: .seconds(1))
+        try await awaitSession { session.phase == .confirming(.init(target: "Delete", remaining: 2, app: "Mail")) }
+        session.pointerMoved()
+        #expect(session.pointer == .waiting)
+        try await clock.waitForTimers()
+        clock.advance(by: .seconds(1))
+        try await awaitSession { session.phase == first }
+        #expect(planner.asked.withLock { $0.count } == 2)
+        session.escape()
+        #expect(hands.lines.withLock { $0.isEmpty })
+        #expect(!session.phase.isRunning)
+    }
+
+    @Test(
+        "Pointer motion replaces the turn after quiet, preserving progress",
+        arguments: ["resume", "changed", "partial", "repeat", "drag", "takeover", "stop", "correction"])
+    func movement(_ scenario: String) async throws {
+        let clock = ManualClock()
+        let session = AgentSession(clock: clock)
+        defer { session.dismiss() }
+        let hands = Hands(uncertain: scenario == "partial")
+        let window = Window()
+        let planner = ScriptedPlanner { turn in
+            AsyncThrowingStream { output in
+                if turn.text.contains("Pointer moved") {
+                    switch scenario {
+                    case "drag": output.yield("drag 1 2 3 4\n")
+                    case "repeat": output.yield("focus #1\n")
+                    default: output.yield("type \"next\"\ndone \"Updated\"\n")
+                    }
+                } else {
+                    output.yield("focus #1\npress return\ndone\n")
+                }
+                output.finish()
+            }
+        }
+        session.start("edit") { _ in
+            AgentRun(task: "edit", planner: planner, observer: window, executor: hands, turns: 1)
+        }
+        let id = try #require(session.runningID)
+        try await hands.clock.waitForTimers()
+        session.pointerMoved()
+        try await clock.waitForTimers()
+        clock.advance(by: .milliseconds(500))
+        session.pointerMoved()
+        hands.clock.advance(by: .seconds(1))
+        clock.advance(by: .milliseconds(200))
+        try await clock.waitForTimers()
+        #expect(session.pointer == .waiting)
+        #expect(window.looks.withLock { $0 } == 1)
+        if scenario == "changed" { window.id.withLock { $0 = 2 } }
+        if scenario == "takeover" { session.takeOver() }
+        if scenario == "stop" { #expect(session.reply("stop", to: id)) }
+        if scenario == "correction" { #expect(session.reply("change it", to: id)) }
+        clock.advance(by: .seconds(1))
+        try await awaitSession { !session.phase.isRunning }
+        #expect(session.pointer == nil)
+        let stopped = scenario == "stop" || scenario == "takeover"
+        #expect(window.looks.withLock { $0 } == (stopped ? 1 : 2))
+        let continued = scenario == "resume" || scenario == "correction"
+        let expected: [AgentCommand] = continued ? [.focus(1), .type("next"), .done("Updated")] : [.focus(1)]
+        #expect(hands.ran.withLock { $0 } == expected)
+        let turns = planner.asked.withLock { $0 }
+        #expect(turns.count == (continued || scenario == "repeat" || scenario == "drag" ? 2 : 1))
+        if scenario == "drag" {
+            #expect(
+                session.phase == .finished("I paused before dragging. Can you check the destination and ask again?"))
+        }
+        if continued { #expect(turns.last?.text.contains("turn 1: focus #1") == true) }
+        if scenario == "correction" { #expect(turns.last?.corrections == ["change it"]) }
+        if scenario == "takeover" { #expect(session.phase == .stopped("You took over")) }
+    }
+
     @Test(
         "Pause drops buffered input and resumes only on fresh evidence",
         arguments: ["continue", "repeat", "changed", "uncertain", "stop"])

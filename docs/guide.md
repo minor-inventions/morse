@@ -657,20 +657,20 @@ answer leaves the pill; Esc or a new request clears it at once.
 Morse points with a little hand or a fine laser. In a crowded row of buttons, his dot
 can turn into a tiny pointer. Your mouse stays put. A highlight can show a small
 control’s label in larger type. The drawings let your
-clicks through. In Drive mode a hand marks left clicks sent through the mouse and a magnet
-follows a drag. When Morse points to nearby controls in sequence, his eyes lead the
-move. With Reduce Motion, the marks fade in and the magnet appears only at the drop.
-Background actions leave your pointer alone.
+clicks through. When Morse points to nearby controls in sequence, his eyes lead the
+move. With Reduce Motion, the marks fade in.
 
-**Seeing where Morse works.** In Background mode the window Morse acts in gets a still warm
-edge, and a dark tab above it says “Morse is working here · esc esc to stop”. The rest of
-your screen is untouched. Morse’s own cursor, a small point with his face beside it, works
-inside that window next to your pointer: its eyes lead as it moves, look down while it types,
-look up while it waits for the screen, and it nods with a warm ring when it clicks. When the
-task is done it blinks once and fades. The edge follows the window and stays lit between
-steps; a window you bring in front covers it like it covers the window. Nothing is drawn on
-or near a password field. With Increase Contrast or Reduce Transparency the edge is solid
-with no glow; with Reduce Motion the cursor fades from place to place instead of moving.
+**Seeing where Morse works.** A thin silver line and a soft pixel glow follow the window
+Morse is using. Other windows keep their brightness and can cover the glow. Look for
+a small black cursor with two white eyes. The tip shows where Morse is working. Its eyes
+lead a move, look down while typing and look up while waiting. A click gets a brief ring.
+When the task finishes, the eyes blink and the cursor fades.
+
+Drive moves your pointer. Background leaves it alone and adds a tab above the window
+that says “Morse is working here · esc esc to stop”. Morse keeps the cursor away from
+password fields. Increase Contrast or Reduce Transparency removes the glow. With Reduce
+Motion the cursor fades between positions.
+
 If the window is hidden while Morse works in it, behind another window, off screen or on
 another Space, a small live picture of it opens in the bottom-right corner, with Morse’s
 cursor on it and “esc esc to stop”. It closes when the window is back in sight or the task
@@ -1133,9 +1133,10 @@ positively approving it.
 For a question like “Is the Alerts checkbox checked?”, Morse can answer on the Mac
 from Accessibility alone. It asks you to check if it can’t confirm one visible
 checkbox with that name and a clear state. In Background mode, a single request
-like `Set the Name field to "Ada"` can finish after the planner’s first step if
-Morse verifies the text in the same empty field. This confirms entry only.
-Saving or sending needs separate evidence.
+like `Set the Name field to "Ada"` can skip the planner. Morse checks for one
+visible field with that name in the front window and verifies it’s empty before
+typing. It checks the same field again afterward. If it can’t confirm the edit,
+it asks you to check. This shortcut never saves or sends the form.
 
 **Opening apps.** If you change your mind while holding the Do it shortcut, repeat
 “open” after “actually” or “no”. Say “Open Safari, actually open Notes” or “Open Mail,
@@ -1245,7 +1246,8 @@ Click **×** to cancel. Esc also cancels. In Background mode, click the action b
 ahead early. If the button appears under your pointer in the pill or replaces a draft
 you were pointing at in chat, it ignores clicks for the first 350 ms to prevent an
 accidental click. You can still cancel immediately. In Drive mode, wait for the countdown
-to finish. Moving the mouse or clicking stops the task.
+to finish. Moving the pointer interrupts the countdown. If Morse still needs
+that step after checking the screen, the countdown starts over. A click stops the task.
 Morse's own rules decide which steps count (a Delete or Buy button, a password
 field, Return in a payment window); with a decision model picked (below), a step the rules
 aren't sure of can get a countdown too, never lose one. Esc twice stops the task. Morse refuses to
@@ -1284,10 +1286,19 @@ commit a change. The planner can still misread the result.
 [Cua Driver](https://cua.ai/docs/cua-driver): clicks and keys go to the app under the step
 without moving your pointer or taking your keyboard. Morse
 reserves Esc while it works. **Drive mode** (Settings → Assistant → Mac access)
-moves your pointer and types as you would, for apps that ignore background input; touching
-the mouse or keyboard takes over and stops it. While Drive works, a warm edge runs round the
-whole screen, other windows dim, and the pill says “Morse has the pointer · move the mouse to
-take over”. Both need Accessibility; the picture needs
+moves your pointer and types as you would, for apps that ignore background input.
+A silver edge marks the window Morse is using. **Click, drag, scroll
+or type to take over.** Your input still reaches the app. To stop without clicking
+anything, press Esc twice, or once during a countdown.
+
+If you just move the pointer during a planned task, Morse clears the edge and
+waits. When you stop moving, it checks the screen again and plans from there.
+It keeps completed steps. If it can’t verify the window or an action may have
+partly happened, it asks you to check before continuing. After pointer movement,
+Morse asks for a new request before starting a drag. Releasing a drag already
+in progress can still drop an item. A draft waiting for approval stays unsent.
+
+Both modes need Accessibility. The picture needs
 Screen Recording. If it’s missing the first time you hold the key, Morse opens System
 Settings, stops the request and reopens once it’s on. Building from source? Run
 `just prepare-cua` first, or use Drive mode.

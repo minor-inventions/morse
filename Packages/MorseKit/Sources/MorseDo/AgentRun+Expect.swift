@@ -106,6 +106,8 @@ extension AgentRun.State {
     mutating func stopAfterWrite(_ command: AgentCommand, on sight: Sight) {
         switch command {
         case .typeInto: break
+        case .drag, .double, .click:
+            guard !run.executor.reachesBehind else { return }
         case .pressControl(let number) where sight.control(number)?.role == "checkbox": break
         default: return
         }

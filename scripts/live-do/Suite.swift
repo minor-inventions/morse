@@ -104,7 +104,7 @@ struct Suite {
 
     /// Runs every task `runs` times; true when every run passed.
     func run(
-        runs: Int, only: Set<String>?, held: Bool, decider: String?, effort: String? = nil, drive: Bool,
+        runs: Int, only: Set<String>?, held: Bool, decider: String?, effort: String? = nil, drive: Bool?,
         screenOnly: Bool, json: String?
     ) -> Bool {
         let all = load().filter { $0.held == held }
@@ -142,10 +142,10 @@ struct Suite {
         // keeps the suite out of the saved one, and lets each task start fresh.
         let saved = Bundle(path: app)?.bundleIdentifier.map(Saved.init) ?? Saved("fyi.savi.morse.dev")
         let used = decider ?? saved["decisionModel"] ?? "off"
-        let mode = drive || saved["doDriveMode"] == "1" ? "Drive" : "Background"
+        let mode = (drive ?? (saved["doDriveMode"] == "1")) ? "Drive" : "Background"
         let settings =
             ["-keepHistory", "<false/>"] + (decider.map { ["-decisionModel", $0] } ?? [])
-            + (drive ? ["-doDriveMode", "YES"] : []) + (screenOnly ? ["-doAppControls", "NO"] : [])
+            + (drive.map { ["-doDriveMode", $0 ? "YES" : "NO"] } ?? []) + (screenOnly ? ["-doAppControls", "NO"] : [])
             + (effort.flatMap { saved.effortArguments($0) } ?? [])
         launch(app, settings: settings, typed: typed)
         defer { finish() }
