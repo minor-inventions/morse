@@ -276,11 +276,18 @@ Morse is only ever in one place. A take that began in the notch stays there unti
 
 - It grows out of the camera's own black, with straight sides. Words always sit on the black or on the solid
   message field. The light rests along the bottom and goes up the sides, and is gone at the top of the screen.
-- The row beside the camera is Morse: a dot–dash–dot signal, level bars or a result mark on the left, the
-  face on the right. The bars open from the middle, where the newest sound is. Words and buttons come down below.
-- At rest the face sits in a black tab the width of the camera, 18 pt deep with Finder active
-  and 16 pt in other apps. Full-screen presentation hides the idle tab. A click on the tab works immediately.
-- The face in the tab notices you only up close (`MorseShell/IdleMorse.swift` holds the numbers, tested).
+- The row beside the camera is Morse: his dot, level bars or a result mark on the left, the face on the
+  right. He's the dash, so at rest, on hover and in the chat it's one dot beside him. The bars open from
+  the middle, where the newest sound is. Words and buttons come down below.
+- At rest he's tucked behind the camera. When the pointer comes within 80 pt right below it he slides out
+  to his side, the face on the right and the dot on the left, as deep as the menu bar on that screen, so
+  he never covers an app. The menu bar reaches 1 pt below a notch. The strip keeps the notch's own
+  corners: a third of the notch's height at the bottom and a sixth where it meets the top of the screen,
+  measured from Apple's bezel artwork. He goes back once the pointer is 120 pt below or past his strip
+  (`PillHousing.isNear`, tested). A pointer moving along the menu bar doesn't bring him out, so he
+  doesn't cover the items you're heading for. He stays out while a coding agent waits. Full screen hides
+  him. A click anywhere on the strip works immediately.
+- While he's out, the face notices you (`MorseShell/IdleMorse.swift` holds the numbers, tested).
   - With the pointer within 320 pt of the head, the eyes look toward it, up to 1.5 pt as drawn (less up
     and down), and grow up to 1 pt taller the closer it comes. They ease toward it with a 70 ms time
     constant, at most once a display frame and only for moves over 0.05 pt, and keep at least 0.75 pt of head around them.
@@ -297,22 +304,22 @@ Morse is only ever in one place. A take that began in the notch stays there unti
     and sleep is only the dimming.
   - The bottom pill's mark keeps its sleeping face and doesn't follow the pointer. It opens its eyes
     only while a coding agent waits (below).
-- On January 1, all day by the Mac's clock, Morse wears a small party hat (`App/PartyHat.swift`):
-  an orange cone with one pale band and a pom, tipped 45° and sitting low on the right of his head
-  so it stays under the camera in the idle tab. It's on the face in the tab (awake and asleep) and
-  beside the camera in every state, and on the bottom pill's idle mark. It's left off the copied
-  card and the bottom pill's active faces, where words or the check sit right beside him. It hangs
-  outside the face's frame, so no size, click area or transition changes, and nothing animates.
-  The day comes from `MorseShell/SpecialDay.swift` (tested), looked at on launch and when macOS
-  says the day, clock or time zone changed. `MORSE_SPECIAL_DAY=newYear` forces it in Debug, and
-  `just snapshots .build/hat --here MORSE_SNAPSHOT_HAT=1` captures it.
-- From 23:00 to 05:00 by the Mac's clock, the awake face in the idle tab looks sleepy: a flat
+- On January 1, all day by the Mac's clock, Morse wears a small party hat (`App/PartyHat.swift`): an
+  orange cone with one pale band and a pom, tipped 45° and sitting low on the right of his head so it
+  stays on the black. It's on the face beside the camera in every state (at rest, awake and asleep), and
+  on the bottom pill's idle mark. It's left off the copied card and the bottom pill's active faces, where
+  words or the check sit right beside him. It hangs outside the face's frame, so no size, click area or
+  transition changes, and nothing animates. The day comes from `MorseShell/SpecialDay.swift` (tested),
+  looked at on launch and when macOS says the day, clock or time zone changed.
+  `MORSE_SPECIAL_DAY=newYear` forces it in Debug, and `just snapshots .build/hat --here
+  MORSE_SNAPSHOT_HAT=1` captures it.
+- From 23:00 to 05:00 by the Mac's clock, the awake face at rest looks sleepy: a flat
   upper lid covers the top 40% of each eye, which keeps its width and its round bottom. A uniformly
   smaller eye read as beady, not sleepy. Coming close still widens the eyes and lifts the lid by
   half (he perks up); a blink shuts what the lid leaves open and reopens to it. The eyes settle
   1.4× slower (98 ms) and blink 1.3× less often (the first blink as soon as ever). Nothing else
   moves. When the hour passes the lid line moves over one 1.2 s ease; with Reduce Motion the lid
-  is just down, eyes centred. In the tab each eye is a capsule layer inside a clip framed on its
+  is just down, eyes centred. At rest each eye is a capsule layer inside a clip framed on its
   open part, so the lid costs no path or SwiftUI work. Asleep still closes to the same lines, and
   the hat wears fine with it. The hours come from
   `MorseShell/LateHours.swift` (tested); `SpecialDays` sets one timer for the next 23:00 or 05:00
@@ -334,24 +341,23 @@ then stillness. The rules are `MorseShell/IdleMorse+Waiting.swift` (tested), the
 `MorseAgentWaiting/Waiting+Rows.swift` (tested); `App/IdleEyes.swift` plays the glance,
 `App/NotchView.swift` and `App/VoiceFace.swift` draw the dot.
 
-- While anything waits, Morse has a dot on his left in `Look.waitingDot` (`#F05429`, the marks'
-  orange): in the idle tab, 0.45 of the head's height across, its centre 1.07 head-heights left of
-  the head's, as on the design sheet's 27 × 16 mark. It fades in over 200 ms. The head doesn't move,
-  so the pointer's aim and the hat stay where they were. With nothing waiting there's no dot: the
-  resting face is the one from #475. The face is already at full brightness awake; asleep the dot
-  sinks and dims with him.
-- When something arrives while nothing waited, the eyes look once at the dot (left and a little
-  down, kept inside the head) and rest there. The glance eases with a 120 ms time constant, slower
-  than following the pointer, so it lands in about half a second. A "needs you" adds the waking pop
-  once, 160 ms in, as the eyes arrive. Anything arriving after that changes only the hover list; the
-  next glance is owed only once everything has cleared.
+- While anything waits, Morse has a dot on his left in `Look.waitingDot` (`#F05429`, the marks' orange),
+  the same size and place as his own dot, left of the camera. It brings him out from behind the camera and
+  keeps him there. It fades in over 200 ms. The head doesn't move, so the pointer's aim and the hat stay
+  where they were. With nothing waiting the dot is its usual white. The face is already at full
+  brightness awake; asleep the dot dims with him.
+- When something arrives while nothing waited, the eyes look once at the dot (left across the camera,
+  kept inside the head) and rest there. The glance eases with a 120 ms time constant, slower than
+  following the pointer, so it lands in about half a second. A "needs you" adds the waking pop once, 160
+  ms in, as the eyes arrive. Anything arriving after that changes only the hover list; the next glance is
+  owed only once everything has cleared.
 - The pointer within 320 pt still wins; when it leaves, the eyes go back to the dot. A blink, the
   late-night lid (#482) and the New Year hat (#477) work as before on top.
 - Asleep, the dot turns orange and the eyes stay shut. The input that wakes him opens the eyes
   straight onto the dot, with the usual waking pop and no second one.
-- A take never shows it: the dot and the glance belong to the idle tab, so the key's first frame
-  drops both, and a glance owed during the take plays when the tab comes back. A glance already
-  played just rests on the dot again. Full screen hides the tab, so it waits there too.
+- A take never shows it: the dot and the glance belong to the idle face, so the key's first frame
+  drops both, and a glance owed during the take plays when he's back at rest. A glance already
+  played just rests on the dot again. Full screen hides him, so it waits there too.
 - Hovering shows the list in place of the shortcut: up to three lines of tool and what happened
   ("Claude Code needs you") with the project folder's last part on the right, an orange mark on
   each that needs you, and "N more" below. Newest "needs you" first, then newest finished. The notch
@@ -390,7 +396,7 @@ The same scene closes onto a running task and reopens. Use `chat-reduced` for th
 The stitching script rejects either chat film if an entire frame is transparent.
 
 `just snapshots .build/waiting --here MORSE_SNAPSHOT_WAITING=1` captures a coding agent waiting:
-the tab with one finished, one needing you and several, the hover list, during and after a take,
+the notch with one finished, one needing you and several, the hover list, during and after a take,
 asleep and woken, late at night, with the hat and with Reduce Motion, then the bottom pill, plus
 frames of the glance, the wake and the pill opening its eyes (`*-film-*`).
 `just run --here MORSE_FAKE_NOTCH=1 MORSE_AGENTS_WAITING=needsYou:claude:/Users/you/nomu,done:codex:/Users/you/site`

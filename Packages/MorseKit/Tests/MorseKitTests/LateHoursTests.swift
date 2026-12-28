@@ -82,7 +82,7 @@ struct LateHoursTests {
 
     @Test("Late at night a flat lid covers the top 40% of each eye; width and round bottom stay")
     func lidDown() {
-        let head = IdleMorse.Head.tab(depth: 21.5)
+        let head = IdleMorse.Head.drawn(height: 17)
         var morse = IdleMorse()
         let awake = head.cutouts(IdleMorse.Eyes(morse.look, in: head))
         morse.lateNight = true
@@ -100,7 +100,7 @@ struct LateHoursTests {
 
     @Test("Coming close lifts the lid halfway: he perks up as the eyes widen")
     func perksUp() {
-        let head = IdleMorse.Head.tab(depth: 21.5)
+        let head = IdleMorse.Head.drawn(height: 17)
         var morse = IdleMorse()
         morse.lateNight = true
         let spot = CGPoint(x: 500, y: 1000)
@@ -119,7 +119,7 @@ struct LateHoursTests {
 
     @Test("A blink shuts what the lid leaves open and reopens to the lid")
     func blinkUnderLid() {
-        let head = IdleMorse.Head.tab(depth: 21.5)
+        let head = IdleMorse.Head.drawn(height: 17)
         var eyes = IdleMorse.Eyes()
         eyes.late = 1
         let open = head.cutouts(eyes)[0].open
@@ -133,7 +133,7 @@ struct LateHoursTests {
 
     @Test("The hour passing moves the lid line, not the size of the eye")
     func hourPasses() {
-        let head = IdleMorse.Head.tab(depth: 21.5)
+        let head = IdleMorse.Head.drawn(height: 17)
         var eyes = IdleMorse.Eyes()
         let day = head.cutouts(eyes)[0]
         eyes.late = 0.5
@@ -144,7 +144,7 @@ struct LateHoursTests {
 
     @Test("Asleep still wins: the same closed lines late at night")
     func sleepWins() {
-        let head = IdleMorse.Head.tab(depth: 21.5)
+        let head = IdleMorse.Head.drawn(height: 17)
         var morse = IdleMorse()
         morse.lock(true, at: 0)
         let asleep = head.rects(IdleMorse.Eyes(morse.look, in: head))

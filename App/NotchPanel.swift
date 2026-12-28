@@ -13,6 +13,7 @@ final class NotchPanel {
     private var host: PillHost<NotchView>?
     private var closing: Task<Void, Never>?
     private var isShown = false
+    private var near = false
 
     init(model: PillPanel.Model, onPointer: @escaping () -> Void) {
         self.model = model
@@ -21,9 +22,25 @@ final class NotchPanel {
         window.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
     }
 
+    /// Notes where the pointer is. Returns whether it just came near the camera or left it.
+    func approach(_ pointer: CGPoint) -> Bool {
+        let now = housing?.isNear(pointer, already: near) ?? false
+        defer { near = now }
+        return now != near
+    }
+
+    /// At rest Morse stays behind the camera until the pointer is near or an agent waits.
+    func follow(_ housing: PillHousing) {
+        let options = NSApp.currentSystemPresentationOptions
+        place(
+            housing.presented(
+                fullScreen: options.contains(.fullScreen) || options.contains(.hideMenuBar),
+                out: near || model.waiting))
+    }
+
     /// Only a physical camera has a visible target at rest, outside full screen.
     func place(_ housing: PillHousing) {
-        let rests = face(on: housing) == .resting && housing.idleDepth == 0
+        let rests = face(on: housing) == .resting && !housing.out
         if rests { hide() } else { closing?.cancel() }
         prepare(housing)
         guard !rests else { return }
@@ -64,15 +81,15 @@ final class NotchPanel {
         window.contentView = host
     }
 
-    var showsTab: Bool { isShown && (housing?.idleDepth ?? 0) > 0 && face == .resting }
+    var showsIdle: Bool { isShown && housing?.out == true && face == .resting }
 
     /// Resolve the face once per move for both the click target and the eyes.
     var openingTarget: (area: CGRect, head: CGPoint?)? {
         guard let housing else { return nil }
         let face = face(on: housing)
         guard face.opens else { return nil }
-        let tab = isShown && housing.idleDepth > 0 && face == .resting
-        return (housing.restingArea, tab ? housing.idleHead : nil)
+        let idle = isShown && housing.out && face == .resting
+        return (housing.restingArea, idle ? housing.idleHead : nil)
     }
 
     var face: NotchFace? { housing.map(face(on:)) }

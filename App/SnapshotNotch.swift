@@ -40,20 +40,19 @@
                 screen: 1,
                 rect: CGRect(
                     x: screen.frame.midX - 92, y: screen.frame.maxY - 32, width: 184, height: 32), camera: true)
-            let tab = camera.presented(fullScreen: false, desktop: false)
+            let tab = camera.presented(fullScreen: false)
             func capture(_ name: String, on housing: PillHousing) async {
                 panel.place(housing)
                 try? await Task.sleep(for: .milliseconds(600))
                 if !panel.window.isVisible || (panel.face == .resting && panel.clickArea != housing.restingArea) {
                     Log.make("snapshots").error("snapshot failed for notch \(name, privacy: .public)")
                 }
-                if panel.showsTab != (panel.face == .resting && housing.idleDepth > 0) {
-                    Log.make("snapshots").error("snapshot failed for notch tab target")
+                if panel.showsIdle != (panel.face == .resting && housing.out) {
+                    Log.make("snapshots").error("snapshot failed for idle notch target")
                 }
                 save(panel.window, "notch-" + name + look)
             }
-            await capture("idle", on: camera.presented(fullScreen: false, desktop: true))
-            await capture("compact", on: tab)
+            await capture("idle", on: tab)
             // Asleep: eyes closed to lines, a touch lower and dimmer.
             model.idle.lock(true, at: 0)
             try? await Task.sleep(for: .seconds(IdleMorse.Tuning.closing))
@@ -61,7 +60,7 @@
             SpecialDays.shared.force(.newYear)
             await capture("asleep-hat", on: tab)
             model.idle.wake()
-            await capture("compact-hat", on: tab)
+            await capture("idle-hat", on: tab)
             model.levels = [0.1, 0.5, 0.85, 0.3, 1, 0.65, 0.2]
             for (name, pill) in [
                 ("listening-hat", Pill.listening), ("done-hat", .assistant(.ended(.done, "Turned on Do Not Disturb"))),
@@ -172,9 +171,13 @@
             await capture("done-contrast", on: tab)
             Look.snapshotContrast = contrast
             _ = model.stage.show(.idle, landed: false)
-            panel.place(tab.presented(fullScreen: true, desktop: false))
+            panel.place(tab.presented(fullScreen: true))
             try? await Task.sleep(for: .milliseconds(550))
             if panel.window.isVisible { Log.make("snapshots").error("snapshot failed for full-screen notch") }
+            panel.place(tab)
+            panel.place(tab.presented(fullScreen: false, out: false))
+            try? await Task.sleep(for: .milliseconds(550))
+            if panel.window.isVisible { Log.make("snapshots").error("snapshot failed for tucked notch") }
         }
     }
 #endif

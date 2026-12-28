@@ -15,7 +15,7 @@ struct NotchView: View {
     private var face: NotchFace {
         model.atTop ? NotchFace(model.stage, chat: model.showsChat, camera: housing.camera) : .resting
     }
-    private var depth: CGFloat { model.atTop ? housing.idleDepth : 0 }
+    private var out: Bool { model.atTop && housing.out }
     private var camera: CGSize { housing.rect.size }
     private var strip: CGFloat { camera.width + 2 * NotchForm.side }
     /// The hover list's lines while a coding agent waits.
@@ -36,12 +36,12 @@ struct NotchView: View {
                         bottomLeadingRadius: form.corner, bottomTrailingRadius: form.corner, style: .continuous)
                 )
                 .animation(motion, value: form)
-            NotchMark(shape: mark, model: model)
-                .offset(x: beside(face) ? -camera.width / 2 - (form.width < strip ? 14 : 22.5) : -40, y: middle)
+            NotchMark(shape: mark, idle: face == .resting || face == .offer, model: model)
+                .offset(x: beside(face) ? -camera.width / 2 - (form.width < strip ? 14 : 24) : -40, y: middle)
                 .opacity(beside(face) ? 1 : 0)
                 .animation(motion, value: beside(face))
             NotchCompanion(
-                face: face, progress: model.progress, camera: camera, middle: middle, depth: depth, model: model
+                face: face, progress: model.progress, camera: camera, middle: middle, out: out, model: model
             )
             .animation(motion, value: form)
             if face == .handsFree(finish: true) {
@@ -63,7 +63,7 @@ struct NotchView: View {
         .accessibilityLabel(spoken(face))
         .accessibilityAddTraits(clicks(face) ? .isButton : [])
         .accessibilityAction { if clicks(face) { model.click() } }
-        .accessibilityHidden(face == .resting && depth == 0)
+        .accessibilityHidden(face == .resting && !out)
     }
 
     private func motion(_ face: NotchFace) -> Animation? {
@@ -82,7 +82,8 @@ struct NotchView: View {
     /// Whether Morse's mark sits beside the camera. A card about one thing has its own.
     private func beside(_ face: NotchFace) -> Bool {
         switch face {
-        case .resting, .copied: false
+        case .resting: out
+        case .copied: false
         default: true
         }
     }
@@ -90,7 +91,7 @@ struct NotchView: View {
     /// A click anywhere on it does the one thing it offers.
     private func clicks(_ face: NotchFace) -> Bool {
         switch face {
-        case .resting: depth > 0
+        case .resting: out
         case .offer, .locked, .hint, .handsFree, .assistant(.ended): true
         case .assistant(.working), .assistant(.saying): model.replyTo != nil
         default: false
@@ -136,7 +137,7 @@ private struct NotchCompanion: View {
     let progress: Pill?
     let camera: CGSize
     let middle: CGFloat
-    let depth: CGFloat
+    let out: Bool
     /// Read only here, and only whether Morse is asleep: the idle eyes take the pointer from it
     /// past SwiftUI (`IdleEyes`).
     let model: PillPanel.Model
@@ -151,13 +152,11 @@ private struct NotchCompanion: View {
         let at =
             card
             ? CGPoint(x: -163, y: camera.height + 21)
-            : face == .resting
-                ? CGPoint(x: 0, y: camera.height + (depth - height) / 2)
-                : CGPoint(x: camera.width / 2 + 24, y: middle + (20 - height) / 2)
-        // Only the idle tab reacts to the pointer and to sleep; every other face draws as before.
-        let resting = face == .resting && depth > 0
+            // Tucked away, he waits behind the camera and slides out to his side of it.
+            : CGPoint(x: camera.width / 2 + (hidden && face == .resting ? -20 : 24), y: middle + (20 - height) / 2)
+        // Only the idle face reacts to the pointer and to sleep; every other face draws as before.
+        let resting = face == .resting && out
         let sleep = resting ? model.idleSleep : IdleSleep()
-        let tab = (depth - 4.5) / height
         // The eyes move on their own layers there; the face draws none of its own.
         let ownEyes = resting && !sleep.reduceMotion
         var pose = CompanionPose()
@@ -168,37 +167,17 @@ private struct NotchCompanion: View {
             .modifier(LitMorse(height: height))
             // Beside the camera he has black all round; in the copied card the words are close.
             .dressed(!card)
-            .offset(y: drop / tab)
+            .offset(y: drop)
             .opacity(sleep.asleep ? 1 - Tuning.dim : 1)
-            // Leaving the tab (the key pressed) drops whatever it was doing on the first frame;
+            // Leaving rest (the key pressed) drops whatever it was doing on the first frame;
             // the move to the next face is the same as ever.
             .animation(nil, value: resting)
             .animation(.easeInOut(duration: sleep.asleep ? Tuning.closing : Tuning.opening), value: sleep.asleep)
-            // Two and a half points of black above and below him in the idle tab.
-            .scaleEffect(resting ? tab : 1)
             // Over the dimming, so the eyes stay as black as the holes they stand for.
             .overlay {
-                IdleEyes(feed: model.idleEyes, head: ownEyes ? IdleMorse.Head.tab(depth: depth) : nil)
+                IdleEyes(feed: model.idleEyes, head: ownEyes ? IdleMorse.Head.drawn(height: height) : nil)
                     .frame(width: 64, height: 48)
                     .allowsHitTesting(false)
-            }
-            // A coding agent waits: the orange dot on his left, only in the idle tab. A take drops
-            // it on its first frame, and it comes back after.
-            .overlay {
-                let head = depth - 4.5
-                if resting, sleep.agents.waiting {
-                    Circle().fill(Look.waitingDot)
-                        .frame(width: head * Tuning.Waiting.dot, height: head * Tuning.Waiting.dot)
-                        .offset(x: -head * Tuning.Waiting.dotOffset, y: drop)
-                        .opacity(sleep.asleep ? 1 - Tuning.dim : 1)
-                        .animation(
-                            sleep.reduceMotion
-                                ? nil : .easeInOut(duration: sleep.asleep ? Tuning.closing : Tuning.opening),
-                            value: sleep.asleep
-                        )
-                        .transition(
-                            .opacity.animation(sleep.reduceMotion ? nil : .easeOut(duration: Tuning.Waiting.fade)))
-                }
             }
             .animation(nil, value: resting)
             .offset(x: at.x, y: at.y)
@@ -208,7 +187,7 @@ private struct NotchCompanion: View {
 
     private var hidden: Bool {
         switch face {
-        case .resting: depth == 0
+        case .resting: !out
         case .locked, .handsFree(finish: true): true
         default: false
         }
@@ -238,10 +217,10 @@ private struct NotchCompanion: View {
     }
 }
 
-/// A quiet signal on hover, live levels while listening and a pulse while working.
+/// Morse's dot: he's the dash beside it. Live levels while listening and a pulse while working.
 private struct NotchMark: View {
     enum Shape: Equatable {
-        case dot, bars, dots, signal
+        case dot, bars, dots
         case badge(PillBadge.Kind)
 
         init(_ face: NotchFace, progress: Pill?) {
@@ -254,9 +233,8 @@ private struct NotchMark: View {
             case .chat(.chat(.listening)): self = .bars
             case .chat(.chat(.working)): self = .dots
             case .chat(let pill):
-                if case .assistant(let assist) = progress ?? pill { self = Shape(assist) } else { self = .signal }
-            case .offer: self = .signal
-            case .resting, .hint, .download, .pasted, .copied: self = .dot
+                if case .assistant(let assist) = progress ?? pill { self = Shape(assist) } else { self = .dot }
+            case .resting, .offer, .hint, .download, .pasted, .copied: self = .dot
             }
         }
 
@@ -273,11 +251,16 @@ private struct NotchMark: View {
     }
 
     let shape: Shape
+    /// At rest or hovered: orange while a coding agent waits, and asleep it dims with him.
+    let idle: Bool
     /// Its levels are read here, so that the bars, not the whole notch, follow a voice.
     let model: PillPanel.Model
     private var levels: [Double] { model.levels }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.lit) private var lit
+
+    private var waiting: Bool { idle && model.waiting }
+    private var asleep: Bool { idle && model.idleSleep.asleep }
 
     private var badge: PillBadge.Kind? {
         if case .badge(let badge) = shape { badge } else { nil }
@@ -285,22 +268,31 @@ private struct NotchMark: View {
 
     var body: some View {
         ZStack {
-            dots.litInk(shape == .dot ? .still : .alive, else: Look.capsuleInk).opacity(badge == nil ? 1 : 0)
+            dots.litInk(shape == .dot ? .still : .alive, else: Look.capsuleInk)
+                .opacity(badge == nil && !waiting ? 1 : 0)
+            Circle().fill(Look.waitingDot).frame(width: Look.dotSize, height: Look.dotSize).opacity(waiting ? 1 : 0)
             if let badge {
                 PillBadge(badge: badge).transition(.scale(scale: 0.5).combined(with: .opacity))
             }
         }
         .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.2), value: badge)
+        // A take drops the orange on its first frame.
+        .animation(waiting && !reduceMotion ? .easeOut(duration: IdleMorse.Tuning.Waiting.fade) : nil, value: waiting)
+        .opacity(asleep ? 1 - IdleMorse.Tuning.dim : 1)
+        .animation(
+            idle ? .easeInOut(duration: asleep ? IdleMorse.Tuning.closing : IdleMorse.Tuning.opening) : nil,
+            value: asleep
+        )
         .frame(width: 40, height: 20)
         .accessibilityHidden(true)
     }
 
     private var dots: some View {
         Group {
-            if shape == .signal || shape == .dots {
+            if shape == .dots {
                 HStack(spacing: Look.Space.x4) {
                     ForEach(0..<3) { index in
-                        if shape == .dots && !reduceMotion {
+                        if !reduceMotion {
                             // Core Animation breathes them, so a task doesn't redraw the notch every frame.
                             DotPulse(ink: lit == nil ? Look.capsuleInk : .white, lag: Double(index))
                                 .frame(width: index == 1 ? 12 : 4, height: 4)
@@ -314,10 +306,10 @@ private struct NotchMark: View {
                 ZStack {
                     ForEach(levels.indices, id: \.self) { index in
                         let place = index - levels.count / 2
-                        let width: CGFloat = shape == .bars ? 3 : 6
+                        let width: CGFloat = shape == .bars ? 3 : Look.dotSize
                         // The newest sound is in the middle and moves out to both ends, as in the chat.
                         let level = levels[levels.count - 1 - abs(place)] * [1, 0.86, 0.62, 0.38][min(3, abs(place))]
-                        Color.clear.frame(width: 7, height: 20)
+                        Color.clear.frame(width: shape == .bars ? 7 : width, height: 20)
                             .overlay {
                                 MeterBar(
                                     width: width, resting: width, range: shape == .bars ? 14 : 0, level: level
@@ -327,6 +319,8 @@ private struct NotchMark: View {
                             }
                             .geometryGroup()
                             .offset(x: shape == .bars ? CGFloat(place) * 5 : 0)
+                            // The dot is only the middle one: seven stacked harden its edge and undo dimming.
+                            .opacity(shape == .dot && place != 0 ? 0 : 1)
                             .animation(opening(abs(place)), value: shape)
                     }
                 }

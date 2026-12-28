@@ -291,11 +291,7 @@ final class PillPanel {
         {
             if !model.atTop { model.atTop = true }
             bottom.hide()
-            let options = NSApp.currentSystemPresentationOptions
-            notch.place(
-                housing.presented(
-                    fullScreen: options.contains(.fullScreen) || options.contains(.hideMenuBar),
-                    desktop: NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder"))
+            notch.follow(housing)
         } else {
             if model.atTop { model.atTop = false }
             notch?.hide()
@@ -345,6 +341,7 @@ final class PillPanel {
         #else
             let mouse = NSEvent.mouseLocation
         #endif
+        if model.atTop, notch?.approach(mouse) == true { place() }
         if model.atTop, let target = notch?.openingTarget {
             aimEyes(mouse, head: target.head, moved: moved)
             let inside = target.area.contains(mouse)

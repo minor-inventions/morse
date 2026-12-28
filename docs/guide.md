@@ -14,9 +14,10 @@ Look for Morse’s two eyes on a warm paper square in Finder. The same face appe
 the menu bar. The dot beside it changes to sound bars while Morse listens, three dots
 while it works, and `!` when something goes wrong. A pill at the bottom of the screen
 shows what Morse is doing even in full-screen apps. On a screen with a notch, the notch
-itself opens instead. Click the small face below the camera or pause there to see the shortcut
-or chat prompt. Bring the pointer near the face and its eyes follow it; after three minutes
-without input, or when the screen locks, it dozes off until you're back. In full screen the face tucks away. Pause on the camera to bring it back.
+itself opens instead. At rest Morse stays out of sight behind the camera. Bring the pointer up
+close below it and his face slides out on the right, his dot on the left. Click him or pause there to see the
+shortcut or chat prompt. He also stays out while a coding agent waits. In full screen he
+stays tucked away. Pause on the camera to open it.
 **Settings → General → Show Morse** moves Morse to the top or the bottom of every screen.
 Without a notch, push the pointer to the middle of the top edge. Wherever this guide says
 the pill, it means whichever one you use. On first launch Morse
@@ -1316,7 +1317,7 @@ Claude Code, Codex and T3 Code can tell Morse when a session finishes or needs a
 tool runs a hook, a command in its settings, which calls a small helper inside Morse
 (`Morse.app/Contents/Helpers/morse-notify`).
 
-While anything waits, Morse's dot turns orange: beside his face under the notch, or in the
+While anything waits, Morse's dot turns orange: left of the notch, with his face on the right, or in the
 bottom pill on a Mac without one. When something arrives while nothing waited, he looks at the
 dot once and his eyes rest there; something that needs you adds one small hop of his eyes.
 Anything else that arrives only joins the list. Asleep, the dot changes quietly and he looks

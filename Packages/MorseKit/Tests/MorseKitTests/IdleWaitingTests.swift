@@ -86,12 +86,12 @@ struct IdleWaitingTests {
         #expect(morse.look.gaze == .zero && morse.look.waiting)
     }
 
-    @Test("The dot's gaze fits inside the tab's head")
+    @Test("The dot's gaze fits inside the head")
     func fits() {
-        let tab = IdleMorse.Head.tab(depth: 16)
-        let gaze = tab.fit(IdleMorse.Tuning.Waiting.gaze)
-        #expect(gaze.width < 0 && gaze.height > 0)
-        #expect(tab.holds(gaze))
+        let face = IdleMorse.Head.drawn(height: 16)
+        let gaze = face.fit(IdleMorse.Tuning.Waiting.gaze)
+        #expect(gaze.width < 0 && gaze.height == 0)
+        #expect(face.holds(gaze))
     }
 }
 

@@ -19,7 +19,7 @@ nonisolated struct NotchForm: Equatable, Sendable {
     var apron: CGFloat = 0
 
     /// Room each side of the housing for the bars and the face.
-    static let side: CGFloat = 56
+    static let side = PillHousing.side
     static let cardWidth: CGFloat = 414
     /// Between the camera and what's written below it.
     static let gap: CGFloat = 2
@@ -41,14 +41,16 @@ nonisolated struct NotchForm: Equatable, Sendable {
         }
         switch face {
         case .resting:
-            let height = housing.camera ? top + housing.idleDepth : 0
+            // No deeper than the menu bar, so it covers nothing below it.
+            let height = housing.camera ? (housing.out ? top : housing.cutout) : 0
             self.init(
-                width: housing.rect.width, height: height, corner: housing.idleDepth > 0 ? 16 : 9, solid: height,
-                floor: 1, bend: 1, shoulder: 0)
+                width: housing.out ? strip : housing.rect.width, height: height, corner: housing.corner,
+                solid: height, floor: 1, bend: 1, shoulder: housing.camera ? housing.shoulder : 0)
         case .locked(_, explains: false):
-            // As deep as the camera: it stays up while the app holds the keyboard.
+            // As deep as the menu bar: it stays up while the app holds the keyboard.
             self.init(
-                width: housing.rect.width + 60, height: top, corner: 11, solid: top, floor: 1, bend: 1, shoulder: 6)
+                width: housing.rect.width + 60, height: top, corner: housing.corner, solid: top, floor: 1, bend: 1,
+                shoulder: housing.shoulder)
         case .listening, .handsFree, .pasted, .assistant(.listening("")):
             self.init(
                 width: strip, height: top + 30, corner: 27, solid: top - 1, floor: LitLens.floor, bend: LitLens.bend,

@@ -97,10 +97,13 @@ is private to Savi.
   that deletes something asks first. Right-click menus and the
   menu bar popover's Assistant switch stay the system's own: a sheet that takes the keyboard
   would close the popover. The Assistant switch's row still ends in a quiet `chevron.down`.
-- **Space**: `Look.Space.x2` … `x32` (2, 4, 6, 8, 12, 16, 20, 24, 32). Menu-like rows use
+- **Space**: `Look.Space.x2` … `x32` (2, 4, 6, 8, 12, 16, 20, 24, 32).
+  New marks take their size and offsets from it too; if one looks wrong, try the next step, not a number
+  in between. Menu-like rows use
   `Look.Row.inset` (10) and `Look.Row.compact` (28); rows with a subtitle
   `Look.Row.regular` (44).
 - **Corners**: `Look.Radius.xs` 3, `sm` 6, `md` 10, `lg` 14, `xl` 22, or a capsule.
+  While Morse is no deeper than the menu bar he takes Apple's own corners instead (`PillHousing.corner`).
 - **Symbols** take the font of the text beside them. Icon-only buttons get
   `Look.hitTarget` (22), `.help(…)` and an accessibility label.
 - **Motion**: enter 200 ms, exit 150, a crossfade's old face 100, shape changes 250 on the
@@ -168,6 +171,20 @@ what Morse is doing, even with the sound off.
 | No text destination | Center up to two lines of ordinary text above a checkmark and “Copied · ⌘V to paste” for five seconds. Fit the capsule to the text up to 400 pt wide. |
 | Text lands | The mark brightens and nods once inside the capsule. |
 | Access is blocked, a download starts or something fails | Show the lock, progress or recovery action. |
+
+### Morse's dot
+
+Morse is a dash with one dot on his left. In the notch and the bottom pill:
+
+- It's a true circle, `Look.dotSize` across: 8 pt, half his 16 pt head in the notch. There it sits as far
+  left of the camera as his face sits right of it, 24 pt. Draw it once:
+  copies stacked on one spot fill in its soft edge, so it looks square and won't dim.
+- Color never changes its size or place. White is normal and `Look.waitingDot` means a coding agent
+  waits. Asleep, it dims with him.
+- One dot means he's at rest or ready. Dot, dash, dot means he's working, so never use it for
+  anything else.
+- Larger drawings of him scale the dot with the head. A list's bullets and the working pulse aren't his
+  dot and keep their own sizes.
 
 ### The mark becomes the meter
 

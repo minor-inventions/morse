@@ -35,7 +35,7 @@ extension PillPanel {
         @ObservationIgnored var pointerInWindow: () -> (CGPoint, height: CGFloat) = { (.zero, 0) }
         @ObservationIgnored var replacingTyping = false
         var reduceOverride: Bool?
-        /// Morse at rest in the notch's tab: where its eyes look, and whether it's asleep. The eyes
+        /// Morse at rest beside the camera: where its eyes look, and whether it's asleep. The eyes
         /// take it from `idleEyes`, past SwiftUI, so a pointer move redraws no view; views watch
         /// only `idleSleep`, which changes when Morse falls asleep or wakes.
         @ObservationIgnored var idle = IdleMorse() {
