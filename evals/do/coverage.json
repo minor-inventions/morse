@@ -21,14 +21,20 @@
     "WorkflowTests.sameTasksWithoutPlannerOrTrace",
     "WorkflowTests.reviewAndRemove",
     "WorkflowTests.missingOrSubstitutedAppStopsBeforeSearch",
-    "WorkflowTests.stopBetweenStepsAndPrivateScreen"
+    "WorkflowTests.stopBetweenStepsAndPrivateScreen",
+    "WorkflowTests.privateRevisionRequiresMatchingSave",
+    "WorkflowTests.matchedRevisedSearchReplay",
+    "WorkflowArchiveTests.revisedSearchAcrossRestarts"
   ],
   "interruptions": [
     "AgentPauseTests.interruption",
     "AgentPauseTests.stalled",
     "AgentPauseTests.review",
     "ComputerUseReliabilityTests.stopMidReply",
-    "RouteComparisonTests.pendingCorrectionPreemptsOpen"
+    "RouteComparisonTests.pendingCorrectionPreemptsOpen",
+    "AgentPauseTests.workflow",
+    "AgentPauseTests.replacedWorkflow",
+    "AgentPauseTests.write"
   ],
   "screen": [
     "ComputerUseReliabilityTests.advance",
@@ -36,7 +42,13 @@
     "ComputerUseReliabilityTests.changedControls",
     "GuideTests.staleMark",
     "BrowserOutcomeTests.incompleteOrUnstable",
-    "BrowserOutcomeTests.duplicateTitlesUseIdentities"
+    "BrowserOutcomeTests.duplicateTitlesUseIdentities",
+    "MacObserverTests.targetContinuity",
+    "LookAheadTests.unverifiedThenNew",
+    "LookAheadTests.verifiedPicture",
+    "LookAheadTests.expired",
+    "LookAheadTests.cancelDuringRead",
+    "LookAheadTests.scopedReads"
   ],
   "verification": [
     "CheckboxUndoTests.restoreOnce",
@@ -52,6 +64,11 @@
     "TypingHistoryTests.uncertain",
     "BrowserOutcomeTests.firstTabIdentity",
     "BrowserOutcomeTests.findMustGainFocusOutsidePage",
-    "BrowserShortcutTests.verificationNeverDispatchesAgain"
+    "BrowserShortcutTests.verificationNeverDispatchesAgain",
+    "ControlEffectTests.correctButUnknown",
+    "ControlEffectTests.checkboxEvidence",
+    "ControlEffectTests.exactFieldEvidence",
+    "ControlEffectTests.noSecondPressOrSuccess",
+    "ControlEffectTests.staleBaseline"
   ]
 }
