@@ -268,10 +268,11 @@ struct Suite {
                 voice: Self.voices[(attempt - 1) % Self.voices.count],
                 while: { (browserWindow?.isOpen ?? true) && !elsewhere() })
         } catch { return failed("couldn't record the request (\(error))") }
+        let found = task.want["mac/find"] != nil && TabCheck.recordFind()
         world.end = desk.world()
         if task.want["mac/selected"] != nil, var mac = world.end["mac"] as? [String: Any] {
             mac["selected"] = TabCheck.selected(task, server: server, run: runID)
-            if task.want["mac/find"] != nil { mac["find"] = TabCheck.findFocused() }
+            if task.want["mac/find"] != nil { mac["find"] = found }
             world.end["mac"] = mac
         }
         if browserWindow?.isOpen == false { world.log.append("closed the whole window") }
