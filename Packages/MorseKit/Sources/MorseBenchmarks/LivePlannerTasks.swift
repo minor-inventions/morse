@@ -176,9 +176,11 @@
             let metrics = Metrics()
             let observer = MailObserver(mac: MacObserver(watchWindows: watch), executor: executor, metrics: metrics)
             _ = await planner.warm()
-            // A take over two seconds refreshes its early look at release, alongside transcription.
+            // Benchmark only. Compare the release-time look with a fresh read after transcription.
             let released = ContinuousClock.now
-            let look = LookAhead(observer)
+            let look = LookAhead(observer) { outcome in
+                print("LOOK,\(outcome.rawValue)")
+            }
             defer { look.cancel() }
             let task = try await SpokenTask.text(samples, interrupted: false) { try await speech.transcribe($0) }
             let asr = milliseconds(.now - released)
@@ -322,6 +324,7 @@
             // Settle against the actual display on both paths. Only the isolated picture goes online.
             local.withLock { $0 = seen.picture }
             seen.picture = try await isolated
+            seen.lookFocus = ScreenReader.focusNow(pid: executor.target.pid)
             guard seen.geometry == geometry else { throw AgentError.privateScreen }
             seen.controls = seen.controls.filter {
                 if let flow = executor.scenario.workflow { return flow.includes($0) }
