@@ -97,6 +97,10 @@ is private to Savi.
   that deletes something asks first. Right-click menus and the
   menu bar popover's Assistant switch stay the system's own: a sheet that takes the keyboard
   would close the popover. The Assistant switch's row still ends in a quiet `chevron.down`.
+- **Picture choices**: when a setting is about where something shows or how it looks, show each choice as a
+  small picture (`App/PositionPreview.swift`) instead of a `PaperPicker`: two to four cards in a row, a
+  title under each, a 2 pt ink edge on the current one and one note below. Draw them with the code that
+  makes the real decision.
 - **Space**: `Look.Space.x2` … `x32` (2, 4, 6, 8, 12, 16, 20, 24, 32).
   New marks take their size and offsets from it too; if one looks wrong, try the next step, not a number
   in between. Menu-like rows use
