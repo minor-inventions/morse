@@ -17,7 +17,7 @@ struct SetupMacPractice: View {
                     title: "Calculator opened",
                     detail: connected
                         ? "Click the Morse pill to ask for another task."
-                        : "Choose a model to start asking Morse for tasks in chat.")
+                        : "Choose Mac commands in Assistant settings to keep going without an account.")
             } else {
                 SetupIntro(
                     title: "Try your first task",
@@ -44,7 +44,7 @@ struct SetupMacPractice: View {
                 Spacer()
                 Button(opened ? "Done" : "Skip") { model.setupOpen = false }.buttonStyle(.plain)
                 if !connected {
-                    Button("Choose a model") { model.openSettings(.assistant) }
+                    Button("Assistant settings") { model.openSettings(.assistant) }
                         .buttonStyle(SetupAction())
                 }
             }.font(Look.readingMedium)

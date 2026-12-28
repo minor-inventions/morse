@@ -26,6 +26,9 @@ actor FileIndex {
     let directory: URL
     let photos: (any PhotoLibrary)?
     private var reconciledScope: FileScope?
+    /// Projects read only in part since their last whole scan. A change macOS never reported could
+    /// still be missing from them, so LocalFiles scans them whole later.
+    private(set) var unchecked: Set<URL> = []
 
     init(directory: URL, photos: (any PhotoLibrary)?) {
         self.directory = directory
@@ -34,6 +37,7 @@ actor FileIndex {
 
     func clear() throws {
         reconciledScope = nil
+        unchecked = []
         for name in ["Files.sqlite", "Files.sqlite-journal", "Files.sqlite-wal", "Files.sqlite-shm"] {
             let file = directory.appending(path: name)
             if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
@@ -70,7 +74,9 @@ actor FileIndex {
         let includePhotos = scope.photos == true && photos?.authorized == true
         var effectiveScope = scope
         effectiveScope.photos = includePhotos
-        let roots = try photosOnly ? [] : Self.changedRoots(events, scope: scope, db: db)
+        let targets = try photosOnly ? [] : Self.changedRoots(events, scope: scope, db: db)
+        let roots = targets.map(\.folder)
+        unchecked.formUnion(targets.compactMap(\.outermost))
         var previous: [String: (FileItem, Bool)] = [:]
         let partial = photosOnly || !events.isEmpty
         let untouched: Int
@@ -112,8 +118,10 @@ actor FileIndex {
         var media: [FileItem] = []
         var changes: [(FileItem, String)] = []
         var projects: [String: Double] = [:]
+        // Projects that contain a scanned folder, but weren't scanned themselves.
+        var outer: Set<URL> = []
         var unavailable = false
-        for root in roots {
+        for (root, project, _) in targets {
             try Task.checkCancellation()
             guard scope.onSelectedVolume(root) else {
                 // Keep offline entries for the approved drive. Search revalidates the volume before display.
@@ -121,6 +129,7 @@ actor FileIndex {
                 unavailable = true
                 continue
             }
+            if let project { outer.insert(project) }
             guard scope.valid(root), FileTree.attributes(root)?.isDirectory == true,
                 let files = FileManager.default.enumerator(
                     at: root, includingPropertiesForKeys: Array(FileTree.keys),
@@ -214,6 +223,15 @@ actor FileIndex {
         try db.transaction {
             for (path, date) in projects { try db.updateUsage(path, date) }
             for path in previous.keys { try db.remove(path) }
+            for project in outer {
+                let latest = try db.latestDate(in: project) ?? 0
+                try db.updateUsage(project.path, max(FileTree.used(project), latest))
+            }
+        }
+        if events.isEmpty && !photosOnly {
+            unchecked = []
+        } else {
+            unchecked = unchecked.filter { project in !roots.contains { FileScope.contains($0, project) } }
         }
         let total = scanned.count + untouched
         let work = pending.count + pictures.count
@@ -287,26 +305,39 @@ actor FileIndex {
         await report(unavailable ? .incomplete(total) : .ready(total))
     }
 
-    /// Only enter directories an earlier scan actually visited. A project is a unit because
-    /// its activity date depends on all its descendants. Missing directories need their parent.
-    private static func changedRoots(_ events: Set<URL>, scope: FileScope, db: FileDatabase) throws -> [URL] {
-        if events.isEmpty { return scope.folders }
-        var roots: [URL] = []
+    /// The folders to scan, each with the nearest and outermost projects that contain it. The nearest
+    /// one's activity date depends on the folder, but its other files don't need a scan. Only enter
+    /// directories an earlier scan actually visited. Missing directories need their parent.
+    private static func changedRoots(_ events: Set<URL>, scope: FileScope, db: FileDatabase) throws
+        -> [(folder: URL, project: URL?, outermost: URL?)]
+    {
+        // A URL kept between scans also keeps its first dates, so make new ones.
+        let folders = scope.folders.map { URL(fileURLWithPath: $0.path, isDirectory: true) }
+        if events.isEmpty { return folders.map { ($0, nil, nil) } }
+        var roots: [(folder: URL, project: URL?, outermost: URL?)] = []
         for event in events {
-            guard let root = scope.folders.first(where: { FileScope.contains($0, event) }) else { continue }
+            guard let root = folders.first(where: { FileScope.contains($0, event) }) else { continue }
             var target = root
+            var project: URL?
+            var outermost: URL?
             let components = event.pathComponents.dropFirst(root.pathComponents.count)
             for part in components {
                 let child = target.appending(path: part, directoryHint: .isDirectory)
+                let isProject = FileTree.isProject(target)
                 guard let kind = try db.kind(at: child), kind == "folder" || kind == "project", scope.valid(child),
-                    FileTree.attributes(child)?.isDirectory == true, !FileTree.isProject(target),
-                    try db.kind(at: target) != "project"
+                    FileTree.attributes(child)?.isDirectory == true,
+                    // A folder that became a project, or stopped being one, changes who owns its files.
+                    try isProject == (db.kind(at: target) == "project")
                 else { break }
+                if isProject {
+                    project = target
+                    outermost = outermost ?? target
+                }
                 target = child
             }
-            if roots.contains(where: { FileScope.contains($0, target) }) { continue }
-            roots.removeAll { FileScope.contains(target, $0) }
-            roots.append(target)
+            if roots.contains(where: { FileScope.contains($0.folder, target) }) { continue }
+            roots.removeAll { FileScope.contains(target, $0.folder) }
+            roots.append((target, project, outermost))
         }
         return roots
     }

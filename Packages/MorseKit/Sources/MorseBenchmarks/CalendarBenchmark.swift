@@ -119,8 +119,8 @@
             let end = Int(((ContinuousClock.now - started) / .milliseconds(1)).rounded())
             let ok = outcome == "done" && task.check(answer) && (task.changed?(events()) ?? true)
             if !ok { failures += 1 }
-            print(
-                "CAL,\(round),\(arm),\(task.id),\(end),\(calls.withLock { $0 }),\(ok),\(run.planner.model),\(outcome)")
+            let model = run.planner?.model ?? ""
+            print("CAL,\(round),\(arm),\(task.id),\(end),\(calls.withLock { $0 }),\(ok),\(model),\(outcome)")
             // The fixture's own made-up events: nothing of the user's.
             print("ANSWER,\(round),\(arm),\(task.id),\(answer.replacingOccurrences(of: "\n", with: " "))")
             fflush(nil)

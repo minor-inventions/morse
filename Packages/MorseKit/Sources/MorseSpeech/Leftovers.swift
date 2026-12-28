@@ -76,6 +76,12 @@ public enum Leftovers {
         removeOnce("Debug", key: removedAskDebugKey, defaults: defaults, store: folder, files: files)
     }
 
+    /// Model downloads that failed and weren't tried again, or whose model Morse no longer
+    /// downloads: up to 3.55 GB each in the temporary folder. Every launch, not once.
+    public static func removePartialDownloads() -> Int {
+        ModelDownload.removeLeftovers(keeping: Set(PinnedModel.own.map(\.revision)))
+    }
+
     /// One folder in `store`, until `key` says it's gone.
     private static func removeOnce(
         _ folder: String, key: String, defaults: UserDefaults, store: URL, files: FileManager

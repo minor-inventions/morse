@@ -74,6 +74,8 @@ public struct Sight: Sendable {
 /// Looks at the screen before each planning turn.
 public protocol Observer: Sendable {
     func observe() async throws -> Sight
+    /// A local control request must never fall back to display capture.
+    func observeControls() async throws -> Sight
     /// After an `open` ran: later looks are at the app it opened in, in front or not.
     func follow(_ target: OpenTarget) async
     /// After steps ran on what `seen` showed: waits for the screen to settle before the next look.
@@ -89,6 +91,7 @@ public protocol Observer: Sendable {
 }
 
 extension Observer {
+    public func observeControls() async throws -> Sight { Sight(app: nil, partial: true) }
     public func follow(_ target: OpenTarget) async {}
     public func settle(after seen: Sight) async {}
     public func changed(after seen: Sight, within cap: Duration) async -> Bool { false }

@@ -61,7 +61,10 @@ public struct AccessibilityControls: ControlActing {
         let element = try handle(number, observation)
         // Chrome that has only just begun to describe a page lists its buttons without a press, and still
         // answers that one worked: nothing happens.
-        if calls.offers(element, kAXPressAction) == false {
+        let pressable = calls.offers(element, kAXPressAction)
+        if NamedPress.local {
+            guard pressable == true, observation.handles?.isEnabled(number) == true else { return false }
+        } else if pressable == false {
             // A click does for a button, but the driver won't open a page's pop-up with one.
             guard try await describedMenu(element) else { return false }
             // That took a while: it must still be the pop-up the gate judged.
@@ -97,7 +100,7 @@ public struct AccessibilityControls: ControlActing {
     public func isOnTop(_ number: Int, in observation: Sight) async throws -> Bool {
         guard let control = observation.control(number) else { return false }
         let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
-        return try await ScreenReader.isOnTop(try handle(number, observation), at: middle)
+        return try await calls.isOnTop(try handle(number, observation), middle)
             && observation.handles?.isEnabled(number) == true
     }
 

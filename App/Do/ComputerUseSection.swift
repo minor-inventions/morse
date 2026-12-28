@@ -20,7 +20,7 @@ struct ComputerUseSection: View {
             ? " Morse moves your pointer and types as you would; touch the mouse or keyboard to take over."
             : " Morse works in the background, without moving your pointer."
         return model.assistantKeyHint + how
-            + " While it works, the planner you picked for the assistant gets a picture of your screen."
+            + " Mac commands use no screenshots. A planning model can receive screen pictures for other tasks."
             + " Sending needs your approval. Deleting or paying waits on a 3-second countdown."
     }
 }

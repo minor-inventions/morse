@@ -38,7 +38,9 @@ extension DoCoordinator {
     /// Tells the request where the session is now.
     func followSession() {
         save(
-            request?.follow(session.phase, detail: session.failureDetail, cardOpen: model?.chatOpen == true))
+            request?.follow(
+                session.phase, detail: session.failureDetail, asking: session.choices != nil,
+                cardOpen: model?.chatOpen == true))
     }
 
     /// An ending the work vouches for. False when it came too late to count, or history doesn't take it.
