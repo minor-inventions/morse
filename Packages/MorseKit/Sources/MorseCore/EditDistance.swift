@@ -6,7 +6,8 @@ package func editDistance(_ left: String, _ right: String, isAtMost limit: Int) 
 
 /// Levenshtein distance in letters or words. Callers that only need a
 /// match can stop as soon as every path costs more than their limit.
-package func editDistance<Element: Equatable>(
+/// Inlinable so other modules get a version compiled for their element, several times faster.
+@inlinable package func editDistance<Element: Equatable>(
     _ left: [Element], _ right: [Element], limit: Int = .max
 ) -> Int {
     var previous = Array(0...right.count)
