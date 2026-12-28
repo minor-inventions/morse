@@ -1,10 +1,46 @@
 import Foundation
 import Testing
 
+@testable import MorseDictation
 @testable import MorseShell
+@testable import MorseSpeech
 
 @Suite("First launch: the setup screen")
 struct SetupTests {
+    @MainActor @Test(arguments: [true, false])
+    func firstSentence(interrupted: Bool) async throws {
+        let name = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        if interrupted {
+            let loader = FakeLoader()
+            await loader.fail(.clean)
+            let first = SpeechModels(defaults: defaults, loader: loader.load)
+            await first.start()
+            #expect(first.engine == nil && first.failure != nil)
+            var setup = Setup()
+            setup.request(.microphone)
+            setup.refresh(mic: .denied, accessibility: true, screen: false)
+            #expect(setup.nextPermission == .microphone)
+            setup.saveOnQuit(in: defaults)
+        }
+
+        var setup = Setup.resume(in: defaults) ?? Setup()
+        if interrupted {
+            setup.refresh(mic: .denied, accessibility: true, screen: false)
+            #expect(setup.nextPermission == .microphone)
+            setup.request(.microphone)
+        }
+        setup.refresh(mic: .allowed, accessibility: true, screen: false)
+        #expect(setup.nextPermission == .practice)
+        let models = SpeechModels(defaults: defaults) { _, _ in FixedSpeech(text: "See you tomorrow.") }
+        await models.start()
+        #expect(models.active == .clean && models.failure == nil)
+        let engine = try #require(models.engine)
+        let result = try await Pipeline(speech: engine).run(testTone, context: Context(), mode: .dictate)
+        #expect(result.outcome == .paste("See you tomorrow."))
+    }
+
     @Test(
         "Opens at launch only for someone new, and only once",
         arguments: [(false, false, true), (true, false, false), (false, true, false), (true, true, false)])

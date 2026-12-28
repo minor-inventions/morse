@@ -30,6 +30,7 @@ extension DictationSession {
         var speechID = "other"
         let practice: SetupDraft?
         let chat: Chat.Draft.Recording?
+        let startingField: FocusedField.Identity?
         let privacy: TakePrivacy
         var front: FrontApp? { privacy.front }
         let lookup: Task<PreparedContext, Never>?
@@ -42,6 +43,7 @@ extension DictationSession {
             id = model.takes.lastID
             chat = model.chatTake
             practice = model.practiceTake
+            startingField = model.startingField
             privacy = model.privacy
             lookup = model.preparedContext
             let settings = model.cleanup

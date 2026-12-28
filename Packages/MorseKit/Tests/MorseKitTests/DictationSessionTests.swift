@@ -1,13 +1,13 @@
 import AVFoundation
 import Foundation
 import MorseAudio
-import MorseContext
 import MorseDictation
 import MorseModels
 import MorseSpeech
 import Synchronization
 import Testing
 
+@testable import MorseContext
 @testable import MorseShell
 
 @MainActor
@@ -34,6 +34,29 @@ import Testing
         session.takes.supply(.init(take: take, samples: [], interrupted: false, levels: nil), for: id)
         let recording = session.takes.next()
         return try #require(recording).take
+    }
+
+    @Test(arguments: ["com.t3tools.t3code", "com.apple.Safari"])
+    func switchedComposer(_ bundle: String) throws {
+        let app = FrontApp(name: "Fixture", bundleID: bundle, pid: 41)
+        let focus = FocusedField.Focus.role("AXTextArea")
+        let start = FocusedField.Identity("composer A" as CFString, focus: focus)
+        let session = session()
+        session.privacy = TakePrivacy(front: app)
+        session.startingField = start
+        let job = try release(session)
+        session.startingField = nil
+        func result(_ end: FocusedField.Identity?) -> PasteTarget.Decision {
+            job.pasteTarget(focus: focus, field: end).decision(frontPID: app.pid, allowed: true)
+        }
+        let other = FocusedField.Identity("composer B" as CFString, focus: focus)
+        #expect(result(other) == .copyForLater)
+        #expect(result(start) == .paste(41, concealed: false))
+        #expect(result(nil) == .paste(41, concealed: false))
+        _ = job.privacy.check(current: app, passwordField: true, secureInput: { _ in false })
+        #expect(result(other) == .discard(.privatePasteStopped))
+        #expect(!FocusedField.Identity.changed(from: nil, to: other))
+        #expect(FocusedField.Identity("container" as CFString, focus: .role("AXWebArea")) == nil)
     }
 
     @Test("Practice never inherits automatic cleanup, even when another model is enabled")
@@ -346,46 +369,6 @@ import Testing
         #expect(!String(decoding: try diagnostics.report(), as: UTF8.self).contains("keep going"))
         #expect(host.phase == .idle)
     }
-}
-
-@MainActor
-private final class DraftHost: DictationHost {
-    var draft = Chat.Draft()
-    weak var session: DictationSession?
-    var phase = Pill.Phase.working {
-        didSet { session?.phaseChanged(to: phase) }
-    }
-    let howTo = ""
-    let keepHistory = true
-    var allowed = false
-    func micAllowed() -> Bool { allowed }
-    func beginDictation() -> Chat.Draft.Recording? { nil }
-    var source: (any AudioSource)?
-    var startedIn: [Pill.Phase] = []
-    func dictationSource() -> (any AudioSource)? {
-        startedIn.append(phase)
-        return source
-    }
-    var keyResets = 0
-    func resetDictationKeys() { keyResets += 1 }
-    func showPill() {}
-    func fail(_ problem: Problem, detail: String?) { Issue.record("Unexpected failure") }
-    var suggestedSpelling: FollowUp.Spelling?
-    func suggestSpelling(_ spelling: FollowUp.Spelling?) {}
-    func showCopied(_ text: String, revision: Bool) { Issue.record("Unexpected clipboard preview") }
-    var expectedProblem: Problem?
-    var reportedProblem: Problem?
-    func showResult(problem: Problem?, status: String, landed: Bool) {
-        reportedProblem = problem
-        #expect(problem == expectedProblem && !landed)
-        phase = .idle
-    }
-    func askForAccessibilityOnce() { Issue.record("Unexpected paste") }
-    func writeDraft(_ text: String, from recording: Chat.Draft.Recording) { draft.append(text, from: recording) }
-    func dictated() {}
-    func listDictation(_ text: String, front: FrontApp?) { Issue.record("Draft listed") }
-    func countDictation(_ count: DailyTotals.Dictation) { Issue.record("Draft counted") }
-    func saveDictation() { Issue.record("Draft saved") }
 }
 
 private final class SilentSource: AudioSource {

@@ -18,11 +18,11 @@ public struct PasteTarget: Sendable {
 
     public init(
         pid: Int32?, secureInput: Bool, passwordField: Bool, focus: FocusedField.Focus = .unknown,
-        app: FrontApp? = nil
+        app: FrontApp? = nil, fieldChanged: Bool = false
     ) {
         self.pid = pid
         secret = secureInput || passwordField || focus == .password
-        noField = Self.hasNoField(focus, app: app)
+        noField = fieldChanged || Self.hasNoField(focus, app: app)
     }
 
     /// Unrecognized roles and failed reads are inconclusive. A terminal or
