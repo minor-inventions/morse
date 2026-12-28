@@ -94,7 +94,10 @@ private struct MiniScreen: View {
     let screen: PillScreen
     let position: PillPosition
 
-    private var atTop: Bool { position.place(on: screen) != .bottom }
+    /// What he grows out of at the top, or nil at the bottom.
+    private var housing: PillHousing? {
+        if case .top(let housing) = position.place(on: screen) { housing } else { nil }
+    }
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -108,12 +111,16 @@ private struct MiniScreen: View {
         .overlay { shape.strokeBorder(Self.edge, lineWidth: 1) }
         // Over the outline, so his black reaches the edge of the screen like the notch's.
         .overlay(alignment: .top) {
-            if atTop {
-                morse.frame(width: 28, height: Self.menuBar).background { hanging }
+            if let housing {
+                if housing.camera {
+                    morse.frame(width: 28, height: Self.menuBar).background { hanging }
+                } else {
+                    floating.padding(.top, Self.menuBar + Look.Space.x2)
+                }
             }
         }
         .overlay(alignment: .bottom) {
-            if !atTop {
+            if housing == nil {
                 morse.frame(width: 24, height: 8).background(Look.capsule, in: .capsule)
                     .padding(.bottom, Look.Space.x4)
             }
@@ -128,6 +135,17 @@ private struct MiniScreen: View {
             bottomLeadingRadius: Look.Radius.xs, bottomTrailingRadius: Look.Radius.xs, style: .continuous
         )
         .fill(Look.capsule)
+    }
+
+    /// Without a notch, his black face alone, just below the menu bar.
+    private var floating: some View {
+        HStack(spacing: Look.Space.x2) {
+            Capsule().frame(width: 1, height: 2)
+            Capsule().frame(width: 1, height: 2)
+        }
+        .foregroundStyle(Look.capsuleInk)
+        .frame(width: 8, height: Self.menuBar)
+        .background(Look.capsule, in: .capsule)
     }
 
     /// His dot and his dash.
