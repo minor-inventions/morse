@@ -45,11 +45,36 @@ import Testing
         #expect(lines.first == "Task: check my gmail")
         #expect(lines.contains("The picture is the whole display, 1280×800 pixels."))
         #expect(lines.contains("Working in: Safari, in front."))
-        #expect(lines.contains("Controls of Safari (where: x,y width×height in picture pixels):"))
+        #expect(lines.contains("Current controls (x,y width×height in picture pixels):"))
         #expect(lines.contains(#"#1 text field "Address" = "apple.com" at 320,40 640×24"#))
         #expect(lines.contains(#"#2 button "Back" at 80,40 16×16"#))
         #expect(lines.contains("#3 secure text field at 444,356 178×21"))
         #expect(lines.contains("No steps taken yet."))
+    }
+
+    @Test("Growing history preserves the screen prefix and keeps old targets separate")
+    func historyPrefix() throws {
+        let steps = [
+            #"turn 1: press #2 (target "Back")"#,
+            "turn 2: type #1 (input may have landed in whole or in part, check before repeating)",
+        ]
+        let first = PlannerPrompt.turn(task: "Find the order", observation: AgentFixtures.observation, steps: steps)
+        let next = PlannerPrompt.turn(
+            task: "Find the order",
+            observation: Sight(
+                app: "Orders",
+                controls: [AppControl(number: 2, role: "button", label: "Save", value: nil, frame: .zero)]),
+            steps: steps + ["turn 3: open Orders"])
+        let initial = PlannerPrompt.turn(task: "Find the order", observation: AgentFixtures.observation, steps: [])
+        let prefix = try #require(initial.range(of: "No steps taken yet."))
+        #expect(first.hasPrefix(initial[..<prefix.lowerBound]))
+        let more = PlannerPrompt.turn(
+            task: "Find the order", observation: AgentFixtures.observation, steps: steps + ["turn 3: wait"])
+        let end = try #require(first.range(of: steps.joined(separator: "\n"))?.upperBound)
+        #expect(more.hasPrefix(first[..<end] + "\nturn 3: wait"))
+        #expect(next.contains(steps.joined(separator: "\n")))
+        #expect(next.contains("Current controls:\n#2 button \"Save\""))
+        #expect(!next.contains("picture pixels"))
     }
 
     @Test("Without a picture the planner is told to use controls and keys")
