@@ -26,7 +26,7 @@ struct ResumeGuard {
             case .open: self = .open
             case .calendar: self = .calendar
             case .volume: self = .volume
-            case .wait, .say, .ask, .done, .show: return nil
+            case .move, .wait, .say, .ask, .done, .show: return nil
             default: self = .activate
             }
         }
@@ -45,7 +45,10 @@ struct ResumeGuard {
         controls.filter { SafetyGate.textRoles.contains(AppControls.role(named: $0.role)) }
     }
 
+    private var hasObservation = false
+
     mutating func observed(_ sight: Sight) {
+        hasObservation = true
         controls = sight.controls
         target = sight.resumeWindow
         title = sight.window
@@ -57,7 +60,13 @@ struct ResumeGuard {
         self.uncertain = self.uncertain || uncertain
     }
 
-    mutating func resume(on sight: Sight) -> Bool {
+    mutating func resume(on sight: Sight, allowFirst: Bool = false) -> Bool {
+        if allowFirst, !hasObservation, !uncertain, let window = sight.resumeWindow,
+            !window.isPrivate, window.pid == sight.pid, sight.app != nil
+        {
+            blocked = ran
+            return true
+        }
         guard !uncertain, let target, !target.isPrivate, target == sight.resumeWindow,
             target.pid == sight.pid, app != nil, app == sight.app, title == sight.window,
             editableFields(controls) == editableFields(sight.controls)

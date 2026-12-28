@@ -17,7 +17,7 @@ struct ComputerUseSection: View {
     private var note: String {
         let how =
             drive
-            ? " Morse moves your pointer and types as you would; touch the mouse or keyboard to take over."
+            ? " Move the pointer to pause Morse. It checks the screen before continuing. Click, drag, scroll or type to take over."
             : " Morse works in the background, without moving your pointer."
         return model.assistantKeyHint + how
             + " Mac commands use no screenshots. A planning model can receive screen pictures for other tasks."

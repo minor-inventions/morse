@@ -19,7 +19,11 @@
     "RouteComparisonTests.controls",
     "RouteComparisonTests.priority",
     "BrowserShortcutTests.tabRouting",
-    "BrowserShortcutTests.tabBoundaries"
+    "BrowserShortcutTests.tabBoundaries",
+    "SettingReviewTests.inspectSettingWithoutClassification",
+    "SettingReviewTests.ambiguousOrCompoundRequestsDoNotInspect",
+    "SettingReviewTests.observeBeforeClarifyingAndRespectPrivacy",
+    "SettingReviewTests.onlySectionNavigationReachesGate"
   ],
   "workflows": [
     "WorkflowTests.sameTasksWithoutPlannerOrTrace",
@@ -84,6 +88,8 @@
     "AgentControlTests.uncertain",
     "AgentControlTests.noExtraAction",
     "AgentControlTests.otherRequests",
-    "AgentControlTests.proofRequired"
+    "AgentControlTests.proofRequired",
+    "AgentControlTests.oneReplyBaseline",
+    "FieldBatchTests.directEdit"
   ]
 }

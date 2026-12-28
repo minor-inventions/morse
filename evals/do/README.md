@@ -25,6 +25,10 @@ and successful timings by input method. Never commit real user content.
 
 ## Compare latency
 
+Use `--background` on both live suite runs to pin Background mode for the
+launch. Without it or `--drive`, the suite inherits the saved mode. Neither
+flag changes preferences. Check the mode in each report before comparing.
+
 Keep the same Mac, fixture revision, planner, effort, mode and decision
 model. Use the same task IDs in both builds. Alternate which build goes
 first across blocks to reduce warm-up bias. Save a fresh JSON file for
