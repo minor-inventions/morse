@@ -39,6 +39,13 @@
     "BrowserOutcomeTests.duplicateTitlesUseIdentities"
   ],
   "verification": [
+    "CheckboxUndoTests.restoreOnce",
+    "CheckboxUndoTests.userInterference",
+    "CheckboxUndoTests.raceAfterRead",
+    "CheckboxUndoTests.replacementOrNewSession",
+    "CheckboxUndoTests.missingRevision",
+    "CheckboxUndoTests.uncertainOriginal",
+    "CheckboxUndoTests.uncertainInverse",
     "AgentExpectTests.clearStatus",
     "AgentExpectTests.ambiguous",
     "AgentExpectTests.changedTarget",
