@@ -1037,7 +1037,13 @@ clarification. “Press Return” and multi-step instructions still need a plann
 The same safety checks apply. Naming Send can’t replace reviewing the draft and
 positively approving it.
 
-**Opening apps.** “Open Claude Code” opens a blank Code composer in Claude Desktop.
+**Opening apps.** If you change your mind while holding the Do it shortcut, repeat
+“open” after “actually” or “no”. Say “Open Safari, actually open Notes” or “Open Mail,
+no, open Calculator” and only the second app opens, even with **Use Mac commands**.
+This works for common built-in Mac apps. Typed requests, dictation and answers to
+review prompts keep your original words.
+
+“Open Claude Code” opens a blank Code composer in Claude Desktop.
 “Open Claude Code in my browser” opens the website. For names like ChatGPT and Outlook,
 Morse prefers the installed app and uses the website if the app is missing. Say “the
 Outlook app” to rule out the website. These commands work without EmbeddingGemma 2.
