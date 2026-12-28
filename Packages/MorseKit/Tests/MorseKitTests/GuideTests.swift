@@ -80,15 +80,35 @@ import Testing
         #expect(found.text?.hasSuffix("…") == true)
     }
 
-    @Test("The live executor hands the mark over to be drawn and posts no input")
+    @Test("Only a still visible small control reaches the drawing callback")
     func executorShows() async throws {
-        let shown = Mutex<[Pointing]>([])
-        let executor = MacExecutor(
-            input: NoInput(), say: { _ in }, show: { pointing in shown.withLock { $0.append(pointing) } })
-        let effect = try await executor.perform(
-            .show(GuideMark(.highlight, .control(1))), on: AgentFixtures.observation)
-        #expect(effect == "highlighted #1")
-        #expect(shown.withLock { $0 }.map(\.rect) == [CGRect(x: 360, y: 45, width: 720, height: 27)])
+        let box = CGRect(x: 90, y: 45, width: 12, height: 12)
+        var sight = FakeApp.sight()
+        sight.controls = [AppControl(number: 1, role: "button", label: "Back", value: nil, frame: box)]
+        enum Change: CaseIterable { case none, moved, closed, renamed, covered, switched }
+        for change in Change.allCases {
+            let shown = Mutex<[Pointing]>([])
+            let calls = AccessibilityCalls(
+                frame: { _ in
+                    if change == .closed { return nil }
+                    return change == .moved ? box.offsetBy(dx: 12, dy: 0) : box
+                },
+                label: { _ in change == .renamed ? "Next" : "Back" },
+                covered: { _, _, _ in change == .covered })
+            let executor = MacExecutor(
+                input: NoInput(), controls: AccessibilityControls(calls: calls),
+                front: { change == .switched ? 43 : 42 }, say: { _ in },
+                show: { pointing in shown.withLock { $0.append(pointing) } })
+            let command = AgentCommand.show(GuideMark(.highlight, .control(1)))
+            if change == .none {
+                let effect = try await executor.perform(command, on: sight)
+                #expect(effect == "highlighted #1")
+                #expect(shown.withLock { $0 }.map(\.rect) == [box])
+            } else {
+                await #expect(throws: StepRefusal.self) { try await executor.perform(command, on: sight) }
+                #expect(shown.withLock { $0.isEmpty })
+            }
+        }
     }
 
     @Test("The dry run says where the mark would go")

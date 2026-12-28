@@ -635,7 +635,10 @@ many HDMI screens, you set on the device.
 **Asking how.** Ask how to do something ("how do I share this?", "where's the export
 button?") and Morse shows you instead of doing it: it circles, points at, highlights or draws
 an arrow to what to use on screen, one mark at a time, and answers in a sentence or two in the
-pill and the chat. It clicks, types and presses nothing. The mark follows its window and goes
+pill and the chat. It clicks, types and presses nothing. Before marking a control identified
+through Accessibility, Morse checks again and skips it if it detects that the control moved,
+closed, changed its name or is covered, or you switched apps. A spot picked from the picture
+has no control to recheck. The mark follows its window and goes
 when you switch apps, a password comes up, the window changes size, or 3 seconds after the
 answer leaves the pill; Esc or a new request clears it at once.
 

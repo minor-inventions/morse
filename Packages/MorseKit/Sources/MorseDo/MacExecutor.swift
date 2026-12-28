@@ -194,6 +194,14 @@ public struct MacExecutor: CommandExecutor {
             return "said it"
         case .show(let mark):
             let pointing = try Pointing.find(mark, on: observation)
+            if case .control(let number) = mark.target {
+                // The planner may have taken seconds. covered also rechecks the original
+                // Accessibility handle, its frame and its label before the hit test.
+                guard let pid = observation.pid, try await !controls.covered(number, in: observation),
+                    await front() == pid
+                else { throw StepRefusal("the control is no longer in front: look again") }
+                try GatedExecutor.stillWanted()
+            }
             show(pointing)
             if case .control(let number) = mark.target { return "\(pointing.effect) #\(number)" }
             return "\(pointing.effect) a spot"
