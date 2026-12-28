@@ -2,12 +2,12 @@ import MorseDo
 import MorseModels
 
 extension DoCoordinator {
-    func beginAssistantTrace(_ model: AppModel, fromChat: Bool, planner: any Planner) {
+    func beginAssistantTrace(_ model: AppModel, fromChat: Bool, planner: (any Planner)?) {
         loggedFirst = false
         assistantTrace?.finish(.stopped)
         assistantTrace = model.diagnostics.begin(
-            route: .act, chat: fromChat, provider: planner.provider,
-            model: planner.model, feature: .assistant, initial: .planner)
+            route: .act, chat: fromChat, provider: planner?.provider ?? "Mac",
+            model: planner?.model ?? "", feature: .assistant, initial: .planner)
     }
 
     /// Milliseconds and outcomes only, never what was said or done; kept (notice), so a

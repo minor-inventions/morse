@@ -31,6 +31,16 @@ import Testing
         #expect(turn.reply == "I couldn’t finish that drawing. Try again.")
     }
 
+    @Test("An ambiguous local app or file stays in the open card and out of history")
+    func localQuestion() {
+        let desk = RequestDesk()
+        desk.begin(.task, "Open PDF Expert", isLocal: true)
+        let question = "Which app or file should I open?"
+        desk.session.preview(.finished(question), choices: [])
+        #expect(desk.history.entries.isEmpty)
+        #expect(Chat.turns(history: [], unsaved: desk.request?.unsaved).first?.reply == question)
+    }
+
     @Test("A question refused before it ran shows the full reason")
     func refusedBeforeItRan() {
         var request = Chat.Request(.text, "Why is the sky blue?", id: 1, generation: 1)

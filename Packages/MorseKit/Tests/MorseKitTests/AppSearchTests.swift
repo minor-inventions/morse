@@ -1,5 +1,6 @@
 import Foundation
 import MorseSearch
+import MorseShell
 import Synchronization
 import Testing
 
@@ -33,10 +34,49 @@ import Testing
         return result
     }
 
+    @Test("An app or file lookup completes without an observer turn or a provider")
+    func macCommands() async throws {
+        let calculator = URL(fileURLWithPath: "/Applications/Calculator.app")
+        let workspace = FakeWorkspace(apps: ["calculator": calculator])
+        let observer = FixedObserver()
+        let searches = Mutex<[String]>([])
+        for task in ["Open Calculator", "Search my files for receipts", "Open MissingApp"] {
+            let run = AgentRun(
+                task: task, planner: nil, observer: observer, executor: Executor(workspace: workspace),
+                appSearch: AppSearch(workspace: workspace),
+                showFiles: { request in searches.withLock { $0.append(request.text) } })
+            let ending = try await run.run { _ in }
+            if task == "Open MissingApp" {
+                guard case .asked = ending else { Issue.record("Missing app was not clarified"); return }
+            } else {
+                #expect(ending == .done(nil))
+            }
+        }
+        #expect(workspace.opened.withLock { $0 } == [calculator.path])
+        #expect(searches.withLock { $0 } == ["receipts"])
+        #expect(observer.looks.withLock { $0 } == 0)
+    }
+
+    @Test("A running app is not a tie-breaker for two apps with the same name")
+    func duplicateNames() async throws {
+        let first = URL(fileURLWithPath: "/Applications/Example.app")
+        let other = URL(fileURLWithPath: "/Users/test/Applications/Example.app")
+        let workspace = FakeWorkspace(
+            apps: ["example": first],
+            inventory: [InstalledApp(url: first, info: [:], running: true), InstalledApp(url: other, info: [:])])
+        let run = AgentRun(
+            task: "open Example", planner: nil, observer: FixedObserver(), executor: Executor(workspace: workspace),
+            appSearch: AppSearch(workspace: workspace))
+        guard case .asked = try await run.run({ _ in }) else { Issue.record("Did not ask"); return }
+        #expect(workspace.opened.withLock { $0.isEmpty })
+    }
+
     @Test("Claude Code opens the native Code composer, even when the browser is the alternative")
     func claude() async throws {
         let app = URL(fileURLWithPath: "/Applications/Claude.app")
-        let workspace = FakeWorkspace(apps: ["com.anthropic.claudefordesktop": app, "claude": app])
+        let installed = InstalledApp(url: app, info: ["CFBundleIdentifier": Opener.claudeID])
+        let workspace = FakeWorkspace(
+            apps: [Opener.claudeID: app, "claude": app], inventory: [installed, installed])
         for task in ["Open Claude Code.", "launch the Claude Code app", "open Claude Code in the desktop app"] {
             #expect(try await run(task, workspace) == .done(nil))
         }
@@ -47,6 +87,18 @@ import Testing
             workspace.opened.withLock { $0 } == Array(repeating: app.path + " (Code)", count: 3)
                 + [app.path, "https://claude.ai/code", "https://claude.ai"])
         #expect(throws: LineError.self) { try AgentCommand.parse("open \"claude://code/new?q=hello\"") }
+    }
+
+    @Test("Launch Services cannot choose between two copies of Claude Desktop")
+    func duplicateComposer() async throws {
+        let apps = ["/Applications/Claude.app", "/Users/test/Applications/Claude Beta.app"].map {
+            InstalledApp(url: URL(fileURLWithPath: $0), info: ["CFBundleIdentifier": Opener.claudeID])
+        }
+        let workspace = FakeWorkspace(apps: [Opener.claudeID: apps[0].url], inventory: apps)
+        guard case .asked = try await run("open Claude Code", workspace) else {
+            Issue.record("Ambiguous composer opened"); return
+        }
+        #expect(workspace.opened.withLock { $0.isEmpty })
     }
 
     @Test("An unavailable explicit app asks instead of silently opening a website")
@@ -104,6 +156,33 @@ import Testing
             "open the app for slides then send it", "open claude://code/new",
         ] {
             #expect(QuickCommand.parse(task) == nil, "\(task)")
+        }
+    }
+
+    @Test("Candidate names from a local tie stay out of the next conversation")
+    @MainActor func localTie() async throws {
+        let apps = ["PrivateSlides", "SecretDeck"]
+        let workspace = FakeWorkspace(
+            apps: Dictionary(
+                uniqueKeysWithValues: apps.map {
+                    ($0.lowercased(), URL(fileURLWithPath: "/Applications/" + $0 + ".app"))
+                }))
+        let task = "open the app for making slide decks"
+        let run = AgentRun(
+            task: task, planner: nil, observer: FixedObserver(), executor: Executor(workspace: workspace),
+            appSearch: AppSearch(workspace: workspace) { _, _ in [0.81, 0.81] })
+        guard case .asked(let question, let choices) = try await run.run({ _ in }) else {
+            Issue.record("Expected a local question"); return
+        }
+        #expect(choices.isEmpty && workspace.opened.withLock { $0.isEmpty })
+        var request = Chat.Request(.task, task, id: 1, generation: 1)
+        let followed = request.follow(.finished(question), cardOpen: true)
+        let save = try #require(followed)
+        var history = RecentDictations()
+        _ = save.add(to: &history)
+        let next = Chat.task("Tell me more", history: history.entries)
+        for name in apps {
+            #expect(!save.reply.contains(name) && !next.contains(name))
         }
     }
 

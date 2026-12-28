@@ -22,7 +22,11 @@ struct AssistantPage: View {
                         VStack(alignment: .leading, spacing: Look.Space.x8) {
                             Text("Try asking").font(Look.section).accessibilityAddTraits(.isHeader)
                             Text("“Open Calculator.”")
-                            Text("“What’s the shortcut for a screenshot?”")
+                            if model.assistant.selection == nil {
+                                Text("“Search my files for receipts.”")
+                            } else {
+                                Text("“What’s the shortcut for a screenshot?”")
+                            }
                         }
                         if !model.recent.isPrivate, model.recent.entries.contains(where: \.isAssistant) {
                             Button {
@@ -50,6 +54,8 @@ struct AssistantPage: View {
         Binding(get: { model.assistant.isOn }) { on in
             if !on {
                 model.assistant.pause()
+            } else if model.assistant.macCommandsPaused {
+                model.assistant.brain = .macCommands
             } else if let saved = model.assistant.pausedSelection {
                 resume(saved)
             } else {
@@ -67,7 +73,9 @@ struct AssistantPage: View {
 
     private func modelButton(compact: Bool) -> some View {
         let choice = model.assistant.selection ?? model.assistant.pausedSelection
-        let name = choice.map { model.providers.label(.assistant($0)) } ?? "Assistant settings"
+        let name =
+            choice.map { model.providers.label(.assistant($0)) }
+            ?? (model.assistant.brain == .macCommands ? "Mac commands" : "Assistant settings")
         return Button(action: settings) {
             PaperTrigger(open: false) {
                 HStack(spacing: Look.Space.x6) {
@@ -90,8 +98,9 @@ struct AssistantPage: View {
             Text("Ask Morse to do something on your Mac or show you how.").font(Look.reading)
             if let problem = model.providers.problem(for: .assistant) {
                 Text(problem).settingsNote()
-                Button("Review Assistant Settings…", action: settings).morseButton(primary: true)
-            } else if model.assistant.isOn {
+                Button("Review Assistant Settings…", action: settings).morseButton(primary: !model.assistant.isOn)
+            }
+            if model.assistant.isOn {
                 HStack(spacing: Look.Space.x12) {
                     Button("Open Chat") { model.openChat() }
                         .morseButton(primary: true)
@@ -104,13 +113,8 @@ struct AssistantPage: View {
                     .disabled(!model.canOpenChat || model.doing.session.phase.isRunning)
                     .help("Nothing said in a private chat is saved or remembered")
                 }
-            } else if model.assistant.pausedSelection == nil {
-                Text(
-                    model.providers.offersClaudeSetup
-                        ? "Use Claude, ChatGPT or an API key to get started."
-                        : "Use ChatGPT or an API key to get started."
-                )
-                .settingsNote()
+            } else if model.assistant.pausedSelection == nil, model.providers.problem(for: .assistant) == nil {
+                Text("Choose Mac commands to get started without an account.").settingsNote()
                 Button("Set Up Assistant…", action: settings).morseButton(primary: true)
             }
         }

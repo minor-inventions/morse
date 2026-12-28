@@ -15,7 +15,7 @@ struct SetupPermissions: View {
             SetupIntro(
                 title: computer ? "Use Morse with your Mac" : "Dictate with Morse",
                 detail: computer
-                    ? "Allow Morse to see and control your Mac for tasks you request."
+                    ? "Try opening an app without granting access. Allow these only for tasks that need them."
                     : "Speak a few words and Morse will type them where you’re working.")
             VStack(spacing: 0) {
                 ForEach(access.required, id: \.self) { page in
@@ -36,6 +36,7 @@ struct SetupPermissions: View {
                 if access.missing == nil {
                     Button("Try Morse", action: practice).buttonStyle(SetupAction())
                 } else {
+                    if computer { Button("Try Morse", action: practice).buttonStyle(SetupAction()) }
                     Button("Set up later") { model.setupOpen = false }
                         .buttonStyle(.plain).foregroundStyle(Look.windowHint)
                         .help("Return in Settings → Set up Morse")

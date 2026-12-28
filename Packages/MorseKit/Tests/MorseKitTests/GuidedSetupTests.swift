@@ -5,6 +5,15 @@ import Testing
 @testable import MorseDictation
 
 @Suite struct GuidedSetupTests {
+    @Test func calculatorPracticeNeedsNoGrants() {
+        var setup = Setup(mode: .computer)
+        setup.refresh(mic: .denied, accessibility: false, screen: false)
+        #expect(setup.nextPermission == .macPractice)
+        #expect(!setup.justCompleted && setup.missing == .accessibility)
+        setup.select(.dictation)
+        #expect(setup.nextPermission == .microphone)
+    }
+
     @Test func practiceOnlyAdvancesAfterALiveGrant() {
         var setup = Setup(mode: .computer)
         setup.refresh(mic: .notAsked, accessibility: false, screen: true)

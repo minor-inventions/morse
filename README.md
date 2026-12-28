@@ -68,9 +68,13 @@ pasting it into the new app.
 
 ## Ask Morse
 
-Choose a model in **Settings → Assistant** and review what it can see.
-Hold <kbd>Control</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd> for one request,
-or type in **Assistant → Open Chat**.
+In **Settings → Assistant**, choose **Use Mac commands**. Hold
+<kbd>Control</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd> and say “Open Calculator,”
+or type it in **Assistant → Open Chat**. Opening an app needs no account or
+screen recording. Typing works without microphone access.
+
+For questions, drawings and more complex tasks, choose an assistant model and
+review what it can see.
 
 > Draw a load balancer splitting 900 requests per second evenly across servers A, B and C.
 >

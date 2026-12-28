@@ -5,12 +5,21 @@ extension MacWorkspace {
     /// A fresh snapshot per search. The scan runs off the main actor, never in a
     /// background watcher. Regular running apps can also live outside Applications.
     public func installedApps() async -> [InstalledApp] {
+        await inventory(includeMetadata: true)
+    }
+
+    public func matchingApps(_ name: String) async -> [URL] {
+        await inventory(includeMetadata: false).filter { $0.matchesTarget(name) }.map(\.url)
+    }
+
+    private func inventory(includeMetadata: Bool) async -> [InstalledApp] {
         let running = await MainActor.run {
             NSWorkspace.shared.runningApplications.compactMap {
                 $0.activationPolicy == .regular ? $0.bundleURL : nil
             }
         }
-        return AppInventory.scan(in: AppInventory.roots, running: running)
+        return AppInventory.scan(
+            in: AppInventory.roots, running: running, includeMetadata: includeMetadata, keepCopies: !includeMetadata)
     }
 
     /// The names people say for the apps on this Mac, the most recently used last.
@@ -29,7 +38,9 @@ enum AppInventory {
 
     /// Descend into vendor subfolders, never into an application's embedded
     /// helpers, other packages or hidden folders. Prefer one copy per bundle ID.
-    static func scan(in folders: [URL], running: [URL], includeMetadata: Bool = true) -> [InstalledApp] {
+    static func scan(in folders: [URL], running: [URL], includeMetadata: Bool = true, keepCopies: Bool = false)
+        -> [InstalledApp]
+    {
         var seen: Set<String> = []
         var apps: [String: InstalledApp] = [:]
         func add(_ url: URL, running: Bool) {
@@ -37,7 +48,7 @@ enum AppInventory {
                 seen.insert(url.standardizedFileURL.path).inserted,
                 let app = read(url, running: running, includeMetadata: includeMetadata)
             else { return }
-            let key = app.bundleID?.lowercased() ?? url.path
+            let key = keepCopies ? url.path : (app.bundleID?.lowercased() ?? url.path)
             if let other = apps[key], !app.preferred(to: other) { return }
             apps[key] = app
         }

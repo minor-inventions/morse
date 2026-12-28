@@ -37,7 +37,7 @@ final class DoCoordinator {
     @ObservationIgnored let calendar = CalendarDesk()  // Asks for access only when a request first needs it.
     /// Background mode's driver, kept across requests (and stopped at quit) once made.
     @ObservationIgnored private var cua: CuaInput?
-    /// The request's planner and mode, settled when the key goes down.
+    /// Only set after the final words need a provider.
     @ObservationIgnored var planner: (any Planner)?
     let visuals = VisualSession(inspect: VisualReview.inspect)
     let canvas = VisualPanel()
@@ -198,6 +198,7 @@ final class DoCoordinator {
     /// The assistant's model or the decision model changed: a request under way stops, so
     /// nothing more goes where the user just turned off.
     func settingsChanged() {
+        planner = nil
         resetVisuals(chatStays: true)
         if model?.assistant.cloud == .claudeCLI { choices = nil }
         follow(take.drop())
@@ -238,37 +239,55 @@ final class DoCoordinator {
     func start(
         _ task: String, released: ContinuousClock.Instant, answering: Bool = false, fromChat: Bool = false,
         resolved: RequestRoute? = nil, question: String? = nil, followsUp: Bool = false,
-        fromReply: Bool = false, handing run: UUID? = nil
+        fromReply: Bool = false, handing run: UUID? = nil, command: AssistantRequest.MacCommand? = nil
     ) {
         refinement?.cancel()
-        guard let model, let planner else { return }
+        guard let model, model.assistant.isOn else { return }
         guide.end()
-        if !answering, resolved == nil {
-            _ = startVisual(task, fromChat: fromChat, model: model, planner: planner, released: released)
-            return
+        if resolved == nil {
+            guard answering else {
+                _ = routeInput(task, fromChat: fromChat, released: released)
+                return
+            }
+            if let refused = ready(model) {
+                _ = begin(.task, task, model: model, front: FrontApp.current())
+                return refuse(refused)
+            }
         }
         let decision = resolved
         let reviewing = decision?.route == AssistantIntent.review.rawValue
-        let sent = Self.singleRequest(
-            question ?? task, answering: answering, fromReply: fromReply, planner: planner,
-            history: model.recent.entries)
+        let sent: (text: String, local: Bool)
+        if let command {
+            sent = (task, command.keepsQueryPrivate)
+        } else if let planner {
+            sent = Self.singleRequest(
+                question ?? task, answering: answering, fromReply: fromReply, planner: planner,
+                history: model.recent.entries)
+        } else {
+            _ = begin(.task, task, model: model, front: FrontApp.current())
+            return refuse(Self.needsModel)
+        }
         guard
             let current = begin(
                 .task, task, model: model, front: FrontApp.current(), isLocal: sent.local, route: decision, handing: run
             )
         else { return }
         canvas.close()
-        if let refused = computerReady(model, input: !reviewing) { return refuse(refused) }
+        if let refused = computerReady(model, input: !reviewing, command: command) { return refuse(refused) }
         if fromChat && drive { model.closeChat(); model.chatFollowsRun = true }
         let input: any InputDriver
-        if drive {
+        if command != nil {
+            input = ControlsOnly(reachesBehind: !drive)
+        } else if drive {
             input = guide.input(for: session)
         } else {
             let background = cua ?? CuaInput()
             cua = background
             input = background
         }
-        let decider = DecisionModel.savedDecider(in: AppDefaults.shared, providers: model.providers)
+        let decider =
+            command?.usesSafetyDecision == false
+            ? nil : DecisionModel.savedDecider(in: AppDefaults.shared, providers: model.providers)
         let shortcuts = !answering && !reviewing
         let independent = (reviewing && !followsUp) || decision?.route == AssistantIntent.act.rawValue
         request?.note(startsTask: independent, run: current)
@@ -276,11 +295,13 @@ final class DoCoordinator {
         let opener = model.opener()
         let trace = liveTrace()
         let observer = MacObserver(watchWindows: !drive)
-        beginAssistantTrace(model, fromChat: fromChat, planner: planner)
-        let calendar = appCalendar
-        let gmail = appGmail
+        let activePlanner = command == nil ? planner : nil
+        beginAssistantTrace(model, fromChat: fromChat, planner: activePlanner)
+        let calendar = command == nil ? appCalendar : nil
+        let gmail = command == nil ? appGmail : nil
         let looksOnly = reviewing || CalendarQuestion.onlyAsks(question ?? task)
-        let report = presence.reporter(drive: drive)
+        let report: @Sendable (Activity) -> Void
+        if command == nil { report = presence.reporter(drive: drive) } else { report = { _ in } }
         session.start(task, released: released) { hooks in
             var executor = GatedExecutor.onMac(
                 input: input, decider: decider, opener: opener, confirm: hooks.confirm, say: hooks.say,
@@ -288,7 +309,7 @@ final class DoCoordinator {
                 calendar: calendar, gmail: gmail, activity: report)
             executor.answersOnly = looksOnly
             return AgentRun(
-                task: asked, said: task, planner: planner, observer: observer, executor: executor,
+                task: asked, said: task, planner: activePlanner, observer: observer, executor: executor,
                 turns: DoOptions.liveTurns, log: StepLog.standard, released: released, trace: trace,
                 quick: shortcuts, appSearch: model.appSearch(opener), richAnswer: fromChat,
                 apps: { [knownApps] in await knownApps.names() }, showFiles: model.fileLookup)
@@ -320,12 +341,16 @@ final class DoCoordinator {
         switch phase {
         case .idle: canvas.editing = nil
         case .finished:
-            if let offered = session.choices, let model, let newest = model.recent.entries.first {
+            if session.choices?.isEmpty == true, let model, model.chatFollowsRun {
+                model.chatOpen = true
+            } else if let offered = session.choices, !offered.isEmpty, let model,
+                let newest = model.recent.entries.first
+            {
                 // An answer button alone would send an instruction without its question.
                 offer(
                     Chat.Choices(
                         entry: newest.id, answers: offered,
-                        readOnly: model.assistant.cloud == .claudeCLI
+                        readOnly: model.assistant.connection == .claudeCLI
                             || newest.requestRoute?.route == AssistantIntent.review.rawValue), model: model)
             }
         case .stopped: canvas.stopTour()

@@ -1,5 +1,6 @@
 import Foundation
 import MorseModels
+import MorseShell
 import Synchronization
 import Testing
 
@@ -163,6 +164,26 @@ import Testing
         try await finished(session)
         #expect(executor.ran.withLock { $0.isEmpty })
         #expect(planner.asked.withLock { $0.map(\.corrections) } == [[], []])
+    }
+
+    @Test("A correction stops a local open and stays in the composer for explicit resubmission")
+    func localCorrection() async throws {
+        let session = AgentSession(clock: ManualClock())
+        let target = try #require(QuickCommand.target("open Calculator"))
+        let executor = Paused(.open(target))
+        session.start("open Calculator") { _ in
+            AgentRun(task: "open Calculator", planner: nil, observer: FixedObserver(), executor: executor)
+        }
+        try await executor.clock.waitForTimers()
+        let id = try #require(session.runningID)
+        var draft = Chat.Draft()
+        draft.edit("Use Calendar", during: id)
+        guard !session.reply(draft.text, to: id) else { Issue.record("Correction consumed"); return }
+        draft.tooLate()
+        #expect(draft.text == "Use Calendar" && draft.late && draft.destination == .newRequest)
+        #expect(session.runningID == nil)
+        #expect(executor.clock.waiting == 0)
+        #expect(executor.ran.withLock { $0.isEmpty })
     }
 
     @Test("A correction to a quick open carries forward, with no correction text in the timing log")

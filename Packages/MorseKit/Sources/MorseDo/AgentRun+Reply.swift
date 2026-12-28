@@ -31,7 +31,7 @@ extension AgentRun {
 
     /// `source`, until it says nothing for the planner's `patience`: a service can take the request, hold the line open and
     /// never answer (80 s seen). With `waiting` it's left alone, since some models only think that long.
-    func heard(_ source: AsyncThrowingStream<String, any Error>, waiting: Bool)
+    func heard(_ source: AsyncThrowingStream<String, any Error>, waiting: Bool, patience: Duration)
         -> AsyncThrowingStream<String, any Error>
     {
         guard !waiting else { return source }
@@ -46,7 +46,7 @@ extension AgentRun {
                 output.finish()
             } catch { output.finish(throwing: error) }
         }
-        let watching = Task { [patience = planner.patience] in
+        let watching = Task {
             while true {
                 let left = latest.withLock { $0 } + patience - .now
                 guard left > .zero else { return output.finish(throwing: Silent()) }

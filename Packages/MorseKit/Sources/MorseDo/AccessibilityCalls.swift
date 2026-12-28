@@ -57,6 +57,7 @@ struct AccessibilityCalls: Sendable {
         return (names as? [String])?.contains(action)
     }
     /// Whether a click at the point, in the app with this pid, would press something else.
+    var isOnTop: @Sendable (AXUIElement, CGPoint) async throws -> Bool = { try await ScreenReader.isOnTop($0, at: $1) }
     var covered: @Sendable (AXUIElement, CGPoint, Int32) -> Bool = { ScreenReader.covered($0, at: $1, pid: $2) }
     var menu: @Sendable (AXUIElement) -> AXUIElement? = { ScreenReader.openMenu(of: $0) }
     var options: @Sendable (AXUIElement) -> [(item: AXUIElement, name: String)] = { ScreenReader.options(of: $0) }
