@@ -30,8 +30,10 @@ known final state. A scripted pass establishes behavior against that fixture.
 
 ### Evidence so far
 
-All measurements here use fixtures. No live success rate or end-to-end
-speedup has been established.
+The [Mac pilot and proposed phases 7–12](research/computer-use.md) cover
+40 trials on disposable Chrome fixtures. Both builds passed 10/10 typed
+trials and 7/10 synthetic voice trials. Switching tabs accounted for every
+saved planner turn in the typed sample. Broader gains remain unmeasured.
 
 - **Shortcuts.** Direct searches, menu commands and browser navigation
   landed in `61c75a6`, `dfff24a` and `beb0d98`. Test the actual browser tab,
