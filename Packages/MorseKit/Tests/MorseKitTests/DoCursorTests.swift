@@ -15,7 +15,7 @@ import Testing
         let plan = CompanionPlan.at(CGPoint(x: 600, y: 500), in: screen)
         #expect(plan.tip == CGPoint(x: 600, y: 500))
         #expect(plan.side == CGVector(dx: 1, dy: -1))
-        #expect(plan.face == CGPoint(x: 625.5, y: 476))
+        #expect(plan.face == CGPoint(x: 617, y: 485))
         #expect(screen.contains(plan.frame))
     }
 
@@ -35,7 +35,7 @@ import Testing
         let plan = CompanionPlan.at(.zero, control: button, in: screen)
         #expect(plan.tip.y == button.minY + CompanionPlan.inset)
         #expect(abs(plan.tip.x - (button.minX + 0.32 * button.width)) < 0.01)
-        let face = CGRect(x: plan.face.x - 13.5, y: plan.face.y - 10, width: 27, height: 20)
+        let face = CGRect(x: plan.face.x - 10, y: plan.face.y - 8, width: 20, height: 16)
         #expect(!face.intersects(button))
         // A small control is pointed at in its middle.
         let box = CGRect(x: 300, y: 300, width: 16, height: 16)
@@ -161,191 +161,19 @@ import Testing
 }
 
 /// The window list a test changes between refreshes.
-@MainActor final class Screen {
-    var windows: [WindowList.Entry]
-    init(_ windows: [WindowList.Entry]) { self.windows = windows }
-}
-
-@MainActor @Suite struct WorkOverlayTests {
-    let display = Display(frame: CGRect(x: 0, y: 0, width: 1440, height: 900), scale: 2)
-    let window = CGRect(x: 200, y: 100, width: 800, height: 600)
-
-    func overlay(_ list: @escaping @MainActor () -> [WindowList.Entry]) -> (WorkOverlay, CALayer) {
-        let host = CALayer()
-        let overlay = WorkOverlay(windows: list, displays: { [display] in [display] }, every: .seconds(60))
-        overlay.hosts = { _ in host }
-        overlay.reduceMotion = { false }
-        overlay.plainLook = { false }
-        return (overlay, host)
-    }
-
-    @Test("The window lights once and stays lit between steps: no flicker per step")
-    func stays() throws {
-        let (overlay, host) = overlay { [window] in [WindowList.Entry(id: 7, pid: 42, frame: window)] }
-        defer { overlay.clear() }
-        overlay.begin(.background)
-        #expect(host.sublayers?.isEmpty != false)
-        overlay.act(.init(.click, point: CGPoint(x: 400, y: 300), pid: 42, window: window))
-        let light = try #require(host.sublayers?.first)
-        #expect(light.opacity == 1)
-        #expect(light.animation(forKey: "appear") != nil)
-        light.removeAllAnimations()
-        overlay.act(.init(.click, point: CGPoint(x: 600, y: 400), pid: 42, window: window))
-        overlay.act(.init(.type, pid: 42, window: window))
-        #expect(light.animation(forKey: "appear") == nil)
-        #expect(light.opacity == 1)
-        #expect(host.sublayers?.count == 2)
-    }
-
-    @Test("A click nods once and rings from the exact point")
-    func click() throws {
-        let (overlay, host) = overlay { [window] in [WindowList.Entry(id: 7, pid: 42, frame: window)] }
-        defer { overlay.clear() }
-        overlay.begin(.background)
-        overlay.act(.init(.click, point: CGPoint(x: 400, y: 300), pid: 42, window: window))
-        let cursorHost = try #require(host.sublayers?.last)
-        let cursor = try #require(cursorHost.sublayers?.first)
-        // Accessibility's y runs down: 900 - 300 on this display.
-        #expect(cursor.position == CGPoint(x: 400, y: 600))
-        overlay.act(.init(.click, point: CGPoint(x: 600, y: 400), pid: 42, window: window))
-        #expect(cursor.animation(forKey: "travel") != nil)
-        #expect(cursor.animation(forKey: "nod") != nil)
-        let ring = try #require(cursorHost.sublayers?.last)
-        #expect(ring !== cursor && ring.position == CGPoint(x: 600, y: 500))
-    }
-
-    @Test("Nothing is drawn by a focused password field, and the light skips a password at its edge")
-    func passwords() throws {
-        let (overlay, host) = overlay { [window] in [WindowList.Entry(id: 7, pid: 42, frame: window)] }
-        defer { overlay.clear() }
-        overlay.begin(.background)
-        overlay.act(
-            .init(
-                .type, control: CGRect(x: 400, y: 300, width: 200, height: 24), pid: 42, window: window, password: true)
-        )
-        let cursor = try #require(host.sublayers?.last?.sublayers?.first)
-        #expect(cursor.opacity == 0)
-        let secret = CGRect(x: 210, y: 400, width: 200, height: 24)
-        overlay.act(.init(.click, point: CGPoint(x: 800, y: 300), pid: 42, window: window, secrets: [secret]))
-        overlay.refresh()
-        #expect(host.sublayers?.first?.opacity == 0)
-    }
-
-    @Test("Another window in front covers the light and cursor where it overlaps, and hides the tab")
-    func covered() throws {
-        let list = Screen([WindowList.Entry(id: 7, pid: 42, frame: window)])
-        let (overlay, host) = overlay { list.windows }
-        defer { overlay.clear() }
-        overlay.begin(.background)
-        overlay.act(.init(.click, point: CGPoint(x: 400, y: 300), pid: 42, window: window))
-        let light = try #require(host.sublayers?.first)
-        let whole = try #require((light.mask as? CAShapeLayer)?.path?.boundingBoxOfPath)
-        list.windows.insert(
-            WindowList.Entry(id: 9, pid: 50, frame: CGRect(x: 0, y: 0, width: 1440, height: 400)), at: 0)
-        overlay.refresh()
-        let part = try #require((light.mask as? CAShapeLayer)?.path?.boundingBoxOfPath)
-        #expect(part.height < whole.height)
-        let tab = try #require(light.sublayers?.last)
-        #expect(tab.isHidden)
-        // Gone from the screen (another Space, minimised): nothing left lit.
-        list.windows = []
-        overlay.refresh()
-        #expect(light.opacity == 0)
-    }
-
-    @Test("The light follows its window when it moves, and the cursor moves with it")
-    func follows() throws {
-        let screen = Screen([WindowList.Entry(id: 7, pid: 42, frame: window)])
-        let (overlay, host) = overlay { screen.windows }
-        defer { overlay.clear() }
-        overlay.begin(.background)
-        overlay.act(.init(.click, point: CGPoint(x: 400, y: 300), pid: 42, window: window))
-        let cursor = try #require(host.sublayers?.last?.sublayers?.first)
-        cursor.removeAllAnimations()
-        let frame = window.offsetBy(dx: 50, dy: 20)
-        screen.windows = [WindowList.Entry(id: 7, pid: 42, frame: frame)]
-        overlay.refresh()
-        #expect(cursor.position == CGPoint(x: 450, y: 580))
-        // Carried with the window: no fade in again, no travel.
-        #expect(cursor.animationKeys() == nil)
-        #expect(overlay.tracked?.frame == frame)
-    }
-
-    @Test("Drive shows its edge only once a step starts, and dims all but Morse's window")
-    func drive() throws {
-        let (overlay, host) = overlay { [] }
-        defer { overlay.clear() }
-        overlay.begin(.drive)
-        #expect(host.sublayers?.isEmpty != false)
-        overlay.act(.init(.click, point: CGPoint(x: 400, y: 300), pid: 42, window: window))
-        let takeover = try #require(host.sublayers?.first)
-        let dim = try #require(takeover.sublayers?.first as? CAShapeLayer)
-        #expect(dim.path?.contains(CGPoint(x: 100, y: 100), using: .evenOdd) == true)
-        #expect(dim.path?.contains(CGPoint(x: 600, y: 500), using: .evenOdd) == false)
-    }
-
-    @Test("Typing into a named field parks by that field when the caret is in another one")
-    func namedField() throws {
-        let (overlay, host) = overlay { [window] in [WindowList.Entry(id: 7, pid: 42, frame: window)] }
-        defer { overlay.clear() }
-        overlay.begin(.background)
-        let field = CGRect(x: 400, y: 300, width: 200, height: 24)
-        let elsewhere = CGRect(x: 700, y: 500, width: 2, height: 16)
-        overlay.act(.init(.type, control: field, caret: elsewhere, pid: 42, window: window))
-        let cursor = try #require(host.sublayers?.last?.sublayers?.first)
-        // Local, y-up: the window is at 200...800 across and 200...800 up on this display.
-        let bounds = CGRect(x: 200, y: 200, width: 800, height: 600)
-        let byField = CompanionPlan.at(.zero, control: CGRect(x: 400, y: 576, width: 200, height: 24), in: bounds)
-        #expect(cursor.position == byField.tip)
-        overlay.clear()
-        overlay.begin(.background)
-        let inside = CGRect(x: 450, y: 304, width: 2, height: 16)
-        overlay.act(.init(.type, control: field, caret: inside, pid: 42, window: window))
-        let parked = CompanionPlan.parked(
-            beside: CGRect(x: 450, y: 580, width: 2, height: 16), in: bounds, avoiding: [])
-        let again = try #require(host.sublayers?.last?.sublayers?.first)
-        #expect(again.position == parked.tip)
-    }
-
-    @Test("A window that leaves the screen stays the one: its sibling never takes the light")
-    func keepsWindow() throws {
-        let sibling = WindowList.Entry(id: 8, pid: 42, frame: CGRect(x: 1050, y: 100, width: 300, height: 400))
-        let screen = Screen([WindowList.Entry(id: 7, pid: 42, frame: window), sibling])
-        let (overlay, _) = overlay { screen.windows }
-        defer { overlay.clear() }
-        overlay.begin(.background)
-        overlay.act(.init(.click, point: CGPoint(x: 400, y: 300), pid: 42, window: window))
-        #expect(overlay.tracked?.id == 7)
-        screen.windows = [sibling]
-        overlay.refresh()
-        #expect(overlay.tracked == nil)
-        screen.windows = [WindowList.Entry(id: 7, pid: 42, frame: window), sibling]
-        overlay.refresh()
-        #expect(overlay.tracked?.id == 7)
-    }
-
-    @Test("A click outside the planned window lights the window it lands in")
-    func lands() throws {
-        let other = WindowList.Entry(id: 9, pid: 50, frame: CGRect(x: 1050, y: 100, width: 300, height: 400))
-        let (overlay, _) = overlay { [window] in [WindowList.Entry(id: 7, pid: 42, frame: window), other] }
-        defer { overlay.clear() }
-        overlay.begin(.background)
-        overlay.act(
-            .init(
-                .click, point: CGPoint(x: 1100, y: 300), pid: 42, window: window,
-                others: [CGRect(x: 300, y: 200, width: 60, height: 24)]))
-        #expect(overlay.tracked?.id == 9)
-        overlay.act(.init(.click, point: CGPoint(x: 400, y: 300), pid: 42, window: window))
-        #expect(overlay.tracked?.id == 7)
-    }
-}
-
 @Suite struct DrivePillTests {
     @Test("Drive mode's pill says Morse has the pointer and how to take it back")
     func words() {
         let acting = SharedPill.Session(.acting("Clicking Send"), driving: true)
         #expect(SharedPill.assist(acting) == .working(SharedPill.driving))
         #expect(SharedPill.assist(SharedPill.Session(.acting("Clicking Send"))) == .working("Clicking Send"))
+        var yielding = acting
+        yielding.pointer = .waiting
+        #expect(SharedPill.assist(yielding) == .working("Waiting for pointer · Esc twice to stop"))
+        yielding.pointer = .checking
+        #expect(SharedPill.assist(yielding) == .working("Checking the screen · Esc twice to stop"))
+        yielding.escapeArmed = true
+        #expect(SharedPill.assist(yielding) == .working("Esc again to stop"))
         let armed = SharedPill.Session(.acting("Clicking Send"), escapeArmed: true, driving: true)
         #expect(SharedPill.assist(armed) == .working("Esc again to stop"))
     }

@@ -14,14 +14,17 @@ public enum SharedPill {
         public var escapeArmed: Bool
         /// Drive mode: Morse has the real pointer, and the pill says how to take it back.
         public var driving: Bool
+        public var pointer: AgentSession.Pointer?
 
         public init(
-            _ phase: AgentSession.Phase, said: String? = nil, escapeArmed: Bool = false, driving: Bool = false
+            _ phase: AgentSession.Phase, said: String? = nil, escapeArmed: Bool = false, driving: Bool = false,
+            pointer: AgentSession.Pointer? = nil
         ) {
             self.phase = phase
             self.said = said
             self.escapeArmed = escapeArmed
             self.driving = driving
+            self.pointer = pointer
         }
     }
 
@@ -56,11 +59,17 @@ public enum SharedPill {
     }
 
     /// What the pill says while Drive mode has the pointer, in place of each step.
-    public static let driving = "Morse has the pointer · move the mouse to take over"
+    public static let driving = "Morse has the pointer · Esc twice to stop"
 
     /// Nil while the session is idle.
     public static func assist(_ session: Session) -> Pill.Assist? {
         let stopping = "Esc again to stop"
+        if session.driving, session.phase.isRunning, !session.escapeArmed, let pointer = session.pointer {
+            switch pointer {
+            case .waiting: return .working("Waiting for pointer · Esc twice to stop")
+            case .checking: return .working("Checking the screen · Esc twice to stop")
+            }
+        }
         switch session.phase {
         case .idle:
             return nil

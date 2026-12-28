@@ -1,13 +1,14 @@
 import AppKit
 
-/// The lit window's parts and Drive's takeover, drawn by `WorkOverlay`.
+/// The lit window's parts and cursor, drawn by `WorkOverlay`.
 extension WorkOverlay {
     /// The parts of one lit window: drawn once, moved when the window moves.
     @MainActor final class Lit {
         let display: Display
         let light = CALayer()
-        /// A warm shape the size of the window and its edge, masked away: only its blurred
+        /// A silver shape the size of the window and its edge, masked away: only its blurred
         /// shadow shows, outside the window. Drawn once and cached, never animated.
+        let pixels: WindowLight?
         let glow = CAShapeLayer()
         let halo = CAShapeLayer()
         let edge = CAShapeLayer()
@@ -25,16 +26,17 @@ extension WorkOverlay {
 
         init(display: Display, style: MarkStyle, plain: Bool) {
             self.display = display
+            pixels = plain ? nil : WindowLight(scale: display.scale)
             tab = WorkOverlay.tab(style: style, scale: display.scale)
             cursor = CompanionCursor(style: style, scale: display.scale)
             for layer in [light, glow, halo, edge, tab, mask, cursorHost, cursorMask, cursor.root] as [CALayer] {
                 layer.actions = CompanionCursor.still
                 layer.contentsScale = display.scale
             }
-            glow.fillColor = style.ink
-            glow.shadowColor = style.glow.copy(alpha: 1)
-            glow.shadowOpacity = Float(style.glow.alpha)
-            glow.shadowRadius = 17
+            glow.fillColor = style.words
+            glow.shadowColor = style.words
+            glow.shadowOpacity = 0.68
+            glow.shadowRadius = 10
             glow.shadowOffset = .zero
             glow.shouldRasterize = true
             glow.rasterizationScale = display.scale
@@ -43,11 +45,12 @@ extension WorkOverlay {
             (glow.mask as? CAShapeLayer)?.fillRule = .evenOdd
             glow.isHidden = plain
             halo.fillColor = nil
-            halo.strokeColor = plain ? style.halo.copy(alpha: 1) : style.halo
+            halo.strokeColor = CGColor(gray: 0.12, alpha: plain ? 1 : 0.32)
             halo.lineWidth = WorkArea.halo
             edge.fillColor = nil
-            edge.strokeColor = style.ink
+            edge.strokeColor = style.words
             edge.lineWidth = WorkArea.line
+            if let pixels { light.addSublayer(pixels.root) }
             for layer in [glow, halo, edge, tab] { light.addSublayer(layer) }
             light.mask = mask
             cursorHost.mask = cursorMask
@@ -97,76 +100,5 @@ extension WorkOverlay {
             height: ceil(size.height))
         tab.addSublayer(label)
         return tab
-    }
-
-    // MARK: - Drive: the takeover
-
-    func showTakeover() {
-        let plain = plainLook()
-        for display in displays() {
-            guard let host = host(for: display) else { continue }
-            let layer = Self.takeover(
-                in: CGRect(origin: .zero, size: display.frame.size), style: style, scale: display.scale, plain: plain)
-            host.addSublayer(layer)
-            drive[display.frame] = layer
-            Self.appear(layer, reduced: reduceMotion())
-        }
-    }
-
-    /// The warm edge round the whole display with a still glow falling inwards, and a dim
-    /// layer (empty until Morse's window is known).
-    static func takeover(in bounds: CGRect, style: MarkStyle, scale: CGFloat, plain: Bool) -> CALayer {
-        let root = CALayer()
-        root.frame = bounds
-        let dim = CAShapeLayer()
-        dim.name = "dim"
-        dim.fillColor = style.dim
-        dim.fillRule = .evenOdd
-        root.addSublayer(dim)
-        if !plain {
-            let glow = CAShapeLayer()
-            let ring = CGMutablePath()
-            ring.addRect(bounds.insetBy(dx: -80, dy: -80))
-            ring.addRect(bounds)
-            glow.path = ring
-            glow.fillRule = .evenOdd
-            glow.fillColor = style.ink
-            glow.shadowColor = style.ink
-            glow.shadowOpacity = 0.45
-            glow.shadowRadius = 35
-            glow.shadowOffset = .zero
-            glow.shouldRasterize = true
-            glow.rasterizationScale = scale
-            root.addSublayer(glow)
-        }
-        let edge = CAShapeLayer()
-        edge.path = CGPath(rect: bounds.insetBy(dx: 1.5, dy: 1.5), transform: nil)
-        edge.fillColor = nil
-        edge.strokeColor = style.ink
-        edge.lineWidth = 3
-        root.addSublayer(edge)
-        for layer in [root, dim, edge] as [CALayer] {
-            layer.actions = CompanionCursor.still
-            layer.contentsScale = scale
-        }
-        return root
-    }
-
-    /// Other windows dim: everything on the displays but the window Morse works in.
-    func dimAround(_ window: CGRect) {
-        let all = displays()
-        for display in all {
-            guard let dim = drive[display.frame]?.sublayers?.first(where: { $0.name == "dim" }) as? CAShapeLayer
-            else { continue }
-            let bounds = CGRect(origin: .zero, size: display.frame.size)
-            let hole = ScreenGeometry.local(window, on: display, displays: all)
-            let path = CGMutablePath()
-            path.addRect(bounds)
-            if hole.intersects(bounds) { path.addPath(DrawnMark.roundedRect(hole, radius: WorkArea.corner)) }
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            dim.path = path
-            CATransaction.commit()
-        }
     }
 }

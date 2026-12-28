@@ -10,11 +10,6 @@ import MorseOverlay
 /// Esc clears it at once.
 @MainActor
 final class GuideMarks {
-    private let cursor = DriveCursor()
-    private var feedback: Task<Void, Never>? {
-        willSet { feedback?.cancel() }
-    }
-    private var cleared = ContinuousClock.now
     private let canvas = OverlayCanvas()
     private var stage: MarkStage?
     private var finishing = false
@@ -57,49 +52,14 @@ final class GuideMarks {
         stage.finish()
     }
 
-    /// Keep at most the newest drag sample while checking the front app.
-    /// The takeover monitor and event posting never wait for Accessibility.
-    func input(for session: AgentSession) -> DriveInput {
-        let (stream, sink) = AsyncStream<DriveFeedback>.makeStream(bufferingPolicy: .bufferingNewest(1))
-        feedback = Task { [weak self, weak session] in
-            guard let session else { return }
-            await DriveFeedback.listen(stream, session: session) { [weak self] sample in
-                guard let self else { return }
-                guard let sample, sample.posted > self.cleared, self.stage?.shown.isEmpty != false else {
-                    return self.cursor.clear()
-                }
-                switch sample.kind {
-                case .tap: self.cursor.show(at: sample.point, gesture: .tap)
-                case .drag: self.cursor.show(at: sample.point, gesture: .drag)
-                case .drop: self.cursor.show(at: sample.point, gesture: .drop)
-                }
-            }
-        }
-        return DriveInput { sink.yield($0) }
-    }
-
     func update(_ phase: AgentSession.Phase) {
         switch phase {
-        case .failed, .stopped, .listening: end()
-        case .confirming: clear()
-        case .idle:
-            // A Guide mark may still be lingering after its answer.
-            feedback = nil
-            cursor.clear()
+        case .failed, .stopped, .listening, .confirming: clear()
         default: break
         }
     }
 
-    func end() {
-        feedback = nil
-        clear()
-    }
-
-    /// The first Esc can lapse. Clear the drawing and any sample still awaiting
-    /// its privacy check, keeping the same listener for subsequent gestures.
     func clear() {
-        cleared = .now
-        cursor.clear()
         stage?.end()
         stage = nil
         owner = nil

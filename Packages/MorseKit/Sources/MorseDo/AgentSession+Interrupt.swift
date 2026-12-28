@@ -1,10 +1,46 @@
 import Foundation
 
 extension AgentSession {
+    /// Drive only. A review is already waiting for explicit approval.
+    public func pointerMoved() {
+        guard let id = runningID, acceptsCorrections, !isPaused, pendingReview == nil else { return }
+        quietUntil = clock.now + .milliseconds(650)
+        guard pointer != .waiting, let motion = replies?.moved() else { return }
+        quiet?.cancel()
+        quiet = Task { [weak self, clock] in
+            while let deadline = self?.quietUntil, clock.now < deadline {
+                do { try await clock.sleep(for: deadline - clock.now) } catch { return }
+            }
+            guard !Task.isCancelled, let self, runningID == id else { return }
+            if isPaused {
+                pointer = nil
+            } else {
+                pointer = .checking
+                phase = .thinking("Checking screen")
+            }
+            motion.resume()
+        }
+        tick?.cancel()
+        clearWait()
+        pointer = .waiting
+        phase = .acting("Waiting for pointer")
+    }
+
+    /// The user clicked or typed while Morse was acting: they have the Mac back.
+    public func takeOver() {
+        guard phase.isRunning else { return }
+        replies?.takeOver()
+        stop("You took over")
+    }
+
     /// Intercept only replies bound to a running computer task. Nil leaves ordinary routing alone.
     public func interrupt(_ text: String, to id: UUID) -> Bool? {
         guard runningID == id, let replies, acceptsCorrections || replies.isWorkflow else { return nil }
         let command = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if pointer != nil, command == "stop" || command == "cancel" {
+            stop()
+            return true
+        }
         if let pause {
             switch command {
             case "resume":

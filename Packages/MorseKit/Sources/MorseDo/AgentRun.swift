@@ -117,14 +117,17 @@ public struct AgentRun: Sendable {
         // If a reply races the last turn, either take it or tell the composer it was too late.
         while turn < turns || replies?.finishIfEmpty() == false {
             try Task.checkCancellation()
-            let resumed = try await replies?.waitForResume() == true
+            let manual = try await replies?.waitForResume() == true
+            let moved = try await replies?.waitForPointer() == true
+            let resumed = manual || moved
             if resumed {
                 acted = nil
                 before = nil
                 state.expecting = nil
                 state.performed = 0
                 state.memo.talked = false
-                state.keep("(User resumed. Check progress on the fresh screen. Never repeat an earlier action.)")
+                let reason = moved ? "Pointer moved." : "User resumed."
+                state.keep("(\(reason) Check progress on the fresh screen. Never repeat an earlier action.)")
                 await state.session?.close()
                 state.session = (planner as? any SessionPlanner)?.openSession()
             }
@@ -141,13 +144,23 @@ public struct AgentRun: Sendable {
             let observation = looked
             try Task.checkCancellation()
             let took = State.ms(state.clock.now - looking)
-            if resumed, !state.interruption.resume(on: observation) {
+            if moved,
+                observation.resumeWindow == nil || observation.front != nil || observation.picture == nil
+                    || observation.partial
+            {
+                return .asked("I lost sight of the target. Can you check progress?", choices: [])
+            }
+            if resumed, !state.interruption.resume(on: observation, allowFirst: moved && !manual) {
+                if moved {
+                    return .asked("I couldn’t verify the window or last action. What’s left to do?", choices: [])
+                }
                 return .done("I couldn’t verify the window or an earlier action. Check progress before trying again.")
             }
             if replies?.paused == true {
                 turn -= 1
                 continue
             }
+            replies?.pointerTarget = moved ? observation.resumeWindow : nil
             state.interruption.observed(observation)
             if let before { state.compare(before, observation) }
             state.record(.observe, took: took) { [turn] in .observed(observation, turn: turn, at: $0, took: took) }
@@ -180,6 +193,7 @@ public struct AgentRun: Sendable {
                 (state.performed, state.memo.talked) = (0, false)
             }
             state.firstRequest = turn == 1 && !resumed && corrections.isEmpty && state.steps.isEmpty
+            if state.firstRequest, let ending = try await state.directEdit(on: observation) { return ending }
             replies?.beginPlanning()
             let request = try await state.request(
                 observation, planner: planner, corrections: corrections, lookingUp: &lookedUp)
@@ -288,6 +302,11 @@ public struct AgentRun: Sendable {
                 if AgentCommand.meant(text) { tally.stale = tally.stale ?? "a step before it couldn't be read" }
                 return .next
             case .command(let command, let text):
+                // Releasing a held button can commit a drop even if the destination changed.
+                if case .drag = command, RunReplies.current?.pointerYielded == true {
+                    guard RunReplies.current?.finishIfEmpty() != false else { return .lookAgain }
+                    return .asked("I paused before dragging. Can you check the destination and ask again?", [])
+                }
                 if interruption.repeats(command) {
                     guard RunReplies.current?.finishIfEmpty() != false else { return .lookAgain }
                     return .asked("That could repeat an earlier step. What’s left to do?", [])

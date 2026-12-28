@@ -93,6 +93,8 @@ struct FakeWindows: WindowFinder {
     var windows = [CuaWindowRef(pid: 42, id: 1, bounds: CGRect(x: 0, y: 0, width: 2000, height: 1000))]
     /// Above the ordinary windows: menus, the Dock, panels.
     var above: [CuaWindowRef] = []
+    var clickThrough = false
+    func passesInput(_ window: CuaWindowRef) async -> Bool { clickThrough }
 
     func window(at point: CGPoint) -> CuaWindowRef? { windows.first { $0.bounds.contains(point) } }
     func topmost(at point: CGPoint) -> CuaWindowRef? {
