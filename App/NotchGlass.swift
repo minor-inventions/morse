@@ -67,8 +67,8 @@ nonisolated struct NotchForm: Equatable, Sendable {
         case .assistant(.confirming): self = words(Self.cardWidth, 40)
         case .copied:
             self.init(
-                width: Self.cardWidth, height: top + 90, corner: 36, solid: top + 32, floor: LitLens.floor,
-                bend: LitLens.bend, shoulder: 13)
+                width: Self.cardWidth, height: top + 90, corner: Look.Radius.xl, solid: top + 32,
+                floor: LitLens.floor, bend: LitLens.bend, shoulder: 13)
         case .chat(let pill):
             // Black behind every word. The glass rises behind the field, which is solid, or starts below
             // the last row while a run has none.
