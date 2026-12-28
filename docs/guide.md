@@ -1006,7 +1006,10 @@ load in a window Morse hasn't acted in yet ends with the settle too. It reads on
 those signs, never the page itself, and counts only signs that weren't there at the last look,
 so a page that always looks busy doesn't hold anything up. A page still loading after 10 s is
 looked at as it is, and the planner is told it was still loading. Each request has a budget of
-20 turns. When the planner waits for a page that's still loading, the wait ends as soon as the
+20 turns. If Morse sees the same pictures and controls twice in a row while repeating
+a short sequence of clicks, button presses, navigation keys or scrolls, it asks what to
+try instead before starting a third pass. A correction resets that check.
+When the planner waits for a page that's still loading, the wait ends as soon as the
 screen changes and holds still; the time it gives is only the longest it can take. In Background mode, Morse can watch the front window briefly
 between steps and the next look. It compares small grayscale images of that window locally and stops
 watching before taking the next display picture. When you switch apps or the window moves
