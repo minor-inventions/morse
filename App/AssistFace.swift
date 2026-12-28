@@ -55,13 +55,15 @@ private struct Strip: View {
     var body: some View {
         HStack(spacing: AssistInset.gap) {
             leading
-            Text(text)
-                .font(Look.bodyMedium)
-                // What's heard grows at its end: keep the newest words.
-                .truncationMode(lead == .listening ? .head : .tail)
-                // Always one line: the chat has the whole of a failure.
-                .lineLimit(1)
-                .contentTransition(.opacity)
+            SpareWidth {
+                Text(text)
+                    .font(Look.bodyMedium)
+                    // What's heard grows at its end: keep the newest words.
+                    .truncationMode(lead == .listening ? .head : .tail)
+                    // Always one line: the chat has the whole of a failure.
+                    .lineLimit(1)
+                    .contentTransition(.opacity)
+            }
             PillCompanion(expression: expression)
         }
         .padding(.horizontal, AssistInset.text)
@@ -98,6 +100,19 @@ private struct Strip: View {
         case .working: "Morse is working: \(text)"
         case .done, .failed, .stopped: text
         }
+    }
+}
+
+/// A point more than one line asks for: between two whole-point neighbours, rounding could take the fraction
+/// it needs and cut the last word.
+private struct SpareWidth: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews[0].sizeThatFits(proposal)
+        return CGSize(width: min(size.width.rounded(.up) + 1, proposal.width ?? .infinity), height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 

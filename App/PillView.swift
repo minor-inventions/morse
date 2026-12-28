@@ -185,7 +185,7 @@ private struct PillFace: View {
                 .frame(width: Look.Voice.listening.width, height: Look.Voice.listening.height)
         case .dots:
             HStack(spacing: 8) {
-                WorkingDots().foregroundStyle(Look.capsuleInk)
+                WorkingDots()
                 if case .cleaning(let provider) = pill {
                     Text(Pill.cleaningMessage(provider: provider))
                         .font(Look.callout)
@@ -196,8 +196,7 @@ private struct PillFace: View {
                 }
                 PillCompanion(expression: .thinking, reduceOverride: model.reduceOverride)
             }
-            .padding(.horizontal, PillInset.text)
-            .frame(height: 30)
+            .padding(.horizontal, PillInset.text).frame(height: 30).foregroundStyle(Look.capsuleInk)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(pill == .working ? "Morse is working" : cleaningLabel(pill))
         case .copied:

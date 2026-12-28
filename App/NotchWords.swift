@@ -182,7 +182,8 @@ extension AgentsList {
 
         var body: some View {
             SwiftUI.Button(action: model.click) {
-                HStack(spacing: 0) {
+                // The list brings the notch's 24 pt sides: take half back, so the row keeps 12 pt gaps.
+                HStack(spacing: -Look.Space.x12) {
                     MorseDot(waiting: true)
                     AgentsList(model: model, ink: Look.capsuleInk).frame(width: NotchForm.agentsWidth)
                     DesktopCompanion(state: .awake, reduced: model.reduceOverride, greets: true)

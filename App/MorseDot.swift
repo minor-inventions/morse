@@ -62,10 +62,13 @@ struct MorseRow<Words: View>: View {
 
     var body: some View {
         let reduced = model.reduceOverride ?? reduceMotion
+        let slow = PillPanel.slowdown
         let start: CGFloat = opens && !apart && !reduced ? 40 : 0
         HStack(spacing: spacing) {
             MorseDot().offset(x: start)
-            words
+            // Once the two are clear of them: he never crosses the words.
+            words.opacity(start == 0 ? 1 : 0)
+                .animation(.easeOut(duration: 0.12 * slow).delay(0.07 * slow), value: start)
             DesktopCompanion(state: .awake, reduced: model.reduceOverride, greets: opens).offset(x: -start)
         }
         .onAppear { withAnimation(model.motion.shape?.animation) { apart = true } }
