@@ -203,11 +203,10 @@ public actor ParakeetSpeech: SpeechToText {
         // The preflight is a text check: the word checker only runs when
         // something Parakeet wrote looks like a listed word.
         if let check = await check(for: words), let timings = result.tokenTimings, !timings.isEmpty,
-            check.hasCandidates(text: text, tokenTimings: timings),
-            let rescored = await check.session.rescore(text: text, tokenTimings: timings, audioSamples: audio),
-            rescored.wasModified, Self.keepsMatches(from: text, in: rescored.text, words: words)
+            let corrected = await check.corrected(text: text, tokenTimings: timings, audio: audio),
+            Self.keepsMatches(from: text, in: corrected, words: words)
         {
-            text = rescored.text
+            text = corrected
         }
         return Transcript.clean(text)
     }
