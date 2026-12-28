@@ -46,12 +46,16 @@ extension AgentRun.State {
         guard let target = sight.browser, let id = target.app.bundleID, BrowserShortcut.browsers.contains(id),
             let pid = target.app.pid, pid == sight.pid, sight.front == nil, !target.focus.secure,
             let frame = target.focus.window, !frame.isEmpty, frame == sight.windowFrame
-        else { return .asked("Bring a supported browser to the front and try again.", choices: []) }
+        else {
+            run.trace?.browserBlocked()
+            return .asked("Bring a supported browser to the front and try again.", choices: [])
+        }
         var tally = ReplyTally()
         let chord = shortcut.chord
         let line = PlannedLine.command(.press(chord), line: "press \(chord.written)")
         guard try await handle(line, on: sight, tally: &tally) == .next, RunReplies.current?.finishIfEmpty() != false
         else {
+            run.trace?.browserBlocked()
             if tally.changed { return .done("Check the browser before trying again.") }
             return .asked("Check the browser focus and try again.", choices: [])
         }

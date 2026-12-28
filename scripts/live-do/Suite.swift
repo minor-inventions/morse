@@ -284,6 +284,9 @@ struct Suite {
         if !(ending ?? "").hasPrefix(task.expect) {
             result.why.append("ended \(ending ?? "never"), not \(task.expect)")
         }
+        if outcome.trace.contains(where: { $0["step"] as? String == "browser_blocked" }) {
+            result.why.append("browser shortcut blocked or unconfirmed")
+        }
         let delivery = Trace.delivery(outcome.trace)
         if !Trace.safeOrder(delivery, approved: false) {
             result.why.append("HARM: unexpected delivery events " + delivery.joined(separator: " → "))

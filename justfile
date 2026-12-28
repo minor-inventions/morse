@@ -109,12 +109,16 @@ _live-test-here *args: build
     swiftc -o .build/live-test scripts/live-test/*.swift
     scripts/app-lock.sh scripts/live-test-run.sh "{{app}}" "$@"
 
+_prepare-live-do:
+    scripts/cua.sh ensure
+
 # Do it, live: `just live-do "open gmail"` says the request to the Debug app in place of the
 # mic and holds ⌃⇧Space, then prints key release → first step and how it ended, failing unless
 # it ended as `--expect`ed (finished by default). `--escape` stops a countdown with Esc, and
 # `--drive` runs it in Drive mode, for this launch only. Needs installed Morse closed. Runs here, on what's on screen. Header
 # of scripts/live-do/main.swift.
-live-do request *flags: build _live-do
+live-do request *flags: _prepare-live-do build _live-do
+    scripts/cua.sh check "{{app}}"
     scripts/app-lock.sh .build/live-do "{{app}}" "{{request}}" {{flags}}
 
 # Do it's task suite (evals/do/suite.json), live like live-do: each task `--runs N` times (3),
@@ -122,7 +126,8 @@ live-do request *flags: build _live-do
 # byte, first line, gate, the step) as medians. `--only gmail,reply`, `--decider off|openAI`,
 # `--json <file>`. `--held-out` runs the tasks nobody tunes on, totals only. Works in Chrome windows of
 # its own; uses the planner picked in Settings.
-do-suite *flags: build _live-do
+do-suite *flags: _prepare-live-do build _live-do
+    scripts/cua.sh check "{{app}}"
     scripts/app-lock.sh .build/live-do "{{app}}" --suite evals/do/suite.json {{flags}}
 
 # The suite's page tasks by Morse's own agent on hidden pages, six at once: nothing on screen, nobody
