@@ -127,6 +127,7 @@ public struct MacObserver: Observer {
             controls: look.controls, words: look.words, partial: look.partial, gaps: gaps,
             handles: look.controls.isEmpty ? nil : handles)
         sight.page = signs
+        sight.resumeWindow = candidate
         if let candidate, !candidate.isPrivate, candidate.bounds == windowFrame,
             candidate.pid == front?.pid, frame?.display.contains(candidate.bounds) == true
         {

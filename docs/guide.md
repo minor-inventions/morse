@@ -714,6 +714,21 @@ Click a numeric column heading to compare values with bars when the values share
 Code and example output come from the model. Displaying a code block never runs it.
 Morse asks before opening a web link in a formatted answer.
 
+**Pause a planned task.** In Background mode, once Morse has looked at the
+window and started planning, type **pause** in the running task’s message field.
+An action already underway can finish. Morse drops the rest of the plan and any
+pending approval, closes the window preview and waits without taking more looks.
+Type **status** for a local count of completed screen actions. Other requests
+stay in the field while paused. Type **stop** to discard the paused task.
+
+Type **resume** to take a fresh look and plan from the steps already taken.
+Morse checks the app, process, window number, title and bounds. A changed or
+unidentifiable window or an uncertain input ends the task. This check can’t
+distinguish two pages with the same title in the same window. Morse asks before
+repeating a kind of action it already took, even if the next click or edit
+might be different. A new send needs a new review. Pause works only in the
+current session. Quitting loses the paused task. Normal chat history still applies.
+
 **Reply while Morse works.** In Background mode the message field stays open. While
 the card is open, Morse asks apps it opens along the way to stay in the background.
 A direct command like “Open Gmail” still brings the app forward. Click the working pill to open the card. If you click away,

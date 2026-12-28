@@ -7,6 +7,8 @@ final class RunReplies: Sendable {
 
     private struct State {
         var pending: [String] = []
+        var planning = false
+        var pause: RunPause?
         var closed = false
         var stopped = false
         var attempted: String?
@@ -18,7 +20,7 @@ final class RunReplies: Sendable {
     /// The attempt and a stop race under the same lock. Only one can win.
     func claimAttempt(app: String) -> Bool {
         state.withLock {
-            guard !$0.stopped, $0.attempted == nil, $0.pending.isEmpty else { return false }
+            guard !$0.stopped, $0.attempted == nil, $0.pending.isEmpty, $0.pause == nil else { return false }
             $0.attempted = app
             return true
         }
@@ -31,7 +33,29 @@ final class RunReplies: Sendable {
         }
     }
 
-    var pending: Bool { state.withLock { !$0.pending.isEmpty } }
+    var paused: Bool { state.withLock { $0.pause != nil } }
+    var pending: Bool { state.withLock { !$0.pending.isEmpty || $0.pause != nil } }
+
+    func beginPlanning() { state.withLock { $0.planning = true } }
+
+    func pause() -> RunPause? {
+        let pause = RunPause()
+        let accepted = state.withLock { state in
+            guard state.planning, !state.closed, !state.stopped, state.pause == nil else { return false }
+            state.pause = pause
+            return true
+        }
+        guard accepted else { return nil }
+        stopListening()
+        return pause
+    }
+
+    func waitForResume() async throws -> Bool {
+        guard let pause = state.withLock({ $0.pause }) else { return false }
+        try await pause.wait()
+        state.withLock { $0.pause = nil }
+        return true
+    }
 
     func submit(_ text: String) -> Bool {
         let (accepted, reading) = state.withLock { state -> (Bool, Task<Void, Never>?) in
@@ -62,7 +86,7 @@ final class RunReplies: Sendable {
         }
         let interrupt = state.withLock {
             $0.reading = reading
-            return !$0.pending.isEmpty
+            return !$0.pending.isEmpty || $0.pause != nil
         }
         if interrupt { reading.cancel() }
         return stream
@@ -92,7 +116,7 @@ final class RunReplies: Sendable {
     /// composer keeps the draft. Never acknowledge a reply after committing to finish.
     func finishIfEmpty() -> Bool {
         state.withLock {
-            guard $0.pending.isEmpty else { return false }
+            guard $0.pending.isEmpty, $0.pause == nil else { return false }
             $0.closed = true
             return true
         }

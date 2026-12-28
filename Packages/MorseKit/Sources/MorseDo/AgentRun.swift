@@ -112,15 +112,38 @@ public struct AgentRun: Sendable {
         // If a reply races the last turn, either take it or tell the composer it was too late.
         while turn < turns || replies?.finishIfEmpty() == false {
             try Task.checkCancellation()
+            let resumed = try await replies?.waitForResume() == true
+            if resumed {
+                acted = nil
+                before = nil
+                state.expecting = nil
+                state.performed = 0
+                state.memo.talked = false
+                state.keep("(User resumed. Check progress on the fresh screen. Never repeat an earlier action.)")
+                await state.session?.close()
+                state.session = (planner as? any SessionPlanner)?.openSession()
+            }
             turn += 1
             state.turn = turn
             let stillLoading = try await state.settled(after: acted, observer)
+            if replies?.paused == true {
+                turn -= 1
+                continue
+            }
             let looking = state.clock.now
             var looked = try await observer.observe()
             looked.stillLoading = stillLoading
             let observation = looked
             try Task.checkCancellation()
             let took = State.ms(state.clock.now - looking)
+            if resumed, !state.interruption.resume(on: observation) {
+                return .done("I couldn’t verify the window or an earlier action. Check progress before trying again.")
+            }
+            if replies?.paused == true {
+                turn -= 1
+                continue
+            }
+            state.interruption.observed(observation)
             if let before { state.compare(before, observation) }
             state.record(.observe, took: took) { [turn] in .observed(observation, turn: turn, at: $0, took: took) }
             let executor = self.executor
@@ -144,6 +167,7 @@ public struct AgentRun: Sendable {
                 // An earlier step alone cannot satisfy a later request.
                 (state.performed, state.memo.talked) = (0, false)
             }
+            replies?.beginPlanning()
             let request = try await state.request(
                 observation, planner: planner, corrections: corrections, lookingUp: &lookedUp)
             let reply = try await read(request, planner: planner, on: observation, state: &state)
@@ -155,7 +179,7 @@ public struct AgentRun: Sendable {
             // A correction or refusal abandons the stream. Never reuse its tail on a fresh look.
             if reply.outcome == .lookAgain, let planner = planner as? any SessionPlanner {
                 await state.session?.close()
-                state.session = planner.openSession()
+                state.session = replies?.paused == true ? nil : planner.openSession()
             }
             state.record(.reply) { [turn] in .replyEnded(turn: turn, at: $0) }
             let tally = reply.tally
@@ -196,70 +220,10 @@ public struct AgentRun: Sendable {
         return .outOfTurns
     }
 
-    /// Run each whole line as it arrives. Never run the partial last line of a cut reply.
-    private func read(_ request: PlannerTurn, planner: any Planner, on observation: Sight, state: inout State)
-        async throws -> Reply
-    {
-        let turn = state.turn
-        state.record(.request) { .requested(turn: turn, at: $0) }
-        var lines = CommandStream(richAnswer: richAnswer)
-        var started = false
-        var lined = false
-        var tally = ReplyTally()
-        var outcome = Outcome.next
-        // The provider's counts arrive with the reply (OpenAI's only once it completes).
-        let (request, counts) = CacheCounts.attach(to: request)
-        defer { counts.get().map(state.markTokens) }
-        // Only the reply's own errors can be a cut-off: a step's error always ends the run.
-        let source =
-            state.session?.plan(request)
-            ?? heard(planner.plan(request), waiting: state.waits, patience: planner.patience)
-        let replies = RunReplies.current
-        var reply = (replies?.listen(source) ?? source).makeAsyncIterator()
-        defer { replies?.stopListening() }
-        reading: while true {
-            let next: String?
-            do { next = try await reply.next() } catch let error where state.session == nil && Self.cutOff(error) {
-                if error is Silent { state.waits = true }
-                return Reply(outcome: outcome, tally: tally, cut: error)
-            }
-            try Task.checkCancellation()
-            if replies?.pending == true { return Reply(outcome: .lookAgain, tally: tally) }
-            guard let text = next else { break }
-            tally.text += text.utf8.count
-            // Leaving the reply's loop ends its stream, which cancels the request.
-            guard tally.text <= AgentRun.mostText else { throw AgentError.runaway }
-            if !started {
-                started = true
-                state.record(.firstToken) { .firstText(turn: turn, at: $0) }
-            }
-            for line in lines.feed(text) {
-                if !lined {
-                    lined = true
-                    state.mark(.firstLine)
-                }
-                outcome = try await state.handle(line, on: observation, tally: &tally)
-                if outcome != .next { break reading }
-            }
-        }
-        // The planner said its reply is complete: a last line without a newline counts.
-        if outcome == .next {
-            for line in lines.finish() {
-                if !lined {
-                    lined = true
-                    state.mark(.firstLine)
-                }
-                outcome = try await state.handle(line, on: observation, tally: &tally)
-                if outcome != .next { break }
-            }
-        }
-        return Reply(outcome: outcome, tally: tally, cut: nil)
-    }
-
     /// The run's clock, steps and log as it goes.
     struct State {
         let run: AgentRun
-        fileprivate var session: (any PlannerSession)?
+        var session: (any PlannerSession)?
         let report: @Sendable (Event) -> Void
         let clock = ContinuousClock()
         let started: ContinuousClock.Instant
@@ -270,6 +234,7 @@ public struct AgentRun: Sendable {
         var steps: [String] = []
         /// Commands that ran since the latest user message.
         var performed = 0
+        var interruption = ResumeGuard()
         var memo = Memo()
         /// A reply took longer than the planner's `patience`: the ones after it may take as long as they need.
         var waits = false
@@ -335,6 +300,10 @@ public struct AgentRun: Sendable {
                 if AgentCommand.meant(text) { tally.stale = tally.stale ?? "a step before it couldn't be read" }
                 return .next
             case .command(let command, let text):
+                if interruption.repeats(command) {
+                    guard RunReplies.current?.finishIfEmpty() != false else { return .lookAgain }
+                    return .asked("That could repeat an earlier step. What’s left to do?", [])
+                }
                 tally.commands += 1
                 if let reason = tally.held(command) {
                     expect(command, line: text, on: observation)
@@ -370,9 +339,11 @@ public struct AgentRun: Sendable {
                     record(.command, verb: command.verb, took: took, at: finished) {
                         .ran(command, line: text, effect: effect, at: $0)
                     }
+                    interruption.record(command)
                     remember(PlannerPrompt.step(text, command, observation, run.executor) + readout)
                     if run.executor.isLive, case .open(let target) = command { await run.observer.follow(target) }
                 } catch let refusal as StepRefusal {
+                    if refusal.inputPosted { interruption.record(command, uncertain: true) }
                     marks(gate, verb: command.verb)
                     record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
                     remember(text + " (refused: \(refusal.reason))")
