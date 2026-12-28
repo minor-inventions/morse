@@ -37,7 +37,10 @@ private final class Looks: Observer {
     func unverifiedThenNew() async throws {
         let observer = Looks()
         let reports = Mutex<[LookAhead.Outcome]>([])
-        let early = LookAhead(observer) { outcome in reports.withLock { $0.append(outcome) } }
+        let start = ContinuousClock.now
+        let early = LookAhead(observer, started: start, now: { start }) { outcome in
+            reports.withLock { $0.append(outcome) }
+        }
         // The look started before anyone asked for it.
         while observer.count.withLock({ $0 }) == 0 { await Task.yield() }
         #expect(try await early.observe().window == "look 2")
@@ -110,7 +113,10 @@ private final class Looks: Observer {
             func observe() async throws -> Sight { sight }
         }
         let reports = Mutex<[LookAhead.Outcome]>([])
-        let early = LookAhead(Stable(sight: sight)) { outcome in reports.withLock { $0.append(outcome) } }
+        let start = ContinuousClock.now
+        let early = LookAhead(Stable(sight: sight), started: start, now: { start }) { outcome in
+            reports.withLock { $0.append(outcome) }
+        }
         #expect(try await early.observe().picture == sight.picture)
         early.cancel()
         #expect(reports.withLock { $0 } == [.reused])

@@ -16,6 +16,7 @@ public final class LookAhead: Observer {
         var claimed = false
     }
     private let first: Mutex<Pending?>
+    private let now: @Sendable () -> ContinuousClock.Instant
     private let report: @Sendable (Outcome) -> Void
 
     public convenience init(
@@ -25,10 +26,14 @@ public final class LookAhead: Observer {
         self.init(observer, started: clock.now, report: report)
     }
 
-    init(_ observer: any Observer, started: ContinuousClock.Instant, report: @escaping @Sendable (Outcome) -> Void) {
+    init(
+        _ observer: any Observer, started: ContinuousClock.Instant,
+        now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }, report: @escaping @Sendable (Outcome) -> Void
+    ) {
         self.observer = observer
         self.report = report
         self.started = started
+        self.now = now
         first = Mutex(Pending(task: Task { try await observer.observe() }))
     }
 
@@ -53,7 +58,7 @@ public final class LookAhead: Observer {
             first.withLock { $0 = nil }
             report(outcome)
         }
-        if ContinuousClock.now - started >= Self.freshest { early.cancel() }
+        if now() - started >= Self.freshest { early.cancel() }
         let result = await withTaskCancellationHandler {
             await early.result
         } onCancel: {
@@ -66,7 +71,7 @@ public final class LookAhead: Observer {
         try checkActive()
         try await observer.check()
         try checkActive()
-        if ContinuousClock.now - started >= Self.freshest {
+        if now() - started >= Self.freshest {
             outcome = .expired
         } else if case .success(let previous) = result {
             if Self.matches(previous, current) {
