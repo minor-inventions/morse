@@ -41,10 +41,14 @@ final class NotchPanel {
 
     /// At rest there's something to show only while he's out.
     func place(_ housing: PillHousing) {
-        let rests = face(on: housing) == .resting && !housing.out
+        let idle = face(on: housing) == .resting, rests = idle && !housing.out
         if rests { hide() } else { closing?.cancel() }
-        // On screen before he changes: what changes in a hidden window is just there, not sliding out.
-        if !rests, !window.isVisible { window.orderFrontRegardless() }
+        if !rests, !window.isVisible {
+            // Tucked away on the right screen, then shown, before he comes out: what changes in a hidden
+            // window is just there, not sliding.
+            prepare(idle ? housing.presented(fullScreen: false, out: false) : housing)
+            window.orderFrontRegardless()
+        }
         prepare(housing)
         if !rests { isShown = true }
     }
