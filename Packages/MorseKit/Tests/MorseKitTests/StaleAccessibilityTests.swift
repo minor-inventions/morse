@@ -170,7 +170,7 @@ import Testing
         #expect(background.posted == ["focus"])
     }
 
-    @Test("After a set that may have landed, the run waits for the screen and tells the planner")
+    @Test("After a set that may have landed, a correction stops the run after one fresh look")
     func planner() async throws {
         let app = FakeApp(setting: .ignored, .reply, during: .value)
         let planner = ScriptedPlanner { turn in
@@ -181,10 +181,9 @@ import Testing
         }
         let run = AgentRun(task: "Subject Lunch", planner: planner, observer: app, executor: app.executor)
         let ending = try await RunReplies.$current.withValue(RunReplies()) { try await run.run { _ in } }
-        #expect(ending == .done(nil))
+        #expect(ending == .done("An earlier action may have happened. Check before trying again."))
         #expect(app.posted == ["set Lunch"])
         #expect(app.calls([.look, .settle]) == [.look, .settle, .look])
-        let told = try #require(planner.asked.withLock { $0.last })
-        #expect(told.text.contains(Self.held) && told.corrections == ["not yet"])
+        #expect(planner.asked.withLock { $0.count } == 1)
     }
 }
