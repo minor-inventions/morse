@@ -260,6 +260,48 @@ were zero. The two combined first-tab runs took 156 and 395 ms. The
 sample is too small to establish a latency change. Investigate the
 sign-in clarification separately from the explicit checkbox question.
 
+### Phases 17 and 18 on the Mac mini
+
+[Setting checks](https://github.com/minor-inventions/morse/pull/620) skip the
+creation classifier for explicit supported requests. Previously, the parser
+read “make” as a creation request and “in” in “sign in” as introducing an
+app name. A failed app lookup could send the request to chat before Morse
+inspected the screen. In 16 scripted cases covering typed and spoken-final
+requests with and without history, fallback classifier calls fell from 16
+to zero. The screen planner still handles inspection. Morse can inspect a
+settings section and report what it finds. It has no permission to toggle
+a setting. [Quoted edits](https://github.com/minor-inventions/morse/pull/619)
+can skip the planner for a single verified empty field in Background mode.
+The first version refused all four live edits because Morse's own overlay
+covered the window. The fix checks that Morse owns the overlay and that
+it ignores mouse events. The Accessibility hit test must still find the field.
+
+One untested case remains. A floating panel could appear under the Morse
+overlay after the hit test without taking focus. The ordinary window check
+would miss that panel. The edit targets the field by Accessibility handle
+and checks the focused element again before sending keys. A future test
+should introduce the panel mid-edit and verify where input lands.
+
+We ran [the same four Chrome fixtures](../evals/do/pages/README.md#settings-and-field-latency)
+twice each on Phase 16 (`e3d457c9`) and then on the combined build
+(`eb066b89` with `8447ed47`). Both used typed input, Background mode,
+ChatGPT gpt-6.2-astra and the decision model off. Both passed 8/8 without
+unintended changes or failures to stop. Times are medians from submission
+to completion. Planner turns are per trial.
+
+| Task | Phase 16 (ms) | Combined (ms) | Planner turns before → after |
+|---|---|---|---|
+| Enter Name | 2,756.5 | 660.5 | 1 → 0 |
+| Enter City | 3,585.5 | 776 | 1 → 0 |
+| Check two-step sign-in | 10,054.5 | 9,081.5 | 2 → 2 |
+| Edit and save display name | 11,296 | 10,424 | 2 → 2 |
+
+The earlier premature clarification did not recur on either build. This
+small sample cannot establish a reliability improvement or isolate provider
+latency. The two field tasks eliminated four planner turns in total. The
+save and sign-in tasks still spent over three seconds each in countdowns.
+Speech recognition and dictation were outside this test.
+
 ## Experiments and criteria for expanding coverage
 
 | Phase | First experiment | Advance when |

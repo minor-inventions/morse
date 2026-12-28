@@ -78,6 +78,14 @@ func option(_ flag: String) -> String? {
 }
 let wait = option("--wait").flatMap(Int.init) ?? 90
 let suitePath = option("--suite")
+let background = args.contains("--background")
+if background {
+    guard suitePath != nil, !drive, !args.contains("--pages") else {
+        print("--background requires a live suite without --drive.")
+        exit(2)
+    }
+    args.removeAll { $0 == "--background" }
+}
 let runs = option("--runs").flatMap(Int.init) ?? 3
 let only = option("--only").map { Set($0.split(separator: ",").map(String.init)) }
 let decider = option("--decider")
@@ -106,14 +114,14 @@ guard AXIsProcessTrusted() else {
 if let suitePath {
     guard args.count == 1 else {
         print(
-            "usage: live-do <Morse.app> --suite <file> [--runs N] [--only IDS] [--decider NAME] [--effort LEVEL] [--drive] "
+            "usage: live-do <Morse.app> --suite <file> [--runs N] [--only IDS] [--decider NAME] [--effort LEVEL] [--drive | --background] "
                 + "[--screen-only] [--typed --only IDS] [--held-out] [--json FILE]")
         exit(2)
     }
     let suite = Suite(path: suitePath, app: args[0], typed: typed, wait: wait)
     exit(
         suite.run(
-            runs: max(1, runs), only: only, held: heldOut, decider: decider, effort: effort, drive: drive,
+            runs: max(1, runs), only: only, held: heldOut, decider: decider, effort: effort, drive: background ? false : (drive ? true : nil),
             screenOnly: screenOnly,
             json: jsonPath)
             ? 0 : 1)
