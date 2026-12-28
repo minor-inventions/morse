@@ -1,9 +1,9 @@
-import CoreGraphics
-import MorseContext
+import ApplicationServices
 import MorseDecide
 import Synchronization
 import Testing
 
+@testable import MorseContext
 @testable import MorseDo
 
 /// A background form with real command parsing and gating. Only the two field handles
@@ -14,10 +14,12 @@ private final class Form: InputDriver, ControlActing, TargetReader {
     let values = Mutex<[Int: String]>([:])
     let writes = Mutex<[Int]>([])
     let drop: Int?
+    let unreadable = Mutex(false)
     let loseFocus = Mutex(false)
 
     init(drop: Int? = nil) { self.drop = drop }
 
+    func isOnTop(_ number: Int, in observation: Sight) async throws -> Bool { true }
     func focus(_ number: Int, in observation: Sight) async throws { focused.withLock { $0 = number } }
     func focus(pid: Int32) async -> ScreenReader.Hit? { nil }
     func hit(at point: CGPoint) async -> ScreenReader.Hit? { nil }
@@ -37,7 +39,8 @@ private final class Form: InputDriver, ControlActing, TargetReader {
         !loseFocus.withLock { $0 } && focused.withLock { $0 } == number && values.withLock { $0[number] == nil }
     }
     func holds(_ number: Int, _ text: String, in observation: Sight) async throws -> Bool {
-        values.withLock { $0[number, default: ""] == text }
+        if unreadable.withLock({ $0 }) { throw StepRefusal("No AX value") }
+        return values.withLock { $0[number, default: ""] == text }
     }
 
     func press(_ number: Int, in observation: Sight) async throws -> Bool { throw StepRefusal("press") }
@@ -53,6 +56,74 @@ private final class Form: InputDriver, ControlActing, TargetReader {
 }
 
 @Suite struct FieldBatchTests {
+    private enum Change: CaseIterable {
+        case none, occupied, whitespace, unreadable, duplicate, replaced, lostFocus, lostWrite, covered, background,
+            switched, clickThrough, interactive, foreign
+    }
+
+    private struct Page: Observer {
+        let form: Form
+        let change: Change
+
+        func observe() async throws -> Sight { sight(fresh: false) }
+        func observeControls() async throws -> Sight { sight(fresh: true) }
+
+        private func sight(fresh: Bool) -> Sight {
+            let handles = AppControls.Handles { _ in true }
+            let element = AXUIElementCreateApplication(fresh && change == .replaced ? 900002 : 900001)
+            handles.keep(element, as: 1, pid: 42)
+            // The AX summary omits empty strings. Only the raw read distinguishes them.
+            let field = AppControl(
+                number: 1, role: "text field", label: "City", value: form.values.withLock { $0[1] },
+                frame: CGRect(x: 10, y: 10, width: 100, height: 30))
+            return Sight(
+                app: "Test", pid: 42, windowFrame: FakeWindows().windows[0].bounds,
+                controls: fresh && change == .duplicate ? [field, field] : [field], handles: handles)
+        }
+    }
+
+    @Test(arguments: Change.allCases)
+    private func directEdit(_ change: Change) async throws {
+        let form = Form(drop: change == .lostWrite ? 1 : nil)
+        form.unreadable.withLock { $0 = change == .unreadable }
+        form.loseFocus.withLock { $0 = change == .lostFocus }
+        if change == .occupied || change == .whitespace {
+            form.values.withLock { $0[1] = change == .occupied ? "Existing" : " " }
+        }
+        var windows = FakeWindows()
+        if [.clickThrough, .interactive, .foreign].contains(change) {
+            let pid: Int32 = change == .foreign ? 43 : getpid()
+            windows.above = [CuaWindowRef(pid: pid, id: 2, bounds: windows.windows[0].bounds, isPrivate: true)]
+            windows.clickThrough = change != .interactive
+        }
+        if change == .covered {
+            windows.above = [CuaWindowRef(pid: 43, id: 2, bounds: windows.windows[0].bounds)]
+        }
+        let mac = MacExecutor(
+            input: form, controls: form, windows: windows, targets: form,
+            front: {
+                let switched = change == .switched && form.focused.withLock { $0 } != 0
+                return change == .background || switched ? 43 : 42
+            },
+            prompted: { false }, say: { _ in })
+        let gate = SafetyGate(decisions: Decisions(model: nil), targets: form)
+        let executor = GatedExecutor(mac, gate: gate, confirm: { _ in false })
+        let planner = ScriptedPlanner(pieces: ["type #1 \"NY 12\"\ndone\n"])
+        let run = AgentRun(
+            task: #"Set the City field to "NY 12""#, planner: planner, observer: Page(form: form, change: change),
+            executor: executor, turns: 3)
+        let ending = try await run.run { _ in }
+        #expect(planner.asked.withLock { $0.isEmpty })
+        let succeeds = change == .none || change == .clickThrough
+        #expect(form.writes.withLock { $0 } == (succeeds || change == .lostWrite ? [1] : []))
+        if succeeds {
+            #expect(ending == .done("Entered the text."))
+            #expect(form.values.withLock { $0[1] } == "NY 12")
+        } else {
+            guard case .asked = ending else { Issue.record("False success"); return }
+        }
+    }
+
     @Test func blankField() throws {
         #expect(try AccessibilityControls.isBlank("\n "))
         #expect(try AccessibilityControls.isBlank(""))
