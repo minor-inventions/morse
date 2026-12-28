@@ -263,7 +263,12 @@ sign-in clarification separately from the explicit checkbox question.
 ### Phases 17 and 18 on the Mac mini
 
 [Setting checks](https://github.com/minor-inventions/morse/pull/620) skip the
-creation classifier for explicit supported requests. Morse can inspect a
+creation classifier for explicit supported requests. Previously, the parser
+read “make” as a creation request and “in” in “sign in” as introducing an
+app name. A failed app lookup could send the request to chat before Morse
+inspected the screen. In 16 scripted cases covering typed and spoken-final
+requests with and without history, fallback classifier calls fell from 16
+to zero. The screen planner still handles inspection. Morse can inspect a
 settings section and report what it finds. It has no permission to toggle
 a setting. [Quoted edits](https://github.com/minor-inventions/morse/pull/619)
 can skip the planner for a single verified empty field in Background mode.
