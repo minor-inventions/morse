@@ -1604,7 +1604,13 @@ Morse goes online for these purposes:
   the search page the planner picks otherwise (its instructions point it to Google).
 - For OpenRouter, Morse fetches public model and endpoint lists without a key, request
   or screen when you load models and when preparing to use a model. It reuses public routing
-  information for up to a minute. Cleanup applies the same routing rules to OpenRouter’s
+  information for up to a minute. With OpenRouter chosen for cleanup, Morse asks for these lists
+  once a dictation has been recording for a second, unless it still has them. That
+  happens before it knows whether your words need cleanup, so OpenRouter can see your IP address and
+  roughly when you were dictating even if no text follows or you then cancel. Quick taps and dictations
+  under a second skip this early request, as do ones where Morse finds a password field or secure input, practice and
+  replies to a running task. For a dictation, other cleanup providers are contacted only when there is
+  text to clean. Cleanup applies the same routing rules to OpenRouter’s
   global, EU and US addresses under Other, and keeps the chosen address for the transcript.
   If discovery takes more than half a second,
   Cleanup keeps the original transcript and sends no words. OpenRouter forwards each request to an
