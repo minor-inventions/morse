@@ -562,6 +562,8 @@ selected. If Morse can’t identify the target, give its full name in a new comm
 With Safari, Google Chrome, Firefox, Microsoft Edge or Brave in front, say
 “Next tab”, “Previous tab” or “Open the find bar”. Morse uses Accessibility
 to check the browser and its focus before sending ⌃Tab, ⌃⇧Tab or ⌘F.
+If a new Chrome window hasn’t exposed its focused control yet, Morse asks Chrome
+to make it available through Accessibility and briefly rechecks the same window.
 These requests need no screenshot or assistant model. If focus changes or Morse
 can’t verify it, bring the browser to the front and try again. The Find command
 opens the bar and leaves the search text to you.
@@ -635,7 +637,10 @@ many HDMI screens, you set on the device.
 **Asking how.** Ask how to do something ("how do I share this?", "where's the export
 button?") and Morse shows you instead of doing it: it circles, points at, highlights or draws
 an arrow to what to use on screen, one mark at a time, and answers in a sentence or two in the
-pill and the chat. It clicks, types and presses nothing. The mark follows its window and goes
+pill and the chat. It clicks, types and presses nothing. Before marking a control identified
+through Accessibility, Morse checks again and skips it if it detects that the control moved,
+closed, changed its name or is covered, or you switched apps. A spot picked from the picture
+has no control to recheck. The mark follows its window and goes
 when you switch apps, a password comes up, the window changes size, or 3 seconds after the
 answer leaves the pill; Esc or a new request clears it at once.
 
@@ -713,6 +718,21 @@ saved in the chat.
 Click a numeric column heading to compare values with bars when the values share a unit.
 Code and example output come from the model. Displaying a code block never runs it.
 Morse asks before opening a web link in a formatted answer.
+
+**Pause a planned task.** In Background mode, once Morse has looked at the
+window and started planning, type **pause** in the running task’s message field.
+An action already underway can finish. Morse drops the rest of the plan and any
+pending approval, closes the window preview and waits without taking more looks.
+Type **status** for a local count of completed screen actions. Other requests
+stay in the field while paused. Type **stop** to discard the paused task.
+
+Type **resume** to take a fresh look and plan from the steps already taken.
+Morse checks the app, process, window number, title and bounds. A changed or
+unidentifiable window or an uncertain input ends the task. This check can’t
+distinguish two pages with the same title in the same window. Morse asks before
+repeating a kind of action it already took, even if the next click or edit
+might be different. A new send needs a new review. Pause works only in the
+current session. Quitting loses the paused task. Normal chat history still applies.
 
 **Reply while Morse works.** In Background mode the message field stays open. While
 the card is open, Morse asks apps it opens along the way to stay in the background.
@@ -1006,7 +1026,10 @@ load in a window Morse hasn't acted in yet ends with the settle too. It reads on
 those signs, never the page itself, and counts only signs that weren't there at the last look,
 so a page that always looks busy doesn't hold anything up. A page still loading after 10 s is
 looked at as it is, and the planner is told it was still loading. Each request has a budget of
-20 turns. When the planner waits for a page that's still loading, the wait ends as soon as the
+20 turns. If Morse sees the same pictures and controls twice in a row while repeating
+a short sequence of clicks, button presses, navigation keys or scrolls, it asks what to
+try instead before starting a third pass. A correction resets that check.
+When the planner waits for a page that's still loading, the wait ends as soon as the
 screen changes and holds still; the time it gives is only the longest it can take. In Background mode, Morse can watch the front window briefly
 between steps and the next look. It compares small grayscale images of that window locally and stops
 watching before taking the next display picture. When you switch apps or the window moves
@@ -1071,7 +1094,13 @@ clarification. “Press Return” and multi-step instructions still need a plann
 The same safety checks apply. Naming Send can’t replace reviewing the draft and
 positively approving it.
 
-**Opening apps.** “Open Claude Code” opens a blank Code composer in Claude Desktop.
+**Opening apps.** If you change your mind while holding the Do it shortcut, repeat
+“open” after “actually” or “no”. Say “Open Safari, actually open Notes” or “Open Mail,
+no, open Calculator” and only the second app opens, even with **Use Mac commands**.
+This works for common built-in Mac apps. Typed requests, dictation and answers to
+review prompts keep your original words.
+
+“Open Claude Code” opens a blank Code composer in Claude Desktop.
 “Open Claude Code in my browser” opens the website. For names like ChatGPT and Outlook,
 Morse prefers the installed app and uses the website if the app is missing. Say “the
 Outlook app” to rule out the website. These commands work without EmbeddingGemma 2.
@@ -1183,7 +1212,10 @@ opening a downloaded app), Morse holds its next click or key. If the prompt is s
 after about 5 seconds, or it's a password prompt already up when Morse looks at the screen,
 the task stops: answer it, then ask again. After typing, Morse checks the field that has focus when
 Accessibility can read it (never a password field): if what it typed is missing, it stops and
-looks again before its next step.
+looks again before its next step. If an app doesn't confirm a step, Morse warns the
+planner that some or all of it may have happened and asks it to check before
+repeating it. If only the focus or selection could have changed, Morse tells the
+planner that no text was entered.
 
 In Background mode, Morse can fill several empty fields in one planner reply when
 it can already see them and knows every value. For plain text entered by field number,
@@ -1193,8 +1225,10 @@ looks again. When those verified edits are the only steps left, Morse can finish
 immediately. After a click, key press or selection the planner chose, it gets another look
 before Morse accepts a completion command, unless the planner said which words the result
 would show (such as "saved"): then Morse looks itself and finishes without asking the planner
-again when the window's title or a control newly shows them, never as part of a failure
-message ("not saved"). Otherwise the planner gets the look. Morse asks the planner to retry a reversible
+again when the title or a control shows a new, clear match such as “All changes saved.”
+“Unsaved,” “Saved searches” and pending messages don’t count. If Morse detects a different
+app or window, the page is still loading, or the match is unclear, the planner gets the look.
+Morse asks the planner to retry a reversible
 draft selection once if it clearly had no effect, and to ask for help if a retry could
 commit a change. The planner can still misread the result.
 

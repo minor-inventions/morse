@@ -367,7 +367,7 @@ final class DoCoordinator {
         }
         refresh()
         guide.update(phase)
-        presence.update(phase)
+        presence.update(phase, paused: session.isPaused)
         if phase.isRunning, drive { takeover.watch() } else { takeover.stop() }
         logTimings(phase)
     }

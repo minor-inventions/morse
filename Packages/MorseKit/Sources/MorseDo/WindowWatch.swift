@@ -17,7 +17,7 @@ final class WindowWatch: NSObject, SCStreamOutput, SCStreamDelegate, Sendable {
     private var latest: Glance? { state.withLock { $0.stopped ? nil : $0.last } }
 
     /// A selection panel can sit above TextEdit's focused document at the same window level.
-    /// Only for settling, match the unique window at the focused Accessibility frame.
+    /// For settling and resume, match the unique window at the focused Accessibility frame.
     static func focused(
         pid: Int32, frame: CGRect, among windows: [CuaWindowRef] = MacWindows().ordinary
     ) -> CuaWindowRef? {
@@ -31,7 +31,7 @@ final class WindowWatch: NSObject, SCStreamOutput, SCStreamDelegate, Sendable {
     ) async -> Bool {
         guard !Task.isCancelled, !target.isPrivate, target.pid == seen.pid, ScreenFrame.isAllowed,
             seen.frame != nil, seen.geometry?.display.contains(target.bounds) == true,
-            (try? await observer.check()) != nil,
+            (try? await observer.checkGlance()) != nil,
             let available = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
             !Task.isCancelled, ContinuousClock.now - start < Settle.longest,
             let window = available.windows.first(where: {
@@ -134,7 +134,7 @@ final class WindowWatch: NSObject, SCStreamOutput, SCStreamDelegate, Sendable {
     }
 
     private static func current(_ target: CuaWindowRef, _ observer: MacObserver) async -> Bool {
-        guard (try? await observer.check()) != nil, await FrontApp.current()?.pid == target.pid,
+        guard (try? await observer.checkGlance()) != nil, await FrontApp.current()?.pid == target.pid,
             ScreenReader.windowFrame(pid: target.pid) == target.bounds
         else { return false }
         // ScreenCaptureKit can put another layer-zero window above the one it captures.

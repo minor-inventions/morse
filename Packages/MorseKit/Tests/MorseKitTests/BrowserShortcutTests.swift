@@ -47,11 +47,14 @@ import Testing
             return false
         }
         let commands = Mutex<[AgentCommand]>([])
+        let folder = TestFolder()
+        let trace = LiveTrace(url: try folder.write("browser.jsonl"))
         let result = try await AgentRun(
-            task: text, planner: planner, observer: Browser(sight: first), executor: executor
+            task: text, planner: planner, observer: Browser(sight: first), executor: executor, trace: trace
         ).run { event in
             if case .ran(let command, _, _, _) = event { commands.withLock { $0.append(command) } }
         }
+        #expect(trace.load().contains { $0.step == "browser_blocked" } == (expected == nil))
         #expect(planner.asked.withLock { $0.isEmpty })
         #expect(commands.withLock { $0 } == (expected.map { [AgentCommand.press($0)] } ?? []))
         #expect(posts.withLock { $0 } == (expected == nil ? [] : [7, 7]))

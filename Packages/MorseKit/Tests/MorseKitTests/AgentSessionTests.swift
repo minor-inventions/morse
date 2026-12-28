@@ -113,18 +113,35 @@ private struct NoPosting: InputDriver {
         #expect(!phases.contains { if case .acting = $0 { true } else { false } })
     }
 
+    // Guide rechecks the button against the front app before drawing.
+    private func guideScreen(_ button: AppControl) -> Sight {
+        var screen = FakeApp.sight()
+        screen.app = "Mail"
+        screen.picture = sessionSight.picture
+        screen.controls = [button]
+        return screen
+    }
+
+    private func guideExecutor(_ button: AppControl, _ hooks: AgentSession.Hooks) -> MacExecutor {
+        let calls = AccessibilityCalls(
+            frame: { _ in button.frame }, label: { _ in button.label }, covered: { _, _, _ in false })
+        return MacExecutor(
+            input: NoPosting(), controls: AccessibilityControls(calls: calls), front: { 42 },
+            say: hooks.say, show: hooks.show)
+    }
+
     @Test("Chat follows speech, the next action and speech again, while bare done keeps the last words")
     func latestAction() async throws {
         let session = AgentSession(clock: ManualClock())
         let label = "Send this message from the shared account"
         let button = AppControl(number: 3, role: "button", label: label, value: nil, frame: send.frame)
-        let screen = Sight(app: "Mail", picture: sessionSight.picture, controls: [button])
+        let screen = guideScreen(button)
         let (lines, planner) = AsyncThrowingStream<String, any Error>.makeStream()
         defer { planner.finish() }
         session.start("where is Send") { hooks in
             AgentRun(
                 task: "where is Send", planner: ScriptedPlanner { _ in lines }, observer: FixedObserver(screen),
-                executor: MacExecutor(input: NoPosting(), say: hooks.say), turns: 1)
+                executor: guideExecutor(button, hooks), turns: 1)
         }
         planner.yield("say \"Looking\"\n")
         try await awaitSession({ session.said == "Looking" }, "first caption")
@@ -160,11 +177,11 @@ private struct NoPosting: InputDriver {
         session.onChange = { phases.append($0) }
         session.start("how do I send this", released: clock.now) { hooks in
             let gate = SafetyGate(decisions: Decisions(model: nil), targets: MacTargets())
-            let live = MacExecutor(input: NoPosting(), say: hooks.say, show: hooks.show)
+            let live = guideExecutor(send, hooks)
             return AgentRun(
                 task: "how do I send this",
                 planner: ScriptedPlanner(pieces: ["circle #3\n", "done \"Click Send, circled.\"\n"]),
-                observer: FixedObserver(sessionSight),
+                observer: FixedObserver(guideScreen(send)),
                 executor: GatedExecutor(live, gate: gate, confirm: hooks.confirm),
                 turns: 1)
         }

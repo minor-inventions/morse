@@ -31,6 +31,7 @@ extension AgentSession {
             default: .step(full)
             }
         onStep?(preview, progress)
+        if isPaused { return }
         if case .confirming = phase { return }
         chatProgress = progress
         phase = .acting(preview)

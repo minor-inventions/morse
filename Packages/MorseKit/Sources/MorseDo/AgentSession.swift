@@ -14,12 +14,12 @@ public final class AgentSession {
         didSet { if phase != oldValue { onChange?(phase) } }
     }
     /// The planner's latest `say`, shown under the step.
-    public private(set) var said: String?
+    public internal(set) var said: String?
     public internal(set) var chatProgress: ChatProgress?
     @ObservationIgnored private var waitNotice: Task<Void, Never>?
     public private(set) var waitingForResponse = false
 
-    private func clearWait() {
+    func clearWait() {
         waitNotice?.cancel()
         waitNotice = nil
         waitingForResponse = false
@@ -58,14 +58,17 @@ public final class AgentSession {
     private var ending: Task<Void, Never>?
     private var disarm: Task<Void, Never>?
     /// The countdown's current second, and whether the action button cut it short.
-    private var tick: Task<Void, any Error>?
+    var tick: Task<Void, any Error>?
     private var hurried = false
     @ObservationIgnored var reviewWait: ReviewWait?
     private var escaped: ContinuousClock.Instant?
     /// Each run's id, so a late event from a stopped run changes nothing.
     private var current = UUID()
-    private var replies: RunReplies?
-    private var acceptsCorrections = false
+    var replies: RunReplies?
+    var pause: RunPause?
+    public var isPaused: Bool { pause != nil }
+    var actions = 0
+    var acceptsCorrections = false
 
     /// Bind the draft to the run it was started in, including while dictation finishes.
     public var runningID: UUID? { phase.isRunning && stoppingID == nil ? current : nil }
@@ -87,24 +90,6 @@ public final class AgentSession {
             stoppingID = nil
             end(.stopped("Stopped"))
         }
-        return true
-    }
-
-    /// False if the task finished or was replaced. Keep the draft in that case.
-    public func reply(_ text: String, to id: UUID) -> Bool {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, runningID == id, let replies else { return false }
-        guard acceptsCorrections else {
-            stop("Stopped. Send your correction as a new request.")
-            return false
-        }
-        guard replies.submit(text) else { return false }
-        tick?.cancel()
-        reviewWait?.timer.cancel()
-        clearWait()
-        chatProgress = nil
-        said = nil
-        phase = .thinking(text)
         return true
     }
 
@@ -183,6 +168,7 @@ public final class AgentSession {
                     guard let self, current == id else { continue }
                     switch event {
                     case .requested:
+                        guard !isPaused else { continue }
                         clearWait()
                         waitNotice = Task { [weak self, responseClock] in
                             try? await responseClock.sleep(for: .seconds(3))
@@ -192,11 +178,12 @@ public final class AgentSession {
                     case .firstText, .replyEnded: clearWait()
                     case .observed(let seen, _, _, _): observation = seen
                     case .ran(.say(let words), _, _, _):
-                        if !words.allSatisfy(\.isWhitespace) { chatProgress = .caption(words) }
+                        if !isPaused, !words.allSatisfy(\.isWhitespace) { chatProgress = .caption(words) }
                     case .ran(let command, _, _, _):
                         if firstAction == nil, Self.acts(command) { firstAction = clock.now - released }
                         if case .done = command { continue }
                         if case .ask = command { continue }
+                        if Self.acts(command) { actions += 1 }
                         completed(command, on: observation)
                     default: break
                     }
@@ -280,6 +267,8 @@ public final class AgentSession {
     }
 
     private func stopRun() {
+        pause = nil
+        actions = 0
         stoppingID = nil
         current = UUID()
         if let app = replies?.stop() { onDeliveryAttempt?(app) }
@@ -298,13 +287,13 @@ public final class AgentSession {
     }
 
     private func heard(_ text: String, run: UUID) {
-        guard current == run else { return }
+        guard current == run, !isPaused else { return }
         said = text
     }
 
     /// A mark from a run that's been stopped or replaced is never drawn.
     private func shown(_ pointing: Pointing, run: UUID) {
-        guard current == run, phase.isRunning else { return }
+        guard current == run, phase.isRunning, !isPaused else { return }
         onShow?(pointing)
     }
 
@@ -356,6 +345,7 @@ public final class AgentSession {
     private func finish(_ result: Result<AgentRun.Ending, any Error>, run: UUID) {
         guard current == run else { return }
         work = nil
+        pause = nil
         if let app = replies?.attempted { onDeliveryAttempt?(app) }
         replies = nil
         if case .failure(let error) = result { failure = Self.kind(error) }

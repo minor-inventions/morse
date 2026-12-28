@@ -1,0 +1,140 @@
+# Computer use in Morse
+
+A good run ends with the requested change, leaves everything else alone and tells
+the user what Morse could verify. Start with reliability. A faster wrong click
+costs the user time.
+
+This tracks user-initiated **Do it** work under [Scope](../SCOPE.md). Dictation
+remains the priority. Merging code does not lift the assistant release hold.
+[ADR 92](adr/0092-apps-are-driven-through-their-own-interfaces-bef.md) explains
+why Morse uses an app's own interface first.
+
+## Work tracker
+
+Started 2026-12-27 against [main at 61310801](https://github.com/minor-inventions/morse/commit/61310801).
+Follow the PR links for current checks and merge status. When a change lands,
+add its evidence here. Mark it verified on a Mac only after a live run with a
+known final state. A scripted pass establishes behavior against that fixture.
+
+| ID | User outcome | Implementation or owner | Evidence to collect |
+|---|---|---|---|
+| 1A | Search three named sites directly | [#584](https://github.com/minor-inventions/morse/pull/584) | Correct origin and decoded query, zero planner calls |
+| 1B | Open only the final app after a spoken correction | [#585](https://github.com/minor-inventions/morse/pull/585) | One open, no change to dictation or review replies |
+| 1C | Press a named command in a closed menu | [#586](https://github.com/minor-inventions/morse/pull/586) | Reject duplicate, disabled and changed targets. No retry after timeout |
+| 1D | Move between tabs or open Find | [#587](https://github.com/minor-inventions/morse/pull/587) | Verify the active browser before dispatch. Check the selected tab or Find field afterward in the live fixture |
+| R1 | Avoid typing the same text again on a later turn | [#589](https://github.com/minor-inventions/morse/pull/589) | Count actual writes to the same field and a different field |
+| R2 | Prevent a false completion report | [#591](https://github.com/minor-inventions/morse/pull/591) | Reject misleading text and preserve a valid one-call completion |
+| R3 | Catch regressions across turns | [#590](https://github.com/minor-inventions/morse/pull/590) | Count dispatched actions and planner turns against synthetic state |
+| R4 | Break cycles without blocking useful repetition | [#592](https://github.com/minor-inventions/morse/pull/592) | Stop a stalled A → B → A → B cycle. Repeated Next with new rows still works |
+| R5 | Recover from the right failure | [#593](https://github.com/minor-inventions/morse/pull/593) | Distinguish takeover, stale target, rejection and unknown delivery in replay |
+
+### Evidence so far
+
+All measurements here use fixtures. No live success rate or end-to-end
+speedup has been established.
+
+- **Shortcuts.** Direct searches, menu commands and browser navigation
+  landed in `61c75a6`, `dfff24a` and `beb0d98`. Test the actual browser tab,
+  menu result and search URL after dispatch before declaring live coverage.
+- **Reliability.** A local integration of R1–R5 and the four shortcuts passed
+  154 tests across 16 suites with a local conflict resolution. Recheck on
+  main after the queue lands the changes. Test stalled as well as advancing
+  screens. R4 only covers complete observations and routes up to four steps.
+- **Screen understanding.** [#596](https://github.com/minor-inventions/morse/pull/596) checks that a control still matches before
+  drawing. In 32 offscreen cases, focused OCR found 30 targets and whole-frame
+  OCR found 15. Synthetic Accessibility found 32. Focused OCR remains an
+  experiment. The next comparison needs real apps, changed layouts and timing.
+- **Taught workflows.** [#594](https://github.com/minor-inventions/morse/pull/594) uses reviewed session commands. Two scripted
+  tasks took two planner calls in total before replay and zero on replay.
+  Check the opened destinations and interruption behavior on a Mac.
+- **Interruptions.** [#595](https://github.com/minor-inventions/morse/pull/595) covers pause, status, resume and stop. Status is
+  the only side request. Test a changed window, a cancelled approval and a
+  legitimate second action of the same kind before broadening resume.
+- **Preferences.** [#597](https://github.com/minor-inventions/morse/pull/597) covers opt-in persistence and rollback.
+  Verify a restart, a failed revision, private chat isolation and clearing
+  history before broadening the data that can be kept.
+
+### Phase 2 decisions
+
+The existing [reply guard](../Packages/MorseKit/Sources/MorseDo/CommandStream.swift)
+limits repeats within a reply. [Read-back](../Packages/MorseKit/Sources/MorseDo/ReadBack.swift)
+and [screen changes](../Packages/MorseKit/Sources/MorseDo/ScreenChange.swift) supply
+additional evidence. Extend these before adding another model or service.
+
+- **Typing.** A second copy changes the field too. Compare the intended edit
+  with the observed result in the same field. A new field, an explicit repeat
+  and a user correction each need a positive test. Keep comparisons in memory
+  for this request only.
+- **Completion.** Test “Saved” against “Unsaved”, a message already present,
+  a pending save and a fresh success. A possible match warrants another look.
+  When local evidence suffices, finish without another planner call.
+- **Cycles.** Track a bounded history of actions and outcomes across replies.
+  Compare targets by app, window and control identity. A control number is only
+  meaningful in its original observation. Changing the wording of a plan
+  cannot count as progress. A list advancing to new rows can.
+- **Recovery.** Stop on user takeover. Reobserve a stale target. Replan a
+  rejected action only if it never ran. If a write may have landed, inspect its
+  result or ask the user. Never resend it to see what happens. Discard pending
+  actions and approvals when the goal changes.
+
+## Experiments and criteria for expanding coverage
+
+| Phase | First experiment | Advance when |
+|---|---|---|
+| 3. Screen understanding | Compare Accessibility, a focused crop and a full frame on the same small controls. Invalidate cached locations when geometry, app or content changes | Target accuracy holds or improves, stale targets are refused, and latency or shared image area falls |
+| 4. Taught workflows | Teach a reviewed sequence of local opens and a site search with a typed parameter. Resolve controls afresh | Different inputs stay data, missing targets stop safely, deletion works, and replay beats the baseline |
+| 5. Interruptions | Pause a task, answer a side request, then resume on explicit instruction after checking the target | No old action or approval survives a correction or stop. Resume never replays a completed step |
+| 6. Personal preferences | Offer to remember one successful recipe revision and compare it with the prior version | The user can inspect, remove and roll back the revision. A failed revision never repeats a write |
+
+Keep phases 4–6 limited to user-initiated actions. Specify the exact
+fields, retention, deletion and privacy implications in the design review.
+Exclude credentials, captured screens, raw keystrokes and arbitrary generated
+code. Keep existing consent for provider use, screen sharing and consequential
+actions. No background monitoring or unattended work.
+
+## How to show improvement
+
+1. Run the focused Swift suites on main and the candidate. Use scripted
+   planners and synthetic apps. Verify the final state independently of what
+   the planner says, including disallowed changes and input after cancellation.
+2. For page fixtures, run `just do-suite-check` to validate grading. Compare
+   `just do-suite-pages` on the same fixtures and planner. This skips speech,
+   Accessibility and the input driver. Use [the live suite](development.md)
+   on a free Mac for the full path. Never tune on held-out tasks.
+3. Keep the machine, app version, provider, model and fixtures fixed. Record
+   the two commits, sample count, cold and warm results separately, successes
+   over attempts, false completions, duplicate writes and planner calls.
+   Report timing for successful runs alongside failures. A timeout counts as
+   a failed attempt. Keep only aggregate measurements in the repo.
+4. Use [step timings](../Packages/MorseKit/Sources/MorseDo/StepLog.swift)
+   for phase costs. Measure key release to first dispatch and to verified
+   completion separately. Record transcription end to dispatch for direct
+   commands. Report median and p95 with enough repetitions to interpret the
+   tail. Leave unmeasured values blank.
+
+### Baseline
+
+```sh
+just test --filter 'AgentExpectTests|AgentRunTests|LocalPressTests|NamedPressTests|ReadBackTests|SettleTests'
+```
+
+On 2026-12-27, all 65 tests across these six suites passed on 61310801.
+This baseline covers the existing scripted cases only. It gives no live
+latency, task success rate or evidence about the new failure cases.
+
+**Proposed targets.** Zero false success reports, duplicate consequential
+actions or post-cancellation dispatches in regression cases. Direct commands
+should use zero planner calls and have median transcription-end to dispatch
+under 150 ms. For taught workflows, aim for at least 95% verified completion
+and 80% fewer planner calls than the same tasks without replay. Report raw
+counts and keep live results separate from scripted ones.
+
+## Design references
+
+| Source | Idea to test in Morse |
+|---|---|
+| [Freefall](https://github.com/walidboulanouar/freefall/blob/main/tests/test_repeat_guard_retype.py) and [OpenUltron](https://github.com/codeWithNitish01/OpenUltron/blob/main/src/ultron/agents/loop_guard.py) | Catch duplicate typing and alternating loops while allowing productive repetition |
+| [DeskDive](https://github.com/lymvista/DeskDive/blob/main/src/models/verify/mod.rs) and [OpenSky](https://github.com/saadkamal/opensky/blob/main/app/controls/outcome.js) | Prefer local evidence specific to the action. For scrolling, check motion inside the intended pane |
+| [Skyfall](https://github.com/PycKamil/skyfall/blob/main/swift/Sources/SkyfallCore/ClosedMenus.swift) and [FlashCUA](https://github.com/Pranjal2041/FlashCUA) | Resolve known commands locally and minimize repeated image work |
+| [OpenSky](https://github.com/saadkamal/opensky/blob/main/app/workflow-learning.js), [Pomerado](https://github.com/Pomerado/pomerado) and [Computer Dive](https://github.com/heisck/computer-dive/blob/main/core/src/learned.rs) | Teach constrained operations, vary inputs and roll back regressions |
+| [BUADive](https://github.com/AliSharjeell/BUADive/blob/main/crates/buadive-agent/src/agenda.rs) and [PauliBot](https://github.com/cybopal/PauliBot) | Keep paused progress separate and give one executor authority over the current goal |

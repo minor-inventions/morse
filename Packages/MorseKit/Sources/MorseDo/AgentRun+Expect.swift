@@ -8,6 +8,11 @@ struct Expectation: Equatable {
     let summary: String?
     let words: String
 
+    /// Titles can change on success. Compare local identifiers instead, without keeping the screen.
+    let app: String?
+    let pid: Int32?
+    let windowID: Int?
+
     /// The words a `done` line says will show, or nil: at least 3 letters, after `when`.
     static func words(in line: String) -> String? {
         guard let tokens = try? Token.split(line), case .word(let first)? = tokens.first,
@@ -21,19 +26,48 @@ struct Expectation: Equatable {
         return words
     }
 
-    /// Whether the window's title or a control's label or value holds the words (case aside),
-    /// in a text that doesn't read as a failure ("not saved", "couldn't save"). A secure field's
-    /// value is never read.
+    func matchesTarget(_ sight: Sight) -> Bool {
+        !sight.stillLoading && sight.app == app && sight.pid == pid && sight.settleWindow?.id == windowID
+    }
+
+    /// A field can contain arbitrary prose or a URL. Require its actual value, not a fragment.
     static func shows(_ words: String, in sight: Sight) -> Bool {
-        let texts = [sight.window] + sight.controls.flatMap { [$0.label, $0.secure ? nil : $0.value] }
-        return texts.compactMap(\.self).contains { text in
-            text.localizedCaseInsensitiveContains(words)
-                && !failure.contains { text.localizedCaseInsensitiveContains($0) }
+        let expected = words.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !expected.isEmpty else { return false }
+        if let title = sight.window, confirms(expected, in: title) { return true }
+        return sight.controls.contains { control in
+            guard !control.secure else { return false }
+            // A label like "Saved" can name an unchecked option. Prefer the state when present.
+            guard let value = control.value, !value.isEmpty else {
+                return control.label.map { confirms(expected, in: $0) } ?? false
+            }
+            return value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == expected
+                && !uncertain(expected)
         }
     }
 
-    /// Words that turn a match into a failure message.
-    private static let failure = ["not ", "n't", "n’t", "fail", "error", "unable"]
+    /// Match a complete status, allowing a title detail ("Draft saved: Ada") and common
+    /// forms of the planner's "saved" example. Leave surrounding prose to the planner.
+    private static func confirms(_ expected: String, in text: String) -> Bool {
+        let message = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard message.contains(expected), !uncertain(message) else { return false }
+        if message == expected || message == expected + "." || message == expected + "!" { return true }
+        let status = message.components(separatedBy: ": ")[0].components(separatedBy: " — ")[0]
+        let phrase = status.last == "." || status.last == "!" ? String(status.dropLast()) : status
+        if phrase == expected { return true }
+        return expected == "saved"
+            && ["draft saved", "changes saved", "all changes saved", "successfully saved", "saved successfully"]
+                .contains(phrase)
+    }
+
+    private static func uncertain(_ message: String) -> Bool {
+        if ["n't", "n’t", "fail", "error", "?", "…", "..."].contains(where: { message.contains($0) }) {
+            return true
+        }
+        return message.split(whereSeparator: { !$0.isLetter }).contains {
+            ["no", "not", "never", "unable", "unsaved", "pending", "waiting", "queued"].contains($0)
+        }
+    }
 }
 
 extension AgentRun.State {
@@ -42,7 +76,9 @@ extension AgentRun.State {
         guard case .done(let summary) = command, let words = Expectation.words(in: line),
             !Expectation.shows(words, in: sight)
         else { return }
-        expecting = Expectation(line: line, summary: summary, words: words)
+        expecting = Expectation(
+            line: line, summary: summary, words: words, app: sight.app, pid: sight.pid, windowID: sight.settleWindow?.id
+        )
     }
 
     /// On the look after a held `done … when`: runs that `done` when its words now show, as
@@ -50,6 +86,10 @@ extension AgentRun.State {
     mutating func finishExpected(on sight: Sight) async throws -> String?? {
         guard let expected = expecting else { return nil }
         expecting = nil
+        guard expected.matchesTarget(sight) else {
+            remember("(Morse couldn't verify completion on the same settled window; check the new screen)")
+            return nil
+        }
         guard Expectation.shows(expected.words, in: sight) else {
             remember("(Morse looked for \(PlannerPrompt.quoted(expected.words)) and didn't see it)")
             return nil

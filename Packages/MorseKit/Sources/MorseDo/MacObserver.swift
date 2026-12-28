@@ -54,13 +54,37 @@ public struct MacObserver: Observer {
     public func observeBrowser() async throws -> Sight {
         let (front, app) = try await privacyCheck(target)
         guard let app, let pid = app.pid, front == app, let id = app.bundleID,
-            BrowserShortcut.browsers.contains(id), let focus = ScreenReader.focusNow(pid: pid),
+            BrowserShortcut.browsers.contains(id),
+            let focus = try await browserFocus(app, pid: pid),
             !focus.secure, let frame = focus.window, !frame.isEmpty, ScreenReader.windowFrame(pid: pid) == frame,
             try await privacyCheck(target).front == app
         else { return Sight(app: nil) }
         var sight = Sight(app: app.name, pid: pid, windowFrame: frame)
         sight.browser = .init(app: app, focus: focus)
         return sight
+    }
+
+    /// A fresh Chrome tab can expose its window before its focused element. Ask
+    /// Chrome for Accessibility once and wait only for observation, never retry a key.
+    private func browserFocus(_ app: FrontApp, pid: Int32) async throws -> ScreenReader.Focus? {
+        if let focus = ScreenReader.focusNow(pid: pid) { return focus }
+        guard app.bundleID == "com.google.Chrome", let window = ScreenReader.focusedWindow(pid: pid) else {
+            return nil
+        }
+        let chrome = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(chrome, 0.1)
+        _ = ScreenReader.string(chrome, kAXRoleAttribute)
+        ScreenReader.describeFully(window)
+        AXUIElementSetAttributeValue(chrome, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+        let deadline = ContinuousClock.now.advanced(by: .milliseconds(600))
+        repeat {
+            try await Task.sleep(for: .milliseconds(50))
+            guard try await privacyCheck(target).front == app,
+                let current = ScreenReader.focusedWindow(pid: pid), CFEqual(window, current)
+            else { return nil }
+            if let focus = ScreenReader.focusNow(pid: pid) { return focus }
+        } while ContinuousClock.now < deadline
+        return nil
     }
 
     public func observeControls() async throws -> Sight { try await observe(capture: false) }
@@ -127,6 +151,7 @@ public struct MacObserver: Observer {
             controls: look.controls, words: look.words, partial: look.partial, gaps: gaps,
             handles: look.controls.isEmpty ? nil : handles)
         sight.page = signs
+        sight.resumeWindow = candidate
         if let candidate, !candidate.isPrivate, candidate.bounds == windowFrame,
             candidate.pid == front?.pid, frame?.display.contains(candidate.bounds) == true
         {

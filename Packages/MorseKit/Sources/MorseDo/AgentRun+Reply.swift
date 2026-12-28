@@ -66,4 +66,65 @@ extension AgentRun {
         var tally: ReplyTally
         var cut: (any Error)?
     }
+
+    /// Run each whole line as it arrives. Never run the partial last line of a cut reply.
+    func read(_ request: PlannerTurn, planner: any Planner, on observation: Sight, state: inout State)
+        async throws -> Reply
+    {
+        if RunReplies.current?.paused == true { return Reply(outcome: .lookAgain, tally: ReplyTally()) }
+        let turn = state.turn
+        state.record(.request) { .requested(turn: turn, at: $0) }
+        var lines = CommandStream(richAnswer: richAnswer)
+        var started = false
+        var lined = false
+        var tally = ReplyTally()
+        var outcome = Outcome.next
+        // The provider's counts arrive with the reply (OpenAI's only once it completes).
+        let (request, counts) = CacheCounts.attach(to: request)
+        defer { counts.get().map(state.markTokens) }
+        // Only the reply's own errors can be a cut-off: a step's error always ends the run.
+        let source =
+            state.session?.plan(request)
+            ?? heard(planner.plan(request), waiting: state.waits, patience: planner.patience)
+        let replies = RunReplies.current
+        var reply = (replies?.listen(source) ?? source).makeAsyncIterator()
+        defer { replies?.stopListening() }
+        reading: while true {
+            let next: String?
+            do { next = try await reply.next() } catch let error where state.session == nil && Self.cutOff(error) {
+                if error is Silent { state.waits = true }
+                return Reply(outcome: outcome, tally: tally, cut: error)
+            }
+            try Task.checkCancellation()
+            if replies?.pending == true { return Reply(outcome: .lookAgain, tally: tally) }
+            guard let text = next else { break }
+            tally.text += text.utf8.count
+            // Leaving the reply's loop ends its stream, which cancels the request.
+            guard tally.text <= AgentRun.mostText else { throw AgentError.runaway }
+            if !started {
+                started = true
+                state.record(.firstToken) { .firstText(turn: turn, at: $0) }
+            }
+            for line in lines.feed(text) {
+                if !lined {
+                    lined = true
+                    state.mark(.firstLine)
+                }
+                outcome = try await state.handle(line, on: observation, tally: &tally)
+                if outcome != .next { break reading }
+            }
+        }
+        // The planner said its reply is complete: a last line without a newline counts.
+        if outcome == .next {
+            for line in lines.finish() {
+                if !lined {
+                    lined = true
+                    state.mark(.firstLine)
+                }
+                outcome = try await state.handle(line, on: observation, tally: &tally)
+                if outcome != .next { break }
+            }
+        }
+        return Reply(outcome: outcome, tally: tally, cut: nil)
+    }
 }

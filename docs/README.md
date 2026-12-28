@@ -22,6 +22,7 @@ that adds a doc.
 
 | Doc | What it's for | Read it when |
 |---|---|---|
+| [computer-use.md](computer-use.md) | Do it work tracker, acceptance criteria, benchmarks and design references | Before changing how Morse acts or verifies a result |
 | [PLAN.md](PLAN.md) | The plan from 2026-11-23: research, stack, the four weeks, risks. A status section at the top says what has shipped | To see where the roadmap stands |
 | [Remembered workflows](design/remembered-workflows.md) | Retention, rollback and review for user-taught commands | Before saving a workflow |
 | [security/threat-model.md](security/threat-model.md) | What an attacker or a careless bug could do through each permission, file, key and dependency; what stops it; the privacy promise checked against the code; ranked briefs for what's open | Before touching permissions, the clipboard, keys, history, downloads, updates or releases |
