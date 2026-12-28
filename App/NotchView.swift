@@ -40,6 +40,8 @@ struct NotchView: View {
             // Inside the black, like the words: as it shrinks away nothing of him is left on the desktop.
             ZStack(alignment: .top) {
                 NotchMark(shape: mark, idle: face == .resting || face == .offer, model: model)
+                    // Its own fades end here, so the dot slides with the strip and the face.
+                    .geometryGroup()
                     .offset(x: beside(face) ? -camera.width / 2 - (form.width < strip ? 14 : 24) : -40, y: middle)
                     .opacity(beside(face) ? 1 : 0)
                     .animation(motion, value: beside(face))
