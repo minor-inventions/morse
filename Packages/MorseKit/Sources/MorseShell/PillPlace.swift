@@ -13,8 +13,16 @@ public enum PillPosition: String, CaseIterable, Sendable {
     public var title: String {
         switch self {
         case .automatic: "Automatic"
-        case .top: "Top of every screen"
-        case .bottom: "Bottom of every screen"
+        case .top: "Top"
+        case .bottom: "Bottom"
+        }
+    }
+
+    public var note: String {
+        switch self {
+        case .automatic: "In the notch on screens that have one, at the bottom on others."
+        case .top: "At the top of every screen, tucked away until you bring the pointer up or he has something to show."
+        case .bottom: "At the bottom of every screen."
         }
     }
 
