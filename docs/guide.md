@@ -1307,6 +1307,10 @@ Inside the card, dictation writes a draft. Closing the card stops its mic and ke
 the draft. Dictating a correction to a running task skips cleanup. Morse sends the
 draft to your chosen assistant only when you send it.
 
+When it isn't clear what a request needs, Morse checks on your Mac first. If every possible outcome is a
+text reply, it asks your assistant's provider for that reply during the check, which takes up to three
+seconds. If you stop during the check, your words may already have been sent.
+
 To light the window a task works in, Morse reads where windows sit on screen, and while it
 types, where the caret is in the field. It reads no window contents for this, and none of it
 leaves the Mac or goes into logs. The edge and Morse’s cursor are left out of the pictures
