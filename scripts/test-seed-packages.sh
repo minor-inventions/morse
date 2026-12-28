@@ -50,6 +50,28 @@ mkdir -p Packages/MorseKit Tools/speech-bench
 [[ ! -e $tests/build.db && ! -e $speech && ! -e .build ]]
 "$seed" release
 [[ ! -e $debug && ! -e $speech && ! -e .build/xcode-release/products ]]
+# Do not merge independent Git databases into a partially populated cache.
+partial="$speech/repositories/Library-123"
+git clone -q --shared --bare "$HOME/source" "$partial"
+git -C "$partial" update-ref refs/heads/private HEAD
+"$seed" speech
+[[ ! -e $speech/checkouts ]]
+git -C "$partial" show-ref --verify --quiet refs/heads/private
+mv "$speech/repositories" "$HOME/partial"
+
+# Even the expected mirror path can lose the pin. A late failure must leave
+# earlier destinations usable and the failed destination ready to retry.
+mirror="$HOME/donor/$speech/repositories/Library-123"
+mv "$mirror" "$HOME/complete"
+git init -q --bare "$mirror"
+if "$seed" >"$HOME/log" 2>&1; then
+    echo "accepted an empty mirror missing the checkout's pin" >&2
+    exit 1
+fi
+[[ ! -e $speech/checkouts ]]
+grep -Fq "$PWD/$debug/artifacts/lib" "$debug/workspace-state.json"
+mv "$mirror" "$HOME/empty"
+mv "$HOME/complete" "$mirror"
 "$seed"
 for path in "$tests" "$speech" "$debug"; do
     base="$HOME/donor/$path"
@@ -61,6 +83,8 @@ mv ../older ../removed
 mv ../source ../gone
 git --git-dir="$debug/checkouts/Library/.git/modules/Sub" fsck --full --no-progress
 git -C "$tests/checkouts/Nested" fsck --full --no-progress
+git -C "$tests/repositories/Nested-789" fsck --full --no-progress
+[[ ! -e $tests/repositories/Nested-789/objects/info/alternates ]]
 git -C "$tests/checkouts/Older" fsck --full --no-progress
 [[ $(git -C "$tests/checkouts/Older" show HEAD:file) == pinned ]]
 for path in "$tests" "$speech" "$debug" .build/xcode-{release,live}/SourcePackages; do
@@ -72,4 +96,12 @@ for path in "$tests" "$speech" "$debug" .build/xcode-{release,live}/SourcePackag
     grep -Fq "$PWD/$path/artifacts/lib" "$path/workspace-state.json"
 done
 "$seed" tests
-echo "seed-packages: all five destinations work without the donor"
+# A repacked checkout no longer has an alternate, but its origin still moves.
+git -C "$HOME/project" worktree add -q --detach ../third
+cd ../third
+mkdir -p Packages/MorseKit
+"$seed" tests
+mv "../new tree" ../second-offline
+git -C "$tests/checkouts/Nested" fetch --dry-run origin
+[[ $(git -C "$tests/checkouts/Nested" remote get-url origin) == "$PWD/$tests/repositories/Nested-789" ]]
+echo "seed-packages: all five destinations and a second generation work without donors"

@@ -42,12 +42,32 @@ find_donor() { # $1: Xcode build directory in the donor
     return 1
 }
 
-# Shared clones normally borrow from the exact mirror we just copied. If a
-# previous seed points further back, verify the same-named mirror has the
-# checkout's history before switching. SwiftPM makes these files read-only.
+# Rehome staged state before publishing its checkouts. Also repair older
+# workspace files when the destination has already been populated.
+rehome() {
+    [[ -f $1/workspace-state.json ]] || return 0
+    DEST="$2" perl -pi -e 's#"[^"]*?/(?:\.build/xcode[^/"]*/SourcePackages|Packages/MorseKit/\.build|Tools/speech-bench/\.build)/#"$ENV{DEST}/#g' "$1/workspace-state.json"
+}
+
+# A copied mirror can be older than the checkout even when the paths match.
+# Check that Git can read the checkout's history before switching stores.
 rehome_git() {
-    local donor=$1 staged=$2 dest=$3 gitdir=$4 alt objects name origin mirror
+    local staged=$1 dest=$2 gitdir=$3 alt objects name origin mirror
     alt="$gitdir/objects/info/alternates"
+    [[ -d $gitdir ]] || return 0
+    [[ $(cd -P "$gitdir" && pwd) == "$gitdir" ]] || {
+        echo "seed-packages: refusing to edit linked Git metadata at $gitdir" >&2
+        return 1
+    }
+    # A checkout imported by a previous seed can have an origin but no alternate.
+    if [[ $gitdir == "$staged"/checkouts/* ]]; then
+        origin=$(git config --file "$gitdir/config" --get remote.origin.url || true)
+        name=${origin##*/}
+        if [[ $origin == /*/repositories/"$name" && -d $staged/repositories/$name/objects ]]; then
+            git config --file "$gitdir/config" remote.origin.url "$dest/repositories/$name"
+        fi
+    fi
+
     [[ -f $alt ]] || return 0
     [[ $(cd -P "$gitdir/objects/info" && pwd) == "$gitdir/objects/info" ]] || {
         echo "seed-packages: refusing to edit linked Git metadata at $gitdir" >&2
@@ -59,16 +79,11 @@ rehome_git() {
     mirror="$staged/repositories/$name"
     if [[ $gitdir == "$staged"/checkouts/* && $objects == /*/repositories/*/objects &&
           -d $mirror/objects ]]; then
-        origin=$(git --git-dir="$gitdir" config --get remote.origin.url || true)
-        if [[ $origin == /*/repositories/"$name" ]]; then
-            git --git-dir="$gitdir" config remote.origin.url "$dest/repositories/$name"
-        fi
         # A mirror that itself borrows objects might not retain the checkout's pin.
         if [[ ! -f $mirror/objects/info/alternates ]]; then
             mv "$alt" "$alt.old"
             printf '%s\n' "$mirror/objects" >"$alt"
-            if [[ $objects == "$donor/repositories/$name/objects" ]] ||
-                git --git-dir="$gitdir" fsck --connectivity-only --no-dangling >/dev/null 2>&1; then
+            if git --git-dir="$gitdir" fsck --connectivity-only --no-dangling >/dev/null 2>&1; then
                 printf '%s\n' "$dest/repositories/$name/objects" >"$alt"
                 rm -f "$alt.old"
                 return 0
@@ -87,10 +102,15 @@ rehome_git() {
 # a checkouts directory that causes the next build to skip seeding.
 seed() (
     local donor=$1 dest="$root/$2" staged part gitdir alt
+    # Leave a partial cache to the package manager. Overlaying a Git mirror
+    # can mix refs and alternate object stores from different worktrees.
+    shopt -s dotglob
+    for part in "$donor"/repositories/*; do
+        [[ ! -e $dest/repositories/${part##*/} ]] || return 0
+    done
     mkdir -p "$dest"
     staged=$(mktemp -d "$dest/.seed.XXXXXXXX")
     trap 'rm -rf "$staged"' EXIT
-    shopt -s dotglob
     if [[ $2 == */SourcePackages ]]; then
         cp -cR "$donor"/* "$staged/"
     else
@@ -98,14 +118,15 @@ seed() (
             [[ ! -e $donor/$part ]] || cp -cR "$donor/$part" "$staged/"
         done
     fi
+    rehome "$staged" "$dest"
     export GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=file
     for gitdir in "$staged"/checkouts/*/.git "$staged"/repositories/*; do
         if [[ -d $gitdir/modules ]]; then
             while IFS= read -r -d '' alt; do
-                rehome_git "$donor" "$staged" "$dest" "${alt%/objects/info/alternates}"
+                rehome_git "$staged" "$dest" "${alt%/objects/info/alternates}"
             done < <(find "$gitdir/modules" -path '*/objects/info/alternates' -print0)
         fi
-        rehome_git "$donor" "$staged" "$dest" "$gitdir"
+        rehome_git "$staged" "$dest" "$gitdir"
     done
     for part in "$staged"/*; do
         [[ ${part##*/} != checkouts ]] || continue
@@ -119,10 +140,9 @@ seed() (
     echo "seed-packages: $2 from ${donor#"$HOME"/}"
 )
 
-states=()
 for d in "${xcode_dirs[@]}"; do
     [[ $destination != tests && $destination != speech ]] || continue
-    states+=("$d/SourcePackages/workspace-state.json")
+    rehome "$d/SourcePackages" "$root/$d/SourcePackages"
     [ -d "$d/SourcePackages/checkouts" ] && continue
     donor=$(find_donor "$d") || donor=$(find_donor .build/xcode) || continue
     seed "$donor" "$d/SourcePackages"
@@ -130,7 +150,7 @@ done
 
 for d in "${spm_dirs[@]}"; do
     [[ $destination == all || $destination == tests || $destination == speech ]] || continue
-    states+=("$d/workspace-state.json")
+    rehome "$d" "$root/$d"
     [ -d "$(dirname "$d")" ] || continue
     [ -d "$d/checkouts" ] && continue
     donor=""
@@ -142,14 +162,3 @@ for d in "${spm_dirs[@]}"; do
     [ -n "$donor" ] || continue
     seed "$donor" "$d"
 done
-
-# Package state stores absolute paths. Point every one that names another checkout's build
-# folders at this checkout's own copy. Runs every time, so it also repairs older seeds.
-rehome() {
-    local f
-    for f in "${states[@]}"; do
-        [ -f "$f" ] || continue
-        DEST="$root/${f%/*}" perl -pi -e 's#"[^"]*?/(?:\.build/xcode[^/"]*/SourcePackages|Packages/MorseKit/\.build|Tools/speech-bench/\.build)/#"$ENV{DEST}/#g' "$f"
-    done
-}
-rehome
