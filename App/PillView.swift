@@ -59,8 +59,8 @@ struct PillView: View {
                 let stage = model.chatOrigin ?? model.stage
                 Heard(model: model) {  // only the glass hears each new level, not the whole pill
                     PillBackdrop(
-                        stage: stage, chat: chat, reduced: reveal.reduced, scene: scene, sound: $0,
-                        progress: model.showsChat ? 1 : 0)
+                        stage: stage, quiet: !model.waiting, chat: chat, reduced: reveal.reduced, scene: scene,
+                        sound: $0, progress: model.showsChat ? 1 : 0)
                 }
                 .animation(model.showsChat ? reveal.open : reveal.close, value: model.showsChat)
                 .animation(model.motion.shape?.animation, value: stage)
@@ -141,7 +141,7 @@ private struct PillFace: View {
         case .key:
             Button(action: model.click) {
                 HStack(spacing: Look.Space.x8) {
-                    DesktopCompanion(state: .awake, reduced: model.reduceOverride)
+                    DesktopCompanion(state: .awake, reduced: model.reduceOverride, greets: true)
                     Text(model.opensChat ? "Message Morse" : model.key)
                         .font(Look.bodyMedium).fixedSize()
                 }

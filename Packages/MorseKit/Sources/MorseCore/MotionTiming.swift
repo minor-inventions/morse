@@ -9,7 +9,7 @@ public struct MotionCurve: Hashable, Sendable {
     /// left the capsule a few frames behind the content it was making room for.
     public static let drawer = MotionCurve(x1: 0.32, y1: 0.72, x2: 0, y2: 1)
     /// Runs a little past the end and comes back, like the notch's spring. The pill opening under the pointer.
-    public static let overshoot = MotionCurve(x1: 0.3, y1: 1.3, x2: 0.5, y2: 1)
+    public static let overshoot = MotionCurve(x1: 0.3, y1: 1.45, x2: 0.5, y2: 1)
     /// CSS `ease`: colour and fill changes.
     public static let ease = MotionCurve(x1: 0.25, y1: 0.1, x2: 0.25, y2: 1)
 }

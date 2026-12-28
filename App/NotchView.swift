@@ -141,6 +141,7 @@ private struct NotchCompanion: View {
     /// Read only here, and only whether Morse is asleep: the idle eyes take the pointer from it
     /// past SwiftUI (`IdleEyes`).
     let model: PillPanel.Model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// As tall as the voice bars at full volume.
     private static let height: CGFloat = 16
 
@@ -163,26 +164,28 @@ private struct NotchCompanion: View {
         pose.smiling = happy
         if ownEyes { pose.openness = 0 } else if resting { pose.lid = sleep.lid }
         let drop = sleep.asleep && !sleep.reduceMotion ? Tuning.drop : 0
-        return MorseFace(height: height, expression: expression, pose: pose)
-            .modifier(LitMorse(height: height))
-            // Beside the camera he has black all round; in the copied card the words are close.
-            .dressed(!card)
-            .offset(y: drop)
-            .opacity(sleep.asleep ? 1 - Tuning.dim : 1)
-            // Leaving rest (the key pressed) drops whatever it was doing on the first frame;
-            // the move to the next face is the same as ever.
-            .animation(nil, value: resting)
-            .animation(.easeInOut(duration: sleep.asleep ? Tuning.closing : Tuning.opening), value: sleep.asleep)
-            // Over the dimming, so the eyes stay as black as the holes they stand for.
-            .overlay {
-                IdleEyes(feed: model.idleEyes, head: ownEyes ? IdleMorse.Head.drawn(height: height) : nil)
-                    .frame(width: 64, height: 48)
-                    .allowsHitTesting(false)
-            }
-            .animation(nil, value: resting)
-            .offset(x: at.x, y: at.y)
-            .opacity(hidden ? 0 : 1)
-            .accessibilityHidden(true)
+        return Hello(greets: face == .offer, reduced: reduceMotion) { [pose] beat in
+            MorseFace(height: height, expression: expression, pose: pose.widened(beat.eyes))
+        }
+        .modifier(LitMorse(height: height))
+        // Beside the camera he has black all round; in the copied card the words are close.
+        .dressed(!card)
+        .offset(y: drop)
+        .opacity(sleep.asleep ? 1 - Tuning.dim : 1)
+        // Leaving rest (the key pressed) drops whatever it was doing on the first frame;
+        // the move to the next face is the same as ever.
+        .animation(nil, value: resting)
+        .animation(.easeInOut(duration: sleep.asleep ? Tuning.closing : Tuning.opening), value: sleep.asleep)
+        // Over the dimming, so the eyes stay as black as the holes they stand for.
+        .overlay {
+            IdleEyes(feed: model.idleEyes, head: ownEyes ? IdleMorse.Head.drawn(height: height) : nil)
+                .frame(width: 64, height: 48)
+                .allowsHitTesting(false)
+        }
+        .animation(nil, value: resting)
+        .offset(x: at.x, y: at.y)
+        .opacity(hidden ? 0 : 1)
+        .accessibilityHidden(true)
     }
 
     private var hidden: Bool {

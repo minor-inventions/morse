@@ -70,7 +70,9 @@ enum Look {
 
     enum Voice {
         static let listening = CGSize(width: 268, height: 50)
-        static let resting = CGSize(width: 46, height: 25)
+        /// Small and faint until there's something to notice (`notice`).
+        static let resting = CGSize(width: Space.x32, height: Space.x16)
+        static let notice = CGSize(width: 46, height: 25)
     }
     /// The dark capsule, opaque: the pill's solid surface (Reduce Transparency, Increase
     /// Contrast); with some transparency, the pill's pre-26 fallback and the label under a mark.

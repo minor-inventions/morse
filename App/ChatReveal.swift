@@ -5,6 +5,8 @@ import SwiftUI
 /// The measured capsule keeps animating independently if clicked partway through hover.
 struct PillBackdrop: View, Animatable {
     let stage: PillStage
+    /// Nothing waits, so at rest it lets most of the screen through.
+    let quiet: Bool
     let chat: ChatLayout
     let reduced: Bool
     let scene: Lit.Scene
@@ -64,12 +66,13 @@ struct PillBackdrop: View, Animatable {
             let light = scheme == .light ? reveal.tint : 0
             let solid = min(size.height, resting + LitLens.lightDrop * light)
             let shell = RoundedRectangle(cornerRadius: corner, style: .continuous)
+            let rest = quiet ? 0.4 : 0.78
             ZStack(alignment: .top) {
                 LitLens(corner: corner, bend: min(LitLens.bend, size.height / 3))
                     .frame(width: size.width, height: size.height)
                 shell.fill(
                     LitLens.smoke(
-                        0.78 + 0.22 * max(frame.mood.awake, reveal.tint), from: solid, in: size.height,
+                        rest + (1 - rest) * max(frame.mood.awake, reveal.tint), from: solid, in: size.height,
                         to: LitLens.floor + LitLens.lightChat * light)
                 )
                 .frame(width: size.width, height: size.height)

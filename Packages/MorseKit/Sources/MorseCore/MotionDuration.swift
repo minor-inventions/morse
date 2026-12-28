@@ -7,7 +7,7 @@ public enum MotionDuration {
     /// Something leaving.
     public static let exit = 0.15
     /// The pill growing under the pointer. No key starts it, so it can take its time.
-    public static let hover = 0.3
+    public static let hover = 0.36
     /// Something arriving.
     public static let enter = 0.2
     /// A shape changing in place, or a stroke drawing on.

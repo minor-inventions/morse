@@ -63,6 +63,13 @@ only the ⌘V hint. A failed transcription shows the configured shortcut. Permis
 and model problems include a settings action under the explanation. The notch
 retains its compact inline controls.
 
+At rest the bottom pill is 32 × 16 pt, with most of the screen showing through its glass and his face at 60%.
+While a coding agent waits he's 46 × 25 pt and at full strength, with room for the dot.
+
+As the notch or the pill opens under the pointer, Morse reacts: he ducks, hops 2.5 pt with his eyes a
+quarter taller, and settles in under half a second (`App/Hello.swift`, one reaction for both). After a paste he
+smiles and nods in both. Reduce Motion keeps him still.
+
 The resting bottom pill has a 100 × 30 pt entry target. Once expanded, only the
 visible capsule keeps it open. A pointer exit starts the 250 ms collapse immediately.
 While expanded, Morse also checks the pointer every 100 ms in case it missed a move.
@@ -105,7 +112,7 @@ nod inside the existing bright interval.
 | Name | Curve | Used for |
 |---|---|---|
 | ease-out | `cubic-bezier(0.23, 1, 0.32, 1)` | growing out of the mark, shrinking back into it |
-| overshoot | `cubic-bezier(0.3, 1.3, 0.5, 1)` | opening under the pointer |
+| overshoot | `cubic-bezier(0.3, 1.45, 0.5, 1)` | opening under the pointer |
 | drawer | `cubic-bezier(0.32, 0.72, 0, 1)` | the dark capsule changing shape from one active state to another |
 | ease | `cubic-bezier(0.25, 0.1, 0.25, 1)` | the bright mark dimming after a paste (a colour change) |
 | linear | | the download bar |
@@ -121,7 +128,7 @@ The dictation capsule uses no springs. The larger chat card has its own curve be
 
 "Grow" is the ease-out at 200 ms, "change shape" the drawer at 250 ms, "shrink" the
 ease-out at 150 ms (a reply to you, so a little quicker than the grow), "hover" the
-overshoot at 300 ms opening and the drawer at 250 ms closing: no key starts it, so it can move like the
+overshoot at 360 ms opening and the drawer at 250 ms closing: no key starts it, so it can move like the
 notch does. The old face always leaves in 100 ms. These are `MotionDuration`'s
 `enter`, `move`, `exit`, `hover` and `swap` (until then 240 and 180 ms).
 
@@ -285,7 +292,7 @@ Morse is only ever in one place. A take that began in the notch stays there unti
   to his side, the face on the right and the dot on the left, as deep as the menu bar on that screen, so
   he never covers an app. The menu bar reaches 1 pt below a notch. The strip keeps the notch's own
   corners: a third of the notch's height at the bottom and a sixth where it meets the top of the screen,
-  measured from Apple's bezel artwork. He goes back once the pointer is 120 pt below or past his strip
+  measured from Apple's bezel artwork. Open with words or the voice below, its corners are 22 pt, and 36 pt for the chat. He goes back once the pointer is 120 pt below or past his strip
   (`PillHousing.isNear`, tested). A pointer moving along the menu bar doesn't bring him out, so he
   doesn't cover the items you're heading for. He stays out while a coding agent waits. Full screen hides
   him. A click anywhere on the strip works immediately.
