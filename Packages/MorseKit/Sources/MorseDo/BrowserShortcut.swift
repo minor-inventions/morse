@@ -2,7 +2,7 @@ import Foundation
 import MorseContext
 
 package enum BrowserShortcut {
-    case next, previous, find
+    case next, previous, find, first
 
     static let browsers: Set<String> = [
         "com.apple.Safari", "com.google.Chrome", "org.mozilla.firefox", "com.microsoft.edgemac", "com.brave.Browser",
@@ -20,6 +20,7 @@ package enum BrowserShortcut {
             .replacing(/,? please$/, with: "")
         if words.wholeMatch(of: /(?:(?:go|switch) to (?:the )?)?next tab/) != nil { return .next }
         if words.wholeMatch(of: /(?:(?:go|switch) to (?:the )?)?previous tab/) != nil { return .previous }
+        if words.wholeMatch(of: /(?:(?:go|switch) to (?:the )?)?first tab/) != nil { return .first }
         switch words {
         case "show the find bar", "open find in page", "open find bar", "open the find bar",
             "open the browser find bar", "find on page", "find on this page",
@@ -33,6 +34,7 @@ package enum BrowserShortcut {
         switch self {
         case .next: KeyChord([.control], "tab")
         case .previous: KeyChord([.control, .shift], "tab")
+        case .first: KeyChord([.command], "1")
         case .find: KeyChord([.command], "f")
         }
     }
@@ -49,6 +51,10 @@ extension AgentRun.State {
         else {
             run.trace?.browserBlocked()
             return .asked("Bring a supported browser to the front and try again.", choices: [])
+        }
+        guard shortcut != .first || id == "com.google.Chrome" else {
+            run.trace?.browserBlocked()
+            return .asked("First tab needs Google Chrome in front.", choices: [])
         }
         let reader = id == "com.apple.Safari" || id == "com.google.Chrome" ? run.observer as? any BrowserReading : nil
         let start = at
@@ -79,6 +85,7 @@ extension AgentRun.State {
         }
         if reader != nil { run.trace?.browserRead(at: at, took: at - posted, outcome: outcome) }
         if outcome == .confirmed {
+            if shortcut == .first { return .done("The first tab is selected.") }
             if shortcut == .find { return .done("The Find field has focus.") }
             return .done(shortcut == .next ? "Switched to the next tab." : "Switched to the previous tab.")
         }

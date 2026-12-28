@@ -119,6 +119,31 @@ import Testing
         }
     }
 
+    @Test func firstTab() async throws {
+        let chrome = sight("com.google.Chrome")
+        for text in ["first tab", "Please switch to the first tab.", "go to first tab"] {
+            for entry in [IntentPrior.Entry.chat, .shortcut] {
+                let request = AssistantRequest(text, entry: entry, history: [], planner: nil)
+                #expect(request.macCommand == .browser)
+                #expect(!request.needsPlanner)
+            }
+            try await run(text, on: chrome, then: chrome, expected: KeyChord([.command], "1"))
+        }
+    }
+
+    @Test func firstTabRefusals() async throws {
+        let chrome = sight("com.google.Chrome")
+        for other in [sight(), sight("com.google.Chrome", secure: true), sight("com.google.Chrome", element: 8)] {
+            try await run("first tab", on: chrome, then: other, expected: nil)
+        }
+        try await run("first tab", on: sight(), then: sight(), expected: nil)
+        for text in [
+            "first tab and close it", "what's in the first tab?", "first tab in Safari", "don't go to first tab",
+        ] {
+            #expect(BrowserShortcut.parse(text) == nil)
+        }
+    }
+
     @Test func refuses() async throws {
         let first = sight()
         var behind = first

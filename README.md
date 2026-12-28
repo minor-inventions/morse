@@ -73,7 +73,7 @@ In **Settings → Assistant**, choose **Use Mac commands**. Hold
 or type it in **Assistant → Open Chat**. Opening an app needs no account or
 screen recording. Typing works without microphone access.
 With Accessibility enabled, try “Next tab”, “Previous tab” or “Open the find bar”
-in a [supported browser](docs/guide.md#do-it).
+in a [supported browser](docs/guide.md#do-it). In Google Chrome, try “First tab” too.
 
 For questions, drawings and more complex tasks, choose an assistant model and
 review what it can see.

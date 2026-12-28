@@ -23,10 +23,11 @@ struct BrowserState: @unchecked Sendable {
             guard focus != after.focus else { return found ? .unknown : .contradicted }
             return found ? .confirmed : .contradicted
         }
-        guard shortcut == .next || shortcut == .previous, let strip, strip == after.strip,
+        guard shortcut == .next || shortcut == .previous || shortcut == .first, let strip, strip == after.strip,
             tabs.count > 1, tabs == after.tabs, Set(tabs).count == tabs.count,
             let selected, let current = after.selected, tabs.indices.contains(selected), tabs.indices.contains(current)
         else { return .unknown }
+        if shortcut == .first { return current == 0 ? .confirmed : .contradicted }
         let offset = shortcut == .next ? 1 : -1
         return current == (selected + offset + tabs.count) % tabs.count ? .confirmed : .contradicted
     }

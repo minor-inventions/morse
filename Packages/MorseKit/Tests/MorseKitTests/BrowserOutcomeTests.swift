@@ -55,6 +55,15 @@ import Testing
         return try reader.read(node(1), shortcut: shortcut)
     }
 
+    @Test func firstTabIdentity() throws {
+        let first = try read()
+        let last = try read(selected: [7])
+        #expect(last.outcome(.first, after: first) == .confirmed)
+        #expect(first.outcome(.first, after: first) == .confirmed)
+        #expect(last.outcome(.first, after: try read(selected: [6])) == .contradicted)
+        #expect(last.outcome(.first, after: try read(tabs: [5, 6])) == .unknown)
+    }
+
     @Test func duplicateTitlesUseIdentities() throws {
         let first = try read()
         let second = try read(selected: [6], childrenOnly: true)
