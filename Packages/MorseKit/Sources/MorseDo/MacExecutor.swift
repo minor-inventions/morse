@@ -73,10 +73,19 @@ public struct MacExecutor: CommandExecutor {
             && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    public func emptyField(_ number: Int, on observation: Sight) async throws -> Bool {
+        try await controls.holds(number, "", in: observation)
+    }
+
     public func shows(_ number: Int, on observation: Sight) async throws -> Bool {
         guard let control = observation.control(number) else { return false }
         let middle = CGPoint(x: control.frame.midX, y: control.frame.midY)
         guard let window = window(at: middle), window.pid == observation.pid, !window.isPrivate else { return false }
+        if DirectEdit.observer != nil {
+            guard window.bounds == observation.windowFrame, try await controls.isOnTop(number, in: observation)
+            else { return false }
+            return await front() == window.pid && windows.topmost(at: middle) == window
+        }
         guard case .local(let request, let observer) = NamedPress.pressing else {
             return try await controls.isOnTop(number, in: observation)
         }
@@ -294,6 +303,10 @@ public struct MacExecutor: CommandExecutor {
 }
 
 extension GatedExecutor {
+    public func emptyField(_ number: Int, on observation: Sight) async throws -> Bool {
+        try await inner.emptyField(number, on: observation)
+    }
+
     public func verifies(_ command: AgentCommand, on observation: Sight) -> Bool {
         inner.verifies(command, on: observation)
     }

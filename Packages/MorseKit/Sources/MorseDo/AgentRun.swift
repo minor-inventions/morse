@@ -180,6 +180,7 @@ public struct AgentRun: Sendable {
                 (state.performed, state.memo.talked) = (0, false)
             }
             state.firstRequest = turn == 1 && !resumed && corrections.isEmpty && state.steps.isEmpty
+            if state.firstRequest, let ending = try await state.directEdit(on: observation) { return ending }
             replies?.beginPlanning()
             let request = try await state.request(
                 observation, planner: planner, corrections: corrections, lookingUp: &lookedUp)

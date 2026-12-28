@@ -1130,9 +1130,10 @@ positively approving it.
 For a question like “Is the Alerts checkbox checked?”, Morse can answer on the Mac
 from Accessibility alone. It asks you to check if it can’t confirm one visible
 checkbox with that name and a clear state. In Background mode, a single request
-like `Set the Name field to "Ada"` can finish after the planner’s first step if
-Morse verifies the text in the same empty field. This confirms entry only.
-Saving or sending needs separate evidence.
+like `Set the Name field to "Ada"` can skip the planner. Morse checks for one
+visible field with that name in the front window and verifies it’s empty before
+typing. It checks the same field again afterward. If it can’t confirm the edit,
+it asks you to check. This shortcut never saves or sends the form.
 
 **Opening apps.** If you change your mind while holding the Do it shortcut, repeat
 “open” after “actually” or “no”. Say “Open Safari, actually open Notes” or “Open Mail,
