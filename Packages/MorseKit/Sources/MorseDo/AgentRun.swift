@@ -167,6 +167,7 @@ public struct AgentRun: Sendable {
             if let changes = replies?.take(), !changes.isEmpty {
                 state.navigation = NavigationHistory()
                 corrections += changes
+                state.typing.request(changes.joined(separator: " "))
                 // An earlier step alone cannot satisfy a later request.
                 (state.performed, state.memo.talked) = (0, false)
             }
@@ -239,6 +240,7 @@ public struct AgentRun: Sendable {
         var performed = 0
         var interruption = ResumeGuard()
         var memo = Memo()
+        var typing = TypingHistory()
         /// A reply took longer than the planner's `patience`: the ones after it may take as long as they need.
         var waits = false
         var expecting: Expectation?  // A held `done … when "words"` (`AgentRun+Expect`).
@@ -247,6 +249,7 @@ public struct AgentRun: Sendable {
 
         init(run: AgentRun, report: @escaping @Sendable (Event) -> Void) {
             self.run = run
+            typing.request(run.said)
             self.report = report
             started = run.released ?? ContinuousClock.now
         }
@@ -294,6 +297,10 @@ public struct AgentRun: Sendable {
                     if RunReplies.current?.finishIfEmpty() == false { return .lookAgain }
                 default: break
                 }
+                if let question = typing.question(command, on: observation, turn: turn) {
+                    if RunReplies.current?.finishIfEmpty() == false { return .lookAgain }
+                    return .asked(question, [])
+                }
                 // Its words and the next picture's mail stay out of the trace.
                 if case .open(.gmail) = command { mailOrCalendarRead = true }
                 let starting = clock.now
@@ -301,6 +308,7 @@ public struct AgentRun: Sendable {
                 let gate = GateClock()
                 do {
                     let (effect, readout) = try await run.reading(command, on: observation, tally: tally, gate: gate)
+                    typing.ran(command, on: observation, turn: turn, effect: effect)
                     if !readout.isEmpty { mailOrCalendarRead = true }
                     // Measured before any timing is written, so a slow disk doesn't count.
                     let (took, finished) = (Self.ms(clock.now - starting - gate.held), at)
@@ -314,6 +322,7 @@ public struct AgentRun: Sendable {
                 } catch let refusal as StepRefusal {
                     if refusal.inputPosted { interruption.record(command, uncertain: true) }
                     marks(gate, verb: command.verb)
+                    typing.refused(command, on: observation, turn: turn, refusal: refusal)
                     record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
                     remember(PlannerPrompt.step(text, refusal))
                     if refusal.inputPosted { tally.ran(command, live: true, on: observation) }

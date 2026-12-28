@@ -1204,6 +1204,11 @@ planner that some or all of it may have happened and asks it to check before
 repeating it. If only the focus or selection could have changed, Morse tells the
 planner that no text was entered.
 
+If a later look leads to the same typing in what appears to be the same field,
+Morse can stop and ask whether you meant to repeat it. If a typing step reports
+that some text may have landed, Morse asks you to check before trying that text
+again in the same run.
+
 In Background mode, Morse can fill several empty fields in one planner reply when
 it can already see them and knows every value. For plain text entered by field number,
 Morse checks that the original empty field has focus and is still empty, then reads
