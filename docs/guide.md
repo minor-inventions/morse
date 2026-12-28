@@ -1142,7 +1142,10 @@ opening a downloaded app), Morse holds its next click or key. If the prompt is s
 after about 5 seconds, or it's a password prompt already up when Morse looks at the screen,
 the task stops: answer it, then ask again. After typing, Morse checks the field that has focus when
 Accessibility can read it (never a password field): if what it typed is missing, it stops and
-looks again before its next step.
+looks again before its next step. If an app doesn't confirm a step, Morse warns the
+planner that some or all of it may have happened and asks it to check before
+repeating it. If only the focus or selection could have changed, Morse tells the
+planner that no text was entered.
 
 In Background mode, Morse can fill several empty fields in one planner reply when
 it can already see them and knows every value. For plain text entered by field number,

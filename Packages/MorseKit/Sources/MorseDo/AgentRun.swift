@@ -366,7 +366,7 @@ public struct AgentRun: Sendable {
                 } catch let refusal as StepRefusal {
                     marks(gate, verb: command.verb)
                     record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
-                    remember(text + " (refused: \(refusal.reason))")
+                    remember(PlannerPrompt.step(text, refusal))
                     if refusal.inputPosted { tally.ran(command, live: true, on: observation) }
                     return .lookAgain
                 } catch {

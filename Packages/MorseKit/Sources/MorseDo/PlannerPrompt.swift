@@ -291,6 +291,16 @@ public enum PlannerPrompt {
         }
     }
 
+    /// A missing acknowledgement doesn't mean the app rejected the input.
+    static func step(_ line: String, _ refusal: StepRefusal) -> String {
+        guard refusal.inputPosted else { return "\(line) (refused: \(refusal.reason))" }
+        let outcome =
+            refusal.selectionOnly
+            ? "only focus or selection may have changed, no text entered"
+            : "input may have landed in whole or in part, check before repeating"
+        return "\(line) (\(outcome): \(refusal.reason))"
+    }
+
     /// A number alone can point at a different control after navigation. Keep its original
     /// label in this run's prompt only, without copying field contents or claiming success.
     static func step(_ line: String, _ command: AgentCommand, _ sight: Sight, _ executor: any CommandExecutor) -> String
