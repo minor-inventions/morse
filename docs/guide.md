@@ -559,13 +559,6 @@ Screen Recording. “Click Reply” needs Accessibility. Voice needs Microphone 
 a ready speech model. These commands also work when you have an assistant model
 selected. If Morse can’t identify the target, give its full name in a new command.
 
-**Closed menus.** Say “Click Zoom In from the View menu” or “Click Export as PDF
-in the File menu.” Morse uses Accessibility to press the English menu item in
-the front app without opening the menu or asking the planner. View also supports
-Zoom Out, Actual Size, Show Sidebar and Hide Sidebar. Export as PDF needs an
-item ending in an ellipsis. You choose where to save. If Morse can’t verify the
-item, check the app before asking again.
-
 **With a model.** By default, hold **⌃⇧Space**, say what you want done, and let go. If Morse captures less than
 a quarter second of audio, it reminds you to hold the shortcut and skips transcription. "Open
 gmail" opens Gmail in your browser; "reply on my way to this message" clicks and types, and leaves
@@ -593,6 +586,13 @@ With Parakeet, Morse listens harder for the names of the apps on your Mac and fo
 your way here too. It leaves out Apple's apps, whose names are everyday words it already hears. The
 list is made when you press the shortcut or open the chat. If a name is still misheard, such as “open cloud” for
 Claude, your assistant's model works out which app you meant, so it gets the app names too (see Privacy).
+
+**Closed menus.** Say “Click Zoom In from the View menu” or “Click Export as PDF
+in the File menu.” Morse uses Accessibility to press the English menu item in
+the front app without opening the menu or asking the planner. View also supports
+Zoom Out, Actual Size, Show Sidebar and Hide Sidebar. Export as PDF needs an
+item ending in an ellipsis. You choose where to save. If Morse can’t verify the
+item, check the app before asking again.
 
 **Your calendar.** Ask "what's on tomorrow?" or "when am I free Thursday?" and Morse reads
 the calendars on your Mac (iCloud, and any Google or Exchange account added in System
@@ -1386,6 +1386,13 @@ Your request can itself contain private information. The export excludes ordinar
 dictation, Live conversation, replies, corrections, app and device names from
 metadata, screenshots, audio and action logs. It does not extend local history.
 Clearing history does not delete files you saved or copies you already shared.
+
+**Closed menus.** Say “Click Zoom In from the View menu” or “Click Export as PDF
+in the File menu.” Morse uses Accessibility to press the English menu item in
+the front app without opening the menu or asking the planner. View also supports
+Zoom Out, Actual Size, Show Sidebar and Hide Sidebar. Export as PDF needs an
+item ending in an ellipsis. You choose where to save. If Morse can’t verify the
+item, check the app before asking again.
 
 **Your calendar.** When a request needs your calendar, Morse reads it through macOS on your
 Mac and sends what it found to the assistant model you chose, the same one that sees your screen,
