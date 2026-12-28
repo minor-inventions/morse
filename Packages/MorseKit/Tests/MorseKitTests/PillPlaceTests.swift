@@ -10,34 +10,79 @@ struct PillPlaceTests {
         notch: CGRect(x: 663.5, y: 950, width: 185, height: 32), menuBar: 33)
     static let monitor = PillScreen(
         id: 2, frame: CGRect(x: 1512, y: -200, width: 2560, height: 1440), notch: nil, menuBar: 25)
-    static let notch = PillPlace.top(PillHousing(screen: 1, rect: laptop.notch!, camera: true))
+    static let notch = PillPlace.top(
+        PillHousing(screen: 1, rect: CGRect(x: 663.5, y: 949, width: 185, height: 33), cutout: 32, camera: true))
 
-    @Test("The face adds depth only under the camera and recedes in full screen")
-    func restingTab() {
+    @Test("At rest he shows beside the camera, never below it, and recedes in full screen")
+    func resting() {
         let camera = PillHousing(Self.laptop)
-        for (desktop, depth) in [(true, 18), (false, 16)] {
-            let tab = camera.presented(fullScreen: false, desktop: desktop)
-            #expect(tab.idleDepth == CGFloat(depth))
-            #expect(
-                tab.restingArea == CGRect(x: 663.5, y: 950 - CGFloat(depth), width: 185, height: 33 + CGFloat(depth)))
-            let hidden = tab.presented(fullScreen: true, desktop: desktop)
-            #expect(hidden == camera)
-            #expect(!hidden.restingArea.contains(CGPoint(x: 756, y: 949)))
+        #expect(!camera.out)
+        #expect(camera.restingArea == CGRect(x: 663.5, y: 949, width: 185, height: 34))
+        let out = camera.presented(fullScreen: false)
+        #expect(out.out)
+        #expect(out.restingArea == CGRect(x: 607.5, y: 949, width: 297, height: 34))
+        #expect(out.restingArea.contains(out.idleHead))
+        #expect(out.presented(fullScreen: true) == camera)
+        #expect(camera.presented(fullScreen: false, out: false) == camera)
+    }
+
+    @Test("Its corners are the notch's own, at any display scaling", arguments: [(32.0, 10.6, 5.2), (28.1, 9.3, 4.6)])
+    func corners(height: Double, corner: Double, shoulder: Double) {
+        let notch = PillHousing(screen: 1, rect: CGRect(x: 0, y: 0, width: 185, height: height), camera: true)
+        #expect(abs(notch.corner - corner) < 0.2)
+        #expect(abs(notch.shoulder - shoulder) < 0.2)
+    }
+
+    @Test("A pointer right below the camera brings him out, and he holds on until it leaves")
+    func near() {
+        let camera = PillHousing(Self.laptop)
+        #expect(camera.isNear(CGPoint(x: 756, y: 870), already: false))
+        // Farther below, on the camera, or over his face: he stays out, but none brings him out.
+        for hold in [CGPoint(x: 756, y: 850), CGPoint(x: 756, y: 960), camera.idleHead] {
+            #expect(!camera.isNear(hold, already: false))
+            #expect(camera.isNear(hold, already: true))
+        }
+        // Too far below, and along the menu bar past his face.
+        for gone in [CGPoint(x: 756, y: 828), CGPoint(x: 910, y: 960), CGPoint(x: 600, y: 960)] {
+            #expect(!camera.isNear(gone, already: true))
         }
     }
 
-    @Test("A floating face takes clicks below the menu bar and tucks away in full screen")
+    @Test("Without a camera he comes out of the menu bar the same way, and leaves its clicks alone until then")
     func edgeTarget() {
-        let face = PillHousing(Self.monitor).presented(fullScreen: false, desktop: true)
-        #expect(face == face.presented(fullScreen: false, desktop: false))
-        #expect(face.idleHead == CGPoint(x: 2792, y: 1200.75))
-        #expect(face.restingArea.contains(face.idleHead))
-        #expect(face.restingArea.height == 16)
-        #expect(face.restingArea.width < 22)
-        #expect(face.restingArea.maxY < face.rect.minY)
-        let edge = face.presented(fullScreen: true, desktop: false)
-        #expect(edge.idleDepth == 0)
-        #expect(edge.restingArea == CGRect(x: 2742, y: 1238, width: 100, height: 4))
+        let screen = PillHousing(Self.monitor)
+        let tucked = screen.presented(fullScreen: false, out: false)
+        #expect(!tucked.out)
+        #expect(tucked.restingArea == CGRect(x: 2742, y: 1238, width: 100, height: 4))
+        #expect(screen.presented(fullScreen: true) == tucked)
+        let below = CGPoint(x: screen.rect.midX, y: screen.rect.minY - 40)
+        #expect(screen.isNear(below, already: false))
+        #expect(!screen.isNear(CGPoint(x: below.x, y: screen.rect.midY), already: false))
+        let out = screen.presented(fullScreen: false)
+        #expect(out.out)
+        #expect(out.restingArea == CGRect(x: 2686, y: 1215, width: 212, height: 26))
+        #expect(out.restingArea.contains(out.idleHead))
+    }
+
+    @Test(
+        "He's as deep as the menu bar on every kind of screen",
+        arguments: [(32, 33), (40, 48), (nil, 30)] as [(CGFloat?, CGFloat)])
+    func menuBarDepth(cutout: CGFloat?, menuBar: CGFloat) throws {
+        let frame = CGRect(x: 0, y: 0, width: 1512, height: 993)
+        let notch = cutout.map { CGRect(x: 726, y: 993 - $0, width: 60, height: $0) }
+        guard
+            case .top(let housing) = PillPosition.top.place(
+                on: PillScreen(id: 1, frame: frame, notch: notch, menuBar: menuBar))
+        else {
+            Issue.record("expected the top")
+            return
+        }
+        #expect(housing.rect.height == menuBar)
+        #expect(housing.rect.maxY == frame.maxY)
+        #expect(housing.cutout == cutout ?? menuBar)
+        // Hidden, the menu bar has no height: the camera's own depth is what's left.
+        let hidden = PillHousing(PillScreen(id: 1, frame: frame, notch: notch, menuBar: 0))
+        #expect(hidden.rect.height == cutout ?? PillHousing.leastHeight)
     }
 
     @Test("Automatic uses a real notch and leaves every other screen the bottom pill")
@@ -113,7 +158,9 @@ struct PillPlaceTests {
             notch: CGRect(x: 890, y: 1131, width: 220, height: 38), menuBar: 39)
         #expect(
             placement.update(.automatic, on: Self.monitor, of: [moved, Self.monitor], busy: true)
-                == .top(PillHousing(screen: 1, rect: moved.notch!, camera: true)))
+                == .top(
+                    PillHousing(
+                        screen: 1, rect: CGRect(x: 890, y: 1130, width: 220, height: 39), cutout: 38, camera: true)))
     }
 
     @Test(

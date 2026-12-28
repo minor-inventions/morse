@@ -71,7 +71,7 @@ struct DesktopCompanion: View {
             .overlay {
                 if waiting {
                     Circle().fill(Look.waitingDot)
-                        .frame(width: 15 * Tuning.Waiting.dot, height: 15 * Tuning.Waiting.dot)
+                        .frame(width: Look.dotSize, height: Look.dotSize)
                         .offset(x: -15 * Tuning.Waiting.dotOffset)
                         .transition(.opacity.animation(reduced ?? reduceMotion ? nil : .easeOut(duration: fade)))
                 }

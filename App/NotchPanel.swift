@@ -13,6 +13,7 @@ final class NotchPanel {
     private var host: PillHost<NotchView>?
     private var closing: Task<Void, Never>?
     private var isShown = false
+    private var near = false
 
     init(model: PillPanel.Model, onPointer: @escaping () -> Void) {
         self.model = model
@@ -21,20 +22,42 @@ final class NotchPanel {
         window.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
     }
 
-    /// Both resting faces tuck away in full screen.
+    /// Notes where the pointer is. Returns whether it just came near the camera or left it.
+    func approach(_ pointer: CGPoint) -> Bool {
+        // Only while he's out does he stay for a pointer a little further away.
+        let now = housing?.isNear(pointer, already: near && isShown) ?? false
+        defer { near = now }
+        return now != near
+    }
+
+    /// At rest Morse stays out of sight until the pointer is near or an agent waits.
+    func follow(_ housing: PillHousing) {
+        let options = NSApp.currentSystemPresentationOptions
+        place(
+            housing.presented(
+                fullScreen: options.contains(.fullScreen) || options.contains(.hideMenuBar),
+                out: near || model.waiting))
+    }
+
+    /// At rest there's something to show only while he's out.
     func place(_ housing: PillHousing) {
-        let rests = face(on: housing) == .resting && housing.idleDepth == 0
+        let idle = face(on: housing) == .resting, rests = idle && !housing.out
         if rests { hide() } else { closing?.cancel() }
+        if !rests, !window.isVisible {
+            // Tucked away on the right screen, then shown, before he comes out: what changes in a hidden
+            // window is just there, not sliding.
+            prepare(idle ? housing.presented(fullScreen: false, out: false) : housing)
+            window.orderFrontRegardless()
+        }
         prepare(housing)
-        guard !rests else { return }
-        isShown = true
-        if !window.isVisible { window.orderFrontRegardless() }
+        if !rests { isShown = true }
     }
 
     /// Lets it shrink back into the camera, then takes the window away.
     func hide(now: Bool = false) {
         guard isShown || now else { return }
         isShown = false
+        near = false
         window.ignoresMouseEvents = true
         closing?.cancel()
         if now { return window.orderOut(nil) }
@@ -64,15 +87,15 @@ final class NotchPanel {
         window.contentView = host
     }
 
-    var showsTab: Bool { isShown && (housing?.idleDepth ?? 0) > 0 && face == .resting }
+    var showsIdle: Bool { isShown && housing?.out == true && face == .resting }
 
     /// Resolve the face once per move for both the click target and the eyes.
     var openingTarget: (area: CGRect, head: CGPoint?)? {
         guard let housing else { return nil }
         let face = face(on: housing)
         guard face.opens else { return nil }
-        let tab = isShown && housing.idleDepth > 0 && face == .resting
-        return (housing.restingArea, tab ? housing.idleHead : nil)
+        let idle = isShown && housing.out && face == .resting
+        return (housing.restingArea, idle ? housing.idleHead : nil)
     }
 
     var face: NotchFace? { housing.map(face(on:)) }
@@ -82,7 +105,7 @@ final class NotchPanel {
     }
 
     /// The whole shape takes clicks where it has something to click. At rest that's where the
-    /// pointer opens it: the camera, the floating face or the top edge in full screen.
+    /// pointer opens it: the camera, his strip, or the very edge of a screen without a camera.
     var clickArea: CGRect? {
         guard let housing else { return nil }
         let face = face(on: housing)

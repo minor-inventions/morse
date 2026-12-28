@@ -2,7 +2,7 @@ import AppKit
 import MorseAgentWaiting
 import MorseShell
 
-/// Morse at rest in the notch's tab: asleep after a while without input or when the screen
+/// Morse at rest beside the camera: asleep after a while without input or when the screen
 /// locks, awake at the next input (docs/design/pill-motion.md, "In the notch").
 extension PillPanel {
     /// Starts watching for sleep. Returns the screen-lock observers to keep.
@@ -24,7 +24,7 @@ extension PillPanel {
         }
     }
 
-    /// The idle Morse's eyes follow a pointer near its tab. A move is input, so it wakes it;
+    /// The idle Morse's eyes follow a pointer near it. A move is input, so it wakes it;
     /// anything else that looks again only aims the eyes.
     func aimEyes(_ mouse: CGPoint, head: CGPoint?, moved: Bool) {
         guard moved || !model.idle.asleep else { return }
@@ -39,15 +39,16 @@ extension PillPanel {
     /// the hover list, the orange dot, and the one glance owed when something arrives while
     /// nothing waited. Nothing here keeps time; the eyes play the glance when they can.
     func showAgents(_ waiting: Waiting, arrived: Waiting.Arrival?) {
-        let rows = waiting.rows
+        let rows = waiting.rows, waited = model.waiting
         if model.agents != rows { model.agents = rows }
         if model.moreAgents != waiting.hidden { model.moreAgents = waiting.hidden }
         let spoken = waiting.isEmpty ? "" : waiting.spoken
         if model.agentsSpoken != spoken { model.agentsSpoken = spoken }
         let arrival = arrived.map { $0.item.state == .needsYou ? IdleMorse.Arrival.needsYou : .done }
         changeIdle { $0.agents.update(waiting: !waiting.isEmpty, arrived: arrival) }
-        // The hover list's height, and with it what takes clicks, follows the list.
-        if model.atTop, model.stage.hovering { refit() }
+        // The first to wait brings the face out and the last to clear lets it go. The hover
+        // list's height, and with it what takes clicks, follows the list.
+        if model.atTop, model.stage.hovering || model.waiting != waited { refit() }
     }
 
     var reduceMotion: Bool {

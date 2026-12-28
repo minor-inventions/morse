@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// Morse at rest in the notch's tab (docs/design/pill-motion.md, "In the notch"). It reacts to
+/// Morse at rest in the notch (docs/design/pill-motion.md, "In the notch"). It reacts to
 /// three things only: where the pointer is, how long since any input, and whether the screen is
 /// locked. Never to what's on screen, what's typed, the clipboard or sound. Plain values here;
 /// the app draws them, and nothing moves while the pointer is far away and Morse is awake.
@@ -308,6 +308,6 @@ public struct IdleMorse: Equatable, Sendable {
 }
 
 extension PillHousing {
-    /// The centre of Morse's head in the idle tab, in screen points with y up.
-    public var idleHead: CGPoint { CGPoint(x: rect.midX, y: rect.minY - idleGap - idleDepth / 2) }
+    /// The centre of Morse's head at rest beside the camera, in screen points with y up.
+    public var idleHead: CGPoint { CGPoint(x: rect.maxX + 24, y: rect.midY - 1) }
 }

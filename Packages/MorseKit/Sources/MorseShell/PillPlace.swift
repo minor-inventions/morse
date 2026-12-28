@@ -54,52 +54,76 @@ public enum PillPlace: Equatable, Sendable {
 /// without one, a stretch of the top edge.
 public struct PillHousing: Equatable, Sendable {
     public let screen: UInt32
+    /// As deep as the menu bar, which reaches a little below a notch.
     public let rect: CGRect
+    /// How far down the camera's own black reaches, from the top of the screen.
+    public let cutout: CGFloat
     /// Whether there's a real notch there, black before Morse draws anything.
     public let camera: Bool
 
-    /// Height of the resting face including its vertical padding. Zero hides it in full screen.
-    public private(set) var idleDepth: CGFloat = 0
+    /// Morse shows at rest: his face right of the camera and his dot left of it, or of the same black
+    /// drawn in the menu bar on a screen without one. Otherwise he's tucked away.
+    public private(set) var out = false
 
-    /// Leave air between the floating face and the menu bar.
-    public var idleGap: CGFloat { camera || idleDepth == 0 ? 0 : 4 }
+    /// Room each side of the camera for the dot or bars, and the face.
+    public static let side: CGFloat = 56
+    /// He comes out for a pointer this close below the camera, and goes back once it's `leave`
+    /// below. The gap keeps a pointer on the line from flickering him.
+    static let enter: CGFloat = 80
+    static let leave: CGFloat = 120
 
-    public func presented(fullScreen: Bool, desktop: Bool) -> Self {
+    /// `out`: there's a reason to show him, a pointer nearby or an agent waiting.
+    public func presented(fullScreen: Bool, out: Bool = true) -> Self {
         var result = self
-        // Match the 16 pt active face when floating, plus the same padding as the tab.
-        let depth: CGFloat = camera ? (desktop ? 18 : 16) : 16 + 4.5
-        result.idleDepth = fullScreen ? 0 : depth
+        result.out = !fullScreen && out
         return result
     }
 
-    public var restingArea: CGRect {
-        if !camera {
-            guard idleDepth > 0 else { return CGRect(x: rect.minX, y: rect.maxY - 2, width: rect.width, height: 4) }
-            let size = IdleMorse.Head.tab(depth: idleDepth).size
-            return CGRect(
-                x: idleHead.x - size.width / 2, y: idleHead.y - size.height / 2, width: size.width, height: size.height)
-        }
-        return CGRect(x: rect.minX, y: rect.minY - idleDepth, width: rect.width, height: rect.height + idleDepth + 1)
+    /// Whether `pointer` is close enough for him, given whether it was already. Only a pointer
+    /// right below the camera brings him out: beside it are the menu bar's own items, and he'd
+    /// cover the ones you're heading for.
+    public func isNear(_ pointer: CGPoint, already: Bool) -> Bool {
+        let below = rect.minY - pointer.y
+        guard already else { return rect.minX...rect.maxX ~= pointer.x && below > 0 && below <= Self.enter }
+        return rect.minX - Self.side...rect.maxX + Self.side ~= pointer.x && below <= Self.leave
+            && pointer.y <= rect.maxY + 1
     }
+
+    public var restingArea: CGRect {
+        // Nothing is drawn there yet, so the menu bar keeps its clicks up to the very edge.
+        if !camera && !out {
+            return CGRect(x: rect.minX, y: rect.maxY - 2, width: rect.width, height: 4)
+        }
+        let side = out ? Self.side : 0
+        return CGRect(x: rect.minX - side, y: rect.minY, width: rect.width + 2 * side, height: rect.height + 1)
+    }
+
+    /// The notch's own curves, measured from Apple's MacBook Air and Pro bezels (M5): its bottom
+    /// corners, and the small ones where it meets the top of the screen. Shares of its height, so
+    /// they hold at any display scaling.
+    public var corner: CGFloat { cutout / 3 }
+    public var shoulder: CGFloat { cutout / 6 }
 
     public static let leastHeight: CGFloat = 24
     static let width: CGFloat = 100
 
-    public init(screen: UInt32, rect: CGRect, camera: Bool) {
+    public init(screen: UInt32, rect: CGRect, cutout: CGFloat? = nil, camera: Bool) {
         self.screen = screen
         self.rect = rect
+        self.cutout = cutout ?? rect.height
         self.camera = camera
     }
 
     init(_ screen: PillScreen) {
-        let height = max(Self.leastHeight, screen.menuBar)
+        // 0 while the menu bar is hidden.
+        let height = max(screen.notch?.height ?? Self.leastHeight, screen.menuBar)
+        let width = screen.notch?.width ?? Self.width
         self.init(
             screen: screen.id,
-            rect: screen.notch
-                ?? CGRect(
-                    x: screen.frame.midX - Self.width / 2, y: screen.frame.maxY - height, width: Self.width,
-                    height: height),
-            camera: screen.notch != nil)
+            rect: CGRect(
+                x: screen.notch?.minX ?? screen.frame.midX - width / 2, y: screen.frame.maxY - height, width: width,
+                height: height),
+            cutout: screen.notch?.height, camera: screen.notch != nil)
     }
 }
 
@@ -129,7 +153,7 @@ public struct PillPlacement: Sendable {
 /// What the notch shows. Everything the bottom pill can say has a face here, so Morse is
 /// only ever in one place.
 public enum NotchFace: Equatable, Sendable {
-    /// The idle face below the camera, tucked away when the housing has no idle depth.
+    /// Morse idle beside the camera, or tucked behind it unless the housing has him `out`.
     case resting
     /// The pointer is on the resting notch: what a click does.
     case offer

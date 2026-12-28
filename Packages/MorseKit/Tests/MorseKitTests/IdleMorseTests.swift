@@ -167,9 +167,9 @@ struct IdleMorseTests {
         #expect(!morse.look.closed && morse.look.drop == 0 && morse.look.dim == T.dim)
     }
 
-    @Test("At full reach the eyes stay inside the head, with room to spare", arguments: [16.0, 18.0])
-    func eyesStayInside(depth: CGFloat) {
-        let face = IdleMorse.Head.tab(depth: depth)
+    @Test("At full reach the eyes stay inside the head, with room to spare", arguments: [16.0])
+    func eyesStayInside(height: CGFloat) {
+        let face = IdleMorse.Head.drawn(height: height)
         #expect(face.holds(.zero))
         for step in 0..<64 {
             let angle = Double(step) / 64 * 2 * .pi
@@ -186,17 +186,16 @@ struct IdleMorseTests {
         #expect(fitted.width > 0)
     }
 
-    @Test("The head sits in the middle of the idle tab")
-    func headInTab() {
+    @Test("The head sits right of the camera, in the row he keeps while he works")
+    func headBeside() {
         let camera = PillHousing(
             screen: 1, rect: CGRect(x: 600, y: 1080, width: 200, height: 32), camera: true)
-        let tab = camera.presented(fullScreen: false, desktop: false)
-        #expect(tab.idleHead == CGPoint(x: 700, y: 1072))
+        #expect(camera.idleHead == CGPoint(x: 824, y: 1095))
     }
 
     @Test("The eyes' layers sit and change shape as MorseFace draws them")
     func eyeRects() {
-        let face = IdleMorse.Head.tab(depth: 18.5 + 4.5)  // drawn 1:1 with MorseFace's 25 × 18.5
+        let face = IdleMorse.Head.drawn(height: 18.5)  // drawn 1:1 with MorseFace's 25 × 18.5
         let rest = face.rects(IdleMorse.Eyes())
         #expect(
             rest == [

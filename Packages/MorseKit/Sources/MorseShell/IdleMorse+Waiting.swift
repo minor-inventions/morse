@@ -77,18 +77,17 @@ extension IdleMorse {
 extension IdleMorse.Tuning {
     /// Something's waiting (Savi's design sheet, 2026-12-26).
     public enum Waiting {
-        /// Where the eyes rest while it waits: toward the dot on his left and a little down,
-        /// before `Head.fit` keeps them inside the head.
-        public static let gaze = CGSize(width: -1.5, height: 0.6)
+        /// Where the eyes rest while it waits: toward the dot across the camera on his
+        /// left, before `Head.fit` keeps them inside the head.
+        public static let gaze = CGSize(width: -1.5, height: 0)
         /// The glance eases there with this time constant, slower than following the pointer:
         /// one deliberate look, done in about half a second.
         public static let settle = 0.12
         /// A "needs you" glance pops (`pop`, over `popTime`) this long after it starts, as the
         /// eyes arrive.
         public static let popDelay = 0.16
-        /// The dot, as a share of the head's height, and its centre's distance left of the
+        /// In the bottom pill, the dot's centre is this share of the head's height left of the
         /// head's, from the sheet's 27 × 16 mark.
-        public static let dot: CGFloat = 0.45
         public static let dotOffset: CGFloat = 1.07
         /// The bottom pill's sleeping face has no pointer to follow: its eyes open onto the dot and
         /// a "needs you" pops them this share taller, the notch's waking pop at the pill's size.

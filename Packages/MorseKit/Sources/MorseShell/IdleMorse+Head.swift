@@ -37,11 +37,10 @@ extension IdleMorse {
             return CGSize(width: gaze.width * low, height: gaze.height * low)
         }
 
-        /// The head in the notch's idle tab, `depth` points deep: `MorseFace` draws it 25 × 18.5
-        /// with eyes 2.5 × 5.75 at ±3.5, looking a little down-left at rest, and the tab
-        /// scales it to leave 2¼ points of black above and below.
-        public static func tab(depth: CGFloat) -> Head {
-            let scale = (depth - 4.5) / 18.5
+        /// The head `height` points tall: `MorseFace` draws it 25 × 18.5 with eyes 2.5 × 5.75 at
+        /// ±3.5, looking a little down-left at rest.
+        public static func drawn(height: CGFloat) -> Head {
+            let scale = height / 18.5
             return Head(
                 size: CGSize(width: 25 * scale, height: 18.5 * scale),
                 eye: 3.5 * scale, rest: CGSize(width: -0.5 * scale, height: 0.5 * scale),
