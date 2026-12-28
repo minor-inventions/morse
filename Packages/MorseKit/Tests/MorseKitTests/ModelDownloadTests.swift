@@ -232,6 +232,25 @@ import Testing
         #expect(landed == body && left.isEmpty)
     }
 
+    @Test("A closed partial file is free at once, even while a helper that is starting has a copy of it")
+    func closedWhileSpawning() throws {
+        try FileManager.default.createDirectory(at: partials, withIntermediateDirectories: true)
+        let first = try PartialFile(named: leftover, in: partials)
+        try first.append(body.prefix(1000))
+        // Until it becomes its own program, a new child process has every file this one has open.
+        let path = partials.resolvingSymlinksInPath().appending(path: leftover).path
+        let copies = (0..<getdtablesize()).filter { file in
+            var name = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+            return fcntl(file, F_GETPATH, &name) == 0
+                && URL(filePath: String(cString: name)).resolvingSymlinksInPath().path == path
+        }.map { dup($0) }
+        defer { for copy in copies { close(copy) } }
+        try #require(copies.count == 1)
+        first.close()
+        let next = try PartialFile(named: leftover, in: partials)
+        #expect(next.reusable && next.size == 1000)
+    }
+
     @Test("Too little space fails before downloading, and gives back what was there")
     func noSpace() async throws {
         let server = try await DroppingServer(body) { _, _ in .init() }

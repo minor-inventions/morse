@@ -123,7 +123,12 @@ final class PartialFile: Sendable {
 
     /// Lets the next try have the file, now. URLSession can hold on to a finished request, and
     /// this with it, a while longer; until then the lock would send a quick Retry back to zero.
-    func close() { try? handle.close() }
+    /// Unlocked first, because closing isn't enough while a helper is starting: until it becomes its own
+    /// program, it has a copy of every open file, and the lock lasts as long as any copy.
+    func close() {
+        flock(handle.fileDescriptor, LOCK_UN)
+        try? handle.close()
+    }
 
     func discard() { try? FileManager.default.removeItem(at: url) }
 }
