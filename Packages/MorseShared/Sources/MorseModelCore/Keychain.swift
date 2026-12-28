@@ -3,6 +3,8 @@ import Security
 
 /// Where API keys live. The real one is the Keychain; tests use a fake.
 public protocol KeyStore: Sendable {
+    /// Whether other processes can update the same credentials. Wrappers forward this property.
+    var isSharedAcrossProcesses: Bool { get }
     func key(for account: String) -> String?
     /// Whether a key is saved, without reading it.
     func contains(_ account: String) -> Bool
@@ -11,6 +13,7 @@ public protocol KeyStore: Sendable {
 }
 
 extension KeyStore {
+    public var isSharedAcrossProcesses: Bool { false }
     public func contains(_ account: String) -> Bool { key(for: account) != nil }
 }
 
@@ -18,6 +21,7 @@ extension KeyStore {
 /// file or preferences. One item per provider, and per server for
 /// OpenAI-compatible ones, so a key only ever goes where it was saved for.
 public struct Keychain: KeyStore {
+    public var isSharedAcrossProcesses: Bool { true }
     public let service: String
 
     public init(service: String) {

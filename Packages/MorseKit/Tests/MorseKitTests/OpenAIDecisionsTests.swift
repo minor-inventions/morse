@@ -171,6 +171,16 @@ struct OpenAIDecisionsTests {
         #expect(OpenAIDecisions.answers([question], reply, source: "")[0].value == .unanswered(.malformed))
     }
 
+    @Test(
+        "Supplied score probabilities must cover every level and sum to one",
+        arguments: [[Double](), [0.1], [1.0], [0.1, 0.2], [0.9, 0.9]])
+    func incompleteScore(_ weights: [Double]) {
+        let items = weights.enumerated().map { ["value": Double($0.offset), "probability": $0.element] }
+        let row: [String: Any] = ["type": "score", "name": "risk", "score": 0, "probabilities": items]
+        let answers = OpenAIDecisions.answers([questions[2]], ["answers": [row]], source: "")
+        #expect(answers[0].value == .unanswered(.malformed))
+    }
+
     @Test("Null probabilities and confidence read as none given")
     func nullProbabilities() throws {
         let row = #"{"type": "score", "name": "risk", "score": 1, "probabilities": null, "confidence": null}"#

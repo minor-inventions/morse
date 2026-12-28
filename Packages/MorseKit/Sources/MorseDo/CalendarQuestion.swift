@@ -40,26 +40,40 @@ public enum CalendarQuestion {
     public static func asks(_ task: String) -> Bool {
         let lower = task.lowercased().replacingOccurrences(of: "’", with: "'")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard lower.count <= 200, !lower.contains(/[.?!;]\s+\S/),
-            !lower.contains(/n't\b|\b(?:dont|not|no|never|without|ignore|ignoring|skip|except|instead|rather)\b/)
+        guard lower.count <= 200, !lower.contains(Patterns.secondSentence),
+            !lower.contains(Patterns.negated)
         else { return false }
-        let question = lower.replacing(
-            /^(?:(?:hey|ok|okay|so|and|please|morse)[\s,]+)*(?:(?:can|could|would) you\s+(?:please\s+)?)?/, with: "")
+        let question = lower.replacing(Patterns.address, with: "")
         // Changing the calendar or anything else on the Mac is the planner's call.
         guard
-            question.contains(
-                /^(?:whats|(?:what|when|where|which|who|how)(?:'s|'re)?|is|are|am|do|does|did|will|have|has|any|anything|check|show|tell|list|read|look)\b/
-            )
+            question.contains(Patterns.question)
         else { return false }
-        let own = question.contains(/\b(?:i|i'm|i've|my|we|we're|we've|our)\b/)
-        return question.contains(/\bcalendar\b/)
-            || own && question.contains(/\b(?:schedule|agenda|meetings?|events?|appointments?|busy|booked)\b/)
-            || question.contains(/^(?:any|what|which|how many)\s+(?:meetings?|appointments?)\b/)
-            || question.contains(
-                /\b(?:am i|are we|i'm|we're)\s+free\b|\bwhen\s+(?:am i|are we)\s+free\b/)
-            || own && question.contains(/\bfree\s+(?:time|slots?)\b/)
-            || question.contains(
-                /^(?:what's|what is|whats|what do i have|what have i got|anything)\s+(?:on\s+)?(?:for\s+)?(?:the\s+day\s+after\s+)?(?:today|tonight|tomorrow|this|next|on|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/
-            )
+        let own = question.contains(Patterns.own)
+        return question.contains(Patterns.calendar)
+            || own && question.contains(Patterns.event)
+            || question.contains(Patterns.anyMeetings)
+            || question.contains(Patterns.free)
+            || own && question.contains(Patterns.freeTime)
+            || question.contains(Patterns.agenda)
     }
+}
+
+/// Swift compiles a pattern written inline again on every call, which costs far more than matching it.
+/// Kept here it compiles once. A `Regex` never changes, so threads can share it.
+private enum Patterns {
+    nonisolated(unsafe) static let secondSentence = /[.?!;]\s+\S/
+    nonisolated(unsafe) static let negated =
+        /n't\b|\b(?:dont|not|no|never|without|ignore|ignoring|skip|except|instead|rather)\b/
+    nonisolated(unsafe) static let address =
+        /^(?:(?:hey|ok|okay|so|and|please|morse)[\s,]+)*(?:(?:can|could|would) you\s+(?:please\s+)?)?/
+    nonisolated(unsafe) static let question =
+        /^(?:whats|(?:what|when|where|which|who|how)(?:'s|'re)?|is|are|am|do|does|did|will|have|has|any|anything|check|show|tell|list|read|look)\b/
+    nonisolated(unsafe) static let own = /\b(?:i|i'm|i've|my|we|we're|we've|our)\b/
+    nonisolated(unsafe) static let calendar = /\bcalendar\b/
+    nonisolated(unsafe) static let event = /\b(?:schedule|agenda|meetings?|events?|appointments?|busy|booked)\b/
+    nonisolated(unsafe) static let anyMeetings = /^(?:any|what|which|how many)\s+(?:meetings?|appointments?)\b/
+    nonisolated(unsafe) static let free = /\b(?:am i|are we|i'm|we're)\s+free\b|\bwhen\s+(?:am i|are we)\s+free\b/
+    nonisolated(unsafe) static let freeTime = /\bfree\s+(?:time|slots?)\b/
+    nonisolated(unsafe) static let agenda =
+        /^(?:what's|what is|whats|what do i have|what have i got|anything)\s+(?:on\s+)?(?:for\s+)?(?:the\s+day\s+after\s+)?(?:today|tonight|tomorrow|this|next|on|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/
 }

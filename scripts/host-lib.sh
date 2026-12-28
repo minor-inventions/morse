@@ -33,17 +33,22 @@ host_answers() {
     ssh "${host_ssh_opts[@]}" "$host" "test -d $host_repo || git init --bare -q $host_repo" 2>/dev/null
 }
 
-host_snapshot() {
-    local commit tree index
-    commit=$(git rev-parse HEAD)
-    index=$(mktemp -t morse-host-index)
-    tree=$(GIT_INDEX_FILE=$index bash -c 'git read-tree HEAD && git add -A && git write-tree')
-    rm -f "$index"
-    if [[ -n "$tree" && "$tree" != "$(git rev-parse 'HEAD^{tree}')" ]]; then
-        commit=$(git commit-tree "$tree" -p HEAD -m "working tree")
+host_snapshot() (
+    local commit head_tree tree temp
+    commit=$(git rev-parse --verify HEAD) || return 1
+    head_tree=$(git rev-parse --verify "$commit^{tree}") || return 1
+    temp=$(mktemp -d "${TMPDIR:-/tmp}/morse-host-index.XXXXXXXX") || return 1
+    trap 'rm -rf "$temp"' EXIT
+    export GIT_INDEX_FILE="$temp/index"
+    git read-tree "$commit" || return 1
+    git add -A || return 1
+    tree=$(git write-tree) || return 1
+    if [[ $tree == "$head_tree" ]]; then
+        echo "$commit"
+    else
+        git commit-tree "$tree" -p "$commit" -m "working tree"
     fi
-    echo "$commit"
-}
+)
 
 host_send() {
     host_commit=$1

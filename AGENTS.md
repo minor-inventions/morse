@@ -3,43 +3,44 @@
 Open-source macOS voice assistant: ⌥Space dictates, ⌃⇧Space gives a computer command.
 Direction: `VISION.md`, `docs/PLAN.md`, `SCOPE.md` (ideas already declined: `.out-of-scope/`).
 
-Savi Singh owns the product. Agents write the code: act as CTO and give honest product advice,
-including "no". Explain results to Savi in plain language with proof (screenshots, numbers).
+Savi Singh owns Morse. Act as CTO. Say no when warranted. Explain results plainly with proof.
 
-## Finding things
+## Working here
 
-- UI bugs: `bug-hunt` skill, `just hunt` on a free Mac.
-- Drawing issues: `just diagnose [ZIP]`, then `just trace ID [ZIP]`. See docs/development.md.
-- Recipes: `justfile`. MorseKit: `just test --filter`. Never a bare `swift test`: it drops the app's pins
-  (Sparkle, KeyboardShortcuts) from Package.resolved.
-- Never run `just check` on Macs. GitHub runs it on PRs and in the merge queue.
-  Run only what proves your change
-  (`just test --filter`, `just build`, `just snapshots`). CI builds unsigned, so a change to
-  signing, entitlements or permissions also gets one signed `just run` or `just install`.
-- Push a branch and open a PR using `.github/pull_request_template.md`.
-  Ready internal PRs default to auto-merge. Address and resolve review threads before merging.
-  The queue retests it.
-- Keep `App/` thin. Mac logic lives in `Packages/MorseKit/Sources/`. Its tests are all in `Tests/MorseKitTests`.
-- `iPhone/README.md` covers the local iPhone experiment. `Packages/MorseShared/` also ships on Mac.
-- Each target is a shared service or part of one feature (dictation, the assistant), listed at the
-  top of `Packages/MorseKit/Package.swift`. Features share only services, never each other;
-  `MorseShell` holds the app's own take logic. `scripts/boundaries.py` checks it.
-- Code is the source of truth. `docs/adr/` keeps only decisions that are hard to reverse,
-  surprising and a real trade-off; `scripts/adr-check.sh` names the ones covering your files.
-  `docs/README.md` maps every doc.
+- For UI bugs use `bug-hunt` and `just hunt` on a free Mac. For drawing issues use
+  `just diagnose [ZIP]`, then `just trace ID [ZIP]`. See docs/development.md.
+- See `justfile`. Use `just test --filter`, `just build` or `just snapshots`.
+  Bare `swift test` drops Sparkle and KeyboardShortcuts pins. Never run `just check` on Macs.
+  CI runs it unsigned on PRs and queued merges. Also do a signed
+  `just run` or `just install` for signing, entitlements or permissions.
+- Push a branch and use `.github/pull_request_template.md`. Ready internal PRs default to
+  auto-merge. Resolve reviews before merging. The queue retests.
+  Find missing PRs by head. To track CI use watch_pull_request immediately,
+  even at startup. Pass URL or minor-inventions/morse and number. No shell sleeps.
+- Hooks block forced pushes, remote deletion, hard resets and forced branch deletion.
+  Use `git merge --ff-only`. If `git branch -d` refuses after a squash, leave the branch
+  and report it. Never bypass hooks.
+- In zsh quote queries and patterns. Use `find` for optional files and brace variables
+  before colons (`"${sha}:refs/heads/..."`).
+- If a requested skill won't load, read `.agents/skills/<name>/SKILL.md` directly.
+- Logic belongs outside `App/`. See `Packages/MorseKit/Sources/`, `Tests/MorseKitTests` and
+  `Packages/MorseKit/Package.swift`. Features share only services, never each other.
+  `MorseShell` holds app take logic. See `scripts/boundaries.py`.
+- See `iPhone/README.md` for the experiment. `Packages/MorseShared/` also ships on Mac.
+- Trust code. `docs/README.md` maps docs. `scripts/adr-check.sh` finds relevant decisions in
+  `docs/adr/` (surprising, hard to reverse, real trade-offs).
 
 ## Judgment no check makes
 
-- Changing what an ADR covers: write a new one if the new decision clears its README's bar,
-  and delete the old one.
+- Replace superseded ADRs only when the new decision meets the README bar.
 - Privacy: the mic and screen run only while the user asked; what they say stays on the Mac and
   out of logs; only model downloads and providers the user chose go online. What leaves the
   Mac is listed in `docs/guide.md`, Privacy: keep it true.
 - Speed: measure key release → text pasted. A change that could slow it shows numbers in the PR.
-- Minimal UI: no onboarding, badges or settings nobody asked for.
+- No unrequested onboarding, badges or settings.
 - Fix and list affected docs or say "no docs affected". Review `README.md` for additions and
   removals. If unchanged, say "README unchanged because …". Use only measured numbers.
-- Several sessions share a Mac, each in its own worktree. Start the app only through
+- On shared Macs use separate worktrees. Start only via
   `just run`, `install`, `snapshots` or `live-test`: they take a lock.
-- If Microphone or Accessibility grants vanish, check code signing first. Release keys live only
+- Lost mic or Accessibility grants? Check signing first. Release keys live only
   in GitHub's `beta-release` environment: never read, print or set its secrets.

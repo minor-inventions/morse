@@ -1,0 +1,212 @@
+{
+  "total": {
+    "events": 209,
+    "sessions": 76
+  },
+  "categories": {
+    "ambiguous": {
+      "events": 78,
+      "signals": {
+        "exit_one_with_probe": {
+          "events": 53,
+          "sessions": 36
+        },
+        "exit_one_other": {
+          "events": 13,
+          "sessions": 12
+        },
+        "other_shell_status": {
+          "events": 6,
+          "sessions": 6
+        },
+        "empty_exit_one": {
+          "events": 5,
+          "sessions": 5
+        },
+        "desktop_or_web": {
+          "events": 1,
+          "sessions": 1
+        }
+      }
+    },
+    "diagnostic": {
+      "events": 51,
+      "signals": {
+        "pr_no_commits": {
+          "events": 11,
+          "sessions": 11
+        },
+        "python_exception": {
+          "events": 7,
+          "sessions": 6
+        },
+        "git_fatal": {
+          "events": 5,
+          "sessions": 5
+        },
+        "image_invalid_argument": {
+          "events": 3,
+          "sessions": 3
+        },
+        "invalid_tool_input": {
+          "events": 3,
+          "sessions": 3
+        },
+        "python_assertion": {
+          "events": 3,
+          "sessions": 3
+        },
+        "json_decode": {
+          "events": 3,
+          "sessions": 3
+        },
+        "path_lookup_failed": {
+          "events": 2,
+          "sessions": 2
+        },
+        "tool_unavailable": {
+          "events": 2,
+          "sessions": 1
+        },
+        "github_not_found": {
+          "events": 2,
+          "sessions": 2
+        },
+        "pr_invalid": {
+          "events": 1,
+          "sessions": 1
+        },
+        "outside_git_repo": {
+          "events": 1,
+          "sessions": 1
+        },
+        "pr_not_mergeable": {
+          "events": 1,
+          "sessions": 1
+        },
+        "session_project_host": {
+          "events": 1,
+          "sessions": 1
+        },
+        "publish_conflict": {
+          "events": 1,
+          "sessions": 1
+        },
+        "fetch_no_data": {
+          "events": 1,
+          "sessions": 1
+        },
+        "python_syntax": {
+          "events": 1,
+          "sessions": 1
+        },
+        "expected_file": {
+          "events": 1,
+          "sessions": 1
+        },
+        "ui_moved": {
+          "events": 1,
+          "sessions": 1
+        },
+        "pdf_renderer": {
+          "events": 1,
+          "sessions": 1
+        }
+      }
+    },
+    "restriction": {
+      "events": 50,
+      "signals": {
+        "archive_denied": {
+          "events": 14,
+          "sessions": 1
+        },
+        "command_denied": {
+          "events": 13,
+          "sessions": 11
+        },
+        "browser_local_file": {
+          "events": 5,
+          "sessions": 2
+        },
+        "assistive_access_denied": {
+          "events": 4,
+          "sessions": 4
+        },
+        "tool_rejected": {
+          "events": 3,
+          "sessions": 3
+        },
+        "permission_timeout": {
+          "events": 3,
+          "sessions": 3
+        },
+        "user_only_session": {
+          "events": 2,
+          "sessions": 1
+        },
+        "access_restricted": {
+          "events": 2,
+          "sessions": 2
+        },
+        "other_git_hook": {
+          "events": 2,
+          "sessions": 2
+        },
+        "operation_not_permitted": {
+          "events": 1,
+          "sessions": 1
+        },
+        "outside_checkout": {
+          "events": 1,
+          "sessions": 1
+        }
+      }
+    },
+    "state": {
+      "events": 30,
+      "signals": {
+        "checks_pending": {
+          "events": 10,
+          "sessions": 6
+        },
+        "executable_probe": {
+          "events": 5,
+          "sessions": 5
+        },
+        "tab_state": {
+          "events": 3,
+          "sessions": 1
+        },
+        "merge_already_queued": {
+          "events": 2,
+          "sessions": 2
+        },
+        "archive_busy": {
+          "events": 2,
+          "sessions": 1
+        },
+        "defaults_missing": {
+          "events": 2,
+          "sessions": 2
+        },
+        "task_not_running": {
+          "events": 2,
+          "sessions": 2
+        },
+        "batch_incomplete": {
+          "events": 2,
+          "sessions": 1
+        },
+        "thread_idle": {
+          "events": 1,
+          "sessions": 1
+        },
+        "window_paused": {
+          "events": 1,
+          "sessions": 1
+        }
+      }
+    }
+  }
+}

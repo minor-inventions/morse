@@ -1,0 +1,18 @@
+{
+  "pr": {
+    "pr_create": "Open a PR for a pushed head. Even a failed request can race another client. Before retrying, compare the server refs AND list open PRs for the same head. Never repeat if the list already has a match.",
+    "pr_list": "Resolve the current open PR for this head. A check before a failed creation is stale.",
+    "branch_compare": "Compare the remote head with main. Unique commits show eligibility only. Use pr_list separately to check for an existing PR.",
+    "enqueue": "Request merge of an approved SHA only when the current checks on it are green. A queue conflict requires a status read, never dequeue and retry.",
+    "pr_read": "Read the current live head and merge queue membership. Refresh on a queue conflict or stale head."
+  },
+  "artifact": {
+    "identify": "Check file format. After a resize error, rerun this on the file to see the decoder's diagnostics and source access.",
+    "replace": "Fetch a replacement for a damaged local image file from an accessible source. Overwrites the local file."
+  },
+  "publish": {
+    "diff": "Compare staged and concurrent field changes at the specified live version. Refresh after a conflict before considering a retry.",
+    "rebase": "Rebase a staged correction only if a fresh diff shows disjoint edits. Never use this to resolve overlapping fields.",
+    "publish": "Commit the reviewed change at its base version. If live state has changed, inspect the current version and compare edits before retrying."
+  }
+}
