@@ -1,6 +1,7 @@
 import Foundation
 import MorseCore
 import MorseDictation
+import MorseDo
 import MorseShell
 
 /// What you said, kept on this Mac, and click-to-fix.
@@ -112,6 +113,10 @@ extension AppModel {
         }
         update {
             if keepHistory { try aboutYouFile.save(aboutYou) } else { try aboutYouFile.clear() }
+        }
+        if !keepHistory || clearTotals || doing.workflows.deletionPending {
+            doing.privateWorkflows = .init(privateChat: true)
+            update { try doing.workflows.clear() }
         }
         update { try history.clearOldTimings() }
         if failed {

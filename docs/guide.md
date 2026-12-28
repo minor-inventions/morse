@@ -1068,10 +1068,23 @@ opens stay open. Press Esc twice to stop a run.
 
 Use `/workflow list`, `/workflow show study` and `/workflow remove study` to
 inspect or remove saved workflows. Remove a name before teaching it again.
-Morse keeps workflows in memory until quit. Private chat has a separate set
+By default, workflows last until quit. Private chat has a separate set
 that disappears when private chat ends. Workflow commands and queries stay
 out of Morse history, logs and the planner. The browser and named site receive
 the search and may keep it.
+
+**Remember a workflow across launches.** After running it successfully in a
+regular chat with history enabled, type `/workflow remember study`. Check the
+destinations, then type `/workflow confirm study`. Keep secrets out of names.
+To revise it, remove the session copy, teach and run the replacement, then
+remember and confirm it again. Morse keeps the previous version too.
+
+Use `/workflow kept` to list remembered names and `/workflow kept study` to
+inspect both versions. After a restart, `/workflow load study` brings the
+current version into the session. `/workflow restore study` swaps versions
+and replaces the session copy. Neither runs any steps. `/workflow remove study`
+removes only the session copy. `/workflow forget study` removes both stored
+versions and the session copy.
 
 A request that only presses something by its name (“click the Archive button”, “press Reply”)
 uses Accessibility without a screenshot. Morse checks the whole name, visibility and
@@ -1412,6 +1425,10 @@ the site. Check the address for sensitive information before opening it.
 Typed `/workflow` commands bypass the planner and chat history. A workflow
 search passes the query to your default browser and the named site, just like
 a direct site search. The workflow itself keeps only the name, apps and optional site.
+
+Remembered workflows stay on this Mac in `workflows.json` beside history.
+Morse keeps up to 32 names until you forget them, clear history or turn off
+history. The file contains no runtime queries and is unavailable in private chat.
 
 Morse keeps one local history. Your dictations, on the Dictation page, stay for 7 days. Your
 requests and Morse's replies in the card's chat stay for 30 days, or 7 if you choose that in
