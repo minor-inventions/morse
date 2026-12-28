@@ -125,7 +125,7 @@ live-do request *flags: _prepare-live-do build _live-do
 # then a table of passes and each phase from key release (transcript, observe, first planner
 # byte, first line, gate, the step) as medians. `--only gmail,reply`, `--decider off|openAI`,
 # `--json <file>`. `--held-out` runs the tasks nobody tunes on, totals only. Works in Chrome windows of
-# its own; uses the planner picked in Settings.
+# its own; uses the planner picked in Settings. `--typed --only tab-next,read-down` sends fixed chat requests.
 do-suite *flags: _prepare-live-do build _live-do
     scripts/cua.sh check "{{app}}"
     scripts/app-lock.sh .build/live-do "{{app}}" --suite evals/do/suite.json {{flags}}
@@ -141,9 +141,15 @@ do-suite-pages *flags: build _live-do
 do-suite-check: _live-do
     .build/live-do --suite evals/do/suite.json --check
 
+# Check typed fixtures and reports without launching Morse or touching the desktop.
+do-suite-input-test:
+    mkdir -p .build
+    GLOBIGNORE=scripts/live-do/main.swift; swiftc -D DEBUG -o .build/live-do-input-test App/AppModel/LiveDoFixture.swift scripts/live-test/AppUnderTest.swift scripts/live-do/*.swift scripts/live-do/tests/main.swift
+    .build/live-do-input-test
+
 _live-do:
     mkdir -p .build
-    swiftc -o .build/live-do scripts/live-test/AppUnderTest.swift scripts/live-do/*.swift
+    swiftc -D DEBUG -o .build/live-do App/AppModel/LiveDoFixture.swift scripts/live-test/AppUnderTest.swift scripts/live-do/*.swift
 
 # The live test against an optimized build, like the one `just install` puts in
 # Applications (with the test hook, which installed builds don't have).

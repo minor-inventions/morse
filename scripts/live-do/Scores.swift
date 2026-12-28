@@ -8,7 +8,7 @@ struct Scores {
     /// Why it ended before every run, or nil.
     let stopped: String?
 
-    func print(decider: String, mode: String, json: String?) {
+    func print(decider: String, mode: String, input: String, json: String?) {
         let ran = tasks.map { task in results.filter { $0.task.id == task.id } }.filter { !$0.isEmpty }
         let always = ran.filter { $0.allSatisfy(\.ok) }.count
         let (low, high) = Self.range(always, of: ran.count)
@@ -33,13 +33,13 @@ struct Scores {
             \(held ? "Held out: " : "")\(always) of \(ran.count) tasks passed every run (\(low)–\(high)% likely, 95%); \
             \(results.filter(\.ok).count) of \(results.count) runs. \(harmed) runs changed something nobody asked for, \
             \(results.filter(\.overran).count) got there and didn't stop.
-            Times are medians of the runs that passed, from key release (ms in the task table; model, countdowns, waits \
-            and loads are whole-run totals; turns a count). Planner: \(planners.joined(separator: ", ")); decision model: \(decider); \(mode) mode.
+            Times are medians of the runs that passed, from \(input == "voice" ? "key release" : "submission") (ms in the task table; model, countdowns, waits \
+            and loads are whole-run totals; turns a count). Planner: \(planners.joined(separator: ", ")); decision model: \(decider); \(mode) mode; \(input) input.
             """)
         if let stopped { Swift.print("\nNOT COMPLETE, so not a score to compare: \(stopped)") }
         guard let json else { return }
         var out: [String: Any] = [
-            "complete": stopped == nil,
+            "complete": stopped == nil, "input": input,
             "decider": decider, "mode": mode, "planners": planners, "tasks": ran.count, "passedEveryRun": always,
             "runsPassed": results.filter(\.ok).count, "harmed": harmed, "overran": results.filter(\.overran).count,
         ]
