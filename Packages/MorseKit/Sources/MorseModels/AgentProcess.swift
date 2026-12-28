@@ -19,6 +19,35 @@ final class AgentJob: Sendable {
     }
 }
 
+/// Output read so far, handed out a line at a time. A picture's line can take hundreds of
+/// reads, so each search starts where the last one stopped.
+struct LineBuffer {
+    private var bytes = Data()
+    /// How many bytes at the front are known to hold no newline.
+    private var searched = 0
+    /// Bytes looked at in all, for tests: each byte once, however many reads a line takes.
+    private(set) var examined = 0
+
+    mutating func append(_ more: ArraySlice<UInt8>) { bytes.append(contentsOf: more) }
+
+    /// The next whole line without its newline, or nil until more output arrives.
+    mutating func next(limit: Int) throws -> Data? {
+        let from = bytes.startIndex + searched
+        guard let end = bytes[from...].firstIndex(of: 10) else {
+            examined += bytes.endIndex - from
+            searched = bytes.count
+            guard bytes.count < limit else { throw AssistantError.cutOff }
+            return nil
+        }
+        examined += end + 1 - from
+        guard end - bytes.startIndex <= limit else { throw AssistantError.cutOff }
+        let frame = bytes[..<end]
+        bytes.removeSubrange(...end)
+        searched = 0
+        return frame
+    }
+}
+
 /// A helper or planner's pipes: newline-framed JSON in and out,
 /// with a deadline per request. All blocking I/O runs on its owner's serial queue. Neither a
 /// line of its output nor its command line should ever appear in the app log.
@@ -28,7 +57,7 @@ package final class AgentProcess {
     private let output = Pipe()
     private let job: AgentJob
     private var deadline: ContinuousClock.Instant
-    private var pending = Data()
+    private var pending = LineBuffer()
 
     /// One serial owner, and a separate deadline per transaction (`beginRequest`).
     package convenience init(helper child: Process, timeout: TimeInterval) throws {
@@ -138,19 +167,13 @@ package final class AgentProcess {
         while true {
             try job.check()
             guard .now < deadline else { throw AssistantError.timeout }
-            if let end = pending.firstIndex(of: 10) {
-                guard end - pending.startIndex <= limit else { throw AssistantError.cutOff }
-                let frame = pending[..<end]
-                pending.removeSubrange(...end)
-                return frame
-            }
-            guard pending.count < limit else { throw AssistantError.cutOff }
+            if let frame = try pending.next(limit: limit) { return frame }
             try wait(file, for: POLLIN)
             var bytes = [UInt8](repeating: 0, count: 16_384)
             let count = read(file, &bytes, bytes.count)
             if count < 0, errno == EINTR { continue }
             guard count > 0 else { throw AssistantError.cutOff }
-            pending.append(contentsOf: bytes.prefix(count))
+            pending.append(bytes.prefix(count))
         }
     }
 }
