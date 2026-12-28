@@ -240,9 +240,10 @@ import Testing
         // Until it becomes its own program, a new child process has every file this one has open.
         let path = partials.resolvingSymlinksInPath().appending(path: leftover).path
         let copies = (0..<getdtablesize()).filter { file in
-            var name = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+            var name = [UInt8](repeating: 0, count: Int(MAXPATHLEN))
             return fcntl(file, F_GETPATH, &name) == 0
-                && URL(filePath: String(cString: name)).resolvingSymlinksInPath().path == path
+                && URL(filePath: String(decoding: name.prefix { $0 != 0 }, as: UTF8.self)).resolvingSymlinksInPath()
+                    .path == path
         }.map { dup($0) }
         defer { for copy in copies { close(copy) } }
         try #require(copies.count == 1)
