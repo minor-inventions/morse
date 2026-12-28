@@ -58,13 +58,22 @@ fed the pointer straight from `PillPanel`, past SwiftUI). SwiftUI hands over eac
 task running or a held pill costs next to no CPU. Only the glass and the bars read the levels, not the
 whole pill or notch.
 
-Recovery keeps the face on the left and grows upward. A clipboard fallback needs
+As the pill opens under the pointer, Morse and his dot part from the middle to let the words in.
+
+Recovery has ✕ and the dot on the left and Morse on the right, and grows upward. A clipboard fallback needs
 only the ⌘V hint. A failed transcription shows the configured shortcut. Permission
 and model problems include a settings action under the explanation. The notch
 retains its compact inline controls.
 
+At rest the bottom pill is 32 × 16 pt, with most of the screen showing through its glass and he and his dot at 60%.
+While a coding agent waits he's 46 × 25 pt and at full strength, and the dot turns orange.
+
+As the notch or the pill opens under the pointer, Morse reacts: he ducks, hops 2.5 pt with his eyes a
+quarter taller, and settles in under half a second (`App/Hello.swift`, one reaction for both). After a paste he
+smiles and nods in both. Reduce Motion keeps him still.
+
 The resting bottom pill has a 100 × 30 pt entry target. Once expanded, only the
-visible capsule keeps it open. A pointer exit starts the 150 ms collapse immediately.
+visible capsule keeps it open. A pointer exit starts the 250 ms collapse immediately.
 While expanded, Morse also checks the pointer every 100 ms in case it missed a move.
 The shrinking label's previous size cannot trigger a new hover.
 
@@ -104,7 +113,8 @@ nod inside the existing bright interval.
 
 | Name | Curve | Used for |
 |---|---|---|
-| ease-out | `cubic-bezier(0.23, 1, 0.32, 1)` | growing out of the mark, shrinking back into it, hover |
+| ease-out | `cubic-bezier(0.23, 1, 0.32, 1)` | growing out of the mark, shrinking back into it |
+| overshoot | `cubic-bezier(0.3, 1.45, 0.5, 1)` | opening under the pointer |
 | drawer | `cubic-bezier(0.32, 0.72, 0, 1)` | the dark capsule changing shape from one active state to another |
 | ease | `cubic-bezier(0.25, 0.1, 0.25, 1)` | the bright mark dimming after a paste (a colour change) |
 | linear | | the download bar |
@@ -120,7 +130,8 @@ The dictation capsule uses no springs. The larger chat card has its own curve be
 
 "Grow" is the ease-out at 200 ms, "change shape" the drawer at 250 ms, "shrink" the
 ease-out at 150 ms (a reply to you, so a little quicker than the grow), "hover" the
-ease-out at 150 ms. The old face always leaves in 100 ms. These are `MotionDuration`'s
+overshoot at 360 ms opening and the drawer at 250 ms closing: no key starts it, so it can move like the
+notch does. The old face always leaves in 100 ms. These are `MotionDuration`'s
 `enter`, `move`, `exit`, `hover` and `swap` (until then 240 and 180 ms).
 
 | From → to | What you see | Move |
@@ -310,7 +321,7 @@ Morse is only ever in one place. A take that began in the notch stays there unti
 - On January 1, all day by the Mac's clock, Morse wears a small party hat (`App/PartyHat.swift`): an
   orange cone with one pale band and a pom, tipped 45° and sitting low on the right of his head so it
   stays on the black. It's on the face beside the camera in every state (at rest, awake and asleep), and
-  on the bottom pill's idle mark. It's left off the copied card and the bottom pill's active faces, where
+  on the bottom pill's idle mark. It's left off the bottom pill's active faces, where
   words or the check sit right beside him. It hangs outside the face's frame, so no size, click area or
   transition changes, and nothing animates. The day comes from `MorseShell/SpecialDay.swift` (tested),
   looked at on launch and when macOS says the day, clock or time zone changed.
@@ -367,8 +378,7 @@ then stillness. The rules are `MorseShell/IdleMorse+Waiting.swift` (tested), the
   widens to 320 pt and grows 20 pt a line; the bottom pill's hover card holds the same list. A
   click on Morse at rest goes to the first line and clears it (`AppModel.openTopWaitingAgent`).
 - At the bottom the pill's sleeping face opens its eyes over 180 ms onto the dot, pops
-  once if it needs you, and holds; it closes them over 1.2 s when everything clears. The face and
-  dot sit 2.5 pt right of centre while it waits, so the dot fits the 46 pt capsule.
+  once if it needs you, and holds; it closes them over 1.2 s when everything clears.
 - Reduce Motion: a static orange dot. No glance, no pop; in the bottom pill the eyes stay shut.
 - Nothing keeps time. The eyes' display link runs only while the glance or pop moves and stops
   when they settle, as for the pointer; the pill's eyes are one SwiftUI animation. No sound, no

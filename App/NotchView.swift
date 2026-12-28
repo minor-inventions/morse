@@ -88,11 +88,10 @@ struct NotchView: View {
     /// Top of a 20-point row centered on the camera, a point high to match the menu bar's text.
     private var middle: CGFloat { camera.height / 2 - 9 }
 
-    /// Whether Morse's mark sits beside the camera. A card about one thing has its own.
+    /// Whether Morse's mark sits beside the camera: whenever he's there himself.
     private func beside(_ face: NotchFace) -> Bool {
         switch face {
         case .resting: out
-        case .copied: false
         default: true
         }
     }
@@ -139,8 +138,7 @@ struct NotchView: View {
     }
 }
 
-/// One face throughout: beside the camera while Morse works, down into the copied card when
-/// that's what it has to say.
+/// One face throughout, always on his side of the camera.
 private struct NotchCompanion: View {
     let face: NotchFace
     let progress: Pill?
@@ -150,19 +148,16 @@ private struct NotchCompanion: View {
     /// Read only here, and only whether Morse is asleep: the idle eyes take the pointer from it
     /// past SwiftUI (`IdleEyes`).
     let model: PillPanel.Model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// As tall as the voice bars at full volume.
     private static let height: CGFloat = 16
 
     private typealias Tuning = IdleMorse.Tuning
 
     var body: some View {
-        let card: Bool = if case .copied = face { true } else { false }
-        let height = card ? 20 : Self.height
-        let at =
-            card
-            ? CGPoint(x: -163, y: camera.height + 21)
-            // Tucked away, he waits behind the camera and slides out to his side of it.
-            : CGPoint(x: camera.width / 2 + (hidden && face == .resting ? -20 : 24), y: middle + (20 - height) / 2)
+        let height = Self.height
+        // Tucked away, he waits behind the camera and slides out to his side of it.
+        let at = CGPoint(x: camera.width / 2 + (hidden && face == .resting ? -20 : 24), y: middle + (20 - height) / 2)
         // Only the idle face reacts to the pointer and to sleep; every other face draws as before.
         let resting = face == .resting && out
         let sleep = resting ? model.idleSleep : IdleSleep()
@@ -172,28 +167,29 @@ private struct NotchCompanion: View {
         pose.smiling = happy
         if ownEyes { pose.openness = 0 } else if resting { pose.lid = sleep.lid }
         let drop = sleep.asleep && !sleep.reduceMotion ? Tuning.drop : 0
-        return MorseFace(height: height, expression: expression, pose: pose)
-            .modifier(LitMorse(height: height))
-            // Beside the camera he has black all round; in the copied card the words are close.
-            .dressed(!card)
-            .offset(y: drop)
-            .opacity(sleep.asleep ? 1 - Tuning.dim : 1)
-            // Leaving rest (the key pressed) drops whatever it was doing on the first frame;
-            // the move to the next face is the same as ever.
-            .animation(nil, value: resting)
-            .animation(.easeInOut(duration: sleep.asleep ? Tuning.closing : Tuning.opening), value: sleep.asleep)
-            // Over the dimming, so the eyes stay as black as the holes they stand for.
-            .overlay {
-                IdleEyes(feed: model.idleEyes, head: ownEyes ? IdleMorse.Head.drawn(height: height) : nil)
-                    .frame(width: 64, height: 48)
-                    .allowsHitTesting(false)
-            }
-            .animation(nil, value: resting)
-            // Or his place takes that `nil` too, and he jumps behind the camera instead of sliding.
-            .geometryGroup()
-            .offset(x: at.x, y: at.y)
-            .opacity(hidden ? 0 : 1)
-            .accessibilityHidden(true)
+        return Hello(greets: face == .offer, reduced: model.reduceOverride ?? reduceMotion) { [pose] beat in
+            MorseFace(height: height, expression: expression, pose: pose.widened(beat.eyes))
+        }
+        .modifier(LitMorse(height: height))
+        .dressed(true)
+        .offset(y: drop)
+        .opacity(sleep.asleep ? 1 - Tuning.dim : 1)
+        // Leaving rest (the key pressed) drops whatever it was doing on the first frame;
+        // the move to the next face is the same as ever.
+        .animation(nil, value: resting)
+        .animation(.easeInOut(duration: sleep.asleep ? Tuning.closing : Tuning.opening), value: sleep.asleep)
+        // Over the dimming, so the eyes stay as black as the holes they stand for.
+        .overlay {
+            IdleEyes(feed: model.idleEyes, head: ownEyes ? IdleMorse.Head.drawn(height: height) : nil)
+                .frame(width: 64, height: 48)
+                .allowsHitTesting(false)
+        }
+        .animation(nil, value: resting)
+        // Or his place takes that `nil` too, and he jumps behind the camera instead of sliding.
+        .geometryGroup()
+        .offset(x: at.x, y: at.y)
+        .opacity(hidden ? 0 : 1)
+        .accessibilityHidden(true)
     }
 
     private var hidden: Bool {
@@ -301,18 +297,7 @@ private struct NotchMark: View {
     private var dots: some View {
         Group {
             if shape == .dots {
-                HStack(spacing: Look.Space.x4) {
-                    ForEach(0..<3) { index in
-                        if !reduceMotion {
-                            // Core Animation breathes them, so a task doesn't redraw the notch every frame.
-                            DotPulse(ink: lit == nil ? Look.capsuleInk : .white, lag: Double(index))
-                                .frame(width: index == 1 ? 12 : 4, height: 4)
-                                .mask(Capsule())
-                        } else {
-                            Capsule().frame(width: index == 1 ? 12 : 4, height: 4)
-                        }
-                    }
-                }
+                WorkingDots()
             } else {
                 ZStack {
                     ForEach(levels.indices, id: \.self) { index in

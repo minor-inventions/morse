@@ -133,6 +133,9 @@ struct PillMotionTests {
         #expect(stage.hover(true) == .hover)
         #expect(stage.face == .key)
         #expect(stage.hover(true) == .none)
+        #expect(stage.hover(false) == .unhover)
+        #expect(stage.hover(false) == .none)
+        #expect(stage.hover(true) == .hover)
         #expect(stage.show(.listening) == .morph)
         #expect(!stage.hovering)
         #expect(stage.hover(true) == .none)
@@ -161,7 +164,7 @@ struct PillMotionTests {
 
     @Test("Reduce Motion: no change of size or scale, only a short fade")
     func reduceMotion() {
-        for move in [Pill.Move.expand, .morph, .contract, .hover, .settle] {
+        for move in [Pill.Move.expand, .morph, .contract, .hover, .unhover, .settle] {
             let motion = Pill.Motion.of(move, reduceMotion: true)
             #expect(motion.shape == nil)
             #expect(motion.scale == 1)

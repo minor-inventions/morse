@@ -34,7 +34,7 @@ final class PillPanel {
             if suspended {
                 setHovering(false)
                 notch?.hide(now: true)
-                bottom.hide()
+                bottom.hide(now: true)
             } else {
                 place()
                 pointerMoved()

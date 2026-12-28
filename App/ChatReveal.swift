@@ -5,6 +5,10 @@ import SwiftUI
 /// The measured capsule keeps animating independently if clicked partway through hover.
 struct PillBackdrop: View, Animatable {
     let stage: PillStage
+    /// Nothing waits, so at rest it lets most of the screen through.
+    let quiet: Bool
+    /// The capsule's size right now, from `PillSizing`.
+    let pill: CGSize
     let chat: ChatLayout
     let reduced: Bool
     let scene: Lit.Scene
@@ -34,15 +38,16 @@ struct PillBackdrop: View, Animatable {
     }
 
     private func surfaces(@ViewBuilder _ surface: @escaping (CGSize, CGFloat) -> some View) -> some View {
-        GeometryReader { pill in
+        ZStack {
             if reduced {
                 // Keep the backing under the label throughout the crossfade.
-                if progress < 1 { surface(pill.size, 0).opacity(1 - progress) }
-                if progress > 0 { surface(pill.size, 1).opacity(progress) }
+                if progress < 1 { surface(pill, 0).opacity(1 - progress) }
+                if progress > 0 { surface(pill, 1).opacity(progress) }
             } else {
-                surface(pill.size, progress)
+                surface(pill, progress)
             }
         }
+        .frame(width: pill.width, height: pill.height)
         .animation(nil, value: progress)
         .allowsHitTesting(false)
     }
@@ -64,13 +69,13 @@ struct PillBackdrop: View, Animatable {
             let light = scheme == .light ? reveal.tint : 0
             let solid = min(size.height, resting + LitLens.lightDrop * light)
             let shell = RoundedRectangle(cornerRadius: corner, style: .continuous)
+            let rest = quiet ? 0.4 : 0.78, top = rest + (1 - rest) * max(frame.mood.awake, reveal.tint)
             ZStack(alignment: .top) {
                 LitLens(corner: corner, bend: min(LitLens.bend, size.height / 3))
                     .frame(width: size.width, height: size.height)
                 shell.fill(
                     LitLens.smoke(
-                        0.78 + 0.22 * max(frame.mood.awake, reveal.tint), from: solid, in: size.height,
-                        to: LitLens.floor + LitLens.lightChat * light)
+                        top, from: solid, in: size.height, to: min(top, LitLens.floor + LitLens.lightChat * light))
                 )
                 .frame(width: size.width, height: size.height)
                 // The card leaves less of the window over it.
@@ -95,6 +100,21 @@ struct PillBackdrop: View, Animatable {
                 .position(x: pill.width / 2, y: pill.height - size.height / 2)
         }
     }
+}
+
+/// Interpolates the capsule's size: a `GeometryReader` hands over only where it ends, so the black would jump
+/// there and leave the words outside it. Apart from the chat's progress, so a size that settles while the chat
+/// closes doesn't swap the chat's spring for the pill's shorter move.
+struct PillSizing<Content: View>: View, Animatable {
+    nonisolated var size: CGSize
+    @ViewBuilder let content: (CGSize) -> Content
+
+    nonisolated var animatableData: CGSize.AnimatableData {
+        get { size.animatableData }
+        set { size.animatableData = newValue }
+    }
+
+    var body: some View { content(size) }
 }
 
 /// Keep the last measured height for closing, even after the field has disappeared.

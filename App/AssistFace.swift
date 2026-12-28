@@ -1,3 +1,4 @@
+import MorseCompanion
 import MorseCore
 import MorseShell
 import SwiftUI
@@ -54,13 +55,16 @@ private struct Strip: View {
     var body: some View {
         HStack(spacing: AssistInset.gap) {
             leading
-            Text(text)
-                .font(Look.bodyMedium)
-                // What's heard grows at its end: keep the newest words.
-                .truncationMode(lead == .listening ? .head : .tail)
-                // Always one line: the chat has the whole of a failure.
-                .lineLimit(1)
-                .contentTransition(.opacity)
+            SpareWidth {
+                Text(text)
+                    .font(Look.bodyMedium)
+                    // What's heard grows at its end: keep the newest words.
+                    .truncationMode(lead == .listening ? .head : .tail)
+                    // Always one line: the chat has the whole of a failure.
+                    .lineLimit(1)
+                    .contentTransition(.opacity)
+            }
+            PillCompanion(expression: expression)
         }
         .padding(.horizontal, AssistInset.text)
         .padding(.vertical, Look.Space.x8)
@@ -73,14 +77,20 @@ private struct Strip: View {
     @ViewBuilder private var leading: some View {
         switch lead {
         case .listening:
-            HStack(spacing: Look.Space.x4) {
-                Wave()
-                PillCompanion(expression: .listening)
-            }
-        case .working: PillCompanion(expression: .thinking)
+            Wave()
+        case .working: WorkingDots()
         case .done: PillBadge(badge: .done)
         case .failed: PillBadge(badge: .failed)
         case .stopped: PillBadge(badge: .stopped)
+        }
+    }
+
+    private var expression: CompanionExpression {
+        switch lead {
+        case .listening: .listening
+        case .working: .thinking
+        case .done: .landed
+        case .failed, .stopped: .rest
         }
     }
 
@@ -93,22 +103,35 @@ private struct Strip: View {
     }
 }
 
+/// A point more than one line asks for: between two whole-point neighbours, rounding could take the fraction
+/// it needs and cut the last word.
+private struct SpareWidth: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews[0].sizeThatFits(proposal)
+        return CGSize(width: min(size.width.rounded(.up) + 1, proposal.width ?? .infinity), height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
 /// The step, and what Morse said about it underneath.
 private struct Caption: View {
     let step: String
     let words: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Look.Space.x2) {
-            HStack(spacing: AssistInset.gap) {
-                PillCompanion(expression: .thinking)
+        HStack(spacing: AssistInset.gap) {
+            WorkingDots()
+            VStack(alignment: .leading, spacing: Look.Space.x2) {
                 Text(step).font(Look.bodyMedium).lineLimit(1)
+                Text(words)
+                    .font(Look.callout)
+                    .foregroundStyle(Look.capsuleInk.opacity(0.72))
+                    .lineLimit(1)
             }
-            Text(words)
-                .font(Look.callout)
-                .foregroundStyle(Look.capsuleInk.opacity(0.72))
-                .lineLimit(1)
-                .padding(.leading, AssistInset.underHead)
+            PillCompanion(expression: .thinking)
         }
         .padding(.horizontal, AssistInset.text)
         .padding(.vertical, Look.Space.x8)
@@ -244,8 +267,6 @@ private enum AssistInset {
     static let text: CGFloat = 14
     /// Between the lead mark and the words.
     static let gap: CGFloat = 9
-    /// The caption lines up with the step's words: the head and its gap.
-    static let underHead: CGFloat = 14.5 + gap
     /// Same height for the action and its round cancel button.
     static let button: CGFloat = 28
 }

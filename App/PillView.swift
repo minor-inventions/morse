@@ -12,11 +12,13 @@ struct PillView: View {
     let model: PillPanel.Model
     @Environment(\.solidAssistantControls) private var solid
     @State private var light = PillLight()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The capsule's size as drawn; animates to fit each new face.
     @State private var size = CGSize.zero
+    /// Each face's own size, as last measured.
+    @State private var sizes: [Pill.Face: CGSize] = [:]
     @State private var chat = ChatLayout(
         size: CGSize(width: ChatCardGlass.width, height: CardInset.chatHeight), hasComposer: false)
-
     var body: some View {
         let card = model.composing
         let runInChat: Bool = if case .assistant = model.stage.pill { model.showsChat } else { false }
@@ -57,14 +59,16 @@ struct PillView: View {
             .background(alignment: .bottom) {
                 let base = size == .zero ? Look.Voice.resting : size
                 let stage = model.chatOrigin ?? model.stage
-                Heard(model: model) {  // only the glass hears each new level, not the whole pill
-                    PillBackdrop(
-                        stage: stage, chat: chat, reduced: reveal.reduced, scene: scene, sound: $0,
-                        progress: model.showsChat ? 1 : 0)
+                Heard(model: model) { sound in  // only the glass hears each new level, not the whole pill
+                    PillSizing(size: base) {
+                        PillBackdrop(
+                            stage: stage, quiet: !model.waiting, pill: $0, chat: chat, reduced: reveal.reduced,
+                            scene: scene, sound: sound, progress: model.showsChat ? 1 : 0)
+                    }
                 }
                 .animation(model.showsChat ? reveal.open : reveal.close, value: model.showsChat)
                 .animation(model.motion.shape?.animation, value: stage)
-                .frame(width: base.width, height: base.height)
+                .frame(width: base.width, height: base.height, alignment: .bottom)
             }
             .padding(.bottom, Pill.shadowRoom)
         }
@@ -105,17 +109,20 @@ struct PillView: View {
                 // Only the capsule changes shape. Animating the card here too would
                 // cross-fade two transcripts when a Drive question unlocks scrolling.
                 .animation(model.motion.shape?.animation, value: stage)
+                // A face that comes back before it has faded reports no size: it's the same view.
+                .onChange(of: stage.face) { if let known = sizes[stage.face] { fit(known, face: stage.face) } }
         }
     }
 
     /// The face for the current state has its size: the capsule moves to fit it.
     /// A face on its way out may still report; it's ignored.
     private func fit(_ new: CGSize, face: Pill.Face) {
+        sizes[face] = new
         guard face == model.stage.face else { return }
         model.drawn = new
         guard face != .compose, size != new else { return }
-        // The very first size has nothing to grow from.
-        withAnimation(size == .zero ? nil : model.motion.shape?.animation) { size = new }
+        let still = size == .zero || (model.reduceOverride ?? reduceMotion)  // the first has nothing to grow from
+        withAnimation(still ? nil : model.motion.shape?.animation) { size = new }
     }
 }
 
@@ -140,14 +147,13 @@ private struct PillFace: View {
         case .key where model.waiting: AgentsList.Button(model: model)
         case .key:
             Button(action: model.click) {
-                HStack(spacing: Look.Space.x8) {
-                    DesktopCompanion(state: .awake, reduced: model.reduceOverride)
+                MorseRow(opens: true, model: model) {
                     Text(model.opensChat ? "Message Morse" : model.key)
-                        .font(Look.bodyMedium).fixedSize()
+                        .font(Look.bodyMedium).fixedSize().frame(minWidth: 72)
                 }
                 .foregroundStyle(Look.capsuleInk)
                 .padding(.horizontal, PillInset.text)
-                .frame(minWidth: 142, minHeight: 37)
+                .frame(minHeight: 37)
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -180,12 +186,7 @@ private struct PillFace: View {
                 .frame(width: Look.Voice.listening.width, height: Look.Voice.listening.height)
         case .dots:
             HStack(spacing: 8) {
-                Mark.working.view(height: Look.Space.x16)
-                    .mask { Rectangle().offset(x: -15) }
-                    .overlay(alignment: .trailing) {
-                        PillCompanion(expression: .thinking, reduceOverride: model.reduceOverride)
-                    }
-                    .foregroundStyle(Look.capsuleInk)
+                WorkingDots()
                 if case .cleaning(let provider) = pill {
                     Text(Pill.cleaningMessage(provider: provider))
                         .font(Look.callout)
@@ -194,16 +195,15 @@ private struct PillFace: View {
                         .fixedSize()
                         .transition(.pillFace(model.motion))
                 }
+                PillCompanion(expression: .thinking, reduceOverride: model.reduceOverride)
             }
-            .padding(.horizontal, PillInset.text)
-            .frame(height: 30)
+            .padding(.horizontal, PillInset.text).frame(height: 30).foregroundStyle(Look.capsuleInk)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(pill == .working ? "Morse is working" : cleaningLabel(pill))
         case .copied:
             if case .copied(let text, let revision) = pill {
                 if !revision {
-                    HStack(spacing: Look.Space.x8) {
-                        DesktopCompanion(state: .awake, reduced: model.reduceOverride)
+                    MorseRow(model: model) {
                         Text("Copied instead")
                         PasteKey()
                     }

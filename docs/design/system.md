@@ -178,12 +178,18 @@ what Morse is doing, even with the sound off.
 
 ### Morse's dot
 
-Morse is a dash with one dot on his left. In the notch and the bottom pill:
+Morse is a dash with one dot on his left. They're one character: never draw him without it
+(`App/MorseDot.swift`). The dot is always on the left and he's always on the
+right. The camera sits between them in the notch, 4 pt in the resting pill, and any words go between them
+(`MorseRow`), never after him. A cancel or dismiss button goes before the dot. In both:
 
-- It's a true circle, `Look.dotSize` across: 8 pt, half his 16 pt head in the notch. There it sits as far
+- At rest and ready he has his one dot. While he works it's dot, dash, dot. A voice's bars, a check or a badge
+  take its place, never sit beside it.
+- It's a true circle, `Look.dotSize` across: 8 pt, half his 16 pt head. At rest the pill draws both at three quarters: 6 and 12.
+  In the notch it sits as far
   left of the camera as his face sits right of it, 24 pt. Draw it once:
   copies stacked on one spot fill in its soft edge, so it looks square and won't dim.
-- Color never changes its size or place. White is normal and `Look.waitingDot` means a coding agent
+- Color never changes its size or place. It turns green or amber with him. White is normal and `Look.waitingDot` means a coding agent
   waits. Asleep, it dims with him.
 - One dot means he's at rest or ready. Dot, dash, dot means he's working, so never use it for
   anything else.
@@ -193,7 +199,7 @@ Morse is a dash with one dot on his left. In the notch and the bottom pill:
 ### The mark becomes the meter
 
 The idle dot opens into seven bars to the left of the companion as the
-27 × 16 pt resting capsule grows to 72 × 30 pt. The middle bar is the dot
+32 × 16 pt resting capsule grows to 72 × 30 pt. The middle bar is the dot
 itself. VoiceOver hears that dictation started. Nothing plays a tone.
 
 Click anywhere on the hands-free capsule to finish. On hover, leave the companion

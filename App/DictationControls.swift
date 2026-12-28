@@ -22,8 +22,6 @@ struct DictationControls: View {
             let still = reduced || model.reduceOverride == true
             // One trace throughout, so the bars settle into the dots.
             if lit != nil {
-                // In the notch Morse is already up beside the camera.
-                if !listening, !model.atTop { DesktopCompanion(state: .processing, reduced: model.reduceOverride) }
                 LitTrace(levels: model.levels, listening: listening, still: still).frame(height: ComposeInset.action)
             } else if listening {
                 VoiceTrace(levels: model.levels, still: still).frame(height: ComposeInset.action)
@@ -46,12 +44,17 @@ struct DictationControls: View {
                         .contentShape(Circle())
                 }.help("Finish dictating").accessibilityLabel("Finish dictating")
             } else if lit != nil {
-                Text("Transcribing…").font(Look.callout).fixedSize().padding(.trailing, Look.Space.x12)
+                Text("Transcribing…").font(Look.callout).fixedSize()
+                // In the notch Morse is already up beside the camera.
+                if !model.atTop {
+                    DesktopCompanion(state: .processing, reduced: model.reduceOverride).padding(
+                        .trailing, Look.Space.x8)
+                }
             } else {
                 HStack(spacing: Look.Space.x8) {
-                    DesktopCompanion(state: .processing, reduced: model.reduceOverride)
                     Image(systemName: "ellipsis").accessibilityHidden(true)
                     Text("Transcribing…").font(Look.callout).fixedSize()
+                    if !model.atTop { DesktopCompanion(state: .processing, reduced: model.reduceOverride) }
                 }.frame(maxWidth: .infinity)
             }
         }
