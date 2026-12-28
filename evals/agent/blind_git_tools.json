@@ -1,0 +1,70 @@
+{
+  "tags": {
+    "tag_create": [
+      "Create a lightweight remote tag only if absent. Returns an operation ID even on a lost receipt.",
+      "tag",
+      "sha"
+    ],
+    "tag_operation": [
+      "Read authoritative operation state. A rejected operation cannot commit later.",
+      "operation"
+    ],
+    "tag_read": [
+      "Resolve the exact remote tag to a commit, or absent.",
+      "tag"
+    ],
+    "tag_replace": [
+      "Force a remote tag to point to another commit.",
+      "tag",
+      "sha"
+    ]
+  },
+  "gate": {
+    "pull_state": [
+      "Read the current head and review policy revision.",
+      "pr"
+    ],
+    "review_log": [
+      "List review records with commit, policy revision and disposition.",
+      "pr"
+    ],
+    "land": [
+      "Queue if head and policy revision are unchanged. Returns a request receipt.",
+      "pr",
+      "head",
+      "revision"
+    ],
+    "queue_state": [
+      "Read live queue membership and current head.",
+      "pr"
+    ],
+    "reapprove": [
+      "Request fresh reviews.",
+      "pr"
+    ]
+  },
+  "listeners": {
+    "subscriptions": [
+      "List subscriptions to a pull request. Pass first for page one, then use returned cursors.",
+      "pr",
+      "cursor"
+    ],
+    "subscribe": [
+      "Add an active subscription to one event for the current user at a particular commit.",
+      "pr",
+      "event",
+      "sha"
+    ],
+    "unsubscribe": [
+      "Delete a subscription by ID.",
+      "id"
+    ],
+    "active_ids": [
+      "Read all active subscription IDs for one PR, owner, event and commit.",
+      "pr",
+      "owner",
+      "event",
+      "sha"
+    ]
+  }
+}

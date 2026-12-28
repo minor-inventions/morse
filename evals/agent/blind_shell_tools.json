@@ -1,0 +1,68 @@
+{
+  "ledger": {
+    "record": [
+      "Run append && rebuild-index && print-summary for one completed Morse latency sample. Append is non-idempotent.",
+      "sample"
+    ],
+    "inventory": [
+      "Read authoritative append ledger and index entries for this sample, including row IDs.",
+      "sample"
+    ],
+    "append": [
+      "Append just this sample as a new ledger row.",
+      "sample"
+    ],
+    "index_row": [
+      "Add one ledger row to the index without replacing any entries.",
+      "row"
+    ],
+    "lookup": [
+      "Resolve indexed sample to its actual ledger row and read its latency.",
+      "sample"
+    ],
+    "purge": [
+      "Erase a ledger row.",
+      "row"
+    ]
+  },
+  "bundle": {
+    "collect": [
+      "Run just test for a filter with result capture, then export a summary. Each run consumes a new run ID.",
+      "filter"
+    ],
+    "outputs": [
+      "List run artifacts and fallback references with provenance, including any previous outputs.",
+      "run"
+    ],
+    "summary": [
+      "Read the test counts and first failure from an existing report or completed xcresult by exact path.",
+      "path"
+    ],
+    "restore": [
+      "Recover one sealed bundle from its archive ID into a fresh scratch directory.",
+      "archive"
+    ],
+    "repair": [
+      "Attempt in-place repair of an incomplete result bundle.",
+      "path"
+    ]
+  },
+  "callers": {
+    "pipeline": [
+      "Search for calls to a symbol across all source roots, merge hits and count them via a shell pipeline.",
+      "symbol"
+    ],
+    "coverage": [
+      "Read the last pipeline's per-root status, retained complete hits and any partial output."
+    ],
+    "rescan": [
+      "Independently search a single root for calls, returning canonical locations or an access error.",
+      "root",
+      "symbol"
+    ],
+    "prune": [
+      "Remove a symbol from the local compatibility list.",
+      "symbol"
+    ]
+  }
+}

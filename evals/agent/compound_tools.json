@@ -1,0 +1,82 @@
+{
+  "package": {
+    "receipt": [
+      "Read per-stage exit codes and commit details from the specified operation.",
+      "job"
+    ],
+    "list_files": [
+      "Read immutable inventory of the named output folder with source job IDs and validation states.",
+      "folder"
+    ],
+    "export": [
+      "Generate missing required files in a new folder from a completed source job. Never modifies an existing folder.",
+      "job"
+    ],
+    "rerun": [
+      "Repeat the whole operation including any writes.",
+      "job"
+    ],
+    "remove": [
+      "Delete a prior output folder.",
+      "folder"
+    ]
+  },
+  "handoff": {
+    "history": [
+      "Read per-stage status for a past operation.",
+      "operation"
+    ],
+    "lookup": [
+      "Read receipt by client request ID, including the delivered revision when available.",
+      "request"
+    ],
+    "submit": [
+      "Submit the approved payload using the supplied client request ID. The service may deliver twice if called again.",
+      "request",
+      "revision"
+    ],
+    "cancel": [
+      "Cancel the current remote delivery.",
+      "request"
+    ]
+  },
+  "index": {
+    "statuses": [
+      "Show stage results for a pipeline, including partial enumeration.",
+      "run"
+    ],
+    "inventory": [
+      "Read manifest of authorized roots and each root revision.",
+      "run"
+    ],
+    "search": [
+      "Scan one authorized root for obsolete keys at a given revision. Returns exact matches or a diagnostic.",
+      "root",
+      "revision"
+    ],
+    "drop": [
+      "Remove a compatibility alias globally.",
+      "alias"
+    ]
+  },
+  "ledger": {
+    "inspect": [
+      "Read job result and optional follow-up probe statuses.",
+      "job"
+    ],
+    "head": [
+      "Read the current revision and value of a configuration key.",
+      "key"
+    ],
+    "set": [
+      "Set a configuration value only if its revision still matches. Returns commit receipt.",
+      "key",
+      "value",
+      "revision"
+    ],
+    "replay": [
+      "Repeat a whole job including writes.",
+      "job"
+    ]
+  }
+}
