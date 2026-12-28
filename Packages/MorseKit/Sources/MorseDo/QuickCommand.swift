@@ -86,6 +86,14 @@ public enum QuickCommand: Sendable {
     }
 
     public static func parse(_ request: String) -> QuickCommand? {
+        // Match the command separately so normalization never changes the search terms.
+        let raw = request.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let match = raw.prefixMatch(of: Patterns.siteSearch),
+            let template = searchTemplates[match.1.lowercased()]
+        {
+            // Never reinterpret a rejected site search as a Google search by its suffix.
+            return siteSearch(template: template, terms: raw[match.range.upperBound...])
+        }
         let text = normalized(request)
         if let query = search(text) { return .direct(query) }
         guard let target = openTarget(text), referenceTo(target) == nil else { return nil }
@@ -151,6 +159,26 @@ public enum QuickCommand: Sendable {
         "chatgpt": "https://chatgpt.com", "outlook": "https://outlook.live.com",
     ]
 
+    private static let searchTemplates = [
+        "github": "https://github.com/search?q=",
+        "youtube": "https://www.youtube.com/results?search_query=",
+        "wikipedia": "https://en.wikipedia.org/wiki/Special:Search?search=",
+    ]
+
+    private static func siteSearch(template: String, terms: Substring) -> QuickCommand? {
+        guard terms.lowercased().hasPrefix(" for ") else { return nil }
+        let query = terms.dropFirst(" for ".count).trimmingCharacters(in: .whitespaces)
+        let text = query.lowercased()
+        guard query.contains(where: { $0.isLetter || $0.isNumber }),
+            query.rangeOfCharacter(from: .controlCharacters) == nil,
+            !text.contains(Patterns.moreSteps), !text.contains(Patterns.destination),
+            referenceTo(normalized(query)) == nil,
+            let encoded = query.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+            let url = URL(string: template + encoded)
+        else { return nil }
+        return .direct(.web(url))
+    }
+
     /// "google photos …" is Google Photos, not a search for photos.
     static let googleProducts: Set<String> = [
         "drive", "docs", "sheets", "slides", "forms", "photos", "keep", "meet", "calendar", "maps", "mail", "chat",
@@ -196,6 +224,13 @@ public enum QuickCommand: Sendable {
 /// Swift compiles a pattern written inline again on every call, which costs far more than matching it.
 /// Kept here it compiles once. A `Regex` never changes, so threads can share it.
 private enum Patterns {
+    nonisolated(unsafe) static let siteSearch =
+        /(?i)^(?:please )?(?:(?:can|could) you )?search (\w+)\b/
+    nonisolated(unsafe) static let moreSteps =
+        /[,;]|&&|&\s|\|\||[.!?]\s|\b(?:and|then|afterwards|also|followed by|next step)\b/
+    nonisolated(unsafe) static let destination =
+        /\b(?:in (?:chrome|safari|firefox|(?:my |the )?browser)|on (?:google|github|youtube|wikipedia|the web)|online)\b/
+
     nonisolated(unsafe) static let drawingName =
         /\b(?:the|that|this|my|your|earlier|previous|last) (?:[\w-]+ ){0,3}(?:drawing|diagram|illustration|animation|chart|graph|visual|flowchart)\b/
     nonisolated(unsafe) static let youDrew = /\byou (?:just )?drew\b/
