@@ -34,10 +34,43 @@ public enum FocusedField {
         return kind.secure ? .password : .role(kind.role)
     }
 
+    /// Compare only concrete text controls. A web area or group may stand in
+    /// for many editors. Never use a title, URL, value or caret as identity.
+    package struct Identity: Equatable {
+        let element: CFTypeRef
+
+        init?(_ element: CFTypeRef, focus: Focus) {
+            switch focus {
+            case .role(kAXTextFieldRole), .role(kAXTextAreaRole), .role(kAXComboBoxRole), .password:
+                self.element = element
+            default: return nil
+            }
+        }
+
+        package static func == (lhs: Self, rhs: Self) -> Bool { CFEqual(lhs.element, rhs.element) }
+
+        package static func changed(from start: Self?, to end: Self?) -> Bool {
+            guard let start, let end else { return false }
+            return start != end
+        }
+    }
+
     @MainActor public static func destination() -> (focus: Focus, cursor: DictationCursor?) {
+        let result = destination(includeCursor: true)
+        return (result.focus, result.cursor)
+    }
+
+    @MainActor package static func destination(includeCursor: Bool)
+        -> (focus: Focus, cursor: DictationCursor?, identity: Identity?)
+    {
         let (field, error) = focusedElement()
-        guard let field else { return (error == .noValue ? .missing : .unknown, nil) }
-        guard
+        guard let field else { return (error == .noValue ? .missing : .unknown, nil, nil) }
+        let (focus, cursor) = describe(field, includeCursor: includeCursor)
+        return (focus, cursor, Identity(field, focus: focus))
+    }
+
+    @MainActor private static func describe(_ field: AXUIElement, includeCursor: Bool) -> (Focus, DictationCursor?) {
+        guard includeCursor,
             let values = ScreenReader.Attributes(
                 field, [kAXRoleAttribute, kAXSubroleAttribute, kAXSelectedTextRangeAttribute]),
             let kind = ScreenReader.kind(in: values)

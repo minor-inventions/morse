@@ -1,13 +1,13 @@
 import AVFoundation
 import Foundation
 import MorseAudio
-import MorseContext
 import MorseDictation
 import MorseModels
 import MorseSpeech
 import Synchronization
 import Testing
 
+@testable import MorseContext
 @testable import MorseShell
 
 @MainActor
@@ -34,6 +34,29 @@ import Testing
         session.takes.supply(.init(take: take, samples: [], interrupted: false, levels: nil), for: id)
         let recording = session.takes.next()
         return try #require(recording).take
+    }
+
+    @Test(arguments: ["com.t3tools.t3code", "com.apple.Safari"])
+    func switchedComposer(_ bundle: String) throws {
+        let app = FrontApp(name: "Fixture", bundleID: bundle, pid: 41)
+        let focus = FocusedField.Focus.role("AXTextArea")
+        let start = FocusedField.Identity("composer A" as CFString, focus: focus)
+        let session = session()
+        session.privacy = TakePrivacy(front: app)
+        session.startingField = start
+        let job = try release(session)
+        session.startingField = nil
+        func result(_ end: FocusedField.Identity?) -> PasteTarget.Decision {
+            job.pasteTarget(focus: focus, field: end).decision(frontPID: app.pid, allowed: true)
+        }
+        let other = FocusedField.Identity("composer B" as CFString, focus: focus)
+        #expect(result(other) == .copyForLater)
+        #expect(result(start) == .paste(41, concealed: false))
+        #expect(result(nil) == .paste(41, concealed: false))
+        _ = job.privacy.check(current: app, passwordField: true, secureInput: { _ in false })
+        #expect(result(other) == .discard(.privatePasteStopped))
+        #expect(!FocusedField.Identity.changed(from: nil, to: other))
+        #expect(FocusedField.Identity("container" as CFString, focus: .role("AXWebArea")) == nil)
     }
 
     @Test("Practice never inherits automatic cleanup, even when another model is enabled")

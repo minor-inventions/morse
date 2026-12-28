@@ -141,8 +141,10 @@ into, it copies the full dictation. The bottom pill shows **Copied instead** and
 for five seconds. The camera notch keeps a preview. Click a text field and press ⌘V to paste. Morse also copies
 ordinary dictation if you switch apps or it can’t verify the original app.
 In T3 Code and some other editors and terminals, Morse still tries to paste when
-focus is unclear because these apps can accept text without reporting a field. The check can’t tell
-two windows, tabs or fields in the same app process apart. If the microphone stops
+focus is unclear because these apps can accept text without reporting a field. If Accessibility reports a
+different text field when transcription finishes, Morse copies ordinary dictation instead of pasting.
+A switch between tabs or conversations can still go undetected when the app reuses
+the same field or doesn’t identify it. If the microphone stops
 delivering audio, Morse tries to recover what it heard locally. It tells you whether
 it copied partial text. It never pastes the fragment, sends it to cleanup or adds it to History.
 
