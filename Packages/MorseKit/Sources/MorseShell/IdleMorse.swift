@@ -308,6 +308,10 @@ public struct IdleMorse: Equatable, Sendable {
 }
 
 extension PillHousing {
-    /// The centre of Morse's head at rest beside the camera, in screen points with y up.
-    public var idleHead: CGPoint { CGPoint(x: rect.maxX + 24, y: rect.midY - 1) }
+    /// The centre of Morse's head at rest, in screen points with y up: beside the camera, or
+    /// floating below the menu bar.
+    public var idleHead: CGPoint {
+        floats
+            ? CGPoint(x: rect.midX, y: rect.minY - Self.floatGap - 8) : CGPoint(x: rect.maxX + 24, y: rect.midY - 1)
+    }
 }

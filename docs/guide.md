@@ -19,7 +19,8 @@ close below it and his face slides out on the right, his dot on the left. Click 
 shortcut or chat prompt. He also stays out while a coding agent waits. In full screen he
 stays tucked away. Pause on the camera to open it.
 **Settings → General → Show Morse** moves Morse to the top or the bottom of every screen.
-Without a notch, push the pointer to the middle of the top edge. Wherever this guide says
+With **Top** on a screen without a notch, click the small face floating just below the middle
+of the menu bar or pause over it. In full screen, pause at the middle of the top edge. Wherever this guide says
 the pill, it means whichever one you use. On first launch Morse
 downloads its speech model (Parakeet Clean, about 440 MB) and walks you through setup.
 macOS then compiles the model for your Mac's Neural Engine: up to two minutes
@@ -1317,8 +1318,8 @@ Claude Code, Codex and T3 Code can tell Morse when a session finishes or needs a
 tool runs a hook, a command in its settings, which calls a small helper inside Morse
 (`Morse.app/Contents/Helpers/morse-notify`).
 
-While anything waits, Morse's dot turns orange: left of the notch, with his face on the right, or in the
-bottom pill on a Mac without one. When something arrives while nothing waited, he looks at the
+While anything waits, Morse's dot turns orange: beside him at the top, or in the
+bottom pill. When something arrives while nothing waited, he looks at the
 dot once and his eyes rest there; something that needs you adds one small hop of his eyes.
 Anything else that arrives only joins the list. Asleep, the dot changes quietly and he looks
 at it when you're back. Hover over him to see the list: each tool, whether it finished or needs

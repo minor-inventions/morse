@@ -44,7 +44,8 @@ nonisolated struct NotchForm: Equatable, Sendable {
             // No deeper than the menu bar, so it covers nothing below it.
             let height = housing.camera ? (housing.out ? top : housing.cutout) : 0
             self.init(
-                width: housing.out ? strip : housing.rect.width, height: height, corner: housing.corner,
+                width: housing.out && housing.camera ? strip : housing.rect.width, height: height,
+                corner: housing.corner,
                 solid: height, floor: 1, bend: 1, shoulder: housing.camera ? housing.shoulder : 0)
         case .locked(_, explains: false):
             // As deep as the menu bar: it stays up while the app holds the keyboard.

@@ -61,10 +61,13 @@ public struct PillHousing: Equatable, Sendable {
     /// Whether there's a real notch there, black before Morse draws anything.
     public let camera: Bool
 
-    /// Morse shows at rest: his face right of the camera and his dot left of it. Otherwise he's
-    /// tucked behind it.
+    /// Morse shows at rest: his face right of the camera and his dot left of it, or without a camera,
+    /// his face floating below the menu bar. Otherwise he's tucked away.
     public private(set) var out = false
+    public var floats: Bool { out && !camera }
 
+    /// The air between the floating face and the menu bar.
+    public static let floatGap: CGFloat = 6
     /// Room each side of the camera for the dot or bars, and the face.
     public static let side: CGFloat = 56
     /// He comes out for a pointer this close below the camera, and goes back once it's `leave`
@@ -72,10 +75,11 @@ public struct PillHousing: Equatable, Sendable {
     static let enter: CGFloat = 80
     static let leave: CGFloat = 120
 
-    /// `out`: there's a reason to show him, a pointer nearby or an agent waiting.
+    /// `out`: there's a reason to bring him from behind the camera, a pointer nearby or an agent
+    /// waiting. Without a camera there's nothing to hide behind, so he floats.
     public func presented(fullScreen: Bool, out: Bool = true) -> Self {
         var result = self
-        result.out = camera && !fullScreen && out
+        result.out = !fullScreen && (out || !camera)
         return result
     }
 
@@ -83,6 +87,7 @@ public struct PillHousing: Equatable, Sendable {
     /// right below the camera brings him out: beside it are the menu bar's own items, and he'd
     /// cover the ones you're heading for.
     public func isNear(_ pointer: CGPoint, already: Bool) -> Bool {
+        guard camera else { return false }
         let below = rect.minY - pointer.y
         guard already else { return rect.minX...rect.maxX ~= pointer.x && below > 0 && below <= Self.enter }
         return rect.minX - Self.side...rect.maxX + Self.side ~= pointer.x && below <= Self.leave
@@ -90,7 +95,12 @@ public struct PillHousing: Equatable, Sendable {
     }
 
     public var restingArea: CGRect {
-        guard camera else { return CGRect(x: rect.minX, y: rect.maxY - 2, width: rect.width, height: 4) }
+        if !camera {
+            guard out else { return CGRect(x: rect.minX, y: rect.maxY - 2, width: rect.width, height: 4) }
+            let size = IdleMorse.Head.drawn(height: 16).size
+            return CGRect(
+                x: idleHead.x - size.width / 2, y: idleHead.y - size.height / 2, width: size.width, height: size.height)
+        }
         let side = out ? Self.side : 0
         return CGRect(x: rect.minX - side, y: rect.minY, width: rect.width + 2 * side, height: rect.height + 1)
     }

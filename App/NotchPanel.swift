@@ -29,7 +29,7 @@ final class NotchPanel {
         return now != near
     }
 
-    /// At rest Morse stays behind the camera until the pointer is near or an agent waits.
+    /// At rest Morse stays behind a camera until the pointer is near or an agent waits.
     func follow(_ housing: PillHousing) {
         let options = NSApp.currentSystemPresentationOptions
         place(
@@ -38,7 +38,7 @@ final class NotchPanel {
                 out: near || model.waiting))
     }
 
-    /// Only a physical camera has a visible target at rest, outside full screen.
+    /// Both resting faces tuck away in full screen.
     func place(_ housing: PillHousing) {
         let rests = face(on: housing) == .resting && !housing.out
         if rests { hide() } else { closing?.cancel() }
@@ -99,8 +99,7 @@ final class NotchPanel {
     }
 
     /// The whole shape takes clicks where it has something to click. At rest that's where the
-    /// pointer opens it: the camera, or the very edge of a screen without one, so the menu bar
-    /// there still works.
+    /// pointer opens it: the camera, the floating face or the top edge in full screen.
     var clickArea: CGRect? {
         guard let housing else { return nil }
         let face = face(on: housing)

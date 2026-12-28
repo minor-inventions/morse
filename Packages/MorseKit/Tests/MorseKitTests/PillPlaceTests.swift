@@ -48,9 +48,18 @@ struct PillPlaceTests {
         }
     }
 
-    @Test("An external display keeps just its top edge target")
+    @Test("A floating face takes clicks below the menu bar and tucks away in full screen")
     func edgeTarget() {
-        let edge = PillHousing(Self.monitor).presented(fullScreen: false)
+        let face = PillHousing(Self.monitor).presented(fullScreen: false, out: false)
+        #expect(face.floats)
+        #expect(face == face.presented(fullScreen: false))
+        #expect(face.idleHead == CGPoint(x: 2792, y: 1201))
+        #expect(face.restingArea.contains(face.idleHead))
+        #expect(face.restingArea.height == 16)
+        #expect(face.restingArea.width < 22)
+        #expect(face.restingArea.maxY < face.rect.minY)
+        #expect(!face.isNear(CGPoint(x: 2792, y: 1190), already: false))
+        let edge = face.presented(fullScreen: true)
         #expect(!edge.out)
         #expect(edge.restingArea == CGRect(x: 2742, y: 1238, width: 100, height: 4))
     }
