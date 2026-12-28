@@ -1165,8 +1165,10 @@ looks again. When those verified edits are the only steps left, Morse can finish
 immediately. After a click, key press or selection the planner chose, it gets another look
 before Morse accepts a completion command, unless the planner said which words the result
 would show (such as "saved"): then Morse looks itself and finishes without asking the planner
-again when the window's title or a control newly shows them, never as part of a failure
-message ("not saved"). Otherwise the planner gets the look. Morse asks the planner to retry a reversible
+again when the title or a control shows a new, clear match such as “All changes saved.”
+“Unsaved,” “Saved searches” and pending messages don’t count. If Morse detects a different
+app or window, the page is still loading, or the match is unclear, the planner gets the look.
+Morse asks the planner to retry a reversible
 draft selection once if it clearly had no effect, and to ask for help if a retry could
 commit a change. The planner can still misread the result.
 
