@@ -83,8 +83,8 @@ extension Pill {
         case morph
         /// Back to the idle mark: the mirror of `expand`.
         case contract
-        /// The pointer over the idle mark or the lock.
-        case hover
+        /// The pointer over the idle mark or the lock, and off it again.
+        case hover, unhover
         /// After a paste, the bright mark dims to idle.
         case settle
 
@@ -125,7 +125,8 @@ extension Pill {
                 case .expand: Timing(.easeOut, D.enter)
                 case .morph, .none: Timing(.drawer, D.move)
                 case .contract: Timing(.easeOut, D.exit)
-                case .hover: Timing(.easeOut, D.hover)
+                case .hover: Timing(.overshoot, D.hover)
+                case .unhover: Timing(.drawer, D.move)
                 case .settle: Timing(.ease, D.settle)
                 }
             return Motion(
@@ -177,7 +178,7 @@ public struct PillStage: Equatable, Sendable {
         if !on { startedUnderPointer = false }
         hovering = on
         landed = false
-        return .hover
+        return on ? .hover : .unhover
     }
 
     /// The moment after a paste is over: the mark dims to idle.

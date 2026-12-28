@@ -64,7 +64,7 @@ and model problems include a settings action under the explanation. The notch
 retains its compact inline controls.
 
 The resting bottom pill has a 100 × 30 pt entry target. Once expanded, only the
-visible capsule keeps it open. A pointer exit starts the 150 ms collapse immediately.
+visible capsule keeps it open. A pointer exit starts the 250 ms collapse immediately.
 While expanded, Morse also checks the pointer every 100 ms in case it missed a move.
 The shrinking label's previous size cannot trigger a new hover.
 
@@ -104,7 +104,8 @@ nod inside the existing bright interval.
 
 | Name | Curve | Used for |
 |---|---|---|
-| ease-out | `cubic-bezier(0.23, 1, 0.32, 1)` | growing out of the mark, shrinking back into it, hover |
+| ease-out | `cubic-bezier(0.23, 1, 0.32, 1)` | growing out of the mark, shrinking back into it |
+| overshoot | `cubic-bezier(0.3, 1.3, 0.5, 1)` | opening under the pointer |
 | drawer | `cubic-bezier(0.32, 0.72, 0, 1)` | the dark capsule changing shape from one active state to another |
 | ease | `cubic-bezier(0.25, 0.1, 0.25, 1)` | the bright mark dimming after a paste (a colour change) |
 | linear | | the download bar |
@@ -120,7 +121,8 @@ The dictation capsule uses no springs. The larger chat card has its own curve be
 
 "Grow" is the ease-out at 200 ms, "change shape" the drawer at 250 ms, "shrink" the
 ease-out at 150 ms (a reply to you, so a little quicker than the grow), "hover" the
-ease-out at 150 ms. The old face always leaves in 100 ms. These are `MotionDuration`'s
+overshoot at 300 ms opening and the drawer at 250 ms closing: no key starts it, so it can move like the
+notch does. The old face always leaves in 100 ms. These are `MotionDuration`'s
 `enter`, `move`, `exit`, `hover` and `swap` (until then 240 and 180 ms).
 
 | From → to | What you see | Move |

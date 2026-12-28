@@ -1,4 +1,5 @@
 import AppKit
+import MorseCore
 import MorseShell
 import SwiftUI
 
@@ -7,6 +8,7 @@ import SwiftUI
 final class BottomPill {
     let window = PlaceWindow(size: PillPanel.size)
     private let model: PillPanel.Model
+    private var leaving: Task<Void, Never>?
     private var contentFrame: CGRect {
         window.frame.divided(atDistance: PillPanel.chatShadowRoom, from: .minYEdge).remainder
     }
@@ -25,22 +27,59 @@ final class BottomPill {
     /// Only one place draws the state, so only one field takes the typing.
     private struct Content: View {
         let model: PillPanel.Model
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
-            if !model.atTop { PillView(model: model).padding(.bottom, PillPanel.chatShadowRoom) }
+            let reduced = model.reduceOverride ?? reduceMotion
+            ZStack {
+                if !model.atTop {
+                    PillView(model: model).padding(.bottom, PillPanel.chatShadowRoom)
+                        .transition(
+                            reduced ? .opacity : .offset(y: Look.Space.x24).combined(with: .opacity))
+                }
+            }
+            .animation(motion, value: model.atTop)
+        }
+
+        /// He rises into place as the notch lets him go, and sinks away when it takes him. Anything he's
+        /// busy with changes places at once.
+        private var motion: Animation? {
+            guard model.stage.pill == .idle else { return nil }
+            let timing =
+                model.atTop
+                ? MotionTiming(.easeOut, MotionDuration.exit) : MotionTiming(.drawer, MotionDuration.move)
+            return timing.animation
         }
     }
 
     /// Bottom center of the screen, above the Dock.
     func show(on screen: NSScreen) {
+        leaving?.cancel()
+        leaving = nil
         var frame = Pill.frame(size: PillPanel.size, screen: screen.frame, visible: screen.visibleFrame)
         frame.origin.y -= Pill.shadowRoom + PillPanel.chatShadowRoom
         if window.frame != frame { window.setFrame(frame, display: true) }
         if !window.isVisible { window.orderFrontRegardless() }
     }
 
-    func hide() {
-        if window.isVisible { window.orderOut(nil) }
+    /// Lets him sink away, then takes the window. `now`: at once.
+    func hide(now: Bool = false) {
+        guard window.isVisible else { return }
+        window.ignoresMouseEvents = true
+        if now || model.stage.pill != .idle {
+            leaving?.cancel()
+            leaving = nil
+            return window.orderOut(nil)
+        }
+        // Asked again while he's on his way out: let him finish.
+        guard leaving == nil else { return }
+        leaving = Task { [weak self, window] in
+            try? await Task.sleep(for: .seconds(MotionDuration.exit * PillPanel.slowdown + 0.05))
+            // The notch may have handed him back meanwhile.
+            guard !Task.isCancelled else { return }
+            window.orderOut(nil)
+            self?.leaving = nil
+        }
     }
 
     func contains(_ mouse: CGPoint) -> Bool {
