@@ -562,6 +562,8 @@ selected. If Morse can’t identify the target, give its full name in a new comm
 With Safari, Google Chrome, Firefox, Microsoft Edge or Brave in front, say
 “Next tab”, “Previous tab” or “Open the find bar”. Morse uses Accessibility
 to check the browser and its focus before sending ⌃Tab, ⌃⇧Tab or ⌘F.
+In Google Chrome, “First tab” sends ⌘1. Other browsers may bind that key
+differently, so Morse asks for Chrome before using it.
 If a new Chrome window hasn’t exposed its focused control yet, Morse asks Chrome
 to make it available through Accessibility and briefly rechecks the same window.
 These requests need no screenshot or assistant model. If focus changes or Morse
@@ -1080,7 +1082,16 @@ with just the name. If Morse can’t verify or open an app, it stops. Earlier
 opens stay open. Press Esc twice to stop a run.
 
 Use `/workflow list`, `/workflow show study` and `/workflow remove study` to
-inspect or remove saved workflows. Remove a name before teaching it again.
+inspect or remove saved workflows. The review shows each app in order and
+the search URL with `{QUERY}` where your next query will go. An app-only
+workflow takes no input.
+
+To change the destination, type
+`/workflow revise study open Notes Calendar search youtube`. Compare the
+current and proposed steps, then type `/workflow save study` to replace the
+session copy. Any other workflow command discards the draft. You can still
+run the original until you save.
+
 By default, workflows last until quit. Private chat has a separate set
 that disappears when private chat ends. Workflow commands and queries stay
 out of Morse history, logs and the planner. The browser and named site receive
@@ -1089,8 +1100,10 @@ the search and may keep it.
 **Remember a workflow across launches.** After running it successfully in a
 regular chat with history enabled, type `/workflow remember study`. Check the
 destinations, then type `/workflow confirm study`. Keep secrets out of names.
-To revise it, remove the session copy, teach and run the replacement, then
-remember and confirm it again. Morse keeps the previous version too.
+After revising the session copy, run it successfully with a fresh query if
+it needs one. Use `remember` to compare it with the version on disk, then
+`confirm` to keep the change. A failed run leaves the remembered version
+alone. Morse keeps the previous distinct version too.
 
 Use `/workflow kept` to list remembered names and `/workflow kept study` to
 inspect both versions. After a restart, `/workflow load study` brings the
@@ -1261,6 +1274,12 @@ take over”. Both need Accessibility; the picture needs
 Screen Recording. If it’s missing the first time you hold the key, Morse opens System
 Settings, stops the request and reopens once it’s on. Building from source? Run
 `just prepare-cua` first, or use Drive mode.
+
+**Checking edits.** When Morse targets a field directly and types plain text, it
+checks the full value in that same field. When it presses a checkbox directly,
+it checks that the box switched from off to on or from on to off. If the app
+doesn’t show the expected change, Morse stops. Check the control before
+asking again. An app that reformats your text can also cause a stop.
 
 **Decision model.** Settings → Assistant → Mac access → **Decision model** answers the checks Morse's rules
 can't settle while it acts. Choose None, OpenAI or OpenRouter. Each uses its own saved

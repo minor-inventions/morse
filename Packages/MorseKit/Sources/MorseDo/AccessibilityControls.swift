@@ -19,6 +19,7 @@ public protocol ControlActing: Sendable {
     func readyForTyping(_ number: Int, in observation: Sight) async throws -> Bool
     /// Confirm this exact field and its contents immediately before sending keys.
     func canType(_ number: Int, in observation: Sight, requireSelection: Bool) throws -> Bool
+    func checkbox(_ number: Int, in observation: Sight) throws -> Bool?
     /// Whether the field reads as `text` now.
     func holds(_ number: Int, _ text: String, in observation: Sight) async throws -> Bool
     /// The options of the menu it just opened, closed again; nil when a press opened none.
@@ -28,6 +29,7 @@ public protocol ControlActing: Sendable {
 }
 
 extension ControlActing {
+    public func checkbox(_ number: Int, in observation: Sight) throws -> Bool? { nil }
     public func canType(_ number: Int, in observation: Sight, requireSelection: Bool) throws -> Bool { false }
     public func options(_ number: Int, in observation: Sight) async throws -> [String]? { nil }
     public func choose(_ number: Int, _ option: String, in observation: Sight) async throws {
@@ -130,10 +132,16 @@ public struct AccessibilityControls: ControlActing {
             }
         }
         try GatedExecutor.stillWanted()
-        let read = { try? fieldValue(element, number: number) }
+        // Poll only the original element, checking its kind before each read. Revalidate
+        // its frame and name on a match so slow AX calls don't consume the polling budget.
+        let read = { () -> String? in
+            guard let value = try? fieldValue(element, number: number) else { return nil }
+            if value == text, (try? handle(number, observation)) == nil { return nil }
+            return value
+        }
         switch Delivery(calls.set(element, kAXValueAttribute, text as CFString)) {
         case .delivered:
-            let kept = try await Self.settles(Self.trimmed(text)) { read().map(Self.trimmed) }
+            let kept = try await Self.settles(text, read: read)
             return kept ? .kept : .unconfirmed
         case .refused: return .refused
         case .uncertain:
@@ -184,7 +192,23 @@ public struct AccessibilityControls: ControlActing {
 
     public func holds(_ number: Int, _ text: String, in observation: Sight) async throws -> Bool {
         let element = try handle(number, observation)
-        return try fieldValue(element, number: number).map(Self.trimmed) == Self.trimmed(text)
+        guard let value = try fieldValue(element, number: number) else {
+            throw StepRefusal("The field couldn't be read.")
+        }
+        return value == text
+    }
+
+    public func checkbox(_ number: Int, in observation: Sight) throws -> Bool? {
+        guard observation.control(number)?.secure == false else { return nil }
+        let element = try handle(number, observation)
+        guard let kind = calls.kind(element), !kind.secure, kind.role == kAXCheckBoxRole,
+            let raw = calls.value(element, kAXValueAttribute)
+        else { return nil }
+        switch (raw as? NSNumber)?.stringValue ?? (raw as? String) {
+        case "0": return false
+        case "1": return true
+        default: return nil
+        }
     }
 
     private func fieldValue(_ element: AXUIElement, number: Int) throws -> String? {
@@ -199,7 +223,7 @@ public struct AccessibilityControls: ControlActing {
         _ wanted: String, tries: Int = 30, every: Duration = .milliseconds(10), read: () -> String?
     ) async throws -> Bool {
         for attempt in 1...tries {
-            if (read() ?? "") == wanted { return true }
+            if read() == wanted { return true }
             if attempt < tries { try await Task.sleep(for: every) }
         }
         return false

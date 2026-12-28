@@ -56,6 +56,53 @@ saved planner turn in the typed sample. Broader gains remain unmeasured.
   Verify a restart, a failed revision, private chat isolation and clearing
   history before broadening the data that can be kept.
 
+### Phases 7 and 8 on 2026-12-28
+
+- **Browser actions.** The signed Mac trial combined the [typed runner](https://github.com/minor-inventions/morse/pull/602),
+  [browser verification](https://github.com/minor-inventions/morse/pull/603),
+  [routing](https://github.com/minor-inventions/morse/pull/604),
+  [independent grading](https://github.com/minor-inventions/morse/pull/605)
+  and Chrome's first-tab shortcut at local integration `8bcd5758`.
+  All 10 typed trials succeeded with zero planner calls and no unwanted
+  changes. The suite checked tab identity through page visibility and a
+  unique marker. The app confirmed all eight tab selections. It reported
+  the keypress for Find twice because Chrome exposed a separate panel.
+  The isolated fixture verified focus both times and dismissed Find before
+  recounting tabs. This fixes an earlier false alarm about closed tabs.
+- **Timing.** Submission to run end had a median of 155 ms and range of
+  143–656 ms. The slowest run used two tabs with matching titles. First tab
+  took 12,321 ms and two planner calls once before the shortcut (local
+  `85f5ee52`, ChatGPT gpt-6.2-astra), then 166 and 152 ms with it.
+  This small sample does not establish tail latency or a general speedup.
+  The times exclude the external grader. Safari and microphone input remain
+  unmeasured here.
+- **Routing.** On the [13 scripted scenarios](research/intent.md), typed and
+  spoken-final inputs each dropped from two wrong shortcuts to zero and
+  from two missed direct opens to zero. Overall planner calls held at nine
+  per input as two compound searches now defer safely. No live web accounts
+  were used.
+- **Repeat.** Use `just do-coverage` for [named regressions](../evals/do/coverage.json),
+  `just do-suite-check` for grading and the [browser fixture instructions](../evals/do/pages/README.md)
+  with `--typed --decider off` for desktop runs. Keep the 210-scenario
+  target separate from Swift test method counts.
+
+### Verification of numbered controls
+
+For plain `type #N` and binary checkbox `press #N`, Morse checks the original
+Accessibility handle locally. A readable wrong value contradicts the edit.
+A missing, moved, renamed or secure target leaves it unknown. A checkbox
+press requests a toggle from the observed state. Mixed states and stale
+baselines block the press. A possibly delivered edit blocks further planning
+and completion in that run. A definitive refusal to set text can still use
+keys after a fresh focus, selection and contents check.
+
+[ControlEffectTests](../Packages/MorseKit/Tests/MorseKitTests/ControlEffectTests.swift)
+confirmed four of six successful synthetic writes. Two stayed unknown, a
+renamed checkbox and a field that stopped answering. The fixture deliberately
+includes those failures and does not estimate a live success rate.
+Coordinate clicks, free typing and keys that insert tabs or returns have
+different effects and are outside this check.
+
 ### Phase 2 decisions
 
 The existing [reply guard](../Packages/MorseKit/Sources/MorseDo/CommandStream.swift)

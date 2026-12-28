@@ -100,3 +100,16 @@ extension AgentRun.State {
         return .some(summary)
     }
 }
+
+extension AgentRun.State {
+    /// A later status message or planner reply cannot settle a possibly delivered write.
+    mutating func stopAfterWrite(_ command: AgentCommand, on sight: Sight) {
+        switch command {
+        case .typeInto: break
+        case .pressControl(let number) where sight.control(number)?.role == "checkbox": break
+        default: return
+        }
+        expecting = nil
+        uncheckedWrite = true
+    }
+}

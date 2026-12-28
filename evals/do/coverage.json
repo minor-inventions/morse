@@ -3,13 +3,19 @@
     "BrowserShortcutTests.shortcuts",
     "BrowserShortcutTests.refuses",
     "MenuCommandTests.frontAppChanged",
-    "BrowserShortcutTests.cancelled"
+    "BrowserShortcutTests.cancelled",
+    "BrowserShortcutTests.firstTab",
+    "BrowserShortcutTests.firstTabRefusals"
   ],
   "routing": [
     "QuickCommandTests.namedSearchesOpenOnceWithoutPlanning",
     "BrowserShortcutTests.abstains",
     "QuickCommandTests.secondStepReachesPlannerBeforeOpening",
-    "BrowserShortcutTests.corrected"
+    "BrowserShortcutTests.corrected",
+    "RouteComparisonTests.routes",
+    "RouteComparisonTests.boundaries",
+    "RouteComparisonTests.controls",
+    "RouteComparisonTests.priority"
   ],
   "workflows": [
     "WorkflowTests.sameTasksWithoutPlannerOrTrace",
@@ -21,18 +27,31 @@
     "AgentPauseTests.interruption",
     "AgentPauseTests.stalled",
     "AgentPauseTests.review",
-    "ComputerUseReliabilityTests.stopMidReply"
+    "ComputerUseReliabilityTests.stopMidReply",
+    "RouteComparisonTests.pendingCorrectionPreemptsOpen"
   ],
   "screen": [
     "ComputerUseReliabilityTests.advance",
     "LocalPressTests.recheck",
     "ComputerUseReliabilityTests.changedControls",
-    "GuideTests.staleMark"
+    "GuideTests.staleMark",
+    "BrowserOutcomeTests.incompleteOrUnstable",
+    "BrowserOutcomeTests.duplicateTitlesUseIdentities"
   ],
   "verification": [
+    "CheckboxUndoTests.restoreOnce",
+    "CheckboxUndoTests.userInterference",
+    "CheckboxUndoTests.raceAfterRead",
+    "CheckboxUndoTests.replacementOrNewSession",
+    "CheckboxUndoTests.missingRevision",
+    "CheckboxUndoTests.uncertainOriginal",
+    "CheckboxUndoTests.uncertainInverse",
     "AgentExpectTests.clearStatus",
     "AgentExpectTests.ambiguous",
     "AgentExpectTests.changedTarget",
-    "TypingHistoryTests.uncertain"
+    "TypingHistoryTests.uncertain",
+    "BrowserOutcomeTests.firstTabIdentity",
+    "BrowserOutcomeTests.findMustGainFocusOutsidePage",
+    "BrowserShortcutTests.verificationNeverDispatchesAgain"
   ]
 }
