@@ -79,6 +79,7 @@ public struct CommandStream: Sendable {
 
 /// One reply's lines so far.
 struct ReplyTally {
+    var navigation: NavigationHistory.Step?
     var lines = 0
     var commands = 0
     /// Commands that ran.

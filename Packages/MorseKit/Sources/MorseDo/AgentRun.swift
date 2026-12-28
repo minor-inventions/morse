@@ -133,6 +133,7 @@ public struct AgentRun: Sendable {
             }
             if case .some(let summary) = try await state.finishExpected(on: observation) { return .done(summary) }
             if let changes = replies?.take(), !changes.isEmpty {
+                state.navigation = NavigationHistory()
                 corrections += changes
                 // An earlier step alone cannot satisfy a later request.
                 (state.performed, state.memo.talked) = (0, false)
@@ -140,6 +141,7 @@ public struct AgentRun: Sendable {
             let request = try await state.request(
                 observation, planner: planner, corrections: corrections, lookingUp: &lookedUp)
             let reply = try await read(request, planner: planner, on: observation, state: &state)
+            state.navigation.finishTurn(reply.tally)
             acted = reply.tally.settleTarget(observation)
             before = reply.tally.changed ? observation : nil
             if case .finished(let summary) = reply.outcome { return .done(summary) }
@@ -257,6 +259,7 @@ public struct AgentRun: Sendable {
         let started: ContinuousClock.Instant
         let id = UUID()
         let date = Date()
+        var navigation = NavigationHistory()
         var turn = 1
         var steps: [String] = []
         /// Commands that ran since the latest user message.
@@ -334,6 +337,12 @@ public struct AgentRun: Sendable {
                     remember(text + " (held back: \(reason); look at the new picture first)")
                     return .lookAgain
                 }
+                let step =
+                    run.executor.isLive && tally.lines == 1 ? NavigationHistory.Step(command, on: observation) : nil
+                if let step, navigation.repeats(step) {
+                    if RunReplies.current?.finishIfEmpty() == false { return .lookAgain }
+                    return .asked("I keep seeing the same screen before the same step. What should I try instead?", [])
+                }
                 // The executor speaks the answer. Settle the race with the composer
                 // before speaking, while the session may still look busy.
                 switch command {
@@ -370,6 +379,7 @@ public struct AgentRun: Sendable {
                 }
                 performed += 1
                 tally.performed += 1
+                tally.navigation = step
                 tally.ran(command, by: run.executor, on: observation)
                 if case .done(let summary) = command { return .finished(summary) }
                 if case .ask(let question, let choices) = command { return .asked(question, choices) }
