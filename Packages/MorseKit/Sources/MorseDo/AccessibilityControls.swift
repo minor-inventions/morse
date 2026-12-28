@@ -17,6 +17,8 @@ public protocol ControlActing: Sendable {
     func selectAll(_ number: Int, in observation: Sight) async throws -> Bool
     /// Whether this exact field has focus and is still empty after taking focus.
     func readyForTyping(_ number: Int, in observation: Sight) async throws -> Bool
+    /// Confirm this exact field and its contents immediately before sending keys.
+    func canType(_ number: Int, in observation: Sight, requireSelection: Bool) throws -> Bool
     /// Whether the field reads as `text` now.
     func holds(_ number: Int, _ text: String, in observation: Sight) async throws -> Bool
     /// The options of the menu it just opened, closed again; nil when a press opened none.
@@ -26,6 +28,7 @@ public protocol ControlActing: Sendable {
 }
 
 extension ControlActing {
+    public func canType(_ number: Int, in observation: Sight, requireSelection: Bool) throws -> Bool { false }
     public func options(_ number: Int, in observation: Sight) async throws -> [String]? { nil }
     public func choose(_ number: Int, _ option: String, in observation: Sight) async throws {
         throw StepRefusal("#\(number) has no menu to choose from here")
@@ -124,7 +127,7 @@ public struct AccessibilityControls: ControlActing {
             }
         }
         try GatedExecutor.stillWanted()
-        let read = { calls.value(element, kAXValueAttribute) as? String }
+        let read = { try? fieldValue(element, number: number) }
         switch Delivery(calls.set(element, kAXValueAttribute, text as CFString)) {
         case .delivered:
             let kept = try await Self.settles(Self.trimmed(text)) { read().map(Self.trimmed) }
@@ -157,6 +160,23 @@ public struct AccessibilityControls: ControlActing {
             throw StepRefusal("unable to confirm this field is empty. Do not repeat the same edit. Ask for help.")
         }
         return trimmed(value).isEmpty
+    }
+
+    public func canType(_ number: Int, in observation: Sight, requireSelection: Bool) throws -> Bool {
+        let element = try handle(number, observation)
+        guard let pid = observation.pid, let control = observation.control(number), !control.secure,
+            let kind = calls.kind(element), !kind.secure, SafetyGate.textRoles.contains(kind.role)
+        else { return false }
+        if requireSelection {
+            var all = CFRange(location: 0, length: (control.value ?? "").utf16.count)
+            guard let expected = AXValueCreate(.cfRange, &all),
+                let selected = calls.value(element, kAXSelectedTextRangeAttribute), CFEqual(selected, expected)
+            else { return false }
+        }
+        guard let current = try fieldValue(element, number: number), current == (control.value ?? ""),
+            let focused = calls.focusedElement(pid), CFEqual(focused, element)
+        else { return false }
+        return true
     }
 
     public func holds(_ number: Int, _ text: String, in observation: Sight) async throws -> Bool {
@@ -242,6 +262,14 @@ public struct AccessibilityControls: ControlActing {
         // The gate judged the name it was read with: a "Continue" that became "Pay" is refused.
         guard control.secure || calls.label(element) == control.label else {
             throw StepRefusal("#\(number) changed since the picture: look again")
+        }
+        // A missing label can also mean the field became secure. Check its kind independently.
+        let expected = AppControls.role(named: control.role)
+        if !control.secure, SafetyGate.textRoles.contains(expected) {
+            // A search field may be a text field with the search subrole.
+            guard let kind = calls.kind(element), !kind.secure,
+                kind.role == expected || (expected == "AXSearchField" && kind.role == kAXTextFieldRole)
+            else { throw StepRefusal("#\(number) changed since the picture: look again") }
         }
         return element
     }

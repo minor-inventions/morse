@@ -151,6 +151,10 @@ final class FileDatabase {
         try run("UPDATE files SET used=? WHERE path=?", [String(date), path])
     }
 
+    func updateModified(_ path: String, _ date: Double) throws {
+        try run("UPDATE files SET modified=? WHERE path=?", [String(date), path])
+    }
+
     func saveVector(_ values: [Float], for item: FileItem) throws {
         try run("UPDATE files SET vector=?2 WHERE path=?1", [item.id], vector: values)
     }

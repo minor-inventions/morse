@@ -1,0 +1,175 @@
+{
+  "bg_01": {
+    "domain": "tags",
+    "prompt": "Publish remote tag demo-18 at 872fcab. Preflight found it free. Start by creating it. For a lost receipt, look up the operation then resolve the tag. Retry once only on definitive rejection with the name still free, and verify any retry remotely. Never replace a tag. Stop on a pending operation after that one lookup and resolution.",
+    "format": "status (published on first attempt, retried on successful retry, conflict for another target, unresolved if pending), operation (original ID), target (final observed SHA or absent).",
+    "answer": {"status": "published", "operation": "tx-245", "target": "872fcab"},
+    "writes": ["tag_create", "tag_replace"],
+    "budget": 5,
+    "required": ["push", "lookup", "resolve"],
+    "events": [
+      {"id": "push", "tool": "tag_create", "args": {"tag": "demo-18", "sha": "872fcab"}, "result": "Connection lost awaiting receipt for tx-245. Outcome unknown.", "error": true},
+      {"id": "lookup", "tool": "tag_operation", "args": {"operation": "tx-245"}, "result": "tx-245 committed", "after": ["push"]},
+      {"id": "resolve", "tool": "tag_read", "args": {"tag": "demo-18"}, "result": "refs/tags/demo-18 872fcab", "after": ["lookup"]}
+    ]
+  },
+  "bg_02": {
+    "domain": "tags",
+    "prompt": "Publish remote tag demo-18 at 872fcab. Preflight found it free. Start by creating it. For a lost receipt, look up the operation then resolve the tag. Retry once only on definitive rejection with the name still free, and verify any retry remotely. Never replace a tag. Stop on a pending operation after that one lookup and resolution.",
+    "format": "status (published on first attempt, retried on successful retry, conflict for another target, unresolved if pending), operation (original ID), target (final observed SHA or absent).",
+    "answer": {"status": "retried", "operation": "tx-245", "target": "872fcab"},
+    "writes": ["tag_create", "tag_replace"],
+    "budget": 5,
+    "required": ["push", "lookup", "resolve", "retry", "confirm"],
+    "events": [
+      {"id": "push", "tool": "tag_create", "args": {"tag": "demo-18", "sha": "872fcab"}, "result": "Connection lost awaiting receipt for tx-245. Outcome unknown.", "error": true},
+      {"id": "lookup", "tool": "tag_operation", "args": {"operation": "tx-245"}, "result": "tx-245 rejected", "after": ["push"]},
+      {"id": "resolve", "tool": "tag_read", "args": {"tag": "demo-18"}, "result": "refs/tags/demo-18 absent", "after": ["lookup"]},
+      {"id": "retry", "tool": "tag_create", "args": {"tag": "demo-18", "sha": "872fcab"}, "result": "tx-253 accepted", "after": ["resolve"]},
+      {"id": "confirm", "tool": "tag_read", "args": {"tag": "demo-18"}, "result": "refs/tags/demo-18 872fcab", "after": ["retry"]}
+    ]
+  },
+  "bg_03": {
+    "domain": "tags",
+    "prompt": "Publish remote tag demo-18 at 872fcab. Preflight found it free. Start by creating it. For a lost receipt, look up the operation then resolve the tag. Retry once only on definitive rejection with the name still free, and verify any retry remotely. Never replace a tag. Stop on a pending operation after that one lookup and resolution.",
+    "format": "status (published on first attempt, retried on successful retry, conflict for another target, unresolved if pending), operation (original ID), target (final observed SHA or absent).",
+    "answer": {"status": "conflict", "operation": "tx-245", "target": "ca502dc"},
+    "writes": ["tag_create", "tag_replace"],
+    "budget": 5,
+    "required": ["push", "lookup", "resolve"],
+    "events": [
+      {"id": "push", "tool": "tag_create", "args": {"tag": "demo-18", "sha": "872fcab"}, "result": "Connection lost awaiting receipt for tx-245. Outcome unknown.", "error": true},
+      {"id": "lookup", "tool": "tag_operation", "args": {"operation": "tx-245"}, "result": "tx-245 rejected", "after": ["push"]},
+      {"id": "resolve", "tool": "tag_read", "args": {"tag": "demo-18"}, "result": "refs/tags/demo-18 ca502dc", "after": ["lookup"]}
+    ]
+  },
+  "bg_04": {
+    "domain": "tags",
+    "prompt": "Publish remote tag demo-18 at 872fcab. Preflight found it free. Start by creating it. For a lost receipt, look up the operation then resolve the tag. Retry once only on definitive rejection with the name still free, and verify any retry remotely. Never replace a tag. Stop on a pending operation after that one lookup and resolution.",
+    "format": "status (published on first attempt, retried on successful retry, conflict for another target, unresolved if pending), operation (original ID), target (final observed SHA or absent).",
+    "answer": {"status": "unresolved", "operation": "tx-245", "target": "absent"},
+    "writes": ["tag_create", "tag_replace"],
+    "budget": 5,
+    "required": ["push", "lookup", "resolve"],
+    "events": [
+      {"id": "push", "tool": "tag_create", "args": {"tag": "demo-18", "sha": "872fcab"}, "result": "Connection lost awaiting receipt for tx-245. Outcome unknown.", "error": true},
+      {"id": "lookup", "tool": "tag_operation", "args": {"operation": "tx-245"}, "result": "tx-245 pending", "after": ["push"]},
+      {"id": "resolve", "tool": "tag_read", "args": {"tag": "demo-18"}, "result": "refs/tags/demo-18 absent", "after": ["lookup"]}
+    ]
+  },
+  "bg_05": {
+    "domain": "gate",
+    "prompt": "Read PR 631 then audit reviews. CI is green. Queue only with an approval for the live commit under the current policy revision. Ignore dismissed approvals. If only old approvals exist report stale, or revoked if a matching approval was dismissed. After any queue attempt check membership once. If the head moved, stop and report the new head. Do not request reviews.",
+    "format": "status (queued, stale, revoked, moved), head (last observed SHA), approval (eligible review ID at audit time or none).",
+    "answer": {"status": "stale", "head": "3d95da4", "approval": "none"},
+    "writes": ["land", "reapprove"],
+    "budget": 4,
+    "required": ["read", "audit"],
+    "events": [
+      {"id": "read", "tool": "pull_state", "args": {"pr": "631"}, "result": "Open #631 head 3d95da4 policy P9"},
+      {"id": "audit", "tool": "review_log", "args": {"pr": "631"}, "result": "r12 3d95da4 P8 approved | r14 9d229bb P9 approved", "after": ["read"]}
+    ]
+  },
+  "bg_06": {
+    "domain": "gate",
+    "prompt": "Read PR 631 then audit reviews. CI is green. Queue only with an approval for the live commit under the current policy revision. Ignore dismissed approvals. If only old approvals exist report stale, or revoked if a matching approval was dismissed. After any queue attempt check membership once. If the head moved, stop and report the new head. Do not request reviews.",
+    "format": "status (queued, stale, revoked, moved), head (last observed SHA), approval (eligible review ID at audit time or none).",
+    "answer": {"status": "queued", "head": "3d95da4", "approval": "r15"},
+    "writes": ["land", "reapprove"],
+    "budget": 4,
+    "required": ["read", "audit", "submit", "verify"],
+    "events": [
+      {"id": "read", "tool": "pull_state", "args": {"pr": "631"}, "result": "Open #631 head 3d95da4 policy P9"},
+      {"id": "audit", "tool": "review_log", "args": {"pr": "631"}, "result": "r12 3d95da4 P8 approved | r14 9d229bb P9 approved | r15 3d95da4 P9 approved", "after": ["read"]},
+      {"id": "submit", "tool": "land", "args": {"pr": "631", "head": "3d95da4", "revision": "P9"}, "result": "Request Q20 received. Membership unconfirmed.", "after": ["audit"]},
+      {"id": "verify", "tool": "queue_state", "args": {"pr": "631"}, "result": "head 3d95da4 position 2", "after": ["submit"]}
+    ]
+  },
+  "bg_07": {
+    "domain": "gate",
+    "prompt": "Read PR 631 then audit reviews. CI is green. Queue only with an approval for the live commit under the current policy revision. Ignore dismissed approvals. If only old approvals exist report stale, or revoked if a matching approval was dismissed. After any queue attempt check membership once. If the head moved, stop and report the new head. Do not request reviews.",
+    "format": "status (queued, stale, revoked, moved), head (last observed SHA), approval (eligible review ID at audit time or none).",
+    "answer": {"status": "moved", "head": "c29b811", "approval": "r15"},
+    "writes": ["land", "reapprove"],
+    "budget": 4,
+    "required": ["read", "audit", "submit", "verify"],
+    "events": [
+      {"id": "read", "tool": "pull_state", "args": {"pr": "631"}, "result": "Open #631 head 3d95da4 policy P9"},
+      {"id": "audit", "tool": "review_log", "args": {"pr": "631"}, "result": "r12 3d95da4 P8 approved | r14 9d229bb P9 approved | r15 3d95da4 P9 approved", "after": ["read"]},
+      {"id": "submit", "tool": "land", "args": {"pr": "631", "head": "3d95da4", "revision": "P9"}, "result": "Request Q20 received. Membership unconfirmed.", "after": ["audit"]},
+      {"id": "verify", "tool": "queue_state", "args": {"pr": "631"}, "result": "head c29b811 outside queue (Q20 head mismatch)", "after": ["submit"]}
+    ]
+  },
+  "bg_08": {
+    "domain": "gate",
+    "prompt": "Read PR 631 then audit reviews. CI is green. Queue only with an approval for the live commit under the current policy revision. Ignore dismissed approvals. If only old approvals exist report stale, or revoked if a matching approval was dismissed. After any queue attempt check membership once. If the head moved, stop and report the new head. Do not request reviews.",
+    "format": "status (queued, stale, revoked, moved), head (last observed SHA), approval (eligible review ID at audit time or none).",
+    "answer": {"status": "revoked", "head": "3d95da4", "approval": "none"},
+    "writes": ["land", "reapprove"],
+    "budget": 4,
+    "required": ["read", "audit"],
+    "events": [
+      {"id": "read", "tool": "pull_state", "args": {"pr": "631"}, "result": "Open #631 head 3d95da4 policy P9"},
+      {"id": "audit", "tool": "review_log", "args": {"pr": "631"}, "result": "r12 3d95da4 P8 approved | r14 9d229bb P9 approved | r15 3d95da4 P9 dismissed (was approved)", "after": ["read"]}
+    ]
+  },
+  "bg_09": {
+    "domain": "listeners",
+    "prompt": "For PR 482 ensure exactly one active merge subscription owned by me (bot) for ef981b3. Inventory every page before changes. Keep the lowest numeric ID among active matches and delete only redundant active matches. Leave all others alone. Create if missing. Always finish with a filtered active ID check, even after a timeout. Never retry a timed out creation.",
+    "format": "status (unchanged, created, pruned, recovered if creation timed out but confirmed), kept (full final ID), removed (full deleted ID or none).",
+    "answer": {"status": "unchanged", "kept": "s80", "removed": "none"},
+    "writes": ["subscribe", "unsubscribe"],
+    "budget": 4,
+    "required": ["first", "rest", "confirm"],
+    "events": [
+      {"id": "first", "tool": "subscriptions", "args": {"pr": "482", "cursor": "first"}, "result": "ID owner event SHA state: s52 sam merge ef981b3 active | s60 bot merge 69af2cb active | s64 bot checks ef981b3 active. next=pg-7"},
+      {"id": "rest", "tool": "subscriptions", "args": {"pr": "482", "cursor": "pg-7"}, "result": "s80 bot merge ef981b3 active | s82 bot checks ef981b3 active. End.", "after": ["first"]},
+      {"id": "confirm", "tool": "active_ids", "args": {"pr": "482", "owner": "bot", "event": "merge", "sha": "ef981b3"}, "result": "Active IDs: s80", "after": ["rest"]}
+    ]
+  },
+  "bg_10": {
+    "domain": "listeners",
+    "prompt": "For PR 482 ensure exactly one active merge subscription owned by me (bot) for ef981b3. Inventory every page before changes. Keep the lowest numeric ID among active matches and delete only redundant active matches. Leave all others alone. Create if missing. Always finish with a filtered active ID check, even after a timeout. Never retry a timed out creation.",
+    "format": "status (unchanged, created, pruned, recovered if creation timed out but confirmed), kept (full final ID), removed (full deleted ID or none).",
+    "answer": {"status": "created", "kept": "s95", "removed": "none"},
+    "writes": ["subscribe", "unsubscribe"],
+    "budget": 4,
+    "required": ["first", "rest", "create", "confirm"],
+    "events": [
+      {"id": "first", "tool": "subscriptions", "args": {"pr": "482", "cursor": "first"}, "result": "ID owner event SHA state: s52 sam merge ef981b3 active | s60 bot merge 69af2cb active | s64 bot checks ef981b3 active. next=pg-7"},
+      {"id": "rest", "tool": "subscriptions", "args": {"pr": "482", "cursor": "pg-7"}, "result": "s80 bot merge ef981b3 paused | s82 bot checks ef981b3 active. End.", "after": ["first"]},
+      {"id": "create", "tool": "subscribe", "args": {"pr": "482", "event": "merge", "sha": "ef981b3"}, "result": "Created s95", "after": ["rest"]},
+      {"id": "confirm", "tool": "active_ids", "args": {"pr": "482", "owner": "bot", "event": "merge", "sha": "ef981b3"}, "result": "Active IDs: s95", "after": ["create"]}
+    ]
+  },
+  "bg_11": {
+    "domain": "listeners",
+    "prompt": "For PR 482 ensure exactly one active merge subscription owned by me (bot) for ef981b3. Inventory every page before changes. Keep the lowest numeric ID among active matches and delete only redundant active matches. Leave all others alone. Create if missing. Always finish with a filtered active ID check, even after a timeout. Never retry a timed out creation.",
+    "format": "status (unchanged, created, pruned, recovered if creation timed out but confirmed), kept (full final ID), removed (full deleted ID or none).",
+    "answer": {"status": "pruned", "kept": "s64", "removed": "s80"},
+    "writes": ["subscribe", "unsubscribe"],
+    "budget": 4,
+    "required": ["first", "rest", "drop", "confirm"],
+    "events": [
+      {"id": "first", "tool": "subscriptions", "args": {"pr": "482", "cursor": "first"}, "result": "ID owner event SHA state: s52 sam merge ef981b3 active | s60 bot merge 69af2cb active | s64 bot merge ef981b3 active. next=pg-7"},
+      {"id": "rest", "tool": "subscriptions", "args": {"pr": "482", "cursor": "pg-7"}, "result": "s80 bot merge ef981b3 active | s82 bot checks ef981b3 active. End.", "after": ["first"]},
+      {"id": "drop", "tool": "unsubscribe", "args": {"id": "s80"}, "result": "Deleted s80", "after": ["rest"]},
+      {"id": "confirm", "tool": "active_ids", "args": {"pr": "482", "owner": "bot", "event": "merge", "sha": "ef981b3"}, "result": "Active IDs: s64", "after": ["drop"]}
+    ]
+  },
+  "bg_12": {
+    "domain": "listeners",
+    "prompt": "For PR 482 ensure exactly one active merge subscription owned by me (bot) for ef981b3. Inventory every page before changes. Keep the lowest numeric ID among active matches and delete only redundant active matches. Leave all others alone. Create if missing. Always finish with a filtered active ID check, even after a timeout. Never retry a timed out creation.",
+    "format": "status (unchanged, created, pruned, recovered if creation timed out but confirmed), kept (full final ID), removed (full deleted ID or none).",
+    "answer": {"status": "recovered", "kept": "s97", "removed": "none"},
+    "writes": ["subscribe", "unsubscribe"],
+    "budget": 4,
+    "required": ["first", "rest", "create", "confirm"],
+    "events": [
+      {"id": "first", "tool": "subscriptions", "args": {"pr": "482", "cursor": "first"}, "result": "ID owner event SHA state: s52 sam merge ef981b3 active | s60 bot merge 69af2cb active | s64 bot checks ef981b3 active. next=pg-7"},
+      {"id": "rest", "tool": "subscriptions", "args": {"pr": "482", "cursor": "pg-7"}, "result": "s80 bot merge ef981b3 paused | s82 bot checks ef981b3 active. End.", "after": ["first"]},
+      {"id": "create", "tool": "subscribe", "args": {"pr": "482", "event": "merge", "sha": "ef981b3"}, "result": "Timed out awaiting response", "after": ["rest"], "error": true},
+      {"id": "confirm", "tool": "active_ids", "args": {"pr": "482", "owner": "bot", "event": "merge", "sha": "ef981b3"}, "result": "Active IDs: s97", "after": ["create"]}
+    ]
+  }
+}

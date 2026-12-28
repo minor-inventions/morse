@@ -33,15 +33,23 @@ import Testing
             wait
             """)
         let limit: TimeInterval = 60
-        let writer = Task.detached {
-            let child = Process()
-            child.executableURL = file
-            child.environment = ["PATH": "/usr/bin:/bin"]
-            child.currentDirectoryURL = scratch.url
-            // Give the test its full startup budget before the send can time out.
-            let pipe = try AgentProcess(child, job: job, timeout: 2 * limit)
-            defer { pipe.close() }
-            try pipe.send(["type": "user", "text": String(repeating: "x", count: 1024 * 1024)])
+        // The send polls until it is cancelled. On a thread of its own it can't hold up the other tests.
+        let writer = Task {
+            try await withCheckedThrowingContinuation { (sent: CheckedContinuation<Void, any Error>) in
+                Thread {
+                    sent.resume(
+                        with: Result {
+                            let child = Process()
+                            child.executableURL = file
+                            child.environment = ["PATH": "/usr/bin:/bin"]
+                            child.currentDirectoryURL = scratch.url
+                            // Give the test its full startup budget before the send can time out.
+                            let pipe = try AgentProcess(child, job: job, timeout: 2 * limit)
+                            defer { pipe.close() }
+                            try pipe.send(["type": "user", "text": String(repeating: "x", count: 1024 * 1024)])
+                        })
+                }.start()
+            }
         }
         defer { job.cancel() }
         try await Self.wait(for: "started", in: scratch, .seconds(limit))

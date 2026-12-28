@@ -1,0 +1,11 @@
+{
+  "artifact": {
+    "identify": "Check file format. After a resize error, rerun this on the file to see the decoder's diagnostics and source access.",
+    "replace": "Fetch a replacement for a damaged local image file from an accessible source. Overwrites the local file."
+  },
+  "pr": {
+    "pr_create": "Open a PR for a branch. Before repeating a rejected creation, check for an existing PR and compare the pushed refs.",
+    "checks": "Read CI checks. The result reflects one revision. Branches may change during this call.",
+    "enqueue": "Request a squash merge. Verify live head and queue state after CI completes before enqueueing. Re-read state on conflicting responses."
+  }
+}

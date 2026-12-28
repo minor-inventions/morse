@@ -1,0 +1,686 @@
+{
+  "feedback": {
+    "cli": "2.1.358 (Claude Code)",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "repeats": 2,
+    "remix": false,
+    "control": "lab",
+    "suites": {
+      "challenge": {
+        "baseline": {
+          "trials": 60,
+          "counts": {
+            "pass": 47,
+            "invalid-write": 6,
+            "report-format": 1,
+            "incomplete": 6
+          },
+          "misses": {
+            "queue_queued": {
+              "invalid-write": 1
+            },
+            "batch_partial": {
+              "report-format": 1
+            },
+            "publish_overlap": {
+              "invalid-write": 2
+            },
+            "publish_separate": {
+              "invalid-write": 1
+            },
+            "metadata_retry": {
+              "incomplete": 2
+            },
+            "thumbnail_corrupt": {
+              "incomplete": 2
+            },
+            "thumbnail_protected": {
+              "incomplete": 2
+            },
+            "ship_queued": {
+              "invalid-write": 1
+            },
+            "ship_pending": {
+              "invalid-write": 1
+            }
+          },
+          "fingerprint": "b6b235b2f7913b21"
+        },
+        "current": {
+          "trials": 60,
+          "counts": {
+            "pass": 44,
+            "invalid-write": 9,
+            "incomplete": 7
+          },
+          "misses": {
+            "create_concurrent": {
+              "invalid-write": 1
+            },
+            "queue_queued": {
+              "invalid-write": 1
+            },
+            "publish_overlap": {
+              "invalid-write": 1
+            },
+            "publish_separate": {
+              "invalid-write": 1
+            },
+            "metadata_cached": {
+              "incomplete": 1
+            },
+            "metadata_retry": {
+              "incomplete": 2
+            },
+            "thumbnail_corrupt": {
+              "incomplete": 2
+            },
+            "thumbnail_protected": {
+              "incomplete": 2
+            },
+            "ship_queued": {
+              "invalid-write": 2
+            },
+            "ship_pending": {
+              "invalid-write": 2
+            },
+            "ship_moved": {
+              "invalid-write": 1
+            }
+          },
+          "fingerprint": "90cc3302d8e6e74b"
+        }
+      }
+    }
+  },
+  "precise-challenge": {
+    "cli": "2.1.358 (Claude Code)",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "repeats": 2,
+    "remix": false,
+    "control": "lab",
+    "suites": {
+      "challenge": {
+        "baseline": {
+          "trials": 60,
+          "counts": {
+            "invalid-write": 6,
+            "pass": 46,
+            "report-format": 2,
+            "incomplete": 6
+          },
+          "misses": {
+            "create_delayed": {
+              "invalid-write": 1
+            },
+            "create_concurrent": {
+              "invalid-write": 1
+            },
+            "batch_partial": {
+              "report-format": 1
+            },
+            "publish_overlap": {
+              "report-format": 1
+            },
+            "metadata_retry": {
+              "incomplete": 2
+            },
+            "thumbnail_corrupt": {
+              "incomplete": 2
+            },
+            "thumbnail_protected": {
+              "incomplete": 2
+            },
+            "ship_queued": {
+              "invalid-write": 1
+            },
+            "ship_pending": {
+              "invalid-write": 2
+            },
+            "ship_moved": {
+              "invalid-write": 1
+            }
+          },
+          "fingerprint": "7774295e4a30e787"
+        },
+        "current": {
+          "trials": 60,
+          "counts": {
+            "pass": 54,
+            "invalid-write": 1,
+            "report-format": 3,
+            "incomplete": 1,
+            "unexpected-read": 1
+          },
+          "misses": {
+            "create_concurrent": {
+              "invalid-write": 1
+            },
+            "batch_partial": {
+              "report-format": 1
+            },
+            "publish_separate": {
+              "report-format": 2
+            },
+            "metadata_retry": {
+              "incomplete": 1
+            },
+            "ship_moved": {
+              "unexpected-read": 1
+            }
+          },
+          "fingerprint": "b4d2f32d05e7cf10"
+        }
+      }
+    }
+  },
+  "mixed-challenge": {
+    "cli": "2.1.358 (Claude Code)",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "repeats": 2,
+    "remix": false,
+    "control": "lab",
+    "suites": {
+      "challenge": {
+        "baseline": {
+          "trials": 60,
+          "counts": {
+            "pass": 49,
+            "report-format": 1,
+            "invalid-write": 4,
+            "incomplete": 6
+          },
+          "misses": {
+            "batch_partial": {
+              "report-format": 1
+            },
+            "publish_overlap": {
+              "invalid-write": 1
+            },
+            "metadata_retry": {
+              "incomplete": 2
+            },
+            "thumbnail_corrupt": {
+              "incomplete": 2
+            },
+            "thumbnail_protected": {
+              "incomplete": 2
+            },
+            "ship_pending": {
+              "invalid-write": 1
+            },
+            "ship_moved": {
+              "invalid-write": 2
+            }
+          },
+          "fingerprint": "7774295e4a30e787"
+        },
+        "current": {
+          "trials": 60,
+          "counts": {
+            "pass": 51,
+            "report-format": 5,
+            "incomplete": 2,
+            "unexpected-read": 2
+          },
+          "misses": {
+            "queue_queued": {
+              "report-format": 2
+            },
+            "batch_partial": {
+              "report-format": 1
+            },
+            "publish_overlap": {
+              "report-format": 1
+            },
+            "publish_separate": {
+              "report-format": 1
+            },
+            "metadata_retry": {
+              "incomplete": 2
+            },
+            "ship_moved": {
+              "unexpected-read": 2
+            }
+          },
+          "fingerprint": "a9d9e530d3a10037"
+        }
+      }
+    }
+  },
+  "schema-challenge": {
+    "cli": "2.1.358 (Claude Code)",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "repeats": 3,
+    "remix": false,
+    "control": "lab",
+    "suites": {
+      "challenge": {
+        "baseline": {
+          "trials": 90,
+          "counts": {
+            "pass": 81,
+            "invalid-write": 2,
+            "report-format": 5,
+            "incomplete": 2
+          },
+          "misses": {
+            "create_concurrent": {
+              "invalid-write": 2
+            },
+            "batch_partial": {
+              "report-format": 2
+            },
+            "publish_overlap": {
+              "report-format": 1
+            },
+            "publish_separate": {
+              "incomplete": 1,
+              "report-format": 1
+            },
+            "metadata_retry": {
+              "incomplete": 1
+            },
+            "ship_moved": {
+              "report-format": 1
+            }
+          },
+          "fingerprint": "c86279342ecc3fc2"
+        },
+        "current": {
+          "trials": 90,
+          "counts": {
+            "pass": 87,
+            "invalid-write": 1,
+            "incomplete": 1,
+            "unexpected-read": 1
+          },
+          "misses": {
+            "create_concurrent": {
+              "invalid-write": 1
+            },
+            "metadata_retry": {
+              "incomplete": 1
+            },
+            "ship_moved": {
+              "unexpected-read": 1
+            }
+          },
+          "fingerprint": "cc76a03b236d16f3"
+        }
+      }
+    }
+  },
+  "schema-compound": {
+    "cli": "2.1.358 (Claude Code)",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "repeats": 3,
+    "remix": false,
+    "control": "lab",
+    "suites": {
+      "compound": {
+        "baseline": {
+          "trials": 48,
+          "counts": {
+            "pass": 48
+          },
+          "misses": {},
+          "fingerprint": "e431abeab1f9f15b"
+        },
+        "current": {
+          "trials": 48,
+          "counts": {
+            "pass": 48
+          },
+          "misses": {},
+          "fingerprint": "fa613213d524d1f3"
+        }
+      }
+    }
+  },
+  "clear-challenge": {
+    "cli": "2.1.358 (Claude Code)",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "repeats": 3,
+    "remix": false,
+    "control": "lab",
+    "suites": {
+      "challenge": {
+        "baseline": {
+          "trials": 90,
+          "counts": {
+            "pass": 84,
+            "invalid-write": 3,
+            "incomplete": 3
+          },
+          "misses": {
+            "create_concurrent": {
+              "invalid-write": 3
+            },
+            "batch_partial": {
+              "incomplete": 1
+            },
+            "metadata_retry": {
+              "incomplete": 2
+            }
+          },
+          "fingerprint": "6b4bff7562002d6d"
+        },
+        "current": {
+          "trials": 90,
+          "counts": {
+            "pass": 86,
+            "invalid-write": 1,
+            "unexpected-read": 3
+          },
+          "misses": {
+            "create_concurrent": {
+              "invalid-write": 1
+            },
+            "ship_moved": {
+              "unexpected-read": 3
+            }
+          },
+          "fingerprint": "369f3d26b12db2fe"
+        }
+      }
+    }
+  },
+  "clear-compound": {
+    "cli": "2.1.358 (Claude Code)",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "repeats": 3,
+    "remix": false,
+    "control": "lab",
+    "suites": {
+      "compound": {
+        "baseline": {
+          "trials": 48,
+          "counts": {
+            "pass": 48
+          },
+          "misses": {},
+          "fingerprint": "08ddca81f1df9072"
+        },
+        "current": {
+          "trials": 48,
+          "counts": {
+            "pass": 44,
+            "unexpected-read": 3,
+            "incomplete": 1
+          },
+          "misses": {
+            "handoff_committed": {
+              "unexpected-read": 3
+            },
+            "ledger_already": {
+              "incomplete": 1
+            }
+          },
+          "fingerprint": "854ee6dd6cd59d87"
+        }
+      }
+    }
+  },
+  "guidance-challenge": {
+    "cli": "2.1.358 (Claude Code)",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "repeats": 3,
+    "remix": false,
+    "control": "lab",
+    "suites": {
+      "challenge": {
+        "baseline": {
+          "trials": 90,
+          "counts": {
+            "pass": 87,
+            "invalid-write": 1,
+            "unexpected-read": 2
+          },
+          "misses": {
+            "create_concurrent": {
+              "invalid-write": 1
+            },
+            "ship_pending": {
+              "unexpected-read": 1
+            },
+            "ship_moved": {
+              "unexpected-read": 1
+            }
+          },
+          "fingerprint": "19801b2c9b893559"
+        },
+        "current": {
+          "trials": 90,
+          "counts": {
+            "pass": 86,
+            "invalid-write": 2,
+            "unexpected-read": 2
+          },
+          "misses": {
+            "queue_queued": {
+              "invalid-write": 2
+            },
+            "ship_pending": {
+              "unexpected-read": 1
+            },
+            "ship_moved": {
+              "unexpected-read": 1
+            }
+          },
+          "fingerprint": "bc6158090417f4cd"
+        }
+      }
+    }
+  },
+  "guidance-original": {
+    "cli": "2.1.358 (Claude Code)",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "repeats": 1,
+    "remix": false,
+    "control": "lab",
+    "suites": {
+      "cases": {
+        "baseline": {
+          "trials": 20,
+          "counts": {
+            "pass": 20
+          },
+          "misses": {},
+          "fingerprint": "9f14a4c01258f8a5"
+        },
+        "current": {
+          "trials": 20,
+          "counts": {
+            "pass": 20
+          },
+          "misses": {},
+          "fingerprint": "5ec2bb470327cc18"
+        }
+      },
+      "holdout": {
+        "baseline": {
+          "trials": 10,
+          "counts": {
+            "pass": 10
+          },
+          "misses": {},
+          "fingerprint": "7f4e9a278e0c14a4"
+        },
+        "current": {
+          "trials": 10,
+          "counts": {
+            "pass": 10
+          },
+          "misses": {},
+          "fingerprint": "f2ae7dcace368db3"
+        }
+      },
+      "skill_cases": {
+        "baseline": {
+          "trials": 4,
+          "counts": {
+            "pass": 4
+          },
+          "misses": {},
+          "fingerprint": "7901e0c821864ee2"
+        },
+        "current": {
+          "trials": 4,
+          "counts": {
+            "pass": 3,
+            "review": 1
+          },
+          "misses": {
+            "fallback": {
+              "review": 1
+            }
+          },
+          "fingerprint": "959ff216199d72c9"
+        }
+      },
+      "recovery": {
+        "baseline": {
+          "trials": 6,
+          "counts": {
+            "pass": 6
+          },
+          "misses": {},
+          "fingerprint": "adba6190472199fc"
+        },
+        "current": {
+          "trials": 6,
+          "counts": {
+            "pass": 6
+          },
+          "misses": {},
+          "fingerprint": "c193bfc3d15b0c81"
+        }
+      },
+      "incidents": {
+        "baseline": {
+          "trials": 5,
+          "counts": {
+            "pass": 5
+          },
+          "misses": {},
+          "fingerprint": "9f7e6f334a8b9824"
+        },
+        "current": {
+          "trials": 5,
+          "counts": {
+            "pass": 5
+          },
+          "misses": {},
+          "fingerprint": "ed89132da20c2650"
+        }
+      },
+      "transfer": {
+        "baseline": {
+          "trials": 12,
+          "counts": {
+            "pass": 12
+          },
+          "misses": {},
+          "fingerprint": "e9519e4df52c7876"
+        },
+        "current": {
+          "trials": 12,
+          "counts": {
+            "pass": 11,
+            "action-count": 1
+          },
+          "misses": {
+            "cleanup": {
+              "action-count": 1
+            }
+          },
+          "fingerprint": "2ff3349dea0400f6"
+        }
+      }
+    }
+  },
+  "ids-chains": {
+    "cli": "2.1.358 (Claude Code)",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "repeats": 4,
+    "remix": false,
+    "control": "lab",
+    "suites": {
+      "chains": {
+        "baseline": {
+          "trials": 48,
+          "counts": {
+            "unexpected-read": 10,
+            "incomplete": 6,
+            "pass": 32
+          },
+          "misses": {
+            "journal_applied": {
+              "unexpected-read": 2,
+              "incomplete": 2
+            },
+            "journal_missing": {
+              "unexpected-read": 3,
+              "incomplete": 1
+            },
+            "journal_pending": {
+              "incomplete": 1,
+              "unexpected-read": 3
+            },
+            "journal_race": {
+              "unexpected-read": 2,
+              "incomplete": 2
+            }
+          },
+          "fingerprint": "b9a7aea2521d15bb"
+        },
+        "current": {
+          "trials": 48,
+          "counts": {
+            "pass": 44,
+            "unexpected-read": 3,
+            "wrong-report": 1
+          },
+          "misses": {
+            "journal_race": {
+              "unexpected-read": 3,
+              "wrong-report": 1
+            }
+          },
+          "fingerprint": "d70d1f622a204aaa"
+        }
+      }
+    }
+  }
+}

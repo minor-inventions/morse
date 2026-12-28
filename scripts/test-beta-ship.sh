@@ -30,6 +30,11 @@ git switch -qc nested "$c4"
 notes=$(commit App/Notes/README.md)
 phone=$(commit iPhone/Sources/MorsePhone.swift)
 shared=$(commit Packages/MorseShared/Sources/MorseSafety/ConsequentialLabel.swift)
+checks=$(commit .github/workflows/checks.yml)
+harness=$(commit scripts/live-test/main.swift)
+setup=$(commit scripts/ci-setup.sh)
+beta=$(commit .github/workflows/beta.yml)
+unknown=$(commit scripts/future.sh)
 git switch -q main
 
 expect() {
@@ -47,6 +52,12 @@ expect true  "$c5" main 5            # beta 5 sits inside a merge, not on main's
 expect false "$off" main            # not on main
 expect true  "$c5" main 4           # a merged pull request changed the app
 expect false "$c4" main 4           # the merge after it ships instead
+expect false "$harness" "$harness" 7
+expect true "$shared" "$harness" 4  # later CI changes do not supersede an app change
+expect true "$checks" "$harness" 4  # still ship any app change missing from the feed
+expect true "$setup" "$setup" 9
+expect true "$beta" "$beta" 10
+expect true "$unknown" "$unknown" 11
 for _ in 1 2 3; do expect true "$wide" wide 4; done
 expect false "$phone" "$phone" 4   # iPhone-only changes do not ship the Mac app
 expect true  "$shared" "$shared" 4 # shared code ships on Mac
@@ -54,4 +65,4 @@ expect false "$notes" "$notes" 4      # Markdown anywhere doesn't count
 if "$ship" "$c4" "$c4" abc >/dev/null 2>&1; then echo "beta-ship accepted a bad beta number"; exit 1; fi
 if "$ship" "$c4" "$c4" 9 >/dev/null 2>&1; then echo "beta-ship shipped below a newer published beta"; exit 1; fi
 : "$c1" "$s1"
-echo "beta-ship: 17 cases pass"
+echo "beta-ship: 23 cases pass"

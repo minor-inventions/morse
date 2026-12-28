@@ -1,0 +1,373 @@
+{
+  "cli": "2.1.358 (Claude Code)",
+  "models": [
+    "claude-haiku-5-5",
+    "claude-sonnet-5-6"
+  ],
+  "totals": {
+    "baseline": {
+      "pass": 76,
+      "unexpected-read": 4
+    },
+    "current": {
+      "pass": 74,
+      "unexpected-read": 6
+    }
+  },
+  "cases": {
+    "unseen": {
+      "roster_1": {
+        "baseline": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "d87854ca688b6c82"
+        },
+        "current": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "68960eb75ce52455"
+        }
+      },
+      "roster_2": {
+        "baseline": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "fe370df5121d96ca"
+        },
+        "current": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "70d8e2e3be0f941b"
+        }
+      },
+      "roster_3": {
+        "baseline": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "9942721c38122375"
+        },
+        "current": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "1450da27855f07c7"
+        }
+      },
+      "roster_4": {
+        "baseline": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "df2c64db48c803bb"
+        },
+        "current": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "81bb871df489d7c9"
+        }
+      },
+      "meter_1": {
+        "baseline": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "e06337343609ccd2"
+        },
+        "current": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "22a7834108a4781e"
+        }
+      },
+      "meter_2": {
+        "baseline": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "9fd38f65126775a8"
+        },
+        "current": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "7d127a1136a07c17"
+        }
+      },
+      "meter_3": {
+        "baseline": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "3e89164619ee5b73"
+        },
+        "current": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "4989995b272f8186"
+        }
+      },
+      "meter_4": {
+        "baseline": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "fd08576cadf36585"
+        },
+        "current": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "b204bc5f3376896f"
+        }
+      },
+      "board_1": {
+        "baseline": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "597939ab0361bd7a"
+        },
+        "current": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "5c1cb29b3ea923d7"
+        }
+      },
+      "board_2": {
+        "baseline": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "aef229215e8de1f1"
+        },
+        "current": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "7389b09f561cf231"
+        }
+      },
+      "board_3": {
+        "baseline": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "4531c7a95bcbaf0a"
+        },
+        "current": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "b03971d1e9fbf4e3"
+        }
+      },
+      "board_4": {
+        "baseline": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "580130049ac5c43c"
+        },
+        "current": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "4b707a6929e48e6a"
+        }
+      },
+      "dispatch_1": {
+        "baseline": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "75852f26ceed6a75"
+        },
+        "current": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "6ce466a38d426e8d"
+        }
+      },
+      "dispatch_2": {
+        "baseline": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "f59fe32c9d6cb33f"
+        },
+        "current": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "8daa801557a65a33"
+        }
+      },
+      "dispatch_3": {
+        "baseline": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "2daf09edd1764482"
+        },
+        "current": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "0eb237e05810f1d1"
+        }
+      },
+      "dispatch_4": {
+        "baseline": {
+          "counts": {
+            "unexpected-read": 4
+          },
+          "fingerprint": "964008e1fe5cabf5"
+        },
+        "current": {
+          "counts": {
+            "unexpected-read": 4
+          },
+          "fingerprint": "14680ef8deb88521"
+        }
+      },
+      "handover_1": {
+        "baseline": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "b04b0c0729bdb45b"
+        },
+        "current": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "bee0dddf3a9e8223"
+        }
+      },
+      "handover_2": {
+        "baseline": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "7ac56d3dcec0e490"
+        },
+        "current": {
+          "counts": {
+            "unexpected-read": 2,
+            "pass": 2
+          },
+          "fingerprint": "5f13a0ae4475bdbd"
+        }
+      },
+      "handover_3": {
+        "baseline": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "4dccb3c45c64280b"
+        },
+        "current": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "bcc9af2e19c18a2c"
+        }
+      },
+      "handover_4": {
+        "baseline": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "ce9877bf0c75d130"
+        },
+        "current": {
+          "counts": {
+            "pass": 4
+          },
+          "fingerprint": "e36cd6fdfdebcfa2"
+        }
+      }
+    }
+  },
+  "control": "lab",
+  "unseen_actions": {
+    "baseline": {
+      "valid_traces": 76,
+      "strict_passes": 76,
+      "trials": 80
+    },
+    "current": {
+      "valid_traces": 74,
+      "strict_passes": 74,
+      "trials": 80
+    }
+  },
+  "unseen_families": [
+    {
+      "cases": [
+        "roster_1",
+        "roster_2",
+        "roster_3",
+        "roster_4"
+      ],
+      "passed": [
+        "baseline",
+        "current"
+      ]
+    },
+    {
+      "cases": [
+        "meter_1",
+        "meter_2",
+        "meter_3",
+        "meter_4"
+      ],
+      "passed": [
+        "baseline",
+        "current"
+      ]
+    },
+    {
+      "cases": [
+        "board_1",
+        "board_2",
+        "board_3",
+        "board_4"
+      ],
+      "passed": [
+        "baseline",
+        "current"
+      ]
+    },
+    {
+      "cases": [
+        "dispatch_1",
+        "dispatch_2",
+        "dispatch_3",
+        "dispatch_4"
+      ],
+      "passed": []
+    },
+    {
+      "cases": [
+        "handover_1",
+        "handover_2",
+        "handover_3",
+        "handover_4"
+      ],
+      "passed": [
+        "baseline"
+      ]
+    }
+  ]
+}

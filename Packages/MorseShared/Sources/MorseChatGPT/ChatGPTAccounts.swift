@@ -56,8 +56,7 @@ public actor ChatGPTAccounts {
         changed: @escaping @MainActor @Sendable (ChatGPTAccount) -> Void = { _ in }
     ) {
         self.keys = keys
-        // Only the real Keychain is shared with other Morse copies.
-        self.renewal = renewal ?? (keys is Keychain ? .standard : nil)
+        self.renewal = renewal ?? (keys.isSharedAcrossProcesses ? .standard : nil)
         self.changed = changed
         oauth = ChatGPTOAuth(http: http)
     }
@@ -187,22 +186,11 @@ public actor ChatGPTAccounts {
         if let running = refreshes[id] {
             pending = running
         } else {
-            let current = try record(id)
-            guard let tokens = current.tokens else { throw ChatGPTError.signIn }
-            guard tokens.allowsPlan, let refresh = tokens.refresh else { throw ChatGPTError.permission }
-            switch current.block {
-            case .limit: throw ChatGPTError.usageLimit
-            case .denied: throw ChatGPTError.permission
-            case nil: break
-            }
-            let expiresIn = tokens.expires.timeIntervalSinceNow
-            if expiresIn > 60 || (expiresIn > 0 && (tokens.earliestRefresh ?? .distantPast) > .now) {
-                return tokens.access
-            }
+            if let access = try access(from: record(id)) { return access }
             guard renew else { throw ChatGPTError.renewInApp }
             pending = Task {
                 defer { refreshes[id] = nil }
-                return try await locked(id) { try await self.renew(id, seen: refresh) }
+                return try await locked(id) { try await self.renew(id) }
             }
             refreshes[id] = pending
         }
@@ -214,15 +202,16 @@ public actor ChatGPTAccounts {
 
     /// Another Morse copy can renew the same account while this one waits for the lock,
     /// or, in a copy from before the lock, at the same moment. Its newer tokens win.
-    private func renew(_ id: UUID, seen: String) async throws -> String {
+    private func renew(_ id: UUID) async throws -> String {
         guard !signingOut.contains(id) else { throw ChatGPTError.signIn }
         let current = try record(id)
         guard let tokens = current.tokens else {
             await changed(current.profile(id))
             throw ChatGPTError.signIn
         }
-        if tokens.refresh != seen, let access = try access(from: current) { return access }
-        guard tokens.allowsPlan, let refresh = tokens.refresh else { throw ChatGPTError.permission }
+        // A block or a new refresh window can be saved without rotating the refresh token.
+        if let access = try access(from: current) { return access }
+        guard let refresh = tokens.refresh else { throw ChatGPTError.permission }
         let next: ChatGPTOAuth.Tokens
         do {
             next = try await oauth.exchange(
@@ -255,12 +244,18 @@ public actor ChatGPTAccounts {
     /// A saved access token that is still good for a while, or nil if it needs renewing.
     private func access(from saved: Record) throws -> String? {
         guard let tokens = saved.tokens else { throw ChatGPTError.signIn }
-        guard tokens.allowsPlan else { throw ChatGPTError.permission }
+        guard tokens.allowsPlan, tokens.refresh != nil else { throw ChatGPTError.permission }
         switch saved.block {
         case .limit: throw ChatGPTError.usageLimit
         case .denied: throw ChatGPTError.permission
-        case nil: return tokens.expires.timeIntervalSinceNow > 60 ? tokens.access : nil
+        case nil: break
         }
+        let now = Date.now
+        let expiresIn = tokens.expires.timeIntervalSince(now)
+        if expiresIn > 60 || (expiresIn > 0 && (tokens.earliestRefresh ?? .distantPast) > now) {
+            return tokens.access
+        }
+        return nil
     }
 
     private func cancelRequests(for id: UUID) {

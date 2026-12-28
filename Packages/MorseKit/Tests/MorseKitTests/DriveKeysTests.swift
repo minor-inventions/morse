@@ -131,6 +131,7 @@ private final class FakeMac: TargetReader, WindowFinder, ControlActing {
     func focus(_ number: Int, in observation: Sight) async throws {}
     func set(_ number: Int, to text: String, in observation: Sight) async throws -> SetOutcome { .refused }
     func selectAll(_ number: Int, in observation: Sight) async throws -> Bool { false }
+    func canType(_ number: Int, in observation: Sight, requireSelection: Bool) throws -> Bool { true }
     func readyForTyping(_ number: Int, in observation: Sight) async throws -> Bool { true }
     func holds(_ number: Int, _ text: String, in observation: Sight) async throws -> Bool { false }
 }

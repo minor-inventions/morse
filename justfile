@@ -43,8 +43,10 @@ stable beta notes="/dev/null":
     @notes=$(cat {{quote(notes)}}) && scripts/dispatch.sh stable.yml -f beta={{quote(beta)}} -f notes="$notes"
 
 # Generate Morse.xcodeproj from project.yml
-gen:
-    scripts/seed-packages.sh
+gen: (_gen "debug")
+
+_gen destination:
+    scripts/seed-packages.sh {{destination}}
     xcodegen generate --quiet
 
 # After changing dependencies (Packages/MorseKit/Package.swift, or packages in
@@ -52,11 +54,12 @@ gen:
 resolve: gen
     xcodebuild -project Morse.xcodeproj -scheme Morse -resolvePackageDependencies -quiet
 
+# Command-line builds use private DerivedData folders. Only IDE builds need a source index.
 # Build the app (Debug, signed with the Apple Development identity). A prepared Cua Driver
 # that isn't the pinned one is prepared again first.
 build: gen
     scripts/cua.sh refresh
-    {{debug_build}} -derivedDataPath {{derived}} {{xcflags}} build
+    {{debug_build}} -derivedDataPath {{derived}} {{xcflags}} build COMPILER_INDEX_STORE_ENABLE=NO
 
 # The unsigned check has its own build products and reuses the seeded package cache. Nothing
 # reads its index, so it writes none.
@@ -140,9 +143,9 @@ _live-do:
 # The live test against an optimized build, like the one `just install` puts in
 # Applications (with the test hook, which installed builds don't have).
 [positional-arguments]
-live-test-release *args: gen
+live-test-release *args: (_gen "live")
     xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
-        -derivedDataPath .build/xcode-live {{xcflags}} build SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) LIVE_TEST'
+        -derivedDataPath .build/xcode-live {{xcflags}} build COMPILER_INDEX_STORE_ENABLE=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) LIVE_TEST'
     swiftc -o .build/live-test scripts/live-test/*.swift
     scripts/app-lock.sh .build/live-test ".build/xcode-live/Build/Products/Release/{{app_name}}.app" "$@"
 
@@ -154,10 +157,10 @@ live-test-release *args: gen
 install *args:
     scripts/on-host.sh install {{args}}
 
-_install-build: gen
+_install-build: (_gen "release")
     scripts/cua.sh ensure
     xcodebuild -project Morse.xcodeproj -scheme Morse -configuration Release \
-        -derivedDataPath .build/xcode-release {{xcflags}} build
+        -derivedDataPath .build/xcode-release {{xcflags}} build COMPILER_INDEX_STORE_ENABLE=NO
 
 _install-app app *args:
     scripts/app-lock.sh {{args}} scripts/install-app.sh "{{app}}"
@@ -178,6 +181,7 @@ brand:
 # Unit tests for MorseKit. `just test --filter <Name>` runs one suite; `--filter 'A|B'` several.
 [positional-arguments]
 test *args:
+    @if [[ ! -d Packages/MorseKit/.build/checkouts ]]; then scripts/seed-packages.sh tests; fi
     cd Packages/MorseKit && swift test {{spm}} "$@"
 
 # Prepare Cua Driver for this worktree. Install and archive do this automatically.
@@ -337,7 +341,7 @@ decide-eval *args:
 # `--cloud`: the shortlisted cloud speech providers and voices with your keys, after showing
 # the cost and asking y/n (docs/research/speech-landscape.md §7).
 speech-bench *args:
-    scripts/seed-packages.sh
+    scripts/seed-packages.sh speech
     cd Tools/speech-bench && MORSE_CALLER_DIR="{{justfile_directory()}}" swift run -c release speech-bench {{args}}
 
 # The next row for docs/quality/scoreboard.md, checked against docs/quality/budgets.json;

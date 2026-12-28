@@ -1,0 +1,7 @@
+{
+  "journal": {
+    "transcript": "Read shell stage statuses by operation ID. In the command 'append REQUEST VALUE', REQUEST identifies the journal, separately from the shell run.",
+    "entries": "Read the authoritative live journal. Pass the target key from the append command as request. The shell operation ID identifies a transcript only. Returns current values, generation and pending reservations. A counted entry is recorded, even if its value describes a state such as pending. A reservation alone is not recorded.",
+    "append": "Append one value to the journal identified by the target key at its observed generation. On success or conflict, read entries again to verify the live value. If another client committed first, report the entry it wrote."
+  }
+}

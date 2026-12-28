@@ -22,6 +22,7 @@ final class DoMicrophone {
     static let partialEvery: Duration = .milliseconds(800)
 
     private var capture: (recorder: Recorder, queue: DispatchQueue)?
+    private var deadline: Task<Void, Never>?
     private var partials: Task<Void, Never>?
     /// The whole take's transcription, after the key went up: cancelled with the take.
     private var final: Task<Void, Never>?
@@ -35,7 +36,8 @@ final class DoMicrophone {
     func loudness(lastSeconds: Double) -> Float { capture?.recorder.loudness(lastSeconds: lastSeconds) ?? 0 }
 
     func start(
-        queue: DispatchQueue, engine: any SpeechToText, source: any AudioSource = Microphone(),
+        pressed: ContinuousClock.Instant, queue: DispatchQueue, engine: any SpeechToText,
+        source: any AudioSource = Microphone(),
         apps: @escaping @Sendable () async -> [String],
         report: @escaping @MainActor (Event) -> Void
     ) {
@@ -56,13 +58,20 @@ final class DoMicrophone {
                 }
             }
         }
+        // A partial transcription can stall, even when macOS loses the key-up.
+        deadline = Task { [weak self] in
+            try? await Task.sleep(until: pressed + .seconds(PushToTalk.longest), clock: .continuous)
+            guard let self, !Task.isCancelled, generation == id, recording else { return }
+            cancel()
+            report(.tooLong)
+        }
         partials = Task { [weak self] in
             var heard = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.partialEvery)
                 guard let self, !Task.isCancelled, generation == id else { return }
                 let samples = recorder.recent(seconds: PushToTalk.longest + 1)
-                if samples.count > Int(Double(Audio.sampleRate) * PushToTalk.longest) {
+                if samples.count > SpokenTask.maximumSamples {
                     cancel()
                     report(.tooLong)
                     return
@@ -83,7 +92,7 @@ final class DoMicrophone {
     func finish() {
         guard let (recorder, queue) = capture, let engine, let words, let report else { return }
         let id = generation
-        partials?.cancel()
+        stopListening()
         capture = nil
         queue.async { [weak self] in
             let audio = recorder.stopRecording()
@@ -114,10 +123,16 @@ final class DoMicrophone {
         report(.finished(result))
     }
 
-    func cancel() {
-        generation = UUID()
+    private func stopListening() {
+        deadline?.cancel()
+        deadline = nil
         partials?.cancel()
         partials = nil
+    }
+
+    func cancel() {
+        generation = UUID()
+        stopListening()
         // An earlier take's transcription is cancelled too, so its words are dropped; the
         // speech model may still finish the work it started.
         final?.cancel()

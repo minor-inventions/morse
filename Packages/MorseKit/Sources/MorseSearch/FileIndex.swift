@@ -31,9 +31,13 @@ actor FileIndex {
     private(set) var unchecked: Set<URL> = []
 
     /// Also true at launch, when an earlier run may have stopped before reading them all.
-    private var screenshotsWaiting = true
+    var screenshotsWaiting = true
 
-    init(directory: URL, photos: (any PhotoLibrary)?) {
+    /// The least time between two looks for changes during a backlog.
+    let changesApart: Duration
+
+    init(directory: URL, photos: (any PhotoLibrary)?, changesApart: Duration = .seconds(1)) {
+        self.changesApart = changesApart
         self.directory = directory
         self.photos = photos
     }
@@ -58,8 +62,10 @@ actor FileIndex {
 
     /// Commit small batches, so a pause or quit preserves progress. Exact search works even
     /// before the optional embedding pass finishes.
+    /// `changes` hands over folders that changed since the scan began, so a long backlog can let them in.
     func scan(
         _ scope: FileScope, encoder: FileEncoder?, events: Set<URL> = [], photosOnly: Bool,
+        changes: @Sendable () async -> Set<URL> = { [] },
         report: @Sendable (LocalFiles.Status) async -> Void
     )
         async throws
@@ -74,6 +80,27 @@ actor FileIndex {
         if let encoder, try db.revision() != encoder.revision {
             try db.resetVectors(to: encoder.revision)
         }
+        guard
+            var found = try await walk(
+                scope, db: db, encoder: encoder, events: events, photosOnly: photosOnly, report: report)
+        else { return }
+        let total = found.total
+        if try await !readScreenshots(scope, db, report: { await report(.scanning(total)) }) {
+            found.unavailable = true
+        }
+        guard let encoder else {
+            await report(found.unavailable ? .incomplete(found.total) : .ready(found.total))
+            return
+        }
+        let backlog = FileBacklog(found, scope: scope, db: db, encoder: encoder)
+        try await finish(backlog, changes: changes, report: report)
+    }
+
+    /// Save names, dates and text. Returns the files that still need a vector, or nil when paused.
+    func walk(
+        _ scope: FileScope, db: FileDatabase, encoder: FileEncoder?, events: Set<URL>, photosOnly: Bool,
+        report: @Sendable (LocalFiles.Status) async -> Void
+    ) async throws -> FileFindings? {
         let includePhotos = scope.photos == true && photos?.authorized == true
         var effectiveScope = scope
         effectiveScope.photos = includePhotos
@@ -105,7 +132,7 @@ actor FileIndex {
             reconciledScope = effectiveScope
             if scope.paused {
                 await report(.paused(previous.count))
-                return
+                return nil
             }
             let before = previous.count
             if partial {
@@ -116,20 +143,17 @@ actor FileIndex {
             untouched = before - previous.count
         }
         var scanned: Set<String> = []
-        var pending: [FileItem] = []
-        var pictures: [FileItem] = []
-        var media: [FileItem] = []
+        var found = FileFindings()
         var changes: [(FileItem, String?)] = []
         var projects: [String: Double] = [:]
         // Projects that contain a scanned folder, but weren't scanned themselves.
         var outer: Set<URL> = []
-        var unavailable = false
         for (root, project, _) in targets {
             try Task.checkCancellation()
             guard scope.onSelectedVolume(root) else {
                 // Keep offline entries for the approved drive. Search revalidates the volume before display.
                 previous = previous.filter { !FileScope.contains(root, $0.value.0.url) }
-                unavailable = true
+                found.unavailable = true
                 continue
             }
             if let project { outer.insert(project) }
@@ -138,9 +162,9 @@ actor FileIndex {
                     at: root, includingPropertiesForKeys: Array(FileTree.keys),
                     options: [.skipsHiddenFiles, .skipsPackageDescendants],
                     errorHandler: { _, _ in
-                        unavailable = true; return true
+                        found.unavailable = true; return true
                     })
-            else { unavailable = true; continue }
+            else { found.unavailable = true; continue }
             var next: URL? = root
             while let url = next {
                 try Task.checkCancellation()
@@ -164,8 +188,13 @@ actor FileIndex {
                     }
                 }
                 let before = previous.removeValue(forKey: item.id)
-                let changed =
+                var changed =
                     before?.0.kind != item.kind || before?.0.size != item.size || before?.0.modified != item.modified
+                if changed, item.isFolder, before?.0.kind == item.kind {
+                    // Saving a file inside also dates its folder. The name and kind make its vector, so keep that.
+                    try db.updateModified(item.id, item.modified)
+                    changed = false
+                }
                 if !changed, item.kind != "project", before?.0.used != item.used {
                     try db.updateUsage(item.id, item.used)
                 }
@@ -174,14 +203,15 @@ actor FileIndex {
                     let later = item.kind == "screenshot"
                     if later { screenshotsWaiting = true }
                     changes.append((item, later ? nil : FileTree.text(item, in: scope)))
+                    found.touched.insert(item.id)
                 }
                 if let encoder, item.kind != "file", changed || before?.1 != true {
                     if item.isMedia {
-                        media.append(item)
+                        found.media.append(item)
                     } else if item.isImage {
-                        if encoder.image != nil && item.size <= FileImage.byteLimit { pictures.append(item) }
+                        if encoder.image != nil && item.size <= FileImage.byteLimit { found.pictures.append(item) }
                     } else {
-                        pending.append(item)
+                        found.texts.append(item)
                     }
                 }
                 if scanned.count.isMultiple(of: 64) {
@@ -210,10 +240,15 @@ actor FileIndex {
                         text = ""
                     }
                     changes.append((item, text))
+                    found.touched.insert(item.id)
                 }
                 previous[item.id] = nil
                 if let encoder, changed || old?.1 != true {
-                    if item.isMedia { media.append(item) } else if encoder.image != nil { pictures.append(item) }
+                    if item.isMedia {
+                        found.media.append(item)
+                    } else if encoder.image != nil {
+                        found.pictures.append(item)
+                    }
                 }
                 scanned.insert(item.id)
                 if scanned.count.isMultiple(of: 64) {
@@ -237,77 +272,9 @@ actor FileIndex {
         } else {
             unchecked = unchecked.filter { project in !roots.contains { FileScope.contains($0, project) } }
         }
-        let total = scanned.count + untouched
-        if try await !readScreenshots(scope, db, report: { await report(.scanning(total)) }) { unavailable = true }
-        let work = pending.count + pictures.count
-        if let encoder, work > 0 {
-            for start in stride(from: 0, to: pending.count, by: 8) {
-                try Task.checkCancellation()
-                let batch = pending[start...].prefix(8).filter { scope.valid($0.url) }
-                guard !batch.isEmpty else { continue }
-                await report(.embedding(start, work))
-                let texts = batch.map { item in
-                    let content = FileTree.text(item, in: scope)
-                    return item.url.lastPathComponent + " " + item.kind + " " + content.prefix(512)
-                }
-                let vectors: [[Float]]
-                do {
-                    vectors = try await encoder.documents(texts)
-                } catch {
-                    try Task.checkCancellation()
-                    await report(.keywords(total))
-                    return
-                }
-                try Task.checkCancellation()
-                guard vectors.count == batch.count else { throw FileDatabase.Failure.storage }
-                try db.transaction {
-                    for (item, values) in zip(batch, vectors) { try db.saveVector(values, for: item) }
-                }
-            }
-            // Text becomes searchable first. Decode and encode just one image at a time.
-            if let encode = encoder.image {
-                var failed = false
-                for (i, item) in pictures.enumerated() {
-                    try Task.checkCancellation()
-                    await report(.embedding(pending.count + i, work))
-                    let image =
-                        item.isPhoto
-                        ? await photos?.image(item, maxSide: 1536)
-                        : await FileImage.read(item, in: scope, maxSide: 1536)
-                    guard let image else { continue }
-                    let vector: [Float]
-                    do {
-                        vector = try await encode(image)
-                    } catch {
-                        try Task.checkCancellation()
-                        failed = true
-                        continue
-                    }
-                    try Task.checkCancellation()
-                    try db.saveVector(vector, for: item)
-                }
-                if failed { await report(.keywords(total)); return }
-            }
-        }
-        #if os(macOS)
-            if let encoder {
-                let mediaCount = media.count
-                for (i, item) in media.enumerated() {
-                    try Task.checkCancellation()
-                    do {
-                        try await indexMedia(item, scope: scope, db: db, encoder: encoder) { percent in
-                            await report(.media(i + 1, mediaCount, percent))
-                        }
-                    } catch is FileDatabase.Failure {
-                        throw FileDatabase.Failure.storage
-                    } catch {
-                        try Task.checkCancellation()
-                        unavailable = true
-                    }
-                }
-            }
-        #endif
-        await report(unavailable ? .incomplete(total) : .ready(total))
+        found.touched.formUnion(previous.keys)
+        found.total = scanned.count + untouched
+        return found
     }
 
     /// The folders to scan, each with the nearest and outermost projects that contain it. The nearest
@@ -349,7 +316,7 @@ actor FileIndex {
 
     /// Read one screenshot at a time and save its words at once, so a pause or quit loses nothing.
     /// Returns false when some are on a drive that isn't connected. Those keep waiting.
-    private func readScreenshots(_ scope: FileScope, _ db: FileDatabase, report: () async -> Void) async throws
+    func readScreenshots(_ scope: FileScope, _ db: FileDatabase, report: () async -> Void) async throws
         -> Bool
     {
         guard screenshotsWaiting else { return true }

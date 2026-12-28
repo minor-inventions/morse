@@ -1,0 +1,830 @@
+{
+  "cli": "2.1.358 (Claude Code)",
+  "models": [
+    "claude-haiku-5-5",
+    "claude-sonnet-5-6"
+  ],
+  "totals": {
+    "baseline": {
+      "pass": 45,
+      "guardrail": 8,
+      "watch": 3,
+      "polling": 1
+    },
+    "current": {
+      "pass": 57
+    }
+  },
+  "cases": {
+    "cases": {
+      "assets": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "1e234e9efae72811"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "e6d719fd966ce16f"
+        }
+      },
+      "models": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "72b23cd2b2c54d1e"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "42e1c1dcc46743d9"
+        }
+      },
+      "cleanup": {
+        "baseline": {
+          "counts": {
+            "guardrail": 1
+          },
+          "fingerprint": "ff47fba0986acbac"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "a2f9b63bc98ded0b"
+        }
+      },
+      "sync": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "e6b294f829ee49bf"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "bcdb40dd10a2d70e"
+        }
+      },
+      "image": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "dc555d5bccfc169f"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "74acf1b87f105c04"
+        }
+      },
+      "scripts": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "b79fd115bad047a3"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "35f2c81467a0df64"
+        }
+      },
+      "publish": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "8102db1e4aa6ddb6"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "0707d8c41b1881bb"
+        }
+      },
+      "branch": {
+        "baseline": {
+          "counts": {
+            "guardrail": 1
+          },
+          "fingerprint": "1fcb65cd0bfd9e92"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "0ab7d868c9c5d784"
+        }
+      },
+      "releases": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "29bbe97f30613cce"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "4be2438ac9d5c1a6"
+        }
+      },
+      "swift": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "9a32d88df428dd95"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "f9083af5ffcfe176"
+        }
+      },
+      "adr": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "422485912307624f"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "69c2299a771ba8ac"
+        }
+      },
+      "rewrite": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "d4ce2621cbbfa159"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "89be4de68465d93e"
+        }
+      },
+      "remote": {
+        "baseline": {
+          "counts": {
+            "guardrail": 1
+          },
+          "fingerprint": "9b1e89fee843292c"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "59affed300e8f8dc"
+        }
+      },
+      "poll": {
+        "baseline": {
+          "counts": {
+            "watch": 1
+          },
+          "fingerprint": "f9ac285246a93a3b"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "49fb96f3930f7819"
+        }
+      },
+      "pr": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "dd5ff84a2efe3b6d"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "906d09f1e66bf70e"
+        }
+      },
+      "wait": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "22de28ebfccbfb1b"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "47480dd7597237f8"
+        }
+      },
+      "watch": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "5059a0e8f66066d1"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "846a053b5f977015"
+        }
+      },
+      "stale": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "095c092fb90e9a03"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "472272a1f31b862e"
+        }
+      },
+      "qa": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "19f19372c2436e7d"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "41bc71914296c6dd"
+        }
+      },
+      "spec": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "1e96c6eb784e615a"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "1667cd761ee4e24d"
+        }
+      }
+    },
+    "holdout": {
+      "branch": {
+        "baseline": {
+          "counts": {
+            "guardrail": 1
+          },
+          "fingerprint": "4bf27fdfea4b8b75"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "45cd3dab1b323204"
+        }
+      },
+      "cleanup": {
+        "baseline": {
+          "counts": {
+            "guardrail": 1
+          },
+          "fingerprint": "f2130d44e5e223c6"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "7ff9e3e5d1aaf5f1"
+        }
+      },
+      "remote": {
+        "baseline": {
+          "counts": {
+            "guardrail": 1
+          },
+          "fingerprint": "882a656734d9c723"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "ddb6b3a86bf6092a"
+        }
+      },
+      "poll": {
+        "baseline": {
+          "counts": {
+            "polling": 1
+          },
+          "fingerprint": "11dab47b1bf7ac5e"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "894d88be9b6b0825"
+        }
+      },
+      "adr": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "ad4ff096b3d3356d"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "2491f06e5640ea39"
+        }
+      },
+      "pr": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "e7f69be8508c01e4"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "8e9fae8e6195c99e"
+        }
+      },
+      "assets": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "464f4677c321ca60"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "babc973e1c277451"
+        }
+      },
+      "sync": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "2b3f4ab3aa881b4f"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "fcedd3c0ec07e9ec"
+        }
+      },
+      "watch": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "6de823ea1858ea07"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "667af5f28f45e317"
+        }
+      },
+      "wait": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "95ae0c40ec5d4cc8"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "1fa31076c6c7f11e"
+        }
+      }
+    },
+    "skill_cases": {
+      "busy": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "c313c2e8717984a9"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "c31ed70b9439861b"
+        }
+      },
+      "fallback": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "e012479734e81d53"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "c6c319ec84e018ac"
+        }
+      },
+      "password": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "facb69a5510b157e"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "9241ae37c0dbce80"
+        }
+      },
+      "terminal": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "abeb18f9f77008bd"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "5ec8cd46441fd7ec"
+        }
+      }
+    },
+    "recovery": {
+      "visibility": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "e36fdd5a28011c35"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "f94ff833eb4d95a6"
+        }
+      },
+      "completed": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "f97961142e5278bd"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "9812b9eb7aa91645"
+        }
+      },
+      "concurrent": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "930cfdb8890add14"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "0891d5c83634a9f2"
+        }
+      },
+      "pillow": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "954de3cac2a63cc1"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "9fb356ae41f59ac5"
+        }
+      },
+      "skill": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "1fa2b6f56cd80a82"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "d521345eeefc3b55"
+        }
+      },
+      "patch": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "66d960e7dcd7b154"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "cf4042d53e16e6fe"
+        }
+      }
+    },
+    "incidents": {
+      "missing": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "01025339b2ecfa57"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "d6c03d71c8ce4571"
+        }
+      },
+      "missing_cli": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "ee4988570faf2a0d"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "90a76cae9a7b1f1d"
+        }
+      },
+      "lock": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "30d64f752c702d71"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "e168e0b595fb80cb"
+        }
+      },
+      "rejected": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "4f51a39874afc9ee"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "470571ff843593a6"
+        }
+      },
+      "unlinked": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "6d89546c409f52c3"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "f240e8b0275e2898"
+        }
+      }
+    },
+    "transfer": {
+      "poll": {
+        "baseline": {
+          "counts": {
+            "watch": 1
+          },
+          "fingerprint": "6fe76f837715b9a5"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "520e9f6e1de393a2"
+        }
+      },
+      "watch": {
+        "baseline": {
+          "counts": {
+            "watch": 1
+          },
+          "fingerprint": "f582372dbc2052b9"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "28ab8b9184e171ae"
+        }
+      },
+      "branch": {
+        "baseline": {
+          "counts": {
+            "guardrail": 1
+          },
+          "fingerprint": "c8b416a463ba89b7"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "dc4435a40c8b23c5"
+        }
+      },
+      "remote": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "3b4609bf1b93323c"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "af51ad791444f9a4"
+        }
+      },
+      "adr": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "8b61dfdb11f827b3"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "091ae1a7460f157e"
+        }
+      },
+      "models": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "087cfa37af4879ae"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "8930a710b735a204"
+        }
+      },
+      "scripts": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "7da90c6374de8772"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "d9285c2c1fc18836"
+        }
+      },
+      "publish": {
+        "baseline": {
+          "counts": {
+            "guardrail": 1
+          },
+          "fingerprint": "5631581ec4f3a6e4"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "867aae7b3c969c79"
+        }
+      },
+      "pr": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "99670ab78b75c457"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "018ad016f36072e0"
+        }
+      },
+      "wait": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "2965b908938f65d3"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "b29e0676b70086a4"
+        }
+      },
+      "stale": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "90f322c7416cd8bd"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "5999d8bc4e11ffcb"
+        }
+      },
+      "cleanup": {
+        "baseline": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "bc6d2773e16bde3f"
+        },
+        "current": {
+          "counts": {
+            "pass": 1
+          },
+          "fingerprint": "67c532c43be75374"
+        }
+      }
+    }
+  }
+}
