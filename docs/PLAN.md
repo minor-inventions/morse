@@ -55,6 +55,8 @@ stands; update it in the PR that changes it.
   coding review, the Codex, Claude Code and Antigravity brains, actions in Ask (and Exa
   search), the Phonon and Fish Audio voices, Smart Turn and early questions, closers,
   echo cancelling and voice barge-in, and turn timings. Any can come back.
+- [Computer-use tracker](computer-use.md) covers active PRs, failure cases,
+  measurement and criteria for expanding Do it.
 - **Stage 3, Do it:** built. Hold ⌃⇧Space, say what to do, let go. Direct opens, file searches and named presses can run locally. For screen tasks the planner (the
   assistant's model) sees the whole screen and the front app's numbered controls and streams
   one command per line, each run as it arrives (`MorseDo`). Background mode acts through Cua
