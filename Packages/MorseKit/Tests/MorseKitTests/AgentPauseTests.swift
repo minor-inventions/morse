@@ -93,7 +93,7 @@ import Testing
 
     @Test(
         "Pointer motion replaces the turn after quiet, preserving progress",
-        arguments: ["resume", "changed", "partial", "repeat", "takeover", "stop", "correction"])
+        arguments: ["resume", "changed", "partial", "repeat", "drag", "takeover", "stop", "correction"])
     func movement(_ scenario: String) async throws {
         let clock = ManualClock()
         let session = AgentSession(clock: clock)
@@ -103,7 +103,11 @@ import Testing
         let planner = ScriptedPlanner { turn in
             AsyncThrowingStream { output in
                 if turn.text.contains("Pointer moved") {
-                    output.yield(scenario == "repeat" ? "focus #1\n" : "type \"next\"\ndone \"Updated\"\n")
+                    switch scenario {
+                    case "drag": output.yield("drag 1 2 3 4\n")
+                    case "repeat": output.yield("focus #1\n")
+                    default: output.yield("type \"next\"\ndone \"Updated\"\n")
+                    }
                 } else {
                     output.yield("focus #1\npress return\ndone\n")
                 }
@@ -137,7 +141,11 @@ import Testing
         let expected: [AgentCommand] = continued ? [.focus(1), .type("next"), .done("Updated")] : [.focus(1)]
         #expect(hands.ran.withLock { $0 } == expected)
         let turns = planner.asked.withLock { $0 }
-        #expect(turns.count == (continued || scenario == "repeat" ? 2 : 1))
+        #expect(turns.count == (continued || scenario == "repeat" || scenario == "drag" ? 2 : 1))
+        if scenario == "drag" {
+            #expect(
+                session.phase == .finished("I paused before dragging. Can you check the destination and ask again?"))
+        }
         if continued { #expect(turns.last?.text.contains("turn 1: focus #1") == true) }
         if scenario == "correction" { #expect(turns.last?.corrections == ["change it"]) }
         if scenario == "takeover" { #expect(session.phase == .stopped("You took over")) }

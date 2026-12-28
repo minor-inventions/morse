@@ -302,6 +302,11 @@ public struct AgentRun: Sendable {
                 if AgentCommand.meant(text) { tally.stale = tally.stale ?? "a step before it couldn't be read" }
                 return .next
             case .command(let command, let text):
+                // Releasing a held button can commit a drop even if the destination changed.
+                if case .drag = command, RunReplies.current?.pointerYielded == true {
+                    guard RunReplies.current?.finishIfEmpty() != false else { return .lookAgain }
+                    return .asked("I paused before dragging. Can you check the destination and ask again?", [])
+                }
                 if interruption.repeats(command) {
                     guard RunReplies.current?.finishIfEmpty() != false else { return .lookAgain }
                     return .asked("That could repeat an earlier step. What’s left to do?", [])

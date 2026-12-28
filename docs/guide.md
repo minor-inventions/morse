@@ -1292,8 +1292,9 @@ anything, press Esc twice, or once during a countdown.
 If you just move the pointer during a planned task, Morse clears the edge and
 waits. When you stop moving, it checks the screen again and plans from there.
 It keeps completed steps. If it can’t verify the window or an action may have
-partly happened, it asks you to check before continuing. Releasing a drag can
-still drop an item. A draft waiting for approval stays unsent.
+partly happened, it asks you to check before continuing. After pointer movement,
+Morse asks for a new request before starting a drag. Releasing a drag already
+in progress can still drop an item. A draft waiting for approval stays unsent.
 
 Both modes need Accessibility. The picture needs
 Screen Recording. If it’s missing the first time you hold the key, Morse opens System

@@ -13,6 +13,7 @@ final class RunReplies: Sendable {
         var lastVerified: String?
         var possibleInput = false
         var motion: RunPause?
+        var pointerYielded = false
         var takeover = false
         var pointerTarget: CuaWindowRef?
         var pause: RunPause?
@@ -68,6 +69,7 @@ final class RunReplies: Sendable {
             guard !state.closed, !state.stopped, state.attempted == nil else { return false }
             if onlyIfIdle, state.motion != nil { return false }
             state.motion?.resume()
+            state.pointerYielded = true
             state.motion = next
             return true
         }
@@ -76,6 +78,7 @@ final class RunReplies: Sendable {
         return next
     }
 
+    var pointerYielded: Bool { state.withLock { $0.pointerYielded } }
     func takeOver() { state.withLock { $0.takeover = true } }
     var displaced: Bool { state.withLock { $0.motion != nil || $0.takeover } }
 
