@@ -76,9 +76,10 @@ extension HTTP {
                 streamed = true
                 let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
                 if payload == "[DONE]" { return text }
-                guard let json = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any],
-                    let event = try event(json)
-                else { continue }
+                guard let json = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any] else {
+                    throw CleanupError.unusable
+                }
+                guard let event = try event(json) else { continue }
                 if !started, event.thinking || !event.text.isEmpty {
                     started = true
                     firstText()

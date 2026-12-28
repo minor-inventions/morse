@@ -9,6 +9,12 @@ disable-model-invocation: true
 The matrix in `docs/qa/compat-matrix.md` is the checklist. This skill is the order to run
 it in and what to report. Run on the commit being released.
 
+For a single hand-test request (Terminal, IDEs, Messages or Claude), give the person the
+relevant manual steps. Skip unrelated automated suites. Never drive those apps.
+If the check host drops out, the command can fall back here. Verify this Mac is free too
+before allowing that fallback. On a busy desktop, keep to offline checks and say which
+live checks are still pending.
+
 ## 1. Automated (an agent, a free Mac)
 
 `just live-test` takes over the keyboard of the Mac it runs on: the check host when this

@@ -140,7 +140,7 @@ let package = Package(
         .testTarget(
             name: "MorseKitTests",
             dependencies: layered.map { .target(name: $0) } + [
-                "MorseEval", "MorseBenchmarks", "morse-notify", modelCore, chatGPT,
+                "MorseEval", "MorseBenchmarks", "morse-notify", "morse-decide", modelCore, chatGPT,
                 .product(name: "MorseCompanion", package: "MorseShared"),
                 // WordCheckTests compares Morse's word check with FluidAudio's own answer.
                 .product(name: "FluidAudio", package: "FluidAudio"),

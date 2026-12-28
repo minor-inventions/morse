@@ -102,13 +102,17 @@ extension DictationSession {
 /// and a slow cleanup can start a backup request after the first one.
 private struct TakeCleanup: Cleanup {
     let provider: any Cleanup
+    let stopListsAhead: @MainActor @Sendable () -> Void
     let allowed: @MainActor @Sendable () -> Bool
 
     var name: String { provider.name }
     var allowsBackup: Bool { provider.allowsBackup }
 
     func preparedForCleanup(sleeper: any Sleeper) async throws -> Self {
-        Self(provider: try await provider.preparedForCleanup(sleeper: sleeper), allowed: allowed)
+        await stopListsAhead()
+        return Self(
+            provider: try await provider.preparedForCleanup(sleeper: sleeper), stopListsAhead: stopListsAhead,
+            allowed: allowed)
     }
 
     func clean(_ text: String, firstText: @escaping @Sendable () -> Void) async throws -> String {
@@ -118,6 +122,45 @@ private struct TakeCleanup: Cleanup {
 }
 
 extension DictationSession {
+    /// A quick tap or an early Esc never contacts anyone.
+    static let listsAfter: Duration = .seconds(1)
+
+    /// Once a take has been recording for a second, loads OpenRouter's public lists while the
+    /// user talks. Only for a take `cleanupForTake` could send, checked again when it fires.
+    func loadListsAhead(
+        for take: Int, sleeper: any Sleeper = .real,
+        isPrivate: @escaping @MainActor (FrontApp?) async -> Bool = DictationSession.isPrivateNow
+    ) {
+        stopListsAhead()
+        guard mayLoadLists(take), cleanup.openRouterLists() != nil else { return }
+        listsAhead = Task { [weak self] in
+            try? await sleeper.sleep(for: Self.listsAfter)
+            guard !Task.isCancelled, let self, mayLoadLists(take), await !isPrivate(privacy.front),
+                !Task.isCancelled, mayLoadLists(take), let load = cleanup.openRouterLists()
+            else { return }
+            await load()
+        }
+    }
+
+    private func mayLoadLists(_ take: Int) -> Bool {
+        takes.recording == take && !privacy.secret && practiceTake == nil && chatTake?.skipsCleanup != true
+    }
+
+    /// The field is asked off the main thread, so a slow app in front can't hold up the key's release.
+    static func isPrivateNow(_ started: FrontApp?) async -> Bool {
+        let front = FrontApp.current()
+        if SecureInput.isSecret(front: started) || SecureInput.isSecret(front: front) { return true }
+        guard let pid = front?.pid else { return false }
+        return await Task.detached { FocusedField.isPassword(in: pid) }.value
+    }
+
+    /// Also just before a cleanup's own lookup: a load stuck on a network that has since come
+    /// back would otherwise hold that lookup on its dead connection.
+    func stopListsAhead() {
+        listsAhead?.cancel()
+        listsAhead = nil
+    }
+
     func cleanupForTake(_ job: ReleasedTake) -> (any Cleanup)? {
         // A correction is between the user and the running planner.
         if job.practice != nil || job.chat?.skipsCleanup == true { return nil }
@@ -127,6 +170,8 @@ extension DictationSession {
             job.privacy.refresh()
             return job.maySend(cleanup)
         }
-        return TakeCleanup(provider: cleanup.makeCleanup(allowed: allowed), allowed: allowed)
+        return TakeCleanup(
+            provider: cleanup.makeCleanup(allowed: allowed), stopListsAhead: { [weak self] in self?.stopListsAhead() },
+            allowed: allowed)
     }
 }

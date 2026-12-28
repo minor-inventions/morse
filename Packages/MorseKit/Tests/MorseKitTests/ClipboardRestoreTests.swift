@@ -16,6 +16,12 @@ struct ClipboardRestoreTests {
         #expect(!Inserter.pasteMarkers(bundleID: nil, live: true).contains(marker))
     }
 
+    @MainActor private func offer(_ promise: PromisedText, on board: NSPasteboard) {
+        let previous = Inserter.PrivatePaste(changeCount: board.changeCount, saved: Inserter.snapshot(board))
+        let ours = Inserter.offer(promise, on: board, replacing: previous)
+        #expect(ours == board.changeCount)
+    }
+
     private func decide(
         at ms: Int, read: Int? = nil, concealed: Bool = false, changed: Bool = false
     ) -> ClipboardRestore.Decision {
@@ -24,23 +30,15 @@ struct ClipboardRestoreTests {
             changed: changed)
     }
 
-    @Test("A quick read: back at 500 ms, as before")
-    func quickRead() {
-        #expect(decide(at: 100, read: 30) == .wait(.milliseconds(400)))
-        #expect(decide(at: 500, read: 30) == .restore)
-    }
-
-    @Test("A late read: the password stays until 250 ms after the app read it")
-    func lateRead() {
-        #expect(decide(at: 1_200, read: 1_100) == .wait(.milliseconds(150)))
-        #expect(decide(at: 1_350, read: 1_100) == .restore)
-    }
-
-    @Test("Not read yet: the old clipboard stays away, up to 3 seconds, then the password comes off anyway")
-    func notReadYet() {
-        #expect(decide(at: 600) == .wait(.milliseconds(2_400)))
-        #expect(decide(at: 2_900) == .wait(.milliseconds(100)))
-        #expect(decide(at: 3_000) == .restore)
+    @Test(
+        "Restore after the minimum dwell and read grace, with a hard cap",
+        arguments: [
+            (100, 30 as Int?, 400), (500, 30, 0), (1200, 1100, 150), (1350, 1100, 0),
+            (600, nil, 2400), (2900, nil, 100), (3000, nil, 0),
+        ])
+    func restoreDeadline(elapsed: Int, read: Int?, remaining: Int) {
+        let expected: ClipboardRestore.Decision = remaining == 0 ? .restore : .wait(.milliseconds(remaining))
+        #expect(decide(at: elapsed, read: read) == expected)
     }
 
     @Test("When the clipboard before was a password too, it's cleared instead, on the same timing")
@@ -70,7 +68,7 @@ struct ClipboardRestoreTests {
         defer { board.releaseGlobally() }
         #expect(Inserter.put("earlier", on: board, concealed: false))
         let saved = Inserter.snapshot(board)
-        Inserter.offer(PromisedText("private"), on: board, concealed: true)
+        offer(PromisedText("private"), on: board)
         Inserter.restore(saved, to: board, ifUnchanged: board.changeCount)
 
         #expect(Inserter.contentsOptions == .currentHostOnly)
@@ -86,14 +84,14 @@ struct ClipboardRestoreTests {
         #expect(Inserter.copy("original", to: board))
         let saved = Inserter.snapshot(board)
         let first = PromisedText("first")
-        Inserter.offer(first, on: board, concealed: true)
+        offer(first, on: board)
         let previous = Inserter.PrivatePaste(changeCount: board.changeCount, saved: saved)
         #expect(Inserter.snapshot(board, replacing: previous) == saved)
         #expect(first.firstRead == nil)
 
         #expect(Inserter.copy("newer", to: board))
         let updated = Inserter.snapshot(board, replacing: previous)
-        Inserter.offer(PromisedText("second"), on: board, concealed: true)
+        offer(PromisedText("second"), on: board)
         Inserter.restore(updated, to: board, ifUnchanged: board.changeCount)
         #expect(board.string(forType: .string) == "newer")
         #expect(board.types?.contains(Inserter.concealed) == false)
@@ -103,7 +101,7 @@ struct ClipboardRestoreTests {
     @MainActor func rollbackAfterCopy() {
         let board = NSPasteboard(name: NSPasteboard.Name("morse-test-\(UUID().uuidString)"))
         defer { board.releaseGlobally() }
-        Inserter.offer(PromisedText("private"), on: board, concealed: true)
+        offer(PromisedText("private"), on: board)
         let ours = board.changeCount
         Inserter.put("newer", on: board, concealed: false)
         Inserter.restore([], to: board, ifUnchanged: ours)
@@ -115,7 +113,7 @@ struct ClipboardRestoreTests {
         let board = NSPasteboard(name: NSPasteboard.Name("morse-test-\(UUID().uuidString)"))
         defer { board.releaseGlobally() }
         let promise = PromisedText("ship it")
-        Inserter.offer(promise, on: board, concealed: true)
+        offer(promise, on: board)
         #expect(promise.firstRead == nil)
         for marker in Inserter.markers(concealed: true) {
             #expect(board.types?.contains(marker) == true)

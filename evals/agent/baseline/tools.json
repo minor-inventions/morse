@@ -1,0 +1,8 @@
+{
+  "shell": ["Run a command in the project's zsh terminal.", "command"],
+  "pull_request_create": ["Open a PR from the current branch.", "head"],
+  "pull_request_list": ["List open PRs filtered by branch.", "head"],
+  "watch_pull_request": ["Monitor checks and review feedback until settled. Supply url or both repository and number.", "url", "repository", "number"],
+  "t3_background_wait": ["Wait for an active background task.", "taskId"],
+  "t3_background_read": ["Read output of a background task, including completed tasks.", "taskId"]
+}

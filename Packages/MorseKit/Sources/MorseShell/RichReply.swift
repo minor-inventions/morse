@@ -37,8 +37,7 @@ public struct RichReply: Equatable, Sendable {
 
         /// Only compare complete, nonnegative columns in a single unit. Display the original values.
         private static func quantity(_ text: String) -> (String, Double)? {
-            let pattern = /^([$€£]?)([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(\.[0-9]+)?[ \t]*([a-zA-Z%°]*)$/
-            guard let m = text.wholeMatch(of: pattern),
+            guard let m = text.wholeMatch(of: Pattern.quantity),
                 let n = Double(m.2.replacingOccurrences(of: ",", with: "") + String(m.3 ?? "")), n.isFinite
             else { return nil }
             return (String(m.1) + String(m.4), n)
@@ -61,6 +60,16 @@ public struct RichReply: Equatable, Sendable {
         }
     }
 
+    /// Built once: a literal where it's used is compiled again for every line and cell.
+    /// `Regex` isn't marked `Sendable`, but these are plain literals that nothing changes.
+    private enum Pattern {
+        nonisolated(unsafe) static let quantity =
+            /^([$€£]?)([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(\.[0-9]+)?[ \t]*([a-zA-Z%°]*)$/
+        nonisolated(unsafe) static let divider = /^:?-{2,}:?$/
+        nonisolated(unsafe) static let step = /^\s*(?:([0-9]{1,3})[.)]|[-*•])\s+(.+)$/
+        nonisolated(unsafe) static let heading = /^#{1,4} +(.+)$/
+    }
+
     public let blocks: [Block]
 
     public init(_ text: String) {
@@ -78,7 +87,7 @@ public struct RichReply: Equatable, Sendable {
         func table() -> Table? {
             guard i + 2 < lines.count, let head = cells(lines[i]), (2...8).contains(head.count),
                 !head.contains(""), let divider = cells(lines[i + 1]), divider.count == head.count,
-                divider.allSatisfy({ $0.wholeMatch(of: /^:?-{2,}:?$/) != nil })
+                divider.allSatisfy({ $0.wholeMatch(of: Pattern.divider) != nil })
             else { return nil }
             var rows = [[String]]()
             var end = i + 2
@@ -94,7 +103,7 @@ public struct RichReply: Equatable, Sendable {
             return Table(headers: head, rows: rows, lead: lead)
         }
         func step(_ line: String) -> Step? {
-            guard let m = line.wholeMatch(of: /^\s*(?:([0-9]{1,3})[.)]|[-*•])\s+(.+)$/) else { return nil }
+            guard let m = line.wholeMatch(of: Pattern.step) else { return nil }
             return Step(marker: m.1.map(String.init) ?? "•", text: String(m.2))
         }
         while i < lines.count {
@@ -125,7 +134,7 @@ public struct RichReply: Equatable, Sendable {
                 parts.append(.code(language: String(line.dropFirst(3)), source: source, output: output))
             } else if let t = table() {
                 parts.append(.table(t))
-            } else if let h = line.wholeMatch(of: /^#{1,4} +(.+)$/) {
+            } else if let h = line.wholeMatch(of: Pattern.heading) {
                 parts.append(.heading(String(h.1)))
                 i += 1
             } else if let first = step(line) {

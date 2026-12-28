@@ -255,35 +255,39 @@ public struct SafetyGate: Sendable {
         case .press(let chord):
             // Outside a text field a plain letter is a shortcut: archive, delete, report.
             let focus = await focus(observation)
-            let letter = chord.modifiers.isEmpty && chord.key.count == 1 && !Self.editable(focus)
+            let letter = chord.modifiers.isEmpty && chord.key.count == 1
+            if letter && Self.editable(focus) {
+                return await typing(chord.key, at: focus, observation)
+            }
             let search = chord.modifiers.isEmpty && chord.key == "return" && Self.searches(focus)
             guard (Self.commits(chord) && !search) || letter else { return nil }
             var reach = keys("press \(chord.written)", at: focus, observation)
             reach.action = .press
             return reach
         case .type(let text):
-            // Outside a text field, typed letters are keys: a space presses a button, a
-            // letter fires a web page's shortcut.
-            let focus = await focus(observation)
-            let returns = text.contains(where: \.isNewline)
-            // After select-all in a draft, typing replaces the whole draft.
-            var replaces = false
-            if Self.editable(focus), let pid = observation.pid { replaces = await targets.replacing(pid: pid) }
-            let tabs = Self.tabsAway(text)
-            let sends = returns && (!Self.searches(focus) || text.dropLast().contains(where: \.isNewline))
-            guard sends || tabs || !Self.editable(focus) || replaces else { return nil }
-            let typing = returns ? "type text ending in return" : "type keys"
-            var reach = keys(replaces ? "replace all the selected text: " + typing : typing, at: focus, observation)
-            let keys = Confirmation.Keys(returns: returns, tabs: tabs)
-            reach.action = replaces ? .replace(keys) : .type(keys)
-            if replaces {
-                reach.name = focus.map { $0.label.isEmpty ? $0.window : $0.label } ?? reach.name
-            }
-            reach.always = tabs
-            return reach
+            return await typing(text, at: focus(observation), observation)
         case .move, .scroll, .focus, .open, .wait, .say, .show, .ask, .done, .calendar, .volume:
             return nil
         }
+    }
+
+    private func typing(_ text: String, at focus: ScreenReader.Hit?, _ observation: Sight) async -> Reach? {
+        let returns = text.contains(where: \.isNewline)
+        // After select-all in a draft, typing replaces the whole draft.
+        var replaces = false
+        if Self.editable(focus), let pid = observation.pid { replaces = await targets.replacing(pid: pid) }
+        let tabs = Self.tabsAway(text)
+        let sends = returns && (!Self.searches(focus) || text.dropLast().contains(where: \.isNewline))
+        guard sends || tabs || !Self.editable(focus) || replaces else { return nil }
+        let typing = returns ? "type text ending in return" : "type keys"
+        var reach = keys(replaces ? "replace all the selected text: " + typing : typing, at: focus, observation)
+        let keys = Confirmation.Keys(returns: returns, tabs: tabs)
+        reach.action = replaces ? .replace(keys) : .type(keys)
+        if replaces {
+            reach.name = focus.map { $0.label.isEmpty ? $0.window : $0.label } ?? reach.name
+        }
+        reach.always = tabs
+        return reach
     }
 
     /// What the rules and the model read about `hit`, named after the app whose window it's in.

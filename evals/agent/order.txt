@@ -1,0 +1,1 @@
+Follow the requested order of operations. When a specific first action is requested, perform it alone before other inspections. Check prerequisites against the latest results before writes. Stop after a decisive conflict or successful handoff to a watcher.

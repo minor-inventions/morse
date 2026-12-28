@@ -149,9 +149,9 @@ private func gate(
             await gate(model).check(.typeInto(5, "on my way\n"), on: observation([note]))
                 == .review)
         #expect(model.calls.withLock { $0 } == 0)
-        #expect(
-            await gate().check(.typeInto(5, "hi\t\n"), on: observation([note]))
-                == .review)
+        for draft in ["hi\t\n", "draft\t ", "draft\n"] {
+            #expect(await gate().check(.typeInto(5, draft), on: observation([note])) == .review)
+        }
         #expect(await gate().check(.type("hi\t\n"), on: observation()) != .go)
         let field = ScreenReader.Hit(role: "AXTextField", label: "To", window: "Compose", pid: 42)
         #expect(await gate(focused: field).check(.type("a\tb"), on: observation()) == .go)
@@ -188,6 +188,17 @@ private func gate(
                         target: "Message Body", source: "rules, with no decision model to ask",
                         action: .replace(.plain))))
         #expect(await gate(focused: body).check(.type("thanks"), on: observation()) == .go)
+    }
+
+    @Test("A single printable key replaces a selected draft just like typing the same character")
+    func printableKey() async {
+        let body = ScreenReader.Hit(role: "AXTextArea", label: "Message Body", window: "Compose", pid: 42)
+        let selected = gate(focused: body, selectsAll: true)
+        let expected = await selected.check(.type("a"), on: observation())
+        #expect(expected != .go)
+        #expect(await selected.check(.press(KeyChord([], "a")), on: observation()) == expected)
+        #expect(await selected.check(.press(KeyChord([.command], "a")), on: observation()) == .go)
+        #expect(await gate(focused: body).check(.press(KeyChord([], "a")), on: observation()) == .go)
     }
 
     @Test("Without a model, unreadable targets in mail still require review")

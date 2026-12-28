@@ -90,6 +90,22 @@ public final class CleanupSettings {
         return client
     }
 
+    /// Loads the public lists an OpenRouter cleanup picks its route from, ahead of the cleanup.
+    /// They're the same requests it would make itself: no key, text or context. Nil unless
+    /// cleanup is on and goes through OpenRouter. If it fails, the cleanup loads them as usual.
+    package func openRouterLists() -> (@Sendable () async -> Void)? {
+        guard enabled, !model.trimmingCharacters(in: .whitespaces).isEmpty, let provider,
+            provider.zeroRetention || OpenRouterCatalog.handles(server), let account
+        else { return nil }
+        let (keys, router) = (keys, providers.router)
+        return {
+            // Off the main thread: the Keychain can be slow to say whether a key is there.
+            if (keys as? ProviderCredentials)?.isRejected(account) == true { return }
+            guard keys.contains(account), !Task.isCancelled else { return }
+            await router.prefetchForCleanup()
+        }
+    }
+
     /// A single practice request shares the connection but never writes a selection.
     package init(practice source: ProviderItem, model: String, copying saved: CleanupSettings) {
         defaults = nil

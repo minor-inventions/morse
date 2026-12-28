@@ -8,10 +8,6 @@ struct HomeTipsTests {
     func closed() {
         #expect(HomeTips(closed: [], hasOwnWords: false).tip == .projectNames)
         #expect(HomeTips(closed: [HomeTip.projectNames.rawValue], hasOwnWords: false).tip == nil)
-    }
-
-    @Test("A word of the user's own in Dictionary ends the project-names tip")
-    func ownWords() {
         #expect(HomeTips(closed: [], hasOwnWords: true).tip == nil)
     }
 
@@ -21,10 +17,6 @@ struct HomeTipsTests {
         #expect(HomeTips.place(hasEntries: true, columnShown: false, searching: false) == .afterFirstDay)
         #expect(HomeTips.place(hasEntries: false, columnShown: false, searching: false) == .empty)
         #expect(HomeTips.place(hasEntries: false, columnShown: true, searching: false) == .empty)
-    }
-
-    @Test("Searching or filtering hides the tip, so it never sits among results")
-    func searching() {
         #expect(HomeTips.place(hasEntries: true, columnShown: true, searching: true) == nil)
         #expect(HomeTips.place(hasEntries: true, columnShown: false, searching: true) == nil)
     }

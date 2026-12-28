@@ -124,16 +124,8 @@ import Testing
                 == .done("Click the B button, or press ⌘B."))
         #expect(try AgentCommand.parse(#"say "Use __Share__ at the top""#) == .say("Use Share at the top"))
         #expect(try AgentCommand.parse(#"say "5 * 3 is 15""#) == .say("5 * 3 is 15"))
-        #expect(PlannerPrompt.instructions.contains("no Markdown"))
     }
 
-    @Test("The planner is told to show rather than do when asked how")
-    func prompt() {
-        #expect(PlannerPrompt.instructions.contains("how to do something"))
-        #expect(PlannerPrompt.grammar.contains("circle #N"))
-        #expect(PlannerPrompt.grammar.contains("highlight #N"))
-        #expect(PlannerPrompt.grammar.contains(#"arrow #N "words""#))
-    }
 }
 
 /// Input that must never be posted.

@@ -44,7 +44,7 @@ final class SlowClock: Sleeper {
 /// `AccessibilityControls` are real.
 final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
     enum Call: Equatable {
-        case frame, label, value, count, focused, selection, window, cover, keys
+        case activeField, frame, label, value, count, focused, selection, window, cover, keys
         case press, focus, setValue, select
         case look, settle, countdown
     }
@@ -58,6 +58,7 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
     private let pressable: Bool
     private let offersPress: Bool?
     private let covered: Bool
+    private let textAreaNumber: Int?
     private let setting: Setting
     private let countable: Bool
     private let renamedAt: Int?
@@ -87,7 +88,7 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
     /// Real time passes unless there's a `clock`.
     init(
         behind: Bool = false, pressable: Bool = true, offersPress: Bool? = true, covered: Bool = false,
-        setting: Setting = .late(0),
+        setting: Setting = .late(0), textAreaNumber: Int? = nil,
         countable: Bool = true,
         renamedAt: Int? = nil, typing: Typing = .shown, answers: [Call: AXError] = [:], dropped: Set<Call> = [],
         silent: [Call: Int] = [:], grows: Call? = nil, clock: SlowClock? = nil,
@@ -98,6 +99,7 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
         self.pressable = pressable
         self.offersPress = offersPress
         self.covered = covered
+        self.textAreaNumber = textAreaNumber
         self.setting = setting
         self.countable = countable
         self.renamedAt = renamedAt
@@ -167,7 +169,7 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
         return Sight(app: "Notes", pid: 42, controls: controls, handles: kept)
     }
 
-    private var system: AccessibilityCalls {
+    var system: AccessibilityCalls {
         AccessibilityCalls(
             frame: { element in self.reads(.frame) { Self.frame(Self.number(element)) } },
             label: { element in
@@ -175,7 +177,13 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
                 guard nth < self.silent[.label] ?? .max else { return nil }
                 return nth >= self.renamedAt ?? .max ? "Pay" : Self.controls[Self.number(element) - 1].label
             },
-            kind: { _ in (kAXTextFieldRole, false) },
+            kind: { element in
+                (self.textAreaNumber == Self.number(element) ? kAXTextAreaRole : kAXTextFieldRole, false)
+            },
+            focusedElement: { pid in
+                guard pid == 42 else { return nil }
+                return self.reads(.activeField) { self.state.withLock { $0.focused.map(Self.handle) } }
+            },
             focused: { element in
                 self.reads(.focused) { self.state.withLock { $0.focused == Self.number(element) } }
             },
@@ -281,7 +289,15 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
         case .refused(let refusal): throw refusal
         }
     }
-    func press(_ chord: KeyChord, pid: Int32?) async throws { try post(chord.written) }
+    func press(_ chord: KeyChord, pid: Int32?) async throws {
+        try post(chord.written)
+        if chord.written == "cmd+a" {
+            state.withLock { state in
+                guard let number = state.focused else { return }
+                state.selection = CFRange(location: 0, length: state.values[number, default: ""].utf16.count)
+            }
+        }
+    }
 
     func hit(at point: CGPoint) async -> ScreenReader.Hit? { nil }
     func focus(pid: Int32) async -> ScreenReader.Hit? {

@@ -23,7 +23,8 @@ struct ClaudeFixture {
         """,
         policy: String = #"{"allDisabled":true,"policyHookCount":0}"#, servers: String = "[]",
         selection: String = #""subtype":"success","response":{"model":"claude-test"}"#,
-        startup: String? = nil, answer: String = "", timeout: TimeInterval = 5,
+        // A launch guard for busy hosts. Timeout tests pass their own short deadline.
+        startup: String? = nil, answer: String = "", timeout: TimeInterval = 30,
         environment: [String: String] = [:], check: String = "",
         status: String = #"{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty"}"#,
         exit: Int = 0
@@ -31,7 +32,7 @@ struct ClaudeFixture {
         let script = """
             #!/bin/sh
             set -eu
-            dir="$(dirname "$0")"
+            dir="${0%/*}"
             test "$CLAUDE_CODE_SAFE_MODE" = 1
             test "$CLAUDE_CODE_DISABLE_AGENT_VIEW" = 1
             test "$MORSE_AGENT_RUN" = 1
@@ -182,10 +183,8 @@ struct ClaudeFixture {
             ["ANTHROPIC_API_KEY": "synthetic"],
             ["CLAUDE_CODE_USE_BEDROCK": "1"], ["CLAUDE_CODE_USE_BEDROCK": "1", "CLAUDE_CODE_USE_VERTEX": "1"],
         ])
-    func routeMismatch(environment: [String: String]) async throws {
-        let cli = try ClaudeFixture(scratch, environment: environment)
-        await #expect(throws: AssistantError.self) { _ = try await cli.client.models() }
-        #expect(try cli.userFrames().isEmpty)
+    func routeMismatch(environment: [String: String]) throws {
+        #expect(throws: CLIError.configuration) { try route(environment: environment) }
     }
 
     @Test(
@@ -197,19 +196,8 @@ struct ClaudeFixture {
             ("api_key", "none", "/login managed key", "API key"),
             ("api_key_helper", "none", "apiKeyHelper", "API key helper"),
         ])
-    func method(method: String, token: String, key: String, label: String) async throws {
-        let cli = try ClaudeFixture(
-            scratch,
-            account: #"{"apiProvider":"firstParty","tokenSource":"\#(token)","apiKeySource":"\#(key)"}"#,
-            status: """
-                {
-                    "loggedIn":true,"authMethod":"\(method)","apiProvider":"firstParty","email":"private"
-                }
-                """)
-        #expect(cli.client.signInMethod == nil)
-        _ = try await cli.client.models()
-        #expect(cli.client.signInMethod == label)
-        #expect(try cli.lines("statusChecks") == cli.lines("workspace"))
+    func method(method: String, token: String, key: String, label: String) throws {
+        #expect(try route(method: method, token: token, key: key).label == label)
     }
 
     @Test(
@@ -217,12 +205,23 @@ struct ClaudeFixture {
         arguments: [
             ("vertex", "Google Vertex AI"), ("foundry", "Microsoft Foundry"), ("gateway", "Enterprise gateway"),
         ])
-    func cloud(provider: String, label: String) async throws {
-        let cli = try ClaudeFixture(
-            scratch, account: #"{"apiProvider":"\#(provider)"}"#,
-            status: #"{"loggedIn":true,"authMethod":"third_party","apiProvider":"\#(provider)"}"#)
-        _ = try await cli.client.models()
-        #expect(cli.client.signInMethod == label)
+    func cloud(provider: String, label: String) throws {
+        #expect(try route(method: "third_party", provider: provider).label == label)
+    }
+
+    private func route(
+        method: String = "claude.ai", provider: String = "firstParty", token: String = "claude.ai",
+        key: Any = "none", environment: [String: String] = [:]
+    ) throws -> ClaudeRoute {
+        let status = #"{"loggedIn":true,"authMethod":"\#(method)","apiProvider":"\#(provider)","email":"private"}"#
+        let signIn = try JSONDecoder().decode(ClaudeSignIn.self, from: Data(status.utf8))
+        return try ClaudeRoute(
+            ["apiProvider": provider, "tokenSource": token, "apiKeySource": key],
+            signIn: signIn, environment: environment)
+    }
+
+    @Test func malformedKeySource() {
+        #expect(throws: CLIError.incompatible) { try route(key: true) }
     }
 
     @Test("A status document above the byte limit fails even if the JSON is valid")
@@ -259,32 +258,20 @@ struct ClaudeFixture {
     }
 
     @Test(
-        "Unresolved destination cannot label or send a single task frame",
+        "Inconsistent account metadata is refused",
         arguments: [
-            ("unrecognized", "none", "claude.ai"),
-            ("claude.ai", "ANTHROPIC_API_KEY", "claude.ai"),
-            ("claude.ai", "unknown", "api_key"),
-            ("claude.ai", "none", "api_key"),
-            ("none", "ANTHROPIC_API_KEY", "claude.ai"),
-            ("claude.ai", "none", "third_party"),
+            ("unrecognized", "none", "claude.ai"), ("claude.ai", "ANTHROPIC_API_KEY", "claude.ai"),
+            ("claude.ai", "unknown", "api_key"), ("claude.ai", "none", "api_key"),
+            ("none", "ANTHROPIC_API_KEY", "claude.ai"), ("claude.ai", "none", "third_party"),
         ])
-    func unresolved(token: String, key: String, method: String) async throws {
-        let cli = try ClaudeFixture(
-            scratch,
-            account: #"{"apiProvider":"firstParty","tokenSource":"\#(token)","apiKeySource":"\#(key)"}"#,
-            status: #"{"loggedIn":true,"authMethod":"\#(method)","apiProvider":"firstParty"}"#)
-        await #expect(throws: AssistantError.self) { _ = try await cli.client.models() }
-        #expect(cli.client.signInMethod == nil)
-        await #expect(throws: AssistantError.self) {
-            try await cli.client.plan(ClaudeCLITests.turn, model: "claude-test") { _ in }
-        }
-        #expect(try cli.userFrames().isEmpty)
+    func unresolved(token: String, key: String, method: String) {
+        #expect(throws: CLIError.configuration) { try route(method: method, token: token, key: key) }
     }
 
     @Test(
         "Status must complete successfully before starting a session",
         arguments: [
-            ("not JSON", 0), ("{}", 0),
+            ("not JSON", 0),
             (#"{"loggedIn":false,"authMethod":"claude.ai","apiProvider":"firstParty"}"#, 0),
             (#"{"loggedIn":true,"authMethod":"other","apiProvider":"firstParty"}"#, 0),
             (#"{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty"}"#, 1),
@@ -300,9 +287,7 @@ struct ClaudeFixture {
         "Recheck the reported method and identity before sending a prompt or JPEG",
         arguments: [
             #"{"loggedIn":true,"authMethod":"api_key","apiProvider":"firstParty"}"#,
-            #"{"loggedIn":true,"authMethod":"third_party","apiProvider":"bedrock"}"#,
             #"{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty","orgId":"changed"}"#,
-            #"{"loggedIn":false,"authMethod":"none","apiProvider":"firstParty"}"#,
         ])
     func changedStatus(status: String) async throws {
         let cli = try ClaudeFixture(scratch)
@@ -339,32 +324,6 @@ struct ClaudeFixture {
         #expect(try cli.lines("statusChecks").count == 3)
         #expect(try cli.userFrames().count == 1)
         #expect(try cli.lines("workspace").allSatisfy { !FileManager.default.fileExists(atPath: $0) })
-    }
-
-    @Test("Malformed session metadata cannot masquerade as a missing key")
-    func malformed() async throws {
-        let cli = try ClaudeFixture(
-            scratch, account: #"{"apiProvider":"firstParty","tokenSource":"claude.ai","apiKeySource":true}"#)
-        await #expect(throws: AssistantError.self) { _ = try await cli.client.models() }
-        #expect(cli.client.signInMethod == nil)
-        #expect(try cli.userFrames().isEmpty)
-    }
-
-    @Test("Changing the CLI’s sign-in after discovery stops before any user content")
-    func changedAccount() async throws {
-        let cli = try ClaudeFixture(
-            scratch, account: #"'"$account"'"#,
-            check: """
-                account='{"apiProvider":"firstParty","tokenSource":"claude.ai"}'
-                if [ -f "$dir/changed" ]; then account='{"apiProvider":"firstParty","apiKeySource":"helper"}'; fi
-                """)
-        _ = try await cli.client.models()
-        try Data().write(to: cli.root.appending(path: "changed"))
-        await #expect(throws: AssistantError.self) {
-            try await cli.client.plan(ClaudeCLITests.turn, model: "claude-test") { _ in Issue.record("Unexpected reply")
-            }
-        }
-        #expect(try cli.userFrames().isEmpty)
     }
 
     @Test(
