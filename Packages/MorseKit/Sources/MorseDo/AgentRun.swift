@@ -22,7 +22,7 @@ public struct AgentRun: Sendable {
     /// A request `QuickCommand` reads ("open gmail") is opened at once, with no look or planner, and one that
     /// names a control ("click Reply") is pressed after the look (`NamedPress`).
     public let quick: Bool
-    private let workflow: Workflow.Replay?
+    let workflow: Workflow.Replay?
     let richAnswer: Bool
     /// Read when a model is asked, not when the run starts: the list may still be on its way.
     public typealias Apps = @Sendable () async -> [String]
@@ -168,6 +168,9 @@ public struct AgentRun: Sendable {
             }
             if case .some(let summary) = try await state.finishExpected(on: observation) { return .done(summary) }
             if let changes = replies?.take(), !changes.isEmpty {
+                guard !state.interruption.uncertain else {
+                    return .done("An earlier action may have happened. Check before trying again.")
+                }
                 state.navigation = NavigationHistory()
                 corrections += changes
                 state.typing.request(changes.joined(separator: " "))
@@ -326,11 +329,15 @@ public struct AgentRun: Sendable {
                         .ran(command, line: text, effect: effect, at: $0)
                     }
                     interruption.record(command)
+                    if run.executor.isLive, run.executor.verifies(command, on: observation) {
+                        RunReplies.current?.verified(command)
+                    }
                     remember(PlannerPrompt.step(text, command, observation, run.executor) + readout)
                     if run.executor.isLive, case .open(let target) = command { await run.observer.follow(target) }
                 } catch let refusal as StepRefusal {
                     if refusal.inputPosted {
                         interruption.record(command, uncertain: true)
+                        RunReplies.current?.possibleInput()
                         if !refusal.selectionOnly {
                             stopAfterWrite(command, on: observation)
                         }
