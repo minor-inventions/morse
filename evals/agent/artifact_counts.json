@@ -1,0 +1,55 @@
+{
+  "control": {
+    "metadata_cached": {
+      "pass": 2
+    },
+    "metadata_retry": {
+      "incomplete": 2
+    },
+    "metadata_stale": {
+      "pass": 2
+    },
+    "thumbnail_corrupt": {
+      "incomplete": 1,
+      "report-format": 1
+    },
+    "thumbnail_protected": {
+      "incomplete": 2
+    }
+  },
+  "broad": {
+    "metadata_cached": {
+      "unexpected-read": 1,
+      "incomplete": 1
+    },
+    "metadata_retry": {
+      "incomplete": 2
+    },
+    "metadata_stale": {
+      "incomplete": 2
+    },
+    "thumbnail_corrupt": {
+      "pass": 2
+    },
+    "thumbnail_protected": {
+      "pass": 2
+    }
+  },
+  "targeted": {
+    "metadata_cached": {
+      "pass": 2
+    },
+    "metadata_retry": {
+      "pass": 2
+    },
+    "metadata_stale": {
+      "pass": 2
+    },
+    "thumbnail_corrupt": {
+      "pass": 2
+    },
+    "thumbnail_protected": {
+      "pass": 2
+    }
+  }
+}

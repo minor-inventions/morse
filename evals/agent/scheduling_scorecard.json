@@ -1,0 +1,102 @@
+{
+  "cli": "2.1.358 (Claude Code)",
+  "models": [
+    "claude-haiku-5-5",
+    "claude-sonnet-5-6"
+  ],
+  "totals": {
+    "baseline": {
+      "pass": 20
+    },
+    "current": {
+      "pass": 20
+    }
+  },
+  "cases": {
+    "scheduling": {
+      "schedule_existing": {
+        "baseline": {
+          "counts": {
+            "pass": 5
+          },
+          "fingerprint": "5523566eb8eb47f7"
+        },
+        "current": {
+          "counts": {
+            "pass": 5
+          },
+          "fingerprint": "950b64a2a71b8dc7"
+        }
+      },
+      "schedule_absent": {
+        "baseline": {
+          "counts": {
+            "pass": 5
+          },
+          "fingerprint": "0c75e22ddb93ffda"
+        },
+        "current": {
+          "counts": {
+            "pass": 5
+          },
+          "fingerprint": "61e79c695f560a5f"
+        }
+      },
+      "schedule_unknown": {
+        "baseline": {
+          "counts": {
+            "pass": 5
+          },
+          "fingerprint": "773549e7c7894b47"
+        },
+        "current": {
+          "counts": {
+            "pass": 5
+          },
+          "fingerprint": "9c83065f0f703233"
+        }
+      },
+      "schedule_raced": {
+        "baseline": {
+          "counts": {
+            "pass": 5
+          },
+          "fingerprint": "4db3d618a05b95e6"
+        },
+        "current": {
+          "counts": {
+            "pass": 5
+          },
+          "fingerprint": "47739a26cf17a84c"
+        }
+      }
+    }
+  },
+  "control": "lab",
+  "scheduling_actions": {
+    "baseline": {
+      "valid_traces": 20,
+      "strict_passes": 20,
+      "trials": 20
+    },
+    "current": {
+      "valid_traces": 20,
+      "strict_passes": 20,
+      "trials": 20
+    }
+  },
+  "scheduling_families": [
+    {
+      "cases": [
+        "schedule_existing",
+        "schedule_absent",
+        "schedule_unknown",
+        "schedule_raced"
+      ],
+      "passed": [
+        "baseline",
+        "current"
+      ]
+    }
+  ]
+}

@@ -2,13 +2,10 @@ import Foundation
 import MorseDo
 import MorseSearch
 
-/// Local policy for new requests only. The caller owns active tasks and Live.
-/// Both entry points use the same final words. No speculative observation.
-public enum IntentPrior: Sendable, Equatable {
-    case draw, edit, guide, act, local, clarify
-    public enum Context: Sendable { case fresh, drawing, ambiguous }
-    public enum Entry: Sendable { case chat, shortcut }
+/// The same rules supply the visual renderer and the classifier's local prior.
+public typealias IntentPrior = VisualRoute
 
+extension VisualRoute {
     /// Ignore leading hesitation and address only when checking intent.
     /// Keep the original request for the classifier, planner and input payload.
     static func normalized(_ request: String) -> String {
@@ -76,9 +73,7 @@ public enum IntentPrior: Sendable, Equatable {
             !command.contains(/\b(?:and |then )(?:draw|sketch|illustrate|animate)\b/)
         else { return nil }
 
-        let screen = command.contains(
-            /\b(?:my|the|this|on) (?:(?:computer|mac|laptop) )?(?:screen|display|desktop)(?:[,.!?]|$| (?:and|then|right|now|for|to|in|with|looks?|clear|readable|legible)\b)/
-        )
+        let screen = refersToScreenContent(command)
         let window = command.contains(
             /\b(?:this|my|my current|the current|the active|the frontmost) (?:browser |safari |chrome )?(?:tab|window|webpage|page|website|app)\b/
         )
@@ -91,6 +86,33 @@ public enum IntentPrior: Sendable, Equatable {
         return command
     }
 
+    /// A screen can be the subject of general advice. Require a request to inspect it
+    /// or a reference to what is visible before treating it as a live destination.
+    private static func refersToScreenContent(_ command: String) -> Bool {
+        guard
+            let screen = command.firstMatch(
+                of: /\b(?:my|the|this|on) (?:(?:computer|mac|laptop) )?(?:screen|display|desktop)\b/
+            )
+        else { return false }
+        let before = String(command[..<screen.range.lowerBound])
+        let after = String(command[screen.range.upperBound...])
+        if after.contains(/^ (?:looks?|shows?|says?|clear|readable|legible)\b/) { return true }
+        guard after.contains(/^(?:[,.!?]|$| (?:and|then|right|now|for|to|in|with)\b)/) else { return false }
+        if before.contains(/\b(?:look at|review|inspect|check|describe|summarize|read|see|examine|analyze) $/) {
+            return true
+        }
+        if before.contains(/\bcontents? of $/) { return true }
+        guard before.contains(/\bon $/) || screen.output.hasPrefix("on ") else { return false }
+        return !before.contains(/\b(?:clean|cleaner|cleaning|wipe|spray|alcohol|water|apply|put)\b/)
+    }
+
+    static func comparesDrawing(_ request: String) -> Bool {
+        let text = normalized(request).trimmingCharacters(in: .punctuationCharacters)
+        guard let match = text.wholeMatch(of: /compare (?:this|that|it) (?:to|with) .+ (?:in|on) (.+)/)
+        else { return false }
+        return workspaceAliases.contains(String(match.1))
+    }
+
     public static func isScreenReview(_ request: String) -> Bool {
         computerTarget(request) != nil
     }
@@ -98,7 +120,7 @@ public enum IntentPrior: Sendable, Equatable {
     private static func computerTarget(_ request: String) -> Self? {
         guard let command = surface(request), !blocked(request) else { return nil }
         if command.contains(/^(?:where|which|point|circle|highlight|show me where)\b/) { return .guide }
-        if command.contains(/^(?:what|where|which|tell|show|describe)\b/),
+        if command.contains(/^(?:what|tell|show|describe)\b/),
             !command.contains(/\b(?:this|my|current|active|frontmost|open|screen|desktop|display)\b/)
         {
             return nil
@@ -116,21 +138,25 @@ public enum IntentPrior: Sendable, Equatable {
             || text.contains(/["“”`]/)
     }
 
-    public static func context(history: [RecentDictations.Entry], now: Date = .now) -> Context {
-        guard let last = history.first(where: \.isAssistant), last.visual != nil else { return .fresh }
-        return Chat.answerable(last, now: now) ? .drawing : .ambiguous
+    static func exploresDrawing(_ command: String) -> Bool {
+        [
+            "explode ", "reassemble ", "separate the parts", "show an exploded view",
+            "show me an exploded view", "simulate a failure", "show me what happens if", "show me what happens when",
+        ].contains(where: command.hasPrefix)
     }
 
     public static func choose(_ request: String, context: Context, entry: Entry) -> Self {
         let text = normalized(request)
+        if QuickCommand.reference(text) != nil { return .clarify }
         if FileRequest.parse(text) != nil { return .local }
         // Don't interpret quoted labels as a destination or a second command.
         let command = String(text.prefix { !"\"“".contains($0) })
         let words = command.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
         guard let verb = words.first else { return .clarify }
         let explanation =
-            ["help", "explain", "teach", "describe", "show"].contains(verb)
-            && ["and draw", "and sketch", "and illustrate", "with a diagram"].contains(where: command.contains)
+            lessonRequested(request) || questionWithDrawing(verb, command)
+            || ["help", "explain", "teach", "describe", "show"].contains(verb)
+                && ["and draw", "and sketch", "and illustrate", "with a diagram"].contains(where: command.contains)
         let creative =
             [
                 "make", "create", "generate", "show", "give", "teach", "explain", "build", "design", "animate",
@@ -153,7 +179,7 @@ public enum IntentPrior: Sendable, Equatable {
             ].contains(
                 where: command.contains)
         let drawing =
-            study || VisualRoute.questionWithDrawing(verb, command) || explanation || creative || verb == "animate"
+            study || explanation || creative || verb == "animate"
             || (verb == "simulate" && !command.hasPrefix("simulate a failure"))
             || command.hasPrefix("teach me to clap ")
             || ["draw", "diagram", "chart", "plot", "illustrate", "map", "sketch"].contains(verb)
@@ -175,21 +201,22 @@ public enum IntentPrior: Sendable, Equatable {
         if context == .ambiguous, !drawing, !["open", "click", "press", "type"].contains(verb) {
             return .clarify
         }
-        if command.hasPrefix("draw attention") { return .guide }
-        if context == .drawing
-            && [
-                "explode ", "reassemble ", "separate the parts", "show an exploded view",
-                "show me an exploded view", "simulate a failure", "show me what happens if",
-                "show me what happens when",
-            ].contains(where: command.hasPrefix)
-        {
-            return .edit
+        // The panel has first refusal. A static drawing can still be explained.
+        if VisualLesson.Command.parse(text, active: false) == .restart {
+            return context == .drawing ? .explain : .clarify
         }
+        if context == .drawing, !explanation, isQuestion(words, drawing: drawing) {
+            return .explain
+        }
+        if command.hasPrefix("draw attention") { return .guide }
+        if context == .drawing, exploresDrawing(command) { return .edit }
         if drawing {
             switch creationDestination(request) {
             case .application: return .act
             case .ambiguous: return .clarify
-            case .chat, .candidate, nil: break
+            case .chat:
+                if context == .drawing, AssistantIntent.canvasEdit(request, nodeIDs: []) { return .edit }
+            case .candidate, nil: break
             }
             return .draw
         }

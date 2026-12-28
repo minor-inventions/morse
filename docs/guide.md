@@ -302,6 +302,10 @@ any. If it can’t read any entries, it leaves the file untouched. New entries t
 quit. To start fresh, choose **Clear all Morse history…** in History options. That choice is
 available even when a private chat hides your saved chats.
 
+If Morse can’t read the separate daily counts file, Insights uses recent dictations and
+keeps new counts in memory until you quit. Morse tries the original file again at the next
+launch. Clearing history or turning off saving still deletes it.
+
 **Polish with Claude (Beta, Development and standalone Morse Dev).** With Claude Code selected
 for Assistant and Claude.ai reported as the sign-in, hover over a dictation and
 click the wand or right-click **Polish with Claude…**. Review the original and
@@ -666,7 +670,7 @@ the instructions in the field. Cancel or submit the revision to restore your pre
 These controls apply to the latest request for up to ten minutes, within the same session
 and model selection.
 
-If a task stops or fails after you approve sending in Apple Mail, **Check Sent**
+If a task stops or fails after Morse tries to send in Apple Mail, **Check Sent**
 opens Mail for you to verify delivery. Morse uses Accessibility to look for a unique
 All Sent or Sent mailbox in the English sidebar. If it cannot identify one, select the
 mailbox yourself. Morse does not read the messages, infer delivery or resend anything.
@@ -1578,8 +1582,12 @@ Morse goes online for these purposes:
   your selected provider. Changing the level itself sends nothing. A
   follow-up within 10 minutes carries up to three earlier requests, your corrections
   and Morse’s replies as text, without questions about drawings. When a text reply starts the task, those
-  can be from any time in the conversation it saw. Claude Code receives only the current task. Steps and screens stay out of
-  follow-ups. For a single spoken request, the first look waits for transcription
+  can be from any time in the conversation it saw. Claude Code receives only the current task.
+  Follow-ups leave out steps and screen images from earlier requests. If you ask Morse to compare
+  the current drawing with a design in an app you name, it may send up to 400 characters of the
+  drawing’s summary along with the current screen image and app details described above. Morse sends
+  the summary only to the provider and model that made the drawing, and only if the planner accepts
+  conversation context. For a single spoken request, the first look waits for transcription
   and the choice of a computer task. Typed requests wait for Send. It never looks between requests. It sends nothing
   while a password field is focused, secure typing is on or a password manager is in front.
 - When Do it presses a control you named without the planner, it sends the planner no request or

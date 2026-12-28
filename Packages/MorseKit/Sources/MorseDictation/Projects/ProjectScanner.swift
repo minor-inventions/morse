@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import MorseCore
 import MorseSpeech
@@ -95,7 +96,7 @@ public struct ProjectScanner: Sendable {
         // Breadth first, so a capped scan keeps the names nearest the top.
         var queue: [(url: URL, path: String, depth: Int, ignores: [GitIgnore])] = [(root, "", 0, [])]
         var next = 0
-        let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey]
+        let keys: [URLResourceKey] = [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey]
 
         walk: while next < queue.count {
             guard ContinuousClock.now < deadline else { break }
@@ -103,7 +104,12 @@ public struct ProjectScanner: Sendable {
             next += 1
             var ignores = folder.ignores
             let ignoreFile = folder.url.appendingPathComponent(".gitignore")
-            if let text = try? String(contentsOf: ignoreFile, encoding: .utf8) {
+            // An incomplete rule set could expose ignored files. Skip this subtree on failure.
+            let limit = 64 * 1024
+            guard let rules = Self.head(of: ignoreFile, bytes: limit + 1, missingIsEmpty: true),
+                rules.count <= limit, let text = String(data: rules, encoding: .utf8)
+            else { continue }
+            if !text.isEmpty {
                 ignores.append(GitIgnore(parsing: text, base: folder.path))
             }
             guard
@@ -114,9 +120,9 @@ public struct ProjectScanner: Sendable {
             for item in items.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
                 guard looked < maxFiles, ContinuousClock.now < deadline else { break walk }
                 let name = item.lastPathComponent
-                let values = try? item.resourceValues(forKeys: Set(keys))
-                if values?.isSymbolicLink == true { continue }
-                let isDirectory = values?.isDirectory == true
+                guard let values = try? item.resourceValues(forKeys: Set(keys)), values.isSymbolicLink == false,
+                    let isDirectory = values.isDirectory, isDirectory || values.isRegularFile == true
+                else { continue }
                 let path = folder.path.isEmpty ? name : folder.path + "/" + name
                 if isDirectory && Self.skipped.contains(name) { continue }
                 if Self.isIgnored(path, isDirectory: isDirectory, by: ignores) { continue }
@@ -134,7 +140,8 @@ public struct ProjectScanner: Sendable {
                     Self.sourceExtensions.contains(item.pathExtension.lowercased())
                 else { continue }
                 sourcesRead += 1
-                let text = Self.head(of: item, bytes: maxBytesPerFile)
+                guard let data = Self.head(of: item, bytes: maxBytesPerFile) else { continue }
+                let text = String(decoding: data, as: UTF8.self)
                 let found = Self.declarations(in: text, includeSymbols: seen.symbols.count < maxNames)
                 for symbol in found.symbols where seen.symbols.count < maxNames {
                     if seen.symbols.insert(symbol).inserted { names.symbols.append(symbol) }
@@ -155,12 +162,20 @@ public struct ProjectScanner: Sendable {
         return false
     }
 
-    /// The first `bytes` of a file, as text. Read only to find names; not kept.
-    private static func head(of url: URL, bytes: Int) -> String {
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return "" }
-        defer { try? handle.close() }
-        guard let data = try? handle.read(upToCount: bytes) else { return "" }
-        return String(decoding: data, as: UTF8.self)
+    /// A file can change after enumeration. Never wait for a pipe writer or follow a
+    /// replacement symlink, and verify the opened file before reading it.
+    private static func head(of url: URL, bytes: Int, missingIsEmpty: Bool = false) -> Data? {
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { return missingIsEmpty && errno == ENOENT ? Data() : nil }
+        defer { close(fd) }
+        var info = stat()
+        guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, bytes > 0 else { return nil }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
+        do {
+            return try handle.read(upToCount: bytes) ?? Data()
+        } catch {
+            return nil
+        }
     }
 
     // Anchor matches at each line in the file. One level of nesting is a tab or up to four spaces.

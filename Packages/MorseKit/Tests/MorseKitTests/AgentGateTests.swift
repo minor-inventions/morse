@@ -190,6 +190,17 @@ private func gate(
         #expect(await gate(focused: body).check(.type("thanks"), on: observation()) == .go)
     }
 
+    @Test("A single printable key replaces a selected draft just like typing the same character")
+    func printableKey() async {
+        let body = ScreenReader.Hit(role: "AXTextArea", label: "Message Body", window: "Compose", pid: 42)
+        let selected = gate(focused: body, selectsAll: true)
+        let expected = await selected.check(.type("a"), on: observation())
+        #expect(expected != .go)
+        #expect(await selected.check(.press(KeyChord([], "a")), on: observation()) == expected)
+        #expect(await selected.check(.press(KeyChord([.command], "a")), on: observation()) == .go)
+        #expect(await gate(focused: body).check(.press(KeyChord([], "a")), on: observation()) == .go)
+    }
+
     @Test("Without a model, unreadable targets in mail still require review")
     func rulesOnly() async {
         let body = ScreenReader.Hit(role: "AXTextArea", label: "Message Body", window: "Compose", pid: 42)

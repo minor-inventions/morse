@@ -23,11 +23,11 @@ public enum Accounts {
     public static let elevenLabs = Account(
         id: "elevenlabs", env: "ELEVENLABS_API_KEY", name: "ElevenLabs",
         keysPage: "https://elevenlabs.io/app/settings/api-keys",
-        privacy: "The bench asks for enable_logging=false; only enterprise accounts get it, so expect a note that it ran with logging on. Delete the history afterwards in the app if you like.")
+        privacy: "The bench asks for enable_logging=false. Only an explicit Zero Retention refusal enables logging for this adapter, with a note. Delete the history afterwards in the app if you like.")
     public static let assemblyAI = Account(
         id: "assemblyai", env: "ASSEMBLYAI_API_KEY", name: "AssemblyAI",
         keysPage: "https://www.assemblyai.com/dashboard/api-keys",
-        privacy: "Dashboard → Data Controls: opt out of model training (paid accounts). The bench deletes each batch transcript itself.")
+        privacy: "Dashboard → Data Controls: opt out of model training (paid accounts). The bench requests deletion of each batch transcript. Check notes and errors for deletion failures.")
     public static let deepgram = Account(
         id: "deepgram", env: "DEEPGRAM_API_KEY", name: "Deepgram", keysPage: "https://console.deepgram.com/",
         privacy: "Nothing to set: the bench sends mip_opt_out=true on every request.")
@@ -76,7 +76,7 @@ public struct SpeechEntry: Sendable {
     public var account: Account
     public var what: String
     public var pricing: Pricing
-    public var make: @Sendable (_ key: String, _ keyterms: [String]) -> any Transcriber
+    public var make: @Sendable (_ key: String, _ keyterms: [String]) throws -> any Transcriber
 }
 
 public struct VoiceEntry: Sendable {
@@ -86,20 +86,38 @@ public struct VoiceEntry: Sendable {
     public var pricing: Pricing
     /// The baseline every other voice is compared with.
     public var baseline = false
-    public var make: @Sendable (_ key: String) -> any Voice
+    public var make: @Sendable (_ key: String) throws -> any Voice
 }
 
 public enum Catalog {
     /// For a rehearsal only: `SPEECH_BENCH_LOCAL_PORT=<port>` sends every request to that
     /// port on 127.0.0.1 (http and ws, same paths) instead of the provider. Never another host.
-    static let localPort = ProcessInfo.processInfo.environment["SPEECH_BENCH_LOCAL_PORT"].flatMap(Int.init)
+    private static let configuredPort = ProcessInfo.processInfo.environment["SPEECH_BENCH_LOCAL_PORT"]
 
-    static func local(_ url: URL) -> URL {
-        guard let localPort, var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+    public static func validateRehearsal() throws {
+        _ = try parsePort(configuredPort)
+    }
+
+    static func parsePort(_ value: String?) throws -> Int? {
+        guard let value else { return nil }
+        guard let port = Int(value), (1...65535).contains(port) else {
+            throw CloudFailure("SPEECH_BENCH_LOCAL_PORT must be a port from 1 through 65535")
+        }
+        return port
+    }
+
+    static func local(_ url: URL, port: String? = configuredPort) throws -> URL {
+        guard let localPort = try parsePort(port) else { return url }
+        guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            throw CloudFailure("Cannot parse rehearsal URL")
+        }
         parts.scheme = parts.scheme == "wss" ? "ws" : "http"
         parts.host = "127.0.0.1"
         parts.port = localPort
-        return parts.url!
+        guard let result = parts.url, result.host == "127.0.0.1", result.port == localPort else {
+            throw CloudFailure("Cannot construct loopback rehearsal URL")
+        }
+        return result
     }
 
     public static let speech: [SpeechEntry] = [
@@ -107,7 +125,7 @@ public enum Catalog {
             id: "openai", account: Accounts.openAI, what: "gpt-transcribe, batch, keywords",
             pricing: .audio(perMinute: 0.0045), make: {
                 var preset = OpenAICompatibleTranscriber.Preset.openAI
-                preset.base = local(preset.base)
+                preset.base = try local(preset.base)
                 return OpenAICompatibleTranscriber(preset: preset, key: $0, keyterms: $1)
             }),
         SpeechEntry(
@@ -115,62 +133,62 @@ public enum Catalog {
             pricing: .audio(perMinute: 0.04 / 60, minimum: 10),
             make: { key, _ in
                 var preset = OpenAICompatibleTranscriber.Preset.groq
-                preset.base = local(preset.base)
+                preset.base = try local(preset.base)
                 return OpenAICompatibleTranscriber(preset: preset, key: key)
             }),
         SpeechEntry(
             id: "scribe", account: Accounts.elevenLabs, what: "Scribe v3, batch, keyterms",
-            pricing: .audio(perMinute: 0.25 / 60), make: { ScribeBatch(key: $0, keyterms: $1, base: local(ScribeBatch.address)) }),
+            pricing: .audio(perMinute: 0.25 / 60), make: { ScribeBatch(key: $0, keyterms: $1, base: try local(ScribeBatch.address)) }),
         SpeechEntry(
             id: "scribe-live", account: Accounts.elevenLabs, what: "Scribe v3 Live, commit at release, keyterms",
-            pricing: .audio(perMinute: 0.27 / 60, overhead: 1), make: { ScribeLive(key: $0, keyterms: $1, base: local(ScribeLive.address)) }),
+            pricing: .audio(perMinute: 0.27 / 60, overhead: 1), make: { ScribeLive(key: $0, keyterms: $1, base: try local(ScribeLive.address)) }),
         SpeechEntry(
             id: "assemblyai", account: Accounts.assemblyAI, what: "STT-3.7 Realtime Agent, ForceEndpoint, keyterms",
-            pricing: .audio(perMinute: 0.45 / 60, overhead: 1.5), make: { AssemblyAIRealtime(key: $0, keyterms: $1, base: local(AssemblyAIRealtime.address)) }),
+            pricing: .audio(perMinute: 0.45 / 60, overhead: 1.5), make: { AssemblyAIRealtime(key: $0, keyterms: $1, base: try local(AssemblyAIRealtime.address)) }),
         SpeechEntry(
             id: "assemblyai-batch", account: Accounts.assemblyAI, what: "STT-3.7, upload and poll, keyterms",
-            pricing: .audio(perMinute: 0.26 / 60), make: { AssemblyAIBatch(key: $0, keyterms: $1, base: local(AssemblyAIBatch.address)) }),
+            pricing: .audio(perMinute: 0.26 / 60), make: { AssemblyAIBatch(key: $0, keyterms: $1, base: try local(AssemblyAIBatch.address)) }),
         SpeechEntry(
             id: "nova-3+keyterms", account: Accounts.deepgram, what: "Nova-3, Finalize at release, keyterms",
             pricing: .audio(perMinute: 0.0061, overhead: 0.5),
-            make: { Deepgram(key: $0, model: .nova3Keyterms, keyterms: $1, base: local(Deepgram.address)) }),
+            make: { Deepgram(key: $0, model: .nova3Keyterms, keyterms: $1, base: try local(Deepgram.address)) }),
         SpeechEntry(
             id: "flux-close", account: Accounts.deepgram, what: "Flux, CloseStream at release",
-            pricing: .audio(perMinute: 0.0065, overhead: 0.5), make: { Deepgram(key: $0, model: .fluxClose, keyterms: $1, base: local(Deepgram.address)) }),
+            pricing: .audio(perMinute: 0.0065, overhead: 0.5), make: { Deepgram(key: $0, model: .fluxClose, keyterms: $1, base: try local(Deepgram.address)) }),
         SpeechEntry(
             id: "soniox", account: Accounts.soniox, what: "stt-rt-v6, finalize at release, context terms",
-            pricing: .audio(perMinute: 0.12 / 60, overhead: 1), make: { SonioxRealtime(key: $0, keyterms: $1, base: local(SonioxRealtime.address)) }),
+            pricing: .audio(perMinute: 0.12 / 60, overhead: 1), make: { SonioxRealtime(key: $0, keyterms: $1, base: try local(SonioxRealtime.address)) }),
     ]
 
     public static let voices: [VoiceEntry] = [
         VoiceEntry(
             id: "fish", account: Accounts.fish, what: "S3 Pro on /v1/tts, latency low",
-            pricing: .text(perMillion: 15), baseline: true, make: { FishVoice(key: $0, base: local(FishVoice.address)) }),
+            pricing: .text(perMillion: 15), baseline: true, make: { FishVoice(key: $0, base: try local(FishVoice.address)) }),
         VoiceEntry(
             id: "fish-openai", account: Accounts.fish, what: "S3 Pro on the OpenAI-shaped /v1/audio/speech",
             pricing: .text(perMillion: 15), make: {
                 var preset = OpenAISpeechVoice.Preset.fish
-                preset.base = local(preset.base)
+                preset.base = try local(preset.base)
                 return OpenAISpeechVoice(preset: preset, key: $0)
             }),
         VoiceEntry(
             id: "elevenlabs-flash", account: Accounts.elevenLabs, what: "Flash v2.5, HTTP stream",
-            pricing: .text(perMillion: 40), make: { ElevenLabsVoice(key: $0, base: local(ElevenLabsVoice.address)) }),
+            pricing: .text(perMillion: 40), make: { ElevenLabsVoice(key: $0, base: try local(ElevenLabsVoice.address)) }),
         VoiceEntry(
             id: "elevenlabs-v4-turbo", account: Accounts.elevenLabs, what: "v4 Turbo, Text-to-Dialogue socket",
-            pricing: .text(perMillion: 40), make: { ElevenLabsDialogueVoice(key: $0, base: local(ElevenLabsDialogueVoice.address)) }),
+            pricing: .text(perMillion: 40), make: { ElevenLabsDialogueVoice(key: $0, base: try local(ElevenLabsDialogueVoice.address)) }),
         VoiceEntry(
             id: "inworld", account: Accounts.inworld, what: "TTS-2, HTTP stream",
-            pricing: .text(perMillion: 25), make: { InworldVoice(key: $0, model: "inworld-tts-2", base: local(InworldVoice.address)) }),
+            pricing: .text(perMillion: 25), make: { InworldVoice(key: $0, model: "inworld-tts-2", base: try local(InworldVoice.address)) }),
         VoiceEntry(
             id: "inworld-flash", account: Accounts.inworld, what: "TTS-2 Flash, HTTP stream",
-            pricing: .text(perMillion: 15), make: { InworldVoice(key: $0, model: "inworld-tts-2-flash", base: local(InworldVoice.address)) }),
+            pricing: .text(perMillion: 15), make: { InworldVoice(key: $0, model: "inworld-tts-2-flash", base: try local(InworldVoice.address)) }),
         VoiceEntry(
             id: "cartesia", account: Accounts.cartesia, what: "Sonic 3.6, server-sent events",
-            pricing: .text(perMillion: 65), make: { CartesiaVoice(key: $0, base: local(CartesiaVoice.address)) }),
+            pricing: .text(perMillion: 65), make: { CartesiaVoice(key: $0, base: try local(CartesiaVoice.address)) }),
         VoiceEntry(
             id: "speechify", account: Accounts.speechify, what: "Simba 3.5, HTTP stream",
-            pricing: .text(perMillion: 15), make: { SpeechifyVoice(key: $0, base: local(SpeechifyVoice.address)) }),
+            pricing: .text(perMillion: 15), make: { SpeechifyVoice(key: $0, base: try local(SpeechifyVoice.address)) }),
     ]
 
     /// The answers the voices read: the same six assistant-style sentences the local voices

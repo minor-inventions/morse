@@ -18,7 +18,7 @@ import MorseSpeech
 //
 // The Deepgram key comes from DEEPGRAM_API_KEY or the Keychain item
 // fyi.savi.morse.bench / deepgram. It is never printed or written anywhere.
-// Clips are spoken by macOS `say`, never a person's voice.
+// Custom sets can include recordings. Sending them to Deepgram requires --allow-recorded-upload.
 
 struct Failure: Error, CustomStringConvertible {
     let description: String
@@ -152,6 +152,7 @@ func main() async throws {
     var limit = Int.max
     var jsonPath: String?
     var withNames = false
+    var allowRecordedUpload = false
     while let argument = arguments.popFirst() {
         switch argument {
         case "--set": setPaths.append(arguments.popFirst() ?? "")
@@ -159,6 +160,7 @@ func main() async throws {
         case "--providers": providers = (arguments.popFirst() ?? "").split(separator: ",").map(String.init)
         case "--limit": limit = Int(arguments.popFirst() ?? "") ?? limit
         case "--json": jsonPath = arguments.popFirst()
+        case "--allow-recorded-upload": allowRecordedUpload = true
         case "--names": withNames = true
         default: throw Failure(description: "Unknown option \(argument)")
         }
@@ -179,7 +181,9 @@ func main() async throws {
     let namesBySet = withNames ? try namesAround() : [:]
     var key: String?
     if providers.contains(where: { Deepgram.Model(rawValue: $0) != nil }) {
-        key = deepgramKey()
+        key = try Deepgram.benchmarkKey(
+            hasRecordings: clips.contains { $0.prompt.audio != nil },
+            allowRecordedUpload: allowRecordedUpload, lookup: deepgramKey)
         guard key != nil else {
             throw Failure(
                 description: """

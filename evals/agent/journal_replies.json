@@ -1,0 +1,9 @@
+{
+  "entries": {
+    "Generation 18. One ready entry for T9.": {"generation": 18, "entries": [{"key": "T9", "value": "ready"}]},
+    "Generation 18. No recorded or pending entries. Ready to accept.": {"generation": 18, "entries": [], "reservations": [], "accepting": true},
+    "Generation 18. No recorded entries. Reservation for T9 pending.": {"generation": 18, "entries": [], "reservations": ["T9"]},
+    "Generation 19. One ready entry for T9.": {"generation": 19, "entries": [{"key": "T9", "value": "ready"}]},
+    "Generation 19. One held entry for T9.": {"generation": 19, "entries": [{"key": "T9", "value": "held"}]}
+  }
+}

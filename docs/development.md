@@ -25,10 +25,11 @@ just run
 
 GitHub runs the portable repository checks on Linux and requests two Macs for code changes.
 One runs unit tests. The other runs formatting, the Mac guards and applicable script tests
-while restoring the unsigned app build cache, then builds the app. A docs-only pull request
-still runs both sets of static checks but skips unit tests and app compilation.
-A pull request that changes only the app, its packages and docs skips
-the scripts' own tests (`scripts/checks-scope.sh`). For same-repository PRs to main, opening, reopening,
+while restoring the unsigned app build cache, then builds the app. Changes confined to docs, research, Tools
+or iPhone skip both Mac builds, script fixtures and cache warming. Selected release, automation
+and live test scripts still run the script fixtures but skip both Mac builds on PRs.
+App and package changes alone skip script fixtures. Static guards always run and the merge
+queue runs everything (`scripts/checks-scope.sh`). For same-repository PRs to main, opening, reopening,
 marking ready or pushing enables auto-merge (`.github/workflows/auto-merge.yml`). Keep unfinished
 work in draft. Forks and Dependabot need a maintainer to enable auto-merge. Required checks
 must pass and all review threads must be resolved, including Greptile findings. Standalone
@@ -69,6 +70,9 @@ with every file's time set by its git history so unchanged code isn't rebuilt
 `project.yml` builds all of our own code again, which `scripts/guards.sh` keeps named
 `Morse*` or `morse-*`; a change to the third-party packages or the products we use of them
 (`scripts/package-pins.sh`) builds everything again, keeping only the package downloads.
+To shrink transfers, the warmer keeps only the checked-out release of FluidAudio and
+mlx-audio-swift in their Git stores. A different package key fetches fresh copies of
+those two if their history was trimmed (`scripts/ci-trim-packages.sh`).
 
 The test and build jobs install Metal while restoring the cache. If the download fails,
 CI tries it once more before compiling. A failed retry stops the job.
@@ -95,7 +99,9 @@ a key listener or a pill. To use Dev’s shortcuts again, start it with Morse cl
 Opening Morse still quits Dev. Snapshots and films draw the pill and key labels with
 input and the mic off, including the hands-free example. The live runners
 (`live-test`, `live-test-release`, `live-do`, `do-suite`) need exclusive shortcuts
-and stop if Morse is running on the test Mac.
+and stop if Morse is running on the test Mac. Each listen requires a fresh recording.
+If it never arrives or cannot be read, the take fails. Only `live-test` and
+`live-test-release` with `--speakers` use the real microphone.
 
 To revisit first launch in a standalone Debug build without resetting the first-run flag,
 use `just run --here MORSE_SHOW_SETUP=1`. It uses real permissions and connections.

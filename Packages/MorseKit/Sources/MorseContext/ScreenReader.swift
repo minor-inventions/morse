@@ -68,6 +68,8 @@ public enum ScreenReader {
     package struct Attributes {
         private let values: [String: AnyObject]
 
+        init(values: [String: AnyObject]) { self.values = values }
+
         package init?(_ node: AXUIElement, _ keys: [String]) {
             var result: CFArray?
             guard AXUIElementCopyMultipleAttributeValues(node, keys as CFArray, [], &result) == .success,
