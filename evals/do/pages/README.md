@@ -36,7 +36,7 @@ Mac with Chrome as default, run the following on each build with a unique
 report path.
 
 ```sh
-just do-suite --typed --only set-already,contact-name,contact-city,set-name --runs 2 --decider off --json "$PWD/.build/settings-base.json"
+just do-suite --background --typed --only set-already,contact-name,contact-city,set-name --runs 2 --decider off --json "$PWD/.build/settings-base.json"
 ```
 
 The sign-in task starts on Profile. A passing answer requires visiting
