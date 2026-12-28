@@ -29,6 +29,23 @@ enum Timings {
 
     /// One run's phases, in milliseconds from the key's release.
     struct Row {
+        // Keep the app's verdict separate from the fixture's independent grade.
+        var browser: [String: Any] = [:]
+
+        mutating func recordBrowser(_ trace: [[String: Any]]) {
+            for line in trace {
+                guard let step = line["step"] as? String, ["browser_before", "browser_outcome"].contains(step),
+                    let took = line["took"] as? Int
+                else { continue }
+                browser[step + "_ms"] = took
+                if step == "browser_outcome", let result = line["result"] as? String,
+                    ["confirmed", "unknown", "contradicted"].contains(result)
+                {
+                    browser["browser_outcome"] = result
+                }
+            }
+        }
+
         var planner = ""
         var transcript: Int?
         var observe: Int?
@@ -130,6 +147,7 @@ enum Timings {
             var out: [String: Any] = ["planner": planner, "turns": turns, "prompt": prompt, "cached": cached]
             for (name, value) in zip(Self.columns, values) { if let value { out[name] = value } }
             if let countdown { out["countdown"] = countdown }
+            out.merge(browser) { $1 }
             return out
         }
     }
