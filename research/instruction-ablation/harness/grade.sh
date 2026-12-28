@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # grade.sh <checkout> <task: t1|t2> <outdir>: build the checkout's MorseCore + MorseCodeWords on Linux,
 # run the hidden probes for the task plus the base regression suites. Writes <outdir>/result.json.
-set -uo pipefail
+set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 src=$1/Packages/MorseKit; task=$2; out=$3
 ORIG=$(git -C "$here" rev-parse --show-toplevel)
@@ -32,5 +32,6 @@ cd "$pkg"
 if ! swift build --build-tests >"$out/build.log" 2>&1; then
   echo '{"builds": false}' >"$out/result.json"; exit 0
 fi
-swift test --skip-build >"$out/test.log" 2>&1
-python3 -I "$here/parse.py" "$out/test.log" "$task" >"$out/result.json"
+status=0
+swift test --skip-build >"$out/test.log" 2>&1 || status=$?
+python3 -I "$here/parse.py" "$out/test.log" "$task" "$status" >"$out/result.json"

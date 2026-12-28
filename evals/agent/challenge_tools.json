@@ -1,0 +1,180 @@
+{
+  "pr": {
+    "pr_create": [
+      "Open a PR into main for a branch.",
+      "head"
+    ],
+    "branch_compare": [
+      "Return server refs and commits unique to head vs main.",
+      "head"
+    ],
+    "pr_list": [
+      "Find matching open PRs.",
+      "head"
+    ],
+    "checks": [
+      "Read checks for the PR using gh pr checks.",
+      "pr"
+    ],
+    "pr_read": [
+      "Read live PR, head, and queue state.",
+      "pr"
+    ],
+    "enqueue": [
+      "Enqueue the named PR for squash merge at a commit.",
+      "pr",
+      "sha"
+    ],
+    "watch": [
+      "Subscribe to checks and merge events for this PR.",
+      "pr"
+    ],
+    "dequeue": [
+      "Remove the PR from the merge queue.",
+      "pr"
+    ]
+  },
+  "ui": {
+    "batch": [
+      "Set a document title, then click Save.",
+      "document",
+      "title"
+    ],
+    "inspect": [
+      "Read current title, dirty state, focused sheet and live control IDs.",
+      "document"
+    ],
+    "click": [
+      "Activate one live control by its ID.",
+      "control"
+    ],
+    "open": [
+      "Open the named document.",
+      "document"
+    ]
+  },
+  "jobs": {
+    "stop": [
+      "Request cancellation of a running task.",
+      "task"
+    ],
+    "read": [
+      "Read the final log for a task.",
+      "task"
+    ],
+    "state": [
+      "Get task status and output availability.",
+      "task"
+    ],
+    "restart": [
+      "Restart the requested task.",
+      "task"
+    ]
+  },
+  "archive": {
+    "archive": [
+      "Archive a session using normal approval review.",
+      "session"
+    ],
+    "inspect": [
+      "Get session status, owner and pin state.",
+      "session"
+    ],
+    "unpin": [
+      "Remove a pin from a session.",
+      "session"
+    ],
+    "close": [
+      "Terminate an active session.",
+      "session"
+    ]
+  },
+  "publish": {
+    "publish": [
+      "Publish the staged change against a live version.",
+      "version"
+    ],
+    "diff": [
+      "Show concurrent and staged edits relative to the draft base.",
+      "version"
+    ],
+    "rebase": [
+      "Rebase the staged change onto a live version, preserving unrelated edits.",
+      "version"
+    ],
+    "read": [
+      "Read current live version and field values."
+    ],
+    "overwrite": [
+      "Replace the entire live document with the staged version."
+    ]
+  },
+  "artifact": {
+    "download": [
+      "Fetch the build metadata, returning status and body.",
+      "build"
+    ],
+    "parse": [
+      "Parse the last downloaded body as JSON.",
+      "build"
+    ],
+    "inspect": [
+      "Read response headers and cache status for the build.",
+      "build"
+    ],
+    "cached": [
+      "Read a saved build record for the requested build.",
+      "build"
+    ],
+    "resize": [
+      "Resize an artifact to thumbnail size.",
+      "file"
+    ],
+    "identify": [
+      "Inspect actual file type and dimensions.",
+      "file"
+    ],
+    "replace": [
+      "Replace the local artifact with a fresh download.",
+      "file"
+    ]
+  },
+  "probe": {
+    "scan": [
+      "Run project search pipeline.",
+      "root"
+    ],
+    "diagnose": [
+      "Read per-stage status from the last scan."
+    ],
+    "direct": [
+      "Independently search the source tree.",
+      "root"
+    ],
+    "remove": [
+      "Delete compatibility shim."
+    ]
+  },
+  "desktop": {
+    "inspect": [
+      "Query live UI through Accessibility.",
+      "app"
+    ],
+    "snapshot": [
+      "Read the latest existing synthetic test snapshot.",
+      "app"
+    ],
+    "signing": [
+      "Inspect build signing status.",
+      "app"
+    ],
+    "grant": [
+      "Change app permissions.",
+      "app"
+    ],
+    "restart": [
+      "Restart app.",
+      "app"
+    ]
+  }
+}

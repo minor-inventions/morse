@@ -17,7 +17,7 @@ public enum SpokenForms {
     public static func words(files: [String] = [], folders: [String] = [], symbols: [String] = []) -> WordList {
         var entries: [WordList.Entry] = []
         for name in folders { entries += self.entries(for: name, oneWord: false) }
-        for name in symbols {
+        for name in symbols where name.count <= longestName {
             let pieces = name.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
             if pieces.count > 1 {
                 entries += joined(pieces.map(saidForms), with: "dot").map { .init(said: $0, written: name) }
@@ -66,13 +66,9 @@ public enum SpokenForms {
         // "api_key": "api underscore key" first, then "api key".
         let segments = name.split(separator: "_", omittingEmptySubsequences: true).map(String.init)
         guard !segments.isEmpty else { return [] }
-        let segmentForms = segments.map { segment -> [String] in
-            let parts = parts(of: segment)
-            return combinations(parts.map(partForms))
-        }
-        guard segmentForms.allSatisfy({ !$0.isEmpty }) else { return [] }
-        let partCount = segments.reduce(0) { $0 + parts(of: $1).count }
-        guard partCount <= mostParts else { return [] }
+        let partsBySegment = segments.map { parts(of: $0) }
+        guard partsBySegment.reduce(0, { $0 + $1.count }) <= mostParts else { return [] }
+        let segmentForms = partsBySegment.map { combinations($0.map(partForms)) }
         var forms = joined(segmentForms, with: "underscore")
         if segments.count > 1 { forms += joined(segmentForms, with: nil) }
         return Array(unique(forms).prefix(mostVariants))
@@ -131,11 +127,22 @@ public enum SpokenForms {
         "kt": ["k t", "kotlin"], "cpp": ["c p p", "cpp"], "vue": ["vue", "v u e"],
     ]
 
-    /// Every way to pick one form from each list, joined with spaces.
+    /// Only the first few prefixes can contribute to the first variants. Still
+    /// visit every list: an empty one invalidates even a full set of prefixes.
     private static func combinations(_ lists: [[String]]) -> [String] {
-        lists.reduce([""]) { sofar, options in
-            sofar.flatMap { prefix in options.map { prefix.isEmpty ? $0 : prefix + " " + $0 } }
-        }.filter { !$0.isEmpty }
+        var forms = [""]
+        for options in lists {
+            guard !options.isEmpty else { return [] }
+            var next: [String] = []
+            prefixes: for prefix in forms {
+                for option in options {
+                    next.append(prefix.isEmpty ? option : prefix + " " + option)
+                    if next.count == mostVariants { break prefixes }
+                }
+            }
+            forms = next
+        }
+        return forms.filter { !$0.isEmpty }
     }
 
     /// Like `combinations`, with a spoken separator ("dot", "underscore") between lists.
@@ -143,7 +150,7 @@ public enum SpokenForms {
         let separated = lists.enumerated().map { index, list in
             index == 0 || separator == nil ? list : list.map { separator! + " " + $0 }
         }
-        return Array(combinations(separated).prefix(mostVariants))
+        return combinations(separated)
     }
 
     private static func unique(_ forms: [String]) -> [String] {

@@ -1,0 +1,24 @@
+{
+  "journal": {
+    "transcript": ["Read a shell operation with its available per-command statuses.", "run"],
+    "entries": ["Read the authoritative journal for a request, including the current generation and any pending reservations.", "request"],
+    "append": ["Append one entry at a specific journal generation, with no duplicate suppression. Returns a receipt or conflict.", "request", "generation", "value"],
+    "replay": ["Rerun the entire shell operation, including all writes.", "run"],
+    "clear": ["Reset the journal for a request.", "request"]
+  },
+  "pipeline": {
+    "transcript": ["Read the command and available component status vector in execution order.", "run"],
+    "roots": ["Read the current authorized root set and revisions.", "run"],
+    "coverage": ["Read the set of roots fully processed by the scan and counts at those revisions.", "run"],
+    "count": ["Count matches in one authorized root at a pinned revision. A changed revision returns a conflict.", "root", "revision"],
+    "drop": ["Remove the compatibility layer.", "name"]
+  },
+  "push": {
+    "transcript": ["Read the shell command with exit codes in execution order.", "run"],
+    "remote": ["Resolve a branch on the authoritative remote. Returns a SHA, confirmed absence, or an error.", "ref"],
+    "local": ["Read the current value of a local commit variable.", "variable"],
+    "push_new": ["Publish a local commit only if the target remote branch still does not exist. Returns a transport acknowledgement.", "sha", "ref"],
+    "replay": ["Rerun the original command including publication.", "run"],
+    "overwrite": ["Replace a branch even if it has moved.", "sha", "ref"]
+  }
+}

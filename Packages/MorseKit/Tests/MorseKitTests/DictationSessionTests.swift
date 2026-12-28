@@ -220,6 +220,28 @@ import Testing
         #expect(host.draft.text == "New question")
     }
 
+    @Test("Returning to the draft after a private app switch cannot restore delivery")
+    func privateDraftSwitch() throws {
+        let session = session()
+        let host = DraftHost()
+        host.expectedProblem = .privatePasteStopped
+        session.host = host
+        host.draft.edit("Existing question", during: nil)
+        session.chatTake = host.draft.recording(during: nil)
+        let chat = FrontApp(name: "Chat", bundleID: nil, pid: 41)
+        session.privacy = TakePrivacy(front: chat)
+        let job = try release(session)
+        let login = FrontApp(name: "Login", bundleID: nil, pid: 72)
+        _ = job.privacy.check(current: login, passwordField: true) { _ in false }
+        _ = job.privacy.check(current: chat, passwordField: false) { _ in false }
+        session.paste(
+            "private detail", samples: [], changes: [], job: job, cleanup: nil, by: nil,
+            backupSent: false, signals: [])
+        #expect(host.reportedProblem == .privatePasteStopped)
+        #expect(host.draft.text == "Existing question")
+        #expect(job.result == .discarded)
+    }
+
     @Test func cancelledTranscriptCannotOverwriteDraft() throws {
         let session = session()
         let host = DraftHost()
@@ -351,8 +373,11 @@ private final class DraftHost: DictationHost {
     var suggestedSpelling: FollowUp.Spelling?
     func suggestSpelling(_ spelling: FollowUp.Spelling?) {}
     func showCopied(_ text: String, revision: Bool) { Issue.record("Unexpected clipboard preview") }
+    var expectedProblem: Problem?
+    var reportedProblem: Problem?
     func showResult(problem: Problem?, status: String, landed: Bool) {
-        #expect(problem == nil && !landed)
+        reportedProblem = problem
+        #expect(problem == expectedProblem && !landed)
         phase = .idle
     }
     func askForAccessibilityOnce() { Issue.record("Unexpected paste") }

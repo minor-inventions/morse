@@ -302,6 +302,10 @@ any. If it can’t read any entries, it leaves the file untouched. New entries t
 quit. To start fresh, choose **Clear all Morse history…** in History options. That choice is
 available even when a private chat hides your saved chats.
 
+If Morse can’t read the separate daily counts file, Insights uses recent dictations and
+keeps new counts in memory until you quit. Morse tries the original file again at the next
+launch. Clearing history or turning off saving still deletes it.
+
 **Polish with Claude (Beta, Development and standalone Morse Dev).** With Claude Code selected
 for Assistant and Claude.ai reported as the sign-in, hover over a dictation and
 click the wand or right-click **Polish with Claude…**. Review the original and
@@ -666,7 +670,7 @@ the instructions in the field. Cancel or submit the revision to restore your pre
 These controls apply to the latest request for up to ten minutes, within the same session
 and model selection.
 
-If a task stops or fails after you approve sending in Apple Mail, **Check Sent**
+If a task stops or fails after Morse tries to send in Apple Mail, **Check Sent**
 opens Mail for you to verify delivery. Morse uses Accessibility to look for a unique
 All Sent or Sent mailbox in the English sidebar. If it cannot identify one, select the
 mailbox yourself. Morse does not read the messages, infer delivery or resend anything.
