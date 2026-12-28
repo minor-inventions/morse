@@ -33,10 +33,11 @@ import MorseDo
             ["remember", "confirm", "kept", "load", "restore", "forget"].contains(parts[1])
         else {
             let result = session.handle(text)
+            // Changing a recipe and changing it back still needs a new successful run.
+            if let latest, session.saved[latest.name] != latest.recipe { self.latest = nil }
             if parts.count >= 3, case .run(let replay) = result, let recipe = session.saved[parts[2]] {
                 latest = (parts[2], recipe, replay.receipt)
             }
-            if parts.count >= 3, parts[1] == "remove", parts[2] == latest?.name { latest = nil }
             return result
         }
         session.discardDraft()
@@ -57,9 +58,9 @@ import MorseDo
                 guard let latest, latest.name == name, latest.receipt.completed, session.saved[name] == latest.recipe
                 else { return .message("Run \(name) successfully before remembering it.") }
                 review = (name, .init(latest.recipe), version)
-                let current = version?.current.workflow.map { "\nReplaces: " + $0.review } ?? ""
+                let preview = latest.recipe.preview(replacing: version?.current.workflow)
                 return .message(
-                    "Keep \(name) on this Mac?\n\(latest.recipe.review)\(current)\nType /workflow confirm \(name)")
+                    "Keep \(name) on this Mac?\n\(preview)\nType /workflow confirm \(name)")
             case "confirm":
                 guard let pending, pending.name == name else { return .message("Review the workflow first.") }
                 try archive.remember(pending.recipe, named: name, replacing: pending.before)

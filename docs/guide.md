@@ -1073,7 +1073,16 @@ with just the name. If Morse can’t verify or open an app, it stops. Earlier
 opens stay open. Press Esc twice to stop a run.
 
 Use `/workflow list`, `/workflow show study` and `/workflow remove study` to
-inspect or remove saved workflows. Remove a name before teaching it again.
+inspect or remove saved workflows. The review shows each app in order and
+the search URL with `{QUERY}` where your next query will go. An app-only
+workflow takes no input.
+
+To change the destination, type
+`/workflow revise study open Notes Calendar search youtube`. Compare the
+current and proposed steps, then type `/workflow save study` to replace the
+session copy. Any other workflow command discards the draft. You can still
+run the original until you save.
+
 By default, workflows last until quit. Private chat has a separate set
 that disappears when private chat ends. Workflow commands and queries stay
 out of Morse history, logs and the planner. The browser and named site receive
@@ -1082,8 +1091,10 @@ the search and may keep it.
 **Remember a workflow across launches.** After running it successfully in a
 regular chat with history enabled, type `/workflow remember study`. Check the
 destinations, then type `/workflow confirm study`. Keep secrets out of names.
-To revise it, remove the session copy, teach and run the replacement, then
-remember and confirm it again. Morse keeps the previous version too.
+After revising the session copy, run it successfully with a fresh query if
+it needs one. Use `remember` to compare it with the version on disk, then
+`confirm` to keep the change. A failed run leaves the remembered version
+alone. Morse keeps the previous distinct version too.
 
 Use `/workflow kept` to list remembered names and `/workflow kept study` to
 inspect both versions. After a restart, `/workflow load study` brings the

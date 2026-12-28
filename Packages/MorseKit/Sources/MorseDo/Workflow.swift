@@ -17,8 +17,20 @@ public struct Workflow: Sendable, Equatable {
     }
 
     package var review: String {
-        (apps.map { "Open " + $0 } + (site.map { ["Search \($0) with the query you supply at run time"] } ?? []))
-            .joined(separator: " → ")
+        let opens = apps.map { "Open " + $0 }.joined(separator: " → ")
+        guard let site, let template = QuickCommand.searchTemplates[site] else {
+            return opens + "\nNo input required. Run with the name only."
+        }
+        return """
+            \(opens) → Search \(site)
+            \(template){QUERY}
+            Supply one new query each run. The browser and site receive it. Morse doesn’t save it.
+            """
+    }
+
+    package func preview(replacing current: Workflow?) -> String {
+        guard let current, current != self else { return review }
+        return "Replaces: \(current.review)\nProposed: \(review)"
     }
 
     public func bind(query: String?) -> Replay? {
@@ -100,6 +112,7 @@ public struct Workflows: Sendable {
     static let help = """
         Try /workflow teach study open Notes Calendar search github
         Choose one or more of \(Workflow.builtIns.joined(separator: ", ")). Optionally end with search github, youtube or wikipedia.
+        To change a saved workflow, use /workflow revise NAME open ... then save it.
         Use /workflow list, show NAME, save NAME, run NAME or remove NAME with the same /workflow prefix.
         """
 
@@ -113,7 +126,8 @@ public struct Workflows: Sendable {
             return .message(Self.help)
         }
         let verb = parts[1]
-        if verb != "save" { draft = nil }
+        let pending = draft
+        draft = nil
         if verb == "list", parts.count == 2 {
             return .message(saved.isEmpty ? "No saved workflows." : saved.keys.sorted().joined(separator: ", "))
         }
@@ -123,8 +137,12 @@ public struct Workflows: Sendable {
         let name = parts[2]
         let tail = parts.count == 4 ? parts[3] : nil
         switch verb {
-        case "teach":
-            guard saved[name] == nil else { return .message("Remove \(name) before teaching it again.") }
+        case "teach", "revise":
+            let current = saved[name]
+            if verb == "teach", current != nil {
+                return .message("Use /workflow revise \(name) open ... to change it.")
+            }
+            if verb == "revise", current == nil { return .message("No such workflow.") }
             var words = (tail ?? "").split(separator: " ").map(String.init)
             guard words.first == "open" else { return .message(Self.help) }
             words.removeFirst()
@@ -134,12 +152,13 @@ public struct Workflows: Sendable {
                 words.removeLast()
             }
             guard let workflow = Workflow(apps: words, site: site) else { return .message(Self.help) }
+            guard current != workflow else { return .message("No changes to \(name).") }
             draft = (name, workflow)
-            return .message("Review \(name)\n\(workflow.review)\nTo keep \(lifetime), type /workflow save \(name)")
+            let preview = workflow.preview(replacing: current)
+            return .message("Review \(name)\n\(preview)\nTo keep \(lifetime), type /workflow save \(name)")
         case "save" where tail == nil:
-            guard let draft, draft.name == name else { return .message("Teach \(name) first to review it.") }
+            guard let draft = pending, draft.name == name else { return .message("Teach \(name) first to review it.") }
             saved[name] = draft.workflow
-            self.draft = nil
             return .message(
                 "Saved \(name) \(lifetime). Type /workflow run \(name)" + (draft.workflow.site == nil ? "" : " QUERY"))
         case "remove" where tail == nil:
