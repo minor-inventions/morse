@@ -84,6 +84,42 @@ struct MorseTypefaceTests {
             })
     }
 
+    @Test("A font is made once for its face, size, weight and figures, and a different one is never reused")
+    func fontsAreMadeOnce() {
+        let cache = FontCache()
+        let keys = [
+            FontCache.Key(name: "A", size: 13, figures: .proportional),
+            .init(name: "B", size: 13, figures: .proportional), .init(name: "A", size: 14, figures: .proportional),
+            .init(name: "A", size: 13, figures: .tabular), .init(name: "A", size: 13, figures: .fraction),
+            .init(name: "A", size: 13, roundedWeight: 480, figures: .proportional),
+            .init(name: "A", size: 13, roundedWeight: 700, figures: .proportional),
+        ]
+        var made = 0
+        for _ in 0..<3 {
+            for (i, key) in keys.enumerated() {
+                let font = cache.font(key) {
+                    made += 1
+                    return .systemFont(ofSize: CGFloat(20 + i))
+                }
+                #expect(font?.pointSize == CGFloat(20 + i))
+            }
+        }
+        #expect(made == keys.count)
+    }
+
+    @Test("Kept fonts stay within the limit, and a missing face is looked for again")
+    func keptFontsAreBounded() {
+        let cache = FontCache(limit: 8)
+        #expect(cache.font(.init(name: "A", size: 1, figures: .proportional)) { nil } == nil)
+        #expect(cache.count == 0)
+        DispatchQueue.concurrentPerform(iterations: 2000) { i in
+            let size = CGFloat(10 + i % 40)
+            let font = cache.font(.init(name: "A", size: size, figures: .proportional)) { .systemFont(ofSize: size) }
+            #expect(font?.pointSize == size)
+            #expect(cache.count <= 8)
+        }
+    }
+
     @Test("Only fractions in prose get numerator and denominator forms")
     func fractions() throws {
         let face = try face(in: app.appending(path: "Fonts"), name: "Allo-Regular")
