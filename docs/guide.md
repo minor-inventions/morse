@@ -1387,13 +1387,6 @@ dictation, Live conversation, replies, corrections, app and device names from
 metadata, screenshots, audio and action logs. It does not extend local history.
 Clearing history does not delete files you saved or copies you already shared.
 
-**Closed menus.** Say “Click Zoom In from the View menu” or “Click Export as PDF
-in the File menu.” Morse uses Accessibility to press the English menu item in
-the front app without opening the menu or asking the planner. View also supports
-Zoom Out, Actual Size, Show Sidebar and Hide Sidebar. Export as PDF needs an
-item ending in an ellipsis. You choose where to save. If Morse can’t verify the
-item, check the app before asking again.
-
 **Your calendar.** When a request needs your calendar, Morse reads it through macOS on your
 Mac and sends what it found to the assistant model you chose, the same one that sees your screen,
 and to nothing else: at most 10 events per lookup, each with its title, time, calendar name,
