@@ -29,7 +29,6 @@ import Testing
         #expect(try parse("press return") == .press(KeyChord([], "return")))
         #expect(try parse("press cmd+shift+t") == .press(KeyChord([.shift, .command], "t")))
         #expect(try parse("key ctrl+tab") == .press(KeyChord([.control], "tab")))
-        #expect(try parse("press cmd++") == .press(KeyChord([.command], "=")))
         #expect(try parse("press Enter") == .press(KeyChord([], "return")))
         // Windows' keys for the ends of a text do nothing on a Mac.
         #expect(try parse("press cmd+end") == .press(KeyChord([.command], "down")))

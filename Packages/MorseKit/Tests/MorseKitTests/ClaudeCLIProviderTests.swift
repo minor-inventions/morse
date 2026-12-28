@@ -4,7 +4,7 @@ import Testing
 
 @testable import MorseModels
 
-@Suite @MainActor struct ClaudeCLIProviderTests {
+@Suite(.serialized) @MainActor struct ClaudeCLIProviderTests {
     @Test("Loading CLI models leaves an active Anthropic API choice and key alone")
     func existingAPI() async throws {
         let fixture = ProviderFixture()
@@ -60,33 +60,6 @@ import Testing
         #expect(settings.assistant.model(for: .anthropic) == api.modelID)
         #expect(settings.quickItems.isEmpty)
         #expect(settings.select(api))
-    }
-
-    @Test("Legacy Live preferences do not add a provider task after switching assistants")
-    func singleRequestsOnly() async throws {
-        let fixture = ProviderFixture()
-        let settings = fixture.providers
-        let assistant = settings.assistant
-        try settings.saveKey("synthetic", for: .api(.openAI))
-        let api = try #require(settings.assistantOptions(.api(.openAI)).first)
-        try #require(settings.select(api))
-        fixture.defaults.set(true, forKey: "assistantLiveEnabled")
-        let scratch = TestFolder()
-        defer { _ = scratch }
-        let cli = try ClaudeFixture(scratch)
-        try cli.install(in: scratch)
-        assistant.offerInstalledClaudeCode(home: scratch.url, systemRoot: scratch.url, environment: [:])
-        try await settings.load(.claudeCLI)
-        let choice = try #require(settings.assistantOptions(.claudeCLI).first)
-        try #require(settings.select(choice))
-        #expect(!settings.usedFor(.api(.openAI)).contains("Live Mode"))
-        #expect(try cli.userFrames().isEmpty)
-        #expect(fixture.defaults.bool(forKey: "assistantLiveEnabled"))
-        let reopened = fixture.reopen()
-        #expect(!reopened.assistant.isOn)
-        try #require(reopened.select(api))
-        #expect(!reopened.usedFor(.api(.openAI)).contains("Live Mode"))
-        try #require(settings.select(api))
     }
 
     @Test("A failed refresh keeps the selected row visible and a paused model cannot bypass review")

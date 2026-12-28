@@ -19,30 +19,31 @@ struct PickListTests {
 
     @Test("Opens on the current choice, in the original order")
     func opensOnCurrent() {
+        #expect(PickList(rows: Self.apps, current: nil).highlighted == "All apps")
         let list = PickList(rows: Self.apps, current: "Claude")
         #expect(list.highlighted == "Claude")
         #expect(list.visible.map(\.id) == Self.apps.map(\.id))
     }
 
-    @Test("Without a current choice it opens on the first row")
-    func opensOnFirst() {
-        #expect(PickList(rows: Self.apps, current: nil).highlighted == "All apps")
-    }
-
-    @Test("Typing matches the start of any word, ignoring case and accents")
+    @Test("Search filters choices, ignores hidden rows and restores the current selection")
     func search() {
-        var list = PickList(rows: Self.apps, current: "All apps")
+        let rows = Self.apps + [.action(id: "more", name: "Claude settings…")]
+        var list = PickList(rows: rows, current: "Mail")
         list.query = "cl"
         #expect(list.visible.map(\.id) == ["Claude"])
-        #expect(list.highlighted == "Claude")
+        list.highlight("Mail")
+        #expect(list.picked == .choice("Claude"))
         list.query = "CODE"
         #expect(list.visible.map(\.id) == ["T3 Code (Beta)"])
         list.query = "zz"
         #expect(list.visible.isEmpty)
         #expect(list.highlighted == nil)
+        #expect(list.picked == nil)
         list.query = ""
-        #expect(list.visible.count == Self.apps.count)
-        #expect(list.highlighted == "All apps")
+        #expect(list.visible == rows)
+        #expect(list.highlighted == "Mail")
+        list.highlight("Claude")
+        #expect(list.highlighted == "Claude")
     }
 
     @Test("Accents and multi-word queries")
@@ -53,15 +54,6 @@ struct PickListTests {
         #expect(list.visible.map(\.id) == ["a"])
         list.query = "café no"
         #expect(list.visible.map(\.id) == ["a"])
-    }
-
-    @Test("Clearing the search goes back to the current choice")
-    func clearingReturnsToCurrent() {
-        var list = PickList(rows: Self.apps, current: "Mail")
-        list.query = "cl"
-        #expect(list.highlighted == "Claude")
-        list.query = ""
-        #expect(list.highlighted == "Mail")
     }
 
     @Test("Arrow keys move and stop at the ends")
@@ -87,13 +79,6 @@ struct PickListTests {
         #expect(list.picked == .action("record"))
     }
 
-    @Test("Search leaves the actions out")
-    func searchSkipsActions() {
-        var list = PickList(rows: Self.apps + [.action(id: "more", name: "Claude settings…")], current: nil)
-        list.query = "cl"
-        #expect(list.visible.map(\.id) == ["Claude"])
-    }
-
     @Test("Without search, typing jumps to the first name that starts with the letters")
     func typeSelect() {
         var list = PickList(rows: Array(Self.apps.prefix(7)), current: "All apps")
@@ -105,22 +90,4 @@ struct PickListTests {
         #expect(list.highlighted == "ChatGPT")
     }
 
-    @Test("Return picks the highlighted row; nothing when nothing matches")
-    func picked() {
-        var list = PickList(rows: Self.apps, current: "All apps")
-        list.query = "cl"
-        #expect(list.picked == .choice("Claude"))
-        list.query = "zz"
-        #expect(list.picked == nil)
-    }
-
-    @Test("Highlighting by pointer only takes rows that are showing")
-    func highlight() {
-        var list = PickList(rows: Self.apps, current: nil)
-        list.query = "cl"
-        list.highlight("Mail")
-        #expect(list.highlighted == "Claude")
-        list.highlight("Claude")
-        #expect(list.highlighted == "Claude")
-    }
 }

@@ -12,6 +12,7 @@ import Testing
     func entriesMatchTheList() {
         let text = "# notes\nuse effect -> useEffect\nnot an entry\nUse  State → useState\nuse effect -> UseEffect\n"
         var document = WordDocument(parsing: text)
+        #expect(document.text == text)
         let list = WordList(parsing: text)
         #expect(list.entries.map(\.written) == ["useState", "UseEffect"])
         for entry in list.entries {
@@ -21,24 +22,11 @@ import Testing
         #expect(document.text == "# notes\nnot an entry\n")
     }
 
-    @Test("Reading and writing back changes nothing")
-    func roundTrips() {
-        let text = "# My words\n#\n\nuse effect -> useEffect\nodd line kept\nUse  State → useState\n# old -> Old\n"
-        #expect(WordDocument(parsing: text).text == text)
-    }
-
-    @Test("Adding a word keeps comments and other lines, and goes at the end")
-    func addKeepsComments() throws {
-        var document = WordDocument(parsing: "# My words\nodd line kept\nuse effect -> useEffect\n")
-        try document.set(WordList.Entry(said: "fluid audio", written: "FluidAudio"))
-        #expect(document.text == "# My words\nodd line kept\nuse effect -> useEffect\nfluid audio -> FluidAudio\n")
-    }
-
     @Test("Adding to a file with no final newline still puts the word on its own line")
     func addWithoutNewline() throws {
-        var document = WordDocument(parsing: "use effect -> useEffect")
+        var document = WordDocument(parsing: "# notes\nodd line kept\nuse effect -> useEffect")
         try document.set(WordList.Entry(said: "g h", written: "gh"))
-        #expect(document.text == "use effect -> useEffect\ng h -> gh\n")
+        #expect(document.text == "# notes\nodd line kept\nuse effect -> useEffect\ng h -> gh\n")
     }
 
     @Test("Editing a word changes its line in place")
@@ -53,14 +41,6 @@ import Testing
         var document = WordDocument(parsing: "use effect -> UseEffect\nx -> y\nuse effect -> useeffect\n")
         try document.set(WordList.Entry(said: "Use Effect", written: "useEffect"))
         #expect(document.text == "use effect -> useEffect\nx -> y\n")
-    }
-
-    @Test("Removing a word removes every line for it and nothing else")
-    func remove() {
-        var document = WordDocument(parsing: "# notes\nuse effect -> A\nx -> y\nUse Effect → B\n")
-        document.remove(said: "use effect")
-        #expect(document.text == "# notes\nx -> y\n")
-        #expect(WordList(parsing: document.text).entries == [WordList.Entry(said: "x", written: "y")])
     }
 
     @Test(

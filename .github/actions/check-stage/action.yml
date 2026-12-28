@@ -7,6 +7,9 @@ inputs:
   stage:
     description: tests or build
     required: true
+  mac-static:
+    description: Run Mac checks alongside cache restore (full, quick without script tests, or off for warming and tests)
+    default: 'off'
   rebuild-ours:
     description: >-
       "true" compiles our own code from scratch over the restored third-party build, so the
@@ -101,7 +104,23 @@ runs:
     # Unchanged files keep the time they had when main's build was saved, so they don't recompile.
     - if: steps.go.outputs.run == 'true'
       shell: bash
-      run: scripts/ci-mtimes.py
+      env:
+        MAC_STATIC: ${{ inputs.mac-static }}
+      run: |
+        scripts/ci-mtimes.py
+        # Do the Mac-only checks while the app cache downloads. Finish before
+        # building so the checks see the checkout without generated project files.
+        if [[ $MAC_STATIC != off ]]; then
+          (
+            flags=(--verbose)
+            [[ $MAC_STATIC == quick ]] && flags+=(--no-script-tests)
+            if scripts/check.sh "${flags[@]}" mac-static; then
+              touch "$RUNNER_TEMP/static-passed"
+            else
+              touch "$RUNNER_TEMP/static-failed"
+            fi
+          ) </dev/null >"$RUNNER_TEMP/static.log" 2>&1 &
+        fi
     # The newest build warm.yml saved from main with this Xcode: of the same packages and
     # targets if there is one, else of the same packages, else any.
     - id: restore
@@ -163,6 +182,19 @@ runs:
           exit 1
         fi
         exit "$(cat "$METAL_DIR/done")"
+    - name: Verify Mac checks
+      if: steps.go.outputs.run == 'true' && inputs.mac-static != 'off'
+      shell: bash
+      run: |
+        for attempt in {1..900}; do
+          [[ -f $RUNNER_TEMP/static-passed || -f $RUNNER_TEMP/static-failed ]] && break
+          sleep 1
+        done
+        cat "$RUNNER_TEMP/static.log"
+        if [[ ! -f $RUNNER_TEMP/static-passed ]]; then
+          echo "::error::Mac checks failed or timed out"
+          exit 1
+        fi
     - id: check
       if: steps.go.outputs.run == 'true'
       shell: bash

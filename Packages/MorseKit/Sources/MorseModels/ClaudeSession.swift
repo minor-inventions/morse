@@ -1,10 +1,9 @@
 import Foundation
 
 final class ClaudeSession {
-    private typealias Object = [String: Any]
+    fileprivate typealias Object = [String: Any]
     let pipe: AgentProcess
-    private var confirmed = false
-    private var sessionID: String?
+    private var reply = ClaudeReply()
     let route: ClaudeRoute
     private let choices: [(model: ProviderModel, value: String)]
     var models: [ProviderModel] { choices.map { $0.model } }
@@ -56,7 +55,7 @@ final class ClaudeSession {
             let response = message["response"] as? Object, response["request_id"] as? String == subtype
         else { throw CLIError.incompatible }
         if model != nil, response["subtype"] as? String == "error" {
-            throw failure(response["error_code"] as? String ?? "")
+            throw ClaudeReply.failure(response["error_code"] as? String ?? "")
         }
         guard response["subtype"] as? String == "success", let info = response["response"] as? Object else {
             throw CLIError.incompatible
@@ -65,7 +64,10 @@ final class ClaudeSession {
     }
 
     private static func read(_ pipe: AgentProcess) throws -> Object {
-        let line = try pipe.line()
+        try decode(pipe.line())
+    }
+
+    fileprivate static func decode(_ line: Data) throws -> Object {
         guard let message = try? JSONSerialization.jsonObject(with: line) as? Object else {
             throw AssistantError.cutOff
         }
@@ -113,17 +115,24 @@ final class ClaudeSession {
             "session_id": "", "parent_tool_use_id": NSNull(),
         ])
         do {
-            try stream(model: model, receive: receive)
+            try reply.stream(model: model, next: { try pipe.line() }, receive: receive)
         } catch let error where error is CancellationError || error as? AssistantError == .timeout {
             pipe.cancel(["type": "control_request", "request_id": "interrupt", "request": ["subtype": "interrupt"]])
             throw error
         }
     }
+}
 
-    private func stream(model: String, receive: (String) -> Void) throws {
+/// The model and session must stay the same across all turns on one pipe.
+struct ClaudeReply {
+    private typealias Object = [String: Any]
+    private var confirmed = false
+    private var sessionID: String?
+
+    mutating func stream(model: String, next: () throws -> Data, receive: (String) -> Void) throws {
         var bytes = 0
         while true {
-            let message = try Self.read(pipe)
+            let message = try ClaudeSession.decode(next())
             if let id = message["session_id"] as? String, !id.isEmpty {
                 guard sessionID == nil || sessionID == id else { throw AssistantError.refused }
                 sessionID = id
@@ -178,7 +187,7 @@ final class ClaudeSession {
         }
     }
 
-    private static func failure(_ error: String) -> any Error {
+    fileprivate static func failure(_ error: String) -> any Error {
         switch error {
         case "authentication_failed", "auth_failed", "oauth_org_not_allowed", "verification_required",
             "cloud_credential_error":
