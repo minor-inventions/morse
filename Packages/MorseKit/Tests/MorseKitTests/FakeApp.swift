@@ -161,7 +161,7 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
 
     /// Only a name here: past any real process, and nothing is ever asked of it.
     private static func handle(_ number: Int) -> AXUIElement { AXUIElementCreateApplication(1_000_000 + Int32(number)) }
-    private static func number(_ element: AXUIElement) -> Int { (1...4).first { CFEqual(handle($0), element) }! }
+    static func number(_ element: AXUIElement) -> Int { (1...4).first { CFEqual(handle($0), element) }! }
 
     static func sight() -> Sight {
         let kept = AppControls.Handles()
@@ -284,7 +284,10 @@ final class FakeApp: InputDriver, TargetReader, WindowFinder, Observer {
     func type(_ text: String, pid: Int32?) async throws {
         try post("type \(text)")
         switch typing {
-        case .shown: state.withLock { $0.values[3] = text }
+        case .shown:
+            state.withLock { state in
+                if let focused = state.focused { state.values[focused] = text }
+            }
         case .lost: break
         case .refused(let refusal): throw refusal
         }

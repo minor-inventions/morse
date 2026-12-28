@@ -237,16 +237,11 @@ import Testing
         }
     }
 
-    @Test("An uncertain focus or selection doesn't hide that the text may have landed before it")
+    @Test("A mismatched set stops before any focus or selection request")
     func heldBefore() async {
-        let focus = FakeApp(setting: .ignored, answers: [.focus: .cannotComplete], dropped: [.focus])
-        await expect(
-            focus, Self.lunch, throws: StepRefusal("\(Self.focus(2).reason) (\(Self.held))", inputPosted: true),
-            posted: ["set Lunch", "focus"])
-        let select = FakeApp(setting: .ignored, answers: [.select: .cannotComplete], dropped: [.select])
-        await expect(
-            select, Self.lunch, throws: StepRefusal("\(Self.selection.reason) (\(Self.held))", inputPosted: true),
-            posted: ["set Lunch", "focus", "select"])
+        let app = FakeApp(setting: .ignored)
+        let refusal = StepRefusal("#2 the value didn't match. Check the control before continuing.", inputPosted: true)
+        await expect(app, Self.lunch, throws: refusal, posted: ["set Lunch"])
     }
 
     // MARK: Time

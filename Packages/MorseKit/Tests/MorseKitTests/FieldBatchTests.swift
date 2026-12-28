@@ -71,7 +71,7 @@ private final class Form: InputDriver, ControlActing, TargetReader {
         let executor = GatedExecutor(mac, gate: gate, confirm: { _ in false })
         let run = AgentRun(task: "Fill Albany NY", planner: planner, observer: observer, executor: executor)
         let result = try await run.run { _ in }
-        #expect(observer.looks.withLock { $0 } == 1)
+        #expect(observer.looks.withLock { $0 } == (form.drop == nil ? 1 : 2))
         // Its executor reaches no calendar, so the calendar lines are left out.
         #expect(
             planner.asked.withLock { $0.map(\.instructions) } == [
@@ -104,7 +104,10 @@ private final class Form: InputDriver, ControlActing, TargetReader {
     @Test("A missing edit drops the rest of the batch, including done, without retyping", arguments: [1, 2])
     func missing(_ number: Int) async throws {
         let form = Form(drop: number)
-        #expect(try await run(form) == .outOfTurns)
+        guard case .asked = try await run(form) else {
+            Issue.record("Expected a question after an unverified write")
+            return
+        }
         #expect(form.writes.withLock { $0 } == Array(1...number))
     }
 

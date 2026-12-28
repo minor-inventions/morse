@@ -1255,6 +1255,12 @@ Screen Recording. If it’s missing the first time you hold the key, Morse opens
 Settings, stops the request and reopens once it’s on. Building from source? Run
 `just prepare-cua` first, or use Drive mode.
 
+**Checking edits.** When Morse targets a field directly and types plain text, it
+checks the full value in that same field. When it presses a checkbox directly,
+it checks that the box switched from off to on or from on to off. If the app
+doesn’t show the expected change, Morse stops. Check the control before
+asking again. An app that reformats your text can also cause a stop.
+
 **Decision model.** Settings → Assistant → Mac access → **Decision model** answers the checks Morse's rules
 can't settle while it acts. Choose None, OpenAI or OpenRouter. Each uses its own saved
 provider key. For OpenRouter, click **Load models** and pick a model that can judge

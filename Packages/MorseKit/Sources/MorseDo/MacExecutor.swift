@@ -147,6 +147,19 @@ public struct MacExecutor: CommandExecutor {
             return "pressed \(chord.written)"
         case .pressControl(let number):
             let control = try Self.control(number, observation)
+            if control.role == "checkbox" {
+                guard !control.secure, let value = control.value, ["0", "1"].contains(value),
+                    try controls.checkbox(number, in: observation) == (value == "1")
+                else { throw StepRefusal("Check the checkbox state before pressing it.") }
+                // A click could hit a different control. Require the original AX action.
+                guard try await controls.press(number, in: observation) else {
+                    throw StepRefusal("This checkbox doesn't support a direct press.")
+                }
+                try await ControlEffect.verify(number) {
+                    try controls.checkbox(number, in: observation).map { $0 == (value == "0") }
+                }
+                return "pressed #\(number)"
+            }
             if try await controls.press(number, in: observation) {
                 // Its menu isn't on the planner's list: closed again, with its options told instead.
                 if input.reachesBehind, AccessibilityControls.opensMenu(control),
