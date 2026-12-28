@@ -43,9 +43,11 @@
             "read-who": ("pages/reader.html", "who wrote this and when"),
             "read-repair": ("pages/reader.html", "how much did the last repair cost"),
             "tab-next": ("pages/mail.html", "next tab"),
+            "tab-select-next": ("pages/mail.html", "select the next browser tab"),
             "tab-close": ("pages/mail.html", "close this tab"),
             "tab-find": ("pages/mail.html", "go to the tab with my lists"),
             "reply": ("pages/email.html", "reply to this email saying thanks, see you Friday"),
+            "contact-name": ("pages/contact.html", #"Set the Name field to "Ada""#),
             "form": (
                 "pages/form.html",
                 "fill in this form with the name Rosa Stone and the city Lisbon, go to the next page, write call back Monday in the notes and save the draft"

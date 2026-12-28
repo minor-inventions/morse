@@ -17,7 +17,9 @@
     "RouteComparisonTests.routes",
     "RouteComparisonTests.boundaries",
     "RouteComparisonTests.controls",
-    "RouteComparisonTests.priority"
+    "RouteComparisonTests.priority",
+    "BrowserShortcutTests.tabRouting",
+    "BrowserShortcutTests.tabBoundaries"
   ],
   "workflows": [
     "WorkflowTests.sameTasksWithoutPlannerOrTrace",
@@ -36,7 +38,10 @@
     "RouteComparisonTests.pendingCorrectionPreemptsOpen",
     "AgentPauseTests.workflow",
     "AgentPauseTests.replacedWorkflow",
-    "AgentPauseTests.write"
+    "AgentPauseTests.write",
+    "AgentControlTests.pendingQuestion",
+    "AgentControlTests.correction",
+    "AgentControlTests.cancelled"
   ],
   "screen": [
     "ComputerUseReliabilityTests.advance",
@@ -50,7 +55,8 @@
     "LookAheadTests.verifiedPicture",
     "LookAheadTests.expired",
     "LookAheadTests.cancelDuringRead",
-    "LookAheadTests.scopedReads"
+    "LookAheadTests.scopedReads",
+    "AgentPromptTests.historyPrefix"
   ],
   "verification": [
     "CheckboxUndoTests.restoreOnce",
@@ -71,6 +77,13 @@
     "ControlEffectTests.checkboxEvidence",
     "ControlEffectTests.exactFieldEvidence",
     "ControlEffectTests.noSecondPressOrSuccess",
-    "ControlEffectTests.staleBaseline"
+    "ControlEffectTests.staleBaseline",
+    "AgentControlTests.matchedCalls",
+    "AgentControlTests.review",
+    "AgentControlTests.binaryOnly",
+    "AgentControlTests.uncertain",
+    "AgentControlTests.noExtraAction",
+    "AgentControlTests.otherRequests",
+    "AgentControlTests.proofRequired"
   ]
 }
