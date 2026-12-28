@@ -300,6 +300,7 @@ final class DoCoordinator {
         let independent = (reviewing && !followsUp) || decision?.route == AssistantIntent.act.rawValue
         request?.note(startsTask: independent, run: current)
         let asked = independent ? question ?? task : sent.text
+        let setting = reviewing && SettingReview.matches(asked)
         let opener = model.opener()
         let trace = workflow == nil ? liveTrace() : nil
         let observer = MacObserver(watchWindows: !drive)
@@ -317,7 +318,8 @@ final class DoCoordinator {
                 calendar: calendar, gmail: gmail, activity: report)
             executor.answersOnly = looksOnly
             return AgentRun(
-                task: asked, said: task, planner: activePlanner, observer: observer, executor: executor,
+                task: setting ? SettingReview.question(asked) : asked, said: task, planner: activePlanner,
+                observer: observer, executor: setting ? SettingReview(executor) : executor,
                 turns: DoOptions.liveTurns, log: workflow == nil ? StepLog.standard : nil, released: released,
                 trace: trace,
                 quick: shortcuts, appSearch: model.appSearch(opener), richAnswer: fromChat,
