@@ -559,6 +559,13 @@ Screen Recording. “Click Reply” needs Accessibility. Voice needs Microphone 
 a ready speech model. These commands also work when you have an assistant model
 selected. If Morse can’t identify the target, give its full name in a new command.
 
+**Closed menus.** Say “Click Zoom In from the View menu” or “Click Export as PDF
+in the File menu.” Morse uses Accessibility to press the English menu item in
+the front app without opening the menu or asking the planner. View also supports
+Zoom Out, Actual Size, Show Sidebar and Hide Sidebar. Export as PDF needs an
+item ending in an ellipsis. You choose where to save. If Morse can’t verify the
+item, check the app before asking again.
+
 **With a model.** By default, hold **⌃⇧Space**, say what you want done, and let go. If Morse captures less than
 a quarter second of audio, it reminds you to hold the shortcut and skips transcription. "Open
 gmail" opens Gmail in your browser; "reply on my way to this message" clicks and types, and leaves
