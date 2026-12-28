@@ -20,7 +20,10 @@ import os
 @Observable
 final class DoCoordinator {
     let session = AgentSession()
-    @ObservationIgnored var workflows = Workflows()
+    @ObservationIgnored var workflows = WorkflowLibrary(
+        folder: AppDefaults.snapshotting
+            ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            : HistoryFile.standard.url.deletingLastPathComponent())
     @ObservationIgnored var privateWorkflows = Workflows(privateChat: true)
     @ObservationIgnored weak var model: AppModel?
     /// The answers Morse's last question (`ask`) offers, for the chat's buttons, until the
