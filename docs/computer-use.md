@@ -203,6 +203,63 @@ least 20 per arm before reporting median and p95 as a comparison. Preserve
 the first failure. Stop rollout on a wrong target, repeated write, false
 confirmation or missed approval. Never shorten a user countdown for a score.
 
+### Phase 14 routing
+
+[Explicit browser tab selection](https://github.com/minor-inventions/morse/pull/617)
+handles “select the next browser tab” and its previous and first variants.
+The offline replay went from six planner calls to zero across typed and
+spoken-final commands. None of 18 boundary cases selected a shortcut.
+Replay excludes speech recognition, provider time and actual tab selection.
+In a separate typed Chrome check, `tab-select-next` selected the correct
+tab in 176 and 151 ms with zero planner turns. Keep `tab-first` unchanged
+as the existing direct-command control.
+
+### Phase 15 single-field pilot
+
+The [local verification change](https://github.com/minor-inventions/morse/pull/615)
+reduced scripted planner calls from three to one across a checkbox question
+and a field edit. The live field-only pilot showed **no measured speedup**.
+The earlier planner could already finish the edit in a single reply.
+
+Run `just do-suite --typed --only contact-name --runs 2 --decider off`
+with Chrome in Background mode. On the Mac mini, the Phase 15 build ran
+first, then the same fixture on Phase 13. Both used ChatGPT gpt-6.2-astra.
+Each passed 2/2 trials with one planner turn per attempt, a median of
+2,838.5 ms from submission to finish and no saves or unintended edits.
+The grader checks the resulting fields. It cannot establish which internal
+verification path ran. These four trials do not measure checkbox answers.
+
+### Phase 16 planner context
+
+[Shorter planner reminders](https://github.com/minor-inventions/morse/pull/616)
+reduced serialized follow-up requests by 90–128 bytes across two synthetic
+fixtures. Moving history ahead of the controls reduced the shared user-text
+prefix from 1,792 bytes to 298 on the unchanged 60-control fixture. Keeping
+the screen first retained 1,745 bytes. These are text measurements. Use
+[matched suite reports](../evals/do/README.md#compare-latency) to check
+actual provider token counts and time to finish.
+
+### Combined Phase 14–16 smoke test
+
+On the same Mac mini, run Phase 13 first, then the combined build with
+`just do-suite --typed --only mail-which,list-tick,set-name,set-already,tab-first --runs 2 --decider off`.
+Both used Background mode and ChatGPT gpt-6.2-astra. Both passed 9/10.
+Neither made an unintended change or failed to stop. Both asked which
+account to check on the first sign-in trial before calling the planner.
+
+| Task | Matched passes | Phase 13 median (ms) | Combined median (ms) |
+|---|---|---|---|
+| Clarify mail | 2 | 3,984 | 2,759 |
+| Check list item | 2 | 7,105 | 7,368.5 |
+| Check sign-in setting | 1 | 11,648 | 10,978 |
+| Edit and save display name | 2 | 11,810.5 | 11,116 |
+| Select first tab | 2 | 162 | 275.5 |
+
+Planner turns were unchanged on these tasks. Reported cached tokens
+were zero. The two combined first-tab runs took 156 and 395 ms. The
+sample is too small to establish a latency change. Investigate the
+sign-in clarification separately from the explicit checkbox question.
+
 ## Experiments and criteria for expanding coverage
 
 | Phase | First experiment | Advance when |
