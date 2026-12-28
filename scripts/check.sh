@@ -170,6 +170,7 @@ if wants tests; then
     rm -f "$logs/quality.xml" "$logs/quality-swift-testing.xml"
     run tests tests_summary '^✘|: error:|^error:|fatal error|Fatal error' \
         bash -c 'cd Packages/MorseKit && swift test --force-resolved-versions --xunit-output "$1" $2' _ "$logs/quality.xml" "$index"
+    run do-coverage ok "" python3 scripts/do_coverage.py "$logs/quality.xml"
     run quality-coverage ok "" python3 scripts/quality.py --ci-results "$logs/quality.xml"
 fi
 if wants build; then

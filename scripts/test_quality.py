@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 import quality
+import do_coverage
 
 
 class QualityTests(unittest.TestCase):
@@ -24,6 +25,19 @@ class QualityTests(unittest.TestCase):
                 result = quality.coverage(self.file)
                 self.assertEqual(result["status"], "failed" if outcome else "passed")
                 self.assertEqual(result["areas"]["dictation"], 1)
+
+    def test_do_coverage_requires_each_named_check(self):
+        groups = {area: [f"{area}Tests.case{i}" for i in range(4)] for area in do_coverage.AREAS}
+        self.assertEqual(len(do_coverage.cases(groups)), 24)
+        groups["routing"][1] = groups["direct"][0]
+        with self.assertRaises(ValueError):
+            do_coverage.cases(groups)
+        for outcome in ("<skipped/>", "<failure/>", "<error/>"):
+            self.file.write_text('<testsuite><testcase classname="Kit.TakeTests" name="ok()"/>'
+                                 '<testcase classname="Kit.TakeTests" name="mixed(a:)"/>'
+                                 f'<testcase classname="Kit.TakeTests" name="mixed(b:)">{outcome}</testcase>'
+                                 '</testsuite>')
+            self.assertEqual(do_coverage.passed(self.file), {"TakeTests.ok"})
 
     def test_visual_content_and_completion(self):
         lines = ["provider"] + [f"{name} expects flow\n{name} rendered 1 seconds" for name in quality.VISUALS]

@@ -136,6 +136,10 @@ do-suite *flags: _prepare-live-do build _live-do
 do-suite-pages *flags: build _live-do
     scripts/app-lock.sh .build/live-do "{{app}}" --suite evals/do/suite.json --pages 6 {{flags}}
 
+# Run the named Do it regressions without a model, desktop or microphone.
+do-coverage:
+    python3 scripts/do_coverage.py
+
 # Is the suite itself right? Plays each page task's own solution in a headless Chrome and grades it:
 # solved passes, untouched fails, a stray change fails. No Morse, no model, nothing on screen.
 do-suite-check: _live-do
