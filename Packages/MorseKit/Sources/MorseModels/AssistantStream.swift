@@ -73,8 +73,7 @@ extension HTTP {
                 return
             }
             guard let json = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any] else {
-                if requireStop { throw AssistantError.cutOff }
-                continue
+                throw AssistantError.cutOff
             }
             guard let event = try event(json) else { continue }
             if let counts = event.cache { cache?(counts) }

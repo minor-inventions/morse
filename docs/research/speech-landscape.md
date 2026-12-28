@@ -451,7 +451,8 @@ the baseline.
 3. **Turn on the privacy settings that exist** (the bench sets the per-request ones itself):
    - Groq: Settings → Data Controls, zero data retention on.
    - AssemblyAI: Dashboard → Data Controls, opt out of model training (paid accounts only).
-     The bench deletes each batch transcript as soon as it has the text.
+     Once it has a transcript ID, the bench waits for a deletion request after success,
+     failure or cancellation. Check the notes and errors for deletion failures.
    - Deepgram: nothing; every request carries `mip_opt_out=true`.
    - ElevenLabs: each adapter starts with `enable_logging=false` (Zero Retention).
      Only an explicit `zero_retention_not_allowed` refusal triggers a retry with logging on.
@@ -487,7 +488,8 @@ bad key or a retired model costs a few cents at most. Errors are printed with an
 For contributors: `cd Tools/speech-bench/CloudBench && swift test` runs every adapter against a
 fake server on 127.0.0.1 (request shape, streaming, errors, and that no key is ever printed).
 `SPEECH_BENCH_LOCAL_PORT=<port>` points the whole `--cloud` run at a local server instead of the
-providers, for a rehearsal with fake keys; it was rehearsed that way against a fake OpenAI
+providers, for a rehearsal with fake keys. An empty or invalid port (outside 1–65535 or
+not an integer) stops the run before key lookup. It was rehearsed against a fake OpenAI
 route and a fake Fish route that speaks with `say`.
 
 ### What to check on the first run

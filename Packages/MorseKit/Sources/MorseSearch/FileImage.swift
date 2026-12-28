@@ -68,11 +68,11 @@ public struct FileImage: Sendable {
                 item.isPhoto ? await photos?.image(item, maxSide: 3072) : await read(item, in: scope, maxSide: 3072)
             guard let image = preview, !Task.isCancelled else { return nil }
             do {
-                return try image.recognizeText(.accurate)
+                return try await image.recognizeText(.accurate)
             } catch {
                 // If the accurate recognizer can't run, try Vision's simpler CPU path.
                 guard !Task.isCancelled else { return nil }
-                return (try? image.recognizeText(.fast)) ?? ""
+                return (try? await image.recognizeText(.fast)) ?? ""
             }
         #else
             return ""
@@ -80,7 +80,17 @@ public struct FileImage: Sendable {
     }
 
     #if os(macOS)
-        func recognizeText(_ level: VNRequestTextRecognitionLevel) throws -> String {
+        /// Vision holds its thread while it waits for Swift's shared workers. Called on one of those,
+        /// a few at once wait on each other forever, so it gets a thread of its own.
+        private static let reading = DispatchQueue(label: "Morse.screenshot-text")
+
+        func recognizeText(_ level: VNRequestTextRecognitionLevel) async throws -> String {
+            try await withCheckedThrowingContinuation { done in
+                Self.reading.async { done.resume(with: Result { try readText(level) }) }
+            }
+        }
+
+        private func readText(_ level: VNRequestTextRecognitionLevel) throws -> String {
             try autoreleasepool {
                 let request = VNRecognizeTextRequest()
                 request.recognitionLevel = level

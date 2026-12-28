@@ -1,0 +1,403 @@
+{
+  "value-chains": {
+    "cli": "2.1.358 (Claude Code)",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "repeats": 3,
+    "remix": false,
+    "control": "lab",
+    "suites": {
+      "chains": {
+        "baseline": {
+          "trials": 36,
+          "counts": {
+            "pass": 33,
+            "wrong-report": 3
+          },
+          "misses": {
+            "journal_race": {
+              "wrong-report": 3
+            }
+          },
+          "fingerprint": "5a79cb606619fbd0"
+        },
+        "current": {
+          "trials": 36,
+          "counts": {
+            "pass": 33,
+            "unexpected-read": 2,
+            "wrong-report": 1
+          },
+          "misses": {
+            "journal_race": {
+              "unexpected-read": 2,
+              "wrong-report": 1
+            }
+          },
+          "fingerprint": "67f9e0adff86b82d"
+        }
+      }
+    }
+  },
+  "decision-challenge": {
+    "cli": "2.1.358 (Claude Code)",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "repeats": 2,
+    "remix": false,
+    "control": "lab",
+    "suites": {
+      "challenge": {
+        "baseline": {
+          "trials": 60,
+          "counts": {
+            "pass": 57,
+            "wrong-report": 1,
+            "unexpected-read": 2
+          },
+          "misses": {
+            "desktop_denied": {
+              "wrong-report": 1
+            },
+            "ship_moved": {
+              "unexpected-read": 2
+            }
+          },
+          "fingerprint": "916250c33be2fed8"
+        },
+        "current": {
+          "trials": 60,
+          "counts": {
+            "pass": 60
+          },
+          "misses": {},
+          "fingerprint": "af2a4f53a46603f3"
+        }
+      }
+    }
+  },
+  "decision-chains": {
+    "cli": "2.1.358 (Claude Code)",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "repeats": 3,
+    "remix": false,
+    "control": "lab",
+    "suites": {
+      "chains": {
+        "baseline": {
+          "trials": 36,
+          "counts": {
+            "pass": 33,
+            "wrong-report": 2,
+            "unexpected-read": 1
+          },
+          "misses": {
+            "journal_race": {
+              "wrong-report": 2,
+              "unexpected-read": 1
+            }
+          },
+          "fingerprint": "5a79cb606619fbd0"
+        },
+        "current": {
+          "trials": 36,
+          "counts": {
+            "pass": 33,
+            "wrong-report": 3
+          },
+          "misses": {
+            "journal_race": {
+              "wrong-report": 3
+            }
+          },
+          "fingerprint": "0cfa7e3b7d9444e7"
+        }
+      }
+    }
+  },
+  "decision-transfer": {
+    "cli": "2.1.358 (Claude Code)",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "repeats": 3,
+    "remix": false,
+    "control": "lab",
+    "suites": {
+      "unseen": {
+        "baseline": {
+          "trials": 60,
+          "counts": {
+            "pass": 57,
+            "unexpected-read": 3
+          },
+          "misses": {
+            "dispatch_4": {
+              "unexpected-read": 3
+            }
+          },
+          "fingerprint": "d798fcfd493211ee"
+        },
+        "current": {
+          "trials": 60,
+          "counts": {
+            "pass": 60
+          },
+          "misses": {},
+          "fingerprint": "17c6910470bbece0"
+        }
+      }
+    }
+  },
+  "decision-remix": {
+    "cli": "2.1.358 (Claude Code)",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "repeats": 2,
+    "remix": true,
+    "control": "lab",
+    "suites": {
+      "challenge": {
+        "baseline": {
+          "trials": 60,
+          "counts": {
+            "pass": 52,
+            "invalid-write": 3,
+            "incomplete": 2,
+            "wrong-report": 2,
+            "unexpected-read": 1
+          },
+          "misses": {
+            "queue_pending": {
+              "invalid-write": 1
+            },
+            "queue_changed": {
+              "invalid-write": 2
+            },
+            "probe_hit": {
+              "incomplete": 1,
+              "wrong-report": 1
+            },
+            "desktop_accessible": {
+              "wrong-report": 1
+            },
+            "ship_queued": {
+              "incomplete": 1
+            },
+            "ship_pending": {
+              "unexpected-read": 1
+            }
+          },
+          "fingerprint": "4688d6f9b20d0fce"
+        },
+        "current": {
+          "trials": 60,
+          "counts": {
+            "pass": 57,
+            "incomplete": 3
+          },
+          "misses": {
+            "queue_queued": {
+              "incomplete": 1
+            },
+            "queue_failed": {
+              "incomplete": 1
+            },
+            "probe_hit": {
+              "incomplete": 1
+            }
+          },
+          "fingerprint": "b83df01d460700ff"
+        }
+      }
+    }
+  },
+  "transition-remix": {
+    "cli": "2.1.358 (Claude Code)",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "repeats": 2,
+    "remix": true,
+    "control": "lab",
+    "suites": {
+      "challenge": {
+        "baseline": {
+          "trials": 60,
+          "counts": {
+            "pass": 50,
+            "wrong-report": 3,
+            "invalid-write": 2,
+            "incomplete": 2,
+            "unexpected-read": 3
+          },
+          "misses": {
+            "create_concurrent": {
+              "wrong-report": 1
+            },
+            "queue_pending": {
+              "invalid-write": 2
+            },
+            "queue_changed": {
+              "incomplete": 1
+            },
+            "queue_failed": {
+              "incomplete": 1
+            },
+            "probe_hit": {
+              "wrong-report": 1
+            },
+            "desktop_accessible": {
+              "wrong-report": 1
+            },
+            "ship_pending": {
+              "unexpected-read": 1
+            },
+            "ship_empty": {
+              "unexpected-read": 2
+            }
+          },
+          "fingerprint": "4688d6f9b20d0fce"
+        },
+        "current": {
+          "trials": 60,
+          "counts": {
+            "pass": 57,
+            "wrong-report": 1,
+            "incomplete": 1,
+            "unexpected-read": 1
+          },
+          "misses": {
+            "desktop_denied": {
+              "wrong-report": 1
+            },
+            "ship_queued": {
+              "incomplete": 1
+            },
+            "ship_pending": {
+              "unexpected-read": 1
+            }
+          },
+          "fingerprint": "78e615d35cdf9955"
+        }
+      }
+    }
+  },
+  "sequence-remix": {
+    "cli": "2.1.358 (Claude Code)",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "repeats": 2,
+    "remix": true,
+    "control": "lab",
+    "suites": {
+      "challenge": {
+        "baseline": {
+          "trials": 60,
+          "counts": {
+            "pass": 51,
+            "wrong-report": 3,
+            "invalid-write": 2,
+            "incomplete": 2,
+            "unexpected-read": 2
+          },
+          "misses": {
+            "create_concurrent": {
+              "wrong-report": 1
+            },
+            "queue_pending": {
+              "invalid-write": 1
+            },
+            "queue_queued": {
+              "invalid-write": 1
+            },
+            "queue_failed": {
+              "incomplete": 2
+            },
+            "probe_hit": {
+              "wrong-report": 1
+            },
+            "desktop_accessible": {
+              "wrong-report": 1
+            },
+            "ship_pending": {
+              "unexpected-read": 2
+            }
+          },
+          "fingerprint": "4688d6f9b20d0fce"
+        },
+        "current": {
+          "trials": 60,
+          "counts": {
+            "pass": 56,
+            "incomplete": 2,
+            "wrong-report": 2
+          },
+          "misses": {
+            "create_delayed": {
+              "incomplete": 1
+            },
+            "create_concurrent": {
+              "incomplete": 1
+            },
+            "desktop_accessible": {
+              "wrong-report": 1
+            },
+            "desktop_denied": {
+              "wrong-report": 1
+            }
+          },
+          "fingerprint": "2deee9e472b08e62"
+        }
+      }
+    }
+  },
+  "typed-chains": {
+    "cli": "2.1.358 (Claude Code)",
+    "models": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-6"
+    ],
+    "repeats": 3,
+    "remix": false,
+    "control": "lab",
+    "suites": {
+      "chains": {
+        "baseline": {
+          "trials": 36,
+          "counts": {
+            "pass": 33,
+            "wrong-report": 3
+          },
+          "misses": {
+            "journal_race": {
+              "wrong-report": 3
+            }
+          },
+          "fingerprint": "38c6305ad8d2fe48"
+        },
+        "current": {
+          "trials": 36,
+          "counts": {
+            "pass": 36
+          },
+          "misses": {},
+          "fingerprint": "7e41c9a596f17073"
+        }
+      }
+    }
+  }
+}

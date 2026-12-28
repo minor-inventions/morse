@@ -306,6 +306,8 @@ are rechecked before display, preview and opening. Turning Photos off or detecti
 permission loss removes those rows on the next index update, even when paused.
 While active, Morse
 uses directory-level FSEvents on selected roots to refresh changed subtrees.
+Projects with changes are also rescanned whole once saves go quiet, at most hourly,
+in case macOS missed an event.
 Pausing stops the stream but keeps results searchable. Turning off Search this Mac
 also disables retrieval and hides results. Both preserve the database and selected
 locations. Deleting the search model turns off search. Missed events trigger a

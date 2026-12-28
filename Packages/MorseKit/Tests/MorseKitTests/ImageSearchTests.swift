@@ -95,12 +95,12 @@ import Testing
 
     #if os(macOS)
         @Test("Vision can recover screenshot words with the CPU recognizer")
-        func cpuRecognition() throws {
+        func cpuRecognition() async throws {
             try ImageFixture.message.write("message.png", in: store)
             let url = store.url.appending(path: "message.png")
             let source = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
             let pixels = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
-            let words = try FileImage(pixels: pixels).recognizeText(.fast)
+            let words = try await FileImage(pixels: pixels).recognizeText(.fast)
             #expect(words.localizedCaseInsensitiveContains("payment declined"))
         }
 

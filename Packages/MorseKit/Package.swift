@@ -140,7 +140,7 @@ let package = Package(
         .testTarget(
             name: "MorseKitTests",
             dependencies: layered.map { .target(name: $0) } + [
-                "MorseEval", "MorseBenchmarks", "morse-notify", modelCore, chatGPT,
+                "MorseEval", "MorseBenchmarks", "morse-notify", "morse-decide", modelCore, chatGPT,
                 .product(name: "MorseCompanion", package: "MorseShared"),
             ]),
     ]

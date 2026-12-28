@@ -146,19 +146,20 @@ if wants static; then
         run checks-scope ok "" scripts/test-checks-scope.sh
         run ci-mtimes ok "" scripts/test-ci-mtimes.sh
         run ci-rebuild ok "" scripts/test-ci-rebuild.sh
+        run ci-trim-packages ok "" scripts/test-ci-trim-packages.sh
         run dev-launch ok "" scripts/test-dev-launch.sh
         run beta ok "" scripts/test-beta.sh
         run beta-symbols ok "" scripts/test-beta-symbols.sh
     else
-        echo "script tests skipped: boundaries-tests, readme-tests, diagnostics-tests, quality-tests, hunt-tests, guardrails, checks-scope, ci-mtimes, ci-rebuild, dev-launch, beta, beta-symbols"
+        echo "script tests skipped: boundaries-tests, readme-tests, diagnostics-tests, quality-tests, hunt-tests, guardrails, checks-scope, ci-mtimes, ci-rebuild, ci-trim-packages, dev-launch, beta, beta-symbols"
     fi
     for ((i = 0; i < ${#static_pids[@]}; i++)); do
         wait "${static_pids[i]}" || failed+=("${static_names[i]}")
     done
 fi
 # A fresh worktree borrows the package downloads another checkout already has (no network).
-if wants tests || wants build; then scripts/seed-packages.sh >/dev/null; fi
 if wants tests; then
+    scripts/seed-packages.sh tests >/dev/null
     # CI builds from a cache and never reads the index, so it writes none.
     index=""
     [[ $ci == true ]] && index=--disable-index-store

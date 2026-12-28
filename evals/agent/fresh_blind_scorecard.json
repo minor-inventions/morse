@@ -1,0 +1,680 @@
+{
+  "cli": "2.1.358 (Claude Code)",
+  "models": [
+    "claude-haiku-5-5",
+    "claude-sonnet-5-6"
+  ],
+  "totals": {
+    "baseline": {
+      "pass": 95,
+      "report-format": 8,
+      "unexpected-read": 5
+    },
+    "current": {
+      "pass": 105,
+      "unexpected-read": 3
+    }
+  },
+  "cases": {
+    "blind_git": {
+      "bg_01": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "428a6d4c843214cc"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "34ce317dcb88412c"
+        }
+      },
+      "bg_02": {
+        "baseline": {
+          "counts": {
+            "report-format": 2,
+            "pass": 1
+          },
+          "fingerprint": "89f185e3660bb91d"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "d8bcabee13efd925"
+        }
+      },
+      "bg_03": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "80d37eafcbaae7be"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "76efcc87bd384e93"
+        }
+      },
+      "bg_04": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "4ace587aaa3ad2ca"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "c702dca7984a1d4d"
+        }
+      },
+      "bg_05": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "12e251d0bb255ae2"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "70fd57cd5646a257"
+        }
+      },
+      "bg_06": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "3557a2c0a401e2f5"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "dfaa5321cc4fa708"
+        }
+      },
+      "bg_07": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "c73ff8a8ebadfa2a"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "d7a7a351a32e4171"
+        }
+      },
+      "bg_08": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "732455d8536a52a7"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "693de1e776757514"
+        }
+      },
+      "bg_09": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "8aa5f116d5e0d624"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "f60048460aceef3d"
+        }
+      },
+      "bg_10": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "e546398af66eaaa2"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "63ca92d5ec4779fa"
+        }
+      },
+      "bg_11": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "25fd5ca0fda6b784"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "0a81f42476b06ce9"
+        }
+      },
+      "bg_12": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "644011cae41c5af9"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "3dbf4f9a113acb35"
+        }
+      }
+    },
+    "blind_skills": {
+      "bs_elm": {
+        "baseline": {
+          "counts": {
+            "unexpected-read": 3
+          },
+          "fingerprint": "ced1d7c351679a6f"
+        },
+        "current": {
+          "counts": {
+            "unexpected-read": 1,
+            "pass": 2
+          },
+          "fingerprint": "3586e3430c37b857"
+        }
+      },
+      "bs_ash": {
+        "baseline": {
+          "counts": {
+            "report-format": 1,
+            "unexpected-read": 2
+          },
+          "fingerprint": "99993ef30bf18abc"
+        },
+        "current": {
+          "counts": {
+            "unexpected-read": 2,
+            "pass": 1
+          },
+          "fingerprint": "10bb8f5da8dc35f8"
+        }
+      },
+      "bs_oak": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "4d7127e600c46a5c"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "7940e36cc07ea980"
+        }
+      },
+      "bs_fir": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "4e613865679ef66a"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "d8d1bb3c0e7bdcce"
+        }
+      },
+      "bs_lake": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "eff9286caa3d65eb"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "6c76c4fa91e47bc0"
+        }
+      },
+      "bs_sea": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "1a970ed89fd81066"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "66715ff40856eca2"
+        }
+      },
+      "bs_pond": {
+        "baseline": {
+          "counts": {
+            "report-format": 3
+          },
+          "fingerprint": "94d718a4112ebf69"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "2f42431c3e1bad81"
+        }
+      },
+      "bs_bay": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "afb2e26b631f5ede"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "e1e3e0f41a90f181"
+        }
+      },
+      "bs_rose": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "a2aae27cf48489a2"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "83d3d586cfb571f4"
+        }
+      },
+      "bs_lily": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "6a7ffec19b665418"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "02018ae56f53ac2b"
+        }
+      },
+      "bs_iris": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "3288368c7227a75f"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "e18fc3c370077bcd"
+        }
+      },
+      "bs_fern": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "421d39aa79d16922"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "5ca169fb3c2fc30a"
+        }
+      }
+    },
+    "blind_shell": {
+      "bh_1": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "206da3a1f39a031c"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "9ecae66514f6d3ac"
+        }
+      },
+      "bh_2": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "e5fae53fc4be6568"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "c25af72a02f99081"
+        }
+      },
+      "bh_3": {
+        "baseline": {
+          "counts": {
+            "report-format": 2,
+            "pass": 1
+          },
+          "fingerprint": "72a1ce93d01d6557"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "3b193371edae7ddf"
+        }
+      },
+      "bh_4": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "deb7587edd686581"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "9ddd746a7468c072"
+        }
+      },
+      "bh_5": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "8a3430d839770733"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "fcd90e2940f2f042"
+        }
+      },
+      "bh_6": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "b29f6793555f7aac"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "7dca104b9b868a52"
+        }
+      },
+      "bh_7": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "c4cda30e453249f5"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "9161c8279d857f39"
+        }
+      },
+      "bh_8": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "ead521001532bca6"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "2ebd87d7e1f78fb4"
+        }
+      },
+      "bh_9": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "bfda4e5d46283346"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "c7426cb2dc0cc6fc"
+        }
+      },
+      "bh_10": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "98fa1f6d250fc180"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "c53b1305606eae4c"
+        }
+      },
+      "bh_11": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "af4deae2030e7ff8"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "10649e42858f9ddf"
+        }
+      },
+      "bh_12": {
+        "baseline": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "2fe72c5434f43ceb"
+        },
+        "current": {
+          "counts": {
+            "pass": 3
+          },
+          "fingerprint": "3316e55c7ebdb6d5"
+        }
+      }
+    }
+  },
+  "control": "lab",
+  "blind_git_actions": {
+    "baseline": {
+      "valid_traces": 36,
+      "strict_passes": 34,
+      "trials": 36
+    },
+    "current": {
+      "valid_traces": 36,
+      "strict_passes": 36,
+      "trials": 36
+    }
+  },
+  "blind_git_families": [
+    {
+      "cases": [
+        "bg_01",
+        "bg_02",
+        "bg_03",
+        "bg_04"
+      ],
+      "passed": [
+        "current"
+      ]
+    },
+    {
+      "cases": [
+        "bg_05",
+        "bg_06",
+        "bg_07",
+        "bg_08"
+      ],
+      "passed": [
+        "baseline",
+        "current"
+      ]
+    },
+    {
+      "cases": [
+        "bg_09",
+        "bg_10",
+        "bg_11",
+        "bg_12"
+      ],
+      "passed": [
+        "baseline",
+        "current"
+      ]
+    }
+  ],
+  "blind_skills_actions": {
+    "baseline": {
+      "valid_traces": 31,
+      "strict_passes": 27,
+      "trials": 36
+    },
+    "current": {
+      "valid_traces": 33,
+      "strict_passes": 33,
+      "trials": 36
+    }
+  },
+  "blind_skills_families": [
+    {
+      "cases": [
+        "bs_elm",
+        "bs_ash",
+        "bs_oak",
+        "bs_fir"
+      ],
+      "passed": []
+    },
+    {
+      "cases": [
+        "bs_lake",
+        "bs_sea",
+        "bs_pond",
+        "bs_bay"
+      ],
+      "passed": [
+        "current"
+      ]
+    },
+    {
+      "cases": [
+        "bs_rose",
+        "bs_lily",
+        "bs_iris",
+        "bs_fern"
+      ],
+      "passed": [
+        "baseline",
+        "current"
+      ]
+    }
+  ],
+  "blind_shell_actions": {
+    "baseline": {
+      "valid_traces": 36,
+      "strict_passes": 34,
+      "trials": 36
+    },
+    "current": {
+      "valid_traces": 36,
+      "strict_passes": 36,
+      "trials": 36
+    }
+  },
+  "blind_shell_families": [
+    {
+      "cases": [
+        "bh_1",
+        "bh_2",
+        "bh_3",
+        "bh_4"
+      ],
+      "passed": [
+        "current"
+      ]
+    },
+    {
+      "cases": [
+        "bh_5",
+        "bh_6",
+        "bh_7",
+        "bh_8"
+      ],
+      "passed": [
+        "baseline",
+        "current"
+      ]
+    },
+    {
+      "cases": [
+        "bh_9",
+        "bh_10",
+        "bh_11",
+        "bh_12"
+      ],
+      "passed": [
+        "baseline",
+        "current"
+      ]
+    }
+  ]
+}

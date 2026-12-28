@@ -1,5 +1,4 @@
 import AppKit
-import MorseAudio
 import MorseDo
 import MorseKeys
 import MorseShell
@@ -18,11 +17,8 @@ extension AppModel {
             DistributedNotificationCenter.default().addObserver(
                 forName: .init("fyi.savi.morse.live-test.feed"), object: nil, queue: .main
             ) { [weak self] note in
-                guard let parts = (note.object as? String)?.split(separator: "|"), let path = parts.first else {
-                    return
-                }
-                let gain = parts.count > 1 ? Float(parts[1]) ?? 1 : 1
-                MainActor.assumeIsolated { self?.liveTestFeed = (URL(fileURLWithPath: String(path)), gain) }
+                let feed = note.object as? String
+                MainActor.assumeIsolated { self?.liveTestAudio.receive(feed) }
             }
             // `just do-suite`: each task starts with nothing said before it. Only with history off,
             // so nothing saved is ever cleared. "alone": it works in a made-up app, so nothing else opens.
@@ -50,13 +46,6 @@ extension AppModel {
             func installedApps() async -> [InstalledApp] { [] }
             func launch(_ app: URL) async throws { throw Self.refusal }
             func openClaudeCode(in app: URL) async throws { throw Self.refusal }
-        }
-
-        /// The recording named for the next listen, once: dictation's or Do it's.
-        func takeLiveTestFeed() -> (any AudioSource)? {
-            guard let feed = liveTestFeed else { return nil }
-            liveTestFeed = nil
-            return try? PlayedAudio(contentsOf: feed.url, gain: feed.gain)
         }
     #endif
 

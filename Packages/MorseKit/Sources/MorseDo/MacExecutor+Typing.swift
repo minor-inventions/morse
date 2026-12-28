@@ -48,12 +48,11 @@ extension MacExecutor {
             if verify, try await !controls.readyForTyping(number, in: observation) {
                 throw StepRefusal("#\(number) must be empty and focused. Look again before typing.")
             }
-            let pid = try await keys(observation)
             if !selected {
-                try GatedExecutor.stillWanted()
+                let pid = try await checkedKeys(number, observation, requireSelection: false)
                 try await input.press(KeyChord([.command], "a"), pid: pid)
             }
-            try GatedExecutor.stillWanted()
+            let pid = try await checkedKeys(number, observation, requireSelection: filled)
             try await input.type(text, pid: pid)
             if verify { try await verifyTyping(text, number, observation) }
             return "typed \(text.count) characters into #\(number)"
@@ -65,6 +64,17 @@ extension MacExecutor {
                 : "the focus or selection already changed in #\(number)"
             throw StepRefusal("\(refusal.reason) (\(landed))", inputPosted: true, selectionOnly: !unconfirmed)
         }
+    }
+
+    // A shortcut can change focus, and a successful selection request can leave only a caret.
+    private func checkedKeys(_ number: Int, _ observation: Sight, requireSelection: Bool) async throws -> Int32 {
+        let pid = try await keys(observation)
+        try GatedExecutor.stillWanted()
+        guard try controls.canType(number, in: observation, requireSelection: requireSelection) else {
+            throw StepRefusal("Can't confirm the field, its text or selection. Look again before typing.")
+        }
+        try GatedExecutor.stillWanted()
+        return pid
     }
 
     /// A posted keystroke can take a moment to appear. Retry the read only, never the input.

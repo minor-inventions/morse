@@ -30,6 +30,9 @@ private final class Form: InputDriver, ControlActing, TargetReader {
         writes.withLock { $0.append(n) }
         if n != drop { values.withLock { $0[n, default: ""] += text } }
     }
+    func canType(_ number: Int, in observation: Sight, requireSelection: Bool) throws -> Bool {
+        !loseFocus.withLock { $0 } && focused.withLock { $0 } == number && values.withLock { $0[number] == nil }
+    }
     func readyForTyping(_ number: Int, in observation: Sight) async throws -> Bool {
         !loseFocus.withLock { $0 } && focused.withLock { $0 } == number && values.withLock { $0[number] == nil }
     }

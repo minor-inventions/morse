@@ -68,6 +68,50 @@ struct TotalsFileTests {
         #expect(loaded.days[0].apps.isEmpty)
     }
 
+    @Test("A missing file permits backfill and a later session reads the saved counts")
+    func missingCounts() throws {
+        var session = TotalsFile.Session(file)
+        let missing = try session.load()
+        #expect(missing == nil)
+        var totals = DailyTotals()
+        totals.add(said("one two", app: nil), at: now, calendar: calendar)
+        try session.save(totals)
+        var reopened = TotalsFile.Session(file)
+        let saved = try reopened.load()
+        #expect(saved == totals)
+    }
+
+    @Test("An unreadable file survives both new counts and empty syncs until explicit erasure")
+    func protectCounts() throws {
+        try file.save(DailyTotals())
+        let original = Data("invalid counts".utf8)
+        try original.write(to: file.url)
+        var session = TotalsFile.Session(file)
+        #expect(throws: DecodingError.self) { try session.load() }
+        var totals = DailyTotals()
+        totals.add(said("one two", app: nil), at: now, calendar: calendar)
+        try session.save(totals)
+        try session.save(DailyTotals())
+        #expect(try Data(contentsOf: file.url) == original)
+        try session.clear()
+        #expect(!FileManager.default.fileExists(atPath: file.url.path))
+        try session.save(totals)
+        #expect(file.load() == totals)
+    }
+
+    @Test("A read error still protects the file when access returns")
+    func readFailure() throws {
+        try FileManager.default.createDirectory(at: file.url, withIntermediateDirectories: true)
+        var session = TotalsFile.Session(file)
+        #expect(throws: (any Error).self) { try session.load() }
+        try FileManager.default.removeItem(at: file.url)
+        var original = DailyTotals()
+        original.add(said("one two", app: nil), at: now, calendar: calendar)
+        try file.save(original)
+        try session.save(DailyTotals())
+        #expect(file.load() == original)
+    }
+
     @Test("Clearing deletes the file; already gone is fine")
     func clear() throws {
         var totals = DailyTotals()

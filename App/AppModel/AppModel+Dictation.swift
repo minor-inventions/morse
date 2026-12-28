@@ -30,7 +30,7 @@ extension AppModel: DictationHost {
         if doing.visible && !chatOpen { doing.yield() }
         announceStart()
         #if DEBUG || LIVE_TEST
-            return takeLiveTestFeed()
+            return liveTestAudio.dictationSource()
         #else
             return nil
         #endif

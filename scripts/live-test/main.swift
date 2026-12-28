@@ -75,7 +75,7 @@ while let argument = arguments.next() {
         let last = said.split(whereSeparator: \.isWhitespace).last ?? ""
         sentences = [(said, last.lowercased().trimmingCharacters(in: .punctuationCharacters))]
     case "--app": targetName = arguments.next() ?? targetName
-    case "--open": openPath = arguments.next().map { URL(fileURLWithPath: $0).path }
+    case "--open": openPath = requiredOpenPath(arguments.next())
     case "--cleanup": cleanup = true
     case "--idle": idleSeconds = Int(arguments.next() ?? "") ?? 60
     case "--pause": pauseSeconds = Int(arguments.next() ?? "") ?? 95
@@ -140,7 +140,7 @@ if cleanup, let holder = secureInputHolder() {
 }
 quit(AppUnderTest.process)
 let launched = Date()
-shell("/usr/bin/open", ["--env", "MORSE_LIVE_TEST=1", app])
+shell("/usr/bin/open", AppUnderTest.audioEnvironment(speakers: speakers) + [app])
 
 /// Morse's log lines since `since` that contain `text`. Names and milliseconds only, never dictated text.
 func morseLog(containing text: String, since: Date) -> [String] {
