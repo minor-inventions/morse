@@ -43,10 +43,10 @@ final class NotchPanel {
     func place(_ housing: PillHousing) {
         let rests = face(on: housing) == .resting && !housing.out
         if rests { hide() } else { closing?.cancel() }
+        // On screen before he changes: what changes in a hidden window is just there, not sliding out.
+        if !rests, !window.isVisible { window.orderFrontRegardless() }
         prepare(housing)
-        guard !rests else { return }
-        isShown = true
-        if !window.isVisible { window.orderFrontRegardless() }
+        if !rests { isShown = true }
     }
 
     /// Lets it shrink back into the camera, then takes the window away.
