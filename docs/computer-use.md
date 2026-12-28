@@ -86,6 +86,23 @@ saved planner turn in the typed sample. Broader gains remain unmeasured.
   with `--typed --decider off` for desktop runs. Keep the 210-scenario
   target separate from Swift test method counts.
 
+### Verification of numbered controls
+
+For plain `type #N` and binary checkbox `press #N`, Morse checks the original
+Accessibility handle locally. A readable wrong value contradicts the edit.
+A missing, moved, renamed or secure target leaves it unknown. A checkbox
+press requests a toggle from the observed state. Mixed states and stale
+baselines block the press. A possibly delivered edit blocks further planning
+and completion in that run. A definitive refusal to set text can still use
+keys after a fresh focus, selection and contents check.
+
+[ControlEffectTests](../Packages/MorseKit/Tests/MorseKitTests/ControlEffectTests.swift)
+confirmed four of six successful synthetic writes. Two stayed unknown, a
+renamed checkbox and a field that stopped answering. The fixture deliberately
+includes those failures and does not estimate a live success rate.
+Coordinate clicks, free typing and keys that insert tabs or returns have
+different effects and are outside this check.
+
 ### Phase 2 decisions
 
 The existing [reply guard](../Packages/MorseKit/Sources/MorseDo/CommandStream.swift)

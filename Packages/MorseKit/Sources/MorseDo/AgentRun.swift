@@ -151,6 +151,9 @@ public struct AgentRun: Sendable {
             state.record(.observe, took: took) { [turn] in .observed(observation, turn: turn, at: $0, took: took) }
             let executor = self.executor
             Task { await executor.prepare(observation) }
+            if state.uncheckedWrite {
+                return .asked("I couldn’t verify the change. Can you check the control before continuing?", choices: [])
+            }
             if byName {
                 byName = false
                 switch try await state.pressNamed(said, on: observation) {
@@ -186,6 +189,11 @@ public struct AgentRun: Sendable {
                 state.session = replies?.paused == true ? nil : planner.openSession()
             }
             state.record(.reply) { [turn] in .replyEnded(turn: turn, at: $0) }
+            if state.uncheckedWrite {
+                // Allow the settling observation even when the write used the final turn.
+                turn -= 1
+                continue
+            }
             let tally = reply.tally
             let noLinesAfterSteps = reply.cut == nil && tally.lines == 0 && state.performed > 0
             let implicit = !executor.reachesBehind && noLinesAfterSteps && tally.text > 0
@@ -243,6 +251,7 @@ public struct AgentRun: Sendable {
         var typing = TypingHistory()
         /// A reply took longer than the planner's `patience`: the ones after it may take as long as they need.
         var waits = false
+        var uncheckedWrite = false
         var expecting: Expectation?  // A held `done … when "words"` (`AgentRun+Expect`).
         /// The planner read calendar events or opened Gmail: the trace leaves its words out.
         var mailOrCalendarRead = false
@@ -320,7 +329,12 @@ public struct AgentRun: Sendable {
                     remember(PlannerPrompt.step(text, command, observation, run.executor) + readout)
                     if run.executor.isLive, case .open(let target) = command { await run.observer.follow(target) }
                 } catch let refusal as StepRefusal {
-                    if refusal.inputPosted { interruption.record(command, uncertain: true) }
+                    if refusal.inputPosted {
+                        interruption.record(command, uncertain: true)
+                        if !refusal.selectionOnly {
+                            stopAfterWrite(command, on: observation)
+                        }
+                    }
                     marks(gate, verb: command.verb)
                     typing.refused(command, on: observation, turn: turn, refusal: refusal)
                     record(.refused, verb: command.verb) { .refused(command, line: text, refusal, at: $0) }
