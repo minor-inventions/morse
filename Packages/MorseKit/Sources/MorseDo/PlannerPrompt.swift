@@ -199,7 +199,7 @@ public enum PlannerPrompt {
         option, shift, fn.
         """
 
-    /// This turn's text: the apps here, the task, the steps so far and the current screen.
+    /// This turn's text: the apps here, the task, the current screen and the steps so far.
     /// `reachesBehind`: keys and typing reach the app worked in even when another is in front.
     public static func turn(
         task: String, observation: Sight, steps: [String], reachesBehind: Bool = false, apps: [String] = []
@@ -209,15 +209,6 @@ public enum PlannerPrompt {
         let note = AppNames.note(apps)
         var lines = note.isEmpty ? [] : [note, ""]
         lines += ["Task: \(task)", ""]
-        // History usually grows by appending. Keep its unchanged part ahead of the
-        // current screen, whose first control can change on every navigation.
-        if steps.isEmpty {
-            lines.append("No steps taken yet.")
-        } else {
-            lines.append("Past steps, oldest first (numbers may have changed):")
-            lines += steps
-        }
-        lines.append("")
         if let geometry = observation.geometry {
             let size = "\(Int(geometry.pixels.width))×\(Int(geometry.pixels.height))"
             lines.append("The picture is the whole display, \(size) pixels.")
@@ -265,7 +256,13 @@ public enum PlannerPrompt {
                 lines.append(describe(control, observation.geometry))
             }
         }
-        if !steps.isEmpty {
+        // Keep the full controls prefix reusable when history grows on the same screen.
+        lines.append("")
+        if steps.isEmpty {
+            lines.append("No steps taken yet.")
+        } else {
+            lines.append("Past steps, oldest first (numbers may have changed):")
+            lines += steps
             lines.append(
                 """
 

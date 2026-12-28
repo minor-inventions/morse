@@ -52,7 +52,7 @@ import Testing
         #expect(lines.contains("No steps taken yet."))
     }
 
-    @Test("Navigation preserves the history prefix and distinguishes old targets from current controls")
+    @Test("Growing history preserves the screen prefix and keeps old targets separate")
     func historyPrefix() throws {
         let steps = [
             #"turn 1: press #2 (target "Back")"#,
@@ -65,9 +65,14 @@ import Testing
                 app: "Orders",
                 controls: [AppControl(number: 2, role: "button", label: "Save", value: nil, frame: .zero)]),
             steps: steps + ["turn 3: open Orders"])
-        let history = steps.joined(separator: "\n")
-        let end = try #require(first.range(of: history)?.upperBound)
-        #expect(next.hasPrefix(first[..<end] + "\nturn 3: open Orders"))
+        let initial = PlannerPrompt.turn(task: "Find the order", observation: AgentFixtures.observation, steps: [])
+        let prefix = try #require(initial.range(of: "No steps taken yet."))
+        #expect(first.hasPrefix(initial[..<prefix.lowerBound]))
+        let more = PlannerPrompt.turn(
+            task: "Find the order", observation: AgentFixtures.observation, steps: steps + ["turn 3: wait"])
+        let end = try #require(first.range(of: steps.joined(separator: "\n"))?.upperBound)
+        #expect(more.hasPrefix(first[..<end] + "\nturn 3: wait"))
+        #expect(next.contains(steps.joined(separator: "\n")))
         #expect(next.contains("Current controls:\n#2 button \"Save\""))
         #expect(!next.contains("picture pixels"))
     }
