@@ -67,6 +67,14 @@ package struct OpenRouterCatalog: Sendable {
         return try await currentRoute(id, for: operation)
     }
 
+    /// Fetch what a cleanup will need while the user talks. Cancelling stops the requests.
+    /// `load` never waits for this, so a stuck one can't hold up a real lookup.
+    func prefetchForCleanup() async {
+        async let catalog: Void = chat.prefetch()
+        async let privacy: Void = policy.prefetch()
+        _ = await (catalog, privacy)
+    }
+
     /// Preparing a take is the only chance to wait for metadata. A refresh or
     /// expiry during the backup race fails closed without starting another GET.
     func currentRoute(_ id: String, for operation: ProviderModel.Operation) async throws -> Route {
@@ -87,6 +95,7 @@ package struct OpenRouterCatalog: Sendable {
         let url: URL
         var cached: (at: ContinuousClock.Instant, rows: [Row])?
         var loading: Task<Void, any Error>?
+        private var loads = 0
 
         init(_ http: any HTTP, _ path: String, output: String? = nil) {
             self.http = http
@@ -104,6 +113,7 @@ package struct OpenRouterCatalog: Sendable {
             if let loading { return try await waitForSharedModelWork(loading) }
             if !refresh, (try? current()) != nil { return }
             cached = nil
+            loads += 1
             let request = Task {
                 defer { loading = nil }
                 let rows = try await fetch()
@@ -111,6 +121,14 @@ package struct OpenRouterCatalog: Sendable {
             }
             loading = request
             return try await waitForSharedModelWork(request)
+        }
+
+        /// Kept only if no load began meanwhile: its answer, or its failure, is the newer one.
+        func prefetch() async {
+            guard loading == nil, (try? current()) == nil else { return }
+            let before = loads
+            guard let rows = try? await fetch(), !Task.isCancelled, loads == before else { return }
+            cached = (.now, rows)
         }
 
         private func fetch() async throws -> [Row] {
