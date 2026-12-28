@@ -36,7 +36,8 @@ nonisolated struct NotchForm: Equatable, Sendable {
         /// A line or two under the camera, on black, with glass below them.
         func words(_ width: CGFloat, _ height: CGFloat) -> NotchForm {
             NotchForm(
-                width: width, height: top + height + 34, corner: 31, solid: top + height, floor: LitLens.floor,
+                width: width, height: top + height + 34, corner: Look.Radius.xl, solid: top + height,
+                floor: LitLens.floor,
                 bend: LitLens.bend, shoulder: 10)
         }
         switch face {
@@ -54,7 +55,8 @@ nonisolated struct NotchForm: Equatable, Sendable {
                 shoulder: housing.shoulder)
         case .listening, .handsFree, .pasted, .assistant(.listening("")):
             self.init(
-                width: strip, height: top + 30, corner: 27, solid: top - 1, floor: LitLens.floor, bend: LitLens.bend,
+                width: strip, height: top + 30, corner: Look.Radius.xl, solid: top - 1, floor: LitLens.floor,
+                bend: LitLens.bend,
                 shoulder: 9)
         case .offer where agents > 0: self = words(max(strip, Self.agentsWidth), CGFloat(agents) * Self.agentLine)
         case .offer, .working, .cleaning: self = words(strip, 20)
