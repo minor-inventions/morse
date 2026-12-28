@@ -99,6 +99,8 @@ public struct AgentRun: Sendable {
             }
             return try await state.navigate(shortcut)
         }
+        // Screen reviews disable action shortcuts, but can still answer a read-only question.
+        if quick || executor.answersOnly, let ending = try await state.checkboxAnswer() { return ending }
         if quick, let ending = try await shortcut(&state) { return ending }
         guard let planner else { return try await state.localPress() }
         state.session = (planner as? any SessionPlanner)?.openSession()
@@ -177,6 +179,7 @@ public struct AgentRun: Sendable {
                 // An earlier step alone cannot satisfy a later request.
                 (state.performed, state.memo.talked) = (0, false)
             }
+            state.firstRequest = turn == 1 && !resumed && corrections.isEmpty && state.steps.isEmpty
             replies?.beginPlanning()
             let request = try await state.request(
                 observation, planner: planner, corrections: corrections, lookingUp: &lookedUp)
@@ -254,6 +257,7 @@ public struct AgentRun: Sendable {
         var typing = TypingHistory()
         /// A reply took longer than the planner's `patience`: the ones after it may take as long as they need.
         var waits = false
+        var firstRequest = false
         var uncheckedWrite = false
         var expecting: Expectation?  // A held `done … when "words"` (`AgentRun+Expect`).
         /// The planner read calendar events or opened Gmail: the trace leaves its words out.
@@ -313,11 +317,17 @@ public struct AgentRun: Sendable {
                     if RunReplies.current?.finishIfEmpty() == false { return .lookAgain }
                     return .asked(question, [])
                 }
+                let edit = firstRequest && tally.lines == 1 ? singleEdit(command, on: observation) : .plan
+                if case .clarify = edit {
+                    guard RunReplies.current?.finishIfEmpty() != false else { return .lookAgain }
+                    return .asked("Can you confirm the field and the text to enter?", [])
+                }
                 // Its words and the next picture's mail stay out of the trace.
                 if case .open(.gmail) = command { mailOrCalendarRead = true }
                 let starting = clock.now
                 // The gate, when there is one, says how long it and its countdown held the step.
                 let gate = GateClock()
+                let verified: Bool
                 do {
                     let (effect, readout) = try await run.reading(command, on: observation, tally: tally, gate: gate)
                     typing.ran(command, on: observation, turn: turn, effect: effect)
@@ -329,9 +339,8 @@ public struct AgentRun: Sendable {
                         .ran(command, line: text, effect: effect, at: $0)
                     }
                     interruption.record(command)
-                    if run.executor.isLive, run.executor.verifies(command, on: observation) {
-                        RunReplies.current?.verified(command)
-                    }
+                    verified = run.executor.isLive && run.executor.verifies(command, on: observation)
+                    if verified { RunReplies.current?.verified(command) }
                     remember(PlannerPrompt.step(text, command, observation, run.executor) + readout)
                     if run.executor.isLive, case .open(let target) = command { await run.observer.follow(target) }
                 } catch let refusal as StepRefusal {
@@ -357,6 +366,9 @@ public struct AgentRun: Sendable {
                 tally.performed += 1
                 tally.navigation = step
                 tally.ran(command, by: run.executor, on: observation)
+                if verified, case .check(let field, let value) = edit {
+                    return try await completedEdit(field, text: value, on: observation)
+                }
                 if case .done(let summary) = command { return .finished(summary) }
                 if case .ask(let question, let choices) = command { return .asked(question, choices) }
                 return .next
