@@ -1,3 +1,4 @@
+import MorseCompanion
 import MorseCore
 import MorseShell
 import SwiftUI
@@ -61,6 +62,7 @@ private struct Strip: View {
                 // Always one line: the chat has the whole of a failure.
                 .lineLimit(1)
                 .contentTransition(.opacity)
+            PillCompanion(expression: expression)
         }
         .padding(.horizontal, AssistInset.text)
         .padding(.vertical, Look.Space.x8)
@@ -73,18 +75,20 @@ private struct Strip: View {
     @ViewBuilder private var leading: some View {
         switch lead {
         case .listening:
-            HStack(spacing: Look.Space.x4) {
-                Wave()
-                PillCompanion(expression: .listening)
-            }
-        case .working:
-            HStack(spacing: Look.Space.x4) {
-                WorkingDots()
-                PillCompanion(expression: .thinking)
-            }
+            Wave()
+        case .working: WorkingDots()
         case .done: PillBadge(badge: .done)
         case .failed: PillBadge(badge: .failed)
         case .stopped: PillBadge(badge: .stopped)
+        }
+    }
+
+    private var expression: CompanionExpression {
+        switch lead {
+        case .listening: .listening
+        case .working: .thinking
+        case .done: .landed
+        case .failed, .stopped: .rest
         }
     }
 
@@ -103,19 +107,16 @@ private struct Caption: View {
     let words: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Look.Space.x2) {
-            HStack(spacing: AssistInset.gap) {
-                HStack(spacing: Look.Space.x4) {
-                    WorkingDots()
-                    PillCompanion(expression: .thinking)
-                }
+        HStack(spacing: AssistInset.gap) {
+            WorkingDots()
+            VStack(alignment: .leading, spacing: Look.Space.x2) {
                 Text(step).font(Look.bodyMedium).lineLimit(1)
+                Text(words)
+                    .font(Look.callout)
+                    .foregroundStyle(Look.capsuleInk.opacity(0.72))
+                    .lineLimit(1)
             }
-            Text(words)
-                .font(Look.callout)
-                .foregroundStyle(Look.capsuleInk.opacity(0.72))
-                .lineLimit(1)
-                .padding(.leading, AssistInset.underHead)
+            PillCompanion(expression: .thinking)
         }
         .padding(.horizontal, AssistInset.text)
         .padding(.vertical, Look.Space.x8)
@@ -251,8 +252,6 @@ private enum AssistInset {
     static let text: CGFloat = 14
     /// Between the lead mark and the words.
     static let gap: CGFloat = 9
-    /// The caption lines up with the step's words: his dots, the head and the gaps.
-    static let underHead: CGFloat = WorkingDots.width + Look.Space.x4 + 14.5 + gap
     /// Same height for the action and its round cancel button.
     static let button: CGFloat = 28
 }

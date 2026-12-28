@@ -60,11 +60,11 @@ struct DesktopCompanion: View {
 
     var body: some View {
         HStack(spacing: Look.Space.x4) {
-            // His dot, or what it has become. While he works the bars beside him are it.
+            // His dot, or what it has become. With words, `MorseRow` puts it on their other side.
             switch state {
-            case .asleep, .awake: MorseDot(waiting: waiting, size: height / 2).opacity(small && !solid ? 0.6 : 1)
+            case .asleep: MorseDot(waiting: waiting, size: height / 2).opacity(small && !solid ? 0.6 : 1)
             case .inserted: Image(systemName: "checkmark").font(Look.bodyMedium)
-            case .processing: EmptyView()
+            case .awake, .processing: EmptyView()
             }
             KeyframeAnimator(initialValue: CGFloat(1), trigger: pops) { pop in
                 Hello(greets: greets, reduced: reduced ?? reduceMotion) { beat in
@@ -108,8 +108,7 @@ struct DesktopCompanion: View {
         switch state {
         case .asleep: small ? Look.Voice.resting : Look.Voice.notice
         case .inserted: CGSize(width: 76, height: 35)
-        case .awake: CGSize(width: Look.dotSize + Look.Space.x4 + 22, height: 16)
-        case .processing: CGSize(width: 22, height: 16)
+        case .awake, .processing: CGSize(width: 22, height: 16)
         }
     }
 }

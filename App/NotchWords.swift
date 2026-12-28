@@ -182,10 +182,14 @@ extension AgentsList {
 
         var body: some View {
             SwiftUI.Button(action: model.click) {
-                AgentsList(model: model, ink: Look.capsuleInk)
-                    .padding(.vertical, Look.Space.x8)
-                    .frame(width: NotchForm.agentsWidth)
-                    .contentShape(Rectangle())
+                HStack(spacing: 0) {
+                    MorseDot(waiting: true)
+                    AgentsList(model: model, ink: Look.capsuleInk).frame(width: NotchForm.agentsWidth)
+                    DesktopCompanion(state: .awake, reduced: model.reduceOverride, greets: true)
+                }
+                .padding(.horizontal, Look.Space.x16)
+                .padding(.vertical, Look.Space.x8)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }

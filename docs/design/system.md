@@ -179,7 +179,9 @@ what Morse is doing, even with the sound off.
 ### Morse's dot
 
 Morse is a dash with one dot on his left. They're one character: never draw him without it
-(`App/MorseDot.swift`). In the notch the camera sits between them, in the pill 4 pt. In both:
+(`App/MorseDot.swift`). The dot is always on the left and he's always on the
+right. The camera sits between them in the notch, 4 pt in the resting pill, and any words go between them
+(`MorseRow`), never after him. A cancel or dismiss button goes before the dot. In both:
 
 - At rest and ready he has his one dot. While he works it's dot, dash, dot. A voice's bars, a check or a badge
   take its place, never sit beside it.

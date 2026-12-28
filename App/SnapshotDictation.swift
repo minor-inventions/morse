@@ -70,6 +70,20 @@
             if m.stage.hovering || m.drawn != Look.Voice.resting {
                 Log.make("snapshots").error("snapshot failed for hover exit")
             }
+            // Out again before the pill has opened: it must not keep the open size.
+            for stay in [16, 60, 110, 180, 300] {
+                pill.snapshotPointer = center
+                pill.sampleSnapshotPointer()
+                try? await Task.sleep(for: .milliseconds(stay))
+                pill.snapshotPointer = outside
+                pill.sampleSnapshotPointer()
+                try? await Task.sleep(for: .milliseconds(600))
+                if m.stage.hovering || m.drawn != Look.Voice.resting {
+                    Log.make("snapshots").error("snapshot failed for a \(stay, privacy: .public) ms hover")
+                }
+            }
+            save(panel, "pill-dictation-brief-hover" + look)
+            pill.snapshotPointer = nil
             m.opensChat = opensChat
             await capture("hold", .listening)
             click(Look.Voice.listening.width / 2 - ComposeInset.height / 2, ComposeInset.height / 2)
@@ -89,12 +103,12 @@
             m.dismiss = { dismissals += 1 }
             await capture("app-change", .problem(.pasteAppChanged))
             await capture("transcription", .problem(.transcribeFailed))
-            click(m.drawn.width / 2 - 24, m.drawn.height / 2)
+            click(-m.drawn.width / 2 + 24, m.drawn.height / 2)
             await capture("partial", .problem(.micInterrupted(copied: true)))
             await capture("disconnected", .problem(.micInterrupted(copied: false)))
             await capture("access", .problem(.pasteNotAllowed))
             await capture("private", .problem(.privatePasteNotAllowed))
-            click(-m.drawn.width / 2 + 92, 26)
+            click(-m.drawn.width / 2 + 120, 26)
             if fixes != 1 || dismissals != 1 {
                 Log.make("snapshots").error(
                     "snapshot failed for recovery controls, fixes \(fixes), dismissals \(dismissals)")

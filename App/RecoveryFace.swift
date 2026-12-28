@@ -22,8 +22,12 @@ struct RecoveryFace: View {
         let notice = PillRecovery(problem, hold: model.holdKey, tap: model.key)
         let guided = notice.action != nil
         HStack(alignment: guided ? .top : .center, spacing: Look.Space.x12) {
-            DesktopCompanion(state: .awake, reduced: model.reduceOverride)
-                .padding(.top, guided ? Look.Space.x4 : 0)
+            Button(action: model.dismiss) {
+                Image(systemName: "xmark").font(Look.callout)
+                    .frame(width: 24, height: 24).contentShape(Circle())
+            }
+            .accessibilityLabel("Dismiss")
+            MorseDot().frame(height: 24)
             VStack(alignment: .leading, spacing: Look.Space.x4) {
                 Text(verbatim: notice.title).font(Look.readingMedium).lineLimit(2)
                 if let detail = notice.detail {
@@ -45,16 +49,12 @@ struct RecoveryFace: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             if notice.pasteHint { PasteKey() }
-            Button(action: model.dismiss) {
-                Image(systemName: "xmark").font(Look.callout)
-                    .frame(width: 24, height: 24).contentShape(Circle())
-            }
-            .accessibilityLabel("Dismiss")
+            DesktopCompanion(state: .awake, reduced: model.reduceOverride).frame(height: 24)
         }
         .buttonStyle(.plain)
         .foregroundStyle(Look.capsuleInk)
-        .padding(.leading, Look.Space.x16)
-        .padding(.trailing, Look.Space.x12)
+        .padding(.leading, Look.Space.x12)
+        .padding(.trailing, Look.Space.x16)
         .padding(.vertical, guided ? Look.Space.x12 : Look.Space.x8)
         .frame(minHeight: 42)
         .fixedSize(horizontal: false, vertical: true)

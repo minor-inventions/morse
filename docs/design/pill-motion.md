@@ -58,7 +58,9 @@ fed the pointer straight from `PillPanel`, past SwiftUI). SwiftUI hands over eac
 task running or a held pill costs next to no CPU. Only the glass and the bars read the levels, not the
 whole pill or notch.
 
-Recovery keeps the face on the left and grows upward. A clipboard fallback needs
+As the pill opens under the pointer, Morse and his dot part from the middle to let the words in.
+
+Recovery has ✕ and the dot on the left and Morse on the right, and grows upward. A clipboard fallback needs
 only the ⌘V hint. A failed transcription shows the configured shortcut. Permission
 and model problems include a settings action under the explanation. The notch
 retains its compact inline controls.

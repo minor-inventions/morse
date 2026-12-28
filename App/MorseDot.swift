@@ -49,3 +49,25 @@ struct WorkingDots: View {
         .accessibilityHidden(true)
     }
 }
+
+/// Morse with something to say: his dot on the left, the words, and him on the right, as around the camera.
+struct MorseRow<Words: View>: View {
+    /// He opened under the pointer: the two part from the middle to let the words in, and he reacts.
+    var opens = false
+    var spacing = Look.Space.x8
+    let model: PillPanel.Model
+    @ViewBuilder let words: Words
+    @State private var apart = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let reduced = model.reduceOverride ?? reduceMotion
+        let start: CGFloat = opens && !apart && !reduced ? 40 : 0
+        HStack(spacing: spacing) {
+            MorseDot().offset(x: start)
+            words
+            DesktopCompanion(state: .awake, reduced: model.reduceOverride, greets: opens).offset(x: -start)
+        }
+        .onAppear { withAnimation(model.motion.shape?.animation) { apart = true } }
+    }
+}
