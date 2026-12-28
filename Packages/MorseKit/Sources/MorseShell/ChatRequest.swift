@@ -166,7 +166,7 @@ extension Chat {
         /// a task's count here. Idle with no ending is an interruption, such as dictation starting.
         /// Once the pill has shown an ending and moves on, only an open card still holds it.
         public mutating func follow(
-            _ phase: AgentSession.Phase, detail: String? = nil, cardOpen: Bool
+            _ phase: AgentSession.Phase, detail: String? = nil, asking: Bool = false, cardOpen: Bool
         ) -> Save? {
             let ending: Ending
             switch phase {
@@ -177,7 +177,11 @@ extension Chat {
                 isInPill = false
                 return phase == .idle ? finish(.stopped("Stopped")) : nil
             case .finished(let words):
-                ending = kind == .task ? .finished(words ?? "Done") : .failed(words ?? "Couldn’t finish")
+                if isLocal, kind == .task, asking, let words {
+                    ending = .shown(words)
+                } else {
+                    ending = kind == .task ? .finished(words ?? "Done") : .failed(words ?? "Couldn’t finish")
+                }
             case .failed(let why): ending = .failed(detail ?? why)
             case .stopped(let why): ending = .stopped(why)
             }

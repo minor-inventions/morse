@@ -76,7 +76,7 @@ struct SetupView: View {
             while !Task.isCancelled {
                 if page == .practice || page == .macPractice || page == .welcome {
                     model.refreshSetup()
-                    if page != .welcome && model.setupAccess.missing != nil { go(.welcome, backwards: true) }
+                    if page == .practice && model.setupAccess.missing != nil { go(.welcome, backwards: true) }
                 }
                 try? await Task.sleep(for: .milliseconds(450))
             }
@@ -138,7 +138,10 @@ struct SetupView: View {
         case .welcome:
             SetupPermissions(model: model) {
                 model.refreshSetup()
-                if model.setupAccess.missing == nil { go(model.setupAccess.nextPermission) }
+                if model.setupAccess.mode == .computer || model.setupAccess.missing == nil {
+                    model.privacyHelper.close()
+                    go(model.setupAccess.nextPermission)
+                }
             }
             .transition(transition)
         case .macPractice:

@@ -126,6 +126,7 @@ struct DefaultsReview: View {
     }
 
     private func before(_ row: SelectionReview) -> String {
+        if row.choice.task == .assistant, model.assistant.brain == .macCommands { return "Mac commands" }
         let old = row.previous
         return old.item == item ? settings.label(old) : settings.title(old.item)
     }

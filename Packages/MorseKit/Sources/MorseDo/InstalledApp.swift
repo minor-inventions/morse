@@ -63,6 +63,10 @@ public struct InstalledApp: Sendable {
         return said.hasSuffix(".us") ? String(said.dropLast(3)) : said
     }
 
+    func matchesTarget(_ name: String) -> Bool {
+        name == Opener.claudeID ? bundleID == name : matches(name)
+    }
+
     func matches(_ requested: String) -> Bool {
         ([name] + aliases).contains { $0.caseInsensitiveCompare(requested) == .orderedSame }
     }

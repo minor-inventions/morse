@@ -5,6 +5,7 @@ import CoreText
 /// through ATSApplicationFontsPath. Standalone tools can fall back to macOS.
 public enum MorseTypeface {
     static let variableName = "AlloVariable-Regular"
+    private static let made = FontCache()
 
     public static func name(for weight: NSFont.Weight) -> String {
         if weight >= .bold { return "Allo-Bold" }
@@ -20,19 +21,23 @@ public enum MorseTypeface {
     public static func font(
         size: CGFloat, weight: NSFont.Weight = .regular, figures: Figures = .proportional
     ) -> NSFont {
-        guard let face = NSFont(name: name(for: weight), size: size) else {
-            return .systemFont(ofSize: size, weight: weight)
+        let name = name(for: weight)
+        let font = made.font(.init(name: name, size: size, figures: figures)) {
+            NSFont(name: name, size: size).map { styled($0, figures: figures) }
         }
-        return styled(face, figures: figures)
+        return font ?? .systemFont(ofSize: size, weight: weight)
     }
 
     /// Navigation and headlines use the variable face. Leave running text on
     /// the original static outlines so that line breaks and counters stay put.
     public static func font(size: CGFloat, roundedWeight: CGFloat, figures: Figures = .proportional) -> NSFont {
-        guard let face = NSFont(name: variableName, size: size) else {
-            return font(size: size, weight: roundedWeight >= 700 ? .bold : .medium, figures: figures)
+        let key = FontCache.Key(name: variableName, size: size, roundedWeight: roundedWeight, figures: figures)
+        let rounded = made.font(key) {
+            NSFont(name: variableName, size: size).map {
+                styled($0, figures: figures, roundedWeight: roundedWeight)
+            }
         }
-        return styled(face, figures: figures, roundedWeight: roundedWeight)
+        return rounded ?? font(size: size, weight: roundedWeight >= 700 ? .bold : .medium, figures: figures)
     }
 
     /// Allo's single-story a, tailed l, serif I, open 4/6/9, broken-bar currency,

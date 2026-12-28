@@ -123,15 +123,15 @@ import Testing
         func prewarm() async { warmed() }
 
         func generate(
-            instructions: String, prompt: String, limit: Int, receive: @escaping @Sendable (String) -> Void
+            instructions: String, prompt: String, limit: Int, receive: @escaping @Sendable (String) throws -> Void
         ) async throws {
-            if let answer { receive(answer); return }
+            if let answer { try receive(answer); return }
             switch prompt {
             case "<transcript>um move it</transcript>":
                 #expect(instructions.hasPrefix(CleanupPrompt.system))
                 #expect(instructions.contains("Book for 8."))
-                receive("Move ")
-                receive("it.")
+                try receive("Move ")
+                try receive("it.")
             default: Issue.record("Unexpected prompt")
             }
         }
@@ -143,7 +143,7 @@ import Testing
             let isInstalled = true
             func prewarm() async {}
             func generate(
-                instructions: String, prompt: String, limit: Int, receive: @escaping @Sendable (String) -> Void
+                instructions: String, prompt: String, limit: Int, receive: @escaping @Sendable (String) throws -> Void
             ) async throws {
                 throw CocoaError(.coderInvalidValue)
             }

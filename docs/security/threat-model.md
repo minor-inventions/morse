@@ -272,7 +272,12 @@ from `huggingface.co/FluidInference/...` on first use
 only on request) is downloaded by Morse itself (`ModelDownload` in MorseModels),
 five files from `huggingface.co/mlx-community/cohere-transcribe-2.0-nano-8bit` at a pinned
 commit, into `~/Library/Application Support/Morse/Models`. It sends no token and
-no cookies, and follows redirects only to Hugging Face's own hosts (`*.hf.co`). FluidAudio 0.18.4 lists the
+no cookies, and follows redirects only to Hugging Face's own hosts (`*.hf.co`). After a dropped connection it asks
+huggingface.co again for the rest of the file, at most five times without real progress. The part
+that arrived is kept in Morse's own folder inside the user's temporary folder, never in the model's
+folder, and isn't trusted: the finished file gets the same hash check, and one that fails is deleted
+whole. Morse deletes parts older than two days or from a commit it no longer pins
+(`PartialFile.removeStale`). FluidAudio 0.18.4 lists the
 repo's files through the Hugging Face API and checks each downloaded file against the
 SHA-256 (LFS) or Git blob hash that listing gives (`ModelCache.hasMatchingContent` in
 FluidAudio). Morse also pins each repo to one commit and checks every file
@@ -362,7 +367,8 @@ still sent to Hugging Face if set.
   reopened in the same launch, that no file's change time moved, which writing to it or
   resetting its dates always does), but that app could as well change Morse itself.
 
-**What it sends.** One https request per file to Hugging Face, with the user's IP address.
+**What it sends.** One https request per file to Hugging Face, with the user's IP address, and
+another with a byte position each time a dropped file is continued.
 No dictation, no settings.
 
 ## 6. Sparkle, the feed and `morse-releases`
@@ -583,9 +589,12 @@ direct pushes, force-pushes and deletion.
 
 ## 11. The assistant
 
-**What it does.** Off until the user picks a model. By default, holding the do-it key (⌃⇧Space or the
-key they set) records a request; Morse then looks at the screen and acts on the model's steps
-(Do it, below).
+**What it does.** Off until the user picks Mac commands or a model. Holding the do-it key
+(⌃⇧Space by default) records a request. Chat works without microphone access.
+Direct opens and local file searches skip screen capture and input drivers.
+A direct named press reads Accessibility controls and verifies the front window,
+hit target and control identity again before acting. A failed match stays local.
+Approval and private-app checks apply to local commands too.
 
 **Risks.**
 - *Keys and redirects.* OpenAI, Anthropic and OpenRouter API keys reuse cleanup's Keychain items.
@@ -641,16 +650,15 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   The model can also
   reply that the user wants something done, which starts a task. Text in the conversation, such as a
   page Morse read aloud earlier, could provoke that wrongly. It can't choose the task: that is
-  always the user's latest message, and steps that could send, delete or pay still wait on the
-  countdown. A message that may be pasted (over 400 characters, or with a line break) waits for a click. A short pasted line doesn't. Diagram generation has no observer or executor. It checks the front app, secure input
+  always the user's latest message, and sends still require draft review and positive approval.
+  Deletion and payment risks still wait on the countdown. A message that may be pasted (over 400 characters, or with a line break) waits for a click. A short pasted line doesn't. Diagram generation has no observer or executor. It checks the front app, secure input
   and focused role before sending text to the chosen provider. Edits require the current
   in-memory revision and provider selection. Selection or credential changes invalidate
   that revision. The bounded JSON decoder accepts graph records and native scene data.
   Shapes and numeric controls cannot run code or load remote assets. A label never
   reaches the command parser. Export renders the scene offscreen and sanitizes the file
   name before an exclusive write. Clipboard and Desktop copies are outside retention.
-  Key down also sends public catalog requests for OpenRouter or one `HEAD` to the planner's provider root, for a ChatGPT plan as for a key,
-  with no key, request, screen or cookie. A numbered control whose name changed since the look
+  Pressing the shortcut no longer preconnects to the planner. A numbered control whose name changed since the look
   is refused, since the gate judged it by the name it was read with. After input, the next
   look waits for the screen to settle (`Settle.swift`). In Background mode, `WindowWatch.swift`
   can watch the same foreground window briefly. The fallback checks the display. Both compare
@@ -701,8 +709,9 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   A request that is only a press and one control's whole name skips the planner
   (`NamedPress.swift`): the words are the user's, but the name is matched against untrusted
   labels, so a page can name its own control to match. The same words elsewhere in the window,
-  an incomplete read, or something else showing where the control is, send the request to the planner. The press goes through the same gate,
-  and the run ends without a second observation.
+  an incomplete read or something covering the control stops the local press. Morse
+  asks for clarification without sharing the screen. The gate rechecks the target
+  after any wait. There is no screenshot to confirm the result.
   A recognized Send button, messaging Return or send shortcut cannot be cleared by the
   decision model. Background mode requires one visible native Send control in Mail or
   Messages and a complete local read of the composer. Only a fresh review ID can approve
@@ -738,7 +747,7 @@ key they set) records a request; Morse then looks at the screen and acts on the 
   between lookup and use. It does not control the account's logging settings.
 - *Decision model*. With Settings → Assistant → Mac access → Decision model set to OpenAI or OpenRouter, a do-it step
   the rules (`MorseDecide/RulesDecider.swift`) can't settle sends the step's text, what it
-  acts on (role, label, app name, window title) and the screen's picture to
+  acts on (role, label, app name, window title) and any available screen picture to
   `api.openai.com/v1/decisions` or `openrouter.ai/api/v1/decisions` with the corresponding API key (the Keychain item cleanup and
   the assistant share). It goes over the same no-redirect, no-cookie connection, made only in `MorseModels`
   (`DecisionsTransport.swift`); bodies are never logged. A hostile screen can steer the model's
