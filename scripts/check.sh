@@ -143,6 +143,7 @@ if wants static || wants mac-static; then
         run readme-tests ok "" python3 scripts/test_check_readme.py
         run diagnostics-tests ok "" python3 scripts/test_diagnostics.py
         run quality-tests ok "" python3 scripts/test_quality.py
+        run derby-tests ok "" python3 scripts/test_derby.py
         run do-latency-tests ok "" python3 scripts/test_do_latency.py
         run hunt-tests ok "" python3 scripts/test_hunt.py
         run guardrails ok "" scripts/test-guardrails.sh

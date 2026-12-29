@@ -33,6 +33,13 @@ def prepare(derby, scratch):
     return path, [row["id"] for row in rows]
 
 
+def parse_trials(output, ids):
+    trials = [json.loads(line[6:]) for line in output.split("\n") if line.startswith("trial ")]
+    if [trial["id"] for trial in trials] != ids:
+        raise ValueError("Missing or out-of-order trial results")
+    return trials
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("derby", type=Path, help="Dictation Derby checkout")
@@ -49,9 +56,7 @@ def main():
         if args.gemma:
             command.extend(["--local-cleanup", "gemma4-e2b"])
         output = subprocess.check_output(command, cwd=ROOT, text=True)
-    trials = [json.loads(line[6:]) for line in output.split("\n") if line.startswith("trial ")]
-    if [trial["id"] for trial in trials] != ids:
-        raise ValueError("Missing or out-of-order trial results")
+    trials = parse_trials(output, ids)
     label = f"Morse {args.model}" + (" + Gemma 4 E2B" if args.gemma else "")
     app = dict(name=label, version=revision, processing="local")
     print(json.dumps(dict(protocol="v1", manifest=MANIFEST, platform=platform.platform(),

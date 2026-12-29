@@ -669,7 +669,7 @@ Leave it off to reproduce historical scoreboard runs. Terminal rules still apply
 the prompt ID, status and final text on success. Like `--all`, it can expose
 transcripts. Keep private runs local. The scoreboard JSON never includes that text.
 
-### Offline Dictation Derby
+**Offline Dictation Derby**
 
 Use a checkout of [Dictation Derby](https://github.com/minor-inventions/dictation-derby)
 with Diagnostics v1. From the Morse root, point `DERBY` at that checkout.
