@@ -345,7 +345,7 @@ final class PillPanel {
         if model.atTop, let target = notch?.openingTarget {
             aimEyes(mouse, head: target.head, moved: moved)
             let inside = target.area.contains(mouse)
-            if target.head != nil, shown.ignoresMouseEvents == inside, AppDefaults.launch.acceptsInput {
+            if target.clicks, shown.ignoresMouseEvents == inside, AppDefaults.launch.acceptsInput {
                 shown.ignoresMouseEvents = !inside
             }
             return arrive(inside && NSEvent.pressedMouseButtons == 0 ? mouse : nil, moved: moved)

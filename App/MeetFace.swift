@@ -48,7 +48,7 @@ struct RecordingDot: View {
 
     var body: some View {
         Circle().fill(Look.recordingDot).frame(width: Look.dotSize, height: Look.dotSize)
-            .padding(3)
+            .padding(Look.Space.x2)
             .overlay { Circle().strokeBorder(Look.recordingDot, lineWidth: 3 * pixel) }
             .accessibilityHidden(true)
     }
