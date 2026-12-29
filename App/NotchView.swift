@@ -49,14 +49,14 @@ struct NotchView: View {
                     face: face, progress: model.progress, camera: camera, middle: middle, out: out, model: model
                 )
                 .animation(motion, value: form)
+                if model.recordsBehind, out || face != .resting {
+                    // Outside his face, or Finish, in the row beside the camera.
+                    RecordingDot().frame(height: 20).offset(x: camera.width / 2 + 46, y: middle).transition(.opacity)
+                }
             }
             .frame(width: form.width, height: form.height, alignment: .top)
             .clipShape(edge)
             .animation(motion, value: form)
-            if model.recordsBehind, out || face != .resting {
-                // Outside his face, or Finish, in the row beside the camera.
-                RecordingDot().frame(height: 20).offset(x: camera.width / 2 + 46, y: middle).transition(.opacity)
-            }
             if face == .handsFree(finish: true) {
                 Image(systemName: "stop.fill").font(Look.caption).litInk(.ready, else: .black)
                     .frame(width: 20, height: 20).litGlass(10, .ready) { Circle().fill(.white) }
