@@ -31,6 +31,26 @@ struct EndToEndTests {
         #expect(try clip() == newText)
     }
 
+    @Test func tinyASR() async throws {
+        let samples = try spokenSamples("Open the window and bring me a glass of water.")
+        let engine: any SpeechToText = try await TinySpeech.load(store: scratch.url) { _ in }
+        let heard = try await engine.transcribe(samples, words: .init(parsing: "window -> Window"))
+        #expect(heard.lowercased().contains("water"))
+        #expect(try await engine.transcribe([]).isEmpty)
+        let cached = try await TinySpeech.load(store: scratch.url) { step in
+            #expect(!step.downloading)
+        }
+        #expect(try await cached.transcribe(samples).lowercased().contains("window"))
+        let cancelled = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await cached.transcribe(samples)
+        }
+        await #expect(throws: CancellationError.self) { try await cancelled.value }
+        let folder = scratch.url.appending(path: PinnedModel.tinyASR.folder)
+        try ModelRemoval.delete([(.tinyASR, folder)])
+        #expect(!PinnedModel.tinyASR.isPresent(in: folder))
+    }
+
     @Test func transcribesASpokenPrompt() async throws {
         let said = "Refactor the use effect hook in the React component and open a PR on GitHub."
         let samples = try spokenSamples(said)

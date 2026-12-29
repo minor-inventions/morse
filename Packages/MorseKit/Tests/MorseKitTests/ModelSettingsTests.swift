@@ -20,7 +20,10 @@ import Testing
         let fixture = ProviderFixture()
         for mode in [UltraMode.english, .multilingual] {
             let rows = LocalModelOption.speechOptions(ultraMode: mode)
-            #expect(rows.map(\.title) == ["Parakeet Clean", "Parakeet Verbatim", "Parakeet Ultra", "Cohere Nano"])
+            #expect(
+                rows.map(\.title) == [
+                    "Parakeet Clean", "Parakeet Verbatim", "Parakeet Ultra", "Cohere Nano", "TinyASR",
+                ])
             #expect(rows.filter { $0.asset == ultra.asset } == [.speech(mode.model)])
             let choices = fixture.providers.options(.onDevice, for: .speech, ultraMode: mode)
             #expect(choices == rows.compactMap(\.choice))

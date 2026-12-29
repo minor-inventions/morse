@@ -10,12 +10,13 @@ public enum SpeechEngines {
         try await load(model) { step in Task { @MainActor in progress(step) } }
     }
 
-    /// `boosting` controls Parakeet's word checker. Cohere doesn't use it.
+    /// `boosting` controls Parakeet's word checker and TinyASR vocabulary hints. Cohere doesn't use it.
     public static func load(
         _ model: SpeechModel, boosting: Bool = true,
         progress: @escaping @Sendable (LoadStep) -> Void = { _ in }
     ) async throws -> any SpeechToText {
         switch model.engine {
+        case .tinyASR: try await TinySpeech.load(boosting: boosting, progress: progress)
         case .parakeet: try await ParakeetSpeech.load(model, boosting: boosting, progress: progress)
         case .cohere: try await CohereSpeech.load(model, progress: progress)
         }
