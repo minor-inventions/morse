@@ -64,3 +64,13 @@ test "an insertion goes before a replacement at the same place, in either order"
     assert revise("5", [], [insert.clone(), remove.clone()]) == want
     assert revise("5", [], [remove, insert]) == want
 }
+
+test "ums and stutters go, meant repeats stay" {
+    assert without_hesitations("Um, so we uh should wait, um.") == "So we should wait."
+    assert without_hesitations("It was the, the plan in the in the end.") == "It was the plan in the end."
+    assert without_hesitations("Um iPhone sales, um... fell a a bit.") == "iPhone sales, fell a bit."
+    for said in ["When I tried it, it worked.", "in the The Hague office", "option A a week ago", "Uh-huh.",
+        "the ER", "So \"um, no\" he said.", "", "🇩🇪 é"] {
+        assert without_hesitations(said) == said
+    }
+}

@@ -16,6 +16,22 @@ pub fn c_clean(text: [u8], mut out: [u8]) -> u64 {
     deliver(made, mut out)
 }
 
+/// Result: the string.
+@export("morse_text_without_hesitations")
+pub fn c_without_hesitations(text: [u8], mut out: [u8]) -> u64 {
+    let .Some(raw) = utf8(text) else { return 0 }
+    let made = std.bytes.Bytes.new()
+    put_str(mut made, morse.text.without_hesitations(raw))
+    deliver(made, mut out)
+}
+
+/// Writes nothing: 2 if `word` is an "um" of some kind, 1 if it isn't, 0 if it failed.
+@export("morse_text_is_hesitation")
+pub fn c_is_hesitation(word: [u8]) -> u64 {
+    let .Some(raw) = utf8(word) else { return 0 }
+    if morse.text.is_hesitation(raw) { 2 } else { 1 }
+}
+
 /// `style` counts `morse.text.Style`'s cases from 0. Result: a list of edits, each a span and
 /// a string.
 @export("morse_text_style")

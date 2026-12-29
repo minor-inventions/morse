@@ -43,7 +43,7 @@ find_blood() {
         mkdir "$temp/blood"
         tar -xzf "$temp/blood.tar.gz" -C "$temp/blood"
         # Another worktree may have finished first; either copy will do.
-        mv "$temp/blood" "$own" 2>/dev/null || [[ -x $own/blood ]]
+        mv "$temp/blood" "$own" 2>/dev/null || [[ -x $own/blood ]] || { echo "core: couldn't install Blood at $own" >&2; exit 1; }
     fi
     blood=$own/blood
 }
@@ -77,7 +77,7 @@ build)
     # inside it; a rename fails instead, and the other copy will do if it's from the same source.
     [[ ! -e $out ]] || mv "$out" "$made/old" 2>/dev/null || true
     perl -e 'rename($ARGV[0], $ARGV[1]) or exit 1' "$made/MorseTextCore.xcframework" "$out" ||
-        [[ $(cat "$out/.source" 2>/dev/null) == "$stamp" ]]
+        [[ $(cat "$out/.source" 2>/dev/null) == "$stamp" ]] || { echo "core: couldn't put the library at $out" >&2; exit 1; }
     echo "core: built $out"
     ;;
 test)

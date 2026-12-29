@@ -1,4 +1,5 @@
 import Foundation
+import MorseText
 
 /// A word, lowercased, and what punctuation sits on each side of it.
 struct Word {
@@ -70,10 +71,9 @@ struct At {
     /// The pause after the word `offset` words on.
     func after(_ offset: Int) -> Word.Pause { words[index + offset].after }
 
-    /// Sounds with no meaning: always fillers.
-    static let sounds: Set<String> = [
-        "um", "umm", "uh", "uhh", "uhm", "er", "erm", "ah", "ahh", "hmm", "hm", "mm", "mhm", "eh",
-    ]
+    /// Fillers in a dictation, besides `Hesitations`' "um"s. In a meeting they can be answers, so they
+    /// stay there.
+    static let sounds: Set<String> = ["ah", "ahh", "mm", "mhm", "eh"]
 
     /// Words a sentence can't pause after: the comma after one is where the
     /// speech model dropped an "um" or "you know" ("we should, ship it").
@@ -82,9 +82,11 @@ struct At {
         "is", "are", "was", "were", "to", "of", "with", "from",
     ]
 
+    private static func isSound(_ word: String) -> Bool { sounds.contains(word) || Hesitations.isSound(word) }
+
     var isFiller: Bool {
         // "uh-huh", "um-hmm" come through as one word.
-        if word.text.split(separator: "-").contains(where: { Self.sounds.contains(String($0)) }) || word.cut {
+        if word.text.split(separator: "-").contains(where: { Self.isSound(String($0)) }) || word.cut {
             return true
         }
         if word.after == .comma, Self.joining.contains(word.text) { return true }
