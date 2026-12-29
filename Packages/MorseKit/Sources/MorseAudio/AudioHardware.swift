@@ -43,6 +43,11 @@ public enum AudioHardware {
         }
     }
 
+    /// Whether any app, Morse too, has a microphone open.
+    public static func micOn() -> Bool {
+        inputs().contains { value($0, kAudioDevicePropertyDeviceIsRunningSomewhere, UInt32(0)) != 0 }
+    }
+
     /// Whether any app has a camera on. macOS doesn't say which.
     public static func cameraOn() -> Bool {
         func address(_ selector: Int) -> CMIOObjectPropertyAddress {
@@ -99,39 +104,54 @@ public enum AudioHardware {
     }
 }
 
-/// Says when a microphone starts or stops being used, by any app.
+/// Says when a microphone starts or stops being used, by any app. Keep it as long as the app:
+/// Core Audio may still be calling it as `stop` returns.
 public final class MicrophoneUse: @unchecked Sendable {
-    // @unchecked: `watched` is touched only on `queue`.
+    // @unchecked: `watched` and `following` are touched only on `queue`.
     private let queue: DispatchQueue
     private var watched: [AudioObjectID] = []
-    private let changed: AudioObjectPropertyListenerBlock
+    private var following = false
+    private let changed: @Sendable () -> Void
+    // Not the block kind: Swift wraps a block anew on each call, so Core Audio never finds the one
+    // to remove, and says it did.
+    private static let listener: AudioObjectPropertyListenerProc = { _, _, _, client in
+        guard let client else { return noErr }
+        let use = Unmanaged<MicrophoneUse>.fromOpaque(client).takeUnretainedValue()
+        use.queue.async(execute: use.changed)
+        return noErr
+    }
 
     public init(on queue: DispatchQueue, changed: @escaping @Sendable () -> Void) {
         self.queue = queue
-        self.changed = { _, _ in changed() }
+        self.changed = changed
     }
 
     /// Call on `queue`, at the start and after each change: mics come and go.
     public func follow() {
-        var list = AudioHardware.address(kAudioHardwarePropertyDevices)
-        if watched.isEmpty { AudioObjectAddPropertyListenerBlock(AudioHardware.system, &list, queue, changed) }
+        if !following { listen(AudioHardware.system, kAudioHardwarePropertyDevices) }
+        following = true
         watch(AudioHardware.inputs())
     }
 
     public func stop() {
-        var list = AudioHardware.address(kAudioHardwarePropertyDevices)
-        AudioObjectRemovePropertyListenerBlock(AudioHardware.system, &list, queue, changed)
+        if following { ignore(AudioHardware.system, kAudioHardwarePropertyDevices) }
+        following = false
         watch([])
     }
 
     private func watch(_ now: [AudioObjectID]) {
-        var address = AudioHardware.address(kAudioDevicePropertyDeviceIsRunningSomewhere)
-        for mic in watched where !now.contains(mic) {
-            AudioObjectRemovePropertyListenerBlock(mic, &address, queue, changed)
-        }
-        for mic in now where !watched.contains(mic) {
-            AudioObjectAddPropertyListenerBlock(mic, &address, queue, changed)
-        }
+        for mic in watched where !now.contains(mic) { ignore(mic, kAudioDevicePropertyDeviceIsRunningSomewhere) }
+        for mic in now where !watched.contains(mic) { listen(mic, kAudioDevicePropertyDeviceIsRunningSomewhere) }
         watched = now
+    }
+
+    private func listen(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector) {
+        var address = AudioHardware.address(selector)
+        AudioObjectAddPropertyListener(object, &address, Self.listener, Unmanaged.passUnretained(self).toOpaque())
+    }
+
+    private func ignore(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector) {
+        var address = AudioHardware.address(selector)
+        AudioObjectRemovePropertyListener(object, &address, Self.listener, Unmanaged.passUnretained(self).toOpaque())
     }
 }

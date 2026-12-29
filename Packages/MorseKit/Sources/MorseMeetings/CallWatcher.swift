@@ -9,37 +9,40 @@ public final class CallWatcher: @unchecked Sendable {
     private let event: @Sendable (CallEvent) -> Void
     private var detector = CallDetector()
     private var calls: Set<Call> = []
-    private var mic: MicrophoneUse?
+    private lazy var mic = MicrophoneUse(on: queue) { [weak self] in self?.wake() }
+    private var watching = false
     private var looking = false
 
     public init(event: @escaping @Sendable (CallEvent) -> Void) { self.event = event }
 
     public func start() {
         queue.async { [self] in
-            guard mic == nil else { return }
-            mic = MicrophoneUse(on: queue) { [weak self] in self?.wake() }
+            guard !watching else { return }
+            watching = true
             wake()
         }
     }
 
     public func stop() {
         queue.async { [self] in
-            mic?.stop()
-            mic = nil
+            guard watching else { return }
+            watching = false
+            mic.stop()
             detector = CallDetector()
             calls = []
         }
     }
 
     private func wake() {
-        mic?.follow()
-        guard mic != nil, !looking else { return }
+        guard watching else { return }
+        mic.follow()
+        guard !looking else { return }
         looking = true
         look()
     }
 
     private func look() {
-        guard mic != nil else { return looking = false }
+        guard watching else { return looking = false }
         let users = AudioHardware.users()
         for event in detector.update(Self.sightings(users, during: calls), cameraOn: AudioHardware.cameraOn(), at: .now)
         {
@@ -49,7 +52,8 @@ public final class CallWatcher: @unchecked Sendable {
             }
             self.event(event)
         }
-        guard detector.isTracking || users.contains(where: \.usesMic) else { return looking = false }
+        // Morse's own dictation counts: a call that starts during it opens no mic of its own to wake this.
+        guard detector.isTracking || AudioHardware.micOn() else { return looking = false }
         queue.asyncAfter(deadline: .now() + 2) { [weak self] in self?.look() }
     }
 

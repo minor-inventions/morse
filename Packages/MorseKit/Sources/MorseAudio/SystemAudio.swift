@@ -104,6 +104,8 @@ public final class SystemAudio: AudioSource, @unchecked Sendable {
             if let reader {
                 AudioDeviceStop(device, reader)
                 AudioDeviceDestroyIOProcID(device, reader)
+                // A chunk already on its way must not reach the next tap's format.
+                queue.sync {}
             }
             AudioHardwareDestroyAggregateDevice(device)
         }
