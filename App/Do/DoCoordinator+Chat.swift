@@ -65,10 +65,13 @@ extension DoCoordinator {
     /// Meeting notes need no model, and nothing about them leaves the Mac.
     private func takeNotes(_ order: MeetingOrder, asked text: String, model: AppModel) -> Bool {
         guard let run = begin(.text, text, model: model, isLocal: true) else { return false }
+        // Nothing here moves the pointer, so moving it mustn't stop this.
+        drive = false
         let notes = model.meetings.notes
         session.answer(text) { [weak self] in
             let words = await notes.follow(order)
-            self?.end(.finished(words), run: run)
+            // History keeps no local request, so the open chat needs the words.
+            self?.end(.shown(words), run: run)
             return words
         }
         return true
