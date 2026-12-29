@@ -53,6 +53,9 @@ struct MeetingTranscriptTests {
                 == [german.text, "So we should meet at eight to go over the plan again."])
         // Too short to tell alone, so it goes with the rest.
         #expect(MeetingWriter.tidied([german, german, said(8, 9, "Um acht.")]).last?.text == "Um acht.")
+        // Short, but clearly German.
+        let short = said(8, 9, "Treffen wir uns um acht?")
+        #expect(MeetingWriter.tidied([english, english, short]).last?.text == short.text)
     }
 
     @Test func bothSidesComeTogetherInOrder() {

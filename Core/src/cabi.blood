@@ -1,0 +1,119 @@
+namespace morse.cabi
+
+// The core for C callers, such as the Mac app. Text is UTF-8 and offsets are UTF-16. Each call
+// returns how many bytes its result takes and writes it only if `out` has room, so a caller
+// grows its buffer and calls again. 0 means it failed and wrote nothing.
+//
+// Numbers are little-endian u32. A string is its length in bytes, then its bytes. A list is its
+// count, then its items. A span is where it starts and ends.
+
+/// Result: the string.
+@export("morse_text_clean")
+pub fn c_clean(text: [u8], mut out: [u8]) -> u64 {
+    let .Some(raw) = utf8(text) else { return 0 }
+    let made = std.bytes.Bytes.new()
+    put_str(mut made, morse.text.clean(raw))
+    deliver(made, mut out)
+}
+
+/// `style` counts `morse.text.Style`'s cases from 0. Result: a list of edits, each a span and
+/// a string.
+@export("morse_text_style")
+pub fn c_style(style: u32, text: [u8], mut out: [u8]) -> u64 {
+    let .Some(raw) = utf8(text) else { return 0 }
+    let chosen = match style {
+        0 => morse.text.Style.Money,
+        1 => morse.text.Style.Percent,
+        2 => morse.text.Style.Minus,
+        3 => morse.text.Style.Times,
+        4 => morse.text.Style.Numbers,
+        5 => morse.text.Style.Headers,
+        6 => morse.text.Style.Flags,
+        7 => morse.text.Style.Hyphens,
+        _ => return 0,
+    }
+    let edits = morse.text.style_edits(chosen, raw)
+    let made = std.bytes.Bytes.new()
+    made.push_u32_le(edits.len().to_u32())
+    for edit in edits {
+        put_span(mut made, edit.at)
+        put_str(mut made, edit.replacement)
+    }
+    deliver(made, mut out)
+}
+
+/// `entries` is pairs of strings to the end: said, written. Result: the string, then a list of
+/// the spans entries wrote.
+@export("morse_text_spell")
+pub fn c_spell(text: [u8], entries: [u8], mut out: [u8]) -> u64 {
+    let .Some(raw) = utf8(text) else { return 0 }
+    let list: Vec<morse.text.Entry> = []
+    let reader = std.bytes.Reader.new(entries)
+    while reader.remaining() > 0 {
+        let .Some(said) = take_str(mut reader) else { return 0 }
+        let .Some(written) = take_str(mut reader) else { return 0 }
+        list.push(morse.text.Entry { said, written })
+    }
+    let spelled = morse.text.spell(raw, list)
+    let made = std.bytes.Bytes.with_capacity(spelled.text.len() + 8 + spelled.spans.len() * 8)
+    put_str(mut made, spelled.text)
+    put_spans(mut made, spelled.spans)
+    deliver(made, mut out)
+}
+
+/// `changes` is three numbers each: a span, and 1 if edits must stay out of it. `edits` is a span
+/// and a string each, to the end. Result: the string, a list of where the changes are now, and
+/// a list of what the edits that were applied wrote.
+@export("morse_text_revise")
+pub fn c_revise(text: [u8], changes: [u32], edits: [u8], mut out: [u8]) -> u64 {
+    let .Some(raw) = utf8(text) else { return 0 }
+    let earlier: Vec<morse.text.Change> = []
+    for i in 0..changes.len() / 3 {
+        let at = morse.text.Span { start: changes[i * 3].to_u64(), end: changes[i * 3 + 1].to_u64() }
+        earlier.push(morse.text.Change { at, guarded: changes[i * 3 + 2] == 1 })
+    }
+    let list: Vec<morse.text.Edit> = []
+    let reader = std.bytes.Reader.new(edits)
+    while reader.remaining() > 0 {
+        let .Some(start) = reader.u32_le() else { return 0 }
+        let .Some(end) = reader.u32_le() else { return 0 }
+        let .Some(replacement) = take_str(mut reader) else { return 0 }
+        list.push(morse.text.Edit { at: morse.text.Span { start: start.to_u64(), end: end.to_u64() }, replacement })
+    }
+    let revised = morse.text.revise(raw, earlier, list)
+    let made = std.bytes.Bytes.new()
+    put_str(mut made, revised.text)
+    put_spans(mut made, revised.moved)
+    put_spans(mut made, revised.written)
+    deliver(made, mut out)
+}
+
+priv fn utf8(bytes: [u8]) -> Option<str> {
+    match try std.text.from_utf8_slice(bytes) { .Ok(text) => .Some(text), .Err(_) => .None }
+}
+
+priv fn take_str(mut reader: std.bytes.Reader) -> Option<str> {
+    let .Some(size) = reader.u32_le() else { return .None }
+    let .Some(bytes) = reader.take(size.to_u64()) else { return .None }
+    utf8(bytes)
+}
+
+priv fn put_str(mut made: std.bytes.Bytes, text: str) {
+    made.push_u32_le(text.len().to_u32())
+    made.push_str(text)
+}
+
+priv fn put_span(mut made: std.bytes.Bytes, span: morse.text.Span) {
+    made.push_u32_le(span.start.to_u32())
+    made.push_u32_le(span.end.to_u32())
+}
+
+priv fn put_spans(mut made: std.bytes.Bytes, spans: [morse.text.Span]) {
+    made.push_u32_le(spans.len().to_u32())
+    for span in spans { put_span(mut made, span) }
+}
+
+priv fn deliver(made: std.bytes.Bytes, mut out: [u8]) -> u64 {
+    if made.len() <= out.len() { std.slice.copy_from(mut out, made.view_of()) }
+    made.len()
+}

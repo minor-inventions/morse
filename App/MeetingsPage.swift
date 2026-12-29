@@ -51,7 +51,9 @@ struct MeetingsPage: View {
                             )
                             .font(Look.callout).foregroundStyle(Look.quiet)
                             .fixedSize(horizontal: false, vertical: true)
-                            if model.speechModels.active?.handlesMeetings != true, !model.ready(.speech(.ultra)) {
+                            if !(model.speechModels.active ?? model.speechModels.chosen).handlesMeetings,
+                                !model.ready(.speech(.ultra))
+                            {
                                 betterModel
                             }
                             Hairline()

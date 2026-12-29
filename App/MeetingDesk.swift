@@ -26,7 +26,8 @@ final class MeetingDesk {
         notes = Meetings(
             library: MeetingLibrary(root: root.appending(path: "Meetings")), defaults: AppDefaults.shared,
             transcriber: {
-                let engine = try await speech.forMeeting(ultraReady: library.ready.contains(.speech(.ultra)))
+                let engine = try await speech.forMeeting(
+                    ultraReady: library.ready.contains(.speech(.ultra)), ultraFailed: { await library.refresh() })
                 return { try await engine.transcribe($0) }
             },
             engine: { providers.meetingEngine })

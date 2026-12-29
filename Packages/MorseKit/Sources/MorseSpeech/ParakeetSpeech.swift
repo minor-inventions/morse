@@ -64,6 +64,27 @@ public actor ParakeetSpeech: SpeechToText {
             name: model.name, manager: manager, decoderLayers: layers, ctcModels: ctcModels)
     }
 
+    /// Loads a model that's already on this Mac, for text only, and never goes online: `load` would
+    /// download whatever is missing, damaged or won't open. `cache` is for tests.
+    public static func loadInstalled(_ model: SpeechModel, cache: URL? = nil) async throws -> ParakeetSpeech {
+        guard let version = version(of: model) else { throw Unsupported(model: model.name) }
+        AppLogger.minimumLevel = .warning
+        let pinned = pinnedModel(for: version)
+        let directory = folder(of: pinned, near: cache ?? AsrModels.defaultCacheDirectory(for: version))
+        guard pinned.isPresent(in: directory) else { throw NotInstalled(model: model.downloadModel.name) }
+        try pinned.verify(directory, model: model.downloadModel.name)
+        let manager = AsrManager(config: .default)
+        try await manager.loadModels(AsrModels.loadLocal(from: directory, version: version))
+        return ParakeetSpeech(
+            name: model.name, style: style(of: model), manager: manager,
+            decoderLayers: await manager.decoderLayerCount, ctcModels: nil)
+    }
+
+    struct NotInstalled: LocalizedError {
+        let model: String
+        var errorDescription: String? { "\(model) isn't on this Mac." }
+    }
+
     static func download(_ model: SpeechModel, progress: @escaping @Sendable (LoadStep) -> Void) async throws {
         guard let version = version(of: model) else { throw Unsupported(model: model.name) }
         _ = try await download(model, version) {

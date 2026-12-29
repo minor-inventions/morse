@@ -1,7 +1,7 @@
 import Foundation
 
-/// Takes "um"s and stuttered little words out of what a model wrote word for word. False starts stay:
-/// a rule can't tell them from what someone meant.
+/// Takes "um"s and stutters like "the the" out of what a model wrote word for word. False starts and
+/// other repeats stay: a rule can't tell them from what someone meant.
 public enum Hesitations {
     /// `text` must be English: "um" is a word in German, and "er" in Dutch.
     public static func removed(from text: String) -> String {
@@ -10,13 +10,15 @@ public enum Hesitations {
         for word in text.split(whereSeparator: \.isWhitespace) {
             if isSound(word) {
                 startsSentence = startsSentence || word.first?.isUppercase == true
-                // "We should, um." still ends there.
-                if let end = word.last, ".?!".contains(end), let last = kept.last, !endsSentence(last) {
+                // "We should, um." still ends there. "I was, um... thinking" goes on.
+                if let end = word.last, ".?!".contains(end), !word.hasSuffix(".."), let last = kept.last,
+                    !endsSentence(last)
+                {
                     kept[kept.count - 1] = bare(last) + String(end)
                 }
                 continue
             }
-            kept.append(startsSentence ? word.prefix(1).uppercased() + word.dropFirst() : word)
+            kept.append(startsSentence ? capitalized(word) : word)
             startsSentence = false
             for length in [1, 2] where stutters(kept, length) {
                 let again = kept.suffix(length)
@@ -33,12 +35,22 @@ public enum Hesitations {
         guard words.count >= length * 2 else { return false }
         let (again, before) = (words.suffix(length), words.dropLast(length).suffix(length))
         return !before.contains(where: endsSentence)
-            && zip(again, before).allSatisfy { plain($0) == plain($1) && little.contains(plain($0)) }
+            && zip(again, before).allSatisfy { plain($0) == plain($1) }
+            && (unfinished.contains(plain(before.last!)) || before.last! == "a" && again.last!.first == "a")
+    }
+
+    /// "So", but "iPhone" as it is.
+    private static func capitalized(_ word: Substring) -> Substring {
+        word.contains(where: \.isUppercase) ? word : word.prefix(1).uppercased() + word.dropFirst()
     }
 
     /// "um", "uhh", "hmm". Not "uh-huh" or "mm-hmm", which are answers, or "ER".
     private static func isSound(_ word: Substring) -> Bool {
-        let letters = word.trimmingCharacters(in: .punctuationCharacters)
+        // In quotes, someone is talking about the word itself.
+        let letters = word.prefix(while: \.isLetter)
+        guard word.dropFirst(letters.count).allSatisfy({ ",.?!;:\u{2026}-\u{2013}\u{2014}".contains($0) }) else {
+            return false
+        }
         guard letters.count < 2 || letters != letters.uppercased() else { return false }
         return letters.lowercased().wholeMatch(of: /u+m+|u+h+m*|e+rm+|er|h+m+/) != nil
     }
@@ -55,11 +67,8 @@ public enum Hesitations {
         bare(word).lowercased().replacing("\u{2019}", with: "'")
     }
 
-    /// Words nobody says twice on purpose. Not "that", "this", "had", "very", "no" or a number.
-    private static let little: Set<String> = [
-        "a", "an", "and", "are", "as", "at", "be", "because", "but", "by", "can", "could", "do", "for", "from", "he",
-        "how", "i", "i'll", "i'm", "i've", "if", "in", "it", "it's", "my", "of", "on", "or", "our", "she", "should",
-        "so", "the", "their", "they", "they're", "to", "was", "we", "we'll", "we're", "were", "what",
-        "when", "where", "who", "will", "with", "would", "you", "you're", "your",
-    ]
+    /// Words that can't end a clause, so saying them again is a stutter. Most others can: "when I tried it,
+    /// it worked", "we turn it on on Monday". So can "A" ("option A a week ago"), but not "a". Not "my":
+    /// "my, my". Not "and": "again and again and again".
+    private static let unfinished: Set<String> = ["the", "an", "our", "their", "your"]
 }
