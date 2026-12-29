@@ -121,13 +121,14 @@ final class MeetingRecording: @unchecked Sendable {
         call = try MeetingTrack(to: folder.call, from: started) { SystemAudio() }
         do {
             try mic.open()
+            // Read before opening, so a change meanwhile is caught by `check`.
+            output = SystemAudio.output
             try call.open()
         } catch {
             mic.close()
             call.close()
             throw error
         }
-        output = SystemAudio.output
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.schedule(deadline: .now() + 1, repeating: 1)
         timer.setEventHandler { [weak self] in self?.check() }
@@ -142,7 +143,7 @@ final class MeetingRecording: @unchecked Sendable {
     /// The disk is full, or the folder is gone.
     var failed: Bool { mic.failed || call.failed }
 
-    /// Headphones coming or going stop the mic's engine and leave the tap on the old output.
+    /// Headphones coming or going stop the mic's engine and leave the tap on the old output or rate.
     private func check() {
         if mic.silentFor > 3 { try? mic.open() }
         let now = SystemAudio.output

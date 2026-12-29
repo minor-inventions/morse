@@ -78,7 +78,7 @@ final class MeetingDesk {
         panel.setContentSize(host.fittingSize)
         panel.ignoresMouseEvents = false
         panel.isMovableByWindowBackground = true
-        // Never in a shared screen or a recording of it.
+        // Out of older captures. From macOS 15 a shared whole screen can still show it.
         panel.sharingType = .none
         return panel
     }

@@ -1455,8 +1455,9 @@ it a message, since T3 Code's window doesn't say which thread is open.
 ## Meetings
 
 Morse can take notes on a Zoom, Google Meet or Microsoft Teams call. Nothing joins the call: Morse
-records your microphone and what your Mac plays. Tell people you're taking notes. In many places you
-need their agreement to record.
+records your microphone and what your Mac plays. Muting yourself in the call doesn't mute your
+notes: Morse still hears your microphone. Tell people you're taking notes. In many places you need
+their agreement to record.
 
 Open **Meetings** and turn on **Offer to take notes when a call starts**. When a call starts, a small
 panel asks. Choose **Take notes** to record or **Not now** to leave that call alone. Recording stops when
@@ -1465,7 +1466,9 @@ the call ends or when you choose **Stop**.
 **Any other app.** For a Slack huddle, a FaceTime call, a webinar or anything else that makes sound,
 choose **Take notes now** on the page or **Take Meeting Notes Now** in the menu bar. Morse names the
 meeting after the app, calls the other side “Them”, and stops when you choose **Stop** or after 10
-quiet minutes. The panel is left out of screen shares.
+quiet minutes.
+
+If you share your whole screen, others may see the panel. Share one window to keep it private.
 
 The first time, macOS asks to let Morse record your Mac's audio. If you don't allow it, Morse only
 hears your side and says so on the meeting. Turn it on in **System Settings → Privacy & Security →

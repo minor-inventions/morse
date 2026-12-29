@@ -27,9 +27,17 @@ public final class SystemAudio: AudioSource, @unchecked Sendable {
 
     deinit { stop() }
 
-    /// The output the Mac plays to now. The tap follows one output, so a new one needs a new start.
+    /// The output the Mac plays to now.
+    private static var device: AudioObjectID {
+        AudioHardware.value(AudioHardware.system, kAudioHardwarePropertyDefaultOutputDevice, 0)
+    }
+
+    /// The output and its rate. The tap keeps the ones it started with, so when this changes it needs a
+    /// new start. Bluetooth headphones change rate when a microphone opens.
     public static var output: String? {
-        AudioHardware.uid(of: AudioHardware.value(AudioHardware.system, kAudioHardwarePropertyDefaultOutputDevice, 0))
+        let device = device
+        let rate = AudioHardware.value(device, kAudioDevicePropertyNominalSampleRate, Float64(0))
+        return AudioHardware.uid(of: device).map { "\($0) \(rate)" }
     }
 
     public func start(_ deliver: @escaping @Sendable (AVAudioPCMBuffer, UInt64) -> Void) throws -> AVAudioFormat {
@@ -42,7 +50,7 @@ public final class SystemAudio: AudioSource, @unchecked Sendable {
     }
 
     private func open(_ deliver: @escaping @Sendable (AVAudioPCMBuffer, UInt64) -> Void) throws -> AVAudioFormat {
-        guard let output = Self.output else { throw Failure.noOutput }
+        guard let output = AudioHardware.uid(of: Self.device) else { throw Failure.noOutput }
         let wanted = CATapDescription()
         wanted.name = "Morse meeting"
         wanted.processes = AudioHardware.process(getpid()).map { [$0] } ?? []
