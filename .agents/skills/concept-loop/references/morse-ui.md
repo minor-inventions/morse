@@ -1,7 +1,7 @@
 # Morse UI rules
 
 What every frame and every built screen follows. A frame that breaks one is a defect, not
-a choice. Change a rule only with Savi, in this file.
+a choice. Change a rule only with the requester, in this file.
 
 ## Look
 

@@ -1,6 +1,6 @@
 ---
 name: to-spec
-description: Turn an agreed feature (usually after grill-me) into a spec published as a GitHub issue on minor-inventions/morse, with a "Done when" section. Use when Savi says "write it up", "spec this", "make an issue", or a grill-me session just finished.
+description: Turn an agreed feature (usually after grill-me) into a spec published as a GitHub issue on minor-inventions/morse, with a "Done when" section. Use when someone says "write it up", "spec this", "make an issue", or a grill-me session just finished.
 disable-model-invocation: true
 ---
 
@@ -17,8 +17,8 @@ something important is still open, ask that one question, or go back to `grill-m
    the behavior can be checked (for example "given this audio and this front app, the text
    pasted is X"). Fewer seams is better; one is ideal. State it in plain words.
 3. Write the issue with the template below. Write the top half (Problem through Done when)
-   for Savi: plain language, no jargon. The bottom half is for the agents.
-4. Show Savi the draft. Publish only after he says yes:
+   for the requester: plain language, no jargon. The bottom half is for the agents.
+4. Show the requester the draft. Publish only after they say yes:
 
 ```sh
 gh issue create --repo minor-inventions/morse --title "<what the user gets, in plain words>" \
@@ -26,7 +26,7 @@ gh issue create --repo minor-inventions/morse --title "<what the user gets, in p
 ```
 
    Create the label first if it's missing (`gh label create spec --repo minor-inventions/morse`).
-5. Give him the issue link and suggest `to-tickets`.
+5. Give them the issue link and suggest `to-tickets`.
 
 ## Template
 
@@ -59,4 +59,4 @@ What's deliberately left out, so nobody builds it.
 - Every "Done when" item must be checkable. "Works well" isn't; "pastes `useEffect` when I
   say 'use effect' in Cursor" is.
 - Respect `VISION.md`: anything that adds a network call or a new permission must say so in
-  the top half, so Savi sees it.
+  the top half, so the requester sees it.

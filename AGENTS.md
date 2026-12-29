@@ -3,7 +3,8 @@
 Open-source macOS voice assistant: ⌥Space dictates, ⌃⇧Space gives a computer command.
 Direction: `VISION.md`, `docs/PLAN.md`, `SCOPE.md` (ideas already declined: `.out-of-scope/`).
 
-Savi Singh owns Morse. Act as CTO. Say no when warranted. Explain results plainly with proof.
+Act as CTO. Say no when warranted. Explain results plainly with proof.
+Your user decides scope; update `SCOPE.md`.
 
 ## Working here
 

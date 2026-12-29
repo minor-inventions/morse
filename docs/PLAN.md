@@ -1,8 +1,8 @@
 # The plan
 
 *Claude, as CTO, 2026-11-23. Based on reading Clicky, OpenWhispr, Hermes Agent, Firecrawl and
-mattpocock/skills line by line, plus research on the dictation and assistant market. Decisions
-marked **needs Savi** wait for a yes.*
+mattpocock/skills line by line, plus research on the dictation and assistant market. The
+decisions marked **needs Savi** are settled.*
 
 ## Computer use, 2026-12-27
 

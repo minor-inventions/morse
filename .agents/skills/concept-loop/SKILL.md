@@ -1,6 +1,6 @@
 ---
 name: concept-loop
-description: Design a Morse surface whose shape is still open (what it is and how you use it) by drawing several complete interaction models, comparing them against the jobs, and letting Savi pick, then cut the pick into milestones, a spec issue and tickets. Use when Savi says "design this", "what should X look like", "redesign", or when a feature touches the menu bar mark, popover, listening indicator, Settings, onboarding or errors and nobody has agreed how it works.
+description: Design a Morse surface whose shape is still open (what it is and how you use it) by drawing several complete interaction models, comparing them against the jobs, and letting the requester pick, then cut the pick into milestones, a spec issue and tickets. Use when someone says "design this", "what should X look like", "redesign", or when a feature touches the menu bar mark, popover, listening indicator, Settings, onboarding or errors and nobody has agreed how it works.
 disable-model-invocation: true
 argument-hint: "[surface or feature, or a .context/concept-loop/ folder to resume]"
 ---
@@ -38,13 +38,13 @@ someone else's open work; say so and narrow the scope.
 
 ## Human stops
 
-Six phases end on Savi's go: **Jobs, Reference frame, Pick, Look, Milestones, Spec**. Each stop
-is one short message: the board link, what's on it, and at most two questions. Savi isn't
+Six phases end on the requester's go: **Jobs, Reference frame, Pick, Look, Milestones, Spec**. Each stop
+is one short message: the board link, what's on it, and at most two questions. The requester isn't
 an engineer; ask about what the user sees and does, never about types or files. Ground,
 Diverge and Compare don't stop; they show their result at the next stop.
 
 Never ask "shall I continue?" between phases that don't stop. Never cross a stop without an
-answer from Savi himself (not another session).
+answer from the requester (not another session).
 
 ## 1. Jobs
 
@@ -54,7 +54,7 @@ do or fail ("see that Morse heard me before I let go of the key"). A job no mode
 fail isn't a job. These become the rows of the matrix, and options are judged only against
 them.
 
-Stop: Savi confirms or edits the sentence and the jobs.
+Stop: the requester confirms or edits the sentence and the jobs.
 
 ## 2. Ground
 
@@ -84,7 +84,7 @@ Draw ONE frame of the app as it is today, at real size, with the rules in
 Put it beside the screenshot on the board. Every option later is a copy of this frame, so
 options only differ where they mean to.
 
-Stop: Savi says it matches (or what's off). Usually seconds.
+Stop: the requester says it matches (or what's off). Usually seconds.
 
 ## 4. Diverge
 
@@ -115,15 +115,15 @@ draw the frames fill it from the board images and the jobs, so nobody grades the
 work. End with a recommendation: one model, or a hybrid that names which part comes from
 where and which job it serves worst.
 
-Put the matrix on the board next to the options. No stop; it goes to Savi with the pick.
+Put the matrix on the board next to the options. No stop; it goes to the requester with the pick.
 
 ## 6. Pick
 
-Savi picks a model (or a hybrid) with the options and the matrix in front of him. Write the
+The requester picks a model (or a hybrid) with the options and the matrix in view. Write the
 decision record from [references/compare.md](references/compare.md#decision-record): what,
 why, why not each other model, when to revisit, and what's still open.
 
-Stop: Savi's pick, in his words.
+Stop: the requester's pick, in their words.
 
 ## 7. Look
 
@@ -132,7 +132,7 @@ how it works. This phase decides how it looks, with
 [references/taste.md](references/taste.md), so it doesn't come out as the average of
 every AI-made screen:
 
-1. Savi names one primary reference app; write down the traits taken from it, and at
+1. The requester names one primary reference app; write down the traits taken from it, and at
    most one or two details borrowed from others.
 2. Write the token plan (`tokens.md`): colors by job, two type voices, shape and space,
    the one human mark.
@@ -140,17 +140,17 @@ every AI-made screen:
 4. Critique: a subagent that didn't draw them checks the screenshots against the defaults
    list and the token plan. Fix until it comes back clean.
 
-Stop: Savi says the look is Morse's, or what's off.
+Stop: the requester says the look is Morse's, or what's off.
 
 ## 8. Milestones
 
 Cut the pick into milestones from [references/milestones.md](references/milestones.md).
 V0 is the smallest version that works end to end in the real app; every later one leaves
 Morse working. Each says what ships, what it needs first (including open PRs it must wait
-for), and how we'll know it worked (something Savi can see or measure: a screenshot, a
+for), and how we'll know it worked (something the requester can see or measure: a screenshot, a
 timing, a count from `just eval`).
 
-Stop: Savi agrees with the order and the cut.
+Stop: the requester agrees with the order and the cut.
 
 ## 9. Spec
 
@@ -168,7 +168,7 @@ with `to-spec`, adding to its usual sections:
 - **What it asks of engineering**: new views, new targets, new settings keys and what
   happens to existing ones, new network calls (each goes in the privacy list in `docs/guide.md`).
 
-Stop: Savi approves the spec issue. Then `to-tickets`, and the tickets go through the
+Stop: the requester approves the spec issue. Then `to-tickets`, and the tickets go through the
 normal flow. When a ticket is built, its PR shows the real app beside the board frame.
 
 ## Traps
@@ -182,7 +182,7 @@ normal flow. When a ticket is built, its PR shows the real app beside the board 
   AI-made. The defaults list in [references/taste.md](references/taste.md) catches them.
 - **Explaining instead of designing.** If a frame needs a caption, hint or badge to make
   sense, the design is wrong. Savi's rule: no captions, no counts, no hint badges.
-- **Defaults that choose for the user.** Savi picks models and vendors himself, and so do
+- **Defaults that choose for the user.** The requester picks models and vendors, and so do
   our users. No pre-selected provider, no "recommended" model tag.
 - **Animating the everyday.** The mark and the popover change many times a day. They
   switch, they don't animate. Motion is for rare moments, under 300 ms, ease-out, and
