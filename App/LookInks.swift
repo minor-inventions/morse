@@ -16,6 +16,8 @@ extension Look {
     /// The idle face's dot while a coding agent waits for you (docs/design/pill-motion.md,
     /// "Something's waiting").
     static let waitingDot = morseOrange
+    /// His dot while a meeting is recorded. The pill and the notch are dark in either appearance.
+    static let recordingDot = Color(red: 1, green: 0.27, blue: 0.23)
     /// Morse's own dot, about half his head's height, in the notch and the bottom pill, whatever its
     /// color (docs/design/system.md, "Morse's dot").
     static let dotSize = Space.x8

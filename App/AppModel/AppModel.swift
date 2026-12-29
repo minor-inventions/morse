@@ -36,13 +36,11 @@ final class AppModel {
     @ObservationIgnored var copyPreview: String?
     @ObservationIgnored var copiedRevision = false
     @ObservationIgnored var copyExpiry: Task<Void, Never>?
-    /// The front app's name while it has Secure Keyboard Entry on ("" if unknown):
-    /// macOS then hides key presses from Morse, so the pill shows a lock.
+    /// The front app's name ("" if unknown) while Secure Keyboard Entry hides keys: the pill shows a lock.
     var blockedBy: String?
     /// Shows Settings in the main window. Set by the menu bar label, which can open windows.
     @ObservationIgnored var openSettings: (SettingsView.Section?) -> Void = { _ in }
-    /// Opens the main window where it was left. Set the same way; opening Morse again
-    /// from Finder, Spotlight or the Dock calls it (`AppDelegate`).
+    /// Opens the main window where it was left. Set the same way; `AppDelegate` calls it on reopen.
     @ObservationIgnored var openMain: () -> Void = {}
     /// The leftovers of cut features are being removed in this run (`removeLeftovers`).
     @ObservationIgnored var removingLeftovers = false
@@ -108,8 +106,7 @@ final class AppModel {
             }
         }
     }
-    /// The menu bar mark: idle, listening, working, or something's wrong.
-    /// Each is a template image in `Assets.xcassets`.
+    /// The menu bar mark: idle, listening, working or a problem, each a template image in `Assets.xcassets`.
     var mark: Mark {
         switch doing.session.phase {
         case .listening: return .listening
@@ -178,6 +175,7 @@ final class AppModel {
     /// keeps the main thread free to time key presses.
     let audio = DispatchQueue(label: "fyi.savi.morse.audio")
     let dictation: DictationSession
+    let meetings: MeetingDesk
     #if DEBUG || LIVE_TEST
         /// `just live-test` only: a recording to play in place of the mic on the next listen.
         var liveTestAudio = LiveTestAudio(environment: ProcessInfo.processInfo.environment)
@@ -224,6 +222,7 @@ final class AppModel {
         providers = ProviderSettings(defaults: AppDefaults.shared, keys: AppDefaults.providerKeys, localText: text)
         dictation = DictationSession(
             audio: audio, speechModels: speechModels, providers: providers, words: AppDefaults.dictionary)
+        meetings = MeetingDesk(speech: speechModels, providers: providers)
         keys = KeyBindings.load(from: AppDefaults.shared, key: Self.keysKey, default: .dictate)
         let retain = AppDefaults.shared.object(forKey: Self.historyKey) as? Bool ?? true
         keepHistory = retain
@@ -296,6 +295,7 @@ final class AppModel {
         pill.onCancel = { [weak self] in self?.doing.cancelCountdown() }
         pill.model.decideSend = { [weak self] id, sending in self?.decideSend(id, sending: sending) }
         pill.onNow = { [weak self] in self?.doing.goNow() }
+        meetings.show(in: self)
         if AppDefaults.launch.acceptsInput { watchSecureInput() }
         watchDownload()
         #if DEBUG || LIVE_TEST

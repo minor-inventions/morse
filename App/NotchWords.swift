@@ -34,6 +34,9 @@ struct NotchWords: View {
                         .padding(.horizontal, Look.Space.x8).frame(height: 40)
                 }
             case .copied(let text, let revision): below { copied(text, revision: revision) }
+            case .meeting(let meet) where !meet.opened: EmptyView()
+            case .meeting(let meet):
+                below { MeetRow(meet: meet, model: model).padding(.horizontal, Look.Space.x16).frame(height: 40) }
             case .assistant(let assist): below { assistant(assist) }
             case .chat(let pill):
                 NotchChat(model: model, pill: pill, turns: model.chat)

@@ -35,6 +35,8 @@ public enum Pill: Equatable, Sendable {
     /// The assistant at work (the do-it key), in the same pill: what it hears, does and says,
     /// and the step it's about to take.
     case assistant(Assist)
+    /// Meeting notes: the offer, the recording while a call goes on, and the notes once they're written.
+    case meeting(Meet)
 
     /// What the card's dictation is doing: ⌥Space writes into the card while it's open.
     public enum Compose: Equatable, Sendable { case ready, listening, working }
@@ -77,9 +79,11 @@ public enum Pill: Equatable, Sendable {
     /// has been slow: the name of the model it waits on.
     public init(
         _ phase: Phase, handsFree: Bool, problem: Problem? = nil, download: Download? = nil, hint: String? = nil,
-        blockedBy: String? = nil, cleaningWith: String? = nil, copied: String? = nil, revision: Bool = false
+        blockedBy: String? = nil, cleaningWith: String? = nil, copied: String? = nil, revision: Bool = false,
+        meeting: Meet? = nil
     ) {
-        let idle = blockedBy.map { Pill.locked($0.isEmpty ? nil : $0) } ?? .idle
+        // It takes the place of Morse at rest. Anything he's doing for the user comes first.
+        let idle = meeting.map(Pill.meeting) ?? blockedBy.map { Pill.locked($0.isEmpty ? nil : $0) } ?? .idle
         switch phase {
         case .listening: self = handsFree ? .handsFree : .listening
         case .working: self = cleaningWith.map(Pill.cleaning) ?? .working
@@ -91,7 +95,7 @@ public enum Pill: Equatable, Sendable {
                 return
             }
             // The lock beats the hint: the key it names wouldn't work.
-            if blockedBy == nil, let hint { self = .hint(hint) } else { self = idle }
+            if blockedBy == nil, meeting == nil, let hint { self = .hint(hint) } else { self = idle }
         }
     }
 
@@ -170,7 +174,7 @@ public enum Pill: Equatable, Sendable {
         switch self {
         // A request's ending opens the chat on click.
         case .idle, .locked, .handsFree, .problem, .hint, .chat, .assistant(.confirming),
-            .assistant(.ended):
+            .assistant(.ended), .meeting:
             true
         case .assistant(.working), .assistant(.saying): canReply
         case .copied, .listening, .working, .cleaning, .download, .assistant(.listening): false

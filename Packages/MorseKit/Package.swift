@@ -24,6 +24,7 @@ let services = [
 let features = [
     "dictation": ["MorseDictation"],
     "assistant": ["MorseDo", "MorseDecide"],
+    "meetings": ["MorseMeetings"],
 ]
 // The app owns take privacy, presentation, history and settings. It connects both features.
 let shell = ["MorseShell"]
@@ -93,12 +94,14 @@ let package = Package(
             name: "MorseDictation",
             dependencies: ["MorseAudio", "MorseCore", "MorseSpeech", "MorseContext", "MorseModels"],
             resources: [.copy("Resources/starter-words.txt")]),
+        // Notes on calls: noticing one, recording both sides, who said what, the write-up.
+        .target(name: "MorseMeetings", dependencies: ["MorseAudio", "MorseContext", "MorseCore", "MorseModels"]),
         // Presentation, history and app settings. Only the shell connects both features.
         .target(
             name: "MorseShell",
             dependencies: [
-                "MorseAudio", "MorseContext", "MorseCore", "MorseDictation", "MorseDo", "MorseModels", "MorseSpeech",
-                "MorseVisuals", "MorseSearch",
+                "MorseAudio", "MorseContext", "MorseCore", "MorseDictation", "MorseDo", "MorseMeetings", "MorseModels",
+                "MorseSpeech", "MorseVisuals", "MorseSearch",
             ],
             resources: [
                 .copy("Resources/MorseIntent.mlpackage"), .copy("Resources/intent-schema.json"),

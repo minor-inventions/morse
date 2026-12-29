@@ -28,6 +28,8 @@ extension Pill {
         case countdown
         /// The card to write a request in.
         case compose
+        /// Meeting notes: small while recording, and with its buttons.
+        case meeting
 
         /// Faces that move the same companion in place share a view between states.
         public var transitionID: Face {
@@ -62,6 +64,7 @@ extension Pill {
         case .assistant(.saying): .caption
         case .assistant(.confirming): .countdown
         case .assistant: .strip
+        case .meeting: .meeting
         }
     }
 
@@ -151,6 +154,13 @@ public struct PillStage: Equatable, Sendable {
 
     public var face: Pill.Face { pill.face(hovering: hovering) }
 
+    /// What meeting notes show, opened under the pointer.
+    public var meet: Pill.Meet? {
+        guard case .meeting(var meet) = pill else { return nil }
+        meet.opened = meet.opened || hovering
+        return meet
+    }
+
     public var showsFinish: Bool { pill == .handsFree && hovering && !startedUnderPointer }
     private var startedUnderPointer = false
 
@@ -198,7 +208,7 @@ extension Pill {
     /// Track the hint too so a mouse start keeps the bars visible.
     var takesHover: Bool {
         switch self {
-        case .idle, .locked, .hint, .handsFree: true
+        case .idle, .locked, .hint, .handsFree, .meeting: true
         default: false
         }
     }

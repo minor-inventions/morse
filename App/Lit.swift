@@ -150,7 +150,7 @@ private struct LitHalo: View {
 
 /// How it went, or why Morse can't hear.
 struct PillBadge: View {
-    enum Kind { case lock, problem, done, failed, stopped }
+    enum Kind { case lock, problem, done, failed, stopped, question }
 
     let badge: Kind
     @Environment(\.lit) private var lit
@@ -162,6 +162,7 @@ struct PillBadge: View {
             case .problem, .failed: LitBadge(symbol: "exclamationmark", level: .press, tone: .trouble)
             case .done: LitBadge(symbol: "checkmark", level: .press, tone: .done)
             case .stopped: LitBadge(symbol: "stop.fill", level: .still, tone: .calm)
+            case .question: LitBadge(symbol: "questionmark", level: .press, tone: .calm)
             }
         } else {
             let (name, color): (String, Color) =
@@ -171,6 +172,7 @@ struct PillBadge: View {
                 case .done: ("checkmark.circle.fill", Lit.Tone.done.ink)
                 case .failed: ("exclamationmark.circle.fill", Lit.Tone.trouble.ink)
                 case .stopped: ("stop.circle.fill", .white.opacity(0.7))
+                case .question: ("questionmark.circle.fill", .white)
                 }
             Image(systemName: name).font(Look.bodyMedium).foregroundStyle(color)
         }

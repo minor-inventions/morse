@@ -36,7 +36,7 @@ final class NotchPanel {
         place(
             housing.presented(
                 fullScreen: options.contains(.fullScreen) || options.contains(.hideMenuBar),
-                out: near || model.waiting))
+                out: near || model.waiting || model.stage.meet != nil))
     }
 
     /// At rest there's something to show only while he's out.
@@ -90,12 +90,14 @@ final class NotchPanel {
     var showsIdle: Bool { isShown && housing?.out == true && face == .resting }
 
     /// Resolve the face once per move for both the click target and the eyes.
-    var openingTarget: (area: CGRect, head: CGPoint?)? {
+    /// `clicks`: a click there is Morse's even before it opens.
+    var openingTarget: (area: CGRect, head: CGPoint?, clicks: Bool)? {
         guard let housing else { return nil }
         let face = face(on: housing)
         guard face.opens else { return nil }
         let idle = isShown && housing.out && face == .resting
-        return (housing.restingArea, idle ? housing.idleHead : nil)
+        let head = idle ? housing.idleHead : nil
+        return (housing.restingArea, head, head != nil || model.stage.meet != nil && housing.out)
     }
 
     var face: NotchFace? { housing.map(face(on:)) }

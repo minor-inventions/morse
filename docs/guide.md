@@ -1452,10 +1452,66 @@ front showing a window with its folder, or you switch to that window inside the 
 that needs you stays until you answer it, and a T3 Code thread stays until you click it or send
 it a message, since T3 Code's window doesn't say which thread is open.
 
+## Meetings
+
+Morse can take notes on a Zoom, Google Meet or Microsoft Teams call. Nothing joins the call: Morse
+records your microphone and what your Mac plays. Tell people you're taking notes. In many places you
+need their agreement to record.
+
+Open **Meetings** and turn on **Offer to take notes when a call starts**. When a call starts, Morse
+asks from the notch or the pill, wherever you have him. Choose **Take notes** to record or **Not now** to leave that call alone. Recording stops when
+the call ends or when you choose **Stop**.
+
+**Without asking.** Turn on **Start without asking** and Morse starts once you've joined a call. Morse
+shows it's recording. A lobby doesn't count. When Morse can't tell whether
+you've joined, it asks as usual. After **Stop** or **Not now**, it won't start again by itself in that call. That takes Accessibility and the meeting app in English.
+
+**Any other app.** For a Slack huddle, a FaceTime call, a webinar or anything else that makes sound,
+choose **Take notes now** on the page or **Take Meeting Notes Now** in the menu bar. Morse names the
+meeting after the app, calls the other side “Them”, and stops when you choose **Stop** or after 10
+quiet minutes.
+
+**By voice.** With **Assistant** on, hold ⌃⇧Space and say "take notes on this meeting", in any app. Say
+"stop taking notes" to finish. Typing it in the chat works too. It needs no model or account.
+
+**While it records.** Morse's dot turns red, with a ring around it. His buttons show for a few seconds, then he
+shrinks back. Point at him to bring them back. If you dictate or ask for something meanwhile, a red dot
+stays on the notch or the pill. If you share your whole screen, others may see him. Share one
+window to keep it private.
+
+The first time, macOS asks to let Morse record your Mac's audio. If you don't allow it, Morse only
+hears your side and says so on the meeting. Turn it on in **System Settings → Privacy & Security →
+Screen & System Audio Recording**.
+
+After the call Morse writes a transcript, then a summary with decisions and to-dos. The summary needs
+Gemma (**Settings → Local models**) or Apple Intelligence. Without either you still get the transcript.
+Morse says when they're ready: choose **Open** to read them, or find them in **Meetings** later.
+**Show in Finder** opens the meeting as a Markdown file.
+
+**While you're muted.** Morse leaves out what you say while you're muted in the call. To keep a note
+for yourself, choose **Add a note** on the notch or the pill, speak, then choose **Done** or unmute.
+It goes under **Your notes**, out of the transcript, the summary, **Copy** and the Markdown file.
+Morse says "You're muted" the first time, and his red dot shows a crossed-out microphone for as long as
+you are, or a pencil during a note. The menu bar has the same button. To skip the button, turn on **Add a note whenever I'm
+muted** in **Meetings**: then anything you say while muted is kept there, even to someone in the
+room. While Morse does something else the dot is plain. If it's
+plain when he isn't, Morse can't tell you're muted, and what you say goes in the transcript. This needs Accessibility and the
+meeting app in English, and works in Zoom, Meet and Teams.
+
+**Names.** Your side is “You”. Morse names the others from the meeting's window, which needs
+Accessibility. Seeing who is talking in Meet, Teams and some Zoom views also needs Screen Recording.
+When it isn't clear, the transcript says “Them”: when people talk at once, share a room's
+device, or the call is minimized or behind another tab. Names need the meeting app in
+English. Opening its list of people helps.
+
+Morse transcribes everything your Mac plays during the call, music and videos included. Headphones
+keep the other side out of your microphone.
+
 ## Privacy
 
 Morse transcribes dictation and single Assistant requests on your Mac. You choose whether to send text to
-cleanup or the assistant. Morse listens during a hold or a hands-free recording. Morse never saves your voice. Outside the chat, the
+cleanup or the assistant. Morse listens during a hold or a hands-free recording. Morse never saves your voice, except
+during a meeting you take notes on (below). Outside the chat, the
 dictation key never sends text to the assistant.
 Inside the card, dictation writes a draft. Closing the card stops its mic and keeps
 the draft. Dictating a correction to a running task skips cleanup. Morse sends the
@@ -1478,6 +1534,17 @@ its steps is separate and unchanged). Nothing is captured while a password field
 or sits in that window, and never a password manager’s window or Morse’s own. The live
 picture is left out of every screen capture, including your own screen shares and
 recordings. It uses the Screen Recording access Morse already has to see your screen.
+
+**Meetings.** With **Offer to take notes when a call starts** on, Morse checks which apps are using a
+microphone or camera, and the address of a browser's front tabs while that browser uses the microphone.
+It doesn't listen. With **Start without asking** on, it also reads the call's window to tell when you've
+joined. After you choose **Take notes**, or once you've joined with that on, it saves your microphone and
+your Mac's audio to this Mac until the transcript is written, then deletes both. If transcribing fails, the recording stays so
+you can try again, or delete the meeting. During the call it reads the names in the meeting's window
+and takes pictures of that window alone to see who is talking. Pictures stay in memory and are thrown
+away at once. Transcripts and notes are written by models on this Mac, never a provider, and nothing
+about a meeting leaves the Mac or goes into logs. Meetings stay until you delete them. **Clear all Morse
+history…** doesn't delete them.
 
 Displaying a formatted chat reply doesn’t contact the websites it links to.
 When you click a link, Morse shows the full HTTPS address. If you choose **Open**,

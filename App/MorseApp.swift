@@ -187,6 +187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.setupAccess.saveOnQuit(in: AppDefaults.shared)
         }
         guard let model else { return .terminateNow }
+        model.meetings.notes.saveProgress()
         Task {
             await model.doing.stop()
             while !(await model.historyWriter.flush()) {

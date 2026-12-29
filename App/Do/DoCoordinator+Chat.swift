@@ -1,5 +1,6 @@
 import Foundation
 import MorseContext
+import MorseMeetings
 import MorseModels
 import MorseShell
 
@@ -18,6 +19,10 @@ extension DoCoordinator {
         allowed: @escaping @MainActor () -> Bool = VisualSession.maySend
     ) -> Bool {
         guard let model, model.assistant.isOn else { return false }
+        // A reply belongs to the task it answers.
+        if id == nil, let order = MeetingOrder(text, recording: model.meetings.notes.recording != nil) {
+            return takeNotes(order, asked: text, model: model)
+        }
         let history = model.recent.entries
         let previous = request
         let offered = choices
@@ -55,6 +60,21 @@ extension DoCoordinator {
         return startVisual(
             text, fromChat: fromChat, model: model, planner: planner,
             released: released, incoming: incoming, allowed: allowed)
+    }
+
+    /// Meeting notes need no model, and nothing about them leaves the Mac.
+    private func takeNotes(_ order: MeetingOrder, asked text: String, model: AppModel) -> Bool {
+        guard let run = begin(.text, text, model: model, isLocal: true) else { return false }
+        // Nothing here moves the pointer, so moving it mustn't stop this.
+        drive = false
+        let notes = model.meetings.notes
+        session.answer(text) { [weak self] in
+            let words = await notes.follow(order)
+            // History keeps no local request, so the open chat needs the words.
+            self?.end(.shown(words), run: run)
+            return words
+        }
+        return true
     }
 
     /// Keep the field open for Background. Drive needs the keyboard back.

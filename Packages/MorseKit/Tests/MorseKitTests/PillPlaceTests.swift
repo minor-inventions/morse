@@ -174,6 +174,7 @@ struct PillPlaceTests {
             (.copied("Hi", revision: true), .copied("Hi", revision: true), true),
             (.assistant(.working("Clicking")), .assistant(.working("Clicking")), true),
             (.chat(.ready), .chat(.chat(.ready)), true),
+            (.meeting(.init(.writing, opened: true)), .meeting(.init(.writing, opened: true)), false),
         ] as [(Pill, NotchFace, Bool)])
     func faces(pill: Pill, face: NotchFace, holds: Bool) {
         var stage = PillStage()
