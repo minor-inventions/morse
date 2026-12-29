@@ -142,6 +142,7 @@ public final class Meetings {
         guard muted, !noting, let live else { return }
         noting = true
         recording?.timeline.startNote(at: max(0, live.seconds - early))
+        saveProgress()
     }
 
     public func endNote() {
@@ -172,7 +173,7 @@ public final class Meetings {
         let meeting = Meeting(platform: platform, app: found.1, started: .now)
         do {
             // Bluetooth can take seconds to open.
-            live = try await Task.detached(priority: .userInitiated) {
+            let opened = try await Task.detached(priority: .userInitiated) {
                 let folder = try library.create(meeting)
                 do {
                     return try MeetingRecording(folder: folder)
@@ -181,6 +182,17 @@ public final class Meetings {
                     throw error
                 }
             }.value
+            // Asked for by voice or chat, then stopped before it began.
+            if Task.isCancelled {
+                Task.detached {
+                    opened.stop()
+                    try? library.delete(meeting.id)
+                }
+                recordedCall = nil
+                if !watching { watcher?.stop() }
+                return
+            }
+            live = opened
         } catch {
             log.error("couldn't record: \(error.localizedDescription, privacy: .public)")
             problem = "Morse couldn’t start recording. \(error.localizedDescription)"
@@ -209,7 +221,8 @@ public final class Meetings {
                     let look = await Task.detached(priority: .utility) { await window.look() }.value
                     guard !Task.isCancelled else { return }
                     let muted = look?.view.muted == true
-                    if self?.muted != muted {
+                    let changed = self?.muted != muted
+                    if changed {
                         self?.muted = muted
                         // They muted a moment before this look, and may already be talking.
                         if muted, self?.notesWhenMuted == true { self?.startNote(early: 2) }
@@ -219,9 +232,11 @@ public final class Meetings {
                     if let look {
                         self?.recording?.timeline.add(look.view, speaking: look.speaking, at: time)
                     }
+                    if changed { self?.saveProgress() }
                 }
                 ticks += 1
-                if ticks.isMultiple(of: 20) { self?.saveProgress() }
+                // After a crash, only what's saved says the user was muted, and unclear speech is shared.
+                if ticks.isMultiple(of: self?.muted == true ? 3 : 20) { self?.saveProgress() }
                 if self?.live?.failed == true { self?.recordingFailed() }
                 if let live = self?.live, live.quietFor > Self.forgotten { self?.stop() }
                 try? await Task.sleep(for: .seconds(1))
@@ -229,8 +244,7 @@ public final class Meetings {
         }
     }
 
-    /// So a crash loses the end of a call, not its names.
-    /// Also call it when the app quits.
+    /// So a crash loses the end of a call, not its names. Also call it when the app quits.
     public func saveProgress() {
         guard var meeting = recording, let live else { return }
         meeting.seconds = live.seconds

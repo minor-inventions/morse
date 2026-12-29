@@ -92,6 +92,14 @@ struct MeetingTranscriptTests {
         #expect(who.place(from: 40, to: 41) == .call)
     }
 
+    @Test func aNoteStillOpenAtACrashStaysPrivateAfterALoad() throws {
+        var meeting = Meeting(platform: .zoom, started: .now)
+        meeting.timeline.add(CallView(muted: true), speaking: [], at: 10)
+        meeting.timeline.startNote(at: 11)
+        let loaded = try JSONDecoder().decode(Meeting.self, from: JSONEncoder().encode(meeting))
+        #expect(loaded.timeline.place(from: 28, to: 30) == .note)
+    }
+
     @Test func yourOwnNotesStayOutOfTheSharedFile() {
         var meeting = Meeting(platform: .zoom, started: .now)
         meeting.asides = [said(1, 2, "Ask for a discount", "You")]
