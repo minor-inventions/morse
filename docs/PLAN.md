@@ -63,8 +63,9 @@ stands; update it in the PR that changes it.
   the way they're spelled in code places, using the code names near the cursor too.
   Code words the model misheard ("app modal dot switch") are matched to a real name in the
   project or on screen when one is close (#92), also when a fast "dot swift"
-  blurs into "docs work". A second speech model, Cohere Nano on MLX, can be picked
-  in Settings for fast speech and code words; Parakeet stays the default.
+  blurs into "docs work". Cohere Nano on MLX can be picked
+  in Settings for fast speech and code words. TinyASR offers a smaller English download.
+  Parakeet Clean stays the default.
 - **Week 3, ten people:** signed, notarized downloads that update themselves are out (#54,
   #56; 0.3.0 and 0.3.1 on saviii/morse-releases). Not in this repo: a landing page, and
   whether ten testers have it. The assistant release hold stays in place. See

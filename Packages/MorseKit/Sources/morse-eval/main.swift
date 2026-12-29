@@ -18,7 +18,7 @@ import Synchronization
 //
 // --set       the test set (JSON). Later flags win, so `just eval --set other.json` works.
 // --model     the speech model, by its id in Settings: parakeet-clean (default),
-//             parakeet-verbatim, parakeet-multilingual or cohere-nano. Downloads it the
+//             parakeet-verbatim, parakeet-multilingual, tinyasr or cohere-nano. Downloads it the
 //             way the app does if it isn't on the Mac yet.
 // --all       print every prompt, not just the misses.
 // --place     where the text goes, which decides the rules that run: terminal,
