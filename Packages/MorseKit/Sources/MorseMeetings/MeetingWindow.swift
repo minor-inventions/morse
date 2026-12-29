@@ -31,7 +31,7 @@ struct MeetingWindow: Sendable {
         guard AXIsProcessTrusted(), let platform = MeetingPlatform.named(call.platform) else { return false }
         return NSRunningApplication.runningApplications(withBundleIdentifier: call.bundleID).contains { app in
             windows(of: app.processIdentifier).contains { window in
-                (!platform.apps.isEmpty || shows(platform, window)) && platform.read(tree(of: window)) != nil
+                (platform.isApp(call.bundleID) || shows(platform, window)) && platform.read(tree(of: window)) != nil
             }
         }
     }
@@ -41,7 +41,7 @@ struct MeetingWindow: Sendable {
         guard AXIsProcessTrusted() else { return nil }
         for app in NSRunningApplication.runningApplications(withBundleIdentifier: bundleID) {
             for window in Self.windows(of: app.processIdentifier) {
-                if platform.apps.isEmpty, !Self.shows(platform, window) { continue }
+                if !platform.isApp(bundleID), !Self.shows(platform, window) { continue }
                 guard let view = platform.read(Self.tree(of: window)) else { continue }
                 if !view.speaking.isEmpty { return (view, view.speaking) }
                 // With one other person there's nothing to tell apart, so no picture is taken.

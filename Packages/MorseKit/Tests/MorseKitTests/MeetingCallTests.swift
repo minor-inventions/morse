@@ -77,4 +77,10 @@ struct MeetingCallTests {
         #expect(Bundles.browser("com.apple.WebKit.GPU") == "com.apple.Safari")
         #expect(Bundles.browser("com.openai.chat") == nil)
     }
+
+    @Test func aBrowserIsNeverAMeetingAppsOwnWindow() {
+        #expect(MeetingPlatform.zoom.isApp("us.zoom.xos"))
+        #expect(!MeetingPlatform.zoom.isApp("com.google.Chrome"))
+        #expect(!MeetingPlatform.teams.isApp("com.microsoft.edgemac"))
+    }
 }

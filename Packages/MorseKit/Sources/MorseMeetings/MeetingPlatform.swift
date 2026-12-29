@@ -19,8 +19,11 @@ public struct MeetingPlatform: Sendable, Identifiable {
     public static func named(_ id: String) -> MeetingPlatform? { all.first { $0.id == id } }
 
     static func app(_ bundleID: String) -> MeetingPlatform? {
-        all.first { $0.apps.contains { Bundles.belongs(bundleID, to: $0) } }
+        all.first { $0.isApp(bundleID) }
     }
+
+    /// Its own app, whose windows are all its own. A browser's need their address checked first.
+    func isApp(_ bundleID: String) -> Bool { apps.contains { Bundles.belongs(bundleID, to: $0) } }
 
     static func page(_ url: URL) -> MeetingPlatform? {
         guard url.scheme == "https" else { return nil }
