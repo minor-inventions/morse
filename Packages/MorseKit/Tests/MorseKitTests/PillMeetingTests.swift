@@ -42,13 +42,18 @@ struct PillMeetingTests {
     @Test func mutingAgainAndAgainOpensThemOnce() {
         var seen = Pill.Meet.Seen()
         let since = Date.now
-        #expect(seen.opens(.recording(since: since, .heard)))
-        #expect(seen.opens(.recording(since: since, .muted)))
-        #expect(!seen.opens(.recording(since: since, .heard)))
-        #expect(!seen.opens(.recording(since: since, .muted)))
-        #expect(seen.opens(.recording(since: since, .note)))
-        #expect(seen.opens(.writing))
-        #expect(seen.opens(.recording(since: since.addingTimeInterval(60), .muted)), "the next meeting starts over")
+        let later = since.addingTimeInterval(60)
+        let states: [(Pill.Meet.State, opens: Bool)] = [
+            (.recording(since: since, .heard), true), (.recording(since: since, .muted), true),
+            (.recording(since: since, .heard), false), (.recording(since: since, .muted), false),
+            (.recording(since: since, .note), true), (.writing, true),
+            // The next meeting starts over.
+            (.recording(since: later, .muted), true),
+        ]
+        for (state, expected) in states {
+            let opens = seen.opens(state)
+            #expect(opens == expected, "\(state)")
+        }
     }
 
     @Test func aRecordingCutShortIsNeverShownAsFinished() throws {
