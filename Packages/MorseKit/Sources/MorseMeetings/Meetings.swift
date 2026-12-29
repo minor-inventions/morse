@@ -39,22 +39,22 @@ public final class Meetings {
     /// The user pressed the button to say a note to themselves.
     public private(set) var noting = false
     /// The meeting being written up.
-    public private(set) var writing: Meeting.ID?
+    public internal(set) var writing: Meeting.ID?
     /// How the call that just ended is coming along, until the user has seen it or another call starts.
     public internal(set) var notice: Notice?
     /// The meeting open on the page.
     public var shown: Meeting.ID?
     /// Newest first.
-    public private(set) var all: [Meeting] = []
+    public internal(set) var all: [Meeting] = []
     /// The last thing that went wrong, for the page and the pill.
-    public private(set) var problem: String?
+    public internal(set) var problem: String?
 
     public let library: MeetingLibrary
     private let defaults: UserDefaults
     /// Turns a piece of audio into text.
     public typealias Transcribe = @Sendable ([Float]) async throws -> String
-    private let transcriber: @MainActor () async throws -> Transcribe
-    private let engine: @MainActor () -> (any LocalTextEngine)?
+    let transcriber: @MainActor () async throws -> Transcribe
+    let engine: @MainActor () -> (any LocalTextEngine)?
     @ObservationIgnored private var watcher: CallWatcher?
     /// The sound is opening.
     public private(set) var starting = false
@@ -63,8 +63,8 @@ public final class Meetings {
     /// The last call the user said no to or stopped, and when, or when it ended.
     @ObservationIgnored private var declined: (call: Call, at: Date)?
     @ObservationIgnored private var looks: Task<Void, Never>?
-    @ObservationIgnored private var queue: Task<Void, Never>?
-    private let log = Log.make("meetings")
+    @ObservationIgnored var queue: Task<Void, Never>?
+    let log = Log.make("meetings")
 
     public struct Notice: Equatable, Sendable {
         public enum State: Sendable { case writing, ready, failed }
@@ -95,14 +95,6 @@ public final class Meetings {
         let watcher = CallWatcher { [weak self] event in Task { @MainActor in self?.handle(event) } }
         self.watcher = watcher
         if watching { watcher.start() }
-    }
-
-    /// Writes up what a quit or a crash left. Call once a speech model is ready.
-    public func resume() {
-        for meeting in all {
-            // A quit between saving the transcript and deleting the audio.
-            if meeting.stage == .done { library.folder(meeting.id).deleteAudio() } else { write(meeting.id) }
-        }
     }
 
     func handle(_ event: CallEvent) {
@@ -303,82 +295,6 @@ public final class Meetings {
         all.insert(meeting, at: 0)
         notice = Notice(meeting: meeting.id)
         write(meeting.id, after: closing)
-    }
-
-    /// Writes meetings up one at a time, in order.
-    private func write(_ id: Meeting.ID, after closing: Task<Void, Never>? = nil) {
-        let before = queue
-        queue = Task { [weak self] in
-            await before?.value
-            await closing?.value
-            await self?.writeUp(id)
-            self?.settleNotice(id)
-        }
-    }
-
-    func settleNotice(_ id: Meeting.ID) {
-        guard notice?.meeting == id, let meeting = all.first(where: { $0.id == id }) else { return }
-        notice?.state = meeting.stage == .done ? .ready : .failed
-    }
-
-    func writeUp(_ id: Meeting.ID) async {
-        guard var meeting = all.first(where: { $0.id == id }), meeting.stage == .recorded else { return }
-        writing = id
-        defer { writing = nil }
-        let folder = library.folder(id)
-        do {
-            let writer = MeetingWriter(transcribe: try await transcriber())
-            let who = meeting.timeline
-            meeting.people = who.people
-            let written = try await Task.detached(priority: .utility) {
-                try await writer.transcript(of: folder, who: who)
-            }.value
-            guard all.contains(where: { $0.id == id }) else { return }
-            meeting.transcript = written.said
-            meeting.asides = written.asides
-            meeting.stage = .done
-            try folder.save(meeting)
-            folder.deleteAudio()
-            replace(meeting)
-        } catch {
-            // Deleted while it was being written up.
-            guard all.contains(where: { $0.id == id }) else { return }
-            log.error("couldn't write up a meeting: \(error.localizedDescription, privacy: .public)")
-            problem = "Morse couldn’t transcribe a meeting. The recording is still here, so you can try again."
-            return
-        }
-        await addNotes(to: id)
-    }
-
-    /// Tries a recording again, or writes the notes again.
-    public func retry(_ id: Meeting.ID) {
-        problem = nil
-        guard writing == nil, let meeting = all.first(where: { $0.id == id }) else { return }
-        if meeting.stage == .recorded { return write(id) }
-        queue = Task { [weak self] in
-            self?.writing = id
-            await self?.addNotes(to: id)
-            self?.writing = nil
-        }
-    }
-
-    private func addNotes(to id: Meeting.ID) async {
-        guard let engine = engine(), let meeting = all.first(where: { $0.id == id }) else { return }
-        let said = meeting.transcript
-        do {
-            guard let written = try await MeetingNotes(engine: engine).write(said) else { return }
-            guard var meeting = all.first(where: { $0.id == id }) else { return }
-            meeting.notes = written.notes
-            if let title = written.title { meeting.title = title }
-            try library.folder(id).save(meeting)
-            replace(meeting)
-        } catch {
-            log.error("couldn't write notes: \(error.localizedDescription, privacy: .public)")
-        }
-    }
-
-    private func replace(_ meeting: Meeting) {
-        if let index = all.firstIndex(where: { $0.id == meeting.id }) { all[index] = meeting }
     }
 
     public func delete(_ id: Meeting.ID) {
