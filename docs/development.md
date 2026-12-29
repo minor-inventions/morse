@@ -662,12 +662,14 @@ sends the same sentences as text, without speech, to Gemma 4 E2B and Apple Intel
 prints each reply and which check would refuse it.
 
 `just meeting-eval` has each speech model write up the same calls through Morse's own meeting code:
-ten minutes from each of four recorded AMI meetings, one person on the mic and the rest on the call,
-with headphones, through speakers and in noise, then a call where nobody speaks and read sentences in
-Spanish, French, German and Japanese. It reports words wrong, missed and invented, key terms, short
-replies, who said it, memory, and how long a dictation waits during a write-up. It downloads about 2 GB
-of public recordings once into `~/Library/Caches/morse-meeting-eval` and needs `uv`. Accuracy repeats
-exactly. Times need a Mac doing nothing else. It doesn't score summaries.
+ten minutes from each of twelve recorded AMI meetings, one person on the mic and the rest on the call,
+four of them again through speakers and in noise, then a call where nobody speaks and read sentences
+in Spanish, French, German and Japanese. It reports words wrong, missed and invented, with and without
+habits like "you know", runs of lost words, key terms, short replies, who said it, memory, and how long
+a dictation waits during a write-up. It downloads about 3.5 GB of public recordings once into
+`~/Library/Caches/morse-meeting-eval` and needs `uv`. Accuracy repeats exactly. Times need a Mac doing
+nothing else. It doesn't score summaries.
+
 `just record-evals` records your own voice in one sitting of under 20 minutes: the 30
 dictation prompts (`just eval --mine`), 40 questions for the assistant, 10 messy dictations
 (`just eval --mine messy`) and 23 requests, most naming an app (`just eval-assistant --mine apps`;

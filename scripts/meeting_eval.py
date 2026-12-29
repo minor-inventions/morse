@@ -16,6 +16,7 @@ score    compares what morse-meetings wrote with what people said.
 import argparse
 import csv
 import hashlib
+import inspect
 import io
 import itertools
 import json
@@ -33,8 +34,12 @@ import numpy as np
 RATE = 16_000
 AMI = "https://huggingface.co/datasets/edinburghcstr/ami/resolve/46f28f2503e2ec48f8867a84eef356c70476beab/ihm"
 FLEURS = "https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data"
-# One meeting per recording site, and one that isn't acted (EN2002b).
-MEETINGS = ["ES2004a", "IS1009b", "TS3003c", "EN2002b"]
+SHARDS = [f"test-{n:05}-of-00004" for n in range(4)] + [f"validation-{n:05}-of-00005" for n in range(5)]
+# Four recording sites and about ten groups of people. The EN and IB meetings aren't acted.
+MEETINGS = ["ES2004a", "IS1009b", "TS3003c", "EN2002b", "ES2011b", "IS1008d", "TS3004d", "IB4002", "IB4004", "IB4010"]
+MEETINGS += ["ES2004c", "TS3003d"]
+# Also through speakers and in noise.
+HARD = MEETINGS[:4]
 LANGUAGES = {"es": "es_419", "fr": "fr_fr", "de": "de_de", "ja": "ja_jp"}
 MINUTES = 10
 SKIP_MINUTES = 2  # Past people sitting down.
@@ -87,59 +92,59 @@ def save(folder: Path, mic, call, me: str | None, said: list[dict], language: st
     (folder / "case.json").write_text(json.dumps(case))
 
 
-def prepare_ami(cache: Path, out: Path) -> None:
+def ami_rows(cache: Path, shard: str) -> list[dict]:
     import pyarrow as pa
     import pyarrow.compute as pc
     import pyarrow.parquet as pq
+
+    parquet = pq.ParquetFile(fetch(cache, f"ami-ihm-{shard}.parquet", f"{AMI}/{shard}.parquet"))
+    begin, end = SKIP_MINUTES * 60, (SKIP_MINUTES + MINUTES) * 60
+    rows = []
+    for group in range(parquet.num_row_groups):
+        ids = parquet.read_row_group(group, columns=["meeting_id"])["meeting_id"]
+        if set(pc.unique(ids).to_pylist()).isdisjoint(MEETINGS):
+            continue
+        table = parquet.read_row_group(group)
+        table = table.filter(pc.is_in(table["meeting_id"], pa.array(MEETINGS)))
+        rows += [r for r in table.to_pylist() if r["begin_time"] >= begin and r["end_time"] <= end]
+    return rows
+
+
+def prepare_meeting(out: Path, name: str, rows: list[dict]) -> None:
     import soundfile
 
-    begin, end = SKIP_MINUTES * 60, (SKIP_MINUTES + MINUTES) * 60
-    rows = defaultdict(list)
-    for shard in range(4):
-        file = fetch(cache, f"ami-ihm-test-{shard}.parquet", f"{AMI}/test-0000{shard}-of-00004.parquet")
-        parquet = pq.ParquetFile(file)
-        for group in range(parquet.num_row_groups):
-            ids = parquet.read_row_group(group, columns=["meeting_id"])["meeting_id"]
-            if not any(name in MEETINGS for name in pc.unique(ids).to_pylist()):
-                continue
-            table = parquet.read_row_group(group)
-            for row in table.filter(pc.is_in(table["meeting_id"], pa.array(MEETINGS))).to_pylist():
-                if row["begin_time"] >= begin and row["end_time"] <= end:
-                    rows[row["meeting_id"]].append(row)
-
-    for index, name in enumerate(MEETINGS):
-        random = np.random.default_rng(index)
-        words = defaultdict(int)
-        for row in rows[name]:
-            words[row["speaker_id"]] += len(row["text"].split())
-        # The second busiest is "You", so both tracks have plenty to hear.
-        me = sorted(words, key=words.get, reverse=True)[1]
-        tracks = {speaker: np.zeros((end - begin) * RATE, np.float32) for speaker in words}
-        said = []
-        for row in rows[name]:
-            samples, rate = soundfile.read(io.BytesIO(row["audio"]["bytes"]), dtype="float32")
-            assert rate == RATE
-            at = int((row["begin_time"] - begin) * RATE)
-            track = tracks[row["speaker_id"]]
-            samples = samples[: len(track) - at]
-            track[at : at + len(samples)] = samples
-            start = row["begin_time"] - begin
-            said.append(
-                {"start": start, "end": row["end_time"] - begin, "speaker": row["speaker_id"], "text": row["text"]}
-            )
-        said.sort(key=lambda line: line["start"])
-        # Meeting apps bring everyone to about the same level.
-        for speaker, track in tracks.items():
-            tracks[speaker] = track * (0.06 / (loudness(track) or 1))
-        mic = tracks[me]
-        call = sum(track for speaker, track in tracks.items() if speaker != me)
-        save(out / f"{name}-headphones", mic, call, me, said, "en")
-        # Without headphones the mic hears the call too, quieter and a moment later.
-        late = np.concatenate([np.zeros(int(0.04 * RATE), np.float32), call])[: len(call)]
-        save(out / f"{name}-speakers", mic + 0.3 * late, call, me, said, "en")
-        noise = 0.06 * 10 ** (-10 / 20)
-        noisy = [track + noise * pink(len(track), random) for track in (mic, call)]
-        save(out / f"{name}-noisy", *noisy, me, said, "en")
+    begin, count = SKIP_MINUTES * 60, MINUTES * 60 * RATE
+    random = np.random.default_rng(MEETINGS.index(name))
+    words = defaultdict(int)
+    for row in rows:
+        words[row["speaker_id"]] += len(row["text"].split())
+    # The second busiest is "You", so both tracks have plenty to hear.
+    me = sorted(words, key=words.get, reverse=True)[1]
+    tracks = {speaker: np.zeros(count, np.float32) for speaker in words}
+    said = []
+    for row in rows:
+        samples, rate = soundfile.read(io.BytesIO(row["audio"]["bytes"]), dtype="float32")
+        assert rate == RATE
+        start = row["begin_time"] - begin
+        at = int(start * RATE)
+        samples = samples[: count - at]
+        tracks[row["speaker_id"]][at : at + len(samples)] = samples
+        said.append({"start": start, "end": row["end_time"] - begin, "speaker": row["speaker_id"], "text": row["text"]})
+    said.sort(key=lambda line: line["start"])
+    # Meeting apps bring everyone to about the same level.
+    for speaker, track in tracks.items():
+        tracks[speaker] = track * (0.06 / (loudness(track) or 1))
+    mic = tracks[me]
+    call = sum(track for speaker, track in tracks.items() if speaker != me)
+    save(out / f"{name}-headphones", mic, call, me, said, "en")
+    if name not in HARD:
+        return
+    # Without headphones the mic hears the call too, quieter and a moment later.
+    late = np.concatenate([np.zeros(int(0.04 * RATE), np.float32), call])[: len(call)]
+    save(out / f"{name}-speakers", mic + 0.3 * late, call, me, said, "en")
+    noise = 0.06 * 10 ** (-10 / 20)
+    noisy = [track + noise * pink(len(track), random) for track in (mic, call)]
+    save(out / f"{name}-noisy", *noisy, me, said, "en")
 
 
 def prepare_silence(out: Path) -> None:
@@ -219,14 +224,22 @@ class Words:
         self.language = language
         self.normal = EnglishTextNormalizer() if language == "en" else BasicTextNormalizer()
 
-    def __call__(self, text: str) -> list[str]:
+    def __call__(self, text: str, habits: bool = True) -> list[str]:
         text = self.normal(text)
+        if not habits and self.language == "en":
+            text = HABITS.sub(" ", text)
         words = list(text.replace(" ", "")) if self.language == "ja" else text.split()
         # Clean models drop "the the" on purpose.
         return [word for index, word in enumerate(words) if index == 0 or word != words[index - 1]]
 
 
 FILLERS = re.compile(r"\b(?:u+m+|u+h+|e+r+m*|h+m+|m+-?h*m+)\b", re.IGNORECASE)
+
+
+# Said out of habit. Clean models leave some out on purpose, and nobody misses them in notes.
+HABITS = re.compile(r"\b(?:you know|i mean|sort of|kind of|yeah|okay|ok|well|like|so|oh|right)\b")
+# Losing this many words in a row loses what someone said.
+LOST = 5
 
 
 def is_key(word: str, language: str) -> bool:
@@ -277,6 +290,20 @@ def compare(said: list[dict], heard: list[dict], words: Words) -> dict:
         if is_key(word, words.language):
             minute(a)["key"] += 1
             minute(a)["key_right"] += a in right
+    # Again without the habits: what the notes would really lack.
+    plain = [(w, i) for i, line in enumerate(said) for w in words(line["text"], habits=False)]
+    kept = [w for line in heard for w in words(line["text"], habits=False)]
+    for word, line in plain:
+        minutes[int(said[line]["start"] // 60)]["plain"] += 1
+    for op in Levenshtein.opcodes([w for w, _ in plain], kept):
+        size = max(op.src_end - op.src_start, op.dest_end - op.dest_start)
+        if op.tag == "equal" or not plain:
+            continue
+        for step in range(size):
+            line = plain[min(op.src_start + (step if op.tag != "insert" else 0), len(plain) - 1)][1]
+            counts = minutes[int(said[line]["start"] // 60)]
+            counts["plain_errors"] += 1
+            counts["lost"] += op.tag == "delete" and size >= LOST
     for positions in lines.values():
         if len(positions) <= 3:
             minute(positions[0])["short"] += 1
@@ -326,14 +353,17 @@ def label(run: dict) -> str:
 
 
 def difference(a: dict, b: dict) -> tuple[float, float, float]:
-    """How much lower `b`'s word error rate is than `a`'s, with a 95% range from resampling minutes."""
-    keys = sorted(set(a) & set(b))
-    errors = lambda m: m.get("wrong", 0) + m.get("missed", 0) + m.get("invented", 0)
-    table = np.array([[errors(a[k]), errors(b[k]), a[k].get("words", 0)] for k in keys], float)
-    gap = lambda t: 100 * (t[0] - t[1]) / max(1, t[2])
+    """How much higher `b`'s error rate is than `a`'s, with a 95% range from resampling whole
+    meetings, or minutes when there's only one."""
+    pieces = defaultdict(lambda: np.zeros(3))
+    alone = len({name for name, _, _ in a}) == 1
+    for key in set(a) & set(b):
+        piece = key[2] if alone else key[0]
+        pieces[piece] += [a[key].get("plain_errors", 0), b[key].get("plain_errors", 0), a[key].get("plain", 0)]
+    table = np.array([pieces[key] for key in sorted(pieces)])
+    gap = lambda t: 100 * (t[1] - t[0]) / max(1, t[2])
     random = np.random.default_rng(1)
-    picks = random.integers(0, len(keys), (4000, len(keys)))
-    samples = [gap(table[pick].sum(axis=0)) for pick in picks]
+    samples = [gap(table[pick].sum(axis=0)) for pick in random.integers(0, len(table), (4000, len(table)))]
     low, high = np.percentile(samples, [2.5, 97.5])
     return gap(table.sum(axis=0)), low, high
 
@@ -363,6 +393,7 @@ def score(cases: Path, results: list[Path]) -> dict:
 
 
 def show(report: list[dict]) -> None:
+    print("Errors leaves out words said from habit, like \"you know\". All errors counts them.")
     groups = sorted({group for entry in report for group in entry["groups"]})
     for group in groups:
         entries = [entry for entry in report if group in entry["groups"]]
@@ -372,8 +403,8 @@ def show(report: list[dict]) -> None:
             for entry in entries:
                 print(f"| {label(entry['run'])} | {total(entry['groups'][group].values())['invented']} |")
             continue
-        print("| Model | Errors % | You | Them | Wrong | Missed | Invented | Key terms right | Short replies kept | Ums per 100 words | Right name | Wrong name | Worst call | 1 h takes |")
-        print("|" + "---|" * 14)
+        print("| Model | Errors % | All errors % | Lost in long runs % | You | Them | Wrong | Missed | Invented | Key terms right | Short replies kept | Ums per 100 words | Right name | Wrong name | Worst call | 1 h takes |")
+        print("|" + "---|" * 16)
         for entry in entries:
             minutes = entry["groups"][group]
             all_, you, them = (
@@ -385,7 +416,8 @@ def show(report: list[dict]) -> None:
             hour = 3600 * entry["seconds"][group] / entry["audio"][group]
             you_rate = f"{rate(you):.1f}" if you["words"] else "–"
             print(
-                f"| {label(entry['run'])} | **{rate(all_):.1f}** | {you_rate} | {rate(them):.1f} "
+                f"| {label(entry['run'])} | **{percent(all_['plain_errors'], all_['plain'])}** | {rate(all_):.1f} "
+                f"| {percent(all_['lost'], all_['plain'])} | {you_rate} | {rate(them):.1f} "
                 f"| {percent(all_['wrong'], n)} | {percent(all_['missed'], n)} | {percent(all_['invented'], n)} "
                 f"| {percent(all_['key_right'], all_['key'])} | {percent(all_['short_right'], all_['short'])} "
                 f"| {percent(all_['ums'], n) if 'ums' in all_ else '–'} "
@@ -396,8 +428,8 @@ def show(report: list[dict]) -> None:
             gap, low, high = difference(base["groups"][group], entry["groups"][group])
             sure = "clear" if low * high > 0 else "could be chance"
             print(
-                f"\n{label(entry['run'])} against {label(base['run'])}: error rate {-gap:+.1f} points "
-                f"(95% range {-high:+.1f} to {-low:+.1f}, {sure})"
+                f"\n{label(entry['run'])} against {label(base['run'])}: error rate {gap:+.1f} points "
+                f"(95% range {low:+.1f} to {high:+.1f}, {sure})"
             )
     print("\n## The Mac\n\n| Model | Opens in | Peak memory | Dictation alone, median / p95 | During a write-up, median / p95 |\n|---|---|---|---|---|")
     for entry in report:
@@ -427,16 +459,26 @@ def main() -> None:
         return show(score(options.cases, options.results))
     if options.command == "run":
         return run_all(options.tool, options.cases, options.results)
-    # Built once, and again when this script changes.
-    stamp, version = options.cases / "made-by", hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    prepare(options.cache, options.cases)
+
+
+def prepare(cache: Path, cases: Path) -> None:
+    # Built once, and again when what builds them changes.
+    makers = (save, loudness, pink, ami_rows, prepare_meeting, prepare_silence, prepare_language)
+    recipe = "".join(map(inspect.getsource, makers)) + repr((MEETINGS, HARD, LANGUAGES, MINUTES, SKIP_MINUTES))
+    stamp, version = cases / "made-by", hashlib.sha256(recipe.encode()).hexdigest()
     if stamp.exists() and stamp.read_text() == version:
         return
     stamp.unlink(missing_ok=True)
-    options.cases.mkdir(parents=True, exist_ok=True)
-    with ProcessPoolExecutor(max_workers=3) as pool:
-        jobs = [pool.submit(prepare_ami, options.cache, options.cases), pool.submit(prepare_silence, options.cases)]
-        for code, name in LANGUAGES.items():
-            jobs.append(pool.submit(prepare_language, options.cache, options.cases, code, name))
+    cases.mkdir(parents=True, exist_ok=True)
+    with ProcessPoolExecutor(max_workers=4) as pool:
+        jobs = [pool.submit(prepare_silence, cases)]
+        jobs += [pool.submit(prepare_language, cache, cases, code, name) for code, name in LANGUAGES.items()]
+        meetings = defaultdict(list)
+        for rows in pool.map(ami_rows, [cache] * len(SHARDS), SHARDS):
+            for row in rows:
+                meetings[row["meeting_id"]].append(row)
+        jobs += [pool.submit(prepare_meeting, cases, name, rows) for name, rows in meetings.items()]
         for job in jobs:
             job.result()
     stamp.write_text(version)
