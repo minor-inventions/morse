@@ -5,6 +5,10 @@ import Testing
 
 @Suite struct SpokenFormattingTests {
     @Test(arguments: [
+        ("Are you ready question mark?", "Are you ready?"),
+        ("is it working Question Mark?", "Is it working?"),
+        ("Are they still available question mark?", "Are they still available?"),
+        ("First line new paragraph second line period.", "First line.\n\nSecond line."),
         ("are you ready? Question mark.", "Are you ready?"),
         ("Can we ship? question mark", "Can we ship?"),
         ("First line new paragraph, second line period.", "First line.\n\nSecond line."),
@@ -23,6 +27,9 @@ import Testing
     }
 
     @Test(arguments: [
+        "Are you using question mark?", "Is it a question mark?", "Are you ready question mark.",
+        "Are you ready for a question mark?", "Is it called question mark?", "Can you type question mark?",
+        "Are you “ready” question mark?", "Are you ready question mark question mark?",
         "Where is the question mark?", "Can you add question mark.", "What symbol ends a question? Question mark.",
         "Is this “the end”? Question mark.",
         "A new paragraph starts here.", "We should add a new paragraph about this period.",
@@ -35,8 +42,8 @@ import Testing
         #expect(SpokenFormatting.apply(input) == nil)
     }
 
-    @Test func restrictedContexts() async throws {
-        let input = "Can we ship? Question mark."
+    @Test(arguments: ["Can we ship? Question mark.", "Are you ready question mark?"])
+    func restrictedContexts(_ input: String) async throws {
         let pipeline = Pipeline(speech: FixedSpeech(text: input))
         for place in Place.allCases {
             let result = try await pipeline.run(
