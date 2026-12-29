@@ -15,10 +15,11 @@ extension SpeechModels {
     /// Never downloads one. `ultraFailed` is called when it's there but won't load.
     /// Throws while no speech model is ready.
     public func forMeeting(
-        ultraReady: Bool, ultraFailed: () async -> Void = {},
+        ultraReady: Bool,
         load: @Sendable (SpeechModel) async throws -> any SpeechToText = {
             try await ParakeetSpeech.loadInstalled($0)
-        }
+        },
+        ultraFailed: @MainActor () async -> Void = {}
     ) async throws -> any SpeechToText {
         if active?.handlesMeetings != true, ultraReady {
             do {

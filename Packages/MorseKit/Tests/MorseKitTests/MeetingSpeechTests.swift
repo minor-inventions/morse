@@ -45,9 +45,8 @@ import Testing
 
     @Test func aMeetingIsStillWrittenWhenUltraWontLoad() async throws {
         var failed = false
-        let engine = try await models(.clean).forMeeting(ultraReady: true, ultraFailed: { failed = true }) { _ in
-            throw CocoaError(.fileReadUnknown)
-        }
+        let engine = try await models(.clean).forMeeting(
+            ultraReady: true, load: { _ in throw CocoaError(.fileReadUnknown) }, ultraFailed: { failed = true })
         #expect(engine.name == SpeechModel.clean.name)
         #expect(failed)
     }
