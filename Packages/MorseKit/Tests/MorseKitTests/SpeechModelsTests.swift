@@ -335,7 +335,7 @@ actor FakeLoader {
     private func run(_ model: SpeechModel) async throws {
         if failing.contains(model.id) { throw Failed() }
         if mismatched.contains(model.id) {
-            throw ModelDidntMatch(model: model.downloadModel.name, files: ["vocab.json"])
+            throw ModelDidntMatch(model: model.name, files: ["vocab.json"])
         }
         if holding.contains(model.id) {
             await withCheckedContinuation { continuation in
