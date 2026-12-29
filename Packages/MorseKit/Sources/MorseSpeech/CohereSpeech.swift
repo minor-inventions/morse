@@ -15,9 +15,11 @@ public actor CohereSpeech: SpeechToText {
     private let model: CohereTranscribe2Model
     private static let log = Log.make("speech")
 
-    /// English, said explicitly: on clips under 3 s, letting the model guess the language
+    /// The language is always said explicitly: on clips under 3 s, letting the model guess
     /// costs it accuracy (the model card). Never verbose: mlx-audio prints the transcript then.
-    static let parameters = STTGenerateParameters(maxTokens: 1024, temperature: 0, verbose: false, language: "en")
+    static func parameters(_ language: String = "en") -> STTGenerateParameters {
+        STTGenerateParameters(maxTokens: 1024, temperature: 0, verbose: false, language: language)
+    }
     static let options = CohereTranscribe2Options(transcriptMode: .clean)
 
     private init(name: String, model: sending CohereTranscribe2Model) {
@@ -124,13 +126,34 @@ public actor CohereSpeech: SpeechToText {
     /// then ~0.1 s once macOS has cached them. Done here, off the dictation path.
     private func warmUp() {
         let second = [Float](repeating: 0, count: Audio.sampleRate)
-        _ = try? model.generate(audio: MLXArray(second), generationParameters: Self.parameters, options: Self.options)
+        _ = try? model.generate(audio: MLXArray(second), generationParameters: Self.parameters(), options: Self.options)
         MLX.Memory.clearCache()
     }
 
     public func transcribe(_ samples: [Float]) async throws -> String {
+        try transcribe(samples, language: "en")
+    }
+
+    fileprivate func transcribe(_ samples: [Float], language: String) throws -> String {
         let output = try model.generate(
-            audio: MLXArray(samples), generationParameters: Self.parameters, options: Self.options)
+            audio: MLXArray(samples), generationParameters: Self.parameters(language), options: Self.options)
         return Transcript.clean(output.text)
+    }
+
+    /// The same model, listening for another language: a two-letter code, or "auto" to guess each time.
+    public nonisolated func speaking(_ language: String) -> any SpeechToText {
+        CohereInLanguage(base: self, language: language)
+    }
+}
+
+private struct CohereInLanguage: SpeechToText {
+    let base: CohereSpeech
+    let language: String
+    var name: String { base.name }
+    /// The rules write English words.
+    var style: TextRules { language == "en" ? base.style : .none }
+
+    func transcribe(_ samples: [Float]) async throws -> String {
+        try await base.transcribe(samples, language: language)
     }
 }

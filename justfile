@@ -335,6 +335,21 @@ check *args:
 eval *args:
     cd Packages/MorseKit && MORSE_CALLER_DIR="{{invocation_directory()}}" swift run {{spm}} -c release morse-eval --set "{{justfile_directory()}}/evals/synthetic.json" {{args}}
 
+# Score meeting write-ups on real recorded meetings and four other languages: words wrong, missed and
+# invented, key terms, short replies, who said it, echo, noise, speed, memory and how long a dictation
+# waits meanwhile. Needs uv. Downloads about 2 GB of public recordings once, outside the repo.
+meeting-eval:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cache="$HOME/Library/Caches/morse-meeting-eval"
+    (cd Packages/MorseKit && swift build {{spm}} -c release --product morse-meetings)
+    tool="$(cd Packages/MorseKit && swift build {{spm}} -c release --show-bin-path)/morse-meetings"
+    results=".build/meeting-eval/$(date +%Y%m%d-%H%M%S)"
+    eval="uv run --quiet --script scripts/meeting_eval.py"
+    $eval prepare --cache "$cache/downloads" --cases "$cache/cases"
+    $eval run --tool "$tool" --cases "$cache/cases" --results "$results"
+    $eval score --cases "$cache/cases" "$results"/*.json | tee "$results/report.md"
+
 # Score how well the assistant hears app names and your own words: how many it gets right plainly and
 # then listening for them, and whether everyday sentences stay as they were. `--all` prints each change,
 # `--assistant mac` uses the apps on this Mac, `--mine apps` your own recordings.
