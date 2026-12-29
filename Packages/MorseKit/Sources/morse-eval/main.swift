@@ -30,6 +30,7 @@ import Synchronization
 // --nearby    a text file standing in for the text around the cursor: its code names
 //             are used as the app uses what's on screen in a code place.
 // --no-words  no word list at all, not even the starter list.
+// --drop-ums  trial: take "um"s and stuttered little words out, as meetings do.
 // --no-boost  apply word lists as text replacements only, without the word checker.
 // --no-code-words  skip the code-words stage, to see what it adds.
 // --no-near-misses skip matching near misses of the project's and the screen's names.
@@ -53,6 +54,7 @@ func main() async throws {
     var starter = WordList.starter
     var words = WordList.empty
     var boosting = true
+    var dropsUms = false
     var project: WordList?
     var nearby: WordList?
     var codeWords = true
@@ -124,6 +126,7 @@ func main() async throws {
         case "--no-near-misses": nearMisses = false
         case "--no-words": (starter, words) = (.empty, .empty)
         case "--no-boost": boosting = false
+        case "--drop-ums": dropsUms = true
         case "--json":
             guard let path = arguments.popFirst() else { throw Failure(description: "--json needs a file") }
             jsonPath = evaluationURL(path).path
@@ -193,7 +196,8 @@ func main() async throws {
 
     print("Loading the speech model…")
     let loadStarted = ContinuousClock.now
-    let speech = try await SpeechEngines.load(model, boosting: boosting)
+    let loaded = try await SpeechEngines.load(model, boosting: boosting)
+    let speech: any SpeechToText = dropsUms ? WithoutUms(base: loaded) : loaded
     let loadMilliseconds = loadStarted.duration(to: .now).milliseconds
     let cleanup = cleaning ? try await evaluationCleanup(local: localCleanup, candidate: candidate) : nil
     let pipeline = Pipeline(
@@ -332,6 +336,20 @@ func evaluationCleanup(local: LocalTextModel?, candidate: TextWeights?) async th
     if engine is Unavailable { throw Failure(description: "--cleanup: check \(source.name) in Morse’s Settings.") }
     await settings.prewarmLocal()
     return (engine, source == .onDevice ? engine.name : "\(source.name) \(settings.model)")
+}
+
+/// Trial: the meeting transcript's rule on dictation (English only).
+struct WithoutUms: SpeechToText {
+    let base: any SpeechToText
+    var name: String { base.name + " without ums" }
+    var style: TextRules { base.style }
+    func prepare(words: WordList) async { await base.prepare(words: words) }
+    func transcribe(_ samples: [Float]) async throws -> String {
+        Hesitations.removed(from: try await base.transcribe(samples))
+    }
+    func transcribe(_ samples: [Float], words: WordList) async throws -> String {
+        Hesitations.removed(from: try await base.transcribe(samples, words: words))
+    }
 }
 
 /// The last reply a local cleanup model wrote that the checks turned down.
