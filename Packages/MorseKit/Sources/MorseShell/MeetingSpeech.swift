@@ -12,12 +12,12 @@ extension SpeechModels {
 
     /// What writes up a meeting: dictation's model if it's good at them, else Parakeet Ultra if it's on
     /// this Mac, loaded only for as long as the caller holds it, else dictation's model all the same.
+    /// Never downloads one. `ultraFailed` is called when it's there but won't load.
     /// Throws while no speech model is ready.
     public func forMeeting(
-        ultraReady: Bool,
+        ultraReady: Bool, ultraFailed: () async -> Void = {},
         load: @Sendable (SpeechModel) async throws -> any SpeechToText = {
-            // The word checker is for word lists, which meetings don't use.
-            try await SpeechEngines.load($0, boosting: false)
+            try await ParakeetSpeech.loadInstalled($0)
         }
     ) async throws -> any SpeechToText {
         if active?.handlesMeetings != true, ultraReady {
@@ -26,6 +26,7 @@ extension SpeechModels {
             } catch {
                 Log.make("meetings").error(
                     "Parakeet Ultra didn't load: \(error.localizedDescription, privacy: .public)")
+                await ultraFailed()
             }
         }
         guard let engine else { throw NothingLoaded() }

@@ -44,8 +44,20 @@ import Testing
     }
 
     @Test func aMeetingIsStillWrittenWhenUltraWontLoad() async throws {
-        let engine = try await models(.clean).forMeeting(ultraReady: true) { _ in throw CocoaError(.fileReadUnknown) }
+        var failed = false
+        let engine = try await models(.clean).forMeeting(ultraReady: true, ultraFailed: { failed = true }) { _ in
+            throw CocoaError(.fileReadUnknown)
+        }
         #expect(engine.name == SpeechModel.clean.name)
+        #expect(failed)
+    }
+
+    @Test func aMissingUltraIsNeverDownloaded() async {
+        let cache = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        await #expect(throws: ParakeetSpeech.NotInstalled.self) {
+            _ = try await ParakeetSpeech.loadInstalled(.multilingual, cache: cache.appending(path: "ultra"))
+        }
+        #expect(!FileManager.default.fileExists(atPath: cache.path))
     }
 
     @Test func nothingLoadedThrows() async {
